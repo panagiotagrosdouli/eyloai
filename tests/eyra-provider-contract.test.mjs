@@ -48,3 +48,31 @@ test('normalizes nested strict response schema with all object fields required',
   for (let i = 0; i < 10; i++) nested = { type: 'array', items: nested };
   assert.throws(() => normalizeEyraSchema(nested), /too deeply nested/);
 });
+
+test('malformed provider envelopes do not throw or coerce non-text content', () => {
+  for (const response of [null, undefined, {}, {output: 42}, {output: [null, {content: 'invalid'}]}]) {
+    assert.equal(outputText(response), '');
+    assert.equal(outputRefusal(response), undefined);
+  }
+  const response = { output: [null, {content: [null,
+    {type: 'output_text', text: {invalid: true}},
+    {type: 'output_text', text: 'Valid text'},
+    {type: 'refusal', refusal: 42},
+    {type: 'refusal', refusal: 'Cannot comply.'}
+  ]}] };
+  assert.equal(outputText(response), 'Valid text');
+  assert.equal(outputRefusal(response), 'Cannot comply.');
+});
+
+test('rejects malformed and contradictory response schema structure', () => {
+  for (const properties of [null, [], 42, 'invalid']) {
+    assert.throws(() => normalizeEyraSchema({type: 'object', properties}), /Invalid response schema properties/);
+  }
+  for (const items of [null, [], 42, 'invalid', false]) {
+    assert.throws(() => normalizeEyraSchema({type: 'array', items}), /Invalid response schema items/);
+  }
+  assert.throws(() => normalizeEyraSchema({type: 'array', properties: {value: {type: 'string'}}}), /properties require object type/);
+  assert.throws(() => normalizeEyraSchema({type: 'object', items: {type: 'string'}}), /items require array type/);
+  assert.throws(() => normalizeEyraSchema({properties: {}, items: {type: 'string'}}), /both items and properties/);
+  assert.throws(() => normalizeEyraSchema({type: 'object', properties: {nested: {type: 'array', items: null}}}), /Invalid response schema items/);
+});
