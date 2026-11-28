@@ -20,19 +20,23 @@ export async function inspectOpenAiLimit(response) {
   return { quotaExhausted, retryAfter };
 }
 
+// Provider payloads are untrusted, including nested output/content shapes.
+function responseContent(response) {
+  return (Array.isArray(response?.output) ? response.output : [])
+    .flatMap(item => Array.isArray(item?.content) ? item.content : []);
+}
+
 export function outputText(openAiResponse) {
-  return (openAiResponse.output || [])
-    .flatMap(item => item.content || [])
-    .filter(item => item.type === 'output_text')
+  return responseContent(openAiResponse)
+    .filter(item => item?.type === 'output_text' && typeof item.text === 'string')
     .map(item => item.text)
     .join('\n')
     .trim();
 }
 
 export function outputRefusal(openAiResponse) {
-  return (openAiResponse.output || [])
-    .flatMap(item => item.content || [])
-    .find(item => item.type === 'refusal')?.refusal;
+  return responseContent(openAiResponse)
+    .find(item => item?.type === 'refusal' && typeof item.refusal === 'string')?.refusal;
 }
 
 const MAX_SCHEMA_DEPTH = 8;
@@ -43,6 +47,24 @@ export function normalizeEyraSchema(schema, depth = 0) {
     throw new Error('Invalid response schema.');
   }
   if (depth > MAX_SCHEMA_DEPTH) throw new Error('Response schema is too deeply nested.');
+
+  if (schema.properties !== undefined &&
+      (!schema.properties || typeof schema.properties !== 'object' || Array.isArray(schema.properties))) {
+    throw new Error('Invalid response schema properties.');
+  }
+  if (schema.items !== undefined && schema.properties !== undefined) {
+    throw new Error('Response schema cannot declare both items and properties.');
+  }
+  if (schema.properties !== undefined && schema.type !== undefined && schema.type !== 'object') {
+    throw new Error('Response schema properties require object type.');
+  }
+  if (schema.items !== undefined && schema.type !== undefined && schema.type !== 'array') {
+    throw new Error('Response schema items require array type.');
+  }
+  if (schema.items !== undefined &&
+      (!schema.items || typeof schema.items !== 'object' || Array.isArray(schema.items))) {
+    throw new Error('Invalid response schema items.');
+  }
 
   const normalized = {};
   const scalarKeys = [
