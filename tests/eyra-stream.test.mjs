@@ -137,3 +137,28 @@ test('a malformed provider completion stays rejected despite a terminal event', 
     await assert.rejects(relayEyraResponse(stream([{ type: 'response.output_text.delta', delta: 'draft' }, { type: 'response.completed', response: { status: 'completed', output } }]), () => {}));
   }
 });
+
+
+test('browser cancellation interrupts a stalled stream without waiting for another event', async () => {
+  const controller = new AbortController();
+  let cancelled = false;
+  const body = new ReadableStream({ cancel() { cancelled = true; return new Promise(() => {}); } });
+  const pending = readEyraReply(body, { signal: controller.signal });
+  controller.abort();
+  let timer;
+  try {
+    await assert.rejects(Promise.race([pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Stalled stream did not abort')), 500);
+    })]), { name: 'AbortError' });
+    assert.equal(cancelled, true);
+    assert.equal(body.locked, false);
+  } finally { clearTimeout(timer); }
+});
+
+test('already aborted browser reads release the stream without delivering data', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const body = stream([{ type: 'done', text: 'Must not be delivered' }]);
+  await assert.rejects(readEyraReply(body, { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(body.locked, false);
+});
