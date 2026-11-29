@@ -43,7 +43,7 @@ test("legacy duplicate version IDs and nonstandard timestamps require reconcilia
 });
 test("lesson progress policy migration qualifies the progress course ID in its write check", () => {
   const source = readFileSync(
-    new URL("../supabase/migrations/20261128122000_learning_lesson_progress_policy_qualification.sql", import.meta.url),
+    new URL("../supabase/migrations/20261129163112_learning_lesson_progress_policy_qualification.sql", import.meta.url),
     "utf8",
   );
   assert.match(source, /l\.course_id\s*=\s*learning_lesson_progress\.course_id/);
@@ -52,7 +52,7 @@ test("lesson progress policy migration qualifies the progress course ID in its w
 });
 test("foreign-key index migration covers every observed advisor finding", () => {
   const source = readFileSync(
-    new URL("../supabase/migrations/20261128134000_index_uncovered_foreign_keys.sql", import.meta.url),
+    new URL("../supabase/migrations/20261129163111_index_uncovered_foreign_keys.sql", import.meta.url),
     "utf8",
   );
   const expected = [
