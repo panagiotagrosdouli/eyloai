@@ -21,6 +21,7 @@ import {
   sheetCsv,
   sheetPatch,
 } from "@/lib/product-utilities.mjs";
+import { createWorkbookXlsx, importWorkbookXlsx } from "@/lib/xlsx-workbook.mjs";
 import {
   budgetTotals,
   minorToMoney,
@@ -227,6 +228,12 @@ export function Spreadsheet() {
     </ProjectDocumentWorkspace>
   );
 }
+function downloadXlsx(sheet, evaluated = false) {
+  const bytes = createWorkbookXlsx(sheet, evaluated);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const anchor = document.createElement("a"); anchor.href = url; anchor.download = evaluated ? "eylo-workbook-values.xlsx" : "eylo-workbook.xlsx"; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 function SheetEditor({ project, draft, setDraft, busy, setError }) {
   const [showValues, setShowValues] = useState(false);
   return (
@@ -282,6 +289,8 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         >
           Export saved values CSV
         </button>
+        <button className={button} disabled={busy} onClick={() => downloadXlsx(draft)}>Export editable XLSX</button>
+        <button className={button} disabled={busy} onClick={() => downloadXlsx(draft, true)}>Export calculated XLSX</button>
         <button
           className={button}
           onClick={() =>
@@ -317,6 +326,18 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
             }
           }}
         />
+      </label>
+      <label className="block text-sm">
+        Import XLSX into draft
+        <input className="mt-2 block w-full min-w-0 max-w-full text-sm" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            if (file.size > 2 * 1024 * 1024) throw new Error("XLSX exceeds 2 MiB.");
+            if (window.confirm("Replace this workbook draft with the first worksheet from this XLSX file? Unsupported formulas will be rejected.")) setDraft(importWorkbookXlsx(new Uint8Array(await file.arrayBuffer())));
+          } catch (failure) { setError(failure?.message || "XLSX import failed."); }
+          e.target.value = "";
+        }} />
       </label>
       <div className="max-h-[32rem] w-full min-w-0 max-w-full overflow-auto rounded-xl border border-border">
         <table className="w-full text-sm">
