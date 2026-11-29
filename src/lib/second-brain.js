@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { makeEyraCacheKey } from '@/lib/eyra-cache-key.mjs';
 import { formatWorkspaceCoverage } from '@/lib/eyra-workspace-coverage.mjs';
+import { normalizeDailyMission } from '@/lib/eyra-personalization-contract.mjs';
 
 // A mission must never be reused across different accounts on the same browser.
 const dailyMissionCache = new Map();
@@ -176,8 +177,9 @@ Respond as JSON:
     },
   });
 
-  dailyMissionCache.set(cacheKey, result);
-  return result;
+  const mission = normalizeDailyMission(result);
+  dailyMissionCache.set(cacheKey, mission);
+  return mission;
 }
 
 /**
