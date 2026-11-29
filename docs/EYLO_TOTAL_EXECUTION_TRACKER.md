@@ -181,3 +181,13 @@ No production migration, production data write, production deployment, live bill
 | Repository checks | PASS LOCALLY | `npm run check` passed on `4c4b10e`: imports, both TypeScript projects, ESLint, all 1,382 Node tests, production build and configured chunk ceiling. Existing Vite chunk-size/mixed-import advisories remain. |
 | Acceptance boundary | PARTIAL | This fixes exported Markdown injection and source-link formatting only. PDF/DOCX export fidelity, hosted review persistence, independent scientific review and researcher acceptance remain incomplete. |
 
+## 29 November continuation — bounded EYRA personalization caches
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| PR #649 repository state | VERIFIED VIA GITHUB | Branch head `e86e4ad16c4f1835dbcf5b2513d358b89f766dc4`; PR #649 remains open, draft and mergeable against `875594a1f1bfde180c8a59585eb8d9eb74bc8a7b`. GitHub lists 19 changed files at this pre-change head. The earlier user-attached head/status was stale. |
+| EYRA volatile cache ownership and growth | REPAIRED LOCALLY | Monitor, analysis and daily mission caches now clear on observed auth failure/account change, cap retained entries, and avoid saving a response after its account ceased to be active. Keys still scope entries to owner/day/input. No private context is written to persistent storage. |
+| Cache regression tests | PASS LOCALLY | `tests/eyra-cache-key.test.mjs` covers account-switch clearing, auth-unavailable clearing, recency replacement, bounded eviction, limit validation, and owner/context/day isolation. |
+| Full local validation | PASS LOCALLY; EXACT-HEAD CI PENDING | `npm run check` passed on top of `e86e4ad`: import resolution, both TypeScript projects, ESLint, the full Node test suite, production build, and the 683.6 KiB configured chunk ceiling. Existing mixed static/dynamic import and large-chunk advisories remain non-fatal. Hosted checks will trigger from the branch update and must be reviewed separately. |
+| Production and merge boundary | PRESERVED | No production schema/data change, deployment, live billing, main merge, or force-push was performed. |
+
