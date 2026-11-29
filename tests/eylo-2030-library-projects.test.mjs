@@ -13,9 +13,17 @@ test('Library offers the right next step without mistaking a search miss for emp
   assert.ok(library.includes('href="/search"'));
 });
 test('Library search and source actions have accessible names', () => {
-  for (const fragment of ['htmlFor="library-search"', 'id="library-search"', 'aria-pressed={tab === t.key}', 'Open source for', 'Open researcher profile for', 'role="status" aria-live="polite"']) {
+  for (const fragment of ['htmlFor="library-search"', 'id="library-search"', 'aria-pressed={tab === t.key}', 'label="View publication details"', 'label="View researcher profile"', 'role="status" aria-live="polite"']) {
     assert.ok(library.includes(fragment), 'missing library accessibility feature: ' + fragment);
   }
+});
+test('Library uses native expandable source details with an optional original source', () => {
+  const details = readFileSync(new URL('../src/components/discovery/SourceRecordDetails.jsx', import.meta.url), 'utf8');
+  assert.match(library, /<SourceRecordDetails record=\{p\}/);
+  assert.match(library, /<SourceRecordDetails record=\{r\}/);
+  assert.match(details, /<details\b/);
+  assert.match(details, /<summary\b[^>]*>\{label\}<\/summary>/);
+  assert.match(details, /Open original source/);
 });
 test('Project creation has field labels and preserves creation action', () => {
   for (const id of ['new-project-title','new-project-goal','new-project-milestones','new-project-tasks']) {
