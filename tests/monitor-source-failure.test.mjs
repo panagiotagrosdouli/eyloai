@@ -130,3 +130,15 @@ test('safe OpenAlex abstract decoding is used when inserting a new discovery', a
   assert.equal(db.discoveryWrites, 1);
   assert.equal(db.writes[0].lastCheckStatus, 'success');
 });
+
+
+test('OpenAlex 429 is recorded as a failed check with no immediate retry or discovery write', async () => {
+  const db = mockDatabase(() => sourceResponse({ error: 'rate limited' }, 429));
+  const reply = await run();
+  assert.equal(reply.statusCode, 503);
+  assert.equal(reply.data.failed, 1);
+  assert.equal(db.providerCalls, 1);
+  assert.equal(db.discoveryWrites, 0);
+  assert.equal(db.writes[0].lastCheckStatus, 'failed');
+  assert.equal(db.writes[0].lastCheckedAt, undefined);
+});
