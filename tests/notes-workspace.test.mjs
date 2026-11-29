@@ -56,6 +56,8 @@ test('authenticated Notes repository uses the private search RPC and owner-scope
   assert.match(repository, /rpc\('search_notes'/);
   assert.match(repository, /versions\(entityId, limit = 50, expectedOwnerId = null\)[\s\S]*\.eq\('user_id', user\.id\)/);
   assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate, expectedOwnerId = null\)/);
+  assert.match(repository, /deleteIfUnchanged\(entityId, expectedUpdatedDate, expectedOwnerId = null\)[\s\S]*?\.eq\('updated_date', version\)/);
+  assert.match(repository, /deleteIfUnchanged\(entityId, expectedUpdatedDate, expectedOwnerId = null\)[\s\S]*?\.eq\('id', entityId\)\.eq\('user_id', user\.id\)\.eq\('updated_date', version\)/);
   assert.match(repository, /row\?\.user_id !== expectedOwnerId \|\| row\?\.note_id !== entityId/);
   assert.deepEqual(splitPayload({ title: 'Example', version: 99 }), { data: { title: 'Example' } });
 });
@@ -76,4 +78,17 @@ test('Notes page exposes saved CRUD, project links, full-text search, history an
   assert.match(page, /saveNoteRef\.current\?\.\(null, true\)/);
   assert.match(page, /Recovered this note’s unsynced browser-tab draft/);
   assert.match(app, /path="\/notes" element=\{<Notes \/>\}/);
+});
+
+test('Notes CSV import previews mappings and uses the owner-scoped canonical note repository', () => {
+  assert.match(page, /Import CSV/);
+  assert.match(page, /aria-label="Smart CSV import"/);
+  assert.match(page, /mapSmartImportNotes\(importPreview, notes\)/);
+  assert.match(page, /Existing notes will not be overwritten/);
+  assert.match(page, /Note\.create\([\s\S]*?\}, ownerId\)/);
+  assert.match(page, /Note\.get\(item\.id, ownerId\)/);
+  assert.match(page, /Note\.deleteIfUnchanged\([\s\S]*?note\.id[\s\S]*?ownerId/);
+  assert.match(page, /_imported_at_updated_date/);
+  assert.match(page, /smartImportHistoryKey\(ownerId\)/);
+  assert.match(page, /Notes edited since import will be kept/);
 });

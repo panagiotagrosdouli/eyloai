@@ -287,6 +287,18 @@ function entityRepository({ table }) {
       }
       return { id: entityId };
     },
+    async deleteIfUnchanged(entityId, expectedUpdatedDate, expectedOwnerId = null) {
+      const version = requireEntityVersion(expectedUpdatedDate);
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) {
+        throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
+      }
+      const result = await requireSupabase().from(table).delete()
+        .eq('id', entityId).eq('user_id', user.id).eq('updated_date', version)
+        .select('id').maybeSingle();
+      const row = requireVersionedWriteResult(result);
+      return { id: row.id };
+    },
     async clear() {
       if (table !== 'activity_events') throw new Error('Bulk clear is only available for activity history.');
       const user = await currentUser();

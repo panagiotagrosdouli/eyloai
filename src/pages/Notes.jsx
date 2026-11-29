@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
+import { Download, FilePlus2, FileUp, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { normalizeNote, noteMatchesTag, noteToMarkdown } from '@/lib/notes-domain.mjs';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
+import { mapSmartImportNotes, parseSmartImportCsv } from '@/lib/smart-import-csv.mjs';
 
 const EMPTY_NOTE = { title: '', content: '', tags: [], project_id: '' };
 
@@ -37,6 +38,10 @@ function sessionDraftKey(ownerId, noteId) {
   return `eylo:notes:draft:${ownerId}:${noteId || 'new'}`;
 }
 
+function smartImportHistoryKey(ownerId) {
+  return `eylo:smart-import:v1:${ownerId}`;
+}
+
 function readSessionDraft(ownerId, noteId) {
   if (!ownerId) return null;
   try {
@@ -59,6 +64,7 @@ export default function Notes() {
   const focusId = new URLSearchParams(locationSearch).get('focus') || '';
   const ownerRef = useRef(user?.id || null);
   const saveNoteRef = useRef(null);
+  const importFileRef = useRef(null);
   const savingRef = useRef(false);
   const selectionEpochRef = useRef(0);
   const focusedNoteRef = useRef('');
@@ -77,6 +83,11 @@ export default function Notes() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [versionError, setVersionError] = useState('');
+  const [importPreview, setImportPreview] = useState(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+  const [importedNotes, setImportedNotes] = useState([]);
   const editorRef = useRef(editor);
   const tagInputRef = useRef(tagInput);
   const selectedRef = useRef(selected);
@@ -122,6 +133,11 @@ export default function Notes() {
     setError('');
     setNotice('');
     setVersionError('');
+    setImportPreview(null);
+    setImportBusy(false);
+    setImportError('');
+    setImportNotice('');
+    setImportedNotes([]);
     if (user?.id) {
       const recovered = readSessionDraft(user.id, null);
       if (recovered && !new URLSearchParams(window.location.search).get('focus')) {
@@ -132,6 +148,27 @@ export default function Notes() {
       void loadWorkspace(user.id);
     }
     else setLoading(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const ownerId = user?.id;
+    setImportedNotes([]);
+    if (!ownerId) return undefined;
+    let active = true;
+    try {
+      const parsed = JSON.parse(window.sessionStorage.getItem(smartImportHistoryKey(ownerId)) || '[]');
+      if (!Array.isArray(parsed) || parsed.length > 500) throw new Error('Invalid import history');
+      const validEntries = parsed.filter(item => typeof item?.id === 'string');
+      void Promise.all(validEntries.map(item => base44.entities.Note.get(item.id, ownerId).catch(() => null)))
+        .then(rows => {
+          if (active && ownerRef.current === ownerId) setImportedNotes(rows.flatMap((note, index) =>
+            note ? [{ ...note, _imported_at_updated_date: validEntries[index].updated_date }] : [],
+          ));
+      });
+    } catch {
+      try { window.sessionStorage.removeItem(smartImportHistoryKey(ownerId)); } catch { /* Session storage may be unavailable. */ }
+    }
+    return () => { active = false; };
   }, [user?.id]);
 
   const loadVersions = async (noteId, ownerId = ownerRef.current) => {
@@ -300,6 +337,127 @@ export default function Notes() {
     }
   };
 
+  const prepareCsvImport = async (file) => {
+    if (!file) return;
+    setImportError('');
+    setImportNotice('');
+    setImportedNotes([]);
+    try {
+      const parsed = parseSmartImportCsv(await file.text());
+      const byName = name => parsed.headers.find(header => header.toLowerCase() === name);
+      const mapping = {
+        title: byName('title') || parsed.headers[0],
+        content: byName('content') || byName('body') || byName('text') || '',
+        tags: byName('tags') || '',
+      };
+      setImportPreview({ ...parsed, mapping, projectId: '', preview: [] });
+      setImportError(mapping.content ? '' : 'Choose a content column to preview imported notes.');
+    } catch (failure) {
+      setImportPreview(null);
+      setImportError(failure?.message || 'This CSV could not be previewed.');
+    } finally {
+      if (importFileRef.current) importFileRef.current.value = '';
+    }
+  };
+
+  const refreshImportPreview = (next) => {
+    try {
+      const preview = mapSmartImportNotes(next, notes);
+      setImportPreview({ ...next, preview });
+      setImportError('');
+    } catch (failure) {
+      setImportPreview({ ...next, preview: [] });
+      setImportError(failure.message || 'Correct the column mapping.');
+    }
+  };
+
+  const applyCsvImport = async () => {
+    const ownerId = ownerRef.current;
+    if (!ownerId || !importPreview || importBusy) return;
+    let candidates;
+    try {
+      candidates = mapSmartImportNotes(importPreview, notes);
+    } catch (failure) {
+      setImportError(failure.message);
+      return;
+    }
+    const ready = candidates.filter(row => !row.errors.length);
+    if (!ready.length) { setImportError('There are no valid new notes to import.'); return; }
+    if (!window.confirm(`Create ${ready.length} new private note${ready.length === 1 ? '' : 's'}? Existing notes will not be overwritten.`)) return;
+    setImportBusy(true);
+    setImportError('');
+    const saved = [];
+    const projectTitle = importPreview.projectId ? projectById.get(importPreview.projectId)?.title || '' : '';
+    try {
+      for (const row of ready) {
+        if (ownerId !== ownerRef.current) throw new Error('The signed-in account changed during import.');
+        const note = await base44.entities.Note.create({
+          title: row.title, content: row.content, tags: row.tags,
+          project_id: row.project_id, project_title: projectTitle,
+        }, ownerId);
+        saved.push(note);
+      }
+      if (ownerId !== ownerRef.current) return;
+      setNotes(current => [...saved, ...current.filter(note => !saved.some(item => item.id === note.id))]);
+      const savedWithImportVersion = saved.map(note => ({ ...note, _imported_at_updated_date: note.updated_date }));
+      setImportedNotes(savedWithImportVersion);
+      try {
+        window.sessionStorage.setItem(smartImportHistoryKey(ownerId), JSON.stringify(savedWithImportVersion.map(note => ({ id: note.id, updated_date: note.updated_date }))));
+      } catch { /* Saved notes remain authoritative when session storage is unavailable. */ }
+      setImportPreview(null);
+      setImportNotice(`Imported ${saved.length} private note${saved.length === 1 ? '' : 's'}.`);
+      if (saved.length !== ready.length) setImportError('Import stopped before every row was saved. Successfully saved notes are listed for review below.');
+    } catch (failure) {
+      if (ownerId === ownerRef.current) {
+        setNotes(current => [...saved, ...current.filter(note => !saved.some(item => item.id === note.id))]);
+        const savedWithImportVersion = saved.map(note => ({ ...note, _imported_at_updated_date: note.updated_date }));
+        setImportedNotes(savedWithImportVersion);
+        setImportPreview(null);
+        try {
+          window.sessionStorage.setItem(smartImportHistoryKey(ownerId), JSON.stringify(savedWithImportVersion.map(note => ({ id: note.id, updated_date: note.updated_date }))));
+        } catch { /* Saved notes remain authoritative when session storage is unavailable. */ }
+        await loadWorkspace(ownerId);
+        setImportError(`${failure?.message || 'Import stopped.'} ${saved.length} note${saved.length === 1 ? ' was' : 's were'} saved successfully; review before retrying.`);
+      }
+    } finally {
+      if (ownerId === ownerRef.current) setImportBusy(false);
+    }
+  };
+
+  const rollbackCsvImport = async () => {
+    const ownerId = ownerRef.current;
+    if (!ownerId || !importedNotes.length || importBusy) return;
+    if (!window.confirm(`Delete up to ${importedNotes.length} unchanged notes created by this import? Notes edited since import will be kept.`)) return;
+    setImportBusy(true);
+    setImportError('');
+    try {
+      const removedIds = [];
+      for (const note of importedNotes) {
+        if (ownerId !== ownerRef.current) return;
+        try {
+          await base44.entities.Note.deleteIfUnchanged(
+            note.id, note._imported_at_updated_date ?? note.updated_date, ownerId,
+          );
+          removedIds.push(note.id);
+        } catch (failure) {
+          if (!['ENTITY_CONFLICT', 'ENTITY_NOT_FOUND'].includes(failure?.code)) throw failure;
+        }
+      }
+      if (ownerId !== ownerRef.current) return;
+      const removed = new Set(removedIds);
+      setNotes(currentNotes => currentNotes.filter(note => !removed.has(note.id)));
+      setImportedNotes(items => items.filter(note => !removed.has(note.id)));
+      try {
+        window.sessionStorage.setItem(smartImportHistoryKey(ownerId), JSON.stringify(importedNotes.filter(note => !removed.has(note.id)).map(note => ({ id: note.id, updated_date: note._imported_at_updated_date ?? note.updated_date }))));
+      } catch { /* Saved notes remain authoritative when session storage is unavailable. */ }
+      setImportNotice(`Removed ${removedIds.length} unchanged note${removedIds.length === 1 ? '' : 's'}. Edited or inaccessible notes were preserved.`);
+    } catch (failure) {
+      if (ownerId === ownerRef.current) setImportError(failure?.message || 'Rollback could not be completed. Review your notes before retrying.');
+    } finally {
+      if (ownerId === ownerRef.current) setImportBusy(false);
+    }
+  };
+
   saveNoteRef.current = saveNote;
 
   useEffect(() => {
@@ -368,10 +526,79 @@ export default function Notes() {
           <h1 className="eylo-page-heading">Notes</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Private notes with project links, tags, full-text search and recoverable versions.</p>
         </div>
-        <button type="button" onClick={createDraft} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-          <FilePlus2 size={16} aria-hidden="true" /> New note
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <input ref={importFileRef} type="file" accept=".csv,text/csv" className="sr-only"
+            aria-label="Choose a notes CSV file" onChange={event => void prepareCsvImport(event.target.files?.[0])} />
+          <button type="button" onClick={() => importFileRef.current?.click()} disabled={importBusy}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50">
+            <FileUp size={16} aria-hidden="true" /> Import CSV
+          </button>
+          <button type="button" onClick={createDraft} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            <FilePlus2 size={16} aria-hidden="true" /> New note
+          </button>
+        </div>
       </header>
+
+      {(importPreview || importError || importNotice || importedNotes.length > 0) && (
+        <section aria-label="Smart CSV import" className="mb-5 space-y-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="font-semibold">Import notes from CSV</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">Preview column mappings before saving. Imports create new private notes and skip duplicate content; they never overwrite an existing note.</p></div>
+            {importPreview && <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm"
+              disabled={importBusy} onClick={() => { setImportPreview(null); setImportError(''); }}>Discard preview</button>}
+          </div>
+          {importError && <p role="alert" className="text-sm text-destructive">{importError}</p>}
+          {importNotice && <p role="status" className="text-sm text-muted-foreground">{importNotice}</p>}
+          {importPreview && <>
+            <div className="grid gap-3 sm:grid-cols-4">
+              {['title', 'content', 'tags'].map(field => (
+                <label key={field} className="block text-xs font-medium capitalize">{field} column{field === 'tags' ? ' (optional)' : ''}
+                  <select value={importPreview.mapping[field]} disabled={importBusy}
+                    onChange={event => refreshImportPreview({ ...importPreview, mapping: { ...importPreview.mapping, [field]: event.target.value } })}
+                    className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                    {field === 'tags' && <option value="">No tags</option>}
+                    {field !== 'tags' && <option value="">Choose column</option>}
+                    {importPreview.headers.map(header => <option key={header} value={header}>{header}</option>)}
+                  </select>
+                </label>
+              ))}
+              <label className="block text-xs font-medium">Link to project (optional)
+                <select value={importPreview.projectId} disabled={importBusy}
+                  onChange={event => refreshImportPreview({ ...importPreview, projectId: event.target.value })}
+                  className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                  <option value="">No project</option>
+                  {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
+                </select>
+              </label>
+            </div>
+            {importPreview.preview.length > 0 && <>
+              <p className="text-xs">{importPreview.preview.filter(row => !row.errors.length).length} ready · {importPreview.preview.filter(row => row.errors.length).length} skipped · showing up to 10 of {importPreview.preview.length}</p>
+              <ol className="max-h-56 space-y-1 overflow-y-auto rounded-lg bg-secondary/30 p-3 text-xs">
+                {importPreview.preview.slice(0, 10).map(row => <li key={row.rowNumber} className="border-b border-border/60 py-2">
+                  <span className="font-medium">Row {row.rowNumber}: {row.title || 'Untitled'}</span>
+                  {row.errors.length > 0 && <span className="ml-2 text-destructive">{row.errors.join(' ')}</span>}
+                  <p className="mt-1 line-clamp-2 text-muted-foreground">{row.content}</p>
+                </li>)}
+              </ol>
+            </>}
+            <button type="button" disabled={importBusy || !importPreview.preview.some(row => !row.errors.length)}
+              onClick={() => void applyCsvImport()} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {importBusy ? 'Importing…' : 'Create ready notes'}
+            </button>
+          </>}
+          {importedNotes.length > 0 && <button type="button" disabled={importBusy} onClick={() => void rollbackCsvImport()}
+            className="min-h-10 rounded-lg border border-destructive/40 px-3 text-sm text-destructive disabled:opacity-50">
+            Roll back unchanged imported notes
+          </button>}
+          {importedNotes.length > 0 && <button type="button" disabled={importBusy} onClick={() => {
+            try { window.sessionStorage.removeItem(smartImportHistoryKey(ownerRef.current)); } catch { /* This only clears local recovery metadata. */ }
+            setImportedNotes([]);
+            setImportNotice('Cleared this tab’s import recovery list. Saved notes were not changed.');
+          }} className="ml-2 min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">
+            Clear import history
+          </button>}
+        </section>
+      )}
 
       <form onSubmit={runSearch} className="mb-5 flex max-w-2xl gap-2">
         <label htmlFor="note-search" className="sr-only">Search notes</label>
