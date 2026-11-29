@@ -29,6 +29,8 @@ test("CV workspace uses owner-bound, versioned canonical Notes and is routed fro
   assert.match(page, /Note\.create\(payload, ownerId\)/);
   assert.match(page, /Note\.updateIfUnchanged\(selected\.id, payload, selected\.updated_date, ownerId\)/);
   assert.match(page, /Note\.delete\(note\.id, ownerId\)/);
+  assert.match(page, /Discard unsaved CV edits/);
+  assert.match(page, /setBusy\(false\)/);
   assert.match(page, /createCvPdf\(draft\)/);
   assert.match(page, /createCvDocx\(draft\)/);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");

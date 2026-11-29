@@ -4,6 +4,7 @@ import { paginateSearchResults, searchSourcePage, searchWorkspaceRecords } from 
 import { readFileSync } from 'node:fs';
 
 const privateFileSearchMigration = readFileSync(new URL('../supabase/migrations/20261112200000_private_file_search.sql', import.meta.url), 'utf8');
+const learningCourseSearchMigration = readFileSync(new URL('../supabase/migrations/20261129100000_universal_learning_course_search.sql', import.meta.url), 'utf8');
 
 const collections = {
   Project: [{ id: 'p1', title: 'Climate adaptation', description: 'Coastal resilience' }],
@@ -89,5 +90,25 @@ test('private file search migration enforces authenticated owner scope, bounded 
   assert.doesNotMatch(privateFileSearchMigration, /storage\.objects|download\(/i);
   assert.match(privateFileSearchMigration, /grant execute on function public\.search_private_files\(text, integer, integer\) to authenticated/i);
   assert.match(privateFileSearchMigration, /revoke all on function public\.search_private_files\(text, integer, integer\) from public, anon/i);
+});
+
+test('private learning courses are searchable and open the exact owned course in Learn', async () => {
+  const local = searchWorkspaceRecords({ LearningCourse: [{ id: 'course/1', title: 'Climate methods', subject: 'Sampling', description: 'Course outline' }] }, 'sampling');
+  assert.equal(local[0].href, '/learn?course=course%2F1');
+  let call;
+  const result = await searchSourcePage({ rpc: async (...args) => { call = args; return { data: { total: 1, page: 1, page_size: 20, items: [{ id: 'course/1', title: 'Climate methods', snippet: 'Course outline', score: 0.4 }] }, error: null }; }, source: 'LearningCourse', query: 'sampling' });
+  assert.equal(call[0], 'search_workspace_records');
+  assert.equal(call[1].p_source, 'LearningCourse');
+  assert.equal(result.items[0].href, '/learn?course=course%2F1');
+  assert.equal(result.items[0].sourceLabel, 'Learn courses');
+  assert.match(learningCourseSearchMigration, /security invoker/i);
+  assert.match(learningCourseSearchMigration, /auth\.uid\(\)/i);
+  assert.match(learningCourseSearchMigration, /r\.user_id = \$1/g);
+  assert.match(learningCourseSearchMigration, /learning_courses_workspace_search_fts_idx/);
+  assert.match(learningCourseSearchMigration, /p_source = 'LearningCourse'/);
+  assert.match(learningCourseSearchMigration, /grant execute on function public\.search_workspace_records\(text, text, integer, integer\) to authenticated/i);
+  const learn = readFileSync(new URL('../src/pages/Learn.jsx', import.meta.url), 'utf8');
+  assert.match(learn, /searchParams\.get\('course'\)/);
+  assert.match(learn, /load\(routeCourseId, user\.id\)/);
 });
 

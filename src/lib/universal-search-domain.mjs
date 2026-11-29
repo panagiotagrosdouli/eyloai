@@ -8,6 +8,7 @@ const SOURCE_CONFIG = Object.freeze({
   SavedPaper: { label: 'Saved research', href: item => `/library?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'abstract', 'authors', 'doi'] },
   Idea: { label: 'Ideas', href: item => `/ideas?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description', 'content'] },
   EyloFile: { label: 'EYLO Files', href: item => `/files?focus=${encodeURIComponent(item.id)}`, fields: ['name', 'description'] },
+  LearningCourse: { label: 'Learn courses', href: item => `/learn?course=${encodeURIComponent(item.id)}`, fields: ['title', 'subject', 'description'] },
 });
 
 export const UNIVERSAL_SEARCH_PAGE_SIZE = 20;

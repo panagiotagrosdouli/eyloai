@@ -43,11 +43,13 @@ export default function CvBuilder() {
   useEffect(() => {
     ownerRef.current = owner;
     setDraft({ ...EMPTY_CV }); setSaved([]); setSelected(null); setError(""); setNotice("");
+    setBusy(false);
     void load(owner);
     return () => { if (ownerRef.current === owner) ownerRef.current = null; };
   }, [owner]);
 
   const open = (note) => {
+    if (dirty && !window.confirm("Discard unsaved CV edits and open this saved version?")) return;
     const value = /** @type {Record<string, string> | null} */ (parseCvNote(note));
     if (!value) return;
     setSelected(note); setDraft(value); setError(""); setNotice("");
@@ -102,7 +104,7 @@ export default function CvBuilder() {
       <header><p className="eylo-eyebrow">Private career workspace</p><h1 className="eylo-page-heading">CV Builder</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create and revise a structured CV. Saved drafts are private Notes with version history. Review the exported document before sharing it.</p></header>
       {error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error}</p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       <form onSubmit={save} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <div className="flex flex-wrap gap-2"><button className={`${button} bg-primary text-primary-foreground`} disabled={busy || loading || !dirty}>Save private CV</button><button type="button" className={button} disabled={busy} onClick={() => { setSelected(null); setDraft({ ...EMPTY_CV }); setError(""); setNotice(""); }}>New CV</button><button type="button" className={button} disabled={busy} onClick={exportPdf}>Export PDF</button><button type="button" className={button} disabled={busy} onClick={() => void exportDocx()}>Export DOCX</button></div>
+        <div className="flex flex-wrap gap-2"><button className={`${button} bg-primary text-primary-foreground`} disabled={busy || loading || !dirty}>Save private CV</button><button type="button" className={button} disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved CV edits and start a new CV?")) return; setSelected(null); setDraft({ ...EMPTY_CV }); setError(""); setNotice(""); }}>New CV</button><button type="button" className={button} disabled={busy} onClick={exportPdf}>Export PDF</button><button type="button" className={button} disabled={busy} onClick={() => void exportDocx()}>Export DOCX</button></div>
         {fields.map(([key, label, type]) => <label key={key} className="block text-sm font-medium">{label}{type === "textarea" ? <textarea className={control} rows={key === "summary" ? 4 : 6} maxLength={12000} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} /> : <input className={control} type={type} maxLength={key === "name" ? 160 : 254} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} />}</label>)}
       </form>
       <section aria-label="CV preview" className="rounded-2xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Preview</h2><pre className="mt-3 whitespace-pre-wrap break-words text-sm">{cvPlainText(draft)}</pre></section>

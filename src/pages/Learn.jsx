@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
@@ -20,6 +20,8 @@ const outlineSchema = {
 
 export default function Learn() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const routeCourseId = searchParams.get('course') || '';
   const ownerRef = useRef(user?.id || null);
   const loadGenerationRef = useRef(0);
   const [courses, setCourses] = useState([]);
@@ -81,9 +83,9 @@ export default function Learn() {
     setTitle(''); setSubject(''); setSourceNoteId(''); setSourceText(''); setConsent(false);
     abortRef.current?.abort(); setGenerating(false); setSaving(false); setPendingLessonId('');
     setError(''); setStatus('');
-    if (user?.id) void load('', user.id);
+    if (user?.id) void load(routeCourseId, user.id);
     else setLoading(false);
-  }, [user?.id, load]);
+  }, [user?.id, load, routeCourseId]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const selectedCourse = loadedOwnerId === user?.id ? courses.find(course => course.id === selectedCourseId) || null : null;

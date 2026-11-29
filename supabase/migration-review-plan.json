@@ -278,6 +278,12 @@
       "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
       "classification": "canonical-local-replay",
       "reason": "Skip redundant project-linked record updates during Auth account cascades without broadening Auth write grants; local-only acceptance."
+    },
+    {
+      "name": "20261129100000_universal_learning_course_search.sql",
+      "sha256": "26801ba3a1d24675546e96014119d1a583ffad3cdcccda45b57f983b8c961cec",
+      "classification": "excluded-pending-review",
+      "reason": "Adds owner-scoped Learn course search; disposable PostgreSQL replay and database permission acceptance have not run, and this entry does not authorize hosted or production application."
     }
   ]
 }
