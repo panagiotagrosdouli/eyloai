@@ -146,7 +146,26 @@ test('EURAXESS never invents a job when all official sources fail', async () => 
     await handler({ method: 'GET', headers: {}, query: { q: 'doctoral' } }, response);
     assert.equal(response.statusCode, 502);
     assert.equal(response.body.code, 'EURAXESS_UPSTREAM_UNAVAILABLE');
-    assert.equal(calls, 2);
+    assert.equal(calls, 4);
     assert.equal(response.body.items, undefined);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('EURAXESS falls back beyond Sweden and tolerates invalid numeric entities', async () => {
+  const previousFetch = globalThis.fetch;
+  const hosts = [];
+  globalThis.fetch = async url => {
+    hosts.push(new URL(url).hostname);
+    if (hosts.length < 3) return { ok: false, status: 503 };
+    return { ok: true, text: async () => currentEuraxessMarkup.replace('Research on climate adaptation.', 'Research on climate &#99999999; adaptation.') };
+  };
+  try {
+    const response = createResponse();
+    await handler({ method: 'GET', headers: {}, query: { q: 'climate' } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(hosts[2], 'www.euraxess.es');
+    assert.equal(response.body.source_mirror, true);
+    assert.match(response.body.items[0].description, /adaptation/);
   } finally { globalThis.fetch = previousFetch; }
 });
