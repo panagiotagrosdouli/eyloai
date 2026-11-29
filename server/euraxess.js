@@ -2,19 +2,21 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 const SOURCE = 'https://euraxess.ec.europa.eu/jobs/search';
 // EURAXESS country portals are official mirrors, not third-party job aggregators.
 // Use only a fixed allowlist, never a URL derived from the user's query.
-const SEARCH_SOURCES = [SOURCE, 'https://www.euraxess.se/jobs/search'];
+const SEARCH_SOURCES = [SOURCE, 'https://www.euraxess.se/jobs/search', 'https://www.euraxess.es/jobs/search', 'https://www.euraxess.am/jobs/search'];
+const SOURCE_HOSTS = new Set(SEARCH_SOURCES.map(source => new URL(source).hostname));
 const MAX_QUERY_LENGTH = 180;
 const MAX_RESULTS = 50;
 const MAX_PAGE = 99;
 const TIMEOUT_MS = 6000;
 
 function decodeEntities(value = '') {
+  const decodePoint = (number) => Number.isInteger(number) && number >= 0 && number <= 0x10ffff ? String.fromCodePoint(number) : ' ';
   return String(value)
     .replace(/&amp;/gi, '&').replace(/&nbsp;/gi, ' ')
     .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+    .replace(/&#(\d+);/g, (_, n) => decodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => decodePoint(parseInt(n, 16)));
 }
 
 function plainText(value = '') {
@@ -70,7 +72,7 @@ function extractJobs(html, sourcePage = SOURCE) {
     description = description.replace(/\bJOB\b/g, ' ').replace(/\s+/g, ' ').trim();
     const posting = new URL(jobLink[1], sourcePage);
     if (posting.protocol !== 'https:'
-        || !new Set(['euraxess.ec.europa.eu', 'www.euraxess.se']).has(posting.hostname)
+        || !SOURCE_HOSTS.has(posting.hostname)
         || !/^\/jobs\/\d+\/?$/.test(posting.pathname)
         || posting.username || posting.password) continue;
     // The same official job ID may be served on national mirrors.
@@ -81,7 +83,7 @@ function extractJobs(html, sourcePage = SOURCE) {
       title,
       organization: plainText(organizationLink?.[2] || ''),
       country,
-      description: description.slice(0, 700),
+      description: description.slice(0, 4000),
       deadline: deadlineMatch?.[1]?.trim() || '',
       source: 'EURAXESS',
       source_url: sourceUrl,
