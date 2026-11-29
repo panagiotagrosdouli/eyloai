@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
@@ -767,9 +768,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                       <p className="text-xs text-muted-foreground mt-0.5 capitalize">{inst.type}{inst.country && ` · ${inst.country}`}</p>
                     </div>
                     {inst.url && (
-                      <a href={inst.url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg hover:bg-secondary transition-colors">
-                        <ExternalLink size={13} className="text-muted-foreground" />
-                      </a>
+                      <SourceRecordDetails record={inst} label="View institution details" />
                     )}
                   </div>
                   <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
@@ -895,10 +894,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                           {f.deadline && <span>Deadline: {f.deadline}</span>}
                           {f.agency && <span>{f.agency}</span>}
                           {f.url && (
-                            <a href={f.url} target="_blank" rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] text-primary font-medium hover:underline">
-                              <ExternalLink size={10} /> Open Grant Page
-                            </a>
+                            <SourceRecordDetails record={f} label="View funding details" />
                           )}
                           {f.source && <span className="text-[10px] text-muted-foreground">Source: {f.source}</span>}
                         </div>
@@ -985,9 +981,7 @@ function PaperCard({ paper, onSave, projectId, rank }) {
             <Bookmark size={13} className="text-muted-foreground" />
           </button>
           {paper.url && (
-            <a href={paper.url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg hover:bg-secondary transition-colors">
-              <ExternalLink size={13} className="text-muted-foreground" />
-            </a>
+            <SourceRecordDetails record={paper} label="View publication details" />
           )}
         </div>
       </div>
@@ -1026,9 +1020,7 @@ function ResearcherCard({ researcher, onSave }) {
             <Bookmark size={13} className="text-muted-foreground" />
           </button>
           {researcher.profile_url && (
-            <a href={researcher.profile_url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg hover:bg-secondary transition-colors">
-              <ExternalLink size={13} className="text-muted-foreground" />
-            </a>
+            <SourceRecordDetails record={researcher} label="View researcher profile" />
           )}
         </div>
       </div>
