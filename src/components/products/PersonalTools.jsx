@@ -1,5 +1,5 @@
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
-import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
+import { loadCanonicalMemorySources } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -122,29 +122,12 @@ function Memory() {
       if (session.user.id !== user?.id) {
         throw new Error("Your account changed. Reload the workspace.");
       }
-      const [notes, projects, messages] = await Promise.all([
-        base44.entities.Note.list("-updated_date", 1000),
-        base44.entities.Project.list("-updated_date", 1000),
-        requireSupabase()
-          .from("eyra_messages")
-          .select("id,user_id,conversation_id,content,created_date")
-          .eq("user_id", session.user.id)
-          .order("created_date", { ascending: false })
-          .limit(1000),
-      ]);
-      // A missing optional conversation table must not hide available private
-      // Notes and projects; denied access and other backend errors still fail.
-      const { records: eyraRows, historyAvailable } = readOptionalEyraMessages(
-        messages, session.user.id,
-      );
-      if (
-        new TextEncoder().encode(
-          JSON.stringify([notes, projects, eyraRows]),
-        ).length > 20971520
-      )
-        throw new Error(
-          "Loaded memory sources exceed the 20 MiB reading budget. Use scoped Workspace Search instead.",
-        );
+      const { notes, projects, eyraMessages: eyraRows, historyAvailable, bytes } = await loadCanonicalMemorySources({
+        entities: base44.entities,
+        supabase: requireSupabase(),
+        ownerId: session.user.id,
+        isCurrentOwner: ownerId => ownerId === user?.id,
+      });
       if (!state.alive.current || generation !== requestGeneration.current) return;
       setSources([
         ...notes.map((n) => ({
@@ -173,17 +156,15 @@ function Memory() {
       setLoadedOwnerId(session.user.id);
       setLoaded(true);
       state.setNotice(
-        historyAvailable
-          ? "Loaded up to 1,000 recent records per source."
-          : "Notes and projects loaded. EYRA message history is not configured yet.",
+        `${historyAvailable ? "Loaded all available saved sources" : "Loaded all available Notes and projects; EYRA message history is not configured"} (${(bytes / 1024).toFixed(1)} KiB).`,
       );
     });
   return (
     <div className="space-y-4">
       <p className="text-sm">
-        Search your saved Notes and projects, plus EYRA messages where available,
-        without sending them to an AI model. Matches use all search words and
-        cover only the sources successfully loaded.
+        Search all your saved Notes and projects, plus EYRA messages where
+        available, without sending them to an AI model. Matches use all search
+        words and report an error if any source page cannot be verified.
       </p>
       <Status state={state} />
       <button className={button} disabled={state.busy || !user?.id} onClick={load}>
