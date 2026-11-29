@@ -479,3 +479,21 @@ for (const [provider, parameter] of [['arxiv','start'], ['crossref','offset'], [
     } finally { globalThis.fetch = old; }
   });
 }
+
+
+test('OpenAlex institution metadata uses a longer cache lifetime without caching errors', async () => {
+  const previous = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ results: [] }), { headers: { 'content-type': 'application/json' } });
+    const result = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, result);
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.headers['cache-control'], 'public, s-maxage=21600, stale-while-revalidate=600');
+    scholarlyResilience.reset();
+    globalThis.fetch = async () => new Response('limited', { status: 429 });
+    const failure = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, failure);
+    assert.equal(failure.statusCode, 429);
+    assert.equal(failure.headers['cache-control'], 'no-store');
+  } finally { globalThis.fetch = previous; }
+});

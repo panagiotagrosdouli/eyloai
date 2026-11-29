@@ -23,6 +23,9 @@ const MAX_LIMIT = 30;
 // arXiv may take close to ten seconds to answer from the production region.
 const UPSTREAM_TIMEOUT_MS = 15_000;
 
+// Institutional and author metadata change less frequently than paper search results.
+const providerCacheTtl = provider => ['openalex_authors', 'openalex_institutions'].includes(provider) ? 21_600 : 300;
+
 function abortableDelay(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
@@ -298,7 +301,7 @@ export default async function handler(request, response) {
           provider: providerGroup,
           body: body.toString('utf8'),
           contentType,
-          ttlSeconds: provider === 'openalex_authors' ? 21_600 : 300,
+          ttlSeconds: providerCacheTtl(provider),
         });
       } catch {
         console.warn('EYLO_SCHOLARLY_CACHE_WRITE_FAILED', { provider: providerGroup });
@@ -355,7 +358,7 @@ export default async function handler(request, response) {
     response.setHeader('X-EYLO-Cache', outcome.cache || 'MISS');
     response.setHeader(
       'Cache-Control',
-      outcome.status === 200 ? (provider === 'openalex_authors' ? 'public, s-maxage=21600, stale-while-revalidate=600' : 'public, s-maxage=300, stale-while-revalidate=600') : 'no-store',
+      outcome.status === 200 ? `public, s-maxage=${providerCacheTtl(provider)}, stale-while-revalidate=600` : 'no-store',
     );
     response.setHeader('X-EYLO-Source', provider);
     return response.send(outcome.body);
