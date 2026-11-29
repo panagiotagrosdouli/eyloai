@@ -171,7 +171,7 @@ test('author discovery requests server-cached worldwide pages for six hours', ()
   const proxy = readFileSync(new URL('../api/discovery.js', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../src/lib/eyra-api.js', import.meta.url), 'utf8');
   assert.match(proxy, /page: String\(page\)/);
-  assert.match(proxy, /s-maxage=21600/);
+  assert.match(proxy, /providerCacheTtl = provider => \['openalex_authors', 'openalex_institutions'\].*21_600 : 300/);
   assert.match(proxy, /Page must be between 1 and 200/);
   assert.match(client, /params\.set\('page', String\(page\)\)/);
 });
