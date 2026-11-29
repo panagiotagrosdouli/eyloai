@@ -28,13 +28,16 @@ test('PhD source URLs remain fixed to known hosts with encoded, bounded search t
   assert.ok(phdSearchKeywords('PhD ' + 'x'.repeat(500)).length <= 180);
 });
 
-test('PhD source-first links are visible even while API and job feeds are loading', () => {
+test('PhD in-app search and optional source links render independently of feed loading', () => {
   assert.match(routes, /path="\/find-phd"/);
   assert.match(careers, /showPhdSources && \(/);
   assert.match(careers, /href=\{phdLinks\.findaphd\}/);
   assert.match(careers, /href=\{phdLinks\.euraxess\}/);
-  assert.match(careers, /Results open on the provider website/);
+  assert.match(careers, /Search PhD listings in EYLO/);
+  assert.match(careers, /Optional external source searches/);
+  assert.match(careers, /FindAPhD is not connected to the in-app feed/);
+  assert.match(careers, /<SourceRecordDetails record=\{item\}/);
   const sourceBlock = careers.indexOf('{showPhdSources && (');
   const loadingBlock = careers.indexOf('{loading && <div role="status"');
-  assert.ok(sourceBlock >= 0 && sourceBlock < loadingBlock, 'source navigation should render before result loading states');
+  assert.ok(sourceBlock >= 0 && sourceBlock < loadingBlock, 'PhD controls should render before result loading states');
 });
