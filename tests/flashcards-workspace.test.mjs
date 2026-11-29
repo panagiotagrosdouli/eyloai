@@ -78,3 +78,14 @@ test('Auth account deletion skips redundant project-unlink writes across linked 
   assert.equal((migration.match(/security invoker/g) ?? []).length, 4);
   assert.match(migration, /unlink_deleted_project_flashcard_decks/);
 });
+
+
+test('repeated flashcard reviews remain within persisted scheduling bounds', () => {
+  const reviewed = gradeFlashcard(card({ interval: 36500, repetitions: 100000, ease_factor: 3 }), 5, '2026-11-29');
+  assert.equal(reviewed.interval, 36500);
+  assert.equal(reviewed.repetitions, 100000);
+  assert.deepEqual(normalizeFlashcard(reviewed), reviewed);
+  assert.doesNotThrow(() => gradeFlashcard(reviewed, 5, '2026-11-30'));
+  for (const grade of [null, false, '', '5']) assert.throws(() => gradeFlashcard(card(), grade, '2026-11-29'), error => error.code === 'FLASHCARD_VALIDATION');
+  for (const date of ['', null, '2026-02-30']) assert.throws(() => gradeFlashcard(card(), 4, date), error => error.code === 'FLASHCARD_VALIDATION');
+});

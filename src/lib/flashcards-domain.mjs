@@ -79,10 +79,10 @@ function addDays(dateValue, days) {
 }
 
 export function gradeFlashcard(cardInput, grade, today = new Date().toISOString().slice(0, 10)) {
-  const quality = Number(grade);
+  const quality = typeof grade === 'number' ? grade : Number.NaN;
   if (!Number.isInteger(quality) || quality < 0 || quality > 5) throw invalid('Review grade must be an integer from 0 to 5.');
   const card = normalizeFlashcard(cardInput);
-  validateOptionalDate(today, 'Review date');
+  if (!validateOptionalDate(today, 'Review date')) throw invalid('Review date is required.');
   let interval = card.interval;
   let repetitions = card.repetitions;
   let easeFactor = card.ease_factor;
@@ -91,10 +91,10 @@ export function gradeFlashcard(cardInput, grade, today = new Date().toISOString(
     repetitions = 0;
     interval = 1;
   } else {
-    repetitions += 1;
+    repetitions = Math.min(100000, repetitions + 1);
     if (repetitions === 1) interval = 1;
     else if (repetitions === 2) interval = 6;
-    else interval = Math.max(1, Math.round(interval * easeFactor));
+    else interval = Math.min(36500, Math.max(1, Math.round(interval * easeFactor)));
   }
 
   const qualityGap = 5 - quality;
