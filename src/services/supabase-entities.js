@@ -286,10 +286,11 @@ function entityRepository({ table }) {
      * Opt-in compare-and-set update for documents with concurrent editors.
      * Keep the original full update API for unrelated existing workflows.
      */
-    async updateIfUnchanged(entityId, patch, expectedUpdatedDate) {
+    async updateIfUnchanged(entityId, patch, expectedUpdatedDate, expectedOwnerId = null) {
       const version = requireEntityVersion(expectedUpdatedDate);
       const user = await currentUser();
-      const existing = await this.get(entityId);
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+      const existing = await this.get(entityId, user.id);
       const { id: _id, created_date: _created, updated_date: _updated, ...current } = existing;
       const write = splitPayload({ ...current, ...patch });
       const result = await requireSupabase().from(table).update(write)

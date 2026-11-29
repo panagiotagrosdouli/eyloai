@@ -25,6 +25,7 @@ const KIND_LABELS = { study: 'Study session', syllabus: 'Syllabus item', exam: '
 export default function StudyPlanner() {
   const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const operationRef = useRef(null);
   const [items, setItems] = useState([]);
   const [goals, setGoals] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -43,9 +44,9 @@ export default function StudyPlanner() {
     setLoading(true);
     setError('');
     const [itemResult, goalResult, projectResult] = await Promise.allSettled([
-      base44.entities.LifeTask.filter({ area: 'study' }, '-updated_date', 1000),
-      base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.LifeTask.filter({ area: 'study' }, '-updated_date', 1000, ownerId),
+      base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (itemResult.status === 'fulfilled') setItems(sortLifeTasks(itemResult.value));
@@ -59,6 +60,8 @@ export default function StudyPlanner() {
 
   useEffect(() => {
     ownerRef.current = user?.id || null;
+    operationRef.current = null;
+    setSaving(false);
     setItems([]);
     setGoals([]);
     setProjects([]);
@@ -87,6 +90,8 @@ export default function StudyPlanner() {
   }), [items, filter]);
 
   const resetEditor = () => {
+    if (operationRef.current) return;
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
     setSelected(null);
     setEditor(EMPTY_ITEM);
     setBaseline(EMPTY_ITEM);
@@ -95,6 +100,7 @@ export default function StudyPlanner() {
   };
 
   const chooseItem = item => {
+    if (operationRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     const next = copyItem(item);
     setSelected(item);
@@ -107,7 +113,9 @@ export default function StudyPlanner() {
   const save = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {};
+    operationRef.current = operation;
     setSaving(true);
     setError('');
     setNotice('');
@@ -116,8 +124,8 @@ export default function StudyPlanner() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.LifeTask.create(savePayload);
+        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.LifeTask.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyItem(saved));
@@ -130,22 +138,31 @@ export default function StudyPlanner() {
         ? 'This study item changed in another tab. Reload the latest version before saving.'
         : saveError?.message || 'The study item could not be saved. Your draft is still here.');
     } finally {
-      setSaving(false);
+      if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
   };
 
   const complete = async item => {
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {};
+    operationRef.current = operation;
+    setSaving(true);
     const status = item.status === 'done' ? 'todo' : 'done';
     try {
-      const saved = await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date);
+      const saved = await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
+      setItems(current => sortLifeTasks(current.map(value => value.id === saved.id ? saved : value)));
+      if (selected?.id === saved.id) {
+        setSelected(saved);
+        setEditor(current => ({ ...current, status: saved.status, updated_date: saved.updated_date }));
+        setBaseline(current => ({ ...current, status: saved.status, updated_date: saved.updated_date }));
+      }
       let nextOccurrence = null;
       if (status === 'done' && item.recurrence && item.recurrence !== 'none' && item.due_date) {
         const nextDate = nextLifeTaskDate(item.due_date, item.recurrence);
         const parentId = item.recurrence_parent_id || item.id;
-        const existing = await base44.entities.LifeTask.filter({ recurrence_parent_id: parentId, recurrence_instance_date: nextDate }, '-created_date', 1);
+        const existing = await base44.entities.LifeTask.filter({ recurrence_parent_id: parentId, recurrence_instance_date: nextDate }, '-created_date', 1, ownerId);
         if (ownerId !== ownerRef.current) return;
         nextOccurrence = existing[0] || await base44.entities.LifeTask.create({
           title: item.title,
@@ -162,20 +179,17 @@ export default function StudyPlanner() {
           due_date: nextDate,
           project_id: item.project_id || null,
           project_title: item.project_title || '',
-        });
+        }, ownerId);
       }
       if (ownerId !== ownerRef.current) return;
       setItems(current => sortLifeTasks([
         ...current.map(value => value.id === saved.id ? saved : value),
         ...(nextOccurrence && !current.some(value => value.id === nextOccurrence.id) ? [nextOccurrence] : []),
       ]));
-      if (selected?.id === saved.id) {
-        setSelected(saved);
-        setEditor(copyItem(saved));
-        setBaseline(copyItem(saved));
-      }
     } catch (updateError) {
-      if (ownerId === ownerRef.current) setError(updateError?.code === 'ENTITY_CONFLICT' ? 'This study item changed elsewhere. Reload it before updating.' : updateError?.message || 'Study item status could not be updated.');
+      if (ownerId === ownerRef.current) setError(updateError?.code === 'ENTITY_CONFLICT' ? 'This study item changed elsewhere. Reload it before updating.' : 'Study item or next recurrence could not be confirmed. Reload before retrying.');
+    } finally {
+      if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
   };
 
@@ -206,7 +220,7 @@ export default function StudyPlanner() {
         <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="study-items-heading">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id="study-items-heading" className="text-sm font-semibold">Schedule <span className="font-normal text-muted-foreground">({visible.length})</span></h2><label className="sr-only" htmlFor="study-filter">Filter plan items</label><select id="study-filter" value={filter} onChange={event => setFilter(event.target.value)} className="min-h-9 rounded-lg border border-border bg-background px-3 text-xs"><option value="upcoming">Open items</option><option value="all">All items</option><option value="overdue">Overdue</option><option value="exams">Exams</option><option value="completed">Completed</option></select></div>
           {loading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading study plan…</p>
-            : visible.length ? <ul className="space-y-2">{visible.map(item => <li key={item.id} className={`rounded-lg border px-3 py-3 ${selected?.id === item.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><div className="flex items-start gap-3"><button type="button" onClick={() => void complete(item)} aria-label={`${item.status === 'done' ? 'Reopen' : 'Complete'} ${item.title}`} className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${item.status === 'done' ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>{item.status === 'done' && <Check size={12} />}</button><button type="button" onClick={() => chooseItem(item)} className="min-w-0 flex-1 text-left"><span className={`block truncate text-sm font-medium ${item.status === 'done' ? 'text-muted-foreground line-through' : ''}`}>{item.title}</span><span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span>{KIND_LABELS[item.kind] || 'Study task'}</span><span>{dateLabel(item.due_date)}</span>{item.course && <span>{item.course}</span>}{item.syllabus_item && <span>{item.syllabus_item}</span>}{item.project_id && <span>{projectNames.get(item.project_id) || item.project_title || 'Linked project'}</span>}</span></button></div></li>)}</ul>
+            : visible.length ? <ul className="space-y-2">{visible.map(item => <li key={item.id} className={`rounded-lg border px-3 py-3 ${selected?.id === item.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><div className="flex items-start gap-3"><button type="button" onClick={() => void complete(item)} disabled={saving} aria-label={`${item.status === 'done' ? 'Reopen' : 'Complete'} ${item.title}`} className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${item.status === 'done' ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>{item.status === 'done' && <Check size={12} />}</button><button type="button" onClick={() => chooseItem(item)} className="min-w-0 flex-1 text-left"><span className={`block truncate text-sm font-medium ${item.status === 'done' ? 'text-muted-foreground line-through' : ''}`}>{item.title}</span><span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span>{KIND_LABELS[item.kind] || 'Study task'}</span><span>{dateLabel(item.due_date)}</span>{item.course && <span>{item.course}</span>}{item.syllabus_item && <span>{item.syllabus_item}</span>}{item.project_id && <span>{projectNames.get(item.project_id) || item.project_title || 'Linked project'}</span>}</span></button></div></li>)}</ul>
               : <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center"><BookOpen size={24} className="mx-auto text-muted-foreground" /><p className="mt-2 text-sm font-medium">No study items yet</p><p className="mt-1 text-xs text-muted-foreground">Add a syllabus section, study session or exam date to start your plan.</p><button type="button" onClick={resetEditor} className="mt-3 text-xs font-semibold text-primary underline">Add first item</button></div>}
           {goals.length > 0 && <div className="mt-5 border-t border-border pt-4"><div className="flex items-center justify-between"><h3 className="text-xs font-semibold">Study goals</h3><Link to="/life/goals" className="text-xs text-primary underline">Manage goals</Link></div><ul className="mt-2 space-y-2">{goals.map(goal => <li key={goal.id} className="flex items-center justify-between gap-3 text-xs"><span className="truncate">{goal.title}</span><span className="shrink-0 text-muted-foreground">{goal.milestones?.filter(step => step.complete).length || 0}/{goal.milestones?.length || 0} milestones</span></li>)}</ul></div>}
         </section>
