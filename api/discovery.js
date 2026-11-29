@@ -340,10 +340,10 @@ export default async function handler(request, response) {
         response.setHeader('Retry-After', String(retryAfterSeconds));
       }
       const code = outcome.status === 429
-        ? 'SOURCE_RATE_LIMITED'
+        ? (outcome.coordinationDenied || outcome.coordinationBusy ? 'SOURCE_COORDINATION_DEFERRED' : 'SOURCE_RATE_LIMITED')
         : outcome.status >= 500 ? 'SOURCE_UNAVAILABLE' : 'SOURCE_REQUEST_FAILED';
       const error = outcome.status === 429
-        ? 'Scholarly source is rate limited.'
+        ? (code === 'SOURCE_COORDINATION_DEFERRED' ? 'EYLO temporarily deferred this scholarly request.' : 'Scholarly source is rate limited.')
         : outcome.status >= 500 ? 'Scholarly source is temporarily unavailable.' : 'Scholarly source rejected the request.';
       return response.status(outcome.status).json({ error, code });
     }
