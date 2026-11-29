@@ -58,20 +58,30 @@ def sql(text):
     run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', input=text, text=True)
 
 def sql_database(database, text):
-    return subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-U', 'postgres', '-d', database,
+    result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-d', database,
         '-v', 'ON_ERROR_STOP=1', '-q', '-A', '-t', '-F', '|'], env=ENV, check=True,
-        input=text, text=True, capture_output=True).stdout.strip()
+        input=text, text=True, capture_output=True)
+    return result.stdout.strip()
 
 def verify_scholarly_recovery_atomicity_and_restore():
-    manifest_path = ROOT / 'docs/release/manifests/scholarly-provider-coordination.json'
-    manifest = json.loads(manifest_path.read_text())
-    candidate = manifest['migration']
-    source = ROOT / 'supabase/migrations' / candidate['file']
+    migration_name = '20261128145000_scholarly_provider_coordination.sql'
+    review_plan = json.loads((ROOT / 'supabase/migration-review-plan.json').read_text())
+    candidate = next((row for row in review_plan['files'] if row['name'] == migration_name), None)
+    if review_plan.get('remote_application_authorized') is not False or candidate is None:
+        raise RuntimeError('The scholarly migration is not pinned for disposable-only acceptance.')
+    recovery_manifest = json.loads((ROOT / 'docs/release/manifests/scholarly-provider-coordination.json').read_text())
+    manifest_candidate = recovery_manifest.get('migration', {})
+    if recovery_manifest.get('production_ddl_authorized') is not False \
+            or manifest_candidate.get('file') != migration_name \
+            or manifest_candidate.get('version') != '20261128145000' \
+            or manifest_candidate.get('sha256') != candidate.get('sha256'):
+        raise RuntimeError('The recovery manifest and local-only migration review plan must pin the same migration.')
+    source = ROOT / 'supabase/migrations' / migration_name
     migration = source.read_text()
-    if candidate['version'] != '20261128145000' or hashlib.sha256(source.read_bytes()).hexdigest() != candidate['sha256']:
-        raise RuntimeError('Scholarly coordination migration does not match its public SHA/version pin.')
+    if hashlib.sha256(source.read_bytes()).hexdigest() != candidate['sha256']:
+        raise RuntimeError('The scholarly coordination migration does not match the reviewed SHA-256.')
     if 'commit;' in migration.lower():
-        raise RuntimeError('The pinned migration contains a transaction commit and cannot be rollback-tested as one unit.')
+        raise RuntimeError('The migration cannot be rollback-tested as a single transaction.')
 
     atomicity_db = 'eylo_coordination_atomicity'
     restore_db = 'eylo_coordination_restore'
@@ -84,16 +94,14 @@ def verify_scholarly_recovery_atomicity_and_restore():
     begin;
     {migration}
     insert into supabase_migrations.schema_migrations(version,name)
-      values ('{candidate['version']}','scholarly_provider_coordination');
+      values ('20261128145000','scholarly_provider_coordination');
     select 1 / 0;
     commit;
     """
     failed = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-d', atomicity_db,
         '-v', 'ON_ERROR_STOP=1', '-q'], env=ENV, input=interrupted, text=True, capture_output=True)
-    if failed.returncode == 0:
-        raise AssertionError('Injected migration interruption unexpectedly committed.')
-    if 'division by zero' not in failed.stderr.lower():
-        raise AssertionError('Migration acceptance did not fail at the deliberate interruption point.')
+    if failed.returncode == 0 or 'division by zero' not in failed.stderr.lower():
+        raise AssertionError('The injected migration interruption did not fail at the expected point.')
     after_interruption = sql_database(atomicity_db, """
       select count(*) from pg_class where relnamespace='public'::regnamespace
         and relname = any(array['scholarly_provider_state','scholarly_provider_leases','scholarly_response_cache']);
@@ -104,7 +112,7 @@ def verify_scholarly_recovery_atomicity_and_restore():
     if after_interruption != ['0', '0', '0']:
         raise AssertionError('Interrupted migration left schema objects or a migration-history row: ' + repr(after_interruption))
 
-    sql_database(atomicity_db, f"begin;\n{migration}\ninsert into supabase_migrations.schema_migrations(version,name) values ('{candidate['version']}','scholarly_provider_coordination');\ncommit;")
+    sql_database(atomicity_db, f"begin;\n{migration}\ninsert into supabase_migrations.schema_migrations(version,name) values ('20261128145000','scholarly_provider_coordination');\ncommit;")
     preflight_sql = (ROOT / 'supabase/recovery/scholarly_provider_coordination_preflight.sql').read_text()
     report = json.loads(sql_database(atomicity_db, preflight_sql))
     if report['overall'] != 'RECORDED_REVIEW_FUNCTION_BODIES_AND_CATALOG_CONTRACTS':
@@ -114,8 +122,7 @@ def verify_scholarly_recovery_atomicity_and_restore():
 
     sql_database(atomicity_db, "set role service_role; select public.write_scholarly_provider_cache(repeat('f',64),'crossref','{\"synthetic\":true}','application/json',300); reset role;")
     backup = subprocess.check_output([*DOCKER, 'exec', NAME, 'pg_dump', '-U', 'postgres', '-Fc', atomicity_db], env=ENV)
-    subprocess.run([*DOCKER, 'exec', NAME, 'createdb', '-U', 'postgres', restore_db], env=ENV, check=True)
-    # pg_restore reads the custom archive from stdin when no filename is given.
+    subprocess.run([*DOCKER, 'exec', NAME, 'createdb', '-U', 'postgres', '-T', 'template0', restore_db], env=ENV, check=True)
     subprocess.run([*DOCKER, 'exec', '-i', NAME, 'pg_restore', '-U', 'postgres', '-d', restore_db],
         env=ENV, input=backup, check=True, stdout=subprocess.DEVNULL)
     restored = sql_database(restore_db, """
@@ -124,9 +131,9 @@ def verify_scholarly_recovery_atomicity_and_restore():
       reset role;
       select count(*) from supabase_migrations.schema_migrations where version='20261128145000';
     """).splitlines()
-    if restored != ['{"synthetic":true}', '1']:
-        raise AssertionError('Disposable backup restore did not retain the synthetic cache record and exact migration version: ' + repr(restored))
-    print('PASS: exact migration hash/version, interrupted-transaction rollback, read-only postflight, and synthetic database backup/restore.', flush=True)
+    if restored != ['{\"synthetic\":true}', '1']:
+        raise AssertionError('Disposable backup restore lost the synthetic cache record or exact migration version: ' + repr(restored))
+    print('PASS: exact migration SHA/version, interrupted-transaction rollback, read-only postflight, and synthetic database backup/restore.', flush=True)
 
 try:
     run('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
@@ -166,13 +173,15 @@ try:
                 raise RuntimeError('Unreviewed restoration source: ' + row['file'])
             sql(source.read_text())
             print('RESTORATION source applied locally:', row['file'], flush=True)
-        recovery = json.loads((ROOT / 'docs/release/manifests/scholarly-provider-coordination.json').read_text())
-        coordination = recovery['migration']
+        recovery = json.loads((ROOT / 'docs/release/manifests/scholarly-provider-production-recovery-2026-11-28.json').read_text())
+        coordination = next((row for row in recovery['candidate_migrations'] if row['file'] == '20261128145000_scholarly_provider_coordination.sql'), None)
+        if recovery.get('production_application_authorized') is not False or coordination is None:
+            raise RuntimeError('Pinned scholarly coordination recovery candidate is missing or not explicitly non-production.')
         source = ROOT / 'supabase/migrations' / coordination['file']
-        if recovery.get('production_ddl_authorized') is not False or hashlib.sha256(source.read_bytes()).hexdigest() != coordination['sha256']:
-            raise RuntimeError('Pinned scholarly coordination migration fingerprint changed or production DDL was enabled.')
+        if hashlib.sha256(source.read_bytes()).hexdigest() != coordination['sha256']:
+            raise RuntimeError('Pinned scholarly coordination migration fingerprint changed.')
         sql(source.read_text())
-        print('RECOVERY candidate applied locally from the SHA-pinned disposable manifest:', coordination['file'], flush=True)
+        print('RECOVERY candidate applied locally from the SHA-pinned read-only manifest:', coordination['file'], flush=True)
     else:
         for name in MIGRATIONS:
             sql((ROOT / 'supabase/migrations' / name).read_text())

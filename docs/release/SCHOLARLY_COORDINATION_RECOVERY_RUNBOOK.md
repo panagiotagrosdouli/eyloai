@@ -1,44 +1,64 @@
-# Scholarly coordination recovery
+# Scholarly provider coordination recovery — owner runbook
 
-This package covers one existing migration and synthetic disposable acceptance. It contains no production target identifiers or live operational telemetry.
+**Status: prepared; production execution is not authorized.** This procedure targets only the missing coordination migration. It does not authorize a general migration push, history repair of other versions, quota bypass, or a change to production data.
 
-## Pinned migration
+## Current evidence
 
-- File: `supabase/migrations/20261128145000_scholarly_provider_coordination.sql`
-- Version: `20261128145000`
-- SHA-256: `aefd33f4589ec8201245e95611e11294de455cc745c6f082b2687c5166e69d53`
-- Source of the pin: `docs/release/manifests/scholarly-provider-coordination.json`
+- Production project ref: `kbzjngpzxpniaumlupaa` (confirm independently in the Supabase dashboard before any command).
+- The read-only catalog snapshot records 19 applied migration versions and does not contain migration `20261128145000`.
+- The three coordination tables and four RPCs are absent in the recorded production catalog. The request path currently stops at the missing cache RPC before contacting a scholarly index.
+- Source: `supabase/migrations/20261128145000_scholarly_provider_coordination.sql`, SHA-256 `aefd33f4589ec8201245e95611e11294de455cc745c6f082b2687c5166e69d53`.
+- The SQL is non-idempotent. It creates only three coordination tables, their indexes, and four RPCs; cache/lease state starts empty. It does not alter existing application tables or rows.
+- Local repository inventory has seven pending migrations and historical filename/version differences. A generic `supabase db push` or `supabase migration up` would not be a safe targeted operation.
 
-The migration creates three provider coordination/cache tables, enables RLS without client policies, denies direct table privileges, and grants the four `SECURITY DEFINER` RPCs to `service_role` only. The RPCs pin `search_path` to the empty path. The existing user discovery quota stays separate and mandatory.
+## Zero-additional-infrastructure acceptance
 
-## Disposable acceptance
+The existing `EYRA Schema Preflight` GitHub Actions workflow starts a fresh Supabase CLI stack on a GitHub-hosted runner, replays the SHA-pinned canonical local-only migration plan, and removes the stack afterward. Its `full-local-supabase-acceptance` job is the zero-additional-infrastructure option for repeatable disposable database verification. It is **not hosted staging**, does not contain production data, and cannot establish production migration compatibility or hosted acceptance. No separate free hosted Supabase staging project is currently available in the connected organization; the unrelated `job` project is out of scope.
 
-The GitHub workflow constructs an unlinked local Supabase project from the reviewed migration plan and verifies each migration hash before replay. The coordination migration keeps its exact version in the local migration ledger; surrounding legacy migration versions are assigned unique ordered values only inside that disposable project.
+## Required stop/go gates
 
-The acceptance checks cover:
+Proceed only after all of these are documented by the database owner:
 
-1. Exact migration SHA and exact version in the migration ledger.
-2. Read-only preflight of relation shape, constraints, indexes, RLS, policies, grants, RPC signatures, owners, security mode, search path, and function ACLs.
-3. An injected failure after the migration and ledger insert; after connection rollback, no migration objects or ledger record may remain.
-4. Successful transaction replay, cache roundtrip, rate limits, deduplication, lease contention, lease completion, 429 cooldown, and negative client-role authorization.
-5. A disposable custom-format database dump restored into a separate local database, followed by verification of the synthetic cache record and migration ledger.
-6. Local Auth, PostgREST, Storage, and two-user fixture workflows restricted to loopback services.
+1. An isolated hosted staging project is available, or the owner explicitly approves a different staging strategy and documents the residual risk.
+2. Exact staging and production project identities are independently confirmed. The production identity must be `kbzjngpzxpniaumlupaa`.
+3. The exact production migration ledger, current coordination-object inventory, and relevant grants/RLS are re-read from the target immediately before change. Do not infer current state from this document.
+4. A current, restorable database backup/snapshot is confirmed, with a recovery contact and restore plan.
+5. The migration file SHA-256 above matches the reviewed file.
+6. Disposable and hosted staging acceptance both pass, including eight-client concurrency, lease release/expiry, duplicate suppression, cache read/write/expiry, 429 cooldown, and privilege checks.
+7. The owner approves the exact single-migration procedure below. This runbook itself is not approval.
 
-These checks validate the migration and database tooling on disposable infrastructure. They do not prove hosted account isolation, production backup recoverability, or live scholarly-provider results.
+Abort if any coordination object exists partially, if migration history differs from the preflight, if the target identity cannot be proven, if the file hash differs, or if the backup/restore check is incomplete. Do not add `IF NOT EXISTS`, edit production objects ad hoc, mark a migration applied before executing and verifying its SQL, or run all pending migrations to clear the branch error.
 
-## Separate application-schema reconciliation
+## Prepared targeted production operation — not executed
 
-Other historical application tables require a separate dependency and migration-history reconciliation. Do not replay the general migration directory against any hosted target. Preserve existing rows and migration history; stop on a partial schema, unknown version, divergent SQL, signature collision, or unmet dependency.
+Use a reviewed checkout and a secret manager/environment injection for the connection string. Never put a database password in command history, logs, a PR, or chat. First verify `sha256sum` and rerun the read-only catalog preflight on the explicitly confirmed production target. Then, only after separate owner authorization:
 
-## Production boundary
+```sh
+psql "$EYLO_PRODUCTION_DATABASE_URL" \
+  --set ON_ERROR_STOP=on \
+  --single-transaction \
+  --file supabase/migrations/20261128145000_scholarly_provider_coordination.sql
+```
 
-No production change is authorized by this package. Any production DDL requires separate explicit owner approval naming the target, exact migration and version, verified backup restore point, and recovery window.
+The single transaction makes a SQL error roll back the DDL as a unit. If it fails, stop; do not mark the migration applied. After commit, verify all three tables have RLS enabled, no API-role direct grants or row policies, and all four `SECURITY DEFINER` RPCs are executable only by `service_role`. Verify the exact signatures and exercise a normal bounded request only under separate owner authorization.
 
-### One-migration operation reserved for that approval
+Once the committed objects have been independently verified, repair **only** this history entry so the ledger matches the actual schema:
 
-1. Verify the approval identifies this exact file, version, and SHA-256. Confirm the isolated staging replay and restore rehearsal passed.
-2. Take a fresh read-only preflight immediately before the window. Proceed only when the version and all seven expected objects are absent and no conflicting object exists. Stop on any partial, recorded, or incompatible state.
-3. Use the owner's approved migration executor to apply only this file in one transaction and record its version through the same migration mechanism. If the executor would replay other pending migrations or cannot isolate this file, stop and reconcile the plan first.
-4. Re-run the read-only preflight. Require the exact version, three tables, four RPC signatures, RLS, grants, and function security checks to pass. If the DDL transaction or postflight fails, stop; do not retry over a partial state.
+```sh
+supabase migration repair 20261128145000 --status applied --remote "$EYLO_CONFIRMED_PRODUCTION_REF"
+```
 
-Never use `migration repair` as a substitute for applying DDL, run a general migration-directory replay, modify prior migration history, drop existing objects, or create test rows in production. If the platform's executor cannot atomically apply and record this single migration, the owner must approve a separate, reviewed ledger-reconciliation procedure after the DDL and catalog checks succeed.
+The Supabase CLI documents that `migration repair` changes the migration history record only; it does not run SQL. Therefore the SQL operation must complete and be verified first. Confirm the CLI target output and migration version before accepting its confirmation prompt. Do not add `--yes` to an unattended command. Re-read the migration list and object/grant catalog after the history update.
+
+## Post-change acceptance and data recovery
+
+Run at most one normal, privacy-safe scholarly discovery request after owner authorization. Accept recovery only if the response contains real source records with stable identifiers and source URLs, provider attribution, and no fabricated evidence; record provider statuses and safe request diagnostics. Do not bypass shared rate limits or repeat requests to force a result. Then verify EYRA's evidence selection and citation provenance against those returned source records.
+
+This migration preserves existing application rows by design and has no destructive data statements. The lease/cache tables begin empty and fill only with short-lived provider coordination state. If post-commit checks fail, pause further changes and use the owner-approved restore/recovery plan; do not automatically drop coordination objects while application traffic could be using them.
+
+**Current decision: NO-GO.** No isolated hosted staging project or separate production-migration authorization is present. No production DDL, migration-history edit, provider request, backup, or data write was performed for this runbook.
+
+### Supabase CLI references
+
+- [Deploy database migrations](https://supabase.com/docs/guides/deployment/database-migrations) — `db push` applies pending local migrations; `migration repair` updates history only.
+- [CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-repair) — remote migration-history repair syntax and confirmation behavior.

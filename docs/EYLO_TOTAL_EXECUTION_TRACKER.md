@@ -398,3 +398,16 @@ No hosted or production migration, database/data mutation, production deployment
 | Exact-head hosted checks | PENDING | The local continuation has not yet been accepted by GitHub Actions or a hosted preview. Disposable recovery evidence from earlier heads is not reattributed to this candidate. |
 
 No production migration/history write, hosted data write, production deployment, live provider request, billing action, main merge, or real-user pilot occurred. Full backup/restore proof for the intended production project and separate production authorization remain required before recovery. The staging capacity, protected credentials, and owner/legal approvals recorded above remain external blockers.
+
+## 29 November implementation continuation — conflict resolution and schema validation
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| PR #649 conflict resolution | RESOLVED IN LOCAL CANDIDATE | Combined current main `875594a1f1bfde180c8a59585eb8d9eb74bc8a7b` with the PR branch through source update `c3be5fef41e88c775d2f7503be3ab6b23f332721` and tracker update `aca4eec353bee20c9787000a89526661815e1b2f`. Kept main's latest EYRA corrections and workflow/runbook, the branch's recovery safeguards, and the intervening EYRA outcome fix. |
+| EYRA schema contract | IMPLEMENTED | The response-schema boundary rejects unsupported keywords/types, missing types, malformed enum/bounds, inconsistent `required` fields, and unsafe `additionalProperties` rather than silently weakening constraints before the OpenAI request. |
+| Recovery acceptance checks | IMPLEMENTED | Disposable migration preparation preserves exact version `20261128145000` and chronological order in normal replay, and omits it in deferred mode. PostgreSQL acceptance cross-checks the recovery manifest SHA/version against the local migration plan and requires `production_ddl_authorized=false`. |
+| Focused regression coverage | PASS | EYRA provider-schema, discovery cancellation and action-outcome suites passed 14/14 tests. |
+| Full local quality | PASS | `npm run check` passed after merging the latest branch code and schema changes: imports, both TypeScript projects, ESLint, all Node tests, production build and chunk ceiling. Vite reported existing optional chunk-size and mixed-import advisories; the configured ceiling passed. |
+| Migration review | PASS LOCALLY; REMOTE BLOCKED | Manifest reconciliation validated 40 local files and 19 prior fingerprints (18 exact, one known divergence). The local migration plan selected 34 and excluded six without plan errors; four legacy history hazards remain and remote application/history are unverified. |
+| Current-head CI | AWAITING BRANCH UPDATE | The conflict-resolved PR diff changes `scripts/integration/test-local-postgres.py`, which is included in the schema workflow's pull-request path filter. The next normal PR synchronization is the supported CI trigger; no manual rerun/dispatch or quota bypass is used. |
+| Hosted recovery and release | NO-GO | Docker/Supabase CLI are unavailable in this workspace, so the full disposable replay must run in the existing GitHub-hosted workflow. No hosted database, production migration/deployment, live billing, provider request, or data write occurred. |
