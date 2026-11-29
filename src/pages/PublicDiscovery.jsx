@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Building2, ExternalLink, Loader2,
+  AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Building2, Loader2,
   RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
 } from 'lucide-react';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions } from '@/lib/eyra-api';
@@ -45,7 +46,7 @@ function PaperCard({ paper, saved = false, onToggleSave }) {
         <span className="text-[10px] text-muted-foreground">{(paper.cited_by_count || 0).toLocaleString()} citations · context, not a quality score</span>
         <div className="flex items-center gap-3">
           {onToggleSave && <button type="button" onClick={() => onToggleSave(paper)} aria-label={saved ? 'Remove saved paper' : 'Save paper'} aria-pressed={saved} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--company-border)] px-2.5 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]">{saved ? <BookmarkCheck size={15}/> : <Bookmark size={15}/>} {saved ? 'Saved' : 'Save'}</button>}
-          {paper.url && <a href={paper.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-semibold text-primary">Open record <ExternalLink size={12} /></a>}
+          {paper.url && <SourceRecordDetails record={paper} />}
         </div>
       </div>
     </article>
@@ -481,7 +482,7 @@ export default function PublicDiscovery() {
                   <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Users size={18} /></div>
                   <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
                   <p className="mt-4 text-xs leading-5 text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
-                  <a href={researcher.profile_url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">OpenAlex profile <ArrowRight size={11} /></a>
+                  <SourceRecordDetails record={researcher} label="View researcher profile" />
                 </article>
               ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
             </section>
@@ -489,9 +490,9 @@ export default function PublicDiscovery() {
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
               {data.institutions.length ? <div className="grid gap-4 md:grid-cols-3">{data.institutions.map(institution => (
-                <a key={institution.id} href={institution.url} target="_blank" rel="noopener noreferrer" className="rounded-3xl border border-border bg-card p-6 transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                  <Building2 className="mb-4 text-primary" size={20} /><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {institution.works_count} works</p>
-                </a>
+                <article key={institution.id} className="rounded-3xl border border-border bg-card p-6">
+                  <Building2 className="mb-4 text-primary" size={20} /><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {institution.works_count} works</p><SourceRecordDetails record={institution} label="View institution details" />
+                </article>
               ))}</div> : <EmptyState>No institutions found for this phrase.</EmptyState>}
             </section>
 
