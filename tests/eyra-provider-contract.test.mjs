@@ -76,3 +76,31 @@ test('rejects malformed and contradictory response schema structure', () => {
   assert.throws(() => normalizeEyraSchema({properties: {}, items: {type: 'string'}}), /both items and properties/);
   assert.throws(() => normalizeEyraSchema({type: 'object', properties: {nested: {type: 'array', items: null}}}), /Invalid response schema items/);
 });
+
+test('rejects schema constraints that would otherwise be silently discarded or weakened', () => {
+  assert.throws(() => normalizeEyraSchema({ type: 'string', pattern: '^[A-Z]+$' }), /Unsupported response schema keyword: pattern/);
+  assert.throws(() => normalizeEyraSchema({ type: 'custom' }), /Invalid response schema type/);
+  assert.throws(() => normalizeEyraSchema({ type: 42 }), /Invalid response schema type/);
+  assert.throws(() => normalizeEyraSchema({}), /Response schema type is required/);
+  assert.throws(() => normalizeEyraSchema({ type: 'object', properties: { title: { type: 'string' } }, required: [] }), /require every declared property/);
+  assert.throws(() => normalizeEyraSchema({ type: 'object', properties: {}, additionalProperties: true }), /additional properties must be disabled/);
+  assert.throws(() => normalizeEyraSchema({ type: 'string', additionalProperties: false }), /additional properties must be disabled on objects/);
+  assert.throws(() => normalizeEyraSchema({ type: 'array', items: { type: 'string' }, required: [] }), /required fields need declared object properties/);
+  assert.throws(() => normalizeEyraSchema({ type: 'string', enum: [] }), /Invalid response schema enum/);
+  assert.throws(() => normalizeEyraSchema({ type: 'string', enum: ['valid', 3] }), /enum values must match/);
+  assert.throws(() => normalizeEyraSchema({ type: 'string', minLength: -1 }), /Invalid response schema minLength/);
+  assert.throws(() => normalizeEyraSchema({ type: 'array', minItems: 5, maxItems: 2, items: { type: 'string' } }), /minItems cannot exceed maxItems/);
+  assert.throws(() => normalizeEyraSchema({ type: 'number', minimum: 10, maximum: 2 }), /minimum cannot exceed maximum/);
+
+  assert.deepEqual(normalizeEyraSchema({
+    type: 'object',
+    properties: { title: { type: 'string', minLength: 1, maxLength: 100 } },
+    required: ['title'],
+    additionalProperties: false,
+  }), {
+    type: 'object',
+    properties: { title: { type: 'string', minLength: 1, maxLength: 100 } },
+    required: ['title'],
+    additionalProperties: false,
+  });
+});

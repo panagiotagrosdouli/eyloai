@@ -59,3 +59,14 @@ test('tool failures do not expose untrusted upstream error text', () => {
   assert.match(message, /library\.save_paper failed/);
   assert.doesNotMatch(message, /private paper text|provider\.example|secret/);
 });
+
+test('receipt-less failed and uncertain writes retain their explicit outcome', () => {
+  for (const tool of ['project.create', 'library.save_paper']) {
+    const failed = formatUnverifiedEyraToolAction({ tool, status: 'failed', error: 'private upstream details' });
+    assert.match(failed, /failed/);
+    assert.doesNotMatch(failed, /still be pending|private upstream details/);
+    const uncertain = formatUnverifiedEyraToolAction({ tool, status: 'needs_review', error: 'private upstream details' });
+    assert.match(uncertain, /manual review required/);
+    assert.doesNotMatch(uncertain, /still be pending|private upstream details/);
+  }
+});

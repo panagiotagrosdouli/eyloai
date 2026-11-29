@@ -69,6 +69,13 @@ def verify_scholarly_recovery_atomicity_and_restore():
     candidate = next((row for row in review_plan['files'] if row['name'] == migration_name), None)
     if review_plan.get('remote_application_authorized') is not False or candidate is None:
         raise RuntimeError('The scholarly migration is not pinned for disposable-only acceptance.')
+    recovery_manifest = json.loads((ROOT / 'docs/release/manifests/scholarly-provider-coordination.json').read_text())
+    manifest_candidate = recovery_manifest.get('migration', {})
+    if recovery_manifest.get('production_ddl_authorized') is not False \
+            or manifest_candidate.get('file') != migration_name \
+            or manifest_candidate.get('version') != '20261128145000' \
+            or manifest_candidate.get('sha256') != candidate.get('sha256'):
+        raise RuntimeError('The recovery manifest and local-only migration review plan must pin the same migration.')
     source = ROOT / 'supabase/migrations' / migration_name
     migration = source.read_text()
     if hashlib.sha256(source.read_bytes()).hexdigest() != candidate['sha256']:

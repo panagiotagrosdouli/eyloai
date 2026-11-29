@@ -43,6 +43,9 @@ const deferredCoordination = process.argv.includes('--defer-scholarly-coordinati
 if (deferredCoordination && !plan.canonical_local_order.includes(deferredCoordination)) {
   throw new Error('The reviewed provider-coordination migration is not in the canonical local plan.');
 }
+const coordinationMigration = '20261128145000_scholarly_provider_coordination.sql';
+const coordinationIndex = plan.canonical_local_order.indexOf(coordinationMigration);
+if (coordinationIndex < 0) throw new Error('The reviewed plan omits the scholarly coordination migration.');
 const replayOrder = plan.canonical_local_order.filter(name => name !== deferredCoordination);
 const applied = [];
 for (const [index, name] of replayOrder.entries()) {
@@ -50,12 +53,27 @@ for (const [index, name] of replayOrder.entries()) {
   const sql = await readFile(source);
   const digest = createHash('sha256').update(sql).digest('hex');
   if (expected.get(name) !== digest) throw new Error(`Migration fingerprint changed: ${name}`);
-  // Unique chronological versions preserve the reviewed order, including legacy duplicate timestamps.
-  const version = `20261128${String(index + 1).padStart(6, '0')}`;
+  // Keep the recovery migration's exact version; use unique surrounding versions
+  // so the disposable replay remains chronological despite duplicate legacy dates.
+  const sourceIndex = plan.canonical_local_order.indexOf(name);
+  const version = deferredCoordination
+    ? `20261128${String(index + 1).padStart(6, '0')}`
+    : sourceIndex < coordinationIndex
+      ? `20261128${String(index + 1).padStart(6, '0')}`
+      : sourceIndex === coordinationIndex
+        ? '20261128145000'
+        : `20261128${String(145000 + sourceIndex - coordinationIndex).padStart(6, '0')}`;
   const label = name.replace(/^\d+_/, '').replace(/\.sql$/, '');
   const destination = `${version}_${label}.sql`;
   await cp(source, path.join(migrationDir, destination));
   applied.push({ source: name, version, sha256: digest });
+}
+const replayVersions = applied.map(row => row.version);
+const recoveredVersion = applied.find(row => row.source === coordinationMigration)?.version;
+if ((!deferredCoordination && recoveredVersion !== '20261128145000')
+  || (deferredCoordination && applied.some(row => row.source === coordinationMigration))
+  || replayVersions.some((version, index) => index > 0 && version <= replayVersions[index - 1])) {
+  throw new Error('The disposable replay must preserve ordered migrations and defer or preserve the exact scholarly recovery version.');
 }
 await writeFile(path.join(project, 'reviewed-migration-replay.json'), `${JSON.stringify(applied, null, 2)}\n`);
 console.log(`Prepared ${applied.length} SHA-verified canonical migrations in a disposable CLI project${deferredCoordination ? ' with provider coordination deferred for recovery acceptance' : ''}.`);

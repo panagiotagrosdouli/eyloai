@@ -40,6 +40,12 @@ export function outputRefusal(openAiResponse) {
 }
 
 const MAX_SCHEMA_DEPTH = 8;
+const RESPONSE_SCHEMA_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'null', 'object', 'array']);
+const RESPONSE_SCHEMA_KEYS = new Set([
+  'type', 'description', 'enum', 'minimum', 'maximum',
+  'minLength', 'maxLength', 'minItems', 'maxItems',
+  'properties', 'items', 'required', 'additionalProperties',
+]);
 
 /** Normalize client response schemas to the strict structural subset. */
 export function normalizeEyraSchema(schema, depth = 0) {
@@ -47,6 +53,12 @@ export function normalizeEyraSchema(schema, depth = 0) {
     throw new Error('Invalid response schema.');
   }
   if (depth > MAX_SCHEMA_DEPTH) throw new Error('Response schema is too deeply nested.');
+  const unsupported = Object.keys(schema).find(key => !RESPONSE_SCHEMA_KEYS.has(key));
+  if (unsupported) throw new Error(`Unsupported response schema keyword: ${unsupported}.`);
+
+  if (schema.type !== undefined && !RESPONSE_SCHEMA_TYPES.has(schema.type)) {
+    throw new Error('Invalid response schema type.');
+  }
 
   if (schema.properties !== undefined &&
       (!schema.properties || typeof schema.properties !== 'object' || Array.isArray(schema.properties))) {
@@ -64,6 +76,65 @@ export function normalizeEyraSchema(schema, depth = 0) {
   if (schema.items !== undefined &&
       (!schema.items || typeof schema.items !== 'object' || Array.isArray(schema.items))) {
     throw new Error('Invalid response schema items.');
+  }
+  if (schema.description !== undefined &&
+      (typeof schema.description !== 'string' || schema.description.length > 3000)) {
+    throw new Error('Invalid response schema description.');
+  }
+  if (schema.required !== undefined && (!Array.isArray(schema.required)
+      || schema.required.some(key => typeof key !== 'string')
+      || new Set(schema.required).size !== schema.required.length)) {
+    throw new Error('Invalid response schema required fields.');
+  }
+  const type = schema.type || (schema.properties !== undefined ? 'object' : schema.items !== undefined ? 'array' : undefined);
+  if (!type) throw new Error('Response schema type is required.');
+  if (schema.additionalProperties !== undefined &&
+      (type !== 'object' || schema.additionalProperties !== false)) {
+    throw new Error('Response schema additional properties must be disabled on objects.');
+  }
+  if (schema.required !== undefined && schema.properties === undefined) {
+    throw new Error('Response schema required fields need declared object properties.');
+  }
+  if (schema.enum !== undefined) {
+    if (!Array.isArray(schema.enum) || schema.enum.length === 0) throw new Error('Invalid response schema enum.');
+    const validEnumValue = value => {
+      if (type === 'string') return typeof value === 'string';
+      if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
+      if (type === 'integer') return Number.isSafeInteger(value);
+      if (type === 'boolean') return typeof value === 'boolean';
+      if (type === 'null') return value === null;
+      return false;
+    };
+    if (!schema.enum.every(validEnumValue)) throw new Error('Response schema enum values must match their scalar type.');
+  }
+
+  for (const key of ['minimum', 'maximum']) {
+    if (schema[key] !== undefined &&
+        ((type !== 'number' && type !== 'integer') || typeof schema[key] !== 'number' || !Number.isFinite(schema[key]))) {
+      throw new Error(`Invalid response schema ${key}.`);
+    }
+  }
+  for (const key of ['minLength', 'maxLength', 'minItems', 'maxItems']) {
+    if (schema[key] === undefined) continue;
+    const appliesTo = key.endsWith('Length') ? type === 'string' : type === 'array';
+    if (!appliesTo || !Number.isSafeInteger(schema[key]) || schema[key] < 0) {
+      throw new Error(`Invalid response schema ${key}.`);
+    }
+  }
+  if (schema.minimum !== undefined && schema.maximum !== undefined && schema.minimum > schema.maximum) {
+    throw new Error('Response schema minimum cannot exceed maximum.');
+  }
+  if (schema.minLength !== undefined && schema.maxLength !== undefined && schema.minLength > schema.maxLength) {
+    throw new Error('Response schema minLength cannot exceed maxLength.');
+  }
+  if (schema.minItems !== undefined && schema.maxItems !== undefined && schema.minItems > schema.maxItems) {
+    throw new Error('Response schema minItems cannot exceed maxItems.');
+  }
+  if (schema.required !== undefined && schema.properties !== undefined) {
+    const keys = Object.keys(schema.properties);
+    if (schema.required.length !== keys.length || keys.some(key => !schema.required.includes(key))) {
+      throw new Error('Strict response schemas must require every declared property.');
+    }
   }
 
   const normalized = {};

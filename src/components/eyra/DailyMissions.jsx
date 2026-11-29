@@ -1,6 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import {
+  normalizeProjectMissionTasks,
+  projectMissionCacheKey,
+  projectMissionCompletionKey,
+  projectMissionProgressKey,
+  readProjectMissionCache,
+  readProjectMissionProgress,
+} from '@/lib/eyra-project-mission.mjs';
 import {
   Zap, Loader2, CheckCircle2, Clock, ChevronDown, ChevronUp,
   BookOpen, FileText, Users, Search, Edit3, AlertCircle, RefreshCw
@@ -15,33 +23,57 @@ const TASK_TYPES = {
   admin:    { icon: AlertCircle, emoji: '📋', color: 'border-rose-500/20 bg-rose-500/5 text-rose-400' },
 };
 
-function ProjectMissions({ project, globalCompleted, onToggle }) {
+function ProjectMissions({ ownerId, project, globalCompleted, onToggle }) {
   const [tasks, setTasks] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
 
-  const cacheKey = `eyra_daily_missions_${project.id}_${new Date().toDateString()}`;
+  const cacheKey = projectMissionCacheKey(ownerId, project.id);
+  const requestGeneration = useRef(0);
+  const activeRequestRef = useRef(null);
 
   useEffect(() => {
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      try { setTasks(JSON.parse(cached)); setLoading(false); return; } catch {}
-    }
+    const generation = ++requestGeneration.current;
+    setTasks(null);
+    setError('');
     setLoading(false);
-  }, [project.id]);
+    if (cacheKey) {
+      try {
+        const cached = readProjectMissionCache(localStorage.getItem(cacheKey));
+        if (cached) setTasks(cached);
+      } catch {
+        // Cached suggestions are optional; the researcher can still generate a fresh list.
+      }
+    }
+    return () => {
+      requestGeneration.current += 1;
+      activeRequestRef.current?.abort();
+      activeRequestRef.current = null;
+    };
+  }, [cacheKey]);
 
   const generate = async () => {
+    if (!ownerId) {
+      setError('Your workspace owner could not be confirmed. Reload your workspace before generating tasks.');
+      return;
+    }
+    const generation = ++requestGeneration.current;
+    activeRequestRef.current?.abort();
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
     setLoading(true);
     setError('');
 
     try {
       let savedPapers = [];
       try {
-        savedPapers = await base44.entities.SavedPaper.list('-created_date', 10);
-      } catch {
+        savedPapers = await base44.entities.SavedPaper.list('-created_date', 10, ownerId);
+      } catch (failure) {
+        if (failure?.code === 'ENTITY_OWNER_CHANGED' || failure?.code === 'ENTITY_OWNER_MISMATCH') return;
         // Project fields remain enough to generate a useful first task list.
       }
+      if (generation !== requestGeneration.current || controller.signal.aborted) return;
 
       const paperContext = savedPapers.length > 0
         ? `\nSaved papers in library (use these for specific read tasks):\n${savedPapers.slice(0, 5).map(p => `- "${p.title}" by ${p.authors || 'Unknown'} (${p.year || ''})`).join('\n')}`
@@ -82,24 +114,39 @@ Return JSON array "tasks":
             },
           },
         },
+        signal: controller.signal,
       });
-      const nextTasks = result?.tasks || [];
+      const nextTasks = normalizeProjectMissionTasks(result);
+      if (generation !== requestGeneration.current || controller.signal.aborted) return;
       setTasks(nextTasks);
-      localStorage.setItem(cacheKey, JSON.stringify(nextTasks));
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'EYRA could not create today’s tasks.');
+      if (cacheKey) {
+        try { localStorage.setItem(cacheKey, JSON.stringify(nextTasks)); } catch {
+          // Keep generated tasks available in this session if browser storage is unavailable.
+        }
+      }
+    } catch {
+      if (generation === requestGeneration.current) {
+        setTasks(null);
+        setError('EYRA could not create a valid task list. Check the AI service and try again.');
+      }
     } finally {
-      setLoading(false);
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      if (generation === requestGeneration.current) setLoading(false);
     }
   };
 
   const refresh = () => {
-    localStorage.removeItem(cacheKey);
+    if (cacheKey) {
+      try { localStorage.removeItem(cacheKey); } catch {
+        // A fresh in-memory result is still useful when storage is unavailable.
+      }
+    }
     setTasks(null);
     generate();
   };
 
-  const completedCount = tasks?.filter((_, i) => globalCompleted[`${project.id}_${i}`]).length || 0;
+  const taskKeys = tasks?.map((task, index) => projectMissionCompletionKey(project.id, task, index)) || [];
+  const completedCount = taskKeys.filter(key => key && globalCompleted[key]).length;
   const totalCount = tasks?.length || 0;
   const allDone = completedCount === totalCount && totalCount > 0;
 
@@ -125,13 +172,15 @@ Return JSON array "tasks":
         {!loading && tasks && (
           <div className="flex items-center gap-1 flex-shrink-0">
             {tasks.map((_, i) => (
-              <div key={i} className={`w-1.5 h-1.5 rounded-full transition-all ${globalCompleted[`${project.id}_${i}`] ? 'bg-green-400' : 'bg-border'}`} />
+              <div key={i} className={`w-1.5 h-1.5 rounded-full transition-all ${globalCompleted[taskKeys[i]] ? 'bg-green-400' : 'bg-border'}`} />
             ))}
           </div>
         )}
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {!loading && tasks && (
             <button
+              type="button"
+              aria-label={`Regenerate tasks for ${project.title}`}
               onClick={e => { e.stopPropagation(); refresh(); }}
               className="p-1 rounded hover:bg-secondary text-muted-foreground transition-colors"
               title="Regenerate tasks"
@@ -164,15 +213,17 @@ Return JSON array "tasks":
             <div className="rounded-xl border border-dashed border-border p-4 text-center">
               <p className="text-xs text-muted-foreground">Generate a short task list when you are ready. EYRA will use this project and your saved papers.</p>
               {error && <p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}
-              <button type="button" onClick={generate} className="mt-3 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Generate today’s tasks</button>
+              <button type="button" disabled={loading || !ownerId} onClick={generate} className="mt-3 min-h-10 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{error ? 'Retry today’s tasks' : 'Generate today’s tasks'}</button>
             </div>
           ) : tasks.map((task, i) => {
-            const key = `${project.id}_${i}`;
+            const key = taskKeys[i];
             const done = !!globalCompleted[key];
             const cfg = TASK_TYPES[task.type] || TASK_TYPES.review;
             return (
               <button
+                type="button"
                 key={i}
+                aria-pressed={done}
                 onClick={() => onToggle(key)}
                 className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
                   done ? 'opacity-40 border-border/30 bg-transparent' : `${cfg.color} hover:opacity-90`
@@ -206,29 +257,37 @@ Return JSON array "tasks":
   );
 }
 
-export default function DailyMissions({ projects }) {
+export default function DailyMissions({ projects, ownerId }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [completed, setCompleted] = useState({});
-
-  const today = new Date().toDateString();
-  const storageKey = `eyra_missions_done_${today}`;
+  const storageKey = projectMissionProgressKey(ownerId, new Date());
+  const [completionState, setCompletionState] = useState({ storageKey: null, values: {} });
+  const completed = completionState.storageKey === storageKey ? completionState.values : {};
 
   useEffect(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) try { setCompleted(JSON.parse(saved)); } catch {}
-  }, []);
+    if (!storageKey) {
+      setCompletionState({ storageKey: null, values: {} });
+      return;
+    }
+    try { setCompletionState({ storageKey, values: readProjectMissionProgress(localStorage.getItem(storageKey)) }); } catch {
+      // Task completion remains usable in memory while local storage is unavailable.
+      setCompletionState({ storageKey, values: {} });
+    }
+  }, [storageKey]);
 
   const toggleTask = (key) => {
     const next = { ...completed, [key]: !completed[key] };
-    setCompleted(next);
-    localStorage.setItem(storageKey, JSON.stringify(next));
+    setCompletionState({ storageKey, values: next });
+    if (storageKey) {
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {
+        // Preserve the current in-memory progress when storage is unavailable.
+      }
+    }
   };
 
   const activeProjects = projects?.filter(p => p.status === 'active' || p.status === 'planning') || [];
 
   if (activeProjects.length === 0) return null;
 
-  const totalTasks = activeProjects.length * 4; // approximate
   const doneCount = Object.values(completed).filter(Boolean).length;
 
   return (
@@ -258,12 +317,14 @@ export default function DailyMissions({ projects }) {
 
       {!collapsed && (
         <div className="px-4 pb-4 space-y-3 border-t border-border/40 pt-3">
+          {!ownerId && <p role="status" className="text-xs text-muted-foreground">Task generation is unavailable until your workspace owner is verified. Reload your workspace and try again.</p>}
           <p className="text-[11px] text-muted-foreground px-1">
             Generate tasks only when you need them. A successful list is kept on this device for the day.
           </p>
           {activeProjects.map(project => (
             <ProjectMissions
               key={project.id}
+              ownerId={ownerId}
               project={project}
               globalCompleted={completed}
               onToggle={toggleTask}

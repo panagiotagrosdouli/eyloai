@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
   FileText, Users, Award, Trash2, ExternalLink, Search,
@@ -12,7 +12,7 @@ import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
-import { loadLibraryView } from '@/lib/library-view.mjs';
+import { loadLibraryCollectionPage, loadLibraryView } from '@/lib/library-view.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 
 function downloadReferences(content, filename, mimeType) {
@@ -53,6 +53,11 @@ const TABS = [
   { key: 'researchers', label: 'Researchers', icon: Users },
   { key: 'opportunities', label: 'Opportunities', icon: Award },
 ];
+const COLLECTION_STATE = {
+  papers: { entity: 'SavedPaper', label: 'papers' },
+  researchers: { entity: 'SavedResearcher', label: 'researchers' },
+  opportunities: { entity: 'SavedOpportunity', label: 'opportunities' },
+};
 
 export default function Library() {
   const { user } = useAuth();
@@ -70,37 +75,103 @@ export default function Library() {
   const [searchTerm, setSearchTerm] = useState('');
   const [loadNotice, setLoadNotice] = useState('');
   const [failedCollections, setFailedCollections] = useState([]);
+  const [hasMore, setHasMore] = useState({ papers: false, researchers: false, opportunities: false });
+  const [pageOffsets, setPageOffsets] = useState({ papers: 0, researchers: 0, opportunities: 0 });
+  const [loadingMore, setLoadingMore] = useState({});
+  const [pageErrors, setPageErrors] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project_id') || '';
   const focusedPaperId = searchParams.get('focus') || '';
   const scopeKey = JSON.stringify([user?.id, projectId, focusedPaperId]);
+  const requestGenerationRef = useRef(0);
   const loading = fetching || loadedScope !== scopeKey;
   const { toast } = useToast();
 
   const loadAll = () => setAttempt(value => value + 1);
+  const loadMore = async collection => {
+    const config = COLLECTION_STATE[collection];
+    if (!config || !user?.id || !hasMore[collection] || loadingMore[collection]) return;
+    const requestGeneration = requestGenerationRef.current;
+    setLoadingMore(previous => ({ ...previous, [collection]: true }));
+    setPageErrors(previous => ({ ...previous, [collection]: '' }));
+    try {
+      const page = await loadLibraryCollectionPage({
+        entities: base44.entities,
+        ownerId: user.id,
+        projectId,
+        collection,
+        offset: pageOffsets[collection],
+      });
+      if (requestGenerationRef.current !== requestGeneration) return;
+      const mergePage = setter => setter(previous => {
+        const known = new Set(previous.map(item => String(item.id)));
+        return [...previous, ...page.items.filter(item => !known.has(String(item.id)))];
+      });
+      if (collection === 'papers') mergePage(setPapers);
+      else if (collection === 'researchers') mergePage(setResearchers);
+      else mergePage(setOpportunities);
+      setHasMore(previous => ({
+        papers: collection === 'papers' ? page.hasMore : previous.papers,
+        researchers: collection === 'researchers' ? page.hasMore : previous.researchers,
+        opportunities: collection === 'opportunities' ? page.hasMore : previous.opportunities,
+      }));
+      setPageOffsets(previous => ({
+        papers: collection === 'papers' ? previous.papers + page.items.length : previous.papers,
+        researchers: collection === 'researchers' ? previous.researchers + page.items.length : previous.researchers,
+        opportunities: collection === 'opportunities' ? previous.opportunities + page.items.length : previous.opportunities,
+      }));
+      setVisibleCount(count => count + page.items.length);
+    } catch {
+      if (requestGenerationRef.current === requestGeneration) {
+        setPageErrors(previous => ({ ...previous, [collection]: `Older ${config.label} could not be loaded. Your current Library items remain available.` }));
+      }
+    } finally {
+      if (requestGenerationRef.current === requestGeneration) {
+        setLoadingMore(previous => ({ ...previous, [collection]: false }));
+      }
+    }
+  };
   useEffect(() => {
     let active = true;
+    const generation = ++requestGenerationRef.current;
     const scope = JSON.stringify([user?.id, projectId, focusedPaperId]);
     setLoading(true);
     setLoadNotice('');
     setFailedCollections([]);
     setProjectsLoaded(false);
     setScopeProject(null);
+    setHasMore({ papers: false, researchers: false, opportunities: false });
+    setPageOffsets({ papers: 0, researchers: 0, opportunities: 0 });
+    setLoadingMore({});
+    setPageErrors({});
     setPapers([]); setResearchers([]); setOpportunities([]);
     loadLibraryView({ entities: base44.entities, ownerId: user?.id, projectId, paperId: focusedPaperId }).then(view => {
-      if (!active) return;
+      if (!active || requestGenerationRef.current !== generation) return;
       setPapers(view.papers); setResearchers(view.researchers); setOpportunities(view.opportunities);
       setProjects(view.projects); setProjectsLoaded(view.projectsLoaded); setScopeProject(view.project);
+      setHasMore({
+        papers: Boolean(view.hasMore?.papers),
+        researchers: Boolean(view.hasMore?.researchers),
+        opportunities: Boolean(view.hasMore?.opportunities),
+      });
+      setPageOffsets({
+        papers: view.nextOffsets?.papers ?? view.papers.length,
+        researchers: view.nextOffsets?.researchers ?? view.researchers.length,
+        opportunities: view.nextOffsets?.opportunities ?? view.opportunities.length,
+      });
       setFailedCollections(view.failedCollections); setLoadNotice(view.notice);
     }).catch(() => {
-      if (!active) return;
+      if (!active || requestGenerationRef.current !== generation) return;
       setProjects([]);
       setFailedCollections(['papers', 'researchers', 'opportunities']);
       setLoadNotice('The requested private Library view could not be loaded. Check access and retry, or explicitly open your entire Library.');
     }).finally(() => {
-      if (active) { setLoadedScope(scope); setLoading(false); }
+      if (active && requestGenerationRef.current === generation) { setLoadedScope(scope); setLoading(false); }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (requestGenerationRef.current === generation) requestGenerationRef.current += 1;
+    };
   }, [user?.id, projectId, focusedPaperId, attempt]);
   useEffect(() => {
     setSearchTerm(searchParams.get('q') || '');
@@ -176,7 +247,7 @@ export default function Library() {
     downloadReferences(content, bib ? 'eylo-saved-papers.bib' : 'eylo-saved-papers.ris',
       bib ? 'application/x-bibtex;charset=utf-8' : 'application/x-research-info-systems;charset=utf-8');
     toast({ title: `${filteredPapers.length} saved paper citations exported`,
-      description: 'Exported the saved metadata. Verify titles, authors, DOI and publication notices before scholarly use.' });
+      description: `${hasMore.papers ? 'Exported from loaded records; load older papers before exporting the complete library. ' : ''}Verify titles, authors, DOI and publication notices before scholarly use.` });
   };
 
   const counts = { papers: withinProject(papers).length, researchers: withinProject(researchers).length, opportunities: withinProject(opportunities).length };
@@ -212,11 +283,6 @@ export default function Library() {
       {scopeProject && <p role="status" className="mb-4 text-sm text-muted-foreground">Showing saved records linked to {scopeProject.title || 'this project'}. <Link to={'/literature-review?project_id=' + encodeURIComponent(scopeProject.id)} className="text-primary underline">Open review protocol</Link></p>}
       {focusedPaperId && <p role="status" className="mb-4 text-sm text-muted-foreground">Publication link selected. Cards and citation exports use this publication only.</p>}
 
-      {(papers.length >= 1000 || researchers.length >= 1000 || opportunities.length >= 1000) && !loading && (
-        <p role="status" className="mb-4 text-xs text-muted-foreground">
-          Showing up to 1,000 recent records per collection. Older records are not loaded; full pagination is not yet available.
-        </p>
-      )}
       {projects.length >= 1000 && !loading && <p role="status" className="mb-4 text-xs text-muted-foreground">The project picker includes up to 1,000 recent projects and the project opened by a direct link.</p>}
 
       {loadNotice && (
@@ -261,6 +327,7 @@ export default function Library() {
           placeholder="Search your library..."
           className="min-h-11 w-full pl-10 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
         />
+        {!loading && hasMore[tab] && <p role="status" className="mt-2 text-xs text-muted-foreground">Search covers the loaded {tab}. Load older records to include them in search results.</p>}
       </div>
 
       {/* Tabs */}
@@ -415,9 +482,13 @@ export default function Library() {
           )}
         </motion.div>
       )}
-      {!loading && !failedCollections.includes(tab) && filteredCount > 0 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, filteredCount)} of {filteredCount} loaded {tab}.</p>
-        {filteredCount > visibleCount && <button type="button" onClick={() => setVisibleCount(count => count + 50)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Show more records</button>}
+      {!loading && !failedCollections.includes(tab) && (filteredCount > 0 || hasMore[tab] || pageErrors[tab]) && <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        {filteredCount > 0 && <p role="status" className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, filteredCount)} of {filteredCount} loaded {tab}{hasMore[tab] ? ' so far' : ''}.</p>}
+        <div className="flex flex-wrap gap-2">
+          {filteredCount > visibleCount && <button type="button" onClick={() => setVisibleCount(count => count + 50)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Show more records</button>}
+          {hasMore[tab] && !focusedPaperId && <button type="button" onClick={() => loadMore(tab)} disabled={loadingMore[tab]} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-60">{loadingMore[tab] ? 'Loading older records…' : `Load older ${tab}`}</button>}
+        </div>
+        {pageErrors[tab] && <div role="alert" className="flex w-full flex-wrap items-center justify-between gap-2 text-sm text-destructive"><span>{pageErrors[tab]}</span><button type="button" onClick={() => loadMore(tab)} disabled={loadingMore[tab]} className="min-h-10 rounded-lg border border-destructive/40 px-3 font-semibold disabled:opacity-60">Retry</button></div>}
       </div>}
     </div>
   );

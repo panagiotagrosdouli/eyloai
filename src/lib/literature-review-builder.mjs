@@ -1,3 +1,5 @@
+import { safeResearchSourceUrl } from './research-source-url.mjs';
+
 export const LITERATURE_REVIEW_SECTIONS = [
   { id: 'background', label: 'Scientific background' },
   { id: 'themes', label: 'Thematic synthesis' },
@@ -124,32 +126,37 @@ export function bibliographyForSelectedPapers(papers, selectedIds) {
 
 export function exportLiteratureReviewMarkdown({ question, searchScope, sections, bibliography }) {
   const byId = new Map(bibliography.map(source => [source.id, source]));
-  const externalLink = source => {
-    try {
-      const url = new URL(source.url);
-      if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
-    } catch { /* fall through to validated DOI metadata */ }
-    return /^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i.test(source.doi || '') ? `https://doi.org/${source.doi}` : '';
+  const plainText = value => String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const markdownText = value => plainText(value)
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replace(/([\\`*_{}\[\]()#+.!|~])/g, '\\$1');
+  const externalLink = source => safeResearchSourceUrl(source);
+  const sourceCitation = source => {
+    const label = `${markdownText(source.authors)} (${markdownText(source.year)})`;
+    const link = externalLink(source);
+    return link ? `[${label}](<${link}>)` : label;
   };
-  const lines = ['# Literature review draft', '', `**Research question:** ${question || 'Not specified'}`, '', `**Search scope:** ${searchScope || 'Not specified by the researcher'}`, '', '> Preliminary narrative synthesis based on the selected records and available abstracts. Not a systematic review or peer-reviewed assessment.', ''];
+  const lines = ['# Literature review draft', '', `**Research question:** ${markdownText(question) || 'Not specified'}`, '', `**Search scope:** ${markdownText(searchScope) || 'Not specified by the researcher'}`, '', '> Preliminary narrative synthesis based on the selected records and available abstracts. Not a systematic review or peer-reviewed assessment.', ''];
   for (const section of sections || []) {
     const definition = LITERATURE_REVIEW_SECTIONS.find(item => item.id === section.section_id);
     if (!definition) continue;
     lines.push(`## ${definition.label}`, '');
     for (const claim of section.claims || []) {
-      const cites = (claim.source_ids || []).map(id => byId.get(String(id))).filter(Boolean).map(source => {
-        const link = externalLink(source);
-        return link ? `[${source.authors} (${source.year})](<${link}>)` : `${source.authors} (${source.year})`;
-      });
-      if (claim.heading) lines.push(`### ${claim.heading}`, '');
-      lines.push(claim.text, cites.length ? `\nSources: ${cites.join('; ')}` : '', '');
+      const cites = (claim.source_ids || []).map(id => byId.get(String(id))).filter(Boolean).map(sourceCitation);
+      if (claim.heading) lines.push(`### ${markdownText(claim.heading)}`, '');
+      lines.push(markdownText(claim.text), cites.length ? `\nSources: ${cites.join('; ')}` : '', '');
     }
     if (!(section.claims || []).length) lines.push('_No source-supported draft content for this section._', '');
   }
   lines.push('## Bibliography', '');
   for (const source of bibliography) {
     const link = externalLink(source);
-    lines.push(`- ${source.authors} (${source.year}). ${source.title}. ${source.source}.${link ? ` [Source](${link})` : ''}`, '');
+    const reference = `- ${markdownText(source.authors)} (${markdownText(source.year)}). ${markdownText(source.title)}. ${markdownText(source.source)}.`;
+    lines.push(`${reference}${link ? ` [Source](<${link}>)` : ''}`, '');
   }
   return lines.join('\n');
 }
