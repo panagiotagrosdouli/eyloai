@@ -470,3 +470,12 @@ No production migration, production data write, production deployment, live bill
 | Library and export implementation | IMPLEMENTED LOCALLY; PUSH PENDING | Library pages papers, researchers and opportunities with owner-scoped 100-record requests, database-side project filters, per-page project verification, stale-request guards, duplicate-safe append, retry states, and explicit search/export coverage. Literature Review Markdown escapes untrusted content and validates outbound source links. |
 | Full repository checks on cache-hardening base plus current changes | PASS LOCALLY | `npm run check` passed import resolution, both TypeScript projects, ESLint, 1,386 Node tests, production build and the 683.6 KiB configured chunk ceiling. Existing large-chunk and mixed-import advisories remain non-fatal. |
 | Product acceptance boundary | PARTIAL | Hosted >1,000-record paging, concurrent row-change consistency and two-account isolation remain untested. The project picker remains capped at 1,000. PDF/DOCX fidelity, hosted review persistence, scientific human review and researcher acceptance remain incomplete. |
+
+## 29 November continuation — exact-head Library acceptance repair
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| PR #649 exact head before repair | FAILED CHECK INVESTIGATED | Build `46246943165`, Quality Gate `46246943121`, Vercel, and disposable PostgreSQL/Supabase acceptance `46246943199` passed. Product Quality `46246943178` failed at the Library browser assertion: it still expected the former 1,000-record load after the implementation moved to 100-record pages. |
+| Library browser fixture | IMPLEMENTED LOCALLY | The isolated PostgREST fixture now honors request `Range` headers, and the stale initial-page expectation is aligned to 100 records. A new browser step reloads the full Library and asserts that “Load older papers” requests range `100-200` and appends the next page. |
+| Local browser verification | BLOCKED | This workspace has no usable Playwright Chromium binary: the installed `/usr/bin/chromium` wrapper points to a missing `/usr/lib/chromium/chromium`. Exact browser retest must run in the existing GitHub Product Quality job. No paid service was added. |
+| Release boundary | NO-GO | This fixture-backed browser check does not prove hosted RLS, cross-account isolation, >1,000-record hosted consistency, production backup/restore, human scientific quality or researcher acceptance. |
