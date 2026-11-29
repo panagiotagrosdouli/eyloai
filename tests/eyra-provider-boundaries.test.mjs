@@ -74,7 +74,7 @@ test('EYRA applies an explicit output ceiling to a successful mocked Responses c
   assert.deepEqual(events, ['reserved', 'provider']);
 });
 
-test('EYRA maps provider HTTP 429 to a retryable service error and refunds reservation', async () => {
+test('EYRA keeps an unclassified provider HTTP 429 distinct from quota and rate limits', async () => {
   process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
   const events = mockServices(() => new Response(JSON.stringify({ error: { message: 'Do not expose provider diagnostics' } }), {
     status: 429, headers: { 'x-request-id': 'req_disposable' },
@@ -82,7 +82,7 @@ test('EYRA maps provider HTTP 429 to a retryable service error and refunds reser
   const response = responseMock();
   await handler(request(), response);
   assert.equal(response.statusCode, 503);
-  assert.equal(response.payload.code, 'OPENAI_RATE_LIMITED');
+  assert.equal(response.payload.code, 'OPENAI_LIMIT_UNCLASSIFIED');
   assert.doesNotMatch(JSON.stringify(response.payload), /Do not expose provider diagnostics/);
   assert.deepEqual(events, ['reserved', 'provider', 'released']);
 });
@@ -144,5 +144,17 @@ test('EYRA publishes bounded Retry-After when throttling persists', async () => 
   assert.equal(response.payload.code, 'OPENAI_RATE_LIMITED');
   assert.equal(response.payload.retry_after_seconds, 45);
   assert.equal(response.headers['retry-after'], '45');
+  assert.deepEqual(events, ['reserved', 'provider', 'released']);
+});
+
+test('EYRA labels a provider 429 as rate limited only for its explicit machine code', async () => {
+  process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  const events = mockServices(() => new Response(JSON.stringify({ error: { code: 'rate_limit_exceeded' } }), {
+    status: 429, headers: { 'x-request-id': 'req_disposable' },
+  }));
+  const response = responseMock();
+  await handler(request(), response);
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.payload.code, 'OPENAI_RATE_LIMITED');
   assert.deepEqual(events, ['reserved', 'provider', 'released']);
 });

@@ -9,7 +9,7 @@ export function describeEyraFailure(error) {
   if (code === 'OPENAI_QUOTA_EXHAUSTED') {
     return 'EYRA AI credits are exhausted. The service administrator must check OpenAI API billing; resending the question now will not restore credits.';
   }
-  if (code === 'OPENAI_RATE_LIMITED' || (status === 429 && code !== 'PLAN_LIMIT_REACHED')) {
+  if (code === 'OPENAI_RATE_LIMITED') {
     const seconds = Number(error?.retryAfterSeconds);
     const wait = Number.isFinite(seconds) && seconds > 0 && seconds <= 120
       ? ' The provider requested a delay of about ' + Math.ceil(seconds) + ' seconds.' : '';
@@ -23,6 +23,9 @@ export function describeEyraFailure(error) {
   }
   if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
     return 'The EYRA AI provider is not configured correctly. An administrator must check the provider connection.';
+  }
+  if (code === 'OPENAI_LIMIT_UNCLASSIFIED') {
+    return 'EYRA received a provider limit response it could not classify. An administrator should check API usage and rate limits; source links remain available.';
   }
   if (code === 'PROMPT_TOO_LONG' || status === 413) {
     return 'The EYRA request exceeds the server input limit. Break the question into smaller parts; already retrieved source links are still available.';
@@ -39,7 +42,7 @@ export function describeEyraFailure(error) {
       ? ' Wait about ' + Math.ceil(seconds) + ' seconds before asking EYRA to continue.' : ' Wait before asking EYRA to continue.';
     return 'A workspace action may already be saved. Inspect its record and run history before repeating any write.' + wait;
   }
-  if (code === 'TOOL_FOLLOWUP_QUOTA_EXHAUSTED' || code === 'TOOL_FOLLOWUP_FAILED'
+  if (code === 'TOOL_FOLLOWUP_QUOTA_EXHAUSTED' || code === 'TOOL_FOLLOWUP_LIMIT_UNCLASSIFIED' || code === 'TOOL_FOLLOWUP_FAILED'
     || code === 'TOOL_BUDGET_EXCEEDED' || code === 'INVALID_TOOL_SEQUENCE') {
     return 'An authorized workspace tool may have completed before the final analysis failed. Inspect its saved record and run history before requesting another write.';
   }

@@ -291,14 +291,20 @@ export default async function handler(request, response) {
 
     if (!openAiResponse.ok) {
       const requestId = openAiResponse.headers?.get?.('x-request-id') || '';
-      console.error('OpenAI request failed', { status: openAiResponse.status, requestId });
+      console.error('OpenAI request failed', {
+        status: openAiResponse.status,
+        requestId,
+        failureClass: openAiResponse.status === 429 ? limitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
+      });
       await releaseUsage(reservation);
       reservation = null;
       if (openAiResponse.status === 429) {
         if (limitDetails?.retryAfter) response.setHeader('Retry-After', String(limitDetails.retryAfter));
         return response.status(503).json(limitDetails?.quotaExhausted
           ? { error: 'EYRA API quota is exhausted. An administrator must review OpenAI API billing and usage.', code: 'OPENAI_QUOTA_EXHAUSTED' }
-          : { error: 'EYRA provider is rate limited. Please retry after the provider delay.', code: 'OPENAI_RATE_LIMITED', ...(limitDetails?.retryAfter ? { retry_after_seconds: limitDetails.retryAfter } : {}) });
+          : limitDetails?.rateLimited
+            ? { error: 'EYRA provider is rate limited. Please retry after the provider delay.', code: 'OPENAI_RATE_LIMITED', ...(limitDetails?.retryAfter ? { retry_after_seconds: limitDetails.retryAfter } : {}) }
+            : { error: 'EYRA received an unclassified provider limit response. The source links remain available while the service administrator checks provider usage and rate limits.', code: 'OPENAI_LIMIT_UNCLASSIFIED' });
       }
       if (openAiResponse.status === 401 || openAiResponse.status === 403) {
         return response.status(503).json({
@@ -521,20 +527,27 @@ export default async function handler(request, response) {
         }
       }
       if (!followup.ok) {
-        console.error('OpenAI tool follow-up failed', { status: followup.status, requestId: followup.headers?.get?.('x-request-id') || '' });
+        console.error('OpenAI tool follow-up failed', {
+          status: followup.status,
+          requestId: followup.headers?.get?.('x-request-id') || '',
+          failureClass: followup.status === 429 ? followupLimitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
+        });
         if (followupLimitDetails?.retryAfter !== null && followupLimitDetails?.retryAfter !== undefined) {
           response.setHeader('Retry-After', String(followupLimitDetails.retryAfter));
         }
         const quotaExhausted = followup.status === 429 && followupLimitDetails?.quotaExhausted;
-        const rateLimited = followup.status === 429 && !quotaExhausted;
+        const rateLimited = followup.status === 429 && followupLimitDetails?.rateLimited;
+        const unclassifiedLimit = followup.status === 429 && !quotaExhausted && !rateLimited;
         return response.status(rateLimited || quotaExhausted ? 503 : 502).json({
           error: quotaExhausted
             ? 'A workspace action ran, but EYRA API quota is exhausted. Review the completed actions before retrying.'
             : rateLimited
               ? 'A workspace action ran, but EYRA is still rate limited. Review the completed actions before retrying.'
-              : 'A workspace action ran, but EYRA could not prepare its final response. Review completed actions before retrying.',
+              : unclassifiedLimit
+                ? 'A workspace action ran, but EYRA returned an unclassified provider limit response. Review completed actions before retrying.'
+                : 'A workspace action ran, but EYRA could not prepare its final response. Review completed actions before retrying.',
           code: quotaExhausted ? 'TOOL_FOLLOWUP_QUOTA_EXHAUSTED'
-            : rateLimited ? 'TOOL_FOLLOWUP_RATE_LIMITED' : 'TOOL_FOLLOWUP_FAILED',
+            : rateLimited ? 'TOOL_FOLLOWUP_RATE_LIMITED' : unclassifiedLimit ? 'TOOL_FOLLOWUP_LIMIT_UNCLASSIFIED' : 'TOOL_FOLLOWUP_FAILED',
           ...(rateLimited && followupLimitDetails?.retryAfter !== null && followupLimitDetails?.retryAfter !== undefined
             ? { retry_after_seconds: followupLimitDetails.retryAfter } : {}),
           actions: actionResults,

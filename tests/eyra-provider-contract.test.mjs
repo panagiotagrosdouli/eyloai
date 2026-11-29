@@ -6,21 +6,23 @@ test('provider quota detection uses machine-readable fields, never free text', a
   const quota = await inspectOpenAiLimit(new Response(JSON.stringify({
     error: { code: 'insufficient_quota', message: 'private prompt content should remain private' },
   }), { status: 429, headers: { 'retry-after': '420' } }));
-  assert.deepEqual(quota, { quotaExhausted: true, retryAfter: 300 });
+  assert.deepEqual(quota, { quotaExhausted: true, rateLimited: false, failureClass: 'quota_exhausted', retryAfter: 300 });
   const transient = await inspectOpenAiLimit(new Response(JSON.stringify({
     error: { code: 'rate_limit_exceeded', message: 'private details' },
   }), { status: 429, headers: { 'retry-after': 'invalid' } }));
-  assert.deepEqual(transient, { quotaExhausted: false, retryAfter: null });
+  assert.deepEqual(transient, { quotaExhausted: false, rateLimited: true, failureClass: 'rate_limited', retryAfter: null });
   const mixedSignals = await inspectOpenAiLimit(new Response(JSON.stringify({
     error: { code: 'rate_limit_exceeded', type: 'insufficient_quota' },
   }), { status: 429, headers: { 'retry-after': '1' } }));
-  assert.deepEqual(mixedSignals, { quotaExhausted: true, retryAfter: 1 });
+  assert.deepEqual(mixedSignals, { quotaExhausted: true, rateLimited: false, failureClass: 'quota_exhausted', retryAfter: 1 });
   const typeOnly = await inspectOpenAiLimit(new Response(JSON.stringify({
     error: { type: 'billing_hard_limit_reached' },
   }), { status: 429 }));
-  assert.deepEqual(typeOnly, { quotaExhausted: true, retryAfter: null });
+  assert.deepEqual(typeOnly, { quotaExhausted: true, rateLimited: false, failureClass: 'quota_exhausted', retryAfter: null });
   const bad = await inspectOpenAiLimit(new Response('invalid', { status: 429 }));
   assert.equal(bad.quotaExhausted, false);
+  assert.equal(bad.rateLimited, false);
+  assert.equal(bad.failureClass, 'unclassified_429');
 });
 
 test('extracts only output text and explicit refusal', () => {

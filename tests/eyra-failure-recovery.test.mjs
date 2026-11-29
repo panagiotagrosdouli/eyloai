@@ -7,7 +7,8 @@ import { buildEvidenceOnlyFallback } from '../src/lib/eyra-evidence-fallback.mjs
 test('EYRA failure guidance separates billing quota, throttling and account-plan allowances', () => {
   assert.match(describeEyraFailure({ code: 'OPENAI_QUOTA_EXHAUSTED', status: 503 }), /administrator.*billing/);
   assert.match(describeEyraFailure({ code: 'OPENAI_RATE_LIMITED', status: 503, retryAfterSeconds: 12 }), /12 seconds/);
-  assert.match(describeEyraFailure({ status: 429 }), /rate-limited/);
+  assert.doesNotMatch(describeEyraFailure({ status: 429 }), /rate-limited/);
+  assert.match(describeEyraFailure({ code: 'OPENAI_LIMIT_UNCLASSIFIED', status: 503 }), /could not classify/);
   assert.match(describeEyraFailure({ code: 'PLAN_LIMIT_REACHED', status: 429 }), /allowance.*plan/);
   assert.match(describeEyraFailure({ code: 'USAGE_CONTROLS_UNAVAILABLE' }), /usage controls/);
   assert.match(describeEyraFailure({ code: 'OPENAI_NOT_CONFIGURED' }), /administrator/);

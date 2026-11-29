@@ -14,10 +14,16 @@ export async function inspectOpenAiLimit(response) {
   } catch { /* Malformed provider errors are generic rate limits. */ }
   const quotaExhausted = signals.some(signal =>
     ['insufficient_quota', 'billing_hard_limit_reached', 'quota_exceeded'].includes(signal));
+  const rateLimited = signals.some(signal => signal === 'rate_limit_exceeded');
   const rawRetry = response.headers?.get?.('retry-after');
   const retryAfter = rawRetry !== null && rawRetry !== undefined && /^\d{1,4}$/.test(String(rawRetry))
     ? Math.min(300, Number(rawRetry)) : null;
-  return { quotaExhausted, retryAfter };
+  return {
+    quotaExhausted,
+    rateLimited: !quotaExhausted && rateLimited,
+    failureClass: quotaExhausted ? 'quota_exhausted' : rateLimited ? 'rate_limited' : 'unclassified_429',
+    retryAfter,
+  };
 }
 
 // Provider payloads are untrusted, including nested output/content shapes.

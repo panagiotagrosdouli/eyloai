@@ -69,7 +69,8 @@ export function buildEyraAgentPrompt(agentPrompt, kind, evidence) {
 export function eyraAgentFailureMessage(error) {
   const code = typeof error?.code === 'string' ? error.code : '';
   if (code === 'OPENAI_QUOTA_EXHAUSTED') return 'EYRA AI credits are unavailable. The account administrator must check OpenAI API billing. Retrieved source links remain available.';
-  if (code === 'OPENAI_RATE_LIMITED' || error?.status === 429) return 'EYRA AI is temporarily rate-limited. Retry later; retrieved sources are still available.';
+  if (code === 'OPENAI_RATE_LIMITED') return 'EYRA AI is temporarily rate-limited. Retry later; retrieved sources are still available.';
+  if (code === 'OPENAI_LIMIT_UNCLASSIFIED') return 'EYRA AI returned an unclassified provider limit response. The account administrator should check API usage and rate limits; retrieved source links remain available.';
   if (code === 'OPENAI_NOT_CONFIGURED') return 'EYRA AI is not configured on this deployment. Retrieved source links remain available.';
   if (code === 'PROMPT_TOO_LONG' || error?.status === 413) return 'This request is too long for EYRA. Reduce the question, not the verified source links.';
   if (error?.status === 401) return 'Please sign in again to use EYRA. Your research query has been preserved.';

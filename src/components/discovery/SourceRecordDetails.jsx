@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
-/** @param {{record: any, label?: string, url?: string}} props */
-export default function SourceRecordDetails({ record, label = 'View details in EYLO', url }) {
+/** @param {{record: any, label?: string, url?: string, sourceLabel?: string}} props */
+export default function SourceRecordDetails({ record, label = 'View details in EYLO', url, sourceLabel }) {
   const [expanded, setExpanded] = useState(false);
   const fields = [
     ['Organization', record.organization || record.institution || record.agency],
@@ -35,7 +35,7 @@ export default function SourceRecordDetails({ record, label = 'View details in E
         </dl>
         {typeof description === 'string' && description.trim() ? <p className="whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{description}</p> : <p className="text-xs text-muted-foreground">No additional description was provided by the retrieved record.</p>}
         <p className="text-xs text-muted-foreground">Retrieved metadata only. Check the official source for current terms and complete information.</p>
-        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-medium text-primary underline">Open original source <ExternalLink size={12} /></a>}
+        {sourceUrl && <a href={sourceUrl} aria-label={sourceLabel || `Open original source for ${record.title || record.name || "this record"}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-medium text-primary underline">Open original source <ExternalLink size={12} aria-hidden="true" /></a>}
       </div>}
     </details>
   );
