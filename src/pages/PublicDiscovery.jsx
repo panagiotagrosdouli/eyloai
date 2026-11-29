@@ -1,6 +1,6 @@
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
@@ -82,6 +82,11 @@ export default function PublicDiscovery() {
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
   const [attempt, setAttempt] = useState(0);
+  const [paperPage, setPaperPage] = useState(2);
+  const [europePmcCursor, setEuropePmcCursor] = useState(null);
+  const [paging, setPaging] = useState(false);
+  const [pageNotice, setPageNotice] = useState('');
+  const pageController = useRef(null);
   const [activePanel, setActivePanel] = useState('discover');
   const [showRefinement, setShowRefinement] = useState(false);
   const [savedState, setSavedState] = useState({ scopeKey: '', values: [] });
@@ -140,6 +145,9 @@ export default function PublicDiscovery() {
     const profile = normalizeDiscoveryRequest({ topic: initialQuery, level, goal, recency });
 
     const retrieve = async () => {
+      pageController.current?.abort();
+      pageController.current = null;
+      setPaging(false); setPaperPage(2); setEuropePmcCursor(null); setPageNotice('');
       setLoading(true);
       setError('');
       setSourceStatus([]);
@@ -188,6 +196,7 @@ export default function PublicDiscovery() {
 
       setSourceStatus(nextSourceStatus);
       setData(nextData);
+      setEuropePmcCursor(paperBundle.europe_pmc_cursor || null);
       if (!totalRecords) {
         const paperStatuses = nextSourceStatus.filter(source => PAPER_INDEX_SOURCE_IDS.includes(source.id));
         if (paperStatuses.length === PAPER_INDEX_SOURCE_IDS.length && paperStatuses.every(source => 'error_code' in source && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE'].includes(source.error_code))) {
@@ -210,8 +219,30 @@ export default function PublicDiscovery() {
       setError('The live research indexes could not be reached. No records have been invented.');
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => { active = false; pageController.current?.abort(); pageController.current = null; };
   }, [attempt, goal, initialQuery, level, recency, refined]);
+
+  const loadMorePapers = async () => {
+    if (loading || pageController.current || paperPage > 200) return;
+    const controller = new AbortController();
+    pageController.current = controller;
+    setPaging(true); setPageNotice('');
+    try {
+      const batch = await searchAllPapersWithStatus(initialQuery, { level, goal, recency, limit: 24, page: paperPage, europePmcCursor, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (!batch.available_source_count) throw new Error('Research connection unavailable. Retry this page later.');
+      const known = new Set(data.papers.map(paper => paper._dedupeKey || paper.id));
+      const fresh = batch.papers.filter(paper => !known.has(paper._dedupeKey || paper.id));
+      setData(previous => ({ ...previous, papers: [...previous.papers, ...fresh] }));
+      setEuropePmcCursor(batch.europe_pmc_cursor || null);
+      setPaperPage(previous => previous + 1);
+      setPageNotice(`${fresh.length} additional unique papers loaded.${batch.unavailable_source_count ? ' Some indexes did not respond.' : ''}`);
+    } catch (failure) {
+      if (!controller.signal.aborted) setPageNotice(failure instanceof Error ? failure.message : 'Unable to load more papers.');
+    } finally {
+      if (pageController.current === controller) { pageController.current = null; if (!controller.signal.aborted) setPaging(false); }
+    }
+  };
 
   const submitHeader = event => {
     event.preventDefault();
@@ -240,7 +271,7 @@ export default function PublicDiscovery() {
     const latest = papers.filter(paper => paper.discovery_category === 'latest' && !start.includes(paper)).slice(0, 8);
     const foundational = papers.filter(paper => paper.discovery_category === 'foundational' && !start.includes(paper)).slice(0, 6);
     const used = new Set([...start, ...latest, ...foundational].map(paper => paper._dedupeKey || paper.id));
-    const relevant = papers.filter(paper => !used.has(paper._dedupeKey || paper.id)).slice(0, 6);
+    const relevant = papers.filter(paper => !used.has(paper._dedupeKey || paper.id));
     return { start, latest, foundational, relevant };
   }, [data.papers]);
 
@@ -439,6 +470,9 @@ export default function PublicDiscovery() {
             <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
             <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
             <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
+            {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
+            {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
+            {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
 
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>

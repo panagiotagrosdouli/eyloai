@@ -25,3 +25,18 @@ test('candidate overfetch is bounded, retains the exact query and never fabricat
     }
   } finally { globalThis.fetch = originalFetch; }
 });
+
+ test('Europe PMC continuation uses the returned opaque cursor through the gateway', async () => {
+  const old = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async resource => { const url = new URL(String(resource)); calls.push(url); return url.searchParams.get('provider') === 'arxiv' ? new Response('<feed xmlns="http://www.w3.org/2005/Atom"></feed>') : Response.json({results:[],resultList:{result:[]},message:{items:[]},data:[],nextCursorMark:'next+opaque='}); };
+  try {
+    const opts = {limit:24,proxyBaseUrl:'http://127.0.0.1:12345'};
+    const first = await searchAllPapersWithStatus('robotics',opts);
+    assert.equal(first.europe_pmc_cursor,'next+opaque=');
+    calls.length=0;
+    const second=await searchAllPapersWithStatus('robotics',{...opts,page:2,europePmcCursor:first.europe_pmc_cursor});
+    assert.equal(calls.find(url=>url.searchParams.get('provider')==='europe_pmc').searchParams.get('cursor'),'next+opaque=');
+    assert.equal(second.europe_pmc_cursor,null);
+  } finally {globalThis.fetch=old;}
+});

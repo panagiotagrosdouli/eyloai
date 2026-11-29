@@ -217,6 +217,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
     discovery_profile: profile,
     source_indexes: [...new Set(papers.map(paper => paper.source_index || paper.source).filter(Boolean))],
     source_status: sourceStatus,
+    europe_pmc_cursor: paperBundle.europe_pmc_cursor || null,
     retrieval_status: unavailableSources.length
       ? (sourceStatus.length === unavailableSources.length ? 'unavailable' : 'partial')
       : (papers.length ? 'complete' : 'empty'),
