@@ -1,8 +1,8 @@
-export async function saveResearcherCandidate({ entities, researcher, project = null }) {
+export async function saveResearcherCandidate({ entities, researcher, project = null, ownerId = null }) {
   const openalexId = String(researcher?.openalex_id || researcher?.id || '').trim();
   if (!openalexId) throw new Error('This researcher record has no OpenAlex identifier.');
 
-  const matches = await entities.SavedResearcher.filter({ openalex_id: openalexId }, '-created_date', 5);
+  const matches = await entities.SavedResearcher.filter({ openalex_id: openalexId }, '-created_date', 5, ownerId);
   const existing = Array.isArray(matches)
     ? matches.find(item => item.openalex_id === openalexId) || null
     : null;
@@ -15,7 +15,7 @@ export async function saveResearcherCandidate({ entities, researcher, project = 
       await entities.SavedResearcher.update(existing.id, {
         project_id: project.id,
         project_title: project.title || '',
-      });
+      }, ownerId);
       return { status: 'linked', projectId: project.id };
     }
     return { status: project ? 'already_in_project' : 'already_saved', projectId: existing.project_id || '' };
@@ -35,6 +35,6 @@ export async function saveResearcherCandidate({ entities, researcher, project = 
     biography: researcher.biography || '',
     profile_photo_url: researcher.profile_photo_url || '',
     ...(project ? { project_id: project.id, project_title: project.title || '' } : {}),
-  });
+  }, ownerId);
   return { status: 'saved', projectId: project?.id || '' };
 }

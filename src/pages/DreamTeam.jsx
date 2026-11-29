@@ -1,5 +1,7 @@
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
 import { searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
 import { saveResearcherCandidate as persistResearcherCandidate } from '@/lib/researcher-shortlist.mjs';
@@ -27,6 +29,14 @@ const ROLE_ICONS = {
 };
 
 export default function DreamTeam() {
+  const { user } = useAuth();
+  return user?.id ? <TeamPlanner key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to plan your team.</main>;
+}
+
+function TeamPlanner({ ownerId }) {
+  const alive = useRef(true);
+  const buildRef = useRef(false);
+  const saveRef = useRef(false);
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -38,7 +48,10 @@ export default function DreamTeam() {
   const { toast } = useToast();
 
   useEffect(() => {
-    base44.entities.Project.list('-updated_date', 10).then(projs => {
+    alive.current = true;
+    let cancelled = false;
+    base44.entities.Project.list('-updated_date', 10, ownerId).then(projs => {
+      if (cancelled) return;
       setProjects(projs);
       // Auto-select the first active project
       const active = projs.find(p => p.status === 'active') || projs[0];
@@ -46,8 +59,9 @@ export default function DreamTeam() {
         setSelectedProjectId(active.id);
         setQuery(`${active.title}: ${active.goal}`);
       }
-    });
-  }, []);
+    }).catch(() => { if (!cancelled) setBuildError('Projects could not be loaded. You can still describe a project manually.'); });
+    return () => { cancelled = true; alive.current = false; };
+  }, [ownerId]);
 
   const handleProjectSelect = (e) => {
     const pid = e.target.value;
@@ -62,17 +76,21 @@ export default function DreamTeam() {
 
   const build = async (q) => {
     const searchQuery = q || query;
-    if (!searchQuery.trim()) return;
+    if (!searchQuery.trim() || buildRef.current || saveRef.current) return;
+    buildRef.current = true;
     setQuery(searchQuery);
     setLoading(true);
     setTeam(null);
     setBuildError('');
 
     try {
-      const [researchers, institutions] = await Promise.all([
-        searchOpenAlexAuthors(searchQuery, 8),
-        searchOpenAlexInstitutions(searchQuery, 5),
-      ]);
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      const researchers = await searchOpenAlexAuthors(searchQuery, 8);
+      if (!alive.current) return;
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5);
+      const current = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || current.user.id !== ownerId) return;
 
       const researcherContext = researchers.map((researcher, index) =>
         `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works, ${researcher.citation_count} citations — ${researcher.profile_url}`
@@ -144,23 +162,28 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
         },
       });
 
+      if (!alive.current) return;
       setTeam({
         ...result,
         candidate_researchers: researchers,
         candidate_institutions: institutions,
       });
     } catch (error) {
-      setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
+      if (alive.current) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
-      setLoading(false);
+      buildRef.current = false;
+      if (alive.current) setLoading(false);
     }
   };
 
   const saveResearcher = async (researcher) => {
     const openalexId = researcher.openalex_id || researcher.id;
-    if (!openalexId || savingResearcherId) return;
+    if (!openalexId || saveRef.current || buildRef.current) return;
+    saveRef.current = true;
     setSavingResearcherId(openalexId);
     try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       const project = selectedProjectId
         ? projects.find(item => item.id === selectedProjectId)
         : null;
@@ -171,7 +194,9 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
         entities: base44.entities,
         researcher,
         project,
+        ownerId,
       });
+      if (!alive.current) return;
       setSavedResearcherProjects(current => ({ ...current, [openalexId]: result.projectId || '' }));
       const messages = {
         saved: {
@@ -188,13 +213,15 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
       };
       toast(messages[result.status]);
     } catch (error) {
+      if (!alive.current) return;
       toast({
         title: 'Could not save researcher',
         description: error instanceof Error ? error.message : 'Please try again.',
         variant: 'destructive',
       });
     } finally {
-      setSavingResearcherId('');
+      saveRef.current = false;
+      if (alive.current) setSavingResearcherId('');
     }
   };
 

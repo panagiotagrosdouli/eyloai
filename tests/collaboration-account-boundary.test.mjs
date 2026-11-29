@@ -41,3 +41,10 @@ test('peer review note selection verifies the authenticated account at the entit
   assert.match(source, /query\.select\("user_id,visible"\)\.maybeSingle\(\)/);
   assert.match(source, /confirmed\?\.user_id !== ownerId \|\| confirmed\.visible !== visible/);
 });
+
+
+test('collaboration actions acquire synchronous locks and reject stale community pages',()=>{
+ assert.match(source,/if \(mutationRef.current \|\| loadingRef.current \|\| pagingRef.current\) return/);
+ assert.match(source,/!alive.current \|\| epoch !== loadEpoch.current/);
+ assert.match(source,/changed.id !== row.id/);
+});
