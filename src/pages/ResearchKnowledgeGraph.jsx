@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CircleHelp, Minus, Plus, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { loadResearchGraphCollections } from '@/lib/research-graph-collections.mjs';
 import {
   buildResearchKnowledgeGraph,
@@ -15,6 +16,8 @@ const NODE_TYPES = [
   ['project', 'Projects'],
   ['note', 'Notes'],
   ['task', 'Tasks'],
+  ['course', 'Learning courses'],
+  ['lesson', 'Lessons'],
   ['paper', 'Publications'],
   ['researcher', 'Researchers'],
   ['author', 'Publication authors'],
@@ -27,6 +30,8 @@ const TYPE_COLORS = {
   project: '#1d5f91',
   note: '#65769c',
   task: '#367d82',
+  course: '#356e9a',
+  lesson: '#2c8b91',
   paper: '#3479ad',
   researcher: '#58815d',
   author: '#4c8b78',
@@ -46,8 +51,8 @@ function graphLayout(nodes) {
     groups.get(node.type).push(node);
   }
   const positions = new Map();
-  const innerTypes = ['project'];
-  const paperTypes = ['paper', 'note', 'task'];
+  const innerTypes = ['project', 'course'];
+  const paperTypes = ['paper', 'note', 'task', 'lesson'];
   const authorTypes = ['author', 'researcher'];
   const outerTypes = ['institution', 'topic', 'methodology'];
   const layers = [
@@ -144,11 +149,15 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
     setGraph(buildResearchKnowledgeGraph());
     setSelectedNode(null);
     try {
-      const result = await loadResearchGraphCollections({ entities: base44.entities, ownerId });
+      const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId) throw new Error('The signed-in account changed.');
+      const result = await loadResearchGraphCollections({ entities: base44.entities, ownerId, supabase: requireSupabase() });
+      const current = await getUsableSession({ required: true, validate: true });
+      if (current.user.id !== ownerId) throw new Error('The signed-in account changed.');
       if (generation.current !== request) return;
       if (result.allUnavailable) throw new Error('Unavailable graph');
-      const labels = { papers: 'publications', researchers: 'researchers', projects: 'projects', notes: 'Notes', tasks: 'tasks' };
-      const messages = ['Coverage is limited to your saved library, projects, active Notes and tasks. Only explicit saved links connect workspace records.'];
+      const labels = { papers: 'publications', researchers: 'researchers', projects: 'projects', notes: 'Notes', tasks: 'tasks', courses: 'learning courses', lessons: 'lessons' };
+      const messages = ['Coverage includes your saved library, projects, active Notes, tasks and EYLO Learn courses. Only explicit saved links connect workspace records.'];
       if (result.unavailable.length) messages.push(`Unavailable collections: ${result.unavailable.map(name => labels[name]).join(', ')}. Use Refresh graph to retry.`);
       if (result.truncated.length) messages.push(`Showing at most 250 recent records per collection; more exist in ${result.truncated.map(name => labels[name]).join(', ')}.`);
       setPartialNotice(messages.join(' '));
@@ -307,7 +316,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
                 <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground"><CircleHelp size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{selected.provenance}</p>
                 {selected.source_url && <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open source record</a>}
                 {selected.type === 'project' && <Link to={`/projects/${encodeURIComponent(selected.entity_id)}`} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open project</Link>}
-                {selected.href && <Link to={selected.href} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">{selected.type === 'note' ? 'Open note' : 'Open task'}</Link>}
+                {selected.href && <Link to={selected.href} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">{selected.type === 'note' ? 'Open note' : selected.type === 'course' || selected.type === 'lesson' ? 'Open learning course' : 'Open task'}</Link>}
                 <h3 className="mt-5 border-t border-border pt-4 text-xs font-semibold">Related records <span className="text-muted-foreground">({related.length})</span></h3>
                 {related.length ? <ul className="mt-2 space-y-1">{related.slice(0, 12).map(({ node, edge }) => <li key={`${edge.id}:${node.id}`}><button type="button" onClick={() => setSelectedNode(node)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-xs hover:bg-secondary"><span className="min-w-0"><span className="block truncate font-medium text-foreground">{node.label}</span><span className={edge.inferred ? 'text-amber-700' : 'text-muted-foreground'}>{edge.label}</span></span><span className="shrink-0 text-muted-foreground">Explore</span></button></li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">No recorded links for this node.</p>}
               </> : <div className="py-6 text-center"><AlertTriangle size={19} className="mx-auto text-muted-foreground" aria-hidden="true" /><h2 id="selected-node-title" className="mt-3 text-sm font-semibold">Select a node</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Inspect its source, project link and related records here.</p></div>}

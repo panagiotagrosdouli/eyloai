@@ -56,6 +56,46 @@ test('graph collection reads bind the expected owner, bound coverage and report 
   assert.equal(calls.length, 5, 'missing identity does not read any collections');
 });
 
+test('graph adds owner-checked Learn courses and lessons, preserving only explicit source links', async () => {
+  const tables = {
+    learning_courses: [{ id: 'course-1', user_id: 'owner-a', title: 'Methods', subject: 'Sampling', description: 'Study design', source_note_id: 'note-1' }],
+    learning_lessons: [{ id: 'lesson-1', user_id: 'owner-a', course_id: 'course-1', title: 'Sampling frame', objective: 'Define inclusion criteria', position: 0 }],
+  };
+  const calls = [];
+  const supabase = { from: table => {
+    let owner, column, ascending, limit;
+    const query = {
+      select: () => query,
+      eq: (key, value) => { assert.equal(key, 'user_id'); owner = value; return query; },
+      order: (key, options) => { column = key; ascending = options.ascending; return query; },
+      limit: value => { limit = value; return query; },
+      then: (resolve, reject) => {
+        calls.push({ table, owner, column, ascending, limit });
+        return Promise.resolve({ data: tables[table], error: null }).then(resolve, reject);
+      },
+    };
+    return query;
+  } };
+  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async () => name === 'Note' ? [{ id: 'note-1', user_id: 'owner-a', title: 'Course source' }] : [] }]));
+  const result = await loadResearchGraphCollections({ entities, ownerId: 'owner-a', supabase });
+  assert.deepEqual(calls.map(call => [call.table, call.owner, call.limit]), [['learning_courses', 'owner-a', 251], ['learning_lessons', 'owner-a', 251]]);
+  assert.equal(calls[1].ascending, true);
+  const graph = buildResearchKnowledgeGraph(result.collections);
+  assert.equal(graph.coverage.courses, 1);
+  assert.equal(graph.coverage.lessons, 1);
+  assert.equal(graph.nodes.find(node => node.id === 'course:course-1').href, '/learn?course=course-1');
+  assert.ok(graph.edges.some(edge => edge.kind === 'course-source-note' && edge.from === 'course:course-1' && edge.to === 'note:note-1'));
+  assert.ok(graph.edges.some(edge => edge.kind === 'course-lesson' && edge.to === 'lesson:lesson-1'));
+  const foreignClient = { from: table => {
+    const query = { select: () => query, eq: () => query, order: () => query, limit: () => query, then: resolve => Promise.resolve({ data: [{ id: 'foreign', user_id: 'owner-b' }], error: null }).then(resolve) };
+    return query;
+  } };
+  const isolated = await loadResearchGraphCollections({ entities, ownerId: 'owner-a', supabase: foreignClient });
+  assert.deepEqual(isolated.unavailable, ['courses', 'lessons']);
+  assert.equal(isolated.collections.courses.length, 0);
+  assert.equal(JSON.stringify(isolated).includes('owner-b'), false);
+});
+
 test('invalid and unavailable collections never produce fake empty-success coverage', async () => {
   const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async () => name === 'Note' ? { html: 'SPA fallback' } : Promise.reject(new Error('offline')) }]));
   const result = await loadResearchGraphCollections({ entities, ownerId: 'owner-a' });
@@ -170,7 +210,11 @@ test('OpenAlex work metadata retains bounded authorship, indexed topics and refe
 test('Knowledge Graph is routed behind authentication and available in the workspace tools menu', () => {
   const app = read('src/App.jsx');
   const layout = read('src/components/layout/AppLayout.jsx');
+  const page = read('src/pages/ResearchKnowledgeGraph.jsx');
   assert.match(app, /<Route path="\/knowledge-graph" element=\{<ResearchKnowledgeGraph \/>\} \/>/);
   assert.match(layout, /label: 'Knowledge graph', path: '\/knowledge-graph'/);
+  assert.match(page, /getUsableSession\(\{ required: true, validate: true \}\)/);
+  assert.match(page, /supabase: requireSupabase\(\)/);
+  assert.match(page, /Learning courses/);
   assert.match(app, /<Route element=\{<ProtectedRoute \/>\}>[\s\S]*<Route element=\{<AppLayout \/>\}>/);
 });

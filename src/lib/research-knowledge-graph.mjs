@@ -39,7 +39,7 @@ function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [] } = {}) {
+export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], courses = [], lessons = [] } = {}) {
   const nodes = new Map();
   const edges = new Map();
   const paperNodes = new Map();
@@ -49,6 +49,8 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
   const researcherRows = listOf(researchers).slice(0, MAX_SAVED_RECORDS);
   const noteRows = listOf(notes).filter(row => !row?.archived_at && !row?.archived).slice(0, MAX_SAVED_RECORDS);
   const taskRows = listOf(tasks).slice(0, MAX_SAVED_RECORDS);
+  const courseRows = listOf(courses).slice(0, MAX_SAVED_RECORDS);
+  const lessonRows = listOf(lessons).slice(0, MAX_SAVED_RECORDS);
 
   for (const project of projectRows) {
     const id = stableRecordId(project?.id);
@@ -86,6 +88,42 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
         source_url: '', provenance: 'Explicit project_id on the saved EYLO record; not a citation', inferred: false,
       });
     }
+  }
+
+  const courseIds = new Set();
+  for (const course of courseRows) {
+    const id = stableRecordId(course?.id);
+    if (!id) continue;
+    courseIds.add(id);
+    addNode(nodes, {
+      id: `course:${id}`, entity_id: id, type: 'course',
+      label: String(course.title || 'Untitled learning course').slice(0, 180),
+      details: [course.subject, course.description].filter(Boolean).join(' · ').slice(0, 500),
+      source_url: '', href: `/learn?course=${encodeURIComponent(id)}`,
+      provenance: 'Private EYLO Learn course metadata; course content is not evidence verification',
+    });
+    const noteId = String(course.source_note_id || '');
+    if (noteId && nodes.has(`note:${noteId}`)) addEdge(edges, {
+      from: `course:${id}`, to: `note:${noteId}`, kind: 'course-source-note',
+      label: 'Course based on saved Note', source_url: '',
+      provenance: 'Explicit source_note_id on the owner-scoped Learn course', inferred: false,
+    });
+  }
+  for (const lesson of lessonRows) {
+    const id = stableRecordId(lesson?.id), courseId = String(lesson?.course_id || '');
+    if (!id || !courseIds.has(courseId)) continue;
+    addNode(nodes, {
+      id: `lesson:${id}`, entity_id: id, type: 'lesson',
+      label: String(lesson.title || 'Untitled lesson').slice(0, 180),
+      details: String(lesson.objective || '').slice(0, 500),
+      source_url: '', href: `/learn?course=${encodeURIComponent(courseId)}`,
+      provenance: 'User-authored learning objective in an owned EYLO Learn course',
+    });
+    addEdge(edges, {
+      from: `course:${courseId}`, to: `lesson:${id}`, kind: 'course-lesson',
+      label: 'Contains lesson', source_url: '',
+      provenance: 'Explicit course_id foreign key on an owner-scoped lesson', inferred: false,
+    });
   }
 
   for (const paper of paperRows) {
@@ -337,6 +375,8 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       projects: projectRows.length,
       notes: [...nodes.values()].filter(node => node.type === 'note').length,
       tasks: [...nodes.values()].filter(node => node.type === 'task').length,
+      courses: courseIds.size,
+      lessons: [...nodes.values()].filter(node => node.type === 'lesson').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
       citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
       inferredTopicLinks: [...edges.values()].filter(edge => edge.inferred).length,
