@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
 import {
   User, Palette, Bell, Brain, Mic, Shield, CreditCard,
-  Eye, ChevronRight, Check, Sun, Moon, Monitor, Volume2, Languages, Download
+  Eye, ChevronRight, Check, Sun, Moon, Monitor, Volume2, Languages, Download, FileUp
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { parseDevicePreferencesImport } from '@/lib/device-preferences-import.mjs';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -88,6 +89,9 @@ export default function Settings() {
   const [prefs, setPrefs] = useState(loadPreferences);
   const [user, setUser] = useState(null);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
+  const [importingPreferences, setImportingPreferences] = useState(false);
+  const [pendingPreferencesImport, setPendingPreferencesImport] = useState(null);
+  const preferenceFileRef = useRef(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -117,6 +121,29 @@ export default function Settings() {
     link.remove();
     URL.revokeObjectURL(url);
     toast({ title: 'Device preferences exported', description: 'Your workspace and account data are not included.' });
+  };
+
+  const importDevicePreferences = async file => {
+    if (!file || importingPreferences) return;
+    setImportingPreferences(true);
+    try {
+      const imported = parseDevicePreferencesImport(await file.text());
+      setPendingPreferencesImport(imported);
+    } catch (error) {
+      toast({ title: 'Device preferences could not be imported', description: error?.message || 'Choose a valid EYLO settings export.', variant: 'destructive' });
+    } finally {
+      if (preferenceFileRef.current) preferenceFileRef.current.value = '';
+      setImportingPreferences(false);
+    }
+  };
+
+  const applyImportedDevicePreferences = () => {
+    if (!pendingPreferencesImport) return;
+    if (!window.confirm('Replace this browser’s device preferences with the validated settings shown above? This does not change your workspace, account, or browser notification permission.')) return;
+    const next = savePreferences({ ...pendingPreferencesImport.preferences, notifications_browser: prefs.notifications_browser });
+    setPrefs(next);
+    setPendingPreferencesImport(null);
+    toast({ title: 'Device preferences imported', description: 'Browser notification permission and cloud workspace data were left unchanged.' });
   };
 
   const exportCloudWorkspace = async () => {
@@ -449,12 +476,28 @@ export default function Settings() {
                 </button>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <h3 className="text-sm font-semibold text-foreground">Download device preferences</h3>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">Export the settings saved in this browser as JSON. This does not export cloud projects, history, papers, billing records or your account.</p>
-                <button type="button" onClick={exportDevicePreferences}
-                  className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
-                  <Download size={14} aria-hidden="true" /> Export device preferences
-                </button>
+                <h3 className="text-sm font-semibold text-foreground">Device preferences portability</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">Export settings as JSON or import a validated EYLO settings export. Import replaces device preferences after confirmation; it does not change your account, cloud workspace or browser notification permission.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={exportDevicePreferences}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
+                    <Download size={14} aria-hidden="true" /> Export device preferences
+                  </button>
+                  <input ref={preferenceFileRef} type="file" accept=".json,application/json" className="sr-only" aria-label="Choose EYLO device preferences JSON" onChange={event => void importDevicePreferences(event.target.files?.[0])} />
+                  <button type="button" disabled={importingPreferences} onClick={() => preferenceFileRef.current?.click()}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary disabled:opacity-50">
+                    <FileUp size={14} aria-hidden="true" /> {importingPreferences ? 'Checking file…' : 'Import device preferences'}
+                  </button>
+                </div>
+                {pendingPreferencesImport && <div className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-3" aria-label="Validated device preference import">
+                  <p className="text-sm font-semibold">Review imported settings</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Language: {LANGUAGES.find(item => item.code === pendingPreferencesImport.preferences.language)?.label} · Theme: {pendingPreferencesImport.preferences.theme} · Accent: {pendingPreferencesImport.preferences.accent} · Voice: {pendingPreferencesImport.preferences.voice_style} · EYRA style: {pendingPreferencesImport.preferences.ai_response_style}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Accessibility: {pendingPreferencesImport.preferences.accessibility.join(', ') || 'none'} · Browser notification permission will stay as configured on this device.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={applyImportedDevicePreferences} className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">Apply these preferences</button>
+                    <button type="button" onClick={() => setPendingPreferencesImport(null)} className="min-h-10 rounded-lg border border-border px-4 text-xs font-semibold">Cancel</button>
+                  </div>
+                </div>}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">Download saved research workspace</h3>
