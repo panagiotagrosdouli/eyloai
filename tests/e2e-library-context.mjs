@@ -62,7 +62,7 @@ try {
       assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'Private reads must carry the owner predicate');
       const target = url.searchParams.get('data');
       const expectedData = target?.startsWith('cs.') ? JSON.parse(target.slice(3)) : null;
-      reads.push({ table, id: url.searchParams.get('id'), projectId: expectedData?.project_id });
+      reads.push({ table, id: url.searchParams.get('id'), projectId: expectedData?.project_id, range: request.headers().range });
       if (table === 'saved_papers' && failFocused && url.searchParams.get('id') === `eq.${paperB}`) return json(route, { message: 'Temporary failure' }, 503);
       let rows = tables[table].filter(row => filters.every(([key, value]) => String(row[key]) === value.slice(3))
         && (!expectedData || Object.entries(expectedData).every(([key, value]) => row.data[key] === value)));
@@ -75,7 +75,10 @@ try {
       if (table === 'saved_papers' && expectedData?.project_id === projectB && injectForeign) rows = [row(paperB, { title: 'Foreign owner canary', project_id: projectB })].map(row => ({ ...row, user_id: '00000000-0000-4000-8000-000000000002' }));
       const single = request.headers().accept?.includes('application/vnd.pgrst.object+json');
       if (single && !rows.length) return json(route, { code: 'PGRST116', message: 'No visible row' }, 406);
-      return json(route, single ? rows[0] : rows.slice(0, Number(url.searchParams.get('limit')) || rows.length));
+      const range = request.headers().range || `0-${Math.max(0, Number(url.searchParams.get('limit')) - 1)}`;
+      const [, startText, endText] = range.match(/^(\d+)-(\d+)$/) || [];
+      const start = Number(startText || 0), end = Number(endText || Math.max(0, rows.length - 1));
+      return json(route, single ? rows[0] : rows.slice(start, end + 1));
     });
     await page.goto(host + '/login');
     await page.getByLabel('Email address').fill(user.email);
@@ -163,7 +166,7 @@ try {
     await page.getByRole('button', { name: 'Retry loading', exact: true }).click();
     await started;
     await page.getByRole('link', { name: 'Show entire Library', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Showing 50 of 1000 loaded papers.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers.' }).waitFor();
     assert.equal(await page.locator('main h4').count(), 50);
     releaseDelayed();
     holdProjectB = false;
@@ -173,6 +176,15 @@ try {
     assert.equal(await page.locator('main h4').count(), 100);
     await page.getByRole('searchbox', { name: 'Search saved library items', exact: true }).fill('Recent unrelated paper 100');
     assert.equal(await page.getByRole('button', { name: 'Show more records', exact: true }).count(), 0);
+    await page.goto(`${host}/library`);
+    await page.reload();
+    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers.' }).waitFor();
+    const readsBeforeOlderPage = reads.length;
+    await page.getByRole('button', { name: 'Load older papers', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Showing 150 of 200 loaded papers.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Load older papers', exact: true }).count(), 1);
+    assert.ok(reads.slice(readsBeforeOlderPage).some(read => read.table === 'saved_papers' && read.range === '100-200'), 'Loading older records must request the next database range');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.deepEqual(errors, []);
     assert.ok(reads.some(read => read.table === 'saved_papers' && read.projectId === projectB));
