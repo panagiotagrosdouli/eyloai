@@ -31,3 +31,12 @@ test('onboarding creates a private starter goal before routing to its product', 
   assert.ok(onboarding.indexOf('base44.entities.LifeGoal.create(') < onboarding.indexOf('base44.auth.updateMe('));
   assert.match(onboarding, /navigate\(goal\.href\)/);
 });
+
+test('onboarding creates or recovers one actionable first task before completing the profile', () => {
+  const onboarding = readFileSync(new URL('../src/components/eyra/UserTypeOnboarding.jsx', import.meta.url), 'utf8');
+  assert.match(onboarding, /LifeTask\.filter\(\{ title: goal\.taskTitle \}/);
+  assert.match(onboarding, /LifeTask\.create\([\s\S]*?title: goal\.taskTitle[\s\S]*?status: 'todo'[\s\S]*?area: goal\.area[\s\S]*?kind: goal\.taskKind/);
+  assert.ok(onboarding.indexOf('base44.entities.LifeTask.create(') < onboarding.indexOf('base44.auth.updateMe('));
+  assert.match(onboarding, /matching private task/);
+  assert.ok(STARTER_GOALS.every(goal => goal.taskTitle && goal.taskDescription && ['task', 'study'].includes(goal.taskKind)));
+});

@@ -34,6 +34,19 @@ export default function UserTypeOnboarding({ onComplete = () => {} }) {
           milestones: [],
         });
       }
+      const existingTasks = await base44.entities.LifeTask.filter({ title: goal.taskTitle }, '-updated_date', 1);
+      if (!existingTasks.length) {
+        await base44.entities.LifeTask.create({
+          title: goal.taskTitle,
+          description: goal.taskDescription,
+          status: 'todo',
+          priority: 'normal',
+          recurrence: 'none',
+          area: goal.area,
+          kind: goal.taskKind,
+          due_date: null,
+        });
+      }
       await base44.auth.updateMe({ user_type: selected });
       onComplete();
       navigate(goal.href);
@@ -69,7 +82,7 @@ export default function UserTypeOnboarding({ onComplete = () => {} }) {
               <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
             </div>
             <h2 id="eylo-onboarding-title" className="font-heading font-bold text-xl text-foreground mb-1">Welcome to EYLO</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">Choose your role and one small goal. EYLO will save it to your private workspace and open the tool for your next step.</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">Choose your role and one small goal. EYLO will save it and a matching private task, then open the tool for your next step.</p>
           </div>
 
           <section className="px-5 pt-4" aria-labelledby="eylo-onboarding-goal-title">
@@ -116,7 +129,7 @@ export default function UserTypeOnboarding({ onComplete = () => {} }) {
             >
               {saving
                 ? <><Loader2 size={15} className="animate-spin" /> Saving your goal...</>
-                : <><Sparkles size={15} /> Save goal and continue <ArrowRight size={14} /></>
+                : <><Sparkles size={15} /> Save goal and first task <ArrowRight size={14} /></>
               }
             </button>
             <p className="text-[10px] text-muted-foreground text-center mt-2">
