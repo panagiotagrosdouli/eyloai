@@ -47,7 +47,7 @@ function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country 
     limit: String(limit),
     sort,
   });
-  if (provider === 'openalex_authors' || provider === 'openalex_works') {
+  if (['openalex_authors', 'openalex_works', 'arxiv', 'crossref', 'semantic_scholar'].includes(provider)) {
     params.set('page', String(page));
     if (provider === 'openalex_authors' && country) params.set('country', country);
   }
@@ -110,7 +110,7 @@ function scoreWork(w) {
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
-    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&sort=${sortValue}${OPENALEX_CONTACT}`;
+    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${OPENALEX_CONTACT}`;
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();
@@ -289,7 +289,7 @@ export async function searchOpenAlexInstitutions(query, limit = 6, strictOptions
 export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOptions = {}) {
   try {
     const sortBy = sort === 'recent' ? 'submittedDate' : 'relevance';
-    const directUrl = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(buildScholarlyQuery('arxiv', query))}&start=0&max_results=${limit}&sortBy=${sortBy}&sortOrder=descending`;
+    const directUrl = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(buildScholarlyQuery('arxiv', query))}&start=${((strictOptions.page || 1) - 1) * limit}&max_results=${limit}&sortBy=${sortBy}&sortOrder=descending`;
     const res = await fetchResearchSource('arxiv', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`arXiv request failed: ${res.status}`);
     const text = await res.text();
@@ -350,6 +350,7 @@ export async function searchCrossref(query, limit = 5, sort = 'relevance', stric
     const params = new URLSearchParams({
       'query.bibliographic': buildScholarlyQuery('crossref', query),
       rows: String(limit),
+      offset: String(((strictOptions.page || 1) - 1) * limit),
       select: 'DOI,title,author,abstract,published,container-title,type,is-referenced-by-count,URL',
     });
     if (RESEARCH_CONTACT_EMAIL) params.set('mailto', RESEARCH_CONTACT_EMAIL);
@@ -399,7 +400,7 @@ export async function searchSemanticScholar(query, limit = 8, strictOptions = {}
       'citationCount', 'openAccessPdf', 'externalIds', 'publicationDate',
       'publicationTypes',
     ].join(',');
-    const params = new URLSearchParams({ query, limit: String(limit), fields });
+    const params = new URLSearchParams({ query, limit: String(limit), offset: String(((strictOptions.page || 1) - 1) * limit), fields });
     const directUrl = `https://api.semanticscholar.org/graph/v1/paper/search?${params}`;
     const response = await fetchResearchSource('semantic_scholar', query, limit, 'relevance', directUrl, strictOptions);
     if (!response.ok) throw new Error(`Semantic Scholar request failed: ${response.status}`);
@@ -644,7 +645,10 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
     : '';
+  const page = Number(options.page ?? 1);
+  if (!Number.isInteger(page) || page < 1 || page > 200) throw new Error('Invalid scholarly page.');
   const sourceRequestOptions = {
+    page,
     throwOnError: true,
     ...(options.signal ? { signal: options.signal } : {}),
     ...(typeof proxyBaseUrl === 'string' && proxyBaseUrl
@@ -663,10 +667,14 @@ export async function searchAllPapersWithStatus(query, options = {}) {
     { id: 'semantic_scholar', label: 'Semantic Scholar', load: () => searchSemanticScholar(query, candidateLimit, sourceRequestOptions) },
   ];
 
-  const settled = await Promise.allSettled(definitions.map(source => source.load()));
+  // Europe PMC requires a cursor; do not pretend its first page is a new page.
+  // Semantic Scholar relevance search has a 1,000-record provider ceiling.
+  const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc')
+    && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
+  const settled = await Promise.allSettled(enabled.map(source => source.load()));
   const sourceStatus = settled.map((result, sourceIndex) => ({
-    id: definitions[sourceIndex].id,
-    label: definitions[sourceIndex].label,
+    id: enabled[sourceIndex].id,
+    label: enabled[sourceIndex].label,
     status: result.status === 'fulfilled' ? 'available' : 'unavailable',
     count: result.status === 'fulfilled' ? result.value.length : 0,
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
@@ -675,7 +683,7 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({
         ...item,
-        source_index: definitions[sourceIndex].label,
+        source_index: enabled[sourceIndex].label,
         _source_rank: itemIndex,
       }))
     : []);

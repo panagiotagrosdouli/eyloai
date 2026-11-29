@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
 import { motion } from 'framer-motion';
 import {
@@ -50,6 +51,34 @@ function EvidenceNote({ text }) {
 
 export default function DiscoveryResults({ results, onNewSearch }) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [extraPapers, setExtraPapers] = useState([]);
+  const [paperPage, setPaperPage] = useState(2);
+  const [pageNotice, setPageNotice] = useState('');
+  const [paging, setPaging] = useState(false);
+  const pageController = useRef(null);
+  useEffect(() => () => pageController.current?.abort(), []);
+  const loadMorePapers = async () => {
+    if (pageController.current || paperPage > 200) return;
+    const controller = new AbortController();
+    pageController.current = controller;
+    setPaging(true); setPageNotice('');
+    try {
+      const batch = await searchAllPapersWithStatus(results.retrieval_query || results.query, {
+        ...results.discovery_profile, limit: 24, page: paperPage, signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!batch.available_source_count) throw new Error('Research connection unavailable. Retry this page later.');
+      const known = new Set([...(results.papers || []), ...extraPapers].map(p => p._dedupeKey || p.id));
+      const fresh = batch.papers.filter(p => !known.has(p._dedupeKey || p.id));
+      setExtraPapers(previous => [...previous, ...fresh]);
+      setPaperPage(previous => previous + 1);
+      setPageNotice(`${fresh.length} additional unique papers loaded. ${batch.unavailable_source_count ? 'Some indexes did not respond. ' : ''}Europe PMC is included in the initial search only.`);
+    } catch (error) {
+      if (!controller.signal.aborted) setPageNotice(error instanceof Error ? error.message : 'Unable to load more papers.');
+    } finally {
+      if (pageController.current === controller) { pageController.current = null; if (!controller.signal.aborted) setPaging(false); }
+    }
+  };
   const [creatingProject, setCreatingProject] = useState(false);
   const [projectCreated, setProjectCreated] = useState(null);
   const [savingSearch, setSavingSearch] = useState(false);
@@ -296,7 +325,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             </div>
             <h2 className="font-heading font-bold text-lg text-foreground">"{results.query}"</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {results.papers?.length || 0} papers · {results.researchers?.length || 0} researchers · {results.institutions?.length || 0} institutions
+              {(results.papers?.length || 0) + extraPapers.length} papers · {results.researchers?.length || 0} researchers · {results.institutions?.length || 0} institutions
               <span className="ml-2 text-primary/70">· {sourceIndexes.length} scholarly indexes + official funding records</span>
             </p>
           </div>
@@ -641,6 +670,16 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             </div>
           )}
         </motion.div>
+      )}
+
+      {activeTab === 'papers' && (
+        <section className="space-y-3 pb-6">
+          {extraPapers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id} paper={paper} onSave={() => savePaper(paper)} projectId={projectCreated?.id || ''} rank={(results.papers?.length || 0) + index + 1} />)}
+          {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
+          {Boolean(results.papers?.length) && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
+          {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
+          {extraPapers.length > 0 && <p className="text-xs text-muted-foreground">Additional records are not included in the initial EYRA synthesis.</p>}
+        </section>
       )}
 
       {/* RESEARCHERS */}
