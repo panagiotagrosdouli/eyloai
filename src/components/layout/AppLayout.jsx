@@ -1,0 +1,363 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, ChevronDown, Clock3, File, FileEdit, FilePlus2, Flame, FolderOpen, GitBranch, GraduationCap, History,
+  Home, LayoutDashboard, LayoutGrid, Lightbulb, ListTodo, LogOut, Menu, Mic, NotebookPen, Presentation, Layers3,
+  Rocket, Search, Settings, Sparkles, Target, Trophy, User, Users,
+  Video, X, Zap,
+} from 'lucide-react';
+import EyraCommandCenter from '@/components/eyra/EyraCommandCenter';
+import GlobalCommandCenter from '@/components/layout/GlobalCommandCenter';
+import WorkspaceBreadcrumbs from '@/components/layout/WorkspaceBreadcrumbs';
+import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
+import NotificationsBell from '@/components/monitoring/NotificationsBell';
+import ServiceStatus from '@/components/system/ServiceStatus';
+import ThemeToggle from '@/components/marketing/ThemeToggle';
+import { useCapabilities } from '@/lib/capabilities';
+import { trackActivatedReturn } from '@/lib/product-analytics';
+import { useAuth } from '@/lib/AuthContext';
+import { filterToolGroups } from '@/lib/tool-directory-search.mjs';
+
+// Keep primary destinations stable and human-readable; secondary workflows live in All tools.
+const PRIMARY_NAV = [
+  { label: 'Home', path: '/home', icon: Home },
+  { label: 'Discover', path: '/search', icon: Search },
+  { label: 'My workspace', path: '/projects', icon: FolderOpen },
+  { label: 'Learn', path: '/learn', icon: GraduationCap },
+];
+
+const TOOL_GROUPS = [
+  {
+    section: 'Research calls',
+    description: 'Funding and collaboration opportunities',
+    items: [
+      { label: 'Researchers', path: '/researchers', icon: Users, desc: 'Find experts and collaborators' },
+      { label: 'Careers', path: '/workspace/careers', icon: Briefcase, desc: 'Explore research career opportunities' },
+      { label: 'Funding & calls', path: '/opportunities', icon: Award, desc: 'Search official funding records' },
+    ],
+  },
+  {
+    section: 'Workspace',
+    description: 'Research work that stays connected to projects',
+    items: [
+      { label: 'EYLO Files', path: '/files', icon: File, desc: 'Private project files with version history' },
+      { label: 'Time Tracker', path: '/time-tracker', icon: Clock3, desc: 'Track project work and Life tasks' },
+      { label: 'Learn', path: '/learn', icon: GraduationCap, desc: 'Author lessons and follow saved learning paths' },
+      { label: 'Quiz Generator', path: '/quiz-generator', icon: BookOpen, desc: 'Author or review quizzes and save attempts' },
+      { label: 'EYLO Create', path: '/documents/new', icon: FilePlus2, desc: 'Create and version Markdown research documents' },
+      { label: 'Library', path: '/library', icon: BookOpen, desc: 'Papers and people you have saved' },
+      { label: 'Life', path: '/life', icon: ListTodo, desc: 'Private tasks, priorities, due dates and project links' },
+      { label: 'Goals', path: '/life/goals', icon: Target, desc: 'Track personal goals with measurable milestones' },
+      { label: 'Study Planner', path: '/study-planner', icon: GraduationCap, desc: 'Plan courses, syllabus items, study sessions and exam dates' },
+      { label: 'Habits', path: '/habits', icon: Flame, desc: 'Track routines, check-ins and saved streak history' },
+      { label: 'Flashcards', path: '/flashcards', icon: Layers3, desc: 'Review saved cards with spaced repetition' },
+      { label: 'Calendar', path: '/calendar', icon: CalendarDays, desc: 'Plan private events and project deadlines' },
+      { label: 'Workspace search', path: '/workspace/search', icon: Search, desc: 'Search your own notes, projects, tasks and saved research' },
+      { label: 'Task automations', path: '/automations', icon: GitBranch, desc: 'Preview saved task workflows and confirmed run history' },
+      { label: 'All workspace tools', path: '/tools', icon: LayoutGrid, desc: 'Private, collaborative and operational product workflows' },
+      { label: 'Activity history', path: '/activity', icon: Clock3, desc: 'Review recent private workspace changes' },
+      { label: 'Notes', path: '/notes', icon: NotebookPen, desc: 'Private notes with project links and version history' },
+      { label: 'Knowledge graph', path: '/knowledge-graph', icon: GitBranch, desc: 'Explore source-linked research relationships' },
+      { label: 'Research gap finder', path: '/research-gaps', icon: Search, desc: 'Compare saved papers and create evidence-based projects' },
+      { label: 'Literature review protocol', path: '/literature-review', icon: BookOpen, desc: 'Document search methods and screen saved publications' },
+      { label: 'Research Data Lab', path: '/labs/data', icon: BarChart3, desc: 'Analyze CSV data privately in your browser', badge: 'Local only' },
+      { label: 'For you', path: '/foryou', icon: Sparkles, desc: 'Updates from your saved research context', badge: 'Workspace' },
+      { label: 'Idea workspace', path: '/ideas', icon: Lightbulb, desc: 'Capture and develop research ideas', badge: 'Workspace' },
+      { label: 'Meetings', path: '/meetings', icon: Video, desc: 'Keep notes, decisions and actions', badge: 'Workspace' },
+      { label: 'Search history', path: '/history', icon: History, desc: 'Return to earlier discovery' },
+      { label: 'Settings', path: '/settings', icon: Settings, desc: 'Preferences and accessibility' },
+    ],
+  },
+  {
+    section: 'Research tools',
+    description: 'Planning and analysis tools',
+    items: [
+      { label: 'Open challenges', path: '/challenges', icon: Trophy, desc: 'Research and innovation challenges', badge: 'Live sources' },
+      { label: 'Executive briefing', path: '/briefing', icon: Brain, desc: 'A sourced view of priorities and risks', badge: 'Assisted' },
+      { label: 'Opportunity review', path: '/radar', icon: Zap, desc: 'Review funding against your project context', badge: 'Assisted' },
+      { label: 'Research landscape', path: '/labs/research-landscape', icon: Activity, desc: 'Compare approaches and evidence gaps', badge: 'Experimental' },
+      { label: 'Impact review', path: '/labs/impact', icon: Target, desc: 'Test impact assumptions and pathways', badge: 'Experimental' },
+      { label: 'Scenario planner', path: '/labs/scenario', icon: Rocket, desc: 'Compare plausible project directions', badge: 'Experimental' },
+      { label: 'Team planner', path: '/labs/team', icon: Users, desc: 'Explore roles and expertise fit', badge: 'Experimental' },
+
+      { label: 'Voice workspace', path: '/labs/voice', icon: Mic, desc: 'Dictate a sourced research question', badge: 'Experimental' },
+      { label: 'Grant workspace', path: '/grant-builder', icon: FileEdit, desc: 'Draft and track an application', badge: 'Assisted' },
+      { label: 'Pitch deck', path: '/pitchdeck', icon: Presentation, desc: 'Build a sourced presentation', badge: 'Assisted' },
+    ],
+  },
+  {
+    section: 'Account',
+    description: 'Identity and access',
+    items: [
+      { label: 'Profile', path: '/profile', icon: User, desc: 'Research identity and interests' },
+      { label: 'Plans & access', path: '/pricing', icon: Zap, desc: 'Current access and billing status' },
+      { label: 'Workspace analytics', path: '/institution', icon: LayoutDashboard, desc: 'Private activity totals', badge: 'Private' },
+    ],
+  },
+];
+
+const ALL_TOOLS = TOOL_GROUPS.flatMap(group => group.items);
+// Curated first view: the complete, searchable catalog lives at /tools.
+const FEATURED_TOOL_PATHS = new Set([
+  '/search', '/library', '/projects', '/opportunities',
+  '/challenges', '/briefing', '/radar', '/labs/research-landscape',
+  '/researchers', '/study-planner', '/calendar', '/notes',
+]);
+const FEATURED_TOOL_GROUPS = TOOL_GROUPS
+  .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
+  .filter(group => group.items.length > 0);
+
+function ToolLink({ item, active }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.path}
+      className={`group flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+        active ? 'border-primary/15 bg-secondary/60' : 'border-transparent hover:bg-secondary/50'
+      }`}
+    >
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${active ? 'border-primary/20 bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground group-hover:text-foreground'}`}>
+        <Icon size={15} aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`truncate text-sm font-semibold ${active ? 'text-primary' : 'text-foreground'}`}>{item.label}</span>
+          {item.badge && <span className="truncate text-[10px] font-normal text-muted-foreground">{item.badge}</span>}
+        </span>
+        {item.desc && <span className="mt-1 text-xs leading-5 text-muted-foreground">{item.desc}</span>}
+      </span>
+    </Link>
+  );
+}
+
+export default function AppLayout() {
+  const location = useLocation();
+  // Pass only the route resource identifier. EYRA verifies owner/RLS and
+  // retrieves the actual project context server-side on every request.
+  const projectRoute = location.pathname.match(
+    /^\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\/|$)/i,
+  );
+  const eyraResourceContext = projectRoute ? { kind: 'project', id: projectRoute[1] } : null;
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [eyraOpen, setEyraOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [toolQuery, setToolQuery] = useState('');
+  const toolsRef = useRef(null);
+  const mobilePanelRef = useRef(null);
+  const mobileToggleRef = useRef(null);
+  const { data: capabilities, loading: capabilitiesLoading } = useCapabilities();
+  const aiAvailable = !capabilitiesLoading && capabilities.ai;
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      const result = await signOut();
+      if (!result.ok) {
+        setSignOutError(result.error?.message || 'Could not sign out. Please retry.');
+        return;
+      }
+      // AuthContext clears private caches after a successful sign-out.
+      navigate('/login', { replace: true });
+    } catch {
+      setSignOutError('Could not sign out. Check your connection and retry.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const isWorkspaceHome = location.pathname === '/home';
+  const isActive = path => location.pathname === path || (path !== '/life' && location.pathname.startsWith(`${path}/`));
+  const toolsActive = ALL_TOOLS.some(item => isActive(item.path)) && !PRIMARY_NAV.some(item => isActive(item.path));
+  const primaryActive = item => isActive(item.path) || (item.path === '/projects' && ['/library', '/notes', '/files', '/life', '/calendar', '/workspace/search'].some(path => isActive(path)));
+  const visibleGroups = filterToolGroups(TOOL_GROUPS, toolQuery);
+  const menuGroups = toolQuery.trim() ? visibleGroups : FEATURED_TOOL_GROUPS;
+
+  useEffect(() => { trackActivatedReturn(); }, []);
+
+  useEffect(() => {
+    const close = event => {
+      if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) setToolsOpen(false);
+    };
+    const closeWithKeyboard = event => {
+      if (event.key === 'Escape') {
+        setToolsOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', closeWithKeyboard);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', closeWithKeyboard);
+    };
+  }, []);
+
+  useEffect(() => {
+    const open = event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+    };
+    window.addEventListener('keydown', open);
+    return () => window.removeEventListener('keydown', open);
+  }, [aiAvailable]);
+
+  useEffect(() => {
+    const openEyra = () => {
+      if (aiAvailable) setEyraOpen(true);
+    };
+    window.addEventListener('eylo:open-eyra', openEyra);
+    return () => window.removeEventListener('eylo:open-eyra', openEyra);
+  }, [aiAvailable]);
+
+  useEffect(() => {
+    setToolsOpen(false);
+    setMobileOpen(false);
+    setToolQuery('');
+  }, [location.pathname]);
+
+  // Route changes move keyboard/screen-reader context to the new workspace content.
+  useEffect(() => {
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [location.pathname]);
+
+  return (
+    <div className={`eylo-app-canvas min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
+      <header className="sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
+          <Link to="/home" className="mr-3 flex shrink-0 items-center" aria-label="EYLO workspace home">
+            <BrandLogo brand="eylo" size="nav" priority />
+          </Link>
+
+          <nav className="hidden flex-1 items-center gap-1 lg:flex" aria-label="Workspace navigation">
+            {PRIMARY_NAV.map(item => {
+              const Icon = item.icon;
+              const active = primaryActive(item);
+              return (
+                <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined}
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'}`}>
+                  <Icon size={14} aria-hidden="true" />{item.label}
+                </Link>
+              );
+            })}
+
+            <div ref={toolsRef} className="relative">
+              <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${toolsActive ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'}`}>
+                <LayoutGrid size={14} aria-hidden="true" />All tools<ChevronDown size={12} className={`transition-transform ${toolsOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {toolsOpen && (
+                <div className="absolute left-0 top-full mt-3 w-[min(43rem,calc(100vw-2rem))] rounded-[24px] border border-border/80 bg-popover p-5 shadow-2xl shadow-primary/10" role="region" aria-label="All tools quick finder">
+                  <label className="relative block">
+                    <span className="sr-only">Search EYLO tools</span>
+                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="What do you want to do?…"
+                      className="min-h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10" />
+                  </label>
+                  <div className="mt-3 flex items-center justify-between gap-3 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
+                   <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {menuGroups.map(group => (
+                      <section key={group.section}>
+                        <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
+                        {group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} />)}
+                      </section>
+                    ))}
+                  </div>
+                  {!menuGroups.length && <p className="py-8 text-center text-sm text-muted-foreground">No tool matches “{toolQuery}”.</p>}
+                  <p className="mt-4 border-t border-border/70 pt-3 text-xs text-muted-foreground">Find the full list of research, learning and workspace features in the <Link to="/tools" className="font-semibold text-primary hover:underline">tool directory</Link>.</p>
+                </div>
+              )}
+            </div>
+          </nav>
+
+          <div className="ml-auto hidden items-center gap-2 md:flex">
+            <ThemeToggle variant="workspace" />
+            <NotificationsBell />
+            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              <Sparkles size={14} />Ask EYRA
+            </button>
+            <button type="button" onClick={handleSignOut} disabled={signingOut}
+              className="hidden min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex"
+              aria-label="Sign out of EYLO">
+              <LogOut size={14} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+
+          <button ref={mobileToggleRef} type="button" onClick={() => setMobileOpen(value => !value)} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
+            className="ml-auto rounded-xl p-2.5 text-muted-foreground hover:bg-secondary hover:text-foreground lg:hidden">
+            {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
+        </div>
+
+        {mobileOpen && (
+          <div ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setToolsOpen(false); setMobileOpen(false); mobileToggleRef.current?.focus(); } }} className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-border bg-background px-4 py-4 lg:hidden">
+            <div className="mx-auto max-w-xl">
+              <div className="grid grid-cols-2 gap-2">
+                {PRIMARY_NAV.map(item => {
+                  const Icon = item.icon;
+                  const active = primaryActive(item);
+                  return <Link key={item.path} to={item.path} className={`flex items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
+                })}
+              </div>
+              <Link to="/tools" className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
+                <LayoutGrid size={17} aria-hidden="true" />
+                <span className="flex-1">Browse all tools<span className="mt-0.5 block text-xs font-normal text-muted-foreground">See every feature and what it does</span></span>
+              </Link>
+              <div className="my-4 flex items-center justify-end gap-3"><ThemeToggle variant="workspace" /><ServiceStatus /></div>
+              <button type="button" onClick={() => setCommandOpen(true)} className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Search size={16} />Search everything <span className="ml-auto text-xs text-muted-foreground">⌘/Ctrl K</span></button>
+              <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls="mobile-tool-directory" className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-3 text-sm font-semibold"><span>All tools</span><ChevronDown size={16} className={toolsOpen ? 'rotate-180' : ''} /></button>
+              {toolsOpen && <div id="mobile-tool-directory" className="mt-3 max-h-[55dvh] space-y-4 overflow-y-auto rounded-2xl border border-border/70 bg-card p-3">
+                <label className="block"><span className="sr-only">Find a tool</span><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} placeholder="What do you want to do?…" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
+                {menuGroups.map(group => (
+                  <section key={group.section}>
+                    <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
+                    <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} />)}</div>
+                  </section>
+                ))}
+                {!menuGroups.length && <p className="text-sm text-muted-foreground">No matching tools.</p>}
+              </div>}
+              <div className="mt-4">
+                <button type="button" onClick={handleSignOut} disabled={signingOut}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium text-foreground disabled:opacity-50">
+                  <LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+      {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
+
+      <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100vh-4.75rem)] pb-24 lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
+      <GlobalCommandCenter open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <EyraCommandCenter open={eyraOpen} onClose={() => setEyraOpen(false)} resourceContext={eyraResourceContext} />
+
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Primary mobile navigation">
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
+          {PRIMARY_NAV.slice(0, 2).map(item => {
+            const Icon = item.icon; const active = primaryActive(item);
+            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+          })}
+          <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex flex-col items-center gap-1 text-[10px] font-semibold text-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
+            <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
+          </button>
+          {PRIMARY_NAV.slice(2).map(item => {
+            const Icon = item.icon; const active = primaryActive(item);
+            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

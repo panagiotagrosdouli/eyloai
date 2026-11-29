@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # react-quill@2.0.0 only supports React <=18. Keep React 19 out of
+    # automated dependency batches until the editor is replaced or upgraded.
+    ignore:
+      - dependency-name: react
+        update-types:
+          - version-update:semver-major
+      - dependency-name: react-dom
+        update-types:
+          - version-update:semver-major
+      # react-leaflet v5 requires React 19; keep the v4 line with React 18.
+      # Revisit this when the React/react-quill migration is completed.
+      - dependency-name: react-leaflet
+        update-types:
+          - version-update:semver-major
+    groups:
+      production-dependencies:
+        dependency-type: production
+      development-dependencies:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5

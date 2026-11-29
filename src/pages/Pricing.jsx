@@ -1,0 +1,114 @@
+import { PLAN_CATALOG } from '@/lib/plan-catalog';
+import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight, Building2, Check, Crown, Loader2, Rocket, ShieldCheck, Sparkles, Zap,
+} from 'lucide-react';
+import { getBillingStatus, openBillingPortal, startCheckout } from '@/lib/billing';
+
+const PLANS = PLAN_CATALOG.map(plan => ({ ...plan, icon: { free: Sparkles, pro: Zap, founder: Rocket, institution: Building2 }[plan.key] }));
+
+export default function Pricing() {
+  const [billing, setBilling] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [workingPlan, setWorkingPlan] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutResult = params.get('checkout');
+    if (checkoutResult === 'success') setNotice('Checkout completed. Your plan is being verified with Stripe; access will update after confirmation.');
+    if (checkoutResult === 'cancelled') setNotice('Checkout cancelled. You have not purchased a new plan.');
+    getBillingStatus().then(setBilling).catch(loadError => setError(loadError?.message || 'Could not load billing.')).finally(() => setLoading(false));
+  }, []);
+
+  const checkout = async (plan) => {
+    setWorkingPlan(plan);
+    setError('');
+    try {
+      await startCheckout(plan);
+    } catch (checkoutError) {
+      setError(checkoutError?.message || 'Checkout could not start.');
+      setWorkingPlan('');
+    }
+  };
+
+  if (loading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="animate-spin text-primary" /></div>;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <header className="mx-auto max-w-3xl text-center">
+        <h1 className="eylo-page-heading">Plans</h1>
+        <p className="mx-auto mt-4 text-sm text-muted-foreground">{billing?.billing_configured ? 'Billing is live.' : 'Early access. No checkout.'}</p>
+        {billing && <p className="mt-3 text-xs text-muted-foreground">Current plan: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · status {billing.subscription_status}</p>}
+      </header>
+
+      {!billing?.billing_configured && (
+        <div className="mx-auto mt-7 max-w-3xl rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
+          Early access is active. Prices below describe the planned tiers; paid buttons remain disabled until billing is fully configured and verifiable.
+        </div>
+      )}
+      {notice && <div role="status" className="mx-auto mt-5 max-w-3xl rounded-xl border border-border bg-secondary/40 p-4 text-sm text-foreground">{notice}</div>}
+      {error && <div className="mx-auto mt-5 max-w-3xl rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
+
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {PLANS.map((plan, index) => {
+          const Icon = plan.icon;
+          const current = billing?.plan === plan.key;
+          const isCheckout = ['pro', 'founder'].includes(plan.key);
+          return (
+            <motion.article
+              key={plan.key}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.05 }}
+              className={`relative flex flex-col rounded-2xl border bg-card p-6 ${plan.featured ? 'border-primary/50 ring-1 ring-primary/30' : 'border-border'}`}
+            >
+              {plan.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full eyra-gradient px-3 py-1 text-[9px] font-bold uppercase tracking-wider text-white">Pro</span>}
+              <div className={`grid h-10 w-10 place-items-center rounded-xl ${plan.featured ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}><Icon size={17} /></div>
+              <h2 className="mt-4 font-heading text-lg font-bold">{plan.name}</h2>
+              <div className="mt-2"><span className="text-3xl font-black">{plan.price}</span><span className="ml-2 text-[10px] text-muted-foreground">{plan.period}</span></div>
+              <ul className="my-6 flex-1 space-y-2.5">{plan.features.map(feature => <li key={feature} className="flex items-start gap-2 text-xs leading-5 text-foreground/80"><Check size={13} className="mt-0.5 shrink-0 text-emerald-400" />{feature}</li>)}</ul>
+
+              {current ? (
+                <button disabled className="w-full rounded-xl border border-primary/30 bg-primary/5 py-2.5 text-xs font-semibold text-primary">Current plan</button>
+              ) : isCheckout ? (
+                <button
+                  onClick={() => checkout(plan.key)}
+                  disabled={!billing?.billing_configured || !!workingPlan}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl eyra-gradient py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {workingPlan === plan.key ? <Loader2 size={13} className="animate-spin" /> : <Crown size={13} />}
+                  {billing?.billing_configured ? `Choose ${plan.name}` : 'Not available yet'}
+                </button>
+              ) : plan.key === 'institution' ? (
+                <button disabled className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Institution setup required <ArrowRight size={12} /></button>
+              ) : (
+                <button disabled className="w-full rounded-xl border border-border py-2.5 text-xs font-semibold text-muted-foreground">Included by default</button>
+              )}
+            </motion.article>
+          );
+        })}
+      </section>
+
+      {billing && billing.plan !== 'free' && (
+        <div className="mt-8 text-center">
+          <button onClick={() => openBillingPortal().catch(portalError => setError(portalError?.message || 'Billing portal could not open.'))} disabled={!billing.billing_configured} className="rounded-xl border border-border px-5 py-2.5 text-xs font-semibold disabled:opacity-40">Manage subscription in Stripe</button>
+        </div>
+      )}
+
+      <section className="mx-auto mt-14 max-w-3xl rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-heading text-lg font-bold">What “real billing” means here</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {[
+            'Checkout Sessions are created server-side; secret keys never reach the browser.',
+            'Stripe webhook signatures are verified before a plan changes.',
+            'Cancellation or failed status returns the entitlement to Free.',
+            'The UI reads the authenticated entitlement rather than trusting a query string.',
+          ].map(item => <div key={item} className="flex items-start gap-2 rounded-xl bg-secondary/30 p-3 text-xs leading-5 text-muted-foreground"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-primary" />{item}</div>)}
+        </div>
+      </section>
+    </div>
+  );
+}
