@@ -172,9 +172,12 @@ test('Life workspace supports real saved CRUD, status updates and protected navi
   assert.match(layout, /path: '\/study-planner'/);
   assert.match(layout, /path: '\/habits'/);
   assert.match(studyPage, /LifeTask\.filter\(\{ area: 'study' \}/);
+  assert.match(studyPage, /LifeTask\.filter\(\{ area: 'study' \}, '-updated_date', 1000, ownerId\)/);
   assert.match(studyPage, /kind === 'exam'/);
   assert.match(studyPage, /Course or subject/);
   assert.match(studyPage, /base44\.entities\.LifeTask\.create/);
+  assert.match(studyPage, /base44\.entities\.LifeTask\.delete\(selected\.id, ownerId\)/);
+  assert.match(studyPage, /Delete item/);
   assert.match(habitsPage, /LifeTask\.filter\(\{ kind: 'habit' \}/);
   assert.match(habitsPage, /summarizeHabits/);
   assert.match(habitsPage, /currentStreak/);

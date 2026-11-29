@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '../src/lib/quiz-data.mjs';
 
 const sample = () => Array.from({ length: 3 }, (_, index) => ({ prompt: `Question ${index + 1}`, options: ['A', 'B', 'C', 'D'], correct_index: index, explanation: `Reason ${index + 1}` }));
@@ -37,4 +38,14 @@ test('server grade is verified against selected answers and saved question IDs',
   assert.throws(() => validateQuizAttempt([result], questions, submitted, 'another-quiz'), /incomplete/);
   assert.throws(() => validateQuizAttempt([{ ...result, answers: [{ ...result.answers[0], selected_index: 3 }, ...result.answers.slice(1)] }], questions, submitted), /match/);
   assert.throws(() => validateQuizAttempt([{ ...result, correct_count: 3 }], questions, submitted), /score/);
+});
+
+test('Quiz Generator clears private course state on account changes and ignores stale reads', () => {
+  const page = readFileSync(new URL('../src/pages/QuizGenerator.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const \{ user \} = useAuth\(\)/);
+  assert.match(page, /ownerRef\.current = user\?\.id \|\| null/);
+  assert.match(page, /setQuizzes\(\[\]\); setNotes\(\[\]\); setLoadedOwnerId\(null\)/);
+  assert.match(page, /generation !== loadGenerationRef\.current/);
+  assert.match(page, /loadedOwnerId === user\?\.id \? quizzes/);
+  assert.match(page, /Note\.get\(generatedFromNoteId, session\.user\.id\)/);
 });

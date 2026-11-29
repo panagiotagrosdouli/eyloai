@@ -63,6 +63,9 @@ test('Flashcards UI persists decks and answers through conflict-safe authorized 
   assert.match(page, /base44\.entities\.FlashcardDeck\.create/);
   assert.match(page, /base44\.entities\.FlashcardDeck\.updateIfUnchanged/);
   assert.match(page, /base44\.entities\.FlashcardDeck\.delete/);
+  assert.match(page, /FlashcardDeck\.list\('-updated_date', 1000, ownerId\)/);
+  assert.match(page, /FlashcardDeck\.updateIfUnchanged\(selected\.id, \{ cards \}, selected\.updated_date, ownerId\)/);
+  assert.match(page, /FlashcardDeck\.delete\(selected\.id, ownerId\)/);
   assert.match(page, /gradeFlashcard/);
   assert.match(page, /Show answer/);
   assert.match(page, /Review due cards/);

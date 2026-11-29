@@ -38,8 +38,8 @@ export default function Flashcards() {
     setLoading(true);
     setError('');
     const [deckResult, projectResult] = await Promise.allSettled([
-      base44.entities.FlashcardDeck.list('-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.FlashcardDeck.list('-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (deckResult.status === 'fulfilled') setDecks(deckResult.value);
@@ -115,8 +115,8 @@ export default function Flashcards() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.FlashcardDeck.create(savePayload);
+        ? await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.FlashcardDeck.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyDeck(saved));
@@ -164,7 +164,7 @@ export default function Flashcards() {
     const ownerId = ownerRef.current;
     if (!ownerId) return;
     try {
-      await base44.entities.FlashcardDeck.delete(selected.id);
+      await base44.entities.FlashcardDeck.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setDecks(current => current.filter(deck => deck.id !== selected.id));
       setSelected(null);
@@ -199,7 +199,7 @@ export default function Flashcards() {
     try {
       const reviewedCard = gradeFlashcard(currentReviewCard, grade, todayLocal());
       const cards = selected.cards.map(card => card.id === reviewedCard.id ? reviewedCard : card);
-      const saved = await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, { cards }, selected.updated_date);
+      const saved = await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, { cards }, selected.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyDeck(saved));

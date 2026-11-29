@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '@/lib/quiz-data.mjs';
 import { AlertCircle, CheckCircle2, CircleHelp, LoaderCircle, Play, Sparkles, Trash2, X } from 'lucide-react';
@@ -20,9 +21,13 @@ const questionSchema = {
 const errorMessage = error => error?.message || 'Quiz action failed. Please retry.';
 
 export default function QuizGenerator() {
+  const { user } = useAuth();
+  const ownerRef = useRef(user?.id || null);
+  const loadGenerationRef = useRef(0);
   const [linkedLessonId, setLinkedLessonId] = useState(() => new URLSearchParams(window.location.search).get('lesson'));
   const [routeQuizId, setRouteQuizId] = useState(() => new URLSearchParams(window.location.search).get('quiz'));
   const [quizzes, setQuizzes] = useState([]);
+  const [loadedOwnerId, setLoadedOwnerId] = useState(null);
   const [notes, setNotes] = useState([]);
   const [selectedQuizId, setSelectedQuizId] = useState('');
   const [questions, setQuestions] = useState([]);
@@ -46,28 +51,42 @@ export default function QuizGenerator() {
   const [status, setStatus] = useState('');
   const abortRef = useRef(null);
 
-  const load = useCallback(async (preferredId = '') => {
+  const load = useCallback(async (preferredId = '', expectedOwnerId = ownerRef.current) => {
+    const generation = ++loadGenerationRef.current;
     setLoading(true); setError('');
     try {
+      if (!expectedOwnerId || ownerRef.current !== expectedOwnerId) return;
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId) throw new Error('Quiz loading canceled because your account changed.');
       const client = requireSupabase();
       const [quizResult, noteResult] = await Promise.all([
         client.from('quizzes').select('id,user_id,title,subject,source_note_id,created_at,revision').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1000),
-        base44.entities.Note.list('-updated_date', 1000).then(data => ({ data, error: null })),
+        base44.entities.Note.list('-updated_date', 1000, expectedOwnerId).then(data => ({ data, error: null })),
       ]);
       if (quizResult.error) throw quizResult.error;
       if (noteResult.error) throw noteResult.error;
       const ownedQuizzes = quizResult.data || [];
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
+      if (current.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId || generation !== loadGenerationRef.current) return;
       setQuizzes(ownedQuizzes); setNotes(noteResult.data || []);
+      setLoadedOwnerId(expectedOwnerId);
       setSelectedQuizId(id => ownedQuizzes.some(quiz => quiz.id === preferredId) ? preferredId : ownedQuizzes.some(quiz => quiz.id === id) ? id : ownedQuizzes[0]?.id || '');
-    } catch (loadError) { setError(errorMessage(loadError)); }
-    finally { setLoading(false); }
+    } catch (loadError) { if (ownerRef.current === expectedOwnerId && generation === loadGenerationRef.current) setError(errorMessage(loadError)); }
+    finally { if (ownerRef.current === expectedOwnerId && generation === loadGenerationRef.current) setLoading(false); }
   }, []);
-  useEffect(() => { void load(routeQuizId || ''); }, [load, routeQuizId]);
+  useEffect(() => {
+    ownerRef.current = user?.id || null;
+    loadGenerationRef.current += 1;
+    setQuizzes([]); setNotes([]); setLoadedOwnerId(null);
+    setQuestions([]); setAttempts([]); setAnswers({}); setLatestAttempt(null); setStartedAt(null);
+    setPreview([]); setPreviewSourceNoteId(null); setTitle(''); setSubject(''); setSourceNoteId(''); setSourceText(''); setConsent(false);
+    abortRef.current?.abort(); setGenerating(false); setSaving(false); setSubmitting(false);
+    setError(''); setStatus('');
+  }, [user?.id]);
+  useEffect(() => { if (user?.id) void load(routeQuizId || '', user.id); }, [load, routeQuizId, user?.id]);
 
-  const selectedQuiz = quizzes.find(quiz => quiz.id === selectedQuizId) || null;
+  const visibleQuizzes = loadedOwnerId === user?.id ? quizzes : [];
+  const selectedQuiz = loadedOwnerId === user?.id ? quizzes.find(quiz => quiz.id === selectedQuizId) || null : null;
   const completedAttempt = useMemo(() => attempts[0] || latestAttempt, [attempts, latestAttempt]);
   const answeredCount = Object.keys(answers).filter(id => questions.some(question => question.id === id)).length;
 
@@ -77,7 +96,9 @@ export default function QuizGenerator() {
     const loadQuiz = async () => {
       setError(''); setStatus(''); setLatestAttempt(null); setAttempts([]); setQuestions([]); setAnswers({}); setStartedAt(null);
       try {
+        const expectedOwnerId = ownerRef.current;
         const session = await getUsableSession({ required: true, validate: true });
+        if (!expectedOwnerId || session.user.id !== expectedOwnerId) throw new Error('Quiz loading canceled because your account changed.');
         const client = requireSupabase();
         const [questionResult, attemptResult] = await Promise.all([
           client.from('quiz_questions').select('id,quiz_id,user_id,prompt,options,correct_index,explanation,position').eq('quiz_id', selectedQuizId).eq('user_id', session.user.id).order('position', { ascending: true }).limit(50),
@@ -87,13 +108,13 @@ export default function QuizGenerator() {
         if (attemptResult.error) throw attemptResult.error;
         const current = await getUsableSession({ required: true, validate: true });
         if (!live) return;
-        if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
+        if (current.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId) throw new Error('Quiz loading canceled because your account changed.');
         setQuestions(questionResult.data || []); setAttempts(attemptResult.data || []);
       } catch (loadError) { if (live) setError(errorMessage(loadError)); }
     };
     void loadQuiz();
     return () => { live = false; };
-  }, [selectedQuizId]);
+  }, [selectedQuizId, user?.id]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const generate = async event => {
@@ -105,9 +126,10 @@ export default function QuizGenerator() {
     const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('AI generation canceled because your account changed.');
       let source = sourceText.trim(); let sourceTitle = 'User-provided study material';
       if (generatedFromNoteId) {
-        const data = await base44.entities.Note.get(generatedFromNoteId);
+        const data = await base44.entities.Note.get(generatedFromNoteId, session.user.id);
         source = String(data.content || ''); sourceTitle = data.title || 'Untitled note';
       }
       if (!consent) throw new Error('Confirm that the selected material may be sent to EYRA AI.');
@@ -122,7 +144,7 @@ export default function QuizGenerator() {
       const validated = normalizeQuizQuestions(result?.questions, { min: 3, max: 10 });
       if (validated.length !== Number(questionCount)) throw new Error(`EYRA returned ${validated.length} questions instead of ${questionCount}. Generate again to retry.`);
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('AI generation canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('AI generation canceled because your account changed.');
       setPreviewSourceNoteId(generatedFromNoteId);
       setTitle(previous => previous.trim() || `${subject.trim() || sourceTitle} quiz`);
       setPreview(validated); setStatus('Quiz questions are ready. Review them before saving.');
@@ -137,6 +159,7 @@ export default function QuizGenerator() {
     setSaving(true); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Quiz save canceled because your account changed.');
       const normalized = normalizeQuizTitle({ title, subject });
       const { data, error: saveError } = await requireSupabase().rpc('create_quiz', {
         p_title: normalized.title, p_subject: normalized.subject, p_source_note_id: previewSourceNoteId,
@@ -146,7 +169,7 @@ export default function QuizGenerator() {
       const saved = Array.isArray(data) ? data[0] : data;
       if (!saved?.id || saved.question_count !== preview.length) throw new Error('The saved quiz did not confirm all of its questions. Reload and check before retrying.');
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Quiz save canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Quiz save canceled because your account changed.');
       setPreview([]); setPreviewSourceNoteId(null); setTitle(''); setSubject(''); setSourceText(''); setSourceNoteId(''); setConsent(false);
       setStatus('Quiz and questions saved.'); await load(saved.id);
     } catch (saveError) { setError(errorMessage(saveError)); }
@@ -159,6 +182,7 @@ export default function QuizGenerator() {
     setSubmitting(true); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Quiz submission canceled because your account changed.');
       const submittedAnswers = buildQuizAnswers(questions, answers);
       const rpcName = linkedLessonId ? 'submit_learning_quiz_attempt' : 'submit_quiz_attempt';
       const rpcArgs = linkedLessonId
@@ -171,7 +195,7 @@ export default function QuizGenerator() {
         .select('id,quiz_id,answers,correct_count,total_count,started_at,completed_at').eq('id', saved.id).eq('user_id', session.user.id).eq('quiz_id', selectedQuiz.id).single();
       if (fetchError) throw fetchError;
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Quiz result canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Quiz result canceled because your account changed.');
       setLatestAttempt(attemptRow); setAttempts(previous => [attemptRow, ...previous.filter(item => item.id !== attemptRow.id)].slice(0, 20));
       setStartedAt(null); setStatus(linkedLessonId ? 'Your answers were graded and the linked course progress was updated.' : 'Your answers were graded and the result was saved.');
     } catch (submitError) { setError(errorMessage(submitError)); }
@@ -183,11 +207,12 @@ export default function QuizGenerator() {
     setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Delete canceled because your account changed.');
       const { data, error: deleteError } = await requireSupabase().from('quizzes').delete().eq('id', selectedQuiz.id).eq('user_id', session.user.id).eq('revision', selectedQuiz.revision).select('id');
       if (deleteError) throw deleteError;
       if (!data?.length) throw new Error('Quiz changed in another session or access was denied. Reload and retry.');
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Delete canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Delete canceled because your account changed.');
       setQuizzes(previous => previous.filter(item => item.id !== selectedQuiz.id)); setSelectedQuizId(''); setQuestions([]); setAttempts([]); setLatestAttempt(null); setStartedAt(null); setStatus('Quiz and its attempts deleted.');
     } catch (deleteError) { setError(errorMessage(deleteError)); }
   };
@@ -205,7 +230,7 @@ export default function QuizGenerator() {
         </>}
       </section>
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">Saved quizzes</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{quizzes.length ? <ul className="space-y-2">{quizzes.map(quiz => <li key={quiz.id}><button type="button" onClick={() => { const keepLearningLink = Boolean(linkedLessonId && quiz.id === routeQuizId); setSelectedQuizId(quiz.id); setStartedAt(null); if (!keepLearningLink) setLinkedLessonId(null); setRouteQuizId(quiz.id); const search = `?quiz=${encodeURIComponent(quiz.id)}${keepLearningLink ? `&lesson=${encodeURIComponent(linkedLessonId)}` : ''}`; window.history.replaceState(null, '', `${window.location.pathname}${search}`); }} aria-current={quiz.id === selectedQuizId ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${quiz.id === selectedQuizId ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{quiz.title}</span><span className="mt-1 block text-xs text-muted-foreground">{quiz.subject || 'General'} · {new Date(quiz.created_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved quizzes will appear here.</p>}</section>
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">Saved quizzes</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{visibleQuizzes.length ? <ul className="space-y-2">{visibleQuizzes.map(quiz => <li key={quiz.id}><button type="button" onClick={() => { const keepLearningLink = Boolean(linkedLessonId && quiz.id === routeQuizId); setSelectedQuizId(quiz.id); setStartedAt(null); if (!keepLearningLink) setLinkedLessonId(null); setRouteQuizId(quiz.id); const search = `?quiz=${encodeURIComponent(quiz.id)}${keepLearningLink ? `&lesson=${encodeURIComponent(linkedLessonId)}` : ''}`; window.history.replaceState(null, '', `${window.location.pathname}${search}`); }} aria-current={quiz.id === selectedQuizId ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${quiz.id === selectedQuizId ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{quiz.title}</span><span className="mt-1 block text-xs text-muted-foreground">{quiz.subject || 'General'} · {new Date(quiz.created_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved quizzes will appear here.</p>}</section>
         <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Generate with EYRA AI</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-name">Quiz title<input id="quiz-name" maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="e.g. Research methods review" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-subject">Subject<input id="quiz-subject" maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-note">Use a personal note<select id="quiz-note" value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material below</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-source">Study material<textarea id="quiz-source" maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste study notes or source text (max 20,000 characters)." /></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-count">Question count<select id="quiz-count" value={questionCount} onChange={event => setQuestionCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8,9,10].map(count => <option key={count} value={count}>{count} questions</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted study material will be sent to EYRA AI to generate questions. The original text is not saved in the quiz.</span></label><button type="submit" disabled={generating || saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Generating…' : 'Generate quiz questions'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm"><X size={15}/>Cancel generation</button>}</form>
         <Dialog open={preview.length > 0} onOpenChange={open => { if (!open && !saving) { setPreview([]); setPreviewSourceNoteId(null); } }}>
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">

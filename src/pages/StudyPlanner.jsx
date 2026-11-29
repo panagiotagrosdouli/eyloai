@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { createOrGetLifeTaskOccurrence, isOverdueLifeTask, nextLifeTaskDate, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
@@ -43,9 +43,9 @@ export default function StudyPlanner() {
     setLoading(true);
     setError('');
     const [itemResult, goalResult, projectResult] = await Promise.allSettled([
-      base44.entities.LifeTask.filter({ area: 'study' }, '-updated_date', 1000),
-      base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.LifeTask.filter({ area: 'study' }, '-updated_date', 1000, ownerId),
+      base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (itemResult.status === 'fulfilled') setItems(sortLifeTasks(itemResult.value));
@@ -116,8 +116,8 @@ export default function StudyPlanner() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.LifeTask.create(savePayload);
+        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.LifeTask.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyItem(saved));
@@ -139,7 +139,7 @@ export default function StudyPlanner() {
     if (!ownerId) return;
     const status = item.status === 'done' ? 'todo' : 'done';
     try {
-      const saved = await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date);
+      const saved = await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       let nextOccurrence = null;
       if (status === 'done' && item.recurrence && item.recurrence !== 'none' && item.due_date) {
@@ -181,6 +181,25 @@ export default function StudyPlanner() {
     }
   };
 
+  const deleteSelected = async () => {
+    if (!selected) return;
+    const prompt = dirty
+      ? 'Delete this saved study item and discard your unsaved edits?'
+      : `Delete “${selected.title}” from your study plan?`;
+    if (!window.confirm(prompt)) return;
+    const ownerId = ownerRef.current;
+    if (!ownerId) return;
+    try {
+      await base44.entities.LifeTask.delete(selected.id, ownerId);
+      if (ownerId !== ownerRef.current) return;
+      setItems(current => current.filter(item => item.id !== selected.id));
+      setSelected(null); setEditor(EMPTY_ITEM); setBaseline(EMPTY_ITEM);
+      setNotice('Study plan item deleted.'); setError('');
+    } catch (deleteError) {
+      if (ownerId === ownerRef.current) setError(deleteError?.message || 'Study plan item could not be deleted.');
+    }
+  };
+
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
   const courses = useMemo(() => [...new Set(items.map(item => item.course).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [items]);
 
@@ -213,7 +232,7 @@ export default function StudyPlanner() {
           {goals.length > 0 && <div className="mt-5 border-t border-border pt-4"><div className="flex items-center justify-between"><h3 className="text-xs font-semibold">Study goals</h3><Link to="/life/goals" className="text-xs text-primary underline">Manage goals</Link></div><ul className="mt-2 space-y-2">{goals.map(goal => <li key={goal.id} className="flex items-center justify-between gap-3 text-xs"><span className="truncate">{goal.title}</span><span className="shrink-0 text-muted-foreground">{goal.milestones?.filter(step => step.complete).length || 0}/{goal.milestones?.length || 0} milestones</span></li>)}</ul></div>}
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Study plan item editor"><form onSubmit={save}><div className="mb-4 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit plan item' : 'New plan item'}</h2><button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save item'}</button></div>
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Study plan item editor"><form onSubmit={save}><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit plan item' : 'New plan item'}</h2><div className="flex items-center gap-2">{selected && <button type="button" onClick={() => void deleteSelected()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-xs font-semibold text-destructive"><Trash2 size={14} />Delete item</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save item'}</button></div></div>
           <label htmlFor="study-title" className="mb-1.5 block text-xs font-medium text-muted-foreground">Title</label><input id="study-title" required maxLength={160} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Study a topic or prepare for an exam" className="mb-4 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
           <div className="mb-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Type<select value={editor.kind} onChange={event => setEditor(current => ({ ...current, kind: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="study">Study session</option><option value="syllabus">Syllabus item</option><option value="exam">Examination</option><option value="task">Other study task</option></select></label><label className="text-xs font-medium text-muted-foreground">Course or subject<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label></div>
           <label htmlFor="study-syllabus" className="mb-1.5 block text-xs font-medium text-muted-foreground">Syllabus section or learning objective</label><input id="study-syllabus" maxLength={200} value={editor.syllabus_item} onChange={event => setEditor(current => ({ ...current, syllabus_item: event.target.value }))} placeholder="Chapter, unit or objective" className="mb-4 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
