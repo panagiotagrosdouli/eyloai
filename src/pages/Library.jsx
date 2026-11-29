@@ -182,44 +182,72 @@ export default function Library() {
   }, [searchParams]);
   useEffect(() => { setVisibleCount(50); }, [scopeKey, searchTerm, tab]);
 
-  const linkToProject = async (entityName, item, projectId, setItems, label) => {
+  const linkToProject = async (entityName, item, projectId, _setItems, label) => {
+    const owner = user?.id;
+    const generation = requestGenerationRef.current;
+    if (!owner || loading) return;
     const project = projects.find(candidate => candidate.id === projectId);
+    if (projectId && !project) return;
     try {
       const updated = await base44.entities[entityName].update(item.id, {
         project_id: projectId || null,
         project_title: project?.title || '',
-      });
-      setItems(current => current.map(record => record.id === item.id ? updated : record));
+      }, owner);
+      if (requestGenerationRef.current !== generation) return;
+      if (updated?.id !== item.id || (updated.project_id || null) !== (projectId || null)) throw new Error('Project link was not confirmed.');
+      loadAll();
       toast({ title: project ? `Added to ${project.title}` : 'Removed from project' });
     } catch (error) {
+      if (requestGenerationRef.current !== generation) return;
       toast({ title: `Could not link ${label}`, description: error?.message || 'Please try again.', variant: 'destructive' });
     }
   };
 
   const deletePaper = async (id) => {
+    const owner = user?.id;
+    const generation = requestGenerationRef.current;
+    if (!owner || loading) return;
     try {
-      await base44.entities.SavedPaper.delete(id);
+      await base44.entities.SavedPaper.delete(id, owner);
+      if (requestGenerationRef.current !== generation) return;
+      loadAll();
+      // Refresh pagination after removal rather than retaining a shifted offset.
       setPapers(prev => prev.filter(p => p.id !== id));
       toast({ title: 'Paper removed' });
     } catch (error) {
+      if (requestGenerationRef.current !== generation) return;
       toast({ title: 'Could not remove paper', description: error?.message || 'Please try again.', variant: 'destructive' });
     }
   };
   const deleteResearcher = async (id) => {
+    const owner = user?.id;
+    const generation = requestGenerationRef.current;
+    if (!owner || loading) return;
     try {
-      await base44.entities.SavedResearcher.delete(id);
+      await base44.entities.SavedResearcher.delete(id, owner);
+      if (requestGenerationRef.current !== generation) return;
+      loadAll();
+      // Refresh pagination after removal rather than retaining a shifted offset.
       setResearchers(prev => prev.filter(r => r.id !== id));
       toast({ title: 'Researcher removed' });
     } catch (error) {
+      if (requestGenerationRef.current !== generation) return;
       toast({ title: 'Could not remove researcher', description: error?.message || 'Please try again.', variant: 'destructive' });
     }
   };
   const deleteOpportunity = async (id) => {
+    const owner = user?.id;
+    const generation = requestGenerationRef.current;
+    if (!owner || loading) return;
     try {
-      await base44.entities.SavedOpportunity.delete(id);
+      await base44.entities.SavedOpportunity.delete(id, owner);
+      if (requestGenerationRef.current !== generation) return;
+      loadAll();
+      // Refresh pagination after removal rather than retaining a shifted offset.
       setOpportunities(prev => prev.filter(o => o.id !== id));
       toast({ title: 'Opportunity removed' });
     } catch (error) {
+      if (requestGenerationRef.current !== generation) return;
       toast({ title: 'Could not remove opportunity', description: error?.message || 'Please try again.', variant: 'destructive' });
     }
   };
