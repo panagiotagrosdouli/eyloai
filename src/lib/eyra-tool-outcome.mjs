@@ -1,6 +1,9 @@
 // Tool events are untrusted server/provider envelopes. A missing or unfamiliar
 // status must never be presented as a completed workspace mutation.
 export function formatUnverifiedEyraToolAction(action) {
+  // A failed write has no receipt by definition; preserve its known failure
+  // status instead of presenting it as potentially still pending.
+  if (action?.status === 'failed' || action?.status === 'needs_review') return formatEyraToolFailure(action);
   const knownTool = typeof action?.tool === 'string'
     && /^[a-z][a-z0-9_.-]{0,79}$/i.test(action.tool)
     ? action.tool : 'Workspace action';
