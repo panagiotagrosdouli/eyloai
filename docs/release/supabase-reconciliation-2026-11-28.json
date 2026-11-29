@@ -55,6 +55,12 @@
       "sha256": "26801ba3a1d24675546e96014119d1a583ffad3cdcccda45b57f983b8c961cec",
       "applied_to_observed_project": false,
       "reason": "Adds owner-scoped Learn course search; disposable PostgreSQL and permission acceptance are pending, with no hosted or production application authorization."
+    },
+    {
+      "name": "20261129110000_activity_history_core_research.sql",
+      "sha256": "6a5d57fa9462071d5409f2d92608d1a4988c954608583a30c255bd7131e5ef8c",
+      "applied_to_observed_project": false,
+      "reason": "Adds metadata-only activity triggers to canonical research entities; disposable PostgreSQL replay and transactional event acceptance are pending, with no hosted or production application authorization."
     }
   ],
   "applied_migration_versions": [
