@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
@@ -176,13 +177,14 @@ export default function Careers() {
       {showPhdSources && (
         <section aria-label="Find a PhD at original sources" className="mt-6 rounded-2xl border border-primary/20 bg-card p-5 sm:p-6">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">EYLO · Find a PhD</p>
-          <h2 className="mt-2 text-lg font-semibold text-foreground">Search doctoral opportunities at their source</h2>
+          <h2 className="mt-2 text-lg font-semibold text-foreground">Find doctoral opportunities in EYLO</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            These direct searches remain available even when EYLO cannot retrieve EURAXESS listings.
-            Results open on the provider website, not inside EYLO. Check each project's
-            funding, application deadline, entry requirements and current availability there.
+            Search the connected listings below without leaving EYLO. FindAPhD is not connected to the in-app feed; original source searches remain optional for verification and additional coverage.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
+            <button type="button" disabled={loading} onClick={() => runSearch(query.trim() || 'PhD')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Search size={14} /> Search PhD listings in EYLO</button>
+          </div>
+          <details className="mt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Optional external source searches</summary><div className="mt-3 flex flex-wrap gap-3">
             <a href={phdLinks.findaphd} target="_blank" rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
               {phdLinks.keywords ? `Search FindAPhD: ${phdLinks.keywords}` : 'Browse FindAPhD projects'}
@@ -193,7 +195,7 @@ export default function Careers() {
               Open EURAXESS job search <ExternalLink size={14} aria-hidden="true" />
             </a>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">FindAPhD uses the topic above as search keywords; enter or change the research subject to update the link.</p>
+          <p className="mt-3 text-xs text-muted-foreground">FindAPhD uses the topic above as search keywords; enter or change the research subject to update the link.</p></details>
         </section>
       )}
 
@@ -204,7 +206,7 @@ export default function Careers() {
           {!loading && (error || sourceNotice) && <button type="button" onClick={() => runSearch(searchedQuery)} className="min-h-10 rounded-lg border border-border px-4 text-sm">Retry search</button>}
           {!loading && (error || sourceNotice) && showPhdSources && (
             <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
-              EYLO could not verify all doctoral listings. Use the source-first PhD searches above to check current opportunities directly.
+              EYLO could not verify all doctoral listings. Retry the in-app search or optionally check the original providers.
             </div>
           )}
           {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
@@ -227,7 +229,7 @@ export default function Careers() {
               {cvText && !item.match_terms?.length && <p className="mt-3 text-xs text-muted-foreground">No direct keyword overlap found in the listing text.</p>}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground"><ShieldCheck size={12} />Original record · inspect eligibility at source</span>
-                <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">Open original listing <ExternalLink size={12} /></a>
+                <SourceRecordDetails record={item} label="View role details in EYLO" />
               </div>
             </article>
           ))}
