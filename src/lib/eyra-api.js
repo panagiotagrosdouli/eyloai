@@ -40,7 +40,7 @@ function isIndividualResearcherName(value) {
   return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
 }
 
-function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '') {
+function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '', cursor = '') {
   const params = new URLSearchParams({
     provider,
     q: query,
@@ -51,6 +51,7 @@ function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country 
     params.set('page', String(page));
     if (provider === 'openalex_authors' && country) params.set('country', country);
   }
+  if (provider === 'europe_pmc' && cursor) params.set('cursor', cursor);
   const path = `/api/discovery?${params}`;
   return baseUrl ? new URL(path, baseUrl).toString() : path;
 }
@@ -74,6 +75,7 @@ async function fetchResearchSource(provider, query, limit, sort, directUrl, opti
         options.page || 1,
         options.country || '',
         proxyBaseUrl,
+        options.cursor || '',
       ), options);
       if (!response.ok) {
         const gatewayError = await discoveryGatewayError(response);
@@ -318,10 +320,11 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
 
 export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
   try {
-    const directUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(buildScholarlyQuery('europe_pmc', query))}&format=json&resultType=core&pageSize=${limit}`;
+    const directUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(buildScholarlyQuery('europe_pmc', query))}&format=json&resultType=core&pageSize=${limit}&cursorMark=${encodeURIComponent(strictOptions.cursor || '*')}`;
     const res = await fetchResearchSource('europe_pmc', query, limit, 'relevance', directUrl, strictOptions);
     if (!res.ok) throw new Error(`Europe PMC request failed: ${res.status}`);
     const data = await res.json();
+    if (typeof strictOptions.onCursor === 'function') strictOptions.onCursor(typeof data.nextCursorMark === 'string' && data.nextCursorMark !== (strictOptions.cursor || '*') && data.nextCursorMark.length <= 2048 ? data.nextCursorMark : null);
     return (data.resultList?.result || []).map(r => {
       const year = parseInt(r.pubYear) || null;
       const citedBy = parseInt(r.citedByCount) || 0;
@@ -659,17 +662,18 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   // Fetch a bounded candidate pool before DOI deduplication and strict relevance
   // filtering; the final display limit and provider request count stay unchanged.
   const candidateLimit = Math.min(30, Math.max(12, normalizedProfile.limit * 2));
+  let nextEuropePmcCursor = options.europePmcCursor || null;
   const definitions = [
     { id: 'openalex', label: 'OpenAlex', load: () => searchOpenAlexWorks(query, candidateLimit, sort, sourceRequestOptions) },
     { id: 'arxiv', label: 'arXiv', load: () => searchArxiv(query, Math.min(12, candidateLimit), sort, sourceRequestOptions) },
-    { id: 'europe_pmc', label: 'Europe PMC', load: () => searchEuropePMC(query, candidateLimit, sourceRequestOptions) },
+    { id: 'europe_pmc', label: 'Europe PMC', load: () => searchEuropePMC(query, candidateLimit, { ...sourceRequestOptions, cursor: options.europePmcCursor || '', onCursor: value => { nextEuropePmcCursor = value; } }) },
     { id: 'crossref', label: 'Crossref', load: () => searchCrossref(query, candidateLimit, sort, sourceRequestOptions) },
     { id: 'semantic_scholar', label: 'Semantic Scholar', load: () => searchSemanticScholar(query, candidateLimit, sourceRequestOptions) },
   ];
 
   // Europe PMC requires a cursor; do not pretend its first page is a new page.
   // Semantic Scholar relevance search has a 1,000-record provider ceiling.
-  const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc')
+  const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
     && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
   const settled = await Promise.allSettled(enabled.map(source => source.load()));
   const sourceStatus = settled.map((result, sourceIndex) => ({
@@ -690,6 +694,7 @@ export async function searchAllPapersWithStatus(query, options = {}) {
 
   return {
     papers: rankPaperRecords(sources.flat(), query, normalizedProfile),
+    europe_pmc_cursor: nextEuropePmcCursor,
     source_status: sourceStatus,
     available_source_count: sourceStatus.filter(source => source.status === 'available').length,
     unavailable_source_count: sourceStatus.filter(source => source.status === 'unavailable').length,

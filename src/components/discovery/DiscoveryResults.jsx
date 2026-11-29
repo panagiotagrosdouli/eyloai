@@ -53,6 +53,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [extraPapers, setExtraPapers] = useState([]);
   const [paperPage, setPaperPage] = useState(2);
+  const [europePmcCursor, setEuropePmcCursor] = useState(results.europe_pmc_cursor || null);
   const [pageNotice, setPageNotice] = useState('');
   const [paging, setPaging] = useState(false);
   const pageController = useRef(null);
@@ -64,15 +65,16 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     setPaging(true); setPageNotice('');
     try {
       const batch = await searchAllPapersWithStatus(results.retrieval_query || results.query, {
-        ...results.discovery_profile, limit: 24, page: paperPage, signal: controller.signal,
+        ...results.discovery_profile, limit: 24, page: paperPage, europePmcCursor, signal: controller.signal,
       });
       if (controller.signal.aborted) return;
       if (!batch.available_source_count) throw new Error('Research connection unavailable. Retry this page later.');
       const known = new Set([...(results.papers || []), ...extraPapers].map(p => p._dedupeKey || p.id));
       const fresh = batch.papers.filter(p => !known.has(p._dedupeKey || p.id));
       setExtraPapers(previous => [...previous, ...fresh]);
+      setEuropePmcCursor(batch.europe_pmc_cursor || null);
       setPaperPage(previous => previous + 1);
-      setPageNotice(`${fresh.length} additional unique papers loaded. ${batch.unavailable_source_count ? 'Some indexes did not respond. ' : ''}Europe PMC is included in the initial search only.`);
+      setPageNotice(`${fresh.length} additional unique papers loaded. ${batch.unavailable_source_count ? 'Some indexes did not respond. ' : ''}`);
     } catch (error) {
       if (!controller.signal.aborted) setPageNotice(error instanceof Error ? error.message : 'Unable to load more papers.');
     } finally {

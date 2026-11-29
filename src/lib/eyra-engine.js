@@ -91,7 +91,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
       { id: 'paper_indexes', label: 'Scholarly paper indexes', status: 'unavailable', count: 0 },
     ];
     emitProgress({ ...partial });
-    return { papers: [], source_status: partial.paperSourceStatus, available_source_count: 0 };
+    return { papers: [], source_status: partial.paperSourceStatus, available_source_count: 0, europe_pmc_cursor: null };
   });
 
   const researchersPromise = searchOpenAlexAuthors(query, 8, { throwOnError: true, signal }).then(researchers => {
@@ -217,6 +217,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
     discovery_profile: profile,
     source_indexes: [...new Set(papers.map(paper => paper.source_index || paper.source).filter(Boolean))],
     source_status: sourceStatus,
+    europe_pmc_cursor: paperBundle.europe_pmc_cursor || null,
     retrieval_status: unavailableSources.length
       ? (sourceStatus.length === unavailableSources.length ? 'unavailable' : 'partial')
       : (papers.length ? 'complete' : 'empty'),

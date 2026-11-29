@@ -66,7 +66,7 @@ function providerHeaders(provider) {
   return apiKey ? { 'x-api-key': apiKey } : {};
 }
 
-function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', exactDoi = '') {
+function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '') {
   const email = contactEmail();
 
   if (provider === 'openalex_works') {
@@ -119,6 +119,7 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
       format: 'json',
       resultType: 'core',
       pageSize: String(limit),
+      cursorMark: cursor || '*',
     });
     return `https://www.ebi.ac.uk/europepmc/webservices/rest/search?${params}`;
   }
@@ -190,11 +191,13 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Provide a valid research query.' });
   }
 
-  const url = buildProviderUrl(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi);
+  const cursor = request.query?.cursor ?? '';
+  if (typeof cursor !== 'string' || cursor.length > 2048 || /[\x00-\x1f\x7f]/.test(cursor) || (cursor && provider !== 'europe_pmc')) return response.status(400).json({ error: 'Invalid provider cursor.' });
+  const url = buildProviderUrl(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
   if (!url) return response.status(400).json({ error: 'Provider configuration is invalid.' });
   const providerGapMs = providerMinimumGap(provider, query);
   const providerGroup = scholarlyProviderGroup(provider);
-  const cacheIdentity = [provider, query, limit, sort, page, country, exactDoi];
+  const cacheIdentity = [provider, query, limit, sort, page, country, exactDoi, cursor];
   const sharedCacheKey = scholarlyCacheKey('provider-result', cacheIdentity);
   const distributed = process.env.VERCEL === '1';
 
