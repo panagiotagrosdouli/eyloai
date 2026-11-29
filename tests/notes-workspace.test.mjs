@@ -55,7 +55,7 @@ test('authenticated Notes repository uses the private search RPC and owner-scope
   assert.match(repository, /Note: \{ table: 'notes' \}/);
   assert.match(repository, /rpc\('search_notes'/);
   assert.match(repository, /from\('note_versions'\)[\s\S]*\.eq\('user_id', user\.id\)/);
-  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate\)/);
+  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate, expectedOwnerId = null\)/);
   assert.deepEqual(splitPayload({ title: 'Example', version: 99 }), { data: { title: 'Example' } });
 });
 
