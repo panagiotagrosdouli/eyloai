@@ -238,8 +238,6 @@ export default async function handler(request, response) {
     let completedStatus = 503;
     let retryAfterSeconds = 0;
     if (distributed) {
-      const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey);
-      if (shared) return { status: 200, body: Buffer.from(shared.body), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' };
       reservation = await scholarlyProviderCoordinator.reserve({
         provider: providerGroup,
         cacheKey: sharedCacheKey,
