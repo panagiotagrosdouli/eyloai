@@ -21,7 +21,7 @@ export default function TaskAutomations() {
       try {
         const session = await getUsableSession({ required: true, validate: true });
         if (session.user.id !== ownerId) throw new Error('Your account changed. Reload your workspace.');
-        const projects = await base44.entities.Project.list('-updated_date', 1000);
+        const projects = await base44.entities.Project.list('-updated_date', 1000, ownerId);
         const current = await getUsableSession({ required: true, validate: true });
         if (current.user.id !== ownerId) throw new Error('Your account changed. Reload your workspace.');
         if (!cancelled) setView({ ownerId, loading: false, data: summarizeTaskAutomations(projects), error: '' });

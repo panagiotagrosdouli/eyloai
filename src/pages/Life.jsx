@@ -26,6 +26,7 @@ function localDateString(date = new Date()) {
 export default function Life() {
   const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const operationRef = useRef(null);
   const [params] = useSearchParams();
   const focusId = params.get('focus') || '';
   const focusedTaskRef = useRef('');
@@ -48,8 +49,8 @@ export default function Life() {
     setLoading(true);
     setError('');
     const [taskResult, projectResult] = await Promise.allSettled([
-      base44.entities.LifeTask.list('-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.LifeTask.list('-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (taskResult.status === 'fulfilled') setTasks(sortLifeTasks(taskResult.value));
@@ -61,6 +62,7 @@ export default function Life() {
 
   useEffect(() => {
     ownerRef.current = user?.id || null;
+    operationRef.current = null; setSaving(false);
     focusedTaskRef.current = '';
     focusGeneration.current += 1;
     setLoadingTarget(false);
@@ -90,7 +92,8 @@ export default function Life() {
   }), [tasks, filter]);
 
   const resetEditor = () => {
-    if (saving) return;
+    if (operationRef.current) return;
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
     focusGeneration.current += 1;
     setLoadingTarget(false);
     setSelected(null);
@@ -101,7 +104,7 @@ export default function Life() {
   };
 
   const chooseTask = task => {
-    if (saving) return;
+    if (operationRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     focusGeneration.current += 1;
     setLoadingTarget(false);
@@ -141,7 +144,8 @@ export default function Life() {
   const saveTask = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId || loadingTarget || saving) return;
+    if (!ownerId || loadingTarget || operationRef.current) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true);
     setError('');
     setNotice('');
@@ -150,9 +154,9 @@ export default function Life() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.LifeTask.create(savePayload);
-      if (ownerId !== ownerRef.current) return;
+        ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.LifeTask.create(savePayload, ownerId);
+      if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
       setSelected(saved);
       setEditor(copyTask(saved));
       setBaseline(copyTask(saved));
@@ -164,23 +168,24 @@ export default function Life() {
         ? 'This task changed in another tab. Reload the latest version before saving.'
         : saveError?.message || 'The task could not be saved. Your draft is still here.');
     } finally {
-      setSaving(false);
+      if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
   };
 
   const deleteTask = async () => {
-    if (!selected || !window.confirm('Delete this task?')) return;
+    if (operationRef.current || !selected || !window.confirm('Delete this task?')) return;
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {}; operationRef.current = operation; setSaving(true);
     try {
-      await base44.entities.LifeTask.delete(selected.id);
+      await base44.entities.LifeTask.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(current => current.filter(task => task.id !== selected.id));
-      resetEditor();
+      setSelected(null); setEditor(EMPTY_TASK); setBaseline(EMPTY_TASK);
       setNotice('Task deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The task could not be deleted. Retry in a moment.');
-    }
+    } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const cycleStatus = async task => {
@@ -188,8 +193,14 @@ export default function Life() {
     const ownerId = ownerRef.current;
     if (!ownerId) return;
     try {
-      const updated = await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date);
+      const updated = await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
+      setTasks(current => sortLifeTasks(current.map(item => item.id === task.id ? updated : item)));
+      if (task.id === selected?.id) {
+        setSelected(updated);
+        setEditor(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
+        setBaseline(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
+      }
       let nextOccurrence = null;
       if (nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date) {
         const nextDate = nextLifeTaskDate(task.due_date, task.recurrence);
@@ -197,7 +208,7 @@ export default function Life() {
         const existing = await base44.entities.LifeTask.filter({
           recurrence_parent_id: parentId,
           recurrence_instance_date: nextDate,
-        }, '-created_date', 1);
+        }, '-created_date', 1, ownerId);
         if (ownerId !== ownerRef.current) return;
         nextOccurrence = existing[0] || await base44.entities.LifeTask.create({
           title: task.title,
@@ -214,15 +225,9 @@ export default function Life() {
           due_date: nextDate,
           project_id: task.project_id || null,
           project_title: task.project_title || '',
-        });
+        }, ownerId);
       }
       if (ownerId !== ownerRef.current) return;
-      if (task.id === selected?.id) {
-        setSelected(updated);
-        const next = copyTask(updated);
-        setEditor(next);
-        setBaseline(next);
-      }
       setTasks(current => sortLifeTasks([
         ...current.map(item => item.id === task.id ? updated : item),
         ...(nextOccurrence && !current.some(item => item.id === nextOccurrence.id) ? [nextOccurrence] : []),
@@ -230,8 +235,8 @@ export default function Life() {
       setNotice(nextOccurrence ? `Task completed. Next occurrence scheduled for ${formatDate(nextOccurrence.due_date)}.` : 'Task status updated.');
     } catch (updateError) {
       if (ownerId !== ownerRef.current) return;
-      setError(updateError?.code === 'ENTITY_CONFLICT' ? 'This task changed elsewhere. Reload before updating it.' : updateError?.message || 'Task status could not be updated.');
-    }
+      setError(updateError?.code === 'ENTITY_CONFLICT' ? 'This task changed elsewhere. Reload before updating it.' : 'Task status or recurrence could not be confirmed. Reload before retrying.');
+    } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);

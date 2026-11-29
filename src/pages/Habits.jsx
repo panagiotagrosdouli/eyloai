@@ -19,6 +19,7 @@ function dateLabel(value) {
 export default function Habits() {
   const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const operationRef = useRef(null);
   const [tasks, setTasks] = useState([]);
   const [loadedOwner, setLoadedOwner] = useState(null);
   const [today, setToday] = useState(todayLocal);
@@ -36,7 +37,7 @@ export default function Habits() {
     setLoading(true);
     setError('');
     try {
-      const result = await base44.entities.LifeTask.filter({ kind: 'habit' }, '-updated_date', 1000);
+      const result = await base44.entities.LifeTask.filter({ kind: 'habit' }, '-updated_date', 1000, ownerId);
       if (ownerId === ownerRef.current) { setTasks(result); setLoadedOwner(ownerId); }
     } catch {
       if (ownerId === ownerRef.current) setError('Habits could not be loaded. Check your connection and retry.');
@@ -47,6 +48,7 @@ export default function Habits() {
 
   useEffect(() => {
     ownerRef.current = user?.id || null;
+    operationRef.current = null; setSaving(false);
     setTasks([]);
     setLoadedOwner(null);
     setTitle('');
@@ -69,7 +71,8 @@ export default function Habits() {
   const createHabit = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId || loadedOwner !== ownerId) return;
+    if (!ownerId || loadedOwner !== ownerId || operationRef.current) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true);
     setError('');
     setNotice('');
@@ -78,7 +81,7 @@ export default function Habits() {
         title, description, area: 'personal', kind: 'habit', status: 'todo', priority: 'normal',
         recurrence: frequency, due_date: startDate,
       });
-      const created = await base44.entities.LifeTask.create(habit);
+      const created = await base44.entities.LifeTask.create(habit, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(current => [...current, created]);
       setTitle('');
@@ -87,27 +90,29 @@ export default function Habits() {
     } catch (createError) {
       if (ownerId === ownerRef.current) setError(createError?.message || 'The habit could not be saved. Your draft is still here.');
     } finally {
-      setSaving(false);
+      if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
   };
 
   const completeHabit = async habit => {
     const ownerId = ownerRef.current;
     const current = habit.current;
-    if (!ownerId || !current) return;
+    if (!ownerId || !current || loadedOwner !== ownerId || operationRef.current) return;
     if (!canRecordHabitOccurrence(current, todayLocal())) {
       setError('A check-in can only be recorded for today or an earlier scheduled date.');
       return;
     }
+    const operation = {}; operationRef.current = operation; setSaving(true);
     setError('');
     try {
       const completed = current.status === 'done'
         ? current
-        : await base44.entities.LifeTask.updateIfUnchanged(current.id, { status: 'done' }, current.updated_date);
+        : await base44.entities.LifeTask.updateIfUnchanged(current.id, { status: 'done' }, current.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
+      setTasks(old => [...old.filter(item => item.id !== completed.id), completed]);
       const nextDate = nextLifeTaskDate(current.due_date, habit.frequency);
       const parentId = current.recurrence_parent_id || current.id;
-      const existing = await base44.entities.LifeTask.filter({ recurrence_parent_id: parentId, recurrence_instance_date: nextDate }, '-created_date', 1);
+      const existing = await base44.entities.LifeTask.filter({ recurrence_parent_id: parentId, recurrence_instance_date: nextDate }, '-created_date', 1, ownerId);
       if (ownerId !== ownerRef.current) return;
       const next = existing[0] || await base44.entities.LifeTask.create({
         title: current.title,
@@ -120,7 +125,7 @@ export default function Habits() {
         area: 'personal',
         kind: 'habit',
         due_date: nextDate,
-      });
+      }, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(old => [...old.filter(item => item.id !== completed.id && item.id !== next.id), completed, next]);
       setNotice(current.status === 'done'
@@ -129,17 +134,18 @@ export default function Habits() {
     } catch (completeError) {
       if (ownerId === ownerRef.current) setError(completeError?.code === 'ENTITY_CONFLICT'
         ? 'This habit changed in another tab. Reload before checking it off.'
-        : completeError?.message || 'The habit completion could not be saved. Retry in a moment.');
-    }
+        : 'Habit completion or next occurrence could not be confirmed. Reload before retrying.');
+    } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const deleteHabit = async habit => {
-    if (!window.confirm(`Delete “${habit.title}” and its ${habit.occurrences.length} saved occurrences?`)) return;
+    if (operationRef.current || !window.confirm(`Delete “${habit.title}” and its ${habit.occurrences.length} saved occurrences?`)) return;
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || loadedOwner !== ownerId) return;
+    const operation = {}; operationRef.current = operation; setSaving(true);
     try {
       for (const occurrence of habit.occurrences) {
-        await base44.entities.LifeTask.delete(occurrence.id);
+        await base44.entities.LifeTask.delete(occurrence.id, ownerId);
         if (ownerId !== ownerRef.current) return;
       }
       setTasks(current => current.filter(item => !habit.occurrences.some(occurrence => occurrence.id === item.id)));
@@ -149,7 +155,7 @@ export default function Habits() {
         setError(deleteError?.message || 'Some occurrences could not be deleted. Reload to see the saved state.');
         void load(ownerId);
       }
-    }
+    } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   return (

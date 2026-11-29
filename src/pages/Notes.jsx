@@ -59,7 +59,7 @@ export default function Notes() {
   const focusId = new URLSearchParams(locationSearch).get('focus') || '';
   const ownerRef = useRef(user?.id || null);
   const saveNoteRef = useRef(null);
-  const savingRef = useRef(false);
+  const savingRef = useRef(/** @type {object | false} */ (false));
   const selectionEpochRef = useRef(0);
   const focusedNoteRef = useRef('');
   const [notes, setNotes] = useState([]);

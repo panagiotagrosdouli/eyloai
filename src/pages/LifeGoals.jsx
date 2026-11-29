@@ -18,6 +18,7 @@ function dateLabel(value) {
 export default function LifeGoals() {
   const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const operationRef = useRef(null);
   const focusedGoalRef = useRef(false);
   const [goals, setGoals] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -37,8 +38,8 @@ export default function LifeGoals() {
     setLoading(true);
     setError('');
     const [goalResult, projectResult] = await Promise.allSettled([
-      base44.entities.LifeGoal.list('-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.LifeGoal.list('-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (goalResult.status === 'fulfilled') setGoals([...goalResult.value].sort((a, b) => String(a.target_date || '9999-12-31').localeCompare(String(b.target_date || '9999-12-31'))));
@@ -50,6 +51,7 @@ export default function LifeGoals() {
 
   useEffect(() => {
     ownerRef.current = user?.id || null;
+    operationRef.current = null; setSaving(false);
     focusedGoalRef.current = false;
     setGoals([]);
     setProjects([]);
@@ -66,6 +68,8 @@ export default function LifeGoals() {
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
   const resetEditor = () => {
+    if (operationRef.current) return;
+    if (dirty && !window.confirm('Discard unsaved changes?')) return;
     setSelected(null);
     setEditor(EMPTY_GOAL);
     setBaseline(EMPTY_GOAL);
@@ -74,6 +78,7 @@ export default function LifeGoals() {
   };
 
   const chooseGoal = goal => {
+    if (operationRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     const next = copyGoal(goal);
     setSelected(goal);
@@ -93,7 +98,8 @@ export default function LifeGoals() {
   const saveGoal = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true);
     setError('');
     setNotice('');
@@ -102,9 +108,9 @@ export default function LifeGoals() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.LifeGoal.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.LifeGoal.create(savePayload);
-      if (ownerId !== ownerRef.current) return;
+        ? await base44.entities.LifeGoal.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.LifeGoal.create(savePayload, ownerId);
+      if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
       setSelected(saved);
       setEditor(copyGoal(saved));
       setBaseline(copyGoal(saved));
@@ -116,23 +122,24 @@ export default function LifeGoals() {
         ? 'This goal changed in another tab. Reload the latest version before saving.'
         : saveError?.message || 'The goal could not be saved. Your draft is still here.');
     } finally {
-      setSaving(false);
+      if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
   };
 
   const deleteGoal = async () => {
-    if (!selected || !window.confirm('Delete this goal and its milestones?')) return;
+    if (operationRef.current || !selected || !window.confirm('Delete this goal and its milestones?')) return;
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {}; operationRef.current = operation; setSaving(true);
     try {
-      await base44.entities.LifeGoal.delete(selected.id);
+      await base44.entities.LifeGoal.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setGoals(current => current.filter(goal => goal.id !== selected.id));
-      resetEditor();
+      setSelected(null); setEditor(EMPTY_GOAL); setBaseline(EMPTY_GOAL);
       setNotice('Goal deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The goal could not be deleted. Retry in a moment.');
-    }
+    } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const addMilestone = () => {
