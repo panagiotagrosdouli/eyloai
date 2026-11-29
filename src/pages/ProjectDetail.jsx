@@ -107,6 +107,8 @@ export default function ProjectDetail() {
     setMeetings([]);
     setEditing({});
     setProjectConflict(null);
+    setSaving(false);
+    setCheckingConflict(false);
     setLoadError('');
     setPlannerDraft('');
     setPlannerNotice('');
@@ -156,70 +158,82 @@ export default function ProjectDetail() {
   };
 
   const showProjectConflict = async (base, localDraft) => {
+    const generation = loadGenerationRef.current;
     setCheckingConflict(true);
     try {
       const latest = await base44.entities.Project.get(id);
+      if (loadGenerationRef.current !== generation) return;
       if (latest?.id !== id) throw new Error('The latest project could not be verified.');
       setProjectConflict({ base, latest });
       // Do not reset editing here: the unsaved local fields are valuable.
       setEditing(localDraft);
     } catch (failure) {
+      if (loadGenerationRef.current !== generation) return;
       toast({
         title: 'Project changed, but latest version could not be loaded',
         description: failure?.message || 'Your draft is still in this editor. Retry after reconnecting.',
         variant: 'destructive',
       });
     } finally {
-      setCheckingConflict(false);
+      if (loadGenerationRef.current === generation) setCheckingConflict(false);
     }
   };
 
   const refreshConflict = async () => {
     if (!projectConflict || checkingConflict) return;
+    const generation = loadGenerationRef.current;
     setCheckingConflict(true);
     try {
       const latest = await base44.entities.Project.get(id);
+      if (loadGenerationRef.current !== generation) return;
       if (latest?.id !== id) throw new Error('Unexpected project identity.');
       setProjectConflict(previous => previous ? { ...previous, latest } : null);
     } catch (failure) {
+      if (loadGenerationRef.current !== generation) return;
       toast({ title: 'Could not fetch latest project', description: failure?.message || 'Retry after reconnecting.', variant: 'destructive' });
     } finally {
-      setCheckingConflict(false);
+      if (loadGenerationRef.current === generation) setCheckingConflict(false);
     }
   };
 
   const saveProject = async () => {
     if (saving || projectConflict) return;
+    const generation = loadGenerationRef.current;
     const base = project;
     const localDraft = { ...editing };
     setSaving(true);
     try {
       const saved = await base44.entities.Project.updateIfUnchanged(id, localDraft, base.updated_date);
+      if (loadGenerationRef.current !== generation) return;
       setProject(saved);
       setEditing(projectEditableValues(saved));
       toast({ title: 'Project saved' });
     } catch (error) {
+      if (loadGenerationRef.current !== generation) return;
       if (error?.code === 'ENTITY_CONFLICT') {
         await showProjectConflict(base, localDraft);
       } else {
         toast({ title: 'Could not save project', description: error?.message || 'Your draft is preserved. Retry after reconnecting.', variant: 'destructive' });
       }
     } finally {
-      setSaving(false);
+      if (loadGenerationRef.current === generation) setSaving(false);
     }
   };
 
   const toggleTask = async (lineIndex) => {
+    const generation = loadGenerationRef.current;
     const tasks = toggleProjectTask(editing.tasks, lineIndex);
     setSaving(true);
     try {
       const saved = await base44.entities.Project.updateIfUnchanged(id, { tasks }, project.updated_date);
+      if (loadGenerationRef.current !== generation) return;
       setEditing(prev => ({ ...prev, tasks }));
       setProject(prev => ({ ...prev, ...saved }));
     } catch (error) {
+      if (loadGenerationRef.current !== generation) return;
       toast({ title: 'Could not update task', description: error?.message || 'Please try again.', variant: 'destructive' });
     } finally {
-      setSaving(false);
+      if (loadGenerationRef.current === generation) setSaving(false);
     }
   };
 
