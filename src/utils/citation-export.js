@@ -20,6 +20,20 @@ const authorList = value => Array.isArray(value)
   : plain(value).split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean);
 const firstNonempty = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim()) || '';
 const doiValue = paper => normalizeDoi(firstNonempty(paper.doi, paper.DOI));
+const INDEX_NAMES = new Set(['arxiv', 'crossref', 'europe pmc', 'openalex', 'pubmed', 'semantic scholar', 'web of science']);
+const journalValue = paper => {
+  const explicit = firstNonempty(paper.journal, paper.venue, paper.container_title, paper.containerTitle, paper.publication_title, paper.booktitle);
+  if (explicit) return explicit;
+  return [paper.source, paper.publication, paper.journal_name]
+    .find(value => value && !INDEX_NAMES.has(plain(value).toLocaleLowerCase())) || '';
+};
+const pagesValue = paper => firstNonempty(paper.pages, paper.page_range, paper.page);
+const pageRange = value => {
+  const match = /^(.*?)\s*[-–—]\s*(.*?)$/.exec(plain(value));
+  return match ? [match[1], match[2]] : [plain(value), ''];
+};
+const isJournalArticle = paper => /^(article|journal|journal article|journal-article)$/i.test(plain(paper.type || paper.publication_type))
+  || Boolean(journalValue(paper));
 
 const privateHostname = hostname => {
   const name = hostname.toLowerCase().replace(/\.$/, '');
@@ -79,18 +93,27 @@ const yearValue = value => {
 export function toBibTeX(papers) {
   return papers.map((paper, index) => {
     const fields = [['title', paper.title], ['author', authorList(paper.authors).join(' and ')],
-      ['year', yearValue(paper.year)], ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
-    return '@misc{' + labelFor(paper, index) + ',\n'
+      ['journal', journalValue(paper)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
+      ['pages', pagesValue(paper)], ['publisher', paper.publisher], ['year', yearValue(paper.year)],
+      ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
+    return (isJournalArticle(paper) ? '@article{' : '@misc{') + labelFor(paper, index) + ',\n'
       + fields.filter(([, value]) => value).map(([key, value]) =>
         '  ' + key + ' = {' + escapeBibTeXText(value) + '}').join(',\n') + '\n}';
   }).join('\n\n');
 }
 export function toRIS(papers) {
   return papers.map(paper => {
-    const lines = ['TY  - GEN'];
+    const lines = ['TY  - ' + (isJournalArticle(paper) ? 'JOUR' : 'GEN')];
     const add = (tag, value) => { if (value) lines.push(tag + '  - ' + escapeRis(value)); };
     add('TI', paper.title);
     for (const author of authorList(paper.authors)) add('AU', author);
+    add('T2', journalValue(paper));
+    add('VL', paper.volume);
+    add('IS', firstNonempty(paper.issue, paper.number));
+    const [startPage, endPage] = pageRange(pagesValue(paper));
+    add('SP', startPage);
+    add('EP', endPage);
+    add('PB', paper.publisher);
     add('PY', yearValue(paper.year));
     add('DO', doiValue(paper));
     add('UR', publicBibliographyUrl(paper.url));

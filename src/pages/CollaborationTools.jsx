@@ -39,8 +39,11 @@ function Workspace({ tool, ownerId }) {
   const [data, setData] = useState(/** @type {Record<string, any[]>} */ ({})),
     [user, setUser] = useState(null),
     [busy, setBusy] = useState(true),
+    [loadingOlderPosts, setLoadingOlderPosts] = useState(false),
+    [communityHasMore, setCommunityHasMore] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const communityOffset = useRef(0);
   const [body, setBody] = useState(""),
     [name, setName] = useState(""),
     [about, setAbout] = useState(""),
@@ -76,6 +79,13 @@ function Workspace({ tool, ownerId }) {
           let query = requireSupabase().from(table).select("*");
           if (table === "eylo_feedback")
             query = query.eq("user_id", session.user.id);
+          if (tool === "community" && table === "eylo_community_posts") {
+            const { data: rows, error } = await query
+              .order("created_date", { ascending: false })
+              .range(0, 49);
+            if (error) throw error;
+            return [table, rows || []];
+          }
           const { data: rows, error } = await query
             .order("created_date", { ascending: false })
             .limit(1000);
@@ -85,10 +95,14 @@ function Workspace({ tool, ownerId }) {
       );
       const next = Object.fromEntries(results);
       if (tool === "peer-review")
-        next.notes = await base44.entities.Note.list("-updated_date", 1000);
+        next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
       if (alive.current) {
         setUser(session.user);
         setData(next);
+        if (tool === "community") {
+          communityOffset.current = next.eylo_community_posts?.length || 0;
+          setCommunityHasMore((next.eylo_community_posts?.length || 0) === 50);
+        }
         const profile = next.eylo_directory?.find(
           (r) => r.user_id === session.user.id,
         );
@@ -109,6 +123,31 @@ function Workspace({ tool, ownerId }) {
       if (alive.current) setBusy(false);
     }
   }, [config, tool, ownerId]);
+  const loadOlderCommunityPosts = async () => {
+    if (loadingOlderPosts || !communityHasMore || tool !== "community") return;
+    setLoadingOlderPosts(true);
+    setError("");
+    try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
+      const start = communityOffset.current;
+      const { data: rows, error } = await requireSupabase().from("eylo_community_posts")
+        .select("*").order("created_date", { ascending: false }).range(start, start + 49);
+      if (error) throw error;
+      if (!alive.current) return;
+      const page = rows || [];
+      communityOffset.current = start + page.length;
+      setCommunityHasMore(page.length === 50);
+      setData((current) => ({
+        ...current,
+        eylo_community_posts: [...(current.eylo_community_posts || []), ...page],
+      }));
+    } catch (f) {
+      if (alive.current) setError(f.message || "Older community posts could not be loaded.");
+    } finally {
+      if (alive.current) setLoadingOlderPosts(false);
+    }
+  };
   useEffect(() => {
     alive.current = true;
     void load();
@@ -680,6 +719,14 @@ function Workspace({ tool, ownerId }) {
                   )}
                 </article>
               ))}
+              {communityHasMore && (
+                <button className={button} disabled={loadingOlderPosts} onClick={loadOlderCommunityPosts}>
+                  {loadingOlderPosts ? "Loading older posts…" : "Load older posts"}
+                </button>
+              )}
+              {!communityHasMore && (data.eylo_community_posts || []).length > 0 && (
+                <p className="text-sm text-muted-foreground">You have reached the oldest available posts.</p>
+              )}
             </>
           )}
           {tool === "feedback" && (

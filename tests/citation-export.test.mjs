@@ -38,6 +38,37 @@ test('valid HTTPS DOI and publication URL remain usable in bibliography exports'
   assert.match(toRIS([source]), /DO  - 10\.1000\/xyz/);
 });
 
+test('journal records export publication, issue, page and publisher metadata in reference-manager fields', () => {
+  const paper = {
+    title: 'Evidence in practice', authors: ['Ada Lovelace', 'Grace Hopper'], year: 2025,
+    type: 'journal-article', source: 'OpenAlex', journal: 'Journal of Research', volume: '12', issue: '4',
+    page: '101–118', publisher: 'Academic Press', doi: '10.1234/research',
+  };
+  const bib = toBibTeX([paper]);
+  const ris = toRIS([paper]);
+
+  assert.match(bib, /^@article\{/);
+  assert.match(bib, /journal = \{Journal of Research\}/);
+  assert.match(bib, /volume = \{12\}/);
+  assert.match(bib, /number = \{4\}/);
+  assert.match(bib, /pages = \{101–118\}/);
+  assert.match(bib, /publisher = \{Academic Press\}/);
+  assert.match(ris, /^TY  - JOUR/);
+  assert.match(ris, /T2  - Journal of Research/);
+  assert.match(ris, /VL  - 12/);
+  assert.match(ris, /IS  - 4/);
+  assert.match(ris, /SP  - 101\r\nEP  - 118/);
+  assert.match(ris, /PB  - Academic Press/);
+});
+
+test('reference exports never mislabel a scholarly index as a journal', () => {
+  const paper = { title: 'Preprint', source: 'arXiv', type: 'preprint' };
+  assert.match(toBibTeX([paper]), /^@misc\{/);
+  assert.doesNotMatch(toBibTeX([paper]), /journal = /);
+  assert.match(toRIS([paper]), /^TY  - GEN/);
+  assert.doesNotMatch(toRIS([paper]), /T2  - /);
+});
+
 test('BibTeX escapes all TeX syntax characters without corrupting introduced commands', () => {
   assert.equal(escapeBibTeXText('A&B 50% #1_$ \\ {note} ~ ^'),
     String.raw`A\&B 50\% \#1\_\$ \textbackslash{} \{note\} \textasciitilde{} \textasciicircum{}`);
