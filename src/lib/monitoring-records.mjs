@@ -18,6 +18,17 @@ export function selectNewMonitoringDiscoveries(candidates, existing = []) {
   });
 }
 
+export function selectBrowserNotifications(items, preferences = {}) {
+  if (!Array.isArray(items) || preferences.notifications_browser !== true) return [];
+  const enabled = {
+    paper: preferences.notifications_papers !== false,
+    researcher: preferences.notifications_researchers !== false,
+    institution: preferences.notifications_institutions !== false,
+    opportunity: preferences.notifications_funding !== false,
+  };
+  return items.filter(item => enabled[item?.type] === true).slice(0, 3);
+}
+
 // Treat a provider's URL as untrusted input, including entries already saved
 // before the validation was added. Use the normalized absolute HTTPS URL only.
 export function safeMonitoringSourceUrl(value) {

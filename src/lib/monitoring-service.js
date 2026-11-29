@@ -4,7 +4,7 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences } from '@/lib/preferences';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
-import { safeMonitoringSourceUrl, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import { safeMonitoringSourceUrl, selectBrowserNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -125,9 +125,10 @@ function normalize(entity, kind, watchlist) {
 }
 
 function pushBrowserNotifications(items) {
-  if (!items.length || !loadPreferences().notifications_browser) return;
+  const preferences = loadPreferences();
+  if (!items.length || !preferences.notifications_browser) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  items.slice(0, 3).forEach(item => {
+  selectBrowserNotifications(items, preferences).forEach(item => {
     const notification = new Notification(item.title, {
       body: item.description,
       tag: `eylo-${item.discoveryId}`,

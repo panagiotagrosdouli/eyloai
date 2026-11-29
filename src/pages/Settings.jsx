@@ -67,6 +67,13 @@ const ACCESSIBILITY_MODES = [
   { id: 'reading', label: 'Reading Mode', desc: 'Optimized for long reading sessions' },
 ];
 
+const BROWSER_NOTIFICATION_TYPES = [
+  { key: 'notifications_papers', label: 'Research papers' },
+  { key: 'notifications_researchers', label: 'Researchers' },
+  { key: 'notifications_institutions', label: 'Institutions' },
+  { key: 'notifications_funding', label: 'Funding opportunities' },
+];
+
 function SectionHeader({ title, desc = '' }) {
   return (
     <div className="mb-6">
@@ -368,6 +375,22 @@ export default function Settings() {
                   <span className={`block w-4 h-4 rounded-full bg-white mx-1 transition-transform ${prefs.notifications_browser ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
               </div>
+              <fieldset className="space-y-2 rounded-xl border border-border bg-card p-4">
+                <legend className="px-1 text-sm font-semibold">Browser alert categories</legend>
+                <p className="mb-3 text-xs text-muted-foreground">Choose which high-priority watchlist findings may appear as browser alerts. In-app notifications remain available for every category.</p>
+                {BROWSER_NOTIFICATION_TYPES.map(({ key, label }) => (
+                  <label key={key} className="flex min-h-10 items-center justify-between gap-4 text-sm">
+                    <span>{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={prefs[key]}
+                      onChange={event => savePrefs({ [key]: event.target.checked })}
+                      aria-label={`Browser alerts for ${label}`}
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </label>
+                ))}
+              </fieldset>
               <div className="rounded-xl border border-border bg-secondary/20 p-4 text-xs leading-5 text-muted-foreground">
                 All monitoring results remain available in the EYLO Notifications page. Email digests are not advertised because no email delivery provider is connected.
               </div>

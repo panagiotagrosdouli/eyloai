@@ -8,6 +8,10 @@ export const DEFAULT_PREFERENCES = {
   accessibility: [],
   ai_response_style: 'balanced',
   notifications_browser: false,
+  notifications_papers: true,
+  notifications_researchers: true,
+  notifications_institutions: true,
+  notifications_funding: true,
   data_personalization: true,
 };
 
@@ -46,6 +50,11 @@ function normalize(raw = {}) {
   return {
     ...DEFAULT_PREFERENCES,
     ...raw,
+    notifications_browser: raw.notifications_browser === true,
+    notifications_papers: raw.notifications_papers !== false,
+    notifications_researchers: raw.notifications_researchers !== false,
+    notifications_institutions: raw.notifications_institutions !== false,
+    notifications_funding: raw.notifications_funding !== false,
     accessibility,
   };
 }
