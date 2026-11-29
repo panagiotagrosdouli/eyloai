@@ -515,3 +515,9 @@ No production migration, production data write, production deployment, live bill
 | PDF and DOCX export controls | IMPLEMENTED LOCALLY | The review workspace now offers actionable Markdown, DOCX, and PDF downloads with one shared busy state and explicit errors when local document/font generation fails. |
 | Export regression coverage | PASS LOCALLY | Focused DOCX/PDF suite: 6/6. PDF output is parsed with PDF.js to verify valid pagination, embedded Greek, source traceability, bounded content, omitted unsafe links, page numbering, and missing-font failure behavior. ESLint passed on changed source/tests. |
 | Full repository validation | PASS LOCALLY | `npm run check` passed on the PDF implementation: imports, both TypeScript projects, ESLint, all 1,399 Node tests, production build, and the configured 683.6 KiB chunk ceiling. The new lazy PDF generation chunk is 374.9 KiB minified / 122.4 KiB gzip; Vite's pre-existing mixed-import and large-chunk advisories remain non-fatal. |
+
+
+## Collaboration mutation receipt follow-up — 29 November 2026
+
+- Consolidated PR #653 is merged. This follow-up revalidates the active account before collaboration mutations and requires an owner-matching database receipt before reporting directory publish/hide success.
+- Added source-contract regression coverage; exact-head CI and hosted acceptance are pending. No production schema or data change.
