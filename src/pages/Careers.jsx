@@ -1,6 +1,7 @@
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib/eyra-api';
 import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
@@ -32,6 +33,29 @@ export default function Careers() {
   const [sourceQuery, setSourceQuery] = useState('');
   const [country, setCountry] = useState('');
   const activeSearch = useRef(null);
+  const supervisorRequest = useRef(null);
+  const [supervisors, setSupervisors] = useState([]);
+  const [supervisorStatus, setSupervisorStatus] = useState('');
+  const [supervisorLoading, setSupervisorLoading] = useState(false);
+  const loadSupervisors = async () => {
+    const topic = query.replace(/\b(?:ph\.?d\.?|doctoral|doctorate)\b/gi, ' ').trim();
+    if (topic.length < 2) { setSupervisorStatus('Enter a research topic to find potential supervisors.'); return; }
+    supervisorRequest.current?.abort();
+    const controller = new AbortController();
+    supervisorRequest.current = controller;
+    setSupervisorLoading(true); setSupervisors([]); setSupervisorStatus('');
+    const results = await Promise.allSettled([
+      searchOpenAlexAuthors(topic, 8, { throwOnError: true, signal: controller.signal }),
+      searchResearchPeopleByPublications(topic, 8, { throwOnError: true, signal: controller.signal }),
+    ]);
+    if (controller.signal.aborted) return;
+    const unique = new Map();
+    for (const result of results) if (result.status === 'fulfilled' && Array.isArray(result.value)) for (const person of result.value) if (person?.name) unique.set(person.id || person.profile_url || person.name, person);
+    setSupervisors([...unique.values()].slice(0, 8));
+    setSupervisorStatus(results.every(result => result.status === 'rejected') ? 'Researcher search is temporarily unavailable. Retry.' : unique.size ? 'Potential matches from scholarly indexes. Supervision availability is not verified.' : 'No matching profiles were returned. Try a different topic.');
+    setSupervisorLoading(false);
+  };
+  useEffect(() => () => supervisorRequest.current?.abort(), []);
   const countries = useMemo(() => [...new Set(items.map(item => item.country).filter(Boolean))].sort(), [items]);
   const showPhdSources = phdEntry || /\b(?:ph\.?d\.?|doctoral|doctorate)\b/i.test(query);
   const phdLinks = useMemo(() => phdSourceLinks(query || searchedQuery), [query, searchedQuery]);
@@ -244,7 +268,9 @@ export default function Careers() {
           {cvError && <p role="alert" className="mt-2 text-xs text-destructive">{cvError}</p>}
           {cvText && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">Ready to match · {Math.min(cvText.length, 120000).toLocaleString()} characters</p><button type="button" onClick={startCvMatch} disabled={loading} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Match roles to my CV <ArrowRight size={14} /></button></div>}
           <p className="mt-3 text-[10px] text-muted-foreground">Supported: PDF, DOCX, TXT and Markdown · up to 5 MB. Scanned PDFs may need OCR.</p>
-          <Link to={'/find-researchers' + (query ? '?q=' + encodeURIComponent(query) : '')} className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-primary hover:underline">Explore potential supervisors <ArrowRight size={13} /></Link>
+          <button type="button" disabled={supervisorLoading} onClick={loadSupervisors} className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-primary hover:underline">{supervisorLoading ? 'Searching profiles…' : 'Explore potential supervisors'} <ArrowRight size={13} /></button>
+          {supervisorStatus && <p role="status" className="mt-2 text-xs text-muted-foreground">{supervisorStatus}</p>}
+          {supervisors.map(person => <SourceRecordDetails key={person.id || person.profile_url || person.name} record={person} label={person.name} />)}
         </aside>
       </section>
 
