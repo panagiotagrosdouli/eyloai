@@ -6,11 +6,11 @@ Total output lines: 364
 
 # EYLO total execution tracker
 
-**Updated:** 28 November 2026 (Europe/Athens)
+**Updated:** 29 November 2026 (Europe/Athens)
 
-**Repository baseline:** `a12533fa4c39405cdbbaf245455ab0e2bbbd7ace` (main after PR #637; repository-owner merges only)
+**Repository baseline:** `875594a1f1bfde180c8a59585eb8d9eb74bc8a7b` (main after PR #648; repository-owner merges only)
 
-**Working branch:** `codex/eylo-tracker-recovery-20261128` (PR #641 root-cause investigation and discovery-failure repair; no production schema or data mutation)
+**Working branch:** `codex/scholarly-recovery-acceptance-final-20261128` (PR #649 continuation plus verified EYRA outcome correction; no production schema or data mutation)
 
 ## Current production and staging evidence — 28 November 2026
 
@@ -380,3 +380,21 @@ Do not duplicate these reports under new names. They remain the detailed audits 
 | Release readiness | NO-GO | `npm run release:readiness` returned `production_authorized=false`; exact CI artifact, hosted staging/Auth/RLS, privacy, operations, real-source human review, scientific adjudication and commercial acceptance remain blocked. |
 
 No hosted or production migration, database/data mutation, production deployment, live provider request, billing action, or merge occurred during this continuation.
+
+## 29 November continuation — EYRA outcome correction and exact local checks
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Main consolidation | VERIFIED | Local `main` is `875594a1f1bfde180c8a59585eb8d9eb74bc8a7b`. PR #644 merge `18690141dcf15a77634e490f663492a6d564c8e9`, PR #647 merge `1c62f7c34dd8b31b2a7984153c40dea40f2c00ef`, and PR #648 merge `875594a1f1bfde180c8a59585eb8d9eb74bc8a7b` are in its history. The unrelated `job` project was not accessed. |
+| PR #649 source | INSPECTED; DRAFT / OPEN | PR #649 is based on current main and carries the consolidated recovery package, #643 grant provenance safeguards, and Research Budget draft race fix. Its reviewed head before this continuation was `c1d539b904f10a2132c07f93a2589c0e95fecd5c`; this continuation is layered on that head and preserves it. |
+| EYRA failed/uncertain action correction | MISSING FROM MAIN AND PR #649; ADDED TO CANDIDATE | Source commit `25b6a9b42cf13409e884f1d17ee0fcaac71a6f57` was only on the post-merge provider-boundary branch and was not an ancestor of main or PR #649. Cherry-picked as `21df1a5a68c3cedbccd27fb2c4a3bee0014ab60e`; explicit `failed` and `needs_review` states now remain distinct from unknown/pending, and untrusted upstream error text remains excluded. |
+| PR #649 source update | PUSHED BY FAST-FORWARD | The connected GitHub API advanced the PR branch from `c1d539b904f10a2132c07f93a2589c0e95fecd5c` to source commit `c3be5fef41e88c775d2f7503be3ab6b23f332721`; both source/test blobs match the locally tested files. No force update was used. |
+| EYRA action outcome tests | PASS LOCALLY | `node --test tests/eyra-tool-outcome.test.mjs`: 5/5 passed, including receipt-less failed/uncertain writes and private upstream error redaction. |
+| Full code check | PASS LOCALLY | On candidate `21df1a5a68c3cedbccd27fb2c4a3bee0014ab60e`, `npm ci` installed 618 locked packages and `npm run check` passed imports, both TypeScript projects, ESLint, all 1,366 Node tests, Vite production build and configured chunk ceiling. Existing optional-chunk, mixed-import and npm environment warnings remain; this is local evidence, not exact-head hosted CI or browser acceptance. |
+| Migration reconciliation manifest | PASS LOCALLY | `npm run db:reconcile-manifest`: 40 local migration files, seven local pending migrations, 19 prior fingerprints checked (18 exact matches, one recorded divergence). |
+| Local migration plan | PASS LOCALLY; REMOTE BLOCKED | `npm run db:review-plan`: 34 selected, six excluded, no local-plan issues. Remote application remains unauthorized and history unverified; four legacy timestamp/history hazards remain. No migration was applied. |
+| Recovery migration fingerprint | VERIFIED | `supabase/migrations/20261128145000_scholarly_provider_coordination.sql` SHA-256 is `aefd33f4589ec8201245e95611e11294de455cc745c6f082b2687c5166e69d53`. This records the committed bytes; it does not authorize production replay. |
+| Release readiness | NO-GO | `npm run release:readiness` evaluated candidate `21df1a5a68c3cedbccd27fb2c4a3bee0014ab60e`, returned `production_authorized=false`, and exited nonzero because required exact CI evidence, hosted staging/Auth/RLS, privacy, operations, human science/legal review and pilot evidence are absent. |
+| Exact-head hosted checks | PENDING | The local continuation has not yet been accepted by GitHub Actions or a hosted preview. Disposable recovery evidence from earlier heads is not reattributed to this candidate. |
+
+No production migration/history write, hosted data write, production deployment, live provider request, billing action, main merge, or real-user pilot occurred. Full backup/restore proof for the intended production project and separate production authorization remain required before recovery. The staging capacity, protected credentials, and owner/legal approvals recorded above remain external blockers.
