@@ -41,10 +41,15 @@ export default async function handler(request, response) {
       headers: { apikey: config.publicKey, authorization: token },
       cache: 'no-store', signal: AbortSignal.timeout(15000),
     });
-    if (!auth.ok) return fail(response, 401, 'AUTHENTICATION_REQUIRED', 'Authentication required.');
+    if (!auth.ok) {
+      if (auth.status === 401 || auth.status === 403) {
+        return fail(response, 401, 'AUTHENTICATION_REQUIRED', 'Authentication required.');
+      }
+      return fail(response, 503, 'AUTH_UNAVAILABLE', 'Authentication is temporarily unavailable.');
+    }
     const user = await auth.json();
-    if (!UUID.test(user?.id || '')) {
-      return fail(response, 401, 'AUTHENTICATION_REQUIRED', 'Authentication required.');
+    if (typeof user?.id !== 'string' || !UUID.test(user.id)) {
+      return fail(response, 503, 'AUTH_UNAVAILABLE', 'Authentication is temporarily unavailable.');
     }
     const key = serverKey();
     const headers = {

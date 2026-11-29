@@ -252,3 +252,32 @@ test('stale recovery refuses changed run and never touches tool records', async 
     assert.equal(actionUpdates, 0);
   } finally { globalThis.fetch = previousFetch; }
 });
+
+
+test('agent history separates auth outages from invalid credentials before privileged reads or writes', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const [upstreamStatus, expectedStatus, expectedCode] of [
+      [401, 401, 'AUTHENTICATION_REQUIRED'], [403, 401, 'AUTHENTICATION_REQUIRED'],
+      [429, 503, 'AUTH_UNAVAILABLE'], [500, 503, 'AUTH_UNAVAILABLE'], [503, 503, 'AUTH_UNAVAILABLE'],
+      [200, 503, 'AUTH_UNAVAILABLE'],
+    ]) {
+      for (const method of ['GET', 'POST', 'DELETE']) {
+        let calls = 0;
+        globalThis.fetch = async (url, options) => {
+          calls++;
+          assert.equal(new URL(String(url)).pathname, '/auth/v1/user');
+          assert.equal(options.headers.apikey, 'sb_publishable_fixture');
+          return reply({ id: null, error: 'private upstream detail' }, upstreamStatus);
+        };
+        const res = responseMock();
+        await handler({ method, query: {}, body: { id: runId, action: 'cancel' }, headers: { authorization: 'Bearer fixture' } }, res);
+        assert.equal(res.statusCode, expectedStatus);
+        assert.equal(res.payload.code, expectedCode);
+        assert.equal(calls, 1);
+        assert.doesNotMatch(JSON.stringify(res.payload), /private upstream detail/);
+        assert.equal(res.headers['cache-control'], 'private, no-store');
+      }
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
