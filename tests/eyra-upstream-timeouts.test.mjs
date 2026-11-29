@@ -133,3 +133,47 @@ test('EYRA does not call the AI model after failed authentication', async () => 
   assert.equal(seen.length, 1);
   assert.equal(seen.some(url => url.includes('api.openai.com')), false);
 });
+
+
+test('EYRA distinguishes auth outages from rejected credentials without calling the model', async () => {
+  for (const status of [429, 500, 503]) {
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      calls++;
+      assert.match(String(url), /\/auth\/v1\/user$/);
+      assert.ok(options.signal instanceof AbortSignal);
+      return { ok: false, status };
+    };
+    const res = apiResponse();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { prompt: 'Hello' } }, res);
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.body.code, 'AUTH_UNAVAILABLE');
+    assert.equal(calls, 1);
+  }
+});
+
+test('EYRA bounds billing entitlement lookup and fails closed before model calls', async () => {
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
+  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID']) process.env[key] = 'fixture';
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.cache, 'no-store');
+    if (String(url).endsWith('/auth/v1/user')) return { ok: true, json: async () => ({ id: 'test-user' }) };
+    assert.match(String(url), /\/rest\/v1\/billing_entitlements\?/);
+    throw new DOMException('fixture timeout', 'TimeoutError');
+  };
+  try {
+    const res = apiResponse();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { prompt: 'Hello' } }, res);
+    assert.equal(res.statusCode, 504);
+    assert.equal(res.body.code, 'UPSTREAM_TIMEOUT');
+    assert.equal(calls, 2);
+  } finally {
+    for (const key of Object.keys(previousServerKeys)) {
+      if (previousServerKeys[key] === undefined) delete process.env[key];
+      else process.env[key] = previousServerKeys[key];
+    }
+  }
+});

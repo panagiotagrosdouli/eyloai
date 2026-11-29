@@ -58,7 +58,14 @@ export default async function handler(request, response) {
   const stopStream = () => { if (!response.writableEnded) streamController?.abort(); };
 
   try {
-    const identity = await authenticate(request.headers.authorization);
+    let identity;
+    try { identity = await authenticate(request.headers.authorization); }
+    catch (error) {
+      // Preserve the existing retryable timeout contract and sanitized logging.
+      if (error?.name === 'TimeoutError') throw error;
+      console.error('EYRA authentication unavailable', { reason: 'upstream_failure' });
+      return response.status(503).json({ error: 'Authentication or account entitlement service is temporarily unavailable.', code: 'AUTH_UNAVAILABLE' });
+    }
     if (!identity) {
       return response.status(401).json({ error: 'Authentication required.' });
     }
