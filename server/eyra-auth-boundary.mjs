@@ -28,7 +28,7 @@ export function billingActive() {
 
 export async function authenticate(authorization) {
   const bearer = Array.isArray(authorization) ? authorization[0] : authorization;
-  if (!bearer?.startsWith('Bearer ') || !bearer.slice(7).trim()) {
+  if (typeof bearer !== 'string' || !/^Bearer \S+$/.test(bearer)) {
     console.warn('EYRA auth rejected', { reason: 'missing_bearer' });
     return null;
   }
@@ -47,22 +47,25 @@ export async function authenticate(authorization) {
   });
   if (!authResponse.ok) {
     console.warn('EYRA auth rejected', { reason: 'supabase_user_rejected', status: authResponse.status });
-    return null;
+    if (authResponse.status === 401 || authResponse.status === 403) return null;
+    throw new Error('Authentication service unavailable.');
   }
   const user = await authResponse.json();
+  if (typeof user?.id !== 'string' || !user.id.trim()) throw new Error('Invalid authentication response.');
 
   let entitlement = {};
   const serverKey = supabaseServerKey();
   if (billingActive()) {
     const entitlementResponse = await fetch(
       `${supabaseUrl}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
-      { headers: serverHeaders(serverKey) },
+      { headers: serverHeaders(serverKey), cache: 'no-store', signal: AbortSignal.timeout(15_000) },
     );
     if (!entitlementResponse.ok) {
       throw new Error('Could not load EYRA billing entitlement.');
     }
     const rows = await entitlementResponse.json();
-    entitlement = rows?.[0] || {};
+    if (!Array.isArray(rows)) throw new Error('Invalid billing entitlement response.');
+    entitlement = rows[0] || {};
   }
 
   return { user, entitlement, serverKey, supabaseUrl, bearer, publicKey };
