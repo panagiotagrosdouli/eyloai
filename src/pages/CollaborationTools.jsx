@@ -44,6 +44,10 @@ function Workspace({ tool, ownerId }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const communityOffset = useRef(0);
+  const mutationRef = useRef(false);
+  const loadingRef = useRef(false);
+  const pagingRef = useRef(false);
+  const loadEpoch = useRef(0);
   const [body, setBody] = useState(""),
     [name, setName] = useState(""),
     [about, setAbout] = useState(""),
@@ -56,6 +60,8 @@ function Workspace({ tool, ownerId }) {
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
   const load = useCallback(async () => {
+    const epoch = ++loadEpoch.current;
+    loadingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -96,7 +102,9 @@ function Workspace({ tool, ownerId }) {
       const next = Object.fromEntries(results);
       if (tool === "peer-review")
         next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
-      if (alive.current) {
+      const current = await getUsableSession({ required: true, validate: true });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
+      if (alive.current && epoch === loadEpoch.current) {
         setUser(session.user);
         setData(next);
         if (tool === "community") {
@@ -112,7 +120,7 @@ function Workspace({ tool, ownerId }) {
         }
       }
     } catch (f) {
-      if (alive.current)
+      if (alive.current && epoch === loadEpoch.current)
         setError(
           ["PGRST205", "42P01"].includes(f.code)
             ? "This workspace has not been enabled. Ask the workspace administrator to check its setup."
@@ -120,11 +128,13 @@ function Workspace({ tool, ownerId }) {
                 "Workspace could not be loaded. Check your connection and access.",
         );
     } finally {
-      if (alive.current) setBusy(false);
+      if (epoch === loadEpoch.current) { loadingRef.current = false; if (alive.current && !mutationRef.current) setBusy(false); }
     }
   }, [config, tool, ownerId]);
   const loadOlderCommunityPosts = async () => {
-    if (loadingOlderPosts || !communityHasMore || tool !== "community") return;
+    if (pagingRef.current || loadingRef.current || mutationRef.current || !communityHasMore || tool !== "community") return;
+    pagingRef.current = true;
+    const epoch = loadEpoch.current;
     setLoadingOlderPosts(true);
     setError("");
     try {
@@ -134,17 +144,18 @@ function Workspace({ tool, ownerId }) {
       const { data: rows, error } = await requireSupabase().from("eylo_community_posts")
         .select("*").order("created_date", { ascending: false }).range(start, start + 49);
       if (error) throw error;
-      if (!alive.current) return;
+      if (!alive.current || epoch !== loadEpoch.current) return;
       const page = rows || [];
       communityOffset.current = start + page.length;
       setCommunityHasMore(page.length === 50);
       setData((current) => ({
         ...current,
-        eylo_community_posts: [...(current.eylo_community_posts || []), ...page],
+        eylo_community_posts: [...new Map([...(current.eylo_community_posts || []), ...page].map(row => [row.id, row])).values()],
       }));
     } catch (f) {
-      if (alive.current) setError(f.message || "Older community posts could not be loaded.");
+      if (alive.current && epoch === loadEpoch.current) setError(f.message || "Older community posts could not be loaded.");
     } finally {
+      pagingRef.current = false;
       if (alive.current) setLoadingOlderPosts(false);
     }
   };
@@ -153,10 +164,12 @@ function Workspace({ tool, ownerId }) {
     void load();
     return () => {
       alive.current = false;
+      loadEpoch.current += 1;
     };
   }, [load]);
   const perform = async (action, message) => {
-    if (busy) return;
+    if (mutationRef.current || loadingRef.current || pagingRef.current) return;
+    mutationRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -176,7 +189,8 @@ function Workspace({ tool, ownerId }) {
             " Reload to verify the saved state before retrying.",
         );
     } finally {
-      if (alive.current) setBusy(false);
+      mutationRef.current = false;
+      if (alive.current && !loadingRef.current) setBusy(false);
     }
   };
   const insert = async (table, payload) => {
@@ -185,7 +199,7 @@ function Workspace({ tool, ownerId }) {
       .insert({ ...payload, user_id: user.id })
       .select("*");
     if (error) throw error;
-    if (!rows?.length)
+    if (rows?.length !== 1 || rows[0].user_id !== ownerId || !rows[0].id)
       throw new Error("The database did not confirm the new record.");
     return rows[0];
   };
@@ -198,7 +212,7 @@ function Workspace({ tool, ownerId }) {
       .select("*")
       .maybeSingle();
     if (error) throw error;
-    if (!changed)
+    if (!changed || changed.id !== row.id)
       throw new Error(
         "Record changed or permission was denied. Your input is retained.",
       );
@@ -221,7 +235,7 @@ function Workspace({ tool, ownerId }) {
         .eq("id", row.id)
         .select("id");
       if (error) throw error;
-      if (!rows?.length) throw new Error("Delete was not confirmed.");
+      if (rows?.length !== 1 || rows[0].id !== row.id) throw new Error("Delete was not confirmed.");
     }, "Record deleted.");
   };
   const directory = (data.eylo_directory || []).filter(
@@ -579,9 +593,7 @@ function Workspace({ tool, ownerId }) {
                   {row.recipient_id === user.id && row.status === "pending" && (
                     <button
                       className={button}
-                      disabled={
-                        row.user_id !== user.id && !canManage(row.team_id)
-                      }
+                      disabled={busy}
                       onClick={() =>
                         perform(
                           () =>
