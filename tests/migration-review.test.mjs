@@ -43,7 +43,7 @@ test("legacy duplicate version IDs and nonstandard timestamps require reconcilia
 });
 test("lesson progress policy migration qualifies the progress course ID in its write check", () => {
   const source = readFileSync(
-    new URL("../supabase/migrations/20261128122000_learning_lesson_progress_policy_qualification.sql", import.meta.url),
+    new URL("../supabase/migrations/20261129163112_learning_lesson_progress_policy_qualification.sql", import.meta.url),
     "utf8",
   );
   assert.match(source, /l\.course_id\s*=\s*learning_lesson_progress\.course_id/);
@@ -52,7 +52,7 @@ test("lesson progress policy migration qualifies the progress course ID in its w
 });
 test("foreign-key index migration covers every observed advisor finding", () => {
   const source = readFileSync(
-    new URL("../supabase/migrations/20261128134000_index_uncovered_foreign_keys.sql", import.meta.url),
+    new URL("../supabase/migrations/20261129163111_index_uncovered_foreign_keys.sql", import.meta.url),
     "utf8",
   );
   const expected = [
@@ -206,4 +206,16 @@ test("duplicate/traversal replay entries and remote approval flags fail closed",
     reviewMigrationPlan(altered, sources).local_plan_verified,
     false,
   );
+});
+
+
+test("curated restoration manifest resolves every pinned SQL source before disposable replay", () => {
+  const restoration = JSON.parse(readFileSync(new URL("legacy-workspace-restoration-plan.json", root), "utf8"));
+  const names = restoration.migrations.map(row => row.file);
+  assert.equal(new Set(names).size, names.length);
+  for (const row of restoration.migrations) {
+    assert.ok(Object.hasOwn(sources, row.file), "Missing restoration source: " + row.file);
+    assert.equal(createHash("sha256").update(sources[row.file]).digest("hex"), row.sha256, row.file);
+    assert.ok(plan.canonical_local_order.includes(row.file), "Unreviewed restoration source: " + row.file);
+  }
 });

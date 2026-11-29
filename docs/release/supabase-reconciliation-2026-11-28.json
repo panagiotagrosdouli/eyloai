@@ -9,13 +9,13 @@
   "local_migration_files": 33,
   "pending_local_migrations": [
     {
-      "name": "20261128122000_learning_lesson_progress_policy_qualification.sql",
+      "name": "20261129163112_learning_lesson_progress_policy_qualification.sql",
       "sha256": "503cbfd822fbcda4bbe5d9ac2141760cec810098fe0795a3960b3622500923a2",
       "applied_to_observed_project": false,
       "reason": "Forward-only RLS policy qualification fix; requires disposable PostgreSQL regression and isolated staging acceptance before any hosted application."
     },
     {
-      "name": "20261128134000_index_uncovered_foreign_keys.sql",
+      "name": "20261129163111_index_uncovered_foreign_keys.sql",
       "sha256": "a34db2f2548cdd32d2d0042ca056314f67ec067d74449d757f30085c86861620",
       "applied_to_observed_project": false,
       "reason": "Additive indexes for all 13 observed unindexed foreign keys; requires disposable PostgreSQL regression and isolated staging validation before any hosted application."
@@ -150,6 +150,7 @@
   "limitations": [
     "Applied migration SQL fingerprints are the read-only 2026-11-20 snapshot; live version inventory was rechecked 2026-11-28.",
     "Schema catalog inventory, RLS, storage policies, grants, indexes and advisors were read-only observations; no hosted two-account access test was run.",
-    "The Supabase free organization and the unrelated inactive job project were not changed; no infrastructure was created and no charges were incurred."
+    "The Supabase free organization and the unrelated inactive job project were not changed; no infrastructure was created and no charges were incurred.",
+    "Local filenames for the two then-pending SQL files were aligned with the later production history by commit b135bcac; the unchanged SQL hashes and 2026-11-28 observation remain historical. This does not describe their current application status."
   ]
 }

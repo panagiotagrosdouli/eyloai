@@ -68,7 +68,7 @@ async function searchOpenAlex(query) {
   const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
   if (apiKey) params.set('api_key', apiKey);
   const response = await fetchResearchProvider(`${OPENALEX_URL}?${params}`);
-  if (!response.ok) throw new Error(`OpenAlex failed: ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error('OpenAlex request failed.'), { status: response.status });
   const works = await readMonitorProviderRecords(response, 'openalex');
   return works.map(work => ({
     external_id: work.id,
@@ -94,7 +94,7 @@ async function searchGrants(query) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ rows: 5, keyword: query, oppStatuses: 'forecasted|posted' }),
   });
-  if (!response.ok) throw new Error(`Grants.gov failed: ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error('Grants.gov request failed.'), { status: response.status });
   const hits = await readMonitorProviderRecords(response, 'grants');
   return hits.map(hit => {
     const remaining = daysUntil(hit.closeDate);
