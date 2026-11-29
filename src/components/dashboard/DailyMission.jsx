@@ -46,7 +46,7 @@ export default function DailyMission({ profile }) {
   }, [profile, loadAttempt]);
 
   const ownerId = profile?.user?.id;
-  const progressKey = missionProgressKey(ownerId);
+  const progressKey = !loading && mission ? missionProgressKey(ownerId, mission) : null;
   useEffect(() => {
     setCompleted({});
     if (!progressKey) return;
