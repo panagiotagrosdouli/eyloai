@@ -1,9 +1,16 @@
 const TYPES = new Set(['read', 'write', 'discover', 'connect', 'review', 'admin']);
 
-export function projectMissionCacheKey(ownerId, projectId, date = new Date()) {
+export function projectMissionCacheKey(ownerId, projectId, date = new Date(), projectRevision = '') {
   if (typeof ownerId !== 'string' || !ownerId.trim()
     || typeof projectId !== 'string' || !projectId.trim()) return null;
-  return `eyra_daily_missions_${encodeURIComponent(ownerId)}_${encodeURIComponent(projectId)}_${date.toDateString()}`;
+  // The revision is a one-way digest so project content never appears in localStorage keys.
+  const revision = String(projectRevision ?? '');
+  let hash = 0xcbf29ce484222325n;
+  for (let offset = 0; offset < revision.length; offset += 1) {
+    hash ^= BigInt(revision.charCodeAt(offset));
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return `eyra_daily_missions_${encodeURIComponent(ownerId)}_${encodeURIComponent(projectId)}_${date.toDateString()}_${hash.toString(16).padStart(16, '0')}`;
 }
 
 export function projectMissionProgressKey(ownerId, date = new Date()) {

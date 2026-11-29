@@ -29,7 +29,11 @@ function ProjectMissions({ ownerId, project, globalCompleted, onToggle }) {
   const [error, setError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
 
-  const cacheKey = projectMissionCacheKey(ownerId, project.id);
+  const projectRevision = JSON.stringify([
+    project.updated_date ?? '', project.title, project.goal, project.description,
+    project.status, project.milestones, project.tasks,
+  ]);
+  const cacheKey = projectMissionCacheKey(ownerId, project.id, new Date(), projectRevision);
   const requestGeneration = useRef(0);
   const activeRequestRef = useRef(null);
 

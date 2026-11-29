@@ -7,7 +7,9 @@ const page = await readFile(new URL('../src/pages/ForYou.jsx', import.meta.url),
 
 test('active For You workflow binds generated missions and progress to the authenticated profile owner', () => {
   assert.match(page, /<DailyMissions projects=\{activeProjects\} ownerId=\{profile\?\.user\?\.id\}/);
-  assert.match(component, /projectMissionCacheKey\(ownerId, project\.id\)/);
+  assert.match(component, /projectMissionCacheKey\(ownerId, project\.id, new Date\(\), projectRevision\)/);
+  assert.match(component, /project\.updated_date \?\? ''/);
+  assert.match(component, /project\.status, project\.milestones, project\.tasks/);
   assert.match(component, /projectMissionProgressKey\(ownerId, new Date\(\)\)/);
   assert.match(component, /projectMissionCompletionKey\(project\.id, task, index\)/);
   assert.match(component, /completionState\.storageKey === storageKey/);
