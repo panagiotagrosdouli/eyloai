@@ -441,7 +441,20 @@ try {
         await respond(503, { message: 'Test workspace read outage' });
         return;
       }
-      await respond(200, savedIdeas);
+      const id = url.searchParams.get('id')?.replace(/^eq\./, '');
+      const owner = url.searchParams.get('user_id')?.replace(/^eq\./, '');
+      const rows = savedIdeas.filter(row => (!id || row.id === id) && (!owner || row.user_id === owner));
+      const single = (request.headers()['accept'] || '').includes('application/vnd.pgrst.object+json');
+      if (single) {
+        assert.equal(owner, testUser.id, 'Single Idea read must remain owner-scoped');
+        if (rows.length !== 1) {
+          await respond(406, { code: 'PGRST116', message: 'Expected exactly one row' });
+          return;
+        }
+        await respond(200, rows[0]);
+      } else {
+        await respond(200, rows);
+      }
       return;
     }
     if (table === 'ideas' && method === 'POST') {
