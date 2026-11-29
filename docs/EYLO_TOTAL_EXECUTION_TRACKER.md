@@ -479,3 +479,22 @@ No production migration, production data write, production deployment, live bill
 | Library browser fixture | IMPLEMENTED LOCALLY | The isolated PostgREST fixture now honors the actual `offset`/`limit` query parameters (and Range headers when present); its status assertions include the UI's “so far” partial-coverage wording. A browser step reloads the full Library and asserts that “Load older papers” requests offset 100 through 200 and appends the next page. |
 | Local browser verification | BLOCKED | This workspace has no usable Playwright Chromium binary: the installed `/usr/bin/chromium` wrapper points to a missing `/usr/lib/chromium/chromium`. Exact browser retest must run in the existing GitHub Product Quality job. No paid service was added. |
 | Release boundary | NO-GO | This fixture-backed browser check does not prove hosted RLS, cross-account isolation, >1,000-record hosted consistency, production backup/restore, human scientific quality or researcher acceptance. |
+
+## 29 November implementation — active project missions
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Active For You project-mission workflow | IMPLEMENTED LOCALLY | The live `ForYou` route passes the authenticated profile owner to EYRA task generation. Output and cache require four or five bounded, typed tasks; generation is owner-gated, stale responses are ignored, service failures have a retry path, and unavailable storage degrades to in-session progress. |
+| Progress correctness and account isolation | IMPLEMENTED LOCALLY | Completion flags use owner/date scope plus a compact task-content fingerprint; task text is not stored in the key. Component state is keyed to the active owner/date namespace so another account's flags are not rendered while the workspace changes. |
+| Focused regression coverage | PASS LOCALLY | 11/11 focused tests cover owner/project/date isolation, content-key privacy, malformed generation/cache data, bounded progress flags, live route owner binding, stale requests, retry errors, and account-scoped UI state. |
+| Full check | PASS AFTER LATEST OWNER REBASE | `npm run check` exited successfully on the reconciled tree containing the owner’s Library Range-aware browser acceptance commits and this mission workflow: 1,396 Node tests, import resolution, both TypeScript projects, ESLint, production build, and configured chunk ceiling. Existing Vite chunk-size/mixed-import advisories remain. |
+| Exact-head CI | BASE BUILD, QUALITY, AND DISPOSABLE ACCEPTANCE PASS; PRODUCT QUALITY RUNNING | Product Quality `46246943178` failed on the old Library pagination assertion. Owner commits `3e6da53`, `dac7bcc`, `fc808e6`, and `0899bb6` now cover request offsets, actual PostgREST range semantics, and partial-coverage wording. On base `0899bb6`, Build `46247915917`, Quality Gate `46247915943`, and the full disposable Supabase/PostgreSQL acceptance `46247915916` passed. Product Quality `46247915909` passed browser auth and the repaired Library flow; timer/quiz/learning and remaining product checks were still running. The next implementation head still needs its own full run. |
+
+## 29 November implementation — Literature Review DOCX export
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Editable Literature Review export | IMPLEMENTED LOCALLY | Added a real `.docx` export with research question and scope, protocol sections, linked claim labels, bibliography, Greek text support, and researcher-review caveats. Export content is bounded; invalid DOI text and unsupported source URLs are omitted. |
+| DOCX package checks | PASS LOCALLY | The focused test unpacks generated Office documents to check package entries, Greek prose, citations, content bounds, unsafe-link rejection, and the actual export UI control. |
+| PDF availability | DISCLOSED AS UNAVAILABLE | The review workspace states that PDF export is not available yet. Markdown and DOCX are implemented; PDF generation remains incomplete. |
+| Full repository validation and hosted CI | LOCAL PASS; EXACT-HEAD PENDING PUSH | The reconciled tree through `fc808e6` passed `npm run check` with 1,396 Node tests and generated DOCX package checks. `node --check tests/e2e-library-context.mjs` passed after the subsequent `0899bb6` fixture adjustment. Publish the implementation and review exact-head Actions. PDF export fidelity and hosted review acceptance remain incomplete. |

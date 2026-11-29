@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, ExternalLink, Loader2, Save, Sparkles } from 'lucide-react';
+import { Download, ExternalLink, FileText, Loader2, Save, Sparkles } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 import {
@@ -36,6 +36,7 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
   const [researcherEdited, setResearcherEdited] = useState(Boolean(stored.researcher_edited));
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const selectedPapers = useMemo(() => linkedPapers.filter(paper => selectedIds.includes(String(paper.id))), [linkedPapers, selectedIds]);
@@ -109,7 +110,25 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
     const anchor = document.createElement('a');
     anchor.href = blobUrl;
     anchor.download = 'literature-review-draft.md';
-    document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(blobUrl);
+    document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1_000);
+  };
+
+  const exportDocx = async () => {
+    if (exporting || !sections.length) return;
+    setExporting(true); setError(''); setMessage('');
+    try {
+      const { createLiteratureReviewDocx } = await import('@/lib/literature-review-docx.mjs');
+      const blob = await createLiteratureReviewDocx({ question, searchScope, sections, bibliography });
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = 'literature-review-draft.docx';
+      document.body.append(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1_000);
+      setMessage('Editable DOCX draft exported. Review the source references before use.');
+    } catch {
+      setError('The DOCX export could not be created. Your review remains available in this workspace.');
+    } finally { setExporting(false); }
   };
 
   const citeMap = new Map(bibliography.map(source => [source.id, source]));
@@ -148,7 +167,9 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
         </button>
         <button type="button" onClick={save} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : 'Save to project'}</button>
         <button type="button" onClick={exportReview} disabled={!sections.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />Export Markdown</button>
+        <button type="button" onClick={exportDocx} disabled={!sections.length || exporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{exporting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}{exporting ? 'Preparing DOCX…' : 'Export DOCX'}</button>
         {researcherEdited && aiDraft.length > 0 && <button type="button" onClick={() => { setSections(aiDraft); setResearcherEdited(false); setQuestion(aiDraftMeta?.research_question || question); setSearchScope(aiDraftMeta?.search_scope || ''); setSelectedIds(aiDraftMeta?.selected_paper_ids || selectedIds); setMessage('Latest EYRA draft and its research context applied.'); }} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Apply latest draft</button>}
+        <p className="basis-full text-xs text-muted-foreground">PDF export is not available for this review yet.</p>
       </div>
       <p className="text-xs leading-5 text-muted-foreground">This is a narrative draft, not a systematic review or independent peer review. Confirm claims against the original publications. Abstract-only sources cannot support details beyond their available metadata and abstracts.</p>
       {message && <p role="status" className="rounded-lg bg-secondary px-3 py-2 text-sm">{message}</p>}

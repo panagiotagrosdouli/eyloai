@@ -22,7 +22,7 @@ test('mission progress keys bind to task content without storing its text', () =
     { task: 'Find a dataset', type: 'discover', estimated_minutes: 15 },
     { task: 'Write a summary', type: 'write', estimated_minutes: 20 },
   ] };
-  const missionB = { ...missionA, tasks: [...missionA.tasks,].map((task, index) => index === 0 ? { ...task, task: 'Read a different paper' } : task) };
+  const missionB = { ...missionA, tasks: [...missionA.tasks].map((task, index) => index === 0 ? { ...task, task: 'Read a different paper' } : task) };
   const key = missionProgressKey('user-a', missionA, date);
   assert.notEqual(key, missionProgressKey('user-a', missionB, date));
   assert.doesNotMatch(key, /Read the paper|Find a dataset/);

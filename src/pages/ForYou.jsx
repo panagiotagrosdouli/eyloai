@@ -114,7 +114,7 @@ export default function ForYou() {
 
           {/* Daily Missions */}
           {activeProjects.length > 0 && (
-            <DailyMissions projects={activeProjects} />
+            <DailyMissions projects={activeProjects} ownerId={profile?.user?.id} />
           )}
         </div>
 
