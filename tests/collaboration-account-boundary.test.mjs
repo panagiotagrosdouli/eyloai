@@ -33,3 +33,11 @@ test('community feed pages old posts without a fixed 1,000-row ceiling', () => {
 test('peer review note selection verifies the authenticated account at the entity boundary', () => {
   assert.match(source, /base44\.entities\.Note\.list\("-updated_date", 1000, ownerId\)/);
 });
+
+ test("collaboration mutations revalidate owner and require a confirmed directory profile change", () => {
+  const perform = source.slice(source.indexOf("const perform ="), source.indexOf("const insert ="));
+  assert.ok(perform.indexOf("session.user.id !== ownerId") < perform.indexOf("await action()"));
+  assert.match(perform, /!alive\.current \|\| session\.user\.id !== ownerId \|\| user\?\.id !== ownerId/);
+  assert.match(source, /query\.select\("user_id,visible"\)\.maybeSingle\(\)/);
+  assert.match(source, /confirmed\?\.user_id !== ownerId \|\| confirmed\.visible !== visible/);
+});

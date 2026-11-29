@@ -160,6 +160,10 @@ function Workspace({ tool, ownerId }) {
     setBusy(true);
     setError("");
     try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId || user?.id !== ownerId) {
+        throw new Error("Your account changed. Reload the workspace.");
+      }
       await action();
       if (alive.current) {
         setNotice(message);
@@ -389,8 +393,11 @@ function Workspace({ tool, ownerId }) {
                                     about,
                                     visible,
                                   });
-                            const { error } = await query;
+                            const { data: confirmed, error } = await query.select("user_id,visible").maybeSingle();
                             if (error) throw error;
+                            if (confirmed?.user_id !== ownerId || confirmed.visible !== visible) {
+                              throw new Error("The database did not confirm the directory profile change.");
+                            }
                           },
                           visible
                             ? "Directory profile published."
