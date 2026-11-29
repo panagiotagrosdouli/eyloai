@@ -252,6 +252,7 @@ export default async function handler(request, response) {
           status: 429,
           body: Buffer.from(JSON.stringify({ error: 'Scholarly source is temporarily rate limited.', code: 'SOURCE_RATE_LIMITED' })),
           retryAfter: String(retry),
+          coordinationDenied: true,
           cacheable: false,
         };
       }
