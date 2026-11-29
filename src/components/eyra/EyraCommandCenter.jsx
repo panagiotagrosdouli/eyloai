@@ -205,7 +205,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     let live = true;
     const ownerId = user.id, epoch = historyEpochRef.current;
     setCloudHistoryState({ ownerId, status: 'checking' });
-    listEyraConversations()
+    listEyraConversations(ownerId)
       .then(rows => {
         if (!live || ownerRef.current !== ownerId || epoch !== historyEpochRef.current) return;
         setSavedConversations(rows);
@@ -696,7 +696,7 @@ The saved record was returned by the server. Check the workspace for the final r
       if (ownerRef.current !== owner || historyEpochRef.current !== epoch) return;
       snapshotRequestRef.current = identity;
       try { sessionStorage.setItem(retryKey, JSON.stringify(identity)); } catch { /* Same-tab retries still reuse identity. */ }
-      const saved = await saveEyraConversation(title, conversationMessages, identity.id);
+      const saved = await saveEyraConversation(title, conversationMessages, identity.id, owner);
       if (ownerRef.current !== owner || historyEpochRef.current !== epoch) return;
       setRemoteConversation(saved); setSavedConversations(items => [saved, ...items.filter(item => item.id !== saved.id)].slice(0, 20));
     } catch (error) {
@@ -718,7 +718,7 @@ The saved record was returned by the server. Check the workspace for the final r
     historyRestoreRef.current = controller;
     const epoch = ++historyEpochRef.current; setHistoryBusy(true);
     try {
-      const saved = await loadEyraConversation(id, controller.signal);
+      const saved = await loadEyraConversation(id, controller.signal, owner);
       if (controller.signal.aborted || ownerRef.current !== owner || historyEpochRef.current !== epoch) return;
       setMessages(saved.messages); setRemoteConversation(saved); setRenameTitle(null); setActionError('');
     } catch (error) {
@@ -739,7 +739,7 @@ The saved record was returned by the server. Check the workspace for the final r
     setHistoryBusy(true); setActionError('');
     const epoch = ++historyEpochRef.current;
     try {
-      const renamed = await renameEyraConversation(snapshot.id, snapshot.version, renameTitle);
+      const renamed = await renameEyraConversation(snapshot.id, snapshot.version, renameTitle, owner);
       if (ownerRef.current !== owner || historyEpochRef.current !== epoch) return;
       setRemoteConversation(previous => previous?.id === renamed.id
         ? { ...previous, ...renamed } : previous);
@@ -774,7 +774,7 @@ The saved record was returned by the server. Check the workspace for the final r
     historyWriteLockRef.current = true; setHistoryBusy(true); setActionError('');
     const epoch = ++historyEpochRef.current;
     try {
-      await deleteEyraConversation(snapshot.id, snapshot.version);
+      await deleteEyraConversation(snapshot.id, snapshot.version, owner);
       if (ownerRef.current !== owner || historyEpochRef.current !== epoch) return;
       setSavedConversations(items => items.filter(item => item.id !== snapshot.id));
       setRemoteConversation(null); setRenameTitle(null); setMessages([createWelcomeMessage(userName)]); setLiveDraft('');
