@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '@/lib/learn-data.mjs';
@@ -18,6 +19,15 @@ const outlineSchema = {
 };
 
 export default function Learn() {
+  const { user } = useAuth();
+  return user?.id ? <PrivateLearn key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to view learning paths.</main>;
+}
+
+function PrivateLearn({ ownerId }) {
+  const alive = useRef(true);
+  const operationRef = useRef(false);
+  const courseRef = useRef('');
+  const loadEpoch = useRef(0);
   const [courses, setCourses] = useState([]);
   const [notes, setNotes] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
@@ -43,26 +53,30 @@ export default function Learn() {
   const [status, setStatus] = useState('');
   const abortRef = useRef(null);
 
+  courseRef.current = selectedCourseId;
   const load = useCallback(async (preferredCourseId = '') => {
+    const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       const client = requireSupabase();
       const [courseResult, noteResult, quizResult] = await Promise.all([
         client.from('learning_courses').select('id,user_id,title,subject,description,source_note_id,revision,created_at,updated_at').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(500),
-        base44.entities.Note.list('-updated_date', 1000).then(data => ({ data, error: null })),
+        base44.entities.Note.list('-updated_date', 1000, ownerId).then(data => ({ data, error: null })),
         client.from('quizzes').select('id,title,subject').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1000),
       ]);
       for (const result of [courseResult, noteResult, quizResult]) if (result.error) throw result.error;
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id) throw new Error('Course loading canceled because your account changed.');
+      if (!alive.current || epoch !== loadEpoch.current) return;
       const rows = courseResult.data || [];
       setCourses(rows); setNotes(noteResult.data || []); setQuizzes(quizResult.data || []);
       setSelectedCourseId(id => rows.some(course => course.id === preferredCourseId) ? preferredCourseId : rows.some(course => course.id === id) ? id : rows[0]?.id || '');
-    } catch (loadError) { setError(loadError?.message || 'Courses could not be loaded.'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+    } catch (loadError) { if (alive.current && epoch === loadEpoch.current) setError(loadError?.message || 'Courses could not be loaded.'); }
+    finally { if (alive.current && epoch === loadEpoch.current) setLoading(false); }
+  }, [ownerId]);
+  useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; loadEpoch.current += 1; }; }, [load]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const selectedCourse = courses.find(course => course.id === selectedCourseId) || null;
@@ -76,6 +90,7 @@ export default function Learn() {
       setLessons([]); setProgress([]); setActiveLessonId('');
       try {
         const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
         const client = requireSupabase();
         const [lessonResult, progressResult] = await Promise.all([
           client.from('learning_lessons').select('id,course_id,user_id,title,objective,content,position,quiz_id,pass_threshold').eq('course_id', selectedCourseId).eq('user_id', session.user.id).order('position', { ascending: true }).limit(50),
@@ -91,21 +106,25 @@ export default function Learn() {
     };
     void loadDetails();
     return () => { live = false; };
-  }, [selectedCourseId]);
+  }, [selectedCourseId, ownerId]);
 
   const generate = async event => {
-    event.preventDefault(); if (generating || saving) return;
+    event.preventDefault(); if (operationRef.current) return;
+    operationRef.current = true;
     setGenerating(true); setError(''); setStatus(''); setPreview([]); setPreviewDescription(''); setPreviewNoteId(null); setPreviewQuizLinks({});
     const controller = new AbortController(); abortRef.current = controller;
     const generatedFromNoteId = sourceNoteId || null;
     const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       let source = sourceText.trim(); let sourceTitle = 'User-provided course material';
       if (generatedFromNoteId) {
-        const data = await base44.entities.Note.get(generatedFromNoteId);
+        const data = await base44.entities.Note.get(generatedFromNoteId, ownerId);
         source = String(data.content || ''); sourceTitle = data.title || 'Untitled note';
       }
+      controller.signal.throwIfAborted();
+      if (!alive.current) return;
       if (!consent) throw new Error('Confirm that the selected material may be sent to EYRA AI.');
       source = source.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
       if (source.length < 30 || source.length > 8000) throw new Error('Choose a source with 30–8,000 characters of course material.');
@@ -119,20 +138,24 @@ export default function Learn() {
       const description = String(result?.description || '').trim().slice(0, 2000);
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id) throw new Error('Course generation canceled because your account changed.');
+      controller.signal.throwIfAborted();
+      if (!alive.current) return;
       setPreview(proposed); setPreviewDescription(description); setPreviewNoteId(generatedFromNoteId);
       setTitle(previous => previous.trim() || `${subject.trim() || sourceTitle} learning path`);
       setStatus('Lessons are ready. Review the course and optionally link a quiz before saving.');
-    } catch (generationError) { setError(controller.signal.aborted ? 'Course generation was canceled or timed out. Try again with less source material.' : generationError?.message || 'Course generation failed.'); }
-    finally { clearTimeout(timeout); if (abortRef.current === controller) abortRef.current = null; setGenerating(false); }
+    } catch (generationError) { if (alive.current) setError(controller.signal.aborted ? 'Course generation was canceled or timed out. Try again with less source material.' : generationError?.message || 'Course generation failed.'); }
+    finally { clearTimeout(timeout); if (abortRef.current === controller) abortRef.current = null; operationRef.current = false; if (alive.current) setGenerating(false); }
   };
 
-  const startManualCourse = () => { setError(''); setPreviewNoteId(sourceNoteId || null); setPreviewDescription(''); setPreviewQuizLinks({}); setPreview([{ title: '', objective: '', content: '', quiz_id: null }]); };
+  const startManualCourse = () => { if (operationRef.current) return; setError(''); setPreviewNoteId(sourceNoteId || null); setPreviewDescription(''); setPreviewQuizLinks({}); setPreview([{ title: '', objective: '', content: '', quiz_id: null }]); };
 
   const saveCourse = async () => {
-    if (!preview.length || saving) return;
+    if (!preview.length || operationRef.current) return;
+    operationRef.current = true;
     setSaving(true); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       const metadata = normalizeLearningCourse({ title, subject, description: previewDescription });
       const lessonsToSave = normalizeLearningLessons(preview.map((lesson, index) => ({ ...lesson, quiz_id: previewQuizLinks[index] || null })), { min: 1, max: 20 });
       const { data, error: createError } = await requireSupabase().rpc('create_learning_course', {
@@ -143,40 +166,49 @@ export default function Learn() {
       const saved = validateSavedCourse(data, lessonsToSave.length);
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id) throw new Error('Course save canceled because your account changed.');
+      if (!alive.current) return;
       setPreview([]); setPreviewNoteId(null); setPreviewQuizLinks({}); setTitle(''); setSubject(''); setSourceText(''); setSourceNoteId(''); setConsent(false);
       setStatus('Course, lessons and enrollment saved.'); await load(saved.id);
-    } catch (saveError) { setError(saveError?.message || 'Course could not be saved.'); }
-    finally { setSaving(false); }
+    } catch (saveError) { if (alive.current) setError(saveError?.message || 'Course could not be saved.'); }
+    finally { operationRef.current = false; if (alive.current) setSaving(false); }
   };
 
   const updateProgress = async (lesson, nextStatus) => {
+    if (operationRef.current || lesson.course_id !== courseRef.current) return;
+    operationRef.current = true;
     setPendingLessonId(lesson.id); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       const { data, error: progressError } = await requireSupabase().rpc('set_learning_lesson_progress', { p_lesson_id: lesson.id, p_status: nextStatus });
       if (progressError) throw progressError;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row?.id || row.lesson_id !== lesson.id || row.course_id !== lesson.course_id) throw new Error('Progress was not confirmed by the server. Reload before continuing.');
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id) throw new Error('Progress update canceled because your account changed.');
+      if (!alive.current || courseRef.current !== lesson.course_id) return;
       setProgress(previous => [row, ...previous.filter(item => item.lesson_id !== row.lesson_id)]);
       setActiveLessonId(lesson.id); setStatus(nextStatus === 'completed' ? 'Lesson completed and saved.' : 'Lesson opened; progress saved.');
-    } catch (progressError) { setError(progressError?.message || 'Lesson progress could not be saved.'); }
-    finally { setPendingLessonId(''); }
+    } catch (progressError) { if (alive.current) setError(progressError?.message || 'Lesson progress could not be saved.'); }
+    finally { operationRef.current = false; if (alive.current) setPendingLessonId(''); }
   };
 
   const deleteCourse = async () => {
-    if (!selectedCourse || !window.confirm(`Delete “${selectedCourse.title}” and its lessons and progress? Linked quizzes remain in Quiz Generator.`)) return;
+    if (operationRef.current || !selectedCourse || !window.confirm(`Delete “${selectedCourse.title}” and its lessons and progress? Linked quizzes remain in Quiz Generator.`)) return;
+    operationRef.current = true; setSaving(true);
     setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
       const { data, error: deleteError } = await requireSupabase().from('learning_courses').delete().eq('id', selectedCourse.id).eq('user_id', session.user.id).eq('revision', selectedCourse.revision).select('id');
       if (deleteError) throw deleteError;
       if (!data?.length) throw new Error('Course changed in another session or access was denied. Reload and retry.');
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id) throw new Error('Delete canceled because your account changed.');
+      if (!alive.current) return;
       setCourses(previous => previous.filter(course => course.id !== selectedCourse.id)); setSelectedCourseId(''); setLessons([]); setProgress([]); setActiveLessonId(''); setStatus('Course and progress deleted.');
-    } catch (deleteError) { setError(deleteError?.message || 'Course could not be deleted.'); }
+    } catch (deleteError) { if (alive.current) setError(deleteError?.message || 'Course could not be deleted.'); }
+    finally { operationRef.current = false; if (alive.current) setSaving(false); }
   };
 
   return <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8" aria-labelledby="learn-title">
@@ -184,14 +216,14 @@ export default function Learn() {
     {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={() => void load(selectedCourseId)} className="ml-3 font-semibold underline">Reload</button>}</div>}
     <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">My learning paths</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{courses.length ? <ul className="space-y-2">{courses.map(course => <li key={course.id}><button type="button" onClick={() => { setSelectedCourseId(course.id); setStatus(''); }} aria-current={selectedCourseId === course.id ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${selectedCourseId === course.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{course.title}</span><span className="mt-1 block text-xs text-muted-foreground">{course.subject || 'General learning'} · {new Date(course.updated_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved courses will appear here.</p>}</section>
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">My learning paths</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{courses.length ? <ul className="space-y-2">{courses.map(course => <li key={course.id}><button type="button" disabled={saving || Boolean(pendingLessonId)} onClick={() => { if (!operationRef.current) { setSelectedCourseId(course.id); setStatus(''); } }} aria-current={selectedCourseId === course.id ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${selectedCourseId === course.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{course.title}</span><span className="mt-1 block text-xs text-muted-foreground">{course.subject || 'General learning'} · {new Date(course.updated_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved courses will appear here.</p>}</section>
         <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Build a learning path</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-title-input">Course title<input id="learn-title-input" maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods foundations"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-subject">Subject<input id="learn-subject" maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-note">Personal source note<select id="learn-note" value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-source">Course material<textarea id="learn-source" maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste material for this learning path (30–8,000 characters)."/></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-count">Lessons<select id="learn-count" value={lessonCount} onChange={event => setLessonCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8].map(count => <option key={count} value={count}>{count} lessons</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted text will be sent to EYRA AI. The source text itself is not copied into the course.</span></label><button type="submit" disabled={generating || saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Building lessons…' : 'Generate lessons'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="min-h-10 w-full rounded-lg border border-border text-sm">Cancel generation</button>}</form>
       </aside>
       <section className="min-w-0 space-y-5">
         {!selectedCourse ? <div className="rounded-2xl border border-dashed border-border px-6 py-16 text-center"><BookOpen size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create or select a course</h2><p className="mt-1 text-sm text-muted-foreground">Lessons, linked quizzes, enrollment, and progress stay in your account.</p></div> : <>
           <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div className="min-w-0"><h2 className="break-words text-xl font-semibold">{selectedCourse.title}</h2>{selectedCourse.subject && <p className="mt-1 text-sm text-primary">{selectedCourse.subject}</p>}<p className="mt-2 text-sm text-muted-foreground">{selectedCourse.description}</p><p className="mt-3 text-xs text-muted-foreground">{courseProgress.completed} of {courseProgress.total} lessons complete · {courseProgress.percent}%</p><div role="progressbar" aria-valuenow={courseProgress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Course completion" className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{width:`${courseProgress.percent}%`}}/></div>{selectedCourse.source_note_id && <p className="mt-2 text-xs text-muted-foreground">Source note: {notes.find(note => note.id === selectedCourse.source_note_id)?.title || 'Linked note'}</p>}</div><div className="flex gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm"><Play size={14}/>Plan study time</Link><button type="button" onClick={deleteCourse} aria-label={`Delete course ${selectedCourse.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
-          {activeLesson && <article className="rounded-2xl border border-primary/30 bg-card p-4 sm:p-6" aria-labelledby="active-lesson-title"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {activeLesson.position + 1}</p><h3 id="active-lesson-title" className="mt-1 text-xl font-semibold">{activeLesson.title}</h3><p className="mt-2 text-sm text-muted-foreground">Objective: {activeLesson.objective}</p><div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7">{activeLesson.content}</div><div className="mt-5 flex flex-wrap gap-2">{activeLesson.quiz_id && <Link to={`/quiz-generator?quiz=${encodeURIComponent(activeLesson.quiz_id)}&lesson=${encodeURIComponent(activeLesson.id)}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary"><CheckCircle2 size={15}/>Take lesson assessment</Link>}<button type="button" onClick={() => updateProgress(activeLesson, progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'in_progress' : 'completed')} disabled={pendingLessonId === activeLesson.id} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{pendingLessonId === activeLesson.id ? <LoaderCircle size={15} className="animate-spin"/> : <CheckCircle2 size={15}/>}{progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'Reopen lesson' : 'Mark lesson complete'}</button></div></article>}
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Learning path</h3>{lessons.length ? <ol className="space-y-3">{lessons.map((lesson,index)=>{const saved=progress.find(item=>item.lesson_id===lesson.id);return <li key={lesson.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {index+1}{saved?.status==='completed'?' · Complete':''}</p><h4 className="mt-1 break-words font-semibold">{lesson.title}</h4><p className="mt-1 text-sm text-muted-foreground">{lesson.objective}</p>{lesson.quiz_id && <p className="mt-2 text-xs text-primary">Assessment: {quizzes.find(quiz=>quiz.id===lesson.quiz_id)?.title||'Linked quiz'}</p>}</div><button type="button" onClick={()=>updateProgress(lesson,'in_progress')} disabled={pendingLessonId===lesson.id} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60">{pendingLessonId===lesson.id?<LoaderCircle size={14} className="animate-spin"/>:<ChevronDown size={14}/>}Open lesson</button></li>;})}</ol> : <p className="text-sm text-muted-foreground">Lessons are loading or not available.</p>}</section>
+          {activeLesson && <article className="rounded-2xl border border-primary/30 bg-card p-4 sm:p-6" aria-labelledby="active-lesson-title"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {activeLesson.position + 1}</p><h3 id="active-lesson-title" className="mt-1 text-xl font-semibold">{activeLesson.title}</h3><p className="mt-2 text-sm text-muted-foreground">Objective: {activeLesson.objective}</p><div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7">{activeLesson.content}</div><div className="mt-5 flex flex-wrap gap-2">{activeLesson.quiz_id && <Link to={`/quiz-generator?quiz=${encodeURIComponent(activeLesson.quiz_id)}&lesson=${encodeURIComponent(activeLesson.id)}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary"><CheckCircle2 size={15}/>Take lesson assessment</Link>}<button type="button" onClick={() => updateProgress(activeLesson, progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'in_progress' : 'completed')} disabled={Boolean(pendingLessonId) || saving || generating} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{pendingLessonId === activeLesson.id ? <LoaderCircle size={15} className="animate-spin"/> : <CheckCircle2 size={15}/>}{progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'Reopen lesson' : 'Mark lesson complete'}</button></div></article>}
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Learning path</h3>{lessons.length ? <ol className="space-y-3">{lessons.map((lesson,index)=>{const saved=progress.find(item=>item.lesson_id===lesson.id);return <li key={lesson.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {index+1}{saved?.status==='completed'?' · Complete':''}</p><h4 className="mt-1 break-words font-semibold">{lesson.title}</h4><p className="mt-1 text-sm text-muted-foreground">{lesson.objective}</p>{lesson.quiz_id && <p className="mt-2 text-xs text-primary">Assessment: {quizzes.find(quiz=>quiz.id===lesson.quiz_id)?.title||'Linked quiz'}</p>}</div><button type="button" onClick={()=>updateProgress(lesson,'in_progress')} disabled={Boolean(pendingLessonId) || saving || generating} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60">{pendingLessonId===lesson.id?<LoaderCircle size={14} className="animate-spin"/>:<ChevronDown size={14}/>}Open lesson</button></li>;})}</ol> : <p className="text-sm text-muted-foreground">Lessons are loading or not available.</p>}</section>
         </>}
       </section>
     </div>
