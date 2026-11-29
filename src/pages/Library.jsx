@@ -2,7 +2,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
-  FileText, Users, Award, Trash2, ExternalLink, Search,
+  FileText, Users, Award, Trash2, Search,
   BookOpen, Download
 } from 'lucide-react';
 import EyraResearchCompanion from '@/components/eyra/EyraResearchCompanion';
@@ -405,7 +405,7 @@ export default function Library() {
                         <ProjectLinkControl item={p} projects={projects} projectsLoaded={projectsLoaded} label="paper" onLink={(item, projectId) => linkToProject('SavedPaper', item, projectId, setPapers, 'paper')} />
                       </div>
                       <div className="flex gap-1 flex-shrink-0">
-                        {isSafeLiteratureSourceUrl(p.url) && <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`Open source for ${p.title}`} className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-secondary transition-colors"><ExternalLink size={16} className="text-muted-foreground" /></a>}
+                        {isSafeLiteratureSourceUrl(p.url) && <SourceRecordDetails record={p} label="View publication details" />}
                         <button onClick={() => deletePaper(p.id)} aria-label={`Remove ${p.title} from library`} className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-colors">
                           <Trash2 size={13} className="text-destructive/60" />
                         </button>
@@ -438,7 +438,7 @@ export default function Library() {
                         <ProjectLinkControl item={r} projects={projects} projectsLoaded={projectsLoaded} label="researcher" onLink={(item, projectId) => linkToProject('SavedResearcher', item, projectId, setResearchers, 'researcher')} />
                       </div>
                       <div className="flex flex-col gap-1 flex-shrink-0">
-                        {isSafeLiteratureSourceUrl(r.profile_url) && <a href={r.profile_url} target="_blank" rel="noopener noreferrer" aria-label={`Open researcher profile for ${r.name}`} className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-secondary transition-colors"><ExternalLink size={16} className="text-muted-foreground" /></a>}
+                        {isSafeLiteratureSourceUrl(r.profile_url) && <SourceRecordDetails record={r} label="View researcher profile" />}
                         <button onClick={() => deleteResearcher(r.id)} aria-label={`Remove ${r.name} from library`} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                           <Trash2 size={13} className="text-destructive/60" />
                         </button>

@@ -479,7 +479,7 @@ Kind regards,
                         {state.loading && <p className="text-xs text-muted-foreground">Loading scholarly evidence…</p>}
                         {state.error && <p role="alert" className="text-xs text-destructive">{state.error} <button type="button" className="underline" onClick={() => loadEvidence(r)}>Retry</button></p>}
                         {!state.loading && !state.error && state.papers.length === 0 && <p className="text-xs text-muted-foreground">No publications returned.</p>}
-                        {state.papers.map((p, index) => <a key={p.link || index} href={p.link} target="_blank" rel="noopener noreferrer" className="block border-t border-border py-2 text-xs text-primary hover:underline">{p.title} {p.year ? `(${p.year})` : ''} · {p.citations} citations <ExternalLink size={11} className="inline" /></a>)}
+                        {state.papers.map((p, index) => <SourceRecordDetails key={p.link || index} record={{...p, citation_count: p.citations}} url={p.link} label={p.title || "View publication details"} />)}
                         <p className="mt-2 text-[11px] text-muted-foreground">Attribution is from OpenAlex. Check identity and publication relevance before contacting.</p>
                       </div>;
                     })()}
@@ -497,9 +497,7 @@ Kind regards,
                       <Bookmark size={13} className="text-muted-foreground" />
                     </button>
                     {r.profile_url && (
-                      <a href={r.profile_url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg hover:bg-secondary transition-colors">
-                        <ExternalLink size={13} className="text-muted-foreground" />
-                      </a>
+                      <SourceRecordDetails record={r} label="View profile details" />
                     )}
                   </div>
                 </div>
