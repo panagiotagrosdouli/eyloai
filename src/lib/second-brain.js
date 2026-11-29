@@ -5,6 +5,7 @@
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { makeEyraCacheKey } from '@/lib/eyra-cache-key.mjs';
+import { formatWorkspaceCoverage } from '@/lib/eyra-workspace-coverage.mjs';
 
 // A mission must never be reused across different accounts on the same browser.
 const dailyMissionCache = new Map();
@@ -84,6 +85,7 @@ function buildContextString(profile) {
   
   const lines = [
     `USER PROFILE`,
+    formatWorkspaceCoverage(profile.workspaceStatus, profile.workspaceWarnings),
     `User type: ${user?.user_type || 'researcher'}`,
     `Organization: ${user?.organization || 'Not specified'} | Country: ${user?.country || 'Not specified'}`,
     `Research Interests: ${user?.research_interests || 'Not yet specified — learn from activity below'}`,
