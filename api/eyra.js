@@ -56,6 +56,16 @@ export default async function handler(request, response) {
   let streamTimer;
   let streamController;
   const stopStream = () => { if (!response.writableEnded) streamController?.abort(); };
+  const reportCancellation = async () => {
+    if (!agentRunId || !agentIdentity || !(await isAgentRunCancelled(agentIdentity, agentRunId))) return false;
+    runClosed = true;
+    response.status(409).json({
+      error: 'This agent run was cancelled. Review any recorded actions before retrying.',
+      code: 'AGENT_RUN_CANCELLED', run_id: agentRunId, run_status: 'cancelled',
+      actions: actionResults,
+    });
+    return true;
+  };
 
   try {
     const identity = await authenticate(request.headers.authorization);
@@ -309,6 +319,10 @@ export default async function handler(request, response) {
       return response.status(502).json({ error: 'EYRA could not complete this request.', code: 'OPENAI_UPSTREAM_ERROR' });
     }
 
+    // A cancellation can arrive while the provider is generating. Do not
+    // continue into tool execution or expose a successful result afterward.
+    if (await reportCancellation()) return;
+
     if (stream) {
       response.status(200);
       response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -441,9 +455,7 @@ export default async function handler(request, response) {
         let actionLedgerId = null;
         try {
           if (agentRunId) {
-            if (await isAgentRunCancelled(identity, agentRunId)) {
-              throw new Error('This agent run was cancelled before the next action.');
-            }
+            if (await reportCancellation()) return;
             const reserved = await reserveAgentAction(identity, agentRunId, call.call_id,
               call.name, requestFingerprint({ name: call.name, arguments: call.arguments }));
             if (!reserved.reserved) {
@@ -502,6 +514,7 @@ export default async function handler(request, response) {
         }),
         signal: AbortSignal.timeout(60_000),
       };
+      if (await reportCancellation()) return;
       let followup = await fetch('https://api.openai.com/v1/responses', followupRequest);
       let followupLimitDetails = null;
       if (followup.status === 429) {
@@ -540,6 +553,7 @@ export default async function handler(request, response) {
           actions: actionResults,
         });
       }
+      if (await reportCancellation()) return;
       result = await followup.json();
       if (result.status && result.status !== 'completed') {
         return response.status(502).json({ error: 'The project action ran, but EYRA did not finish its final response.', code: 'EYRA_INCOMPLETE', actions: actionResults });
@@ -615,6 +629,7 @@ export default async function handler(request, response) {
       ? 'needs_review'
       : actionResults.some(action => action.status === 'failed') ? 'partial' : 'completed';
     if (agentRunId) {
+      if (await reportCancellation()) return;
       await finalizeAgentRun(identity, agentRunId, runStatus, text, actionResults);
       runClosed = true;
     }

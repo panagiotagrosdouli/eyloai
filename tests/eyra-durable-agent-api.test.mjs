@@ -153,6 +153,42 @@ test('new durable run records once-only project.list action and verified termina
   } finally { globalThis.fetch = prev; }
 });
 
+test('cancellation during provider generation prevents a returned tool call from running', async () => {
+  const prev = globalThis.fetch;
+  let modelCalls = 0, projectWrites = 0, runPatches = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const u = new URL(String(url));
+    if (u.pathname === '/auth/v1/user') return ok({ id: owner });
+    if (u.pathname === '/rest/v1/rpc/reserve_eyra_usage') return ok([{ allowed: true, used: 1 }]);
+    if (u.pathname === '/rest/v1/eyra_agent_runs') {
+      if (options.method === 'POST') return ok([{ id: runId, user_id: owner, request_id: requestId }]);
+      if (options.method === 'GET') return ok([{ id: runId, status: 'cancelled' }]);
+      runPatches++;
+      return ok([]);
+    }
+    if (u.pathname === '/rest/v1/projects') projectWrites++;
+    if (u.hostname === 'api.openai.com') {
+      modelCalls++;
+      return ok({ id: 'cancelled_provider_turn', status: 'completed', output: [{
+        type: 'function_call', call_id: 'must-not-run', name: 'project.create',
+        arguments: JSON.stringify({ title: 'Must not be written', description: '', goal: '', milestones: '', tasks: '' }),
+      }] });
+    }
+    throw new Error('Unexpected network ' + u.pathname);
+  };
+  try {
+    const res = resMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer user-access-token' }, body }, res);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.payload.code, 'AGENT_RUN_CANCELLED');
+    assert.equal(res.payload.run_status, 'cancelled');
+    assert.equal(res.payload.run_id, runId);
+    assert.equal(modelCalls, 1);
+    assert.equal(projectWrites, 0);
+    assert.equal(runPatches, 0);
+  } finally { globalThis.fetch = prev; }
+});
+
 test('write whose response is lost is marked for review rather than claimed complete', async () => {
   const prev = globalThis.fetch;
   let modelCalls = 0, projectWrites = 0, terminalStatus = null, actionStatus = null;
