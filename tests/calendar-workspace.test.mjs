@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { eventsForMonth, nextCalendarEventRange, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '../src/lib/calendar-domain.mjs';
+import { eventsForMonth, nextCalendarEventRange, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, upcomingCalendarEvents } from '../src/lib/calendar-domain.mjs';
 import { readFile } from 'node:fs/promises';
 
 const event = (patch = {}) => ({ title: 'Exam review', start_at: '2026-11-12T10:00:00Z', end_at: '2026-11-12T11:00:00Z', recurrence: 'none', ...patch });
@@ -47,6 +47,23 @@ test('calendar recurrence preserves local wall time across DST and floating all-
     }, 'daily');
     assert.deepEqual(allDay, { start_at: '2026-03-08T00:00:00.000Z', end_at: '2026-03-10T00:00:00.000Z' });
   `], { env: { ...process.env, TZ: 'America/New_York' }, encoding: 'utf8' });
+});
+
+test('dashboard includes current all-day and ongoing events without shifting their floating date', () => {
+  const moduleUrl = new URL('../src/lib/calendar-domain.mjs', import.meta.url).href;
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { upcomingCalendarEvents, calendarEventLabel } from ${JSON.stringify(moduleUrl)};
+    const now = new Date('2026-11-12T15:00:00-08:00');
+    const events = [
+      { id: 'allday-today', all_day: true, start_at: '2026-11-12T00:00:00.000Z', end_at: '2026-11-13T00:00:00.000Z' },
+      { id: 'future-all-day', all_day: true, start_at: '2026-11-13T00:00:00.000Z', end_at: '2026-11-14T00:00:00.000Z' },
+      { id: 'ongoing', all_day: false, start_at: '2026-11-12T22:00:00.000Z', end_at: '2026-11-13T02:00:00.000Z' },
+      { id: 'finished', all_day: false, start_at: '2026-11-12T19:00:00.000Z', end_at: '2026-11-12T20:00:00.000Z' },
+    ];
+    assert.deepEqual(upcomingCalendarEvents(events, now).map(item => item.id), ['allday-today', 'ongoing', 'future-all-day']);
+    assert.match(calendarEventLabel(events[0], 'en-US'), /Nov 12, 2026 · All day/);
+  `], { env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8' });
 });
 
 test('calendar month selector returns only events in month ordered by start', () => {

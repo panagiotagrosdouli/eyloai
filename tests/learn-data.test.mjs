@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '../src/lib/learn-data.mjs';
 
 test('course metadata is trimmed and bounded', () => {
@@ -31,4 +32,14 @@ test('course save is accepted only when every requested lesson is confirmed', ()
   const result = { id: 'course', title: 'Basics', lesson_count: 3, created_at: '2027-01-01T00:00:00Z' };
   assert.equal(validateSavedCourse([result], 3).id, 'course');
   assert.throws(() => validateSavedCourse({ ...result, lesson_count: 2 }, 3), /every lesson/);
+});
+
+test('Learn clears private course state on account changes and guards stale responses', () => {
+  const page = readFileSync(new URL('../src/pages/Learn.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const \{ user \} = useAuth\(\)/);
+  assert.match(page, /ownerRef\.current = user\?\.id \|\| null/);
+  assert.match(page, /setCourses\(\[\]\); setNotes\(\[\]\); setQuizzes\(\[\]\); setLoadedOwnerId\(null\)/);
+  assert.match(page, /generation !== loadGenerationRef\.current/);
+  assert.match(page, /loadedOwnerId === user\?\.id \? courses/);
+  assert.match(page, /Note\.get\(generatedFromNoteId, session\.user\.id\)/);
 });

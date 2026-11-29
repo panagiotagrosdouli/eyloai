@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { calendarEventLabel, upcomingCalendarEvents } from '@/lib/calendar-domain.mjs';
 
 /** @type {Array<[string, () => Promise<any[]>]>} */
 const SOURCES = [
@@ -130,7 +131,7 @@ export default function PersonalizedDashboard() {
   }, [user?.id, attempt, today]);
 
   const tasks = (data.tasks || []).filter(task => !isComplete(task)).sort((a, b) => String(a.due_date || '').localeCompare(String(b.due_date || '')));
-  const events = (data.events || []).filter(event => event.start_at && new Date(event.start_at).getTime() >= Date.now()).sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()).slice(0, 4);
+  const events = upcomingCalendarEvents(data.events, new Date());
   const hasFailures = failed.length > 0;
 
   /** @type {Array<[string, string, typeof NotebookPen]>} */
@@ -175,7 +176,7 @@ export default function PersonalizedDashboard() {
         </Section>
 
         <Section title="Calendar" href="/calendar" icon={CalendarDays} source="events" failedSources={failed} empty="No upcoming events are saved." count={events.length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading calendar…</p> : events.length ? <div className="divide-y divide-border">{events.map(event => <ItemLink key={event.id} href={recordHref('events', event)} title={event.title} detail={formatDate(event.start_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} />)}</div> : <EmptyAction href="/calendar">Add your first calendar event.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading calendar…</p> : events.length ? <div className="divide-y divide-border">{events.map(event => <ItemLink key={event.id} href={recordHref('events', event)} title={event.title} detail={calendarEventLabel(event)} />)}</div> : <EmptyAction href="/calendar">Add your first calendar event.</EmptyAction>}
         </Section>
 
         <Section title="Recent projects" href="/projects" icon={FolderOpen} source="projects" failedSources={failed} empty="Your projects will appear here." count={(data.projects || []).length}>

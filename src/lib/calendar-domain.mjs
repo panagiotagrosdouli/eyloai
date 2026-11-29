@@ -67,6 +67,21 @@ export function eventsForMonth(events, year, month) {
     .some(day => eventOccursOnDay(event, year, month, day)))
     .sort((a, b) => a.start_at.localeCompare(b.start_at));
 }
+export function upcomingCalendarEvents(events, now = new Date(), limit = 4) {
+  const timestamp = now.getTime();
+  const year = now.getFullYear(), month = now.getMonth(), day = now.getDate();
+  const today = [year, String(month + 1).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
+  return [...(Array.isArray(events) ? events : [])].filter(event => {
+    const start = Date.parse(event?.start_at), end = Date.parse(event?.end_at);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return false;
+    if (event.all_day === true) {
+      const floatingStartDate = String(event.start_at).slice(0, 10);
+      return floatingStartDate > today || eventOccursOnDay(event, year, month, day);
+    }
+    return start >= timestamp || (end > timestamp && eventOccursOnDay(event, year, month, day));
+  }).sort((left, right) => left.start_at.localeCompare(right.start_at)).slice(0, limit);
+}
+
 export function calendarEventLabel(event, locale) {
   if (event.all_day !== true) return new Date(event.start_at).toLocaleString(locale);
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });

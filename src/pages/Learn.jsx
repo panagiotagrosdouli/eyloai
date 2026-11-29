@@ -2,6 +2,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '@/lib/learn-data.mjs';
 import { BookOpen, CheckCircle2, ChevronDown, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
@@ -18,7 +19,11 @@ const outlineSchema = {
 };
 
 export default function Learn() {
+  const { user } = useAuth();
+  const ownerRef = useRef(user?.id || null);
+  const loadGenerationRef = useRef(0);
   const [courses, setCourses] = useState([]);
+  const [loadedOwnerId, setLoadedOwnerId] = useState(null);
   const [notes, setNotes] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -43,10 +48,13 @@ export default function Learn() {
   const [status, setStatus] = useState('');
   const abortRef = useRef(null);
 
-  const load = useCallback(async (preferredCourseId = '') => {
+  const load = useCallback(async (preferredCourseId = '', expectedOwnerId = ownerRef.current) => {
+    const generation = ++loadGenerationRef.current;
     setLoading(true); setError('');
     try {
+      if (!expectedOwnerId || ownerRef.current !== expectedOwnerId) return;
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId) throw new Error('Course loading canceled because your account changed.');
       const client = requireSupabase();
       const [courseResult, noteResult, quizResult] = await Promise.all([
         client.from('learning_courses').select('id,user_id,title,subject,description,source_note_id,revision,created_at,updated_at').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(500),
@@ -55,17 +63,31 @@ export default function Learn() {
       ]);
       for (const result of [courseResult, noteResult, quizResult]) if (result.error) throw result.error;
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Course loading canceled because your account changed.');
+      if (current.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId || generation !== loadGenerationRef.current) return;
       const rows = courseResult.data || [];
       setCourses(rows); setNotes(noteResult.data || []); setQuizzes(quizResult.data || []);
+      setLoadedOwnerId(expectedOwnerId);
       setSelectedCourseId(id => rows.some(course => course.id === preferredCourseId) ? preferredCourseId : rows.some(course => course.id === id) ? id : rows[0]?.id || '');
-    } catch (loadError) { setError(loadError?.message || 'Courses could not be loaded.'); }
-    finally { setLoading(false); }
+    } catch (loadError) {
+      if (ownerRef.current === expectedOwnerId && generation === loadGenerationRef.current) setError(loadError?.message || 'Courses could not be loaded.');
+    } finally { if (ownerRef.current === expectedOwnerId && generation === loadGenerationRef.current) setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    ownerRef.current = user?.id || null;
+    loadGenerationRef.current += 1;
+    setCourses([]); setNotes([]); setQuizzes([]); setLoadedOwnerId(null);
+    setSelectedCourseId(''); setLessons([]); setProgress([]); setActiveLessonId('');
+    setPreview([]); setPreviewDescription(''); setPreviewNoteId(null); setPreviewQuizLinks({});
+    setTitle(''); setSubject(''); setSourceNoteId(''); setSourceText(''); setConsent(false);
+    abortRef.current?.abort(); setGenerating(false); setSaving(false); setPendingLessonId('');
+    setError(''); setStatus('');
+    if (user?.id) void load('', user.id);
+    else setLoading(false);
+  }, [user?.id, load]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const selectedCourse = courses.find(course => course.id === selectedCourseId) || null;
+  const selectedCourse = loadedOwnerId === user?.id ? courses.find(course => course.id === selectedCourseId) || null : null;
+  const visibleCourses = loadedOwnerId === user?.id ? courses : [];
   const courseProgress = useMemo(() => summarizeLearningProgress(lessons, progress), [lessons, progress]);
   const activeLesson = lessons.find(lesson => lesson.id === activeLessonId) || null;
 
@@ -75,7 +97,9 @@ export default function Learn() {
     const loadDetails = async () => {
       setLessons([]); setProgress([]); setActiveLessonId('');
       try {
+        const expectedOwnerId = ownerRef.current;
         const session = await getUsableSession({ required: true, validate: true });
+        if (!expectedOwnerId || session.user.id !== expectedOwnerId) throw new Error('Course loading canceled because your account changed.');
         const client = requireSupabase();
         const [lessonResult, progressResult] = await Promise.all([
           client.from('learning_lessons').select('id,course_id,user_id,title,objective,content,position,quiz_id,pass_threshold').eq('course_id', selectedCourseId).eq('user_id', session.user.id).order('position', { ascending: true }).limit(50),
@@ -85,13 +109,13 @@ export default function Learn() {
         if (progressResult.error) throw progressResult.error;
         const current = await getUsableSession({ required: true, validate: true });
         if (!live) return;
-        if (current.user.id !== session.user.id) throw new Error('Course loading canceled because your account changed.');
+        if (current.user.id !== expectedOwnerId || ownerRef.current !== expectedOwnerId) throw new Error('Course loading canceled because your account changed.');
         setLessons(lessonResult.data || []); setProgress(progressResult.data || []);
       } catch (loadError) { if (live) setError(loadError?.message || 'Course lessons could not be loaded.'); }
     };
     void loadDetails();
     return () => { live = false; };
-  }, [selectedCourseId]);
+  }, [selectedCourseId, user?.id]);
 
   const generate = async event => {
     event.preventDefault(); if (generating || saving) return;
@@ -101,9 +125,10 @@ export default function Learn() {
     const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Course generation canceled because your account changed.');
       let source = sourceText.trim(); let sourceTitle = 'User-provided course material';
       if (generatedFromNoteId) {
-        const data = await base44.entities.Note.get(generatedFromNoteId);
+        const data = await base44.entities.Note.get(generatedFromNoteId, session.user.id);
         source = String(data.content || ''); sourceTitle = data.title || 'Untitled note';
       }
       if (!consent) throw new Error('Confirm that the selected material may be sent to EYRA AI.');
@@ -118,7 +143,7 @@ export default function Learn() {
       if (proposed.length !== Number(lessonCount)) throw new Error(`EYRA returned ${proposed.length} lessons instead of ${lessonCount}. Generate again to retry.`);
       const description = String(result?.description || '').trim().slice(0, 2000);
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Course generation canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Course generation canceled because your account changed.');
       setPreview(proposed); setPreviewDescription(description); setPreviewNoteId(generatedFromNoteId);
       setTitle(previous => previous.trim() || `${subject.trim() || sourceTitle} learning path`);
       setStatus('Lessons are ready. Review the course and optionally link a quiz before saving.');
@@ -133,6 +158,7 @@ export default function Learn() {
     setSaving(true); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Course save canceled because your account changed.');
       const metadata = normalizeLearningCourse({ title, subject, description: previewDescription });
       const lessonsToSave = normalizeLearningLessons(preview.map((lesson, index) => ({ ...lesson, quiz_id: previewQuizLinks[index] || null })), { min: 1, max: 20 });
       const { data, error: createError } = await requireSupabase().rpc('create_learning_course', {
@@ -142,7 +168,7 @@ export default function Learn() {
       if (createError) throw createError;
       const saved = validateSavedCourse(data, lessonsToSave.length);
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Course save canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Course save canceled because your account changed.');
       setPreview([]); setPreviewNoteId(null); setPreviewQuizLinks({}); setTitle(''); setSubject(''); setSourceText(''); setSourceNoteId(''); setConsent(false);
       setStatus('Course, lessons and enrollment saved.'); await load(saved.id);
     } catch (saveError) { setError(saveError?.message || 'Course could not be saved.'); }
@@ -153,12 +179,13 @@ export default function Learn() {
     setPendingLessonId(lesson.id); setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Progress update canceled because your account changed.');
       const { data, error: progressError } = await requireSupabase().rpc('set_learning_lesson_progress', { p_lesson_id: lesson.id, p_status: nextStatus });
       if (progressError) throw progressError;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row?.id || row.lesson_id !== lesson.id || row.course_id !== lesson.course_id) throw new Error('Progress was not confirmed by the server. Reload before continuing.');
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Progress update canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Progress update canceled because your account changed.');
       setProgress(previous => [row, ...previous.filter(item => item.lesson_id !== row.lesson_id)]);
       setActiveLessonId(lesson.id); setStatus(nextStatus === 'completed' ? 'Lesson completed and saved.' : 'Lesson opened; progress saved.');
     } catch (progressError) { setError(progressError?.message || 'Lesson progress could not be saved.'); }
@@ -170,11 +197,12 @@ export default function Learn() {
     setError(''); setStatus('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (!ownerRef.current || session.user.id !== ownerRef.current) throw new Error('Delete canceled because your account changed.');
       const { data, error: deleteError } = await requireSupabase().from('learning_courses').delete().eq('id', selectedCourse.id).eq('user_id', session.user.id).eq('revision', selectedCourse.revision).select('id');
       if (deleteError) throw deleteError;
       if (!data?.length) throw new Error('Course changed in another session or access was denied. Reload and retry.');
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Delete canceled because your account changed.');
+      if (current.user.id !== session.user.id || ownerRef.current !== session.user.id) throw new Error('Delete canceled because your account changed.');
       setCourses(previous => previous.filter(course => course.id !== selectedCourse.id)); setSelectedCourseId(''); setLessons([]); setProgress([]); setActiveLessonId(''); setStatus('Course and progress deleted.');
     } catch (deleteError) { setError(deleteError?.message || 'Course could not be deleted.'); }
   };
@@ -184,7 +212,7 @@ export default function Learn() {
     {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={() => void load(selectedCourseId)} className="ml-3 font-semibold underline">Reload</button>}</div>}
     <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">My learning paths</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{courses.length ? <ul className="space-y-2">{courses.map(course => <li key={course.id}><button type="button" onClick={() => { setSelectedCourseId(course.id); setStatus(''); }} aria-current={selectedCourseId === course.id ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${selectedCourseId === course.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{course.title}</span><span className="mt-1 block text-xs text-muted-foreground">{course.subject || 'General learning'} · {new Date(course.updated_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved courses will appear here.</p>}</section>
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">My learning paths</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{visibleCourses.length ? <ul className="space-y-2">{visibleCourses.map(course => <li key={course.id}><button type="button" onClick={() => { setSelectedCourseId(course.id); setStatus(''); }} aria-current={selectedCourseId === course.id ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${selectedCourseId === course.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{course.title}</span><span className="mt-1 block text-xs text-muted-foreground">{course.subject || 'General learning'} · {new Date(course.updated_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved courses will appear here.</p>}</section>
         <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Build a learning path</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-title-input">Course title<input id="learn-title-input" maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods foundations"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-subject">Subject<input id="learn-subject" maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-note">Personal source note<select id="learn-note" value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-source">Course material<textarea id="learn-source" maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste material for this learning path (30–8,000 characters)."/></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-count">Lessons<select id="learn-count" value={lessonCount} onChange={event => setLessonCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8].map(count => <option key={count} value={count}>{count} lessons</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted text will be sent to EYRA AI. The source text itself is not copied into the course.</span></label><button type="submit" disabled={generating || saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Building lessons…' : 'Generate lessons'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="min-h-10 w-full rounded-lg border border-border text-sm">Cancel generation</button>}</form>
       </aside>
       <section className="min-w-0 space-y-5">
