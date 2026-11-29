@@ -709,7 +709,11 @@ try {
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Publish post", exact: true }).click();
   await page.getByText("Fixture reply", { exact: true }).waitFor();
-  assert.ok(tables.eylo_community_posts[1].parent_id);
+  await page.waitForFunction(() => !document.querySelector("fieldset[disabled]"));
+  const originalPost = tables.eylo_community_posts.find(row => row.body === "Deliberately shared fixture post");
+  const reply = tables.eylo_community_posts.find(row => row.body === "Fixture reply");
+  assert.ok(originalPost?.id, "original post persisted");
+  assert.equal(reply?.parent_id, originalPost.id, "reply persisted with the original parent");
   console.log(
     "PASS fixture: Community deliberate publication and threaded reply persistence.",
   );
