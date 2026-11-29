@@ -91,7 +91,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
       { id: 'paper_indexes', label: 'Scholarly paper indexes', status: 'unavailable', count: 0 },
     ];
     emitProgress({ ...partial });
-    return { papers: [], source_status: partial.paperSourceStatus, available_source_count: 0 };
+    return { papers: [], source_status: partial.paperSourceStatus, available_source_count: 0, europe_pmc_cursor: null };
   });
 
   const researchersPromise = searchOpenAlexAuthors(query, 8, { throwOnError: true, signal }).then(researchers => {
