@@ -191,7 +191,8 @@ export default function Life() {
   const cycleStatus = async task => {
     const nextStatus = task.status === 'done' ? 'todo' : 'done';
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    const operation = {}; operationRef.current = operation; setSaving(true);
     try {
       const updated = await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
