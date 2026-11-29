@@ -107,7 +107,7 @@ export default function Home({ searchOnly = false }) {
     return (
       <div>
         <SearchHeroCompact onSearch={handleSearch} currentQuery={currentQuery} onBack={() => { activeSearchId.current += 1; activeSearchController.current?.abort(); activeSearchController.current = null; setState(searchOnly ? 'search' : 'dashboard'); }} />
-        <DiscoveryResults results={results} onNewSearch={handleSearch} />
+        <DiscoveryResults key={activeSearchId.current} results={results} onNewSearch={handleSearch} />
       </div>
     );
   }

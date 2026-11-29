@@ -467,3 +467,15 @@ test('arXiv proxy still returns Atom XML content type with nosniff protection', 
     globalThis.fetch = before;
   }
 });
+
+for (const [provider, parameter] of [['arxiv','start'], ['crossref','offset'], ['semantic_scholar','offset']]) {
+  test(`${provider} page two requests a distinct bounded upstream offset`, async () => {
+    const old = globalThis.fetch;
+    let url;
+    globalThis.fetch = async input => { url = new URL(input); return new Response('unavailable', {status: 503}); };
+    try {
+      await handler({method:'GET',query:{provider,q:'robotics',page:'2',limit:'5'}},createResponse());
+      assert.equal(url.searchParams.get(parameter), '5');
+    } finally { globalThis.fetch = old; }
+  });
+}

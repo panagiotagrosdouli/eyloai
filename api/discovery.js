@@ -105,7 +105,7 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
   if (provider === 'arxiv') {
     const params = new URLSearchParams({
       search_query: buildScholarlyQuery('arxiv', query),
-      start: '0',
+      start: String((page - 1) * limit),
       max_results: String(limit),
       sortBy: sort === 'recent' ? 'submittedDate' : 'relevance',
       sortOrder: 'descending',
@@ -131,6 +131,7 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
     const params = new URLSearchParams({
       'query.bibliographic': buildScholarlyQuery('crossref', query),
       rows: String(limit),
+      offset: String((page - 1) * limit),
       select: 'DOI,title,author,abstract,published,container-title,type,is-referenced-by-count,URL',
     });
     if (email) params.set('mailto', email);
@@ -149,6 +150,7 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
     const params = new URLSearchParams({
       query,
       limit: String(limit),
+      offset: String((page - 1) * limit),
       fields,
     });
     return `https://api.semanticscholar.org/graph/v1/paper/search?${params}`;
@@ -173,7 +175,8 @@ export default async function handler(request, response) {
   if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > 200) {
     return response.status(400).json({ error: 'Page must be between 1 and 200.' });
   }
-  const page = provider === 'openalex_authors' || provider === 'openalex_works' ? requestedPage : 1;
+  const page = ['openalex_authors', 'openalex_works', 'arxiv', 'crossref', 'semantic_scholar'].includes(provider) ? requestedPage : 1;
+  if (provider === 'semantic_scholar' && page > 1 && page * limit > 1000) return response.status(400).json({ error: 'Semantic Scholar search supports at most 1000 records.' });
   const country = String(request.query?.country || '').trim().toUpperCase();
   if (country && !/^[A-Z]{2}$/.test(country)) return response.status(400).json({ error: 'Country must be an ISO two-letter code.' });
 
