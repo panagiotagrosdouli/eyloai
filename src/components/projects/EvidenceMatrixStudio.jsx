@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, FileText, Loader2, Search, Sparkles, Save } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
@@ -37,6 +37,13 @@ export default function EvidenceMatrixStudio({ project, savedPapers, onProjectSa
   const [addingPaperId, setAddingPaperId] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const analysisControllerRef = useRef(null);
+
+  useEffect(() => () => {
+    const activeController = analysisControllerRef.current;
+    analysisControllerRef.current = null;
+    activeController?.abort();
+  }, [project.id]);
 
   const selectedPapers = useMemo(() => {
     const selected = new Set(selectedPaperIds.map(String));
@@ -85,19 +92,31 @@ export default function EvidenceMatrixStudio({ project, savedPapers, onProjectSa
   const analyze = async () => {
     if (selectedPapers.length === 0) { setError('Select at least one linked publication before asking EYRA to analyze the evidence.'); return; }
     if (!question.trim()) { setError('Add a research question before generating the matrix.'); return; }
+    analysisControllerRef.current?.abort();
+    const controller = new AbortController();
+    analysisControllerRef.current = controller;
     setAnalyzing(true); setError(''); setMessage('');
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         response_json_schema: EVIDENCE_MATRIX_SCHEMA,
         prompt: buildEvidenceMatrixPrompt(question, selectedPapers),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted || analysisControllerRef.current !== controller) return;
       const validatedRows = validateEvidenceMatrixDraft(result, selectedPapers);
       setDraftRows(validatedRows);
       setDraftQuestion(question.trim());
       setMessage(`EYRA drafted ${validatedRows.length} rows from the selected publication records. Review the source links and edit each field.`);
     } catch (failure) {
-      setError(errorMessage(failure, 'EYRA could not complete the evidence analysis. Your saved work was not changed.'));
-    } finally { setAnalyzing(false); }
+      if (!controller.signal.aborted && analysisControllerRef.current === controller) {
+        setError(errorMessage(failure, 'EYRA could not complete the evidence analysis. Your saved work was not changed.'));
+      }
+    } finally {
+      if (analysisControllerRef.current === controller) {
+        analysisControllerRef.current = null;
+        setAnalyzing(false);
+      }
+    }
   };
 
   const save = async () => {

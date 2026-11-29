@@ -49,7 +49,11 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      throw new ProviderCoordinationError(response.status === 401 || response.status === 403 ? 'permission' : 'rpc');
+      const code = response.status === 401 || response.status === 403
+        ? 'permission'
+        : response.status === 404 ? 'rpc_not_found'
+          : response.status >= 500 ? 'service' : 'rpc';
+      throw new ProviderCoordinationError(code);
     }
     try { return await response.json(); }
     catch { throw new ProviderCoordinationError('response'); }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   LITERATURE_REVIEW_SECTIONS,
   bibliographyForSelectedPapers,
@@ -9,6 +10,8 @@ import {
   projectLinkedPapers,
   validateLiteratureReviewDraft,
 } from '../src/lib/literature-review-builder.mjs';
+
+const component = readFileSync(new URL('../src/components/projects/LiteratureReviewBuilder.jsx', import.meta.url), 'utf8');
 
 const papers = [
   { id: 'paper-a', project_id: 'project-1', title: 'Study A', authors: 'A. Author', year: 2024, source: 'Journal', summary: 'Abstract A', doi: '10.1234/test-a', url: 'https://example.org/a' },
@@ -105,4 +108,11 @@ test('Markdown export neutralizes provider and EYRA markup in prose and citation
   assert.doesNotMatch(markdown, /\]\(https:\/\/attacker\.example/);
   assert.match(markdown, /&lt;script&gt;/i);
   assert.ok(markdown.includes('Researcher\\]\\(https://attacker\\.example'));
+});
+
+test('project changes cancel pending Literature Review generation and stale drafts are ignored', () => {
+  assert.match(component, /generationControllerRef\.current\?\.abort\(\)/);
+  assert.match(component, /signal: controller\.signal/);
+  assert.match(component, /controller\.signal\.aborted \|\| generationControllerRef\.current !== controller/);
+  assert.match(component, /generationControllerRef\.current = null;\s+activeController\?\.abort\(\)/);
 });

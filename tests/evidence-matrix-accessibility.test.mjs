@@ -20,3 +20,10 @@ test('mobile layout and keyboard-operable native controls remain available', () 
   assert.match(source, /<input type="checkbox"/);
   assert.match(source, /<textarea/);
 });
+
+test('project changes cancel pending analysis and stale model results cannot update the matrix', () => {
+  assert.match(source, /analysisControllerRef\.current\?\.abort\(\)/);
+  assert.match(source, /signal: controller\.signal/);
+  assert.match(source, /controller\.signal\.aborted \|\| analysisControllerRef\.current !== controller/);
+  assert.match(source, /analysisControllerRef\.current = null;\s+activeController\?\.abort\(\)/);
+});
