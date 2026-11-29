@@ -92,6 +92,17 @@ try {
   await roomConnected(host, 2);
   await roomConnected(guest, 2);
 
+  // Joining establishes chat/room membership but does not activate local
+  // media. Each participant opts in through the visible controls.
+  for (const page of [host, guest]) {
+    const dialog = page.getByRole('dialog', { name: 'EYLO video meeting' });
+    await dialog.getByText('Your microphone and camera are off').waitFor();
+    await dialog.getByRole('button', { name: 'Unmute microphone' }).click();
+    await dialog.getByRole('button', { name: 'Turn camera on' }).click();
+    await dialog.getByRole('button', { name: 'Mute microphone' }).waitFor();
+    await dialog.getByRole('button', { name: 'Turn camera off' }).waitFor();
+  }
+
   const [hostMedia, guestMedia] = await Promise.all([liveMedia(host), liveMedia(guest)]);
   assert.ok(hostMedia.videoElementsWithLiveVideo >= 2 && guestMedia.videoElementsWithLiveVideo >= 2,
     'each independent browser must receive live local and remote camera tracks');

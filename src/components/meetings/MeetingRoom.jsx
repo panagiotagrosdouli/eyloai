@@ -64,8 +64,8 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [micOn, setMicOn] = useState(true);
-  const [cameraOn, setCameraOn] = useState(true);
+  const [micOn, setMicOn] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
   const [devices, setDevices] = useState({ audio: [], video: [] });
   const [chat, setChat] = useState([]);
@@ -109,8 +109,9 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         });
         setRoom(connectedRoom);
         await connectedRoom.connect(access.serverUrl, access.token, { autoSubscribe: true });
-        await Promise.all([connectedRoom.localParticipant.setMicrophoneEnabled(true), connectedRoom.localParticipant.setCameraEnabled(true)]);
-        setMicOn(true); setCameraOn(true); setStatus('Connected');
+        // Join the room with local media disabled. The participant enables
+        // each device only through an explicit control in the meeting UI.
+        setMicOn(false); setCameraOn(false); setStatus('Connected');
         const all = await navigator.mediaDevices?.enumerateDevices?.() || [];
         setDevices({ audio: all.filter(item => item.kind === 'audioinput'), video: all.filter(item => item.kind === 'videoinput') });
       } catch (cause) {
@@ -189,6 +190,7 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         <div className="flex min-h-0 flex-col gap-3 overflow-auto">
           {room ? <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">{participants.map((participant, index) => <React.Fragment key={participant.sid || participant.identity || index}><ParticipantTile participant={participant} isLocal={participant === room.localParticipant} revision={revision} /><ParticipantAudio participant={participant} isLocal={participant === room.localParticipant} revision={revision} /></React.Fragment>)}</div> : <div className="flex min-h-56 flex-1 items-center justify-center text-sm text-muted-foreground">{status}</div>}
           <div className="mt-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-3">
+            <p className="w-full text-center text-xs text-muted-foreground">Your microphone and camera are off. Turn on each device only when you choose.</p>
             <button disabled={!room} onClick={toggleMic} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} className="rounded-full border border-border p-3 disabled:opacity-50">{micOn ? <Mic size={19}/> : <MicOff size={19}/>}</button>
             <button disabled={!room} onClick={toggleCamera} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} className="rounded-full border border-border p-3 disabled:opacity-50">{cameraOn ? <Camera size={19}/> : <CameraOff size={19}/>}</button>
             <button disabled={!room} onClick={shareScreen} aria-label={screenOn ? 'Stop screen sharing' : 'Share screen'} aria-pressed={screenOn} className={`rounded-full border p-3 disabled:opacity-50 ${screenOn ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}><MonitorUp size={19}/></button>

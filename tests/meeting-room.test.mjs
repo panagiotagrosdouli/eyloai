@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import handler from '../api/meeting-room.js';
+
+const meetingRoomUi = readFileSync(new URL('../src/components/meetings/MeetingRoom.jsx', import.meta.url), 'utf8');
 
 function responseRecorder() {
   return {
@@ -73,4 +76,14 @@ test('a different authenticated account cannot join without accepted membership'
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('joining a meeting keeps microphone and camera off until explicit local controls', () => {
+  assert.match(meetingRoomUi, /const \[micOn, setMicOn\] = useState\(false\)/);
+  assert.match(meetingRoomUi, /const \[cameraOn, setCameraOn\] = useState\(false\)/);
+  assert.doesNotMatch(meetingRoomUi, /setMicrophoneEnabled\(true\),\s*connectedRoom\.localParticipant\.setCameraEnabled\(true\)/);
+  assert.match(meetingRoomUi, /only through an explicit control in the meeting UI/);
+  assert.match(meetingRoomUi, /Your microphone and camera are off/);
+  assert.match(meetingRoomUi, /onClick=\{toggleMic\}/);
+  assert.match(meetingRoomUi, /onClick=\{toggleCamera\}/);
 });
