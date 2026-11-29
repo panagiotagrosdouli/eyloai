@@ -47,10 +47,22 @@ export default function ScientificQualityReview({ project, savedPapers = [], onP
       return <article key={item.id} className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.artifact_label}</span><span className="rounded-full bg-secondary px-2.5 py-1 text-xs">{item.evidence_scope.replaceAll('_', ' ')}</span></div>
         <p className="whitespace-pre-wrap text-sm leading-6">{item.claim}</p>
-        <div className="space-y-1 text-xs text-muted-foreground"><p>Source references:</p>{item.source_ids.length ? item.source_ids.map(sourceId => {
+        <div className="space-y-2 text-xs text-muted-foreground"><p>Claim and saved source material:</p>{item.source_ids.length ? item.source_ids.map(sourceId => {
           const paper = projectSources.get(sourceId);
           const href = paper ? safeResearchSourceUrl(paper) : '';
-          return <p key={sourceId} className="break-words">{paper ? <>{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">{paper.title || sourceId} · inspect record</a> : paper.title || sourceId}</> : <span className="text-amber-800 dark:text-amber-200">{sourceId} · source record unavailable in this project</span>}</p>;
+          const abstract = typeof (paper?.abstract || paper?.summary) === 'string'
+            ? String(paper.abstract || paper.summary).trim().slice(0, 8000) : '';
+          return <div key={sourceId} className="space-y-2 rounded-lg border border-border/70 p-3 break-words">
+            <p>{paper ? <>{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">{paper.title || sourceId} · inspect record</a> : paper.title || sourceId}</> : <span className="text-amber-800 dark:text-amber-200">{sourceId} · source record unavailable in this project</span>}</p>
+            {paper && <details>
+              <summary className="min-h-9 cursor-pointer font-medium text-foreground">Compare this claim with the saved source</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <div className="rounded-md bg-secondary/50 p-2"><p className="mb-1 font-semibold">Claim</p><p className="whitespace-pre-wrap">{item.claim}</p></div>
+                <div className="rounded-md bg-secondary/50 p-2"><p className="mb-1 font-semibold">Saved abstract</p><p className="whitespace-pre-wrap">{abstract || 'No abstract is stored with this saved source. Open the original record and inspect the available text.'}</p></div>
+              </div>
+              <p className="mt-2">This is a side-by-side source aid, not an automated support judgment. Check scope, methods and the original publication before recording a verdict.</p>
+            </details>}
+          </div>;
         }) : <p>none recorded</p>}</div>
         {item.automated_findings.length > 0 && <ul className="space-y-1 rounded-lg bg-amber-500/5 p-3 text-xs text-amber-900 dark:text-amber-100">{item.automated_findings.map(finding => <li key={finding} className="flex gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{finding}</li>)}</ul>}
         <label className="block text-sm font-medium">Evidence inspected by reviewer<select className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3" value={value.evidence_scope || item.evidence_scope} onChange={event => setEdits(previous => ({ ...previous, [item.id]: { ...value, evidence_scope: event.target.value } }))}>{EVIDENCE_SCOPES.map(scope => <option key={scope} value={scope}>{scope.replaceAll('_', ' ')}</option>)}</select></label>

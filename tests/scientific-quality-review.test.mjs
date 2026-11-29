@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { collectScientificReviewItems, SCIENTIFIC_ARTIFACTS, updateScientificReview } from '../src/lib/scientific-quality-review.mjs';
+
+const reviewPage = readFileSync(new URL('../src/components/projects/ScientificQualityReview.jsx', import.meta.url), 'utf8');
 
 test('review discovery connects all five saved research artifact types without manufacturing assessments', () => {
   const project = {
@@ -47,4 +50,14 @@ test('saving a structural citation link never creates an automated support verdi
   assert.deepEqual(item.source_ids, ['valid-id']);
   assert.equal(item.assessment, 'not_yet_reviewed');
   assert.ok(item.automated_findings.length);
+});
+
+test('review UI compares the exact claim with owner-linked saved abstract and requires human assessment', () => {
+  assert.match(reviewPage, /paper\.project_id === project\.id/);
+  assert.match(reviewPage, /Compare this claim with the saved source/);
+  assert.match(reviewPage, /Saved abstract/);
+  assert.match(reviewPage, /slice\(0, 8000\)/);
+  assert.match(reviewPage, /side-by-side source aid, not an automated support judgment/);
+  assert.match(reviewPage, /Reviewer assessment/);
+  assert.match(reviewPage, /Evidence inspected by reviewer/);
 });
