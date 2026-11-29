@@ -515,3 +515,11 @@ No production migration, production data write, production deployment, live bill
 | PDF and DOCX export controls | IMPLEMENTED LOCALLY | The review workspace now offers actionable Markdown, DOCX, and PDF downloads with one shared busy state and explicit errors when local document/font generation fails. |
 | Export regression coverage | PASS LOCALLY | Focused DOCX/PDF suite: 6/6. PDF output is parsed with PDF.js to verify valid pagination, embedded Greek, source traceability, bounded content, omitted unsafe links, page numbering, and missing-font failure behavior. ESLint passed on changed source/tests. |
 | Full repository validation | PASS LOCALLY | `npm run check` passed on the PDF implementation: imports, both TypeScript projects, ESLint, all 1,399 Node tests, production build, and the configured 683.6 KiB chunk ceiling. The new lazy PDF generation chunk is 374.9 KiB minified / 122.4 KiB gzip; Vite's pre-existing mixed-import and large-chunk advisories remain non-fatal. |
+
+## 29 November implementation — complete reference-manager metadata
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| BibTeX/RIS metadata coverage | IMPLEMENTED LOCALLY | Reference exports preserve available journal/publication, volume, issue/number, page range, and publisher metadata. Recognized journal articles use `@article` and `TY JOUR`; records sourced only from an index retain generic typing so provider names are not misrepresented as journals. Existing DOI, URL, Unicode, private-link and field-escaping safeguards remain in place. |
+| Focused export regressions | PASS LOCALLY | `node --test tests/citation-export.test.mjs`: 18/18 passed, including Crossref-style publication metadata, page-range splitting, article typing, and no journal inference from arXiv/OpenAlex index labels. ESLint passed for the exporter and tests. |
+| Full repository validation | PASS LOCALLY | `npm run check` passed with the Unicode PDF and bibliography updates: local imports, both TypeScript projects, ESLint, 1,401 Node tests, production build, and the configured 683.6 KiB chunk ceiling. The lazy PDF generation chunk remains 374.9 KiB minified / 122.4 KiB gzip; existing mixed-import and large-chunk advisories remain non-fatal. |
