@@ -28,6 +28,9 @@ test("CV workspace uses owner-bound, versioned canonical Notes and is routed fro
   assert.match(page, /Note\.list\("-updated_date", 1000, ownerId\)/);
   assert.match(page, /Note\.create\(payload, ownerId\)/);
   assert.match(page, /Note\.updateIfUnchanged\(selected\.id, payload, selected\.updated_date, ownerId\)/);
+  assert.match(page, /window\.setTimeout\(\(\) => \{ void save\(undefined, true\); \}, 1200\)/);
+  assert.match(page, /CV autosaved privately with Notes version history/);
+  assert.match(page, /draftRef\.current\) === JSON\.stringify\(draftSnapshot\)/);
   assert.match(page, /Note\.delete\(note\.id, ownerId\)/);
   assert.match(page, /Discard unsaved CV edits/);
   assert.match(page, /setBusy\(false\)/);
