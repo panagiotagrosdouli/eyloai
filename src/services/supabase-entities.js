@@ -265,9 +265,12 @@ function entityRepository({ table }) {
       }
       return entity;
     },
-    async update(entityId, patch) {
+    async update(entityId, patch, expectedOwnerId = null) {
       const user = await currentUser();
-      const existing = await this.get(entityId);
+      if (expectedOwnerId && user.id !== expectedOwnerId) {
+        throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
+      }
+      const existing = await this.get(entityId, user.id);
       const { id: _id, created_date: _created, updated_date: _updated, ...current } = existing;
       const write = splitPayload({ ...current, ...patch });
       // Ownership is enforced by RLS in Postgres. This explicit user predicate
