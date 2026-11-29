@@ -242,3 +242,23 @@ test('hosted provider lease performs one upstream attempt and publishes normaliz
     for (const [key, value] of Object.entries(originalEnv)) value === undefined ? delete process.env[key] : process.env[key] = value;
   }
 });
+
+
+test('shared reservation denial identifies internal deferral without contacting Semantic Scholar', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalEnv = Object.fromEntries(Object.keys(env()).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env()); scholarlyResilience.reset();
+  t.after(() => { globalThis.fetch = originalFetch; scholarlyResilience.reset(); for (const [key,value] of Object.entries(originalEnv)) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  globalThis.fetch = async input => {
+    const name = rpcName(input);
+    if (name === 'consume_discovery_rate_limit') return Response.json([{allowed:true,remaining:9,retry_after_seconds:0}]);
+    if (name === 'read_scholarly_provider_cache') return Response.json([]);
+    if (name === 'reserve_scholarly_provider_slot') return Response.json([{allowed:false,status:'busy',retry_after_seconds:1,lease_id:null}]);
+    throw new Error('Unexpected provider call');
+  };
+  const res = response();
+  await handler({method:'GET',headers:{'x-vercel-forwarded-for':'198.51.100.11'},query:{provider:'semantic_scholar',q:'deferral diagnostic'}},res);
+  assert.equal(res.statusCode,429);
+  assert.equal(res.payload.code,'SOURCE_COORDINATION_DEFERRED');
+  assert.equal(res.headers['retry-after'],'1');
+});

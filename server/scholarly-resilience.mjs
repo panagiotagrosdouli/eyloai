@@ -50,7 +50,7 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
       const state = providers.get(group) || { failures: 0, until: 0, nextStartAt: 0, busy: false, status: 503 };
       providers.set(group, state);
       if (state.until > now()) return blocked(state.status, Math.ceil((state.until - now()) / 1000), 'SOURCE_COOLDOWN');
-      if (state.busy) return blocked(429, 1, 'SOURCE_BUSY');
+      if (state.busy) return { ...blocked(429, 1, 'SOURCE_BUSY'), coordinationBusy: true };
       state.busy = true;
       const task = (async () => {
         try {

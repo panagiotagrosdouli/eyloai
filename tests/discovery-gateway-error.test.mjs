@@ -143,3 +143,11 @@ test("the shared EYLO quota and provider-specific429 are described separately", 
     "Semantic Scholar is rate limited (HTTP 429)",
   );
 });
+
+
+test('temporary internal coordination is not misreported as external rate limiting', async () => {
+  const error = await discoveryGatewayError(new Response(JSON.stringify({code: 'SOURCE_COORDINATION_DEFERRED', error: 'private detail'}), {status: 429, headers: {'content-type': 'application/json'}}));
+  assert.equal(error.code, 'SOURCE_COORDINATION_DEFERRED');
+  assert.match(formatUnavailableSource({label:'Semantic Scholar', error_code:error.code, error_status:error.status}), /deferred by EYLO/);
+  assert.doesNotMatch(error.message, /private detail/);
+});
