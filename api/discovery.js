@@ -227,7 +227,12 @@ export default async function handler(request, response) {
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
 
   try {
-    const outcome = await scholarlyResilience.execute(provider,
+    // A validated shared cache hit requires no upstream slot. Read it before
+    // the runtime circuit/busy gate so a provider outage cannot hide it.
+    const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey) : null;
+    const outcome = shared
+      ? { status: 200, body: Buffer.from(shared.body), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' }
+      : await scholarlyResilience.execute(provider,
       JSON.stringify(cacheIdentity), async () => {
     let reservation = null;
     let completedStatus = 503;
