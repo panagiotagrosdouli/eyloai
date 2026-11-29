@@ -75,6 +75,7 @@ try {
       if (table === 'saved_papers' && expectedData?.project_id === projectB && injectForeign) rows = [row(paperB, { title: 'Foreign owner canary', project_id: projectB })].map(row => ({ ...row, user_id: '00000000-0000-4000-8000-000000000002' }));
       const single = request.headers().accept?.includes('application/vnd.pgrst.object+json');
       if (single && !rows.length) return json(route, { code: 'PGRST116', message: 'No visible row' }, 406);
+      // PostgREST ranges are inclusive, matching Supabase .range(start, end).
       const range = request.headers().range || `0-${Math.max(0, Number(url.searchParams.get('limit')) - 1)}`;
       const [, startText, endText] = range.match(/^(\d+)-(\d+)$/) || [];
       const start = Number(startText || 0), end = Number(endText || Math.max(0, rows.length - 1));
