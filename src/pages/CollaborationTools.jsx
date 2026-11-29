@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
+import { formatSupervisionRevisionTitle, nextSupervisionRevision, parseSupervisionRevisionTitle } from "@/lib/supervision-revisions.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -52,6 +53,7 @@ function Workspace({ tool, ownerId }) {
     [noteId, setNoteId] = useState(""),
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
+  const [supervisionMode, setSupervisionMode] = useState(false);
   const load = useCallback(async () => {
     setBusy(true);
     setError("");
@@ -227,6 +229,10 @@ function Workspace({ tool, ownerId }) {
       </select>
     </label>
   );
+  const supervisionVersion = nextSupervisionRevision(data.eylo_peer_submissions || [], target, submissionTitle);
+  const sharedTitle = supervisionMode && submissionTitle.trim()
+    ? formatSupervisionRevisionTitle(submissionTitle, supervisionVersion)
+    : submissionTitle;
   return (
     <main className="eylo-page mx-auto max-w-5xl space-y-5">
       <Link
@@ -747,6 +753,10 @@ function Workspace({ tool, ownerId }) {
                 Reviewer drafts are visible only to the reviewer until
                 submitted.
               </p>
+              <label className="flex items-start gap-2 rounded-lg border border-border bg-secondary/30 p-3 text-sm">
+                <input type="checkbox" checked={supervisionMode} onChange={(event) => setSupervisionMode(event.target.checked)} className="mt-1" />
+                <span><strong>Academic supervision revision</strong><span className="mt-1 block text-xs text-muted-foreground">Creates an immutable, numbered manuscript snapshot for the accepted contact you select. EYLO cannot verify that contact’s academic role or institutional affiliation.</span></span>
+              </label>
               {personSelect}
               <label className="block text-sm">
                 Copy from my Note
@@ -773,7 +783,7 @@ function Workspace({ tool, ownerId }) {
                 </select>
               </label>
               <label className="block text-sm">
-                Submission title
+                {supervisionMode ? "Manuscript title" : "Submission title"}
                 <input
                   className={input}
                   maxLength={200}
@@ -781,6 +791,7 @@ function Workspace({ tool, ownerId }) {
                   onChange={(e) => setSubmissionTitle(e.target.value)}
                 />
               </label>
+              {supervisionMode && <p role="status" className="text-xs text-muted-foreground">This will be saved as revision {supervisionVersion}. Each revision is a separate snapshot; prior submissions remain unchanged unless you withdraw them.</p>}
               <label className="block text-sm">
                 Shared manuscript snapshot
                 <textarea
@@ -808,14 +819,14 @@ function Workspace({ tool, ownerId }) {
                       () =>
                         insert("eylo_peer_submissions", {
                           reviewer_id: target,
-                          title: submissionTitle,
+                          title: sharedTitle,
                           content: submissionContent,
                         }),
                       "Review snapshot shared.",
                     );
                 }}
               >
-                Share review snapshot
+                {supervisionMode ? `Share supervision revision ${supervisionVersion}` : "Share review snapshot"}
               </button>
               {(data.eylo_peer_submissions || []).map((row) => (
                 <article
@@ -823,6 +834,7 @@ function Workspace({ tool, ownerId }) {
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <h2 className="font-semibold">{row.title}</h2>
+                  {parseSupervisionRevisionTitle(row.title) && <p className="text-xs text-muted-foreground">Academic supervision · revision {parseSupervisionRevisionTitle(row.title).version} · accepted-contact access</p>}
                   <details>
                     <summary className="min-h-11 cursor-pointer">
                       Read shared manuscript
@@ -868,6 +880,17 @@ function Workspace({ tool, ownerId }) {
                         </p>
                       </section>
                     ))}
+                  {row.user_id === user.id && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(r => r.submission_id === row.id && r.status === "submitted") && (
+                    <button type="button" className={button} onClick={() => {
+                      const parsed = parseSupervisionRevisionTitle(row.title);
+                      setTarget(row.reviewer_id);
+                      setSupervisionMode(true);
+                      setSubmissionTitle(parsed.baseTitle);
+                      setSubmissionContent(row.content);
+                      setNoteId("");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}>Start next revision from this snapshot</button>
+                  )}
                   {row.user_id === user.id && (
                     <>
                       {!accepted.includes(row.reviewer_id) && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">This reviewer is no longer an accepted connection. The shared snapshot remains accessible until you withdraw it.</p>}
