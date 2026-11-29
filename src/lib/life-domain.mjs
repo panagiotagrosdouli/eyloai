@@ -133,6 +133,39 @@ export function nextLifeTaskDate(dueDate, recurrence) {
   return parsed.toISOString().slice(0, 10);
 }
 
+/** Create one occurrence for a recurring task, recovering safely from concurrent completions. */
+export async function createOrGetLifeTaskOccurrence({ repository, ownerId, parentId, dueDate, payload, isCurrentOwner = _ownerId => true }) {
+  if (!repository || typeof repository.filter !== 'function' || typeof repository.create !== 'function'
+    || !ownerId || !parentId || !dueDate || !payload || typeof payload !== 'object') {
+    throw Object.assign(new Error('A valid task, owner and occurrence are required.'), { code: 'LIFE_TASK_VALIDATION' });
+  }
+  const filters = { recurrence_parent_id: parentId, recurrence_instance_date: dueDate };
+  const assertOwner = () => {
+    if (!isCurrentOwner(ownerId)) {
+      throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
+  };
+  assertOwner();
+  const existing = await repository.filter(filters, '-created_date', 1, ownerId);
+  assertOwner();
+  if (existing[0]) return existing[0];
+  try {
+    return await repository.create({
+      ...payload,
+      recurrence_parent_id: parentId,
+      recurrence_instance_date: dueDate,
+      due_date: dueDate,
+    }, ownerId);
+  } catch (error) {
+    if (error?.code !== '23505') throw error;
+    assertOwner();
+    const raced = await repository.filter(filters, '-created_date', 1, ownerId);
+    assertOwner();
+    if (raced[0]) return raced[0];
+    throw error;
+  }
+}
+
 export function normalizeLifeGoal(input = {}) {
   const title = text(input.title, 160, 'Goal title', true, 'LIFE_GOAL_VALIDATION');
   const description = text(input.description, 5000, 'Goal description', false, 'LIFE_GOAL_VALIDATION');

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventsForMonth, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '../src/lib/calendar-domain.mjs';
+import { execFileSync } from 'node:child_process';
+import { eventsForMonth, nextCalendarEventRange, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '../src/lib/calendar-domain.mjs';
 import { readFile } from 'node:fs/promises';
 
 const event = (patch = {}) => ({ title: 'Exam review', start_at: '2026-11-12T10:00:00Z', end_at: '2026-11-12T11:00:00Z', recurrence: 'none', ...patch });
@@ -26,6 +27,26 @@ test('monthly recurring event dates clamp at month end', () => {
   assert.equal(nextEventStart('2026-01-31T10:00:00.000Z', 'monthly'), '2026-02-28T10:00:00.000Z');
   assert.equal(nextEventStart('2026-11-12T10:00:00.000Z', 'weekly'), '2026-11-19T10:00:00.000Z');
   assert.throws(() => nextEventStart('2026-11-12T10:00:00Z', 'none'), /frequency/i);
+});
+
+test('calendar recurrence preserves local wall time across DST and floating all-day dates', () => {
+  const moduleUrl = new URL('../src/lib/calendar-domain.mjs', import.meta.url).href;
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { nextCalendarEventRange } from ${JSON.stringify(moduleUrl)};
+    const timed = nextCalendarEventRange({
+      all_day: false,
+      start_at: '2026-03-07T14:00:00.000Z',
+      end_at: '2026-03-07T15:00:00.000Z',
+    }, 'daily');
+    assert.deepEqual(timed, { start_at: '2026-03-08T13:00:00.000Z', end_at: '2026-03-08T14:00:00.000Z' });
+    const allDay = nextCalendarEventRange({
+      all_day: true,
+      start_at: '2026-03-07T00:00:00.000Z',
+      end_at: '2026-03-09T00:00:00.000Z',
+    }, 'daily');
+    assert.deepEqual(allDay, { start_at: '2026-03-08T00:00:00.000Z', end_at: '2026-03-10T00:00:00.000Z' });
+  `], { env: { ...process.env, TZ: 'America/New_York' }, encoding: 'utf8' });
 });
 
 test('calendar month selector returns only events in month ordered by start', () => {

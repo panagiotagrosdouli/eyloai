@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { eventsForMonth, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '@/lib/calendar-domain.mjs';
+import { eventsForMonth, nextCalendarEventRange, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '@/lib/calendar-domain.mjs';
 
 const EMPTY = { title: '', description: '', start_at: '', end_at: '', reminder_at: '', recurrence: 'none', project_id: '', all_day: false };
 const toLocalInput = value => {
@@ -88,7 +88,7 @@ export default function Calendar() {
       const payload = normalizeCalendarEvent({ ...editor, start_at: editor.all_day ? `${editor.start_at}T00:00:00Z` : asLocalInput(editor.start_at), end_at: editor.all_day ? `${editor.end_at}T00:00:00Z` : asLocalInput(editor.end_at), reminder_at: editor.reminder_at ? asLocalInput(editor.reminder_at) : null });
       const project = projectMap.get(payload.project_id);
       const data = { ...payload, project_title: project?.title || '' };
-      const saved = selected ? await base44.entities.CalendarEvent.updateIfUnchanged(selected.id, data, selected.updated_date) : await base44.entities.CalendarEvent.create(data);
+      const saved = selected ? await base44.entities.CalendarEvent.updateIfUnchanged(selected.id, data, selected.updated_date) : await base44.entities.CalendarEvent.create(data, userId);
       if (userId !== owner.current) return;
       setEvents(current => [...current.filter(item => item.id !== saved.id), saved].sort((a, b) => a.start_at.localeCompare(b.start_at)));
       const value = copy(saved); setSelected(saved); setEditor(value); setBaseline(value); setNotice('Event saved.');
@@ -99,16 +99,16 @@ export default function Calendar() {
   const remove = async () => {
     if (!selected || !window.confirm(`Delete “${selected.title}”?`)) return;
     const userId = owner.current;
-    try { await base44.entities.CalendarEvent.delete(selected.id); if (userId !== owner.current) return; setEvents(items => items.filter(item => item.id !== selected.id)); create(); setNotice('Event deleted.'); }
+    try { await base44.entities.CalendarEvent.delete(selected.id, userId); if (userId !== owner.current) return; setEvents(items => items.filter(item => item.id !== selected.id)); create(); setNotice('Event deleted.'); }
     catch (removeError) { setError(removeError?.message || 'Event could not be deleted.'); }
   };
   const scheduleNext = async () => {
     if (!selected || selected.recurrence === 'none') return;
     const userId = owner.current; setError('');
     try {
-      const start = nextEventStart(selected.start_at, selected.recurrence);
-      const duration = Date.parse(selected.end_at) - Date.parse(selected.start_at);
-      const next = await base44.entities.CalendarEvent.create({ ...selected, id: undefined, start_at: start, end_at: new Date(Date.parse(start) + duration).toISOString(), reminder_at: null });
+      const range = nextCalendarEventRange(selected, selected.recurrence);
+      const { id: _id, created_date: _created, updated_date: _updated, user_id: _user, ...event } = selected;
+      const next = await base44.entities.CalendarEvent.create({ ...event, ...range, reminder_at: null }, userId);
       if (userId !== owner.current) return;
       setEvents(items => [...items, next].sort((a, b) => a.start_at.localeCompare(b.start_at)));
       setNotice('Next occurrence added to your calendar.');

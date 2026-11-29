@@ -88,3 +88,32 @@ export function nextEventStart(startAt, recurrence) {
   } else throw invalid('Choose a supported recurrence frequency.');
   return date.toISOString();
 }
+
+export function nextCalendarEventRange(event, recurrence) {
+  const start = new Date(event.start_at);
+  const end = new Date(event.end_at);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    throw invalid('A valid event range is required.');
+  }
+  const shift = date => {
+    const day = event.all_day === true ? date.getUTCDate() : date.getDate();
+    const setDate = event.all_day === true ? 'setUTCDate' : 'setDate';
+    const setMonth = event.all_day === true ? 'setUTCMonth' : 'setMonth';
+    const getMonth = event.all_day === true ? 'getUTCMonth' : 'getMonth';
+    const getYear = event.all_day === true ? 'getUTCFullYear' : 'getFullYear';
+    if (recurrence === 'daily') date[setDate](day + 1);
+    else if (recurrence === 'weekly') date[setDate](day + 7);
+    else if (recurrence === 'monthly') {
+      date[setDate](1);
+      date[setMonth](date[getMonth]() + 1);
+      const monthEnd = event.all_day === true
+        ? new Date(Date.UTC(date[getYear](), date[getMonth]() + 1, 0)).getUTCDate()
+        : new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      date[setDate](Math.min(day, monthEnd));
+    } else throw invalid('Choose a supported recurrence frequency.');
+    return date;
+  };
+  const startNext = shift(start);
+  const endNext = shift(end);
+  return { start_at: startNext.toISOString(), end_at: endNext.toISOString() };
+}

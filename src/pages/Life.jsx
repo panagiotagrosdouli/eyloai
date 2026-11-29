@@ -3,7 +3,7 @@ import { CalendarDays, Check, Circle, Clock3, Plus, Save, Trash2 } from 'lucide-
 import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { isOverdueLifeTask, nextLifeTaskDate, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
+import { createOrGetLifeTaskOccurrence, isOverdueLifeTask, nextLifeTaskDate, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -194,12 +194,13 @@ export default function Life() {
       if (nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date) {
         const nextDate = nextLifeTaskDate(task.due_date, task.recurrence);
         const parentId = task.recurrence_parent_id || task.id;
-        const existing = await base44.entities.LifeTask.filter({
-          recurrence_parent_id: parentId,
-          recurrence_instance_date: nextDate,
-        }, '-created_date', 1);
-        if (ownerId !== ownerRef.current) return;
-        nextOccurrence = existing[0] || await base44.entities.LifeTask.create({
+        nextOccurrence = await createOrGetLifeTaskOccurrence({
+          repository: base44.entities.LifeTask,
+          ownerId,
+          parentId,
+          dueDate: nextDate,
+          isCurrentOwner: expectedOwner => ownerRef.current === expectedOwner,
+          payload: {
           title: task.title,
           description: task.description || '',
           status: 'todo',
@@ -209,11 +210,9 @@ export default function Life() {
           kind: task.kind || 'task',
           course: task.course || '',
           syllabus_item: task.syllabus_item || '',
-          recurrence_parent_id: parentId,
-          recurrence_instance_date: nextDate,
-          due_date: nextDate,
           project_id: task.project_id || null,
           project_title: task.project_title || '',
+          },
         });
       }
       if (ownerId !== ownerRef.current) return;

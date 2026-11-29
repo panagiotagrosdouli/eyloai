@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  canRecordHabitOccurrence, habitOccurrenceState, isOverdueLifeTask, lifeGoalProgress, nextLifeTaskDate, normalizeLifeGoal, normalizeLifeTask, sortLifeTasks, summarizeHabits,
+  canRecordHabitOccurrence, createOrGetLifeTaskOccurrence, habitOccurrenceState, isOverdueLifeTask, lifeGoalProgress, nextLifeTaskDate, normalizeLifeGoal, normalizeLifeTask, sortLifeTasks, summarizeHabits,
 } from '../src/lib/life-domain.mjs';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261112161818_eylo_life_tasks.sql', import.meta.url), 'utf8');
@@ -45,6 +45,56 @@ test('recurring tasks calculate daily, weekly and month-end dates without overfl
   assert.equal(nextLifeTaskDate('2026-11-12', 'weekly'), '2026-11-19');
   assert.equal(nextLifeTaskDate('2026-01-31', 'monthly'), '2026-02-28');
   assert.equal(nextLifeTaskDate('2028-01-31', 'monthly'), '2028-02-29');
+});
+
+test('recurring occurrence creation is owner scoped and recovers from a concurrent unique insert', async () => {
+  const winner = { id: 'winner', recurrence_parent_id: 'parent', recurrence_instance_date: '2026-11-13' };
+  const calls = [];
+  const repository = {
+    async filter(filters, sort, limit, ownerId) {
+      calls.push(['filter', filters, sort, limit, ownerId]);
+      return calls.filter(call => call[0] === 'filter').length === 1 ? [] : [winner];
+    },
+    async create(payload, ownerId) {
+      calls.push(['create', payload, ownerId]);
+      throw Object.assign(new Error('duplicate key'), { code: '23505' });
+    },
+  };
+  const result = await createOrGetLifeTaskOccurrence({
+    repository, ownerId: 'owner', parentId: 'parent', dueDate: '2026-11-13',
+    payload: { title: 'Read', status: 'todo' }, isCurrentOwner: id => id === 'owner',
+  });
+  assert.equal(result, winner);
+  assert.deepEqual(calls[0], ['filter', { recurrence_parent_id: 'parent', recurrence_instance_date: '2026-11-13' }, '-created_date', 1, 'owner']);
+  assert.equal(calls[1][0], 'create');
+  assert.equal(calls[1][1].due_date, '2026-11-13');
+  assert.equal(calls[1][1].recurrence_parent_id, 'parent');
+  assert.equal(calls[1][2], 'owner');
+  assert.equal(calls[2][4], 'owner');
+});
+
+test('recurring occurrence creation stops on owner change and propagates non-unique failures', async () => {
+  let creates = 0;
+  const repository = {
+    async filter(_filters, _sort, _limit, ownerId) {
+      assert.equal(ownerId, 'owner');
+      return [];
+    },
+    async create(_payload, ownerId) {
+      assert.equal(ownerId, 'owner');
+      creates += 1;
+      throw Object.assign(new Error('network unavailable'), { code: 'NETWORK_ERROR' });
+    },
+  };
+  await assert.rejects(createOrGetLifeTaskOccurrence({
+    repository, ownerId: 'owner', parentId: 'parent', dueDate: '2026-11-13', payload: { title: 'Read' },
+    isCurrentOwner: () => false,
+  }), error => error.code === 'ENTITY_OWNER_CHANGED');
+  assert.equal(creates, 0);
+  await assert.rejects(createOrGetLifeTaskOccurrence({
+    repository, ownerId: 'owner', parentId: 'parent', dueDate: '2026-11-13', payload: { title: 'Read' },
+  }), error => error.code === 'NETWORK_ERROR');
+  assert.equal(creates, 1);
 });
 
 test('habit streaks derive from consecutive saved check-in dates', () => {
