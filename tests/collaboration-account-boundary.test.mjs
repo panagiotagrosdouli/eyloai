@@ -20,3 +20,12 @@ test('collaboration loader rejects an out-of-date session before querying privat
   assert.match(source, /\}, \[config, tool, ownerId\]\)/);
   assert.match(source, /alive\.current = false/);
 });
+
+test('community feed pages old posts without a fixed 1,000-row ceiling', () => {
+  assert.match(source, /\.range\(0, 49\)/);
+  assert.match(source, /Load older posts/);
+  assert.match(source, /\.range\(start, start \+ 49\)/);
+  assert.match(source, /communityOffset\.current = start \+ page\.length/);
+  assert.match(source, /session\.user\.id !== ownerId/);
+  assert.match(source, /\.\.\.\(current\.eylo_community_posts \|\| \[\]\), \.\.\.page/);
+});
