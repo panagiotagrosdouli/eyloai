@@ -367,3 +367,16 @@ Do not duplicate these reports under new names. They remain the detailed audits 
 | Hosted and production acceptance | NOT RUN | No hosted database change or live scholarly request was performed. Production DDL remains blocked pending isolated staging validation, verified recovery evidence, and separate owner approval. |
 | Separate application-schema reconciliation | OPEN | Historical application tables are handled in a separate dependency/history review. This package does not replay the full migration directory against a hosted target. |
 
+## 29 November continuation — PR #649 local verification
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Exact reviewed source | VERIFIED | Clean local checkout of PR #649 head `2bf47fea8bbdd25f3270c8f615cefadf83750312`; no production or unrelated repository was accessed. |
+| Dependency installation and code quality | PASS LOCALLY | `npm ci` installed the 618 locked packages. `npm run check` passed imports, both TypeScript projects, ESLint, all 1,365 Node tests, production build and configured JavaScript chunk ceiling. Build emitted advisory warnings for large optional chunks and mixed static/dynamic imports; the configured regression ceiling passed. This is local evidence, not a GitHub Actions run. |
+| Migration manifest | PASS LOCALLY | `npm run db:reconcile-manifest` verified 40 local migration files and 19 prior fingerprints (18 exact matches, one recorded divergence); seven local migrations are pending. |
+| Local migration plan | PASS LOCALLY; REMOTE BLOCKED | `npm run db:review-plan` verified 34 selected and six excluded migrations with no local-plan issues. Remote application/history remain unauthorized and unverified; four legacy timestamp/history hazards remain listed by the tool. No migration was applied. |
+| Disposable recovery replay | NOT RUN IN THIS WORKSPACE | The recovery runner requires Docker and the Supabase CLI; neither is installed here. The earlier disposable replay evidence on SHA `a6ce9766a362340a05bebbb3dc8374236d6ae8bc` remains scoped to that exact code head and is not reattributed to this head. |
+| Exact-head hosted checks | PENDING | GitHub Actions reported no workflow runs for current PR #649 head `2bf47fea8bbdd25f3270c8f615cefadf83750312`. The Vercel integration reported the preview as READY, while its deployment bot also reported the free daily deployment limit. No retry, quota bypass, plan change or purchase was attempted. |
+| Release readiness | NO-GO | `npm run release:readiness` returned `production_authorized=false`; exact CI artifact, hosted staging/Auth/RLS, privacy, operations, real-source human review, scientific adjudication and commercial acceptance remain blocked. |
+
+No hosted or production migration, database/data mutation, production deployment, live provider request, billing action, or merge occurred during this continuation.
