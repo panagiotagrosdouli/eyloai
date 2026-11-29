@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCheck, ExternalLink, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, ExternalLink, Mail, MailOpen, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { monitoringStore } from '@/lib/monitoring-service';
 import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
 
@@ -35,30 +36,32 @@ export default function Notifications() {
     <div className="eylo-page max-w-4xl">
       <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div><h1 className="eylo-page-heading">Notifications</h1><p className="text-xs text-muted-foreground">{unreadCount} unread</p></div>
-        <button
-          type="button"
-          onClick={() => monitoringStore.markAllRead()}
-          disabled={unreadCount === 0}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
-        >
-          <CheckCheck size={13} /> Clear
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/settings" className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary">Notification preferences</Link>
+          <button
+            type="button"
+            onClick={() => monitoringStore.markAllRead()}
+            disabled={unreadCount === 0}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
+          >
+            <CheckCheck size={13} /> Mark all as read
+          </button>
+        </div>
       </header>
 
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Notification filters">
+      <nav className="mb-5 flex gap-2 overflow-x-auto pb-1" aria-label="Filter notifications">
         {FILTERS.map(option => (
           <button
             key={option.id}
             type="button"
-            role="tab"
-            aria-selected={filter === option.id}
+            aria-pressed={filter === option.id}
             onClick={() => setFilter(option.id)}
             className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium ${filter === option.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
           >
             {option.label}
           </button>
         ))}
-      </div>
+      </nav>
 
       <div className="space-y-3" aria-live="polite">
         {visibleItems.map(item => (
@@ -66,15 +69,24 @@ export default function Notifications() {
             <div className="flex gap-4">
               <button
                 type="button"
-                onClick={() => monitoringStore.markNotification(item.id, { read: true })}
+                onClick={() => monitoringStore.markNotification(item.id, { read: !item.read })}
                 className="min-w-0 flex-1 text-left"
-                aria-label={`Mark ${item.title} as read`}
+                aria-label={`Mark ${item.title} as ${item.read ? 'unread' : 'read'}`}
+                aria-pressed={item.read}
               >
                 <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{item.priority} · {item.type}</p>
                 <h2 className="mt-1 font-heading font-semibold text-foreground">{item.title}</h2>
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">{item.description}</p>
               </button>
               <div className="flex shrink-0 items-start gap-1">
+                <button
+                  type="button"
+                  onClick={() => monitoringStore.markNotification(item.id, { read: !item.read })}
+                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  aria-label={`Mark ${item.title} as ${item.read ? 'unread' : 'read'}`}
+                >
+                  {item.read ? <Mail size={14} /> : <MailOpen size={14} />}
+                </button>
                 {safeMonitoringSourceUrl(item.sourceUrl) && (
                   <a
                     href={safeMonitoringSourceUrl(item.sourceUrl)}

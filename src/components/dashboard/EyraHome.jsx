@@ -7,6 +7,7 @@ import { promiseWithTimeout } from '@/lib/promise-timeout';
 import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
+import UserTypeOnboarding from '@/components/eyra/UserTypeOnboarding';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
 
@@ -79,6 +80,10 @@ export default function EyraHome({ onSearch }) {
     .filter(task => task.due_date && task.due_date >= todayKey && task.status !== 'done')
     .sort((a, b) => a.due_date.localeCompare(b.due_date))
     .slice(0, 3);
+
+  if (loaded && !profileError && ownerId && !profile?.user?.user_type) {
+    return <UserTypeOnboarding />;
+  }
 
   return (
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">

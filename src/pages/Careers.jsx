@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { createCareerGoalRecord } from '@/lib/career-plan.mjs';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
 import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
@@ -30,6 +33,12 @@ export default function Careers() {
   const [searchedQuery, setSearchedQuery] = useState('');
   const [sourceQuery, setSourceQuery] = useState('');
   const [country, setCountry] = useState('');
+  const { user } = useAuth();
+  const [careerGoalTitle, setCareerGoalTitle] = useState('');
+  const [careerGoals, setCareerGoals] = useState([]);
+  const [careerGoalsLoading, setCareerGoalsLoading] = useState(false);
+  const [careerGoalError, setCareerGoalError] = useState('');
+  const [careerGoalNotice, setCareerGoalNotice] = useState('');
   const activeSearch = useRef(null);
   const countries = useMemo(() => [...new Set(items.map(item => item.country).filter(Boolean))].sort(), [items]);
   const showPhdSources = phdEntry || /\b(?:ph\.?d\.?|doctoral|doctorate)\b/i.test(query);
@@ -109,6 +118,35 @@ export default function Careers() {
   useEffect(() => () => activeSearch.current?.abort(), []);
 
   useEffect(() => {
+    let active = true;
+    setCareerGoals([]);
+    setCareerGoalError('');
+    if (!user?.id) return () => { active = false; };
+    setCareerGoalsLoading(true);
+    base44.entities.LifeGoal.filter({ area: 'work' }, '-updated_date', 100)
+      .then(goals => { if (active) setCareerGoals(goals); })
+      .catch(() => { if (active) setCareerGoalError('Your career goals could not be loaded. Retry after checking your connection.'); })
+      .finally(() => { if (active) setCareerGoalsLoading(false); });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  const saveCareerGoal = async event => {
+    event.preventDefault();
+    if (!user?.id) return;
+    setCareerGoalError('');
+    setCareerGoalNotice('');
+    try {
+      const goal = createCareerGoalRecord(careerGoalTitle);
+      const saved = await base44.entities.LifeGoal.create(goal);
+      setCareerGoals(current => [saved, ...current]);
+      setCareerGoalTitle('');
+      setCareerGoalNotice('Career goal saved. Add milestones to track your next steps.');
+    } catch (error) {
+      setCareerGoalError(error?.message || 'The career goal could not be saved.');
+    }
+  };
+
+  useEffect(() => {
     const initial = params.get('q');
     if (initial && initial.length >= 2) runSearch(initial);
   }, []);
@@ -145,6 +183,29 @@ export default function Careers() {
 
   return (
     <main className="eylo-page max-w-7xl">
+      {user?.id && (
+        <section className="mb-6 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="career-plan-title">
+          <div className="mb-4">
+            <p className="eylo-eyebrow">Career plan</p>
+            <h2 id="career-plan-title" className="mt-1 text-lg font-semibold text-foreground">Track a career or portfolio goal</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Goals stay in your private workspace. Add dated milestones in Life Goals to track progress.</p>
+          </div>
+          <form onSubmit={saveCareerGoal} className="flex flex-col gap-2 sm:flex-row">
+            <label className="sr-only" htmlFor="career-goal-title">Career or portfolio goal</label>
+            <input id="career-goal-title" value={careerGoalTitle} onChange={event => setCareerGoalTitle(event.target.value)} maxLength={160} minLength={5} required placeholder="For example, prepare a postdoctoral application" className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground" />
+            <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus size={15} aria-hidden="true" /> Save goal</button>
+          </form>
+          {careerGoalError && <p role="alert" className="mt-3 text-sm text-destructive">{careerGoalError}</p>}
+          {careerGoalNotice && <p role="status" className="mt-3 text-sm text-muted-foreground">{careerGoalNotice}</p>}
+          <div className="mt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved career goals</h3>
+            {careerGoalsLoading ? <p role="status" className="mt-2 text-sm text-muted-foreground">Loading your goals…</p>
+              : careerGoals.length ? <ul className="mt-2 divide-y divide-border rounded-xl border border-border px-3">
+                {careerGoals.map(goal => <li key={goal.id}><Link to={'/life/goals?focus=' + encodeURIComponent(goal.id)} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm font-medium text-foreground hover:text-primary"><span className="truncate">{goal.title}</span><span className="shrink-0 text-xs text-muted-foreground">{goal.status || 'active'} · {goal.milestones?.filter(item => item.completed).length || 0}/{goal.milestones?.length || 0} milestones</span></Link></li>)}
+              </ul> : careerGoalError ? null : <p className="mt-2 text-sm text-muted-foreground">No career goals saved yet.</p>}
+          </div>
+        </section>
+      )}
       <section className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-sm">
         <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
           <div>

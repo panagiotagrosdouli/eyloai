@@ -41,3 +41,17 @@ test('watchlist and notification screens apply the shared safety rules', async (
   assert.match(monitor, /sourceUrl: safeMonitoringSourceUrl\(/);
   assert.match(notifications, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
 });
+
+test('notifications can be marked read or unread and expose device preferences', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const notifications = await readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8');
+  const monitor = await readFile(new URL('../src/lib/monitoring-service.js', import.meta.url), 'utf8');
+  const preferences = await readFile(new URL('../src/pages/Settings.jsx', import.meta.url), 'utf8');
+  assert.match(notifications, /read: !item\.read/);
+  assert.match(notifications, /aria-label=\{`Mark \$\{item\.title\} as \$\{item\.read \? 'unread' : 'read'\}`\}/);
+  assert.match(notifications, /Mark all as read/);
+  assert.match(notifications, /Notification preferences/);
+  assert.match(monitor, /markNotification\(itemId, patch\) \{ persistUpdate\('notifications', itemId, patch\)/);
+  assert.match(preferences, /notifications_browser: true/);
+  assert.match(preferences, /savePrefs\(\{ notifications_browser: false \}\)/);
+});

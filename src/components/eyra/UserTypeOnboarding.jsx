@@ -2,24 +2,41 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { USER_TYPE_OPTIONS } from '@/lib/persona';
+import { findStarterGoal, STARTER_GOALS } from '@/lib/onboarding-goals.mjs';
+import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 
 /**
  * First-time onboarding modal: asks user who they are.
  * Shown once; dismissed by saving user_type to their profile.
  */
-export default function UserTypeOnboarding({ onComplete }) {
+export default function UserTypeOnboarding({ onComplete = () => {} }) {
+  const navigate = useNavigate();
   const [selected, setSelected] = useState(null);
+  const [selectedGoal, setSelectedGoal] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const confirm = async () => {
-    if (!selected || saving) return;
+    if (!selected || !selectedGoal || saving) return;
     setSaving(true);
     setError('');
     try {
+      const goal = findStarterGoal(selectedGoal);
+      if (!goal) throw new Error('Choose a starting goal to continue.');
+      const existingGoals = await base44.entities.LifeGoal.filter({ title: goal.title }, '-updated_date', 1);
+      if (!existingGoals.length) {
+        await base44.entities.LifeGoal.create({
+          title: goal.title,
+          area: goal.area,
+          status: 'active',
+          description: 'Starter goal selected during EYLO onboarding.',
+          milestones: [],
+        });
+      }
       await base44.auth.updateMe({ user_type: selected });
-      onComplete(selected);
+      onComplete();
+      navigate(goal.href);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'We could not save your role. Please try again.');
     } finally {
@@ -52,11 +69,23 @@ export default function UserTypeOnboarding({ onComplete }) {
               <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
             </div>
             <h2 id="eylo-onboarding-title" className="font-heading font-bold text-xl text-foreground mb-1">Welcome to EYLO</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              To personalize your experience, EYRA needs to know who you are.<br />
-              <span className="text-primary font-medium">Who best describes you?</span>
-            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed">Choose your role and one small goal. EYLO will save it to your private workspace and open the tool for your next step.</p>
           </div>
+
+          <section className="px-5 pt-4" aria-labelledby="eylo-onboarding-goal-title">
+            <h3 id="eylo-onboarding-goal-title" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What would you like to start?</h3>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {STARTER_GOALS.map(goal => (
+                <button
+                  key={goal.id}
+                  type="button"
+                  aria-pressed={selectedGoal === goal.id}
+                  onClick={() => setSelectedGoal(goal.id)}
+                  className={`min-h-16 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selectedGoal === goal.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-secondary/20 text-foreground hover:border-primary/30'}`}
+                >{goal.label}</button>
+              ))}
+            </div>
+          </section>
 
           {/* Options */}
           <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[60vh] overflow-y-auto">
@@ -82,12 +111,12 @@ export default function UserTypeOnboarding({ onComplete }) {
             {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 p-2 text-xs text-red-300">{error}</p>}
             <button
               onClick={confirm}
-              disabled={!selected || saving}
+              disabled={!selected || !selectedGoal || saving}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl eyra-gradient text-white font-semibold text-sm disabled:opacity-40 hover:opacity-90 transition-opacity"
             >
               {saving
-                ? <><Loader2 size={15} className="animate-spin" /> Personalizing EYRA...</>
-                : <><Sparkles size={15} /> Start with EYRA <ArrowRight size={14} /></>
+                ? <><Loader2 size={15} className="animate-spin" /> Saving your goal...</>
+                : <><Sparkles size={15} /> Save goal and continue <ArrowRight size={14} /></>
               }
             </button>
             <p className="text-[10px] text-muted-foreground text-center mt-2">
