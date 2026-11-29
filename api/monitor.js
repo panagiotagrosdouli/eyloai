@@ -41,7 +41,9 @@ export async function fetchResearchProvider(url, options = {}) {
       const response = await fetch(url, { ...options, signal: AbortSignal.timeout(12_000) });
       if (response.ok) return response;
       lastResponse = response;
-      if (response.status !== 429 && response.status < 500) break;
+      // A rate-limited request must not immediately consume another quota slot.
+      // The scheduler will report the failed check instead of an empty result.
+      if (response.status < 500) break;
     } catch (error) {
       // Network disconnects and provider timeouts are transient. A second
       // failed attempt still rejects so the watchlist is counted as failed.
@@ -63,6 +65,8 @@ async function searchOpenAlex(query) {
     || '',
   ).trim();
   if (contactEmail) params.set('mailto', contactEmail);
+  const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
+  if (apiKey) params.set('api_key', apiKey);
   const response = await fetchResearchProvider(`${OPENALEX_URL}?${params}`);
   if (!response.ok) throw new Error(`OpenAlex failed: ${response.status}`);
   const works = await readMonitorProviderRecords(response, 'openalex');
@@ -242,7 +246,7 @@ export default async function handler(request, response) {
         failedWatchlistIds.push(row.id);
         console.error('Watchlist monitoring failed', {
           watchlistId: row.id,
-          reason: result.reason instanceof Error ? result.reason.message : 'Unknown error',
+          status: result.reason?.status || null,
         });
         // Persist failure state for the next scheduler run and the owner UI.
         // Never store upstream exception text, which may include sensitive URLs.
@@ -281,7 +285,7 @@ export default async function handler(request, response) {
       completed_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Scheduled monitoring failed', { message: error instanceof Error ? error.message : 'Unknown error' });
+    console.error('Scheduled monitoring failed', { status: error?.status || null });
     return response.status(500).json({ error: 'Scheduled monitoring failed.' });
   }
 }
