@@ -1,11 +1,15 @@
 import { ExternalLink } from 'lucide-react';
 
+/** @param {{record: any, label?: string, url?: string}} props */
 export default function SourceRecordDetails({ record, label = 'View details in EYLO', url }) {
   const fields = [
-    ['Organization', record.organization || record.institution],
+    ['Organization', record.organization || record.institution || record.agency],
     ['Location', record.country],
     ['Source', record.source],
-    ['Published', record.published_at],
+    ['Published', record.published_at || record.year],
+    ['Authors', Array.isArray(record.authors) ? record.authors.filter(author => typeof author === 'string').join(', ') : record.authors],
+    ['DOI', record.doi],
+    ['Work arrangement', record.work_arrangement],
     ['Deadline', record.deadline],
     ['Funding', record.amount],
     ['Eligibility', record.eligibility],
@@ -13,11 +17,11 @@ export default function SourceRecordDetails({ record, label = 'View details in E
     ['Indexed works', record.works_count],
     ['Citations', record.citation_count ?? record.cited_by_count],
   ].filter(([, value]) => typeof value === 'number' || (typeof value === 'string' && value.trim()));
-  const description = record.description || record.abstract || record.biography;
+  const description = record.description || record.abstract || record.summary || record.biography;
   let sourceUrl;
   try {
     const parsed = new URL(url || record.source_url || record.profile_url || record.url);
-    if (['https:', 'http:'].includes(parsed.protocol)) sourceUrl = parsed.href;
+    if (['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password) sourceUrl = parsed.href;
   } catch { /* No valid source URL. */ }
   return (
     <details className="mt-3 w-full rounded-xl border border-border bg-card p-3 text-sm">
