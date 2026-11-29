@@ -407,7 +407,7 @@ function Editor({
                 ) : type === "select" ? (
                   <select
                     className={input}
-                    value={row[key]}
+                    value={row[key] ?? ""}
                     onChange={(e) => setRow({ ...row, [key]: e.target.value })}
                   >
                     {options.map((value) => (
@@ -419,7 +419,7 @@ function Editor({
                     rows={4}
                     className={input}
                     maxLength={key === "content" ? 20000 : 6000}
-                    value={row[key]}
+                    value={row[key] ?? ""}
                     disabled={
                       tool === "forms" &&
                       key === "definition" &&

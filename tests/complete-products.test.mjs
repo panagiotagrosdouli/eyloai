@@ -156,6 +156,29 @@ test("method planning, ethics approval references and conference dates do not fa
     }),
   );
 });
+
+test("Research Ethics captures withdrawal, participant-risk mitigation and sensitive-data access plans", () => {
+  const ethics = { ...record("ethics"), participants: "yes", consent: "planned", sensitive: "yes" };
+  assert.throws(() => validateWorkbenchRecord("ethics", ethics), /withdraw/);
+  ethics.withdrawal = "Contact the study team using the participant code; withdrawal is allowed until analysis.";
+  assert.throws(() => validateWorkbenchRecord("ethics", ethics), /risks/);
+  ethics.risk_mitigation = "Pause the interview if distress occurs and offer a support referral.";
+  assert.throws(() => validateWorkbenchRecord("ethics", ethics), /access/);
+  ethics.access_controls = "Only the named research team can access pseudonymized files; the key is stored separately.";
+  assert.doesNotThrow(() => validateWorkbenchRecord("ethics", ethics));
+  const preview = previewWorkbenchRecord("ethics", ethics);
+  assert.match(preview, /withdrawal is allowed until analysis/);
+  assert.match(preview, /support referral/);
+  assert.match(preview, /pseudonymized files/);
+  assert.match(preview, /not ethics approval/);
+
+  const legacy = { ...record("ethics"), participants: "yes", consent: "planned" };
+  delete legacy.withdrawal;
+  delete legacy.risk_mitigation;
+  delete legacy.access_controls;
+  assert.doesNotThrow(() => readWorkbench({ product_workbench: { ethics: { version: 1, records: [legacy] } } }, "ethics"));
+  assert.match(previewWorkbenchRecord("ethics", legacy), /Not recorded/);
+});
 test("skills link owned learning outcome IDs without claiming verified competence", () => {
   const skill = record("skills");
   const preview = previewWorkbenchRecord("skills", skill, {}, {

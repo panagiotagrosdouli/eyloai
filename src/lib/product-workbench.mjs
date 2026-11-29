@@ -75,6 +75,9 @@ export const WORKBENCH_TOOLS = {
       ],
       ["reference", "Approval reference URL", "text"],
       ["retention", "Retention and deletion plan", "textarea"],
+      ["withdrawal", "Participant withdrawal and contact route", "textarea"],
+      ["risk_mitigation", "Foreseeable risks and mitigations", "textarea"],
+      ["access_controls", "Data access and de-identification controls", "textarea"],
     ],
   },
   conferences: {
@@ -217,7 +220,8 @@ export function validateWorkbenchRecord(tool, row) {
   )
     throw new Error("Add a title and a supported record identity.");
   for (const [key, label, type, options] of config.fields) {
-    const value = row[key];
+    const optionalLegacyEthicsFields = tool === "ethics" && ["withdrawal", "risk_mitigation", "access_controls"].includes(key);
+    const value = row[key] ?? (optionalLegacyEthicsFields ? "" : row[key]);
     if (type === "projects") {
       if (
         !Array.isArray(value) ||
@@ -276,6 +280,12 @@ export function validateWorkbenchRecord(tool, row) {
       throw new Error("Describe the retention and deletion plan.");
     if (row.participants === "yes" && row.consent === "not_applicable")
       throw new Error("Human-participant plans need a consent plan.");
+    if (row.participants === "yes" && row.withdrawal !== undefined && !row.withdrawal.trim())
+      throw new Error("Describe how participants can withdraw and contact the study team.");
+    if (row.participants === "yes" && row.risk_mitigation !== undefined && !row.risk_mitigation.trim())
+      throw new Error("Describe foreseeable participant risks and how they will be mitigated.");
+    if (row.sensitive === "yes" && row.access_controls !== undefined && !row.access_controls.trim())
+      throw new Error("Describe who can access sensitive data and how it will be protected.");
     safeSource(row.reference, row.approval === "approved");
   }
   if (tool === "conferences") {
@@ -365,7 +375,7 @@ export function previewWorkbenchRecord(tool, row, projectNames = {}, learningOut
   if (tool === "methodology")
     return `Question: ${row.question}\nProposed approach: ${row.approach}\nReview: ${row.objective === "causal" ? "Define allocation, confounding controls and a causal identification strategy; observational associations alone do not establish causation." : row.objective === "qualitative" ? "Define sampling, researcher reflexivity, coding and interpretation review." : "Define the population, measures, missing-data handling and uncertainty."}\nLimitations: ${row.limitations || "Not yet recorded"}`;
   if (tool === "ethics")
-    return `Declared review: ${row.approval}; source: ${row.reference || "none"}\n${row.participants === "yes" ? "Review informed consent, withdrawal and participant protection." : "Document whether human-participant review applies."}\n${row.sensitive === "yes" ? "Review access restriction and data minimization." : "Record the data sensitivity assessment."}\nRetention: ${row.retention}\nUser-declared plan; not ethics approval.`;
+    return `Declared review: ${row.approval}; source: ${row.reference || "none"}\n${row.participants === "yes" ? "Human-participant consent: " + row.consent + "\nWithdrawal and contact route: " + (row.withdrawal || "Not recorded") + "\nForeseeable risks and mitigation: " + (row.risk_mitigation || "Not recorded") : "Document whether human-participant review applies."}\n${row.sensitive === "yes" ? "Data access and de-identification: " + (row.access_controls || "Not recorded") : "Record the data sensitivity assessment."}\nRetention: ${row.retention}\nUser-declared plan; not ethics approval.`;
   if (tool === "conferences")
     return `Conference: ${row.date}\nSubmission deadline: ${row.deadline}\nLocation: ${row.location}\nEstimated fee: ${row.fee} (currency to be confirmed with organizer)\nUser-supplied source: ${row.website}`;
   if (tool === "forms")
