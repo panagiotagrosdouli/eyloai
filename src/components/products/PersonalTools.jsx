@@ -123,8 +123,8 @@ function Memory() {
         throw new Error("Your account changed. Reload the workspace.");
       }
       const [notes, projects, messages] = await Promise.all([
-        base44.entities.Note.list("-updated_date", 1000),
-        base44.entities.Project.list("-updated_date", 1000),
+        base44.entities.Note.list("-updated_date", 1000, session.user.id),
+        base44.entities.Project.list("-updated_date", 1000, session.user.id),
         requireSupabase()
           .from("eyra_messages")
           .select("id,user_id,conversation_id,content,created_date")

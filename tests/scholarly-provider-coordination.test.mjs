@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import handler from '../api/discovery.js';
-import { createScholarlyProviderCoordinator, scholarlyCacheKey, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
+import { createScholarlyProviderCoordinator, ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
 import { scholarlyResilience } from '../server/scholarly-resilience.mjs';
 
 function response() {
@@ -57,6 +57,21 @@ test('coordinator uses server credentials, bounds cache values and validates sha
   await assert.rejects(coordinator.writeCache({ cacheKey: key, provider: 'arxiv', body: 'x'.repeat(2_097_153), contentType: 'application/atom+xml', ttlSeconds: 60 }), /unavailable/i);
 });
 
+test('missing coordination RPCs receive a safe schema-diagnostic code without exposing REST details', async () => {
+  const coordinator = createScholarlyProviderCoordinator({
+    env: env(),
+    fetchImpl: async () => new Response(JSON.stringify({ message: 'Could not find public.read_scholarly_provider_cache(p_cache_key) in the schema cache.' }), {
+      status: 404,
+      headers: { 'content-type': 'application/json' },
+    }),
+  });
+  await assert.rejects(
+    coordinator.readCache('a'.repeat(64)),
+    error => error instanceof ProviderCoordinationError && error.code === 'rpc_not_found'
+      && !error.message.includes('schema cache'),
+  );
+});
+
 test('Vercel discovery coordinates cache, quota, lease and successful provider result through shared RPCs', async () => {
   const originalFetch = globalThis.fetch;
   const originalEnv = { VERCEL: process.env.VERCEL, VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY };
@@ -93,6 +108,42 @@ test('Vercel discovery coordinates cache, quota, lease and successful provider r
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(originalEnv)) value === undefined ? delete process.env[key] : process.env[key] = value;
   }
+});
+
+test('missing hosted coordination schema remains fail-closed and produces a useful private diagnostic', async (t) => {
+  const oldEnv = Object.fromEntries(['VERCEL', 'VITE_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'].map(key => [key, process.env[key]]));
+  Object.assign(process.env, env());
+  const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  const calls = [];
+  const warnings = [];
+  scholarlyResilience.reset();
+  console.warn = (...args) => warnings.push(args);
+  globalThis.fetch = async input => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    calls.push(url.hostname === 'api.openalex.org' ? 'provider' : url.pathname.split('/').at(-1));
+    if (url.pathname.endsWith('/rpc/consume_discovery_rate_limit')) return Response.json([{ allowed: true, remaining: 9, retry_after_seconds: 0 }]);
+    if (url.pathname.endsWith('/rpc/read_scholarly_provider_cache')) return new Response(
+      JSON.stringify({ message: 'Could not find public.read_scholarly_provider_cache(p_cache_key) in the schema cache.' }),
+      { status: 404, headers: { 'content-type': 'application/json' } },
+    );
+    if (url.hostname === 'api.openalex.org') return Response.json({ results: [{ id: 'https://openalex.org/W-test' }] });
+    throw new Error('Unexpected test request.');
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+    scholarlyResilience.reset();
+    for (const [key, value] of Object.entries(oldEnv)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  });
+
+  const res = response();
+  await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.7' }, query: { provider: 'openalex_works', q: 'safe diagnostic test' } }, res);
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(res.payload, { error: 'Scholarly discovery is temporarily unavailable.', code: 'PROVIDER_COORDINATION_UNAVAILABLE' });
+  assert.deepEqual(calls, ['consume_discovery_rate_limit', 'read_scholarly_provider_cache']);
+  assert.deepEqual(warnings, [['EYLO_SCHOLARLY_COORDINATION_UNAVAILABLE', { code: 'rpc_not_found' }]]);
+  assert.doesNotMatch(JSON.stringify(res.payload), /schema cache|public\.read_scholarly/);
 });
 
 test('Vercel discovery serves a shared cached result without acquiring a provider lease', async () => {

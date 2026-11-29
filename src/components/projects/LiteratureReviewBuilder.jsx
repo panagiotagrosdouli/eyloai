@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, FileText, Loader2, Save, Sparkles } from 'lucide-react';
 import literatureReviewRegularFont from 'pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url';
 import literatureReviewBoldFont from 'pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf?url';
@@ -41,9 +41,16 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const generationControllerRef = useRef(null);
   const selectedPapers = useMemo(() => linkedPapers.filter(paper => selectedIds.includes(String(paper.id))), [linkedPapers, selectedIds]);
   const citedIds = sections.flatMap(section => (section.claims || []).flatMap(claim => claim.source_ids || []));
   const bibliography = bibliographyForSelectedPapers(linkedPapers, [...selectedIds, ...citedIds]);
+
+  useEffect(() => () => {
+    const activeController = generationControllerRef.current;
+    generationControllerRef.current = null;
+    activeController?.abort();
+  }, [project.id]);
 
   const togglePaper = id => setSelectedIds(previous => previous.includes(String(id))
     ? previous.filter(item => item !== String(id)) : [...previous, String(id)]);
@@ -51,12 +58,17 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
   const generate = async () => {
     if (!question.trim()) { setError('Enter a research question before drafting the review.'); return; }
     if (!selectedPapers.length) { setError('Select at least one publication linked to this project.'); return; }
+    generationControllerRef.current?.abort();
+    const controller = new AbortController();
+    generationControllerRef.current = controller;
     setGenerating(true); setError(''); setMessage('');
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         response_json_schema: LITERATURE_REVIEW_SCHEMA,
         prompt: buildLiteratureReviewPrompt({ question, searchScope, papers: selectedPapers }),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted || generationControllerRef.current !== controller) return;
       const validated = validateLiteratureReviewDraft(result, selectedPapers);
       const metadata = {
         research_question: question.trim(),
@@ -72,8 +84,15 @@ export default function LiteratureReviewBuilder({ project, savedPapers, onProjec
         ? 'A new EYRA draft is ready. Your edited review remains intact; use “Apply latest draft” only if you want to replace it.'
         : 'EYRA drafted a source-linked narrative review. Check each claim against the linked records and abstracts.');
     } catch {
-      setError('EYRA could not produce a validated source-linked review. Your saved work was not changed.');
-    } finally { setGenerating(false); }
+      if (!controller.signal.aborted && generationControllerRef.current === controller) {
+        setError('EYRA could not produce a validated source-linked review. Your saved work was not changed.');
+      }
+    } finally {
+      if (generationControllerRef.current === controller) {
+        generationControllerRef.current = null;
+        setGenerating(false);
+      }
+    }
   };
 
   const save = async () => {

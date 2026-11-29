@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { unzipSync, strFromU8 } from 'fflate';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   buildGrantProposalPrompt, classifyGrantRequirement, exportGrantProposalMarkdown, extractGrantCallRequirements,
   mergeResearcherGrantEdits, reviewGrantProposal, safeOfficialCallUrl,
   validateGrantProposalDraft, validateGrantProposalInputs, validateGrantRequirementProvenance,
 } from '../src/lib/grant-proposal.mjs';
 import { createGrantProposalDocx } from '../src/lib/grant-proposal-docx.mjs';
+import { createGrantProposalPdf } from '../src/lib/grant-proposal-pdf.mjs';
 
 const call = extractGrantCallRequirements({
   title: 'Open Research Call 2026',
@@ -270,6 +273,55 @@ test('Markdown and actual DOCX exports preserve source provenance, bibliography,
   assert.match(documentXml, /Αθήνα, €5,000/);
   assert.match(documentXml, /w:tbl/);
   assert.match(metadataXml, /Researcher-reviewed grant proposal draft with call provenance/);
+});
+
+test('grant proposal PDF preserves Unicode, call provenance and provisional planning without inventing a submission', async () => {
+  const font = async name => Uint8Array.from(await readFile(new URL(`../node_modules/pdfjs-dist/standard_fonts/${name}`, import.meta.url))).buffer;
+  const [regularFont, boldFont] = await Promise.all([font('LiberationSans-Regular.ttf'), font('LiberationSans-Bold.ttf')]);
+  const blob = await createGrantProposalPdf({
+    call_source: { title: 'Ερευνητική πρόσκληση', url: 'https://funding.example.org/call' },
+    project_idea: 'Μελέτη κλιματικής ανθεκτικότητας', discipline_label: 'Public health', language_label: 'Ελληνικά',
+    call_requirements: [{ id: 'r1', quote: 'Applicants must include a summary.', source_document_name: 'call.pdf', page: 3, confirmation_status: 'confirmed' }],
+    edited_sections: [{ heading: 'Σύνοψη', content: 'Κείμενο που απαιτεί έλεγχο από τον ερευνητή.', requirement_ids: ['r1'], source_ids: ['paper-1'] }],
+    bibliography: [
+      { id: 'paper-1', authors: 'Α. Παπαδόπουλος', year: '2025', title: 'Climate resilience', doi: '10.1234/example', url: 'https://doi.org/10.1234/example' },
+      { id: 'unsafe', authors: 'Untrusted', title: 'Unsafe link', url: 'javascript:alert(1)' },
+    ],
+    draft: {
+      work_packages: [{ code: 'WP1', title: 'Field study', objective: 'Collect local observations', activities: ['Recruit participants'], deliverables: ['Dataset'], milestones: [], partner_name: '' }],
+      timeline: [{ sequence: '1', work_package_code: 'WP1', milestone: 'Protocol review', dependency: '' }],
+      risks: [{ risk: 'Recruitment delay', likelihood: 'medium', impact: 'high', mitigation: 'Monitor accrual', owner: '' }],
+      budget_lines: [{ category: 'Travel', amount_text: '€2,000', basis: 'Researcher supplied', figure_id: 'budget-1' }],
+    },
+  }, { regularFont, boldFont });
+  const task = getDocument({ data: new Uint8Array(await blob.arrayBuffer()), disableFontFace: true, useSystemFonts: false });
+  const pdf = await task.promise;
+  const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, index) => {
+    const page = await pdf.getPage(index + 1);
+    const content = await page.getTextContent();
+    return content.items.map(item => item.str).join(' ');
+  }));
+  const text = pages.join('\n');
+  assert.ok(blob.size > 5_000);
+  assert.match(text, /Grant proposal draft/);
+  assert.match(text, /Ερευνητική πρόσκληση/);
+  assert.match(text, /Α\. Παπαδόπουλος/);
+  assert.match(text, /Applicants must include a summary/);
+  assert.match(text, /WP1/);
+  assert.match(text, /Recruitment delay/);
+  assert.match(text, /€2,000/);
+  assert.match(text, /Not submitted/);
+  assert.doesNotMatch(text, /javascript:/);
+  assert.ok(pages.every((page, index) => page.includes(`${index + 1}/${pdf.numPages}`)));
+  await task.destroy();
+});
+
+test('grant proposal PDF omits unsafe sources and fails when Unicode fonts are missing', async () => {
+  await assert.rejects(createGrantProposalPdf({ call_source: {} }), /Unicode fonts are required/);
+  const component = await readFile(new URL('../src/components/projects/GrantProposalBuilder.jsx', import.meta.url), 'utf8');
+  assert.match(component, /createGrantProposalPdf/);
+  assert.match(component, /onClick=\{exportPdf\}/);
+  assert.match(component, /Export PDF/);
 });
 
 test('researcher-edited grant sections survive later model drafts', () => {

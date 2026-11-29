@@ -37,6 +37,7 @@ import { buildProjectPlanDraft, acceptProjectPlanDraft } from '@/lib/project-pla
 import { canStartWorkplanTask, getWorkplanProgress, normalizeWorkplan, validateWorkplan } from '@/lib/project-workplan.mjs';
 import { appendApprovedRoadmapTasks, roadmapSaveReceipt } from '@/lib/research-roadmap-studio.mjs';
 import { safeResearchSourceUrl } from '@/lib/research-source-url.mjs';
+import { mergeProjectSaveForOpenProject } from '@/lib/project-save-boundary.mjs';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Target },
@@ -85,6 +86,10 @@ export default function ProjectDetail() {
   const [workplanError, setWorkplanError] = useState('');
   const [savingWorkplan, setSavingWorkplan] = useState(false);
   const { toast } = useToast();
+
+  const acceptProjectSave = saved => {
+    setProject(current => mergeProjectSaveForOpenProject(current, saved, id));
+  };
 
   useEffect(() => {
     loadAll();
@@ -647,7 +652,7 @@ Rules:
 
       {activeTab === 'reproducibility' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <ReproducibilityReview project={project} onSaved={saved => setProject(current => ({ ...current, ...saved }))} />
+          <ReproducibilityReview project={project} onSaved={acceptProjectSave} />
         </motion.div>
       )}
 
@@ -675,34 +680,34 @@ Rules:
             key={id}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
             onPapersChanged={setSavedPapers}
           />
           <LiteratureReviewBuilder
             key={`${id}-literature-review`}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
           />
           <ResearchProposalBuilder
             key={`${id}-research-proposal`}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
             onPapersChanged={setSavedPapers}
           />
           <GrantProposalBuilder
             key={`${id}-grant-proposal`}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
             onPapersChanged={setSavedPapers}
           />
           <ResearchMethodologyStudio
             key={`${id}-research-methodology`}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
           />
           <ScientificEvaluationPanel key={id + '-scientific-evaluation'} project={project} savedPapers={savedPapers} />
           <ResearchRoadmapStudio
@@ -727,7 +732,7 @@ Rules:
             key={`${id}-scientific-quality-review`}
             project={project}
             savedPapers={savedPapers}
-            onProjectSaved={saved => setProject(previous => ({ ...previous, ...saved }))}
+            onProjectSaved={acceptProjectSave}
           />
           {savedPapers.length ? savedPapers.map(paper => (
             <article key={paper.id} className="rounded-xl border border-border bg-card p-4 sm:p-5">
