@@ -247,7 +247,10 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Projects</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.projects}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Active Notes</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.notes || 0}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Tasks</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.tasks || 0}</p></div>
+            <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Papers with OpenAlex work ID</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.papersWithOpenAlexId} / {graph.coverage.papers}</p></div>
+            <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Matched OpenAlex citation links</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.citationLinks}</p></div>
           </div>
+          <p className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground" aria-label="Citation network coverage limits">Citation edges use OpenAlex referenced-work IDs that match between the saved publications loaded here. {graph.coverage.unmatchedOpenAlexReferences} unique OpenAlex references do not match a loaded saved publication; {graph.coverage.papersWithoutOpenAlexId} saved papers have no recognized OpenAlex work ID. Up to 250 recent saved papers are loaded. Counts describe this saved subset and do not establish complete citation coverage, bibliographic identity verification or scientific support.</p>
 
           <section className="eylo-surface mb-4 p-4 sm:p-5" aria-label="Knowledge graph filters">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

@@ -1189,6 +1189,9 @@ try {
 
 
   // Real React forms and canonical Project SDK; transport remains synthetic.
+  const experimentFileId = 'd0000000-0000-4000-8000-000000000001';
+  tables.eylo_files.push({ id: experimentFileId, user_id: user.id, project_id: tables.projects[0].id, name: 'Pilot dataset.csv', mime_type: 'text/csv', size_bytes: 128, description: 'Fixture metadata only', updated_at: now() });
+  tables.eylo_file_versions.push({ id: 'd0000000-0000-4000-8000-000000000002', file_id: experimentFileId, user_id: user.id, version_number: 1, mime_type: 'text/csv', size_bytes: 128, storage_path: `${user.id}/${experimentFileId}/fixture.csv` });
   for (const [kind, title, singular, fields] of [
     ['journal', 'Research Journal', 'entry', { Observation: 'Measured a lower response rate', 'Interpretation and uncertainty': 'Small sample; uncertain', 'Next step': 'Repeat collection' }],
     ['experiments', 'Experiment Lab', 'experiment', { Hypothesis: 'A testable hypothesis', 'Method and analysis plan': 'Compare supplied measurements', 'Observed result': 'No difference observed', 'Limitations and deviations': 'Exploratory sample' }],
@@ -1200,8 +1203,10 @@ try {
     await page.getByRole('button', { name: `New ${singular}`, exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(`${title} private fixture`);
     for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value);
+    if (kind === 'experiments') await page.getByLabel('Pilot dataset.csv', { exact: true }).check();
     await page.getByRole('button', { name: 'Save record', exact: true }).click();
     await page.getByText('Record saved to this project.', { exact: true }).waitFor();
+    if (kind === 'experiments') assert.deepEqual(project.data.experiment_records[0].file_ids, [experimentFileId]);
     await page.reload();
     await page.getByRole('heading', { name: `${title} private fixture`, exact: true }).waitFor();
     await page.getByRole('button', { name: `Edit ${singular}`, exact: true }).click();
@@ -1220,6 +1225,7 @@ try {
     const download = await downloadEvent; const stream = await download.createReadStream(); let content = '';
     for await (const chunk of stream) content += chunk;
     const exported = JSON.parse(content); assert.equal(exported.workspace, kind); assert.equal(exported.records[0].title, `${title} retained draft`);
+    if (kind === 'experiments') { assert.deepEqual(exported.records[0].file_ids, [experimentFileId]); assert.match(exported.disclosure, /no file bytes are included/); }
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileWidth = await page.evaluate(() => {
       const viewportWidth = innerWidth;

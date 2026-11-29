@@ -17,6 +17,7 @@ import {
 import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
+import { buildResearchFigureSvg } from '@/lib/research-figure.mjs';
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 
@@ -205,6 +206,22 @@ export default function ResearchDataLab() {
       const link = document.createElement('a');
       link.href = url;
       link.download = 'research-data-quality.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const exportFigure = () => {
+    if (!selectedChartColumn || !plottedRows.length) return;
+    const blob = new Blob([buildResearchFigureSvg(selectedChartColumn, plottedRows)], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'research-figure.svg';
       document.body.append(link);
       link.click();
       link.remove();
@@ -623,12 +640,17 @@ export default function ResearchDataLab() {
                   <p className="mt-1 text-sm text-muted-foreground">Rows are shown in file order; missing values are skipped.</p>
                 </div>
                 {numericColumns.length > 0 && (
-                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                    Numeric column
-                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => setChartColumn(event.target.value)} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-                      {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
-                    </select>
-                  </label>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                      Numeric column
+                      <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => setChartColumn(event.target.value)} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                        {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" onClick={exportFigure} disabled={!plottedRows.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+                      <Download className="h-4 w-4" aria-hidden="true" /> Export editable SVG
+                    </button>
+                  </div>
                 )}
               </div>
               {selectedChartColumn ? (

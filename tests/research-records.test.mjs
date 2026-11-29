@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords } from '../src/lib/research-records.mjs';
 const id = 'a0000000-0000-4000-8000-000000000001';
 const entry = (kind = 'journal') => ({ ...createResearchRecord(kind, id, '2026-11-13'), title: 'Private record', observation: 'Observed measurements', hypothesis: 'A testable hypothesis', method: 'Predefined comparison', venue: 'User-supplied venue' });
@@ -20,6 +21,23 @@ test('experiments require observed results to complete and published records req
  assert.doesNotThrow(() => validateResearchRecord('experiments', { ...entry('experiments'), status: 'completed', result: 'No difference observed' }));
  assert.throws(() => validateResearchRecord('publications', { ...entry('publications'), status: 'published' }), /reference/);
  assert.doesNotThrow(() => validateResearchRecord('publications', { ...entry('publications'), status: 'published', reference: '10.1234/user-supplied' }));
+});
+test('Experiment Lab can reference only bounded unique EYLO Files while legacy records remain readable', () => {
+ const fileId = 'b0000000-0000-4000-8000-000000000001';
+ const experiment = entry('experiments');
+ const { file_ids: _defaultFileIds, ...legacy } = experiment;
+ assert.deepEqual(readResearchRecords('experiments', { experiment_records: [legacy] })[0].file_ids, undefined);
+ assert.deepEqual(validateResearchRecord('experiments', { ...legacy, file_ids: [fileId] }).file_ids, [fileId]);
+ for (const file_ids of [[fileId, fileId], ['not-a-file'], Array(21).fill(fileId)]) {
+  assert.throws(() => validateResearchRecord('experiments', { ...experiment, file_ids }), /file attachments/);
+ }
+ const exported = exportResearchRecords('experiments', { id: 'project-id', title: 'Project', experiment_records: [{ ...experiment, file_ids: [fileId] }] });
+ assert.deepEqual(exported.records[0].file_ids, [fileId]);
+ assert.match(exported.disclosure, /no file bytes are included/);
+ const page = readFileSync(new URL('../src/pages/ProjectResearchRecords.jsx', import.meta.url), 'utf8');
+ assert.match(page, /privateFiles\.list\(\{ projectId: id \}\)/);
+ assert.match(page, /file\.project_id === id/);
+ assert.match(page, /file_ids/);
 });
 test('corrupt, duplicate and over-budget stored collections cannot be silently overwritten', () => {
  for (const rows of [{}, [entry(), entry()], [entry(), { ...entry(), version: 2 }], Array(101).fill(entry())]) assert.throws(() => researchRecordPatch('journal', { research_journal: rows }, entry()));

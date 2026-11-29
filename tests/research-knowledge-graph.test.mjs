@@ -160,6 +160,23 @@ test('citation edges require a matching saved OpenAlex work and shared-topic lin
   assert.match(similarity.provenance, /not a citation or proof/);
 });
 
+test('citation graph normalizes provider identity and exposes incomplete saved-record coverage', () => {
+  const graph = buildResearchKnowledgeGraph({ papers: [
+    { id: 'doi-work', source_id: 'https://doi.org/10.1234/example', openalex_id: openAlex('W1'), title: 'DOI-identified work', referenced_work_ids: [openAlex('W2'), openAlex('W404'), 'unrecognized-id'] },
+    { id: 'openalex-work', source_id: 'w2', title: 'Referenced work' },
+    { id: 'without-provider-id', source_id: 'provider:record-3', title: 'Unmapped work' },
+  ] });
+  assert.equal(graph.edges.filter(edge => edge.kind === 'citation').length, 1);
+  assert.equal(graph.coverage.citationProvider, 'OpenAlex');
+  assert.equal(graph.coverage.papersWithOpenAlexId, 2);
+  assert.equal(graph.coverage.papersWithoutOpenAlexId, 1);
+  assert.equal(graph.coverage.referenceFields, 3);
+  assert.equal(graph.coverage.uniqueOpenAlexReferences, 2);
+  assert.equal(graph.coverage.matchedReferences, 1);
+  assert.equal(graph.coverage.unmatchedOpenAlexReferences, 1);
+  assert.equal(graph.coverage.unrecognizedReferenceIds, 1);
+});
+
 test('shared-topic inference stays bounded for large saved collections', () => {
   const papers = Array.from({ length: 100 }, (_, index) => ({
     id: `paper-${index}`,
@@ -216,5 +233,7 @@ test('Knowledge Graph is routed behind authentication and available in the works
   assert.match(page, /getUsableSession\(\{ required: true, validate: true \}\)/);
   assert.match(page, /supabase: requireSupabase\(\)/);
   assert.match(page, /Learning courses/);
+  assert.match(page, /Citation edges use OpenAlex referenced-work IDs/);
+  assert.match(page, /unmatchedOpenAlexReferences/);
   assert.match(app, /<Route element=\{<ProtectedRoute \/>\}>[\s\S]*<Route element=\{<AppLayout \/>\}>/);
 });

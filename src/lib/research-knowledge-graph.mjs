@@ -2,7 +2,6 @@ const OPENALEX_ENTITY = /^https:\/\/openalex\.org\/([WATPI]\d+)$/i;
 const OPENALEX_AUTHOR = /^https:\/\/openalex\.org\/A\d+$/i;
 const OPENALEX_INSTITUTION = /^https:\/\/openalex\.org\/I\d+$/i;
 const OPENALEX_TOPIC = /^https:\/\/openalex\.org\/T\d+$/i;
-const OPENALEX_WORK = /^https:\/\/openalex\.org\/W\d+$/i;
 const MAX_SAVED_RECORDS = 250;
 
 function safeExternalUrl(value) {
@@ -37,6 +36,16 @@ function topicKey(topic) {
 
 function listOf(value) {
   return Array.isArray(value) ? value : [];
+}
+
+function openAlexWorkId(paper) {
+  for (const value of [paper?.openalex_id, paper?.source_id]) {
+    const raw = String(value || '').trim();
+    const uri = raw.match(OPENALEX_ENTITY);
+    const id = uri?.[1] || raw.match(/^(W\d+)$/i)?.[1];
+    if (id && /^W\d+$/i.test(id)) return `https://openalex.org/${id.toUpperCase()}`;
+  }
+  return '';
 }
 
 export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], courses = [], lessons = [] } = {}) {
@@ -130,10 +139,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     const recordId = stableRecordId(paper?.id) || stableRecordId(paper?.source_id);
     if (!recordId) continue;
     const nodeId = `paper:${recordId}`;
-    const rawWorkId = String(paper.source_id || paper.openalex_id || '').trim();
-    const workId = rawWorkId.match(OPENALEX_ENTITY)?.[1] || rawWorkId.match(/^(W\d+)$/i)?.[1];
-    const normalizedWorkId = workId && workId.startsWith('W') ? `https://openalex.org/${workId}` : '';
-    const openalexId = normalizedWorkId || (OPENALEX_WORK.test(String(paper.source_id || '')) ? String(paper.source_id) : '');
+    const openalexId = openAlexWorkId(paper);
     const sourceUrl = safeExternalUrl(paper.url) || openalexId;
     addNode(nodes, {
       id: nodeId,
@@ -319,9 +325,10 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
 
   for (const [nodeId, { paper, openalexId }] of paperNodes) {
     if (openalexId) {
-      for (const referencedWorkId of listOf(paper.referenced_work_ids).slice(0, 100)) {
-        if (!OPENALEX_WORK.test(String(referencedWorkId))) continue;
-        const cited = openAlexPapers.get(String(referencedWorkId));
+      for (const value of listOf(paper.referenced_work_ids).slice(0, 100)) {
+        const referencedWorkId = openAlexWorkId({ source_id: value });
+        if (!referencedWorkId) continue;
+        const cited = openAlexPapers.get(referencedWorkId);
         if (!cited) continue;
         addEdge(edges, {
           from: nodeId,
@@ -366,6 +373,22 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     }
   }
 
+  const sourceWorkIds = new Set([...paperNodes.values()].map(row => row.openalexId).filter(Boolean));
+  const referenceIds = new Set();
+  let referenceFields = 0;
+  let unrecognizedReferenceIds = 0;
+  for (const { paper, openalexId } of paperNodes.values()) {
+    if (!openalexId) continue;
+    for (const value of listOf(paper.referenced_work_ids).slice(0, 100)) {
+      referenceFields += 1;
+      const referencedId = openAlexWorkId({ source_id: value });
+      if (referencedId) referenceIds.add(referencedId);
+      else unrecognizedReferenceIds += 1;
+    }
+  }
+  const matchedReferences = [...referenceIds].filter(id => sourceWorkIds.has(id)).length;
+  const citationLinks = [...edges.values()].filter(edge => edge.kind === 'citation').length;
+
   return {
     nodes: [...nodes.values()],
     edges: [...edges.values()],
@@ -378,7 +401,15 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       courses: courseIds.size,
       lessons: [...nodes.values()].filter(node => node.type === 'lesson').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
-      citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
+      citationProvider: 'OpenAlex',
+      papersWithOpenAlexId: [...paperNodes.values()].filter(row => row.openalexId).length,
+      papersWithoutOpenAlexId: [...paperNodes.values()].filter(row => !row.openalexId).length,
+      referenceFields,
+      uniqueOpenAlexReferences: referenceIds.size,
+      matchedReferences,
+      unmatchedOpenAlexReferences: referenceIds.size - matchedReferences,
+      unrecognizedReferenceIds,
+      citationLinks,
       inferredTopicLinks: [...edges.values()].filter(edge => edge.inferred).length,
     },
   };

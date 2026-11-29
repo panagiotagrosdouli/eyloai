@@ -1,0 +1,50 @@
+const XML_ESCAPES = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' });
+
+function xml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => XML_ESCAPES[character]);
+}
+
+function finiteRows(rows) {
+  if (!Array.isArray(rows) || rows.length > 80) throw new Error('Figures support at most 80 plotted rows.');
+  return rows.map(({ row, value }) => {
+    if (!Number.isSafeInteger(row) || row < 1 || !Number.isFinite(value)) throw new Error('Figure rows must contain a positive row number and a finite value.');
+    return { row, value };
+  });
+}
+
+/** Build a self-contained, editable SVG for the exact values shown by the Data Lab chart. */
+export function buildResearchFigureSvg(column, inputRows) {
+  const label = String(column || '').trim();
+  if (!label || label.length > 200) throw new Error('A figure label between 1 and 200 characters is required.');
+  const rows = finiteRows(inputRows);
+  if (!rows.length) throw new Error('At least one numeric value is required to export a figure.');
+
+  const width = 800;
+  const height = 300;
+  const left = 64;
+  const top = 35;
+  const plotWidth = 720;
+  const plotHeight = 210;
+  const min = Math.min(0, ...rows.map(({ value }) => value));
+  const max = Math.max(1, ...rows.map(({ value }) => value));
+  const range = max - min || 1;
+  const zeroY = top + ((max / range) * plotHeight);
+  const step = plotWidth / rows.length;
+  const barWidth = Math.max(2, Math.min(28, step * 0.7));
+  const ticks = Array.from({ length: 5 }, (_, index) => {
+    const value = max - ((range * index) / 4);
+    const y = top + ((index / 4) * plotHeight);
+    return `<g><line x1="${left}" y1="${y}" x2="${left + plotWidth}" y2="${y}" stroke="#cbd5e1" stroke-dasharray="4 4"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#334155">${xml(Number(value.toPrecision(6)))}</text></g>`;
+  }).join('');
+  const bars = rows.map(({ row, value }, index) => {
+    const valueY = top + (((max - value) / range) * plotHeight);
+    const y = value >= 0 ? valueY : zeroY;
+    const barHeight = Math.max(1, Math.abs(zeroY - valueY));
+    const x = left + (index * step) + ((step - barWidth) / 2);
+    return `<rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="2" fill="#2563eb"><title>Row ${row}: ${xml(value)}</title></rect>`;
+  }).join('');
+  const tickIndexes = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])];
+  const xTicks = tickIndexes.map((index) => `<text x="${left + (index * step) + (step / 2)}" y="265" text-anchor="middle" font-size="11" fill="#334155">${rows[index].row}</text>`).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="figure-title figure-description">\n<title id="figure-title">${xml(label)} values by row</title>\n<desc id="figure-description">Bar chart of ${xml(label)} by row number. Shows ${rows.length} numeric observations in file order.</desc>\n<rect width="100%" height="100%" fill="#ffffff"/>\n<text x="${width / 2}" y="20" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#0f172a">${xml(label)} values by row</text>\n${ticks}\n<line x1="${left}" y1="${zeroY}" x2="${left + plotWidth}" y2="${zeroY}" stroke="#475569"/>\n${bars}\n${xTicks}\n<text x="${left + (plotWidth / 2)}" y="290" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">Row number</text>\n</svg>\n`;
+}

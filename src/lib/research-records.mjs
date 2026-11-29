@@ -10,7 +10,7 @@ const text = value => typeof value === 'string' ? value.trim() : '';
 export function createResearchRecord(kind, id = crypto.randomUUID(), today = new Date().toISOString().slice(0, 10)) {
   const config = RESEARCH_WORKSPACES[kind];
   if (!config) throw new Error('Unknown research workspace.');
-  return { version: 1, id, title: '', date: today, due_date: '', status: config.statuses[0], source_url: '', ...Object.fromEntries(config.fields.map(([key]) => [key, ''])) };
+  return { version: 1, id, title: '', date: today, due_date: '', status: config.statuses[0], source_url: '', ...Object.fromEntries(config.fields.map(([key]) => [key, ''])), ...(kind === 'experiments' ? { file_ids: [] } : {}) };
 }
 export function validateResearchRecord(kind, record) {
   const config = RESEARCH_WORKSPACES[kind];
@@ -25,6 +25,12 @@ export function validateResearchRecord(kind, record) {
     let url;
     try { url = new URL(record.source_url); } catch { throw new Error('Use a complete HTTPS source URL.'); }
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Use an HTTPS source URL without embedded credentials.');
+  }
+  if (kind === 'experiments') {
+    const fileIds = record.file_ids ?? [];
+    if (!Array.isArray(fileIds) || fileIds.length > 20 || fileIds.some(id => !uuid.test(id)) || new Set(fileIds).size !== fileIds.length) {
+      throw new Error('Experiment file attachments must be up to 20 unique EYLO File identifiers.');
+    }
   }
   if (kind === 'experiments' && record.status === 'completed' && !text(record.result)) throw new Error('Record the observed result before completing an experiment.');
   if (kind === 'publications' && record.status === 'published' && !text(record.reference) && !text(record.source_url)) throw new Error('Add a DOI, submission reference or source URL for a published record.');
@@ -55,5 +61,5 @@ export function researchRecordPatch(kind, project, record, remove = false) {
   return { [RESEARCH_WORKSPACES[kind].key]: next };
 }
 export function exportResearchRecords(kind, project) {
-  return { format: 'eylo-project-research-records', version: 1, workspace: kind, project: { id: project.id, title: project.title }, records: readResearchRecords(kind, project), disclosure: 'Private user-entered records. Source links and publication statuses are not independently verified. This is a portable snapshot, not an immutable audit trail or proof of reproducibility.' };
+  return { format: 'eylo-project-research-records', version: 1, workspace: kind, project: { id: project.id, title: project.title }, records: readResearchRecords(kind, project), disclosure: 'Private user-entered records. Experiment file_ids are references to private EYLO Files; no file bytes are included. Source links and publication statuses are not independently verified. This is a portable snapshot, not an immutable audit trail or proof of reproducibility.' };
 }
