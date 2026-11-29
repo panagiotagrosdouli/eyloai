@@ -29,8 +29,7 @@ test('a stale wrong-ID response is rejected and never displayed as a different p
 
 test('a save response from a project that is no longer open cannot overwrite the current project', () => {
   assert.match(source, /const acceptProjectSave = saved => \{/);
-  assert.match(source, /if \(!saved \|\| saved\.id !== id\) return/);
-  assert.match(source, /current\?\.id === id \? \{ \.\.\.current, \.\.\.saved \} : current/);
+  assert.match(source, /mergeProjectSaveForOpenProject\(current, saved, id\)/);
   assert.ok((source.match(/onProjectSaved=\{acceptProjectSave\}/g) || []).length >= 6);
   assert.match(source, /onSaved=\{acceptProjectSave\}/);
 });

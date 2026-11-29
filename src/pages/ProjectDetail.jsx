@@ -37,6 +37,7 @@ import { buildProjectPlanDraft, acceptProjectPlanDraft } from '@/lib/project-pla
 import { canStartWorkplanTask, getWorkplanProgress, normalizeWorkplan, validateWorkplan } from '@/lib/project-workplan.mjs';
 import { appendApprovedRoadmapTasks, roadmapSaveReceipt } from '@/lib/research-roadmap-studio.mjs';
 import { safeResearchSourceUrl } from '@/lib/research-source-url.mjs';
+import { mergeProjectSaveForOpenProject } from '@/lib/project-save-boundary.mjs';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Target },
@@ -87,8 +88,7 @@ export default function ProjectDetail() {
   const { toast } = useToast();
 
   const acceptProjectSave = saved => {
-    if (!saved || saved.id !== id) return;
-    setProject(current => current?.id === id ? { ...current, ...saved } : current);
+    setProject(current => mergeProjectSaveForOpenProject(current, saved, id));
   };
 
   useEffect(() => {
