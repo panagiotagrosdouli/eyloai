@@ -19,3 +19,8 @@ test('Memory blocks cross-account session responses and stale in-flight loads', 
   assert.match(memory, /loadedOwnerId === user\?\.id/);
   assert.match(memory, /disabled=\{state\.busy \|\| !user\?\.id\}/);
 });
+
+test('Memory source repositories reject owner changes during individual reads', () => {
+  assert.match(memory, /Note\.list\("-updated_date", 1000, session\.user\.id\)/);
+  assert.match(memory, /Project\.list\("-updated_date", 1000, session\.user\.id\)/);
+});
