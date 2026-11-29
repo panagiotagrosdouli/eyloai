@@ -498,3 +498,12 @@ No production migration, production data write, production deployment, live bill
 | DOCX package checks | PASS LOCALLY | The focused test unpacks generated Office documents to check package entries, Greek prose, citations, content bounds, unsafe-link rejection, and the actual export UI control. |
 | PDF availability | DISCLOSED AS UNAVAILABLE | The review workspace states that PDF export is not available yet. Markdown and DOCX are implemented; PDF generation remains incomplete. |
 | Full repository validation and hosted CI | LOCAL PASS; EXACT-HEAD PENDING PUSH | The reconciled tree through `fc808e6` passed `npm run check` with 1,396 Node tests and generated DOCX package checks. `node --check tests/e2e-library-context.mjs` passed after the subsequent `0899bb6` fixture adjustment. Publish the implementation and review exact-head Actions. PDF export fidelity and hosted review acceptance remain incomplete. |
+
+## 29 November continuation — Daily Mission account-switch boundary
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Private paper context ownership | REPAIRED LOCALLY | Daily Mission source retrieval now passes the authenticated `ownerId` to the owner-checked entity API. A generation guard stops before the model call if the owner/project request becomes stale while papers load. |
+| In-flight model request | REPAIRED LOCALLY | Owner/project effect cleanup aborts the active EYRA request through its supported `AbortSignal`; stale results cannot be cached or shown. |
+| Regression coverage | PASS FOCUSED | `tests/daily-missions-integration.test.mjs` now asserts owner-scoped source reads, signal propagation/cancellation, and a generation check before invoking EYRA. The focused mission tests and ESLint passed (7/7 tests); the full local check is running. |
+| Release boundary | PRESERVED | This change only guards private context and in-memory/UI request lifecycle. No production data or deployment operation occurred. |

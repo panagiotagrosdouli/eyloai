@@ -31,6 +31,7 @@ function ProjectMissions({ ownerId, project, globalCompleted, onToggle }) {
 
   const cacheKey = projectMissionCacheKey(ownerId, project.id);
   const requestGeneration = useRef(0);
+  const activeRequestRef = useRef(null);
 
   useEffect(() => {
     const generation = ++requestGeneration.current;
@@ -45,7 +46,11 @@ function ProjectMissions({ ownerId, project, globalCompleted, onToggle }) {
         // Cached suggestions are optional; the researcher can still generate a fresh list.
       }
     }
-    return () => { requestGeneration.current += 1; };
+    return () => {
+      requestGeneration.current += 1;
+      activeRequestRef.current?.abort();
+      activeRequestRef.current = null;
+    };
   }, [cacheKey]);
 
   const generate = async () => {
@@ -54,16 +59,21 @@ function ProjectMissions({ ownerId, project, globalCompleted, onToggle }) {
       return;
     }
     const generation = ++requestGeneration.current;
+    activeRequestRef.current?.abort();
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
     setLoading(true);
     setError('');
 
     try {
       let savedPapers = [];
       try {
-        savedPapers = await base44.entities.SavedPaper.list('-created_date', 10);
-      } catch {
+        savedPapers = await base44.entities.SavedPaper.list('-created_date', 10, ownerId);
+      } catch (failure) {
+        if (failure?.code === 'ENTITY_OWNER_CHANGED' || failure?.code === 'ENTITY_OWNER_MISMATCH') return;
         // Project fields remain enough to generate a useful first task list.
       }
+      if (generation !== requestGeneration.current || controller.signal.aborted) return;
 
       const paperContext = savedPapers.length > 0
         ? `\nSaved papers in library (use these for specific read tasks):\n${savedPapers.slice(0, 5).map(p => `- "${p.title}" by ${p.authors || 'Unknown'} (${p.year || ''})`).join('\n')}`
@@ -104,9 +114,10 @@ Return JSON array "tasks":
             },
           },
         },
+        signal: controller.signal,
       });
       const nextTasks = normalizeProjectMissionTasks(result);
-      if (generation !== requestGeneration.current) return;
+      if (generation !== requestGeneration.current || controller.signal.aborted) return;
       setTasks(nextTasks);
       if (cacheKey) {
         try { localStorage.setItem(cacheKey, JSON.stringify(nextTasks)); } catch {
@@ -119,6 +130,7 @@ Return JSON array "tasks":
         setError('EYRA could not create a valid task list. Check the AI service and try again.');
       }
     } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
       if (generation === requestGeneration.current) setLoading(false);
     }
   };
