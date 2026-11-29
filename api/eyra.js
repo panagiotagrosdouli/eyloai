@@ -60,7 +60,10 @@ export default async function handler(request, response) {
   try {
     let identity;
     try { identity = await authenticate(request.headers.authorization); }
-    catch {
+    catch (error) {
+      // Preserve the existing retryable timeout contract and sanitized logging.
+      if (error?.name === 'TimeoutError') throw error;
+      console.error('EYRA authentication unavailable', { reason: 'upstream_failure' });
       return response.status(503).json({ error: 'Authentication or account entitlement service is temporarily unavailable.', code: 'AUTH_UNAVAILABLE' });
     }
     if (!identity) {

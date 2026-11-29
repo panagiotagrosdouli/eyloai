@@ -167,8 +167,8 @@ test('EYRA bounds billing entitlement lookup and fails closed before model calls
   try {
     const res = apiResponse();
     await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { prompt: 'Hello' } }, res);
-    assert.equal(res.statusCode, 503);
-    assert.equal(res.body.code, 'AUTH_UNAVAILABLE');
+    assert.equal(res.statusCode, 504);
+    assert.equal(res.body.code, 'UPSTREAM_TIMEOUT');
     assert.equal(calls, 2);
   } finally {
     for (const key of Object.keys(previousServerKeys)) {
