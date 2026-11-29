@@ -94,8 +94,8 @@ export default function Notes() {
     setLoading(true);
     setError('');
     const [noteResult, projectResult] = await Promise.allSettled([
-      base44.entities.Note.list('-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.Note.list('-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
     if (ownerId !== ownerRef.current) return;
     if (noteResult.status === 'fulfilled') setNotes(noteResult.value);
@@ -107,6 +107,8 @@ export default function Notes() {
 
   useEffect(() => {
     selectionEpochRef.current += 1;
+    savingRef.current = false;
+    setSaving(false);
     ownerRef.current = user?.id || null;
     focusedNoteRef.current = '';
     setNotes([]);
@@ -135,12 +137,13 @@ export default function Notes() {
   }, [user?.id]);
 
   const loadVersions = async (noteId, ownerId = ownerRef.current) => {
+    const epoch = selectionEpochRef.current;
     setVersionError('');
     try {
-      const result = await base44.entities.Note.versions(noteId);
-      if (ownerId === ownerRef.current) setVersions(result);
+      const result = await base44.entities.Note.versions(noteId, 50, ownerId);
+      if (ownerId === ownerRef.current && epoch === selectionEpochRef.current) setVersions(result);
     } catch {
-      if (ownerId === ownerRef.current) {
+      if (ownerId === ownerRef.current && epoch === selectionEpochRef.current) {
         setVersions([]);
         setVersionError('Version history is unavailable. Your current note remains editable.');
       }
@@ -148,6 +151,7 @@ export default function Notes() {
   };
 
   const chooseNote = async (note) => {
+    if (savingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     if (dirty) {
       try { window.sessionStorage.removeItem(sessionDraftKey(ownerRef.current, selected?.id || null)); } catch { /* Browser storage can be unavailable. */ }
@@ -176,7 +180,7 @@ export default function Notes() {
     let cancelled = false;
     setSelected(null); setEditor(EMPTY_NOTE); setBaseline(EMPTY_NOTE); setTagInput(''); setVersions([]);
     setNotice('Loading the requested private note…'); setError('');
-    void base44.entities.Note.get(focusId).then(note => {
+    void base44.entities.Note.get(focusId, ownerId).then(note => {
       if (cancelled || ownerId !== ownerRef.current || epoch !== selectionEpochRef.current) return;
       if (note?.id !== focusId) throw new Error('Requested note unavailable.');
       setNotes(current => current.some(item => item.id === note.id) ? current : [note, ...current]);
@@ -191,6 +195,7 @@ export default function Notes() {
   }, [focusId, loading, user?.id]);
 
   const createDraft = () => {
+    if (savingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     if (dirty) {
       try { window.sessionStorage.removeItem(sessionDraftKey(ownerRef.current, selected?.id || null)); } catch { /* Browser storage can be unavailable. */ }
@@ -218,8 +223,8 @@ export default function Notes() {
     setLoading(true);
     try {
       const results = query
-        ? await base44.entities.Note.search(query, 100)
-        : await base44.entities.Note.list('-updated_date', 1000);
+        ? await base44.entities.Note.search(query, 100, ownerId)
+        : await base44.entities.Note.list('-updated_date', 1000, ownerId);
       if (ownerId !== ownerRef.current) return;
       setNotes(results);
       setActiveSearch(query);
@@ -246,7 +251,8 @@ export default function Notes() {
     const targetEpoch = selectionEpochRef.current;
     const savedEditor = editor;
     const savedTags = tagInput;
-    savingRef.current = true;
+    const operation = {};
+    savingRef.current = operation;
     setSaving(true);
     setError('');
     setNotice('');
@@ -257,9 +263,9 @@ export default function Notes() {
       const savePayload = { ...payload, project_title: projectTitle };
       const hadFilter = Boolean(activeSearch || activeTag);
       const saved = targetId
-        ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date)
-        : await base44.entities.Note.create(savePayload);
-      if (ownerId !== ownerRef.current) return;
+        ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.Note.create(savePayload, ownerId);
+      if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
       const sameTarget = selectedRef.current?.id === targetId && selectionEpochRef.current === targetEpoch;
       if (sameTarget) {
@@ -295,8 +301,7 @@ export default function Notes() {
       setError(message);
       if (automatic) setNotice('Your draft remains in this tab. Retry Save when the connection is ready.');
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      if (savingRef.current === operation) { savingRef.current = false; setSaving(false); }
     }
   };
 
@@ -321,14 +326,20 @@ export default function Notes() {
   }, [dirty, editor, tagInput, selected?.id, selected?.updated_date, user?.id]);
 
   const deleteNote = async () => {
-    if (!selected || !window.confirm('Delete this note and its version history?')) return;
+    if (savingRef.current || !selected || !window.confirm('Delete this note and its version history?')) return;
     const ownerId = ownerRef.current;
     if (!ownerId) return;
-    setError('');
+    const operation = {};
+    savingRef.current = operation; setSaving(true); setError('');
+    const epoch = selectionEpochRef.current;
     try {
-      await base44.entities.Note.delete(selected.id);
+      await base44.entities.Note.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setNotes(current => current.filter(note => note.id !== selected.id));
+      try { window.sessionStorage.removeItem(sessionDraftKey(ownerId, selected.id)); } catch { /* Browser storage may be unavailable. */ }
+      if (epoch !== selectionEpochRef.current) return;
+      selectionEpochRef.current += 1;
+      setTagInput('');
       setSelected(null);
       setEditor(EMPTY_NOTE);
       setBaseline(EMPTY_NOTE);
@@ -336,7 +347,7 @@ export default function Notes() {
       setNotice('Note deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The note could not be deleted. Retry in a moment.');
-    }
+    } finally { if (savingRef.current === operation) { savingRef.current = false; setSaving(false); } }
   };
 
   const exportNote = () => {

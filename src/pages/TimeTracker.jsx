@@ -27,6 +27,9 @@ export default function TimeTracker() {
   const { user } = useAuth();
   const ownerId = user?.id || null;
   const loadGeneration = useRef(0);
+  const operationRef = useRef(null);
+  const currentOwnerRef = useRef(ownerId);
+  currentOwnerRef.current = ownerId;
   const [entries, setEntries] = useState([]);
   const [visibleCount, setVisibleCount] = useState(50);
   const [historyOwner, setHistoryOwner] = useState(null);
@@ -52,8 +55,8 @@ export default function TimeTracker() {
       if (session.user.id !== ownerId) throw new Error('Time data loading was canceled because your account changed.');
       const [rows, projectRows, lifeRows] = await Promise.all([
         loadAllTimeEntries(requireSupabase(), session.user.id),
-        base44.entities.Project.list('-updated_date', 100),
-        base44.entities.LifeTask.list('-updated_date', 500).then(data => ({ data, error: null })),
+        base44.entities.Project.list('-updated_date', 100, ownerId),
+        base44.entities.LifeTask.list('-updated_date', 500, ownerId).then(data => ({ data, error: null })),
       ]);
       if (lifeRows.error) throw lifeRows.error;
       const current = await getUsableSession({ required: true, validate: true });
@@ -65,6 +68,7 @@ export default function TimeTracker() {
   useEffect(() => { load(); return () => { loadGeneration.current += 1; }; }, [load]);
 
   useEffect(() => {
+    operationRef.current = null; setSaving(false); setExporting(false);
     setForm(emptyForm());
     setManual({ description: '', project_id: '', life_task_id: '', started_at: localInput(new Date(Date.now() - 60 * 60_000)), ended_at: localInput(new Date()) });
   }, [ownerId]);
@@ -93,10 +97,12 @@ export default function TimeTracker() {
   };
 
   const startTimer = async event => {
-    event.preventDefault(); if (saving||!historyReady) return;
+    event.preventDefault(); if (operationRef.current || !historyReady) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true); setError(''); setSuccess('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const description = form.description.trim();
       if (!description || description.length > 500) throw new Error('Describe what you are working on (1–500 characters).');
       const { data, error: insertError } = await requireSupabase().from('time_entries').insert({
@@ -105,55 +111,62 @@ export default function TimeTracker() {
       }).select('*').single();
       if (insertError) throw insertError;
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Timer start canceled because your account changed.');
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Timer start canceled because your account changed.');
       setEntries(previous => [data, ...previous]); setForm(emptyForm()); setSuccess('Timer started.');
-    } catch (startError) { setError(messageFor(startError)); }
-    finally { setSaving(false); }
+    } catch (startError) { if (currentOwnerRef.current === ownerId) setError(messageFor(startError)); }
+    finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const changeTimer = async action => {
-    if (!running || saving || !historyReady) return;
+    if (!running || operationRef.current || !historyReady) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true); setError(''); setSuccess('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const data = await transitionTimeEntry(requireSupabase(), running, session.user.id, action);
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Timer update canceled because your account changed.');
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Timer update canceled because your account changed.');
       setEntries(previous => previous.map(entry => entry.id === data.id ? data : entry));
       setSuccess(action === 'stop' ? `Timer stopped after ${formatDuration(durationSeconds(data))}.` : action === 'pause' ? 'Timer paused. Paused time is excluded from your reports.' : 'Timer resumed.');
-    } catch (stopError) { setError(messageFor(stopError)); }
-    finally { setSaving(false); }
+    } catch (stopError) { if (currentOwnerRef.current === ownerId) setError(messageFor(stopError)); }
+    finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const addManualEntry = async event => {
-    event.preventDefault(); if (saving||!historyReady) return;
+    event.preventDefault(); if (operationRef.current || !historyReady) return;
+    const operation = {}; operationRef.current = operation;
     setSaving(true); setError(''); setSuccess('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const payload = normalizeManualTimeEntry({ ...manual, timezone });
       const { data, error: insertError } = await requireSupabase().from('time_entries').insert({ ...payload, user_id: session.user.id }).select('*').single();
       if (insertError) throw insertError;
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Manual entry save canceled because your account changed.');
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Manual entry save canceled because your account changed.');
       setEntries(previous => [data, ...previous].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)));
       setSuccess('Manual time entry saved.');
-    } catch (insertError) { setError(messageFor(insertError)); }
-    finally { setSaving(false); }
+    } catch (insertError) { if (currentOwnerRef.current === ownerId) setError(messageFor(insertError)); }
+    finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const deleteEntry = async entry => {
-    if (!window.confirm(`Delete this time entry for “${entry.description}”?`)) return;
+    if (operationRef.current || !historyReady || entry.ended_at == null || !window.confirm(`Delete this time entry for “${entry.description}”?`)) return;
+    const operation = {}; operationRef.current = operation; setSaving(true);
     setError(''); setSuccess('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const { data, error: deleteError } = await requireSupabase().from('time_entries').delete()
         .eq('id', entry.id).eq('user_id', session.user.id).select('id');
       if (deleteError) throw deleteError;
       if (!data?.length) throw new Error('Time entry not found or access denied.');
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Delete canceled because your account changed.');
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Delete canceled because your account changed.');
       setEntries(previous => previous.filter(item => item.id !== entry.id)); setSuccess('Time entry deleted.');
-    } catch (deleteError) { setError(messageFor(deleteError)); }
+    } catch (deleteError) { if (currentOwnerRef.current === ownerId) setError(messageFor(deleteError)); }
+    finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
   const exportCsv = async () => {
@@ -161,15 +174,16 @@ export default function TimeTracker() {
     setExporting(true); setError('');
     try {
       const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const all = await loadAllTimeEntries(requireSupabase(), session.user.id);
       const current = await getUsableSession({ required: true, validate: true });
-      if (current.user.id !== session.user.id) throw new Error('Export canceled because your account changed.');
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Export canceled because your account changed.');
       const blob = new Blob([exportTimeEntriesCsv(all)], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
       anchor.href = url; anchor.download = 'eylo-time-entries.csv'; anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (exportError) { setError(messageFor(exportError)); }
-    finally { setExporting(false); }
+    } catch (exportError) { if (currentOwnerRef.current === ownerId) setError(messageFor(exportError)); }
+    finally { if (currentOwnerRef.current === ownerId) setExporting(false); }
   };
 
   return <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8" aria-labelledby="time-title">
@@ -189,7 +203,7 @@ export default function TimeTracker() {
     {!historyReady&&<p role="status" className="py-8 text-sm text-muted-foreground">{loading?'Loading time records…':'Time history is unavailable. Reload before tracking or reporting.'}</p>}
     {historyReady&&<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="entries-title"><div className="mb-4 flex items-center justify-between gap-3"><h2 id="entries-title" className="text-lg font-semibold">Recent time entries</h2><span className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, entries.length)} of {entries.length} loaded entries</span></div>
-        {loading?<p className="py-12 text-center text-sm text-muted-foreground">Loading time records…</p>:entries.length?<ul className="space-y-3">{entries.slice(0, visibleCount).map(entry=>{const project=projects.find(item=>item.id===entry.project_id);const task=lifeItems.find(item=>item.id===entry.life_task_id);const active=entry.ended_at==null;return <li key={entry.id} className="flex items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-semibold">{entry.description}</h3>{active&&<span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase text-primary">{isTimeEntryPaused(entry)?'Paused':'Running'}</span>}</div><p className="mt-1 text-sm text-muted-foreground">{new Date(entry.started_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short',timeZone:timezone})}{entry.ended_at?` – ${new Date(entry.ended_at).toLocaleTimeString([], {timeStyle:'short',timeZone:timezone})}`:' – now'} · {formatDuration(active&&running?.id===entry.id?runningSeconds:durationSeconds(entry))}</p>{project&&<p className="mt-1 text-xs text-primary">Project: {project.title||'Untitled project'}</p>}{task&&<p className="mt-1 text-xs text-muted-foreground">Task: {task.title}</p>}</div><button type="button" disabled={active} onClick={()=>deleteEntry(entry)} aria-label={`Delete time entry ${entry.description}`} className="rounded-lg p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 size={15}/></button></li>})}</ul>:!historyReady?<p role="status">Time history is unavailable. Reload before tracking or reporting.</p>:<div className="rounded-xl border border-dashed border-border px-4 py-12 text-center"><Timer size={22} className="mx-auto text-muted-foreground"/><p className="mt-3 font-medium">No time recorded yet.</p><p className="mt-1 text-sm text-muted-foreground">Start a timer or enter a completed work session.</p></div>}
+        {loading?<p className="py-12 text-center text-sm text-muted-foreground">Loading time records…</p>:entries.length?<ul className="space-y-3">{entries.slice(0, visibleCount).map(entry=>{const project=projects.find(item=>item.id===entry.project_id);const task=lifeItems.find(item=>item.id===entry.life_task_id);const active=entry.ended_at==null;return <li key={entry.id} className="flex items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-semibold">{entry.description}</h3>{active&&<span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase text-primary">{isTimeEntryPaused(entry)?'Paused':'Running'}</span>}</div><p className="mt-1 text-sm text-muted-foreground">{new Date(entry.started_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short',timeZone:timezone})}{entry.ended_at?` – ${new Date(entry.ended_at).toLocaleTimeString([], {timeStyle:'short',timeZone:timezone})}`:' – now'} · {formatDuration(active&&running?.id===entry.id?runningSeconds:durationSeconds(entry))}</p>{project&&<p className="mt-1 text-xs text-primary">Project: {project.title||'Untitled project'}</p>}{task&&<p className="mt-1 text-xs text-muted-foreground">Task: {task.title}</p>}</div><button type="button" disabled={active||saving} onClick={()=>deleteEntry(entry)} aria-label={`Delete time entry ${entry.description}`} className="rounded-lg p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 size={15}/></button></li>})}</ul>:!historyReady?<p role="status">Time history is unavailable. Reload before tracking or reporting.</p>:<div className="rounded-xl border border-dashed border-border px-4 py-12 text-center"><Timer size={22} className="mx-auto text-muted-foreground"/><p className="mt-3 font-medium">No time recorded yet.</p><p className="mt-1 text-sm text-muted-foreground">Start a timer or enter a completed work session.</p></div>}
         {historyReady&&visibleCount<entries.length&&<button type="button" onClick={()=>setVisibleCount(count=>count+50)} className="mt-4 min-h-11 rounded-lg border border-border px-4 text-sm">Show more entries</button>}
       </section>
       <div className="space-y-5">
