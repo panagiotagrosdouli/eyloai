@@ -207,3 +207,15 @@ test("duplicate/traversal replay entries and remote approval flags fail closed",
     false,
   );
 });
+
+
+test("curated restoration manifest resolves every pinned SQL source before disposable replay", () => {
+  const restoration = JSON.parse(readFileSync(new URL("legacy-workspace-restoration-plan.json", root), "utf8"));
+  const names = restoration.migrations.map(row => row.file);
+  assert.equal(new Set(names).size, names.length);
+  for (const row of restoration.migrations) {
+    assert.ok(Object.hasOwn(sources, row.file), "Missing restoration source: " + row.file);
+    assert.equal(createHash("sha256").update(sources[row.file]).digest("hex"), row.sha256, row.file);
+    assert.ok(plan.canonical_local_order.includes(row.file), "Unreviewed restoration source: " + row.file);
+  }
+});
