@@ -1337,6 +1337,7 @@ try {
   await page.getByLabel('Chapter status').selectOption('complete');
   await page.getByLabel('Linked saved Note').selectOption(tables.notes[0].id);
   await page.getByLabel('Pin to current saved Note version', { exact: true }).check();
+  await page.getByLabel(/Keep a private project copy of this exact version/).check();
   await page.getByLabel('Chapter guidance').fill('Explain the supplied evidence and uncertainty.');
   assert.equal(await page.getByRole('button', { name: 'Save Thesis Studio', exact: true }).isDisabled(), true);
   await page.getByRole('button', { name: 'Apply chapter to draft' }).click();
@@ -1375,6 +1376,7 @@ try {
   assert.ok(pinnedMd.includes(pinnedOriginal.data.content));
   assert.ok(!pinnedMd.includes(tables.notes[0].data.content));
   assert.match(pinnedMd, /pinned version 1/);
+  assert.match(pinnedMd, /project-owned copy of pinned content/);
   const jsonDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export saved thesis JSON' }).click();
   let pinnedJson = ''; for await (const chunk of await (await jsonDownload).createReadStream()) pinnedJson += chunk;
@@ -1391,13 +1393,19 @@ try {
   await page.unroute(`${supabaseUrl}/rest/v1/note_versions**`, forgedVersion);
   tables.note_versions = tables.note_versions.filter(row => row !== historyRow);
   await page.getByRole('button', { name: 'Refresh saved Notes' }).click();
-  await page.getByRole('alert').filter({ hasText: 'Counts are incomplete' }).waitFor();
-  await page.getByLabel('Thesis title').fill('Must not save a pruned pin');
+  assert.match(await thesisProgressPanel.innerText(), /Saved-note words: 8/);
+  await page.getByLabel('Thesis title').fill('Project-owned pinned copy');
   await page.getByRole('button', { name: 'Save Thesis Studio', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: 'A linked note is unavailable or belongs to another project' }).waitFor();
-  assert.equal(planningProject.data.thesis_outline.title, 'Canonical Notes thesis');
+  await page.getByText('Thesis Studio saved.', { exact: true }).waitFor();
+  assert.equal(planningProject.data.thesis_outline.title, 'Project-owned pinned copy');
+  const projectCopyNote = tables.notes.shift();
+  await page.getByRole('button', { name: 'Refresh saved Notes' }).click();
+  assert.match(await thesisProgressPanel.innerText(), /Saved-note words: 8/);
+  const deletedNoteDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Compile saved thesis Markdown' }).click();
-  await page.getByRole('alert').filter({ hasText: 'A linked note is unavailable or belongs to another project' }).waitFor();
+  let deletedNoteMarkdown = ''; for await (const chunk of await (await deletedNoteDownload).createReadStream()) deletedNoteMarkdown += chunk;
+  assert.ok(deletedNoteMarkdown.includes(pinnedOriginal.data.content));
+  tables.notes.unshift(projectCopyNote);
   await page.getByLabel('Thesis title').fill('Canonical Notes thesis');
   await page.getByRole('button', { name: 'Edit chapter', exact: true }).nth(1).click();
   await page.getByRole('button', { name: 'Use current saved Note version', exact: true }).click();
@@ -1406,7 +1414,7 @@ try {
   await page.getByText('Thesis Studio saved.', { exact: true }).waitFor();
   assert.equal(planningProject.data.thesis_outline.chapters[1].note_version, 2);
   assert.equal(tables.notes[0].version, 2, 'repinning changes only the project outline, never the Note');
-  console.log('PASS fixture: Thesis pins survive later canonical Note edits, export exact retained version/provenance, reject foreign/pruned history without latest fallback and explicitly repin to the current version. Hosted RLS remains unverified.');
+  console.log('PASS fixture: Thesis pins survive canonical Note edits, history pruning and Note deletion when an explicit project copy is saved; exact content/provenance exports and researchers can repin to a current Note version. Hosted RLS remains unverified.');
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

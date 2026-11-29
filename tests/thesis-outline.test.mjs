@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blankChapter, blankThesis, validateThesis, readThesis, whitespaceWordCount, thesisProgress, assertThesisNotes, thesisMarkdown } from '../src/lib/thesis-outline.mjs';
+import { createThesisNoteSnapshot, loadThesisNoteSource } from '../src/lib/thesis-note-source.mjs';
 const noteId = '30000000-0000-4000-8000-000000000001';
 const chapter = patch => ({ ...blankChapter(), title: 'Introduction', ...patch });
 const outline = rows => ({ ...blankThesis(), title: 'Thesis fixture', chapters: rows });
@@ -37,4 +38,29 @@ test('canonical PostgreSQL note UUIDs do not require a generated UUID version ni
  const legacyId = '30000000-0000-0000-0000-000000000001';
  const doc = outline([chapter({ note_id: legacyId, status: 'complete' })]);
  assert.doesNotThrow(() => assertThesisNotes(doc, { [legacyId]: { id: legacyId, content: 'Canonical existing content' } }, 'project-A'));
+});
+
+test('an explicitly saved project copy preserves an exact pinned chapter after Notes pruning or deletion', async () => {
+ const chapterDraft = chapter({ note_id: noteId, note_version: 4 });
+ const savedNote = { id: noteId, title: 'Pinned methods', content: 'Exact retained chapter text.', project_id: 'project-A', version: 4 };
+ chapterDraft.note_snapshot = createThesisNoteSnapshot({ note: savedNote, chapter: chapterDraft, projectId: 'project-A' });
+ const doc = outline([chapterDraft]);
+ validateThesis(doc);
+ const source = await loadThesisNoteSource({ repository: { get: async () => { throw new Error('Deleted Notes must not be queried for this explicit project copy.'); } }, chapter: chapterDraft, projectId: 'project-A', ownerId: 'owner-A' });
+ assert.equal(source.current, null);
+ assert.equal(source.source.content, savedNote.content);
+ const retained = await loadThesisNoteSource({ repository: { get: async () => savedNote }, chapter: chapterDraft, projectId: 'project-A', ownerId: 'owner-A' });
+ assert.equal(retained.current.version, 4, 'the current Note remains available for an explicit repin');
+ assert.equal(thesisProgress(doc, { [noteId]: source.source }, 'project-A').words, 4);
+ const markdown = thesisMarkdown(doc, { [noteId]: source.source }, 'project-A');
+ assert.match(markdown, /project-owned copy of pinned content/);
+ assert.match(markdown, /Exact retained chapter text\./);
+ assert.throws(() => createThesisNoteSnapshot({ note: { ...savedNote, version: 5 }, chapter: chapterDraft, projectId: 'project-A' }), /exact saved Note version/);
+});
+
+test('thesis rejects a project copy whose identity, pinned version or project exceeds its bounds', async () => {
+ const row = chapter({ note_id: noteId, note_version: 2, note_snapshot: { note_id: noteId, version: 2, project_id: 'project-A', title: 'Saved copy', content: 'Text' } });
+ assert.doesNotThrow(() => validateThesis(outline([row])));
+ assert.throws(() => validateThesis(outline([chapter({ ...row, note_snapshot: { ...row.note_snapshot, version: 3 } })])), /project copy/);
+ await assert.rejects(() => loadThesisNoteSource({ repository: {}, chapter: { ...row, note_snapshot: { ...row.note_snapshot, project_id: 'project-B' } }, projectId: 'project-A', ownerId: 'owner-A' }), /does not match/);
 });
