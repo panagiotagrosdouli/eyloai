@@ -1,17 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapers } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { Rocket, Loader2, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { buildResearchToProductContext, buildStartupHypothesisPrompt } from '@/lib/research-to-product-context.mjs';
 
 export default function StartupBuilder({ project }) {
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [buildError, setBuildError] = useState('');
+  const [contextSelection, setContextSelection] = useState({ experiments: false, journal: false, decisions: false });
+  const generation = useRef(0);
+
+  useEffect(() => {
+    generation.current += 1;
+    setPlan(null);
+    setLoading(false);
+    setContextSelection({ experiments: false, journal: false, decisions: false });
+    setBuildError('');
+  }, [project.id]);
 
   const buildStartup = async () => {
+    const requestId = ++generation.current;
     setLoading(true);
     setBuildError('');
 
@@ -21,65 +33,16 @@ export default function StartupBuilder({ project }) {
         searchAllPapers(searchQuery),
         searchFundingOpportunities(searchQuery, 5).catch(() => ({ items: [] })),
       ]);
-      const paperContext = papers.slice(0, 8).map((paper, index) =>
-        `[P${index + 1}] "${paper.title}" — ${paper.authors || 'Unknown'} (${paper.year || 'n/a'}) — ${paper.url}`
-      ).join('\n');
-      const fundingContext = fundingResult.items.map((item, index) =>
-        `[F${index + 1}] "${item.title}" — ${item.agency} — ${item.deadline || 'deadline not supplied'} — ${item.source_url}`
-      ).join('\n');
-
+      if (requestId !== generation.current) return;
+      const selected = buildResearchToProductContext(project, contextSelection);
       const result = await base44.integrations.Core.InvokeLLM({
-      prompt: `You are EYRA, AI Co-Founder on the EYLO platform. Convert this research project into a startup concept.
-
-Project: ${project.title}
-Goal: ${project.goal}
-Description: ${project.description || 'Not provided'}
-
-VERIFIED SCHOLARLY RECORDS:
-${paperContext || 'No matching records were retrieved.'}
-
-VERIFIED FUNDING RECORDS:
-${fundingContext || 'No matching official funding records were retrieved.'}
-
-Generate an evidence-informed startup hypothesis in markdown:
-
-## Startup Concept
-Core idea and value proposition (2-3 sentences).
-
-## Problem & Solution
-What problem does it solve and how.
-
-## Target Market
-Customer hypotheses and the exact research needed to estimate market size. Do not invent market figures.
-
-## Business Model
-How it makes money (3-4 revenue streams).
-
-## Competitive Landscape
-Categories of alternatives and differentiators. Do not invent named competitors.
-
-## Team Requirements
-Critical roles needed to launch.
-
-## MVP Roadmap
-3 phases, 4 weeks each.
-
-## Funding Strategy
-A staged funding path. Reference only supplied [F] records when naming a grant.
-
-## Go-to-Market
-First 90-day launch strategy.
-
-## Key Risks
-Top 3 risks and mitigations.
-
-Be specific, realistic, and actionable. Reference supplied [P] and [F] records where relevant. Separate verified evidence, user assumptions, and recommendations. Never invent companies, market statistics, grants, deadlines, customers, or validation results.`,
-    });
-      setPlan(result);
+        prompt: buildStartupHypothesisPrompt({ project, papers, funding: fundingResult.items, selectedContext: selected.serialized }),
+      });
+      if (requestId === generation.current) setPlan(result);
     } catch (error) {
-      setBuildError(error instanceof Error ? error.message : 'Startup analysis did not complete.');
+      if (requestId === generation.current) setBuildError(error instanceof Error ? error.message : 'Startup analysis did not complete.');
     } finally {
-      setLoading(false);
+      if (requestId === generation.current) setLoading(false);
     }
   };
 
@@ -106,6 +69,14 @@ Be specific, realistic, and actionable. Reference supplied [P] and [F] records w
         <div role="alert" className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
           {buildError}
         </div>
+      )}
+
+      {!loading && (
+        <fieldset className="mb-3 space-y-2 text-xs" disabled={loading}>
+          <legend className="font-semibold">Optional project evidence for this request</legend>
+          <p className="text-muted-foreground">Only checked saved records are sent to EYRA. User-authored records are context, not independently verified evidence.</p>
+          {[["experiments", "Saved Experiment Lab records"], ["journal", "Saved Research Journal entries"], ["decisions", "Saved project decisions and linked evidence labels"]].map(([key, label]) => <label key={key} className="flex min-h-9 items-center gap-2"><input type="checkbox" checked={contextSelection[key]} onChange={(event) => setContextSelection((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}
+        </fieldset>
       )}
 
       {!plan && !loading && (

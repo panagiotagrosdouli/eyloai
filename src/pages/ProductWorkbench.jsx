@@ -9,7 +9,7 @@ import {
 } from "@/lib/product-operation-recovery.mjs";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { invokeEyra } from "@/lib/eyra-intelligence";
-import { buildWorkbenchAnalysisPrompt, canAnalyseWorkbenchTool } from "@/lib/workbench-analysis.mjs";
+import { buildMethodologyCoachChecks, buildWorkbenchAnalysisPrompt, canAnalyseWorkbenchTool } from "@/lib/workbench-analysis.mjs";
 import ProjectDocumentWorkspace, {
   downloadWorkspace,
   workspaceButton as button,
@@ -443,6 +443,7 @@ function Editor({
                 )}
               </label>
             ))}
+            {tool === "methodology" && <MethodologyChecks record={row} />}
             {tool === "interview" && (
               <div className="flex flex-wrap gap-2">
                 <button
@@ -551,6 +552,7 @@ function Editor({
           <p className="whitespace-pre-wrap text-sm">
             {previewWorkbenchRecord(tool, record, names, Object.fromEntries((extras?.learningOutcomes || []).map((lesson) => [lesson.id, `${lesson.course_title}: ${lesson.title || lesson.objective || "Untitled lesson"}`])))}
           </p>
+          {tool === "methodology" && <MethodologyChecks record={record} />}
           {tool === "spaces" &&
             record.project_ids.map((id) => (
               <a
@@ -757,4 +759,13 @@ function Editor({
       )}
     </div>
   );
+}
+
+function MethodologyChecks({ record }) {
+  const checks = buildMethodologyCoachChecks(record);
+  return <section className="rounded-lg border border-border bg-secondary/20 p-3" aria-label="Method planning prompts">
+    <h3 className="text-sm font-semibold">Method planning prompts</h3>
+    <p className="mt-1 text-xs text-muted-foreground">These checks use only the fields you entered. They prompt review and do not validate scientific quality or replace expert review.</p>
+    <ul className="mt-2 space-y-2">{checks.map((check) => <li key={check.area} className="text-sm"><span className="font-medium">{check.area} · {check.status}</span><span className="block text-xs text-muted-foreground">{check.detail}</span></li>)}</ul>
+  </section>;
 }

@@ -19,6 +19,41 @@ export function canAnalyseWorkbenchTool(tool) {
   return Object.hasOwn(TASKS, tool);
 }
 
+/** Input-based planning prompts; these checks are not scientific validation. */
+export function buildMethodologyCoachChecks(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record))
+    throw new Error("Choose a methodology record to review.");
+  const checks = [];
+  const question = typeof record.question === "string" ? record.question.trim() : "";
+  const approach = typeof record.approach === "string" ? record.approach.trim() : "";
+  const limitations = typeof record.limitations === "string" ? record.limitations.trim() : "";
+  if (!question) checks.push({ area: "Research question", status: "Needs input", detail: "State the population or material, key concepts or variables, and the relationship or experience you want to understand." });
+  else checks.push({ area: "Research question", status: "Researcher review", detail: "Check that the question is answerable with the data, access, time and scope available to you." });
+  if (!approach) checks.push({ area: "Proposed approach", status: "Needs input", detail: "Describe the proposed design, data source, sampling or case selection, measures or collection procedure, and analysis." });
+  else {
+    const details = /** @type {const} */ ([
+      [/\b(sample|sampling|participant|population|cohort|case selection)\b/i, "sampling or case selection"],
+      [/\b(data|measures?|instruments?|surveys?|interviews?|observations?|records?)\b/i, "data source or measurement"],
+      [/\b(analys|regression|thematic|model|statistic|coding|synthesis)\w*\b/i, "analysis procedure"],
+    ]);
+    const missing = details.filter(([pattern]) => !pattern.test(approach)).map(([, label]) => label);
+    checks.push({ area: "Design detail", status: missing.length ? "Needs researcher detail" : "Researcher review", detail: missing.length ? `Specify ${missing.join(", ")}; this text check cannot assess whether the choices are suitable.` : "Key planning terms appear in the approach. Confirm the actual protocol and feasibility yourself." });
+  }
+  if (record.objective === "causal") checks.push({
+    area: "Causal identification",
+    status: "Requires researcher review",
+    detail: "State the causal estimand, temporal ordering, comparison strategy and assumptions for confounding or selection. Observational wording alone does not identify a causal effect.",
+  });
+  if (record.objective === "qualitative") checks.push({
+    area: "Qualitative rigor",
+    status: "Requires researcher review",
+    detail: "Explain case selection, researcher positionality, analytic approach, reflexivity and how interpretations will be checked against the material.",
+  });
+  if (!limitations) checks.push({ area: "Limitations", status: "Needs input", detail: "Record likely bias, missingness, measurement limits, transferability or other constraints relevant to this design." });
+  else checks.push({ area: "Limitations", status: "Researcher review", detail: "Confirm the limitations reflect the chosen design and identify how they affect interpretation." });
+  return checks;
+}
+
 export function buildWorkbenchAnalysisPrompt(tool, row) {
   if (!canAnalyseWorkbenchTool(tool)) throw new Error("This tool has no EYRA analysis mode.");
   if (!row || typeof row !== "object" || Array.isArray(row))

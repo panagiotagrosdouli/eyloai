@@ -8,6 +8,7 @@ import {
 import ProjectMeetings from '@/components/meetings/ProjectMeetings';
 import ProjectConflictRecovery from '@/components/projects/ProjectConflictRecovery';
 import RecordedProjectSignals from '@/components/projects/RecordedProjectSignals';
+import ProjectKnowledgeTimeline from '@/components/projects/ProjectKnowledgeTimeline';
 import { projectEditableValues } from '@/lib/project-conflict-recovery.mjs';
 import GapCandidateReviewItem from '@/components/projects/GapCandidateReviewItem';
 import { reviewSavedGapCandidate, removeSavedGapCandidate } from '@/lib/gap-candidate-review.mjs';
@@ -798,6 +799,7 @@ Rules:
       {/* Project tasks, notes, and meetings form one timeline. */}
       {activeTab === 'timeline' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+          <ProjectKnowledgeTimeline project={project} />
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-labelledby="project-planner-title">
             <h2 id="project-planner-title" className="text-base font-semibold">Research Project Planner</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">

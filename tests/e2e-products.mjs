@@ -390,6 +390,7 @@ try {
         content: "User-authored studio text.",
       },
       methodology: {
+        objective: "causal",
         question: "What changed?",
         approach: "Describe supplied observations",
         limitations: "Small sample",
@@ -432,8 +433,15 @@ try {
             .check();
           continue;
         }
-        if (values[tool][key] !== undefined)
-          await page.getByLabel(label, { exact: true }).fill(values[tool][key]);
+        if (values[tool][key] !== undefined) {
+          if (type === "select")
+            await page.getByLabel(label, { exact: true }).selectOption(values[tool][key]);
+          else await page.getByLabel(label, { exact: true }).fill(values[tool][key]);
+        }
+      }
+      if (tool === "methodology") {
+        await page.getByRole("region", { name: "Method planning prompts" }).getByText("Causal identification · Requires researcher review").waitFor();
+        await page.getByRole("region", { name: "Method planning prompts" }).getByText(/Observational wording alone does not identify a causal effect/).waitFor();
       }
       await page
         .getByRole("button", { name: "Apply record to draft", exact: true })
@@ -453,6 +461,9 @@ try {
         tables.projects[0].data.product_workbench[tool].records.length,
         1,
       );
+      if (tool === "methodology") {
+        await page.getByRole("region", { name: "Method planning prompts" }).getByText("Causal identification · Requires researcher review").waitFor();
+      }
       if (["workflows", "studio", "conferences"].includes(tool)) {
         page.once("dialog", (dialog) => dialog.accept());
         await page
