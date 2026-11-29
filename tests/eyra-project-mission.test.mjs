@@ -18,8 +18,12 @@ const validTasks = () => Array.from({ length: 4 }, (_, index) => ({
 
 test('project task and completion storage keys are isolated by owner and date', () => {
   const date = new Date('2026-11-29T12:00:00Z');
-  assert.notEqual(projectMissionCacheKey('owner-a', 'project-1', date), projectMissionCacheKey('owner-b', 'project-1', date));
-  assert.notEqual(projectMissionCacheKey('owner-a', 'project-1', date), projectMissionCacheKey('owner-a', 'project-2', date));
+  const revisionOne = projectMissionCacheKey('owner-a', 'project-1', date, 'revision-one');
+  assert.notEqual(revisionOne, projectMissionCacheKey('owner-b', 'project-1', date, 'revision-one'));
+  assert.notEqual(revisionOne, projectMissionCacheKey('owner-a', 'project-2', date, 'revision-one'));
+  assert.notEqual(revisionOne, projectMissionCacheKey('owner-a', 'project-1', date, 'revision-two'));
+  assert.equal(revisionOne, projectMissionCacheKey('owner-a', 'project-1', date, 'revision-one'));
+  assert.doesNotMatch(revisionOne, /revision-one/);
   assert.notEqual(projectMissionProgressKey('owner-a', date), projectMissionProgressKey('owner-b', date));
   assert.equal(projectMissionCacheKey('', 'project-1', date), null);
 });
