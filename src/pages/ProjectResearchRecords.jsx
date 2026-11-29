@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { supabase } from '@/lib/supabaseClient';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
-import { createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch } from '@/lib/research-records.mjs';
+import { createResearchRecord, exportResearchJournalCsv, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch } from '@/lib/research-records.mjs';
 
 const input = 'w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50';
@@ -75,6 +75,13 @@ function Workspace({ id, kind }) {
       link.href = url; link.download = `eylo-${kind}-${id}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) { setError(failure.message); }
   };
+  const downloadJournalCsv = () => {
+    try {
+      const blob = new Blob([exportResearchJournalCsv(project)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob); const link = document.createElement('a');
+      link.href = url; link.download = `eylo-research-journal-${id}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (failure) { setError(failure.message); }
+  };
   return <main className="eylo-page mx-auto max-w-5xl space-y-5">
     <Link to={`/projects/${id}`} onClick={event => { if (!discard()) event.preventDefault(); }} className="inline-flex min-h-11 items-center text-sm text-primary">Back to {project?.title || 'project'}</Link>
     <header><p className="text-xs uppercase tracking-wider text-primary">EYLO project workspace</p><h1 className="mt-2 text-2xl font-bold">{config.title}</h1><p className="mt-2 text-sm text-muted-foreground">{config.description}</p><p className="mt-2 text-xs text-muted-foreground">Private project records. Source links are supplied by you and are not independently verified. Do not store participant identifiers or sensitive participant data here.</p></header>
@@ -84,6 +91,7 @@ function Workspace({ id, kind }) {
     <div className="flex flex-wrap gap-2">
       <button className={button} disabled={!project || busy || loading || rows.length >= 100} onClick={() => open(createResearchRecord(kind))}>New {config.singular}</button>
       <button className={button} disabled={!project || busy || loading} onClick={download}>Export saved records</button>
+      {kind === 'journal' && <button className={button} disabled={!project || busy || loading || rows.length === 0} onClick={downloadJournalCsv}>Export journal CSV</button>}
       <button className={button} disabled={busy || loading} onClick={load}>Reload latest project</button>
     </div>
     {draft && <form aria-label={`Edit ${config.singular}`} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" onSubmit={event => { event.preventDefault(); void write(draft); }}>

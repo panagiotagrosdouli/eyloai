@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords } from '../src/lib/research-records.mjs';
+import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords, exportResearchJournalCsv } from '../src/lib/research-records.mjs';
 const id = 'a0000000-0000-4000-8000-000000000001';
 const entry = (kind = 'journal') => ({ ...createResearchRecord(kind, id, '2026-11-13'), title: 'Private record', observation: 'Observed measurements', hypothesis: 'A testable hypothesis', method: 'Predefined comparison', venue: 'User-supplied venue' });
 test('project patches preserve independent workspaces and unknown record metadata', () => {
@@ -38,6 +38,21 @@ test('Experiment Lab can reference only bounded unique EYLO Files while legacy r
  assert.match(page, /privateFiles\.list\(\{ projectId: id \}\)/);
  assert.match(page, /file\.project_id === id/);
  assert.match(page, /file_ids/);
+});
+
+test('Research Journal CSV exports only saved validated entries with spreadsheet formula protection', () => {
+ const first = { ...entry('journal'), title: 'Field notes, week 2', observation: 'line 1\n"quoted"', interpretation: '=HYPERLINK("https://bad.example")', next_step: '+SUM(A1:A2)', source_url: 'https://example.org/source' };
+ const csv = exportResearchJournalCsv({ id: 'project-id', title: 'private', research_journal: [first] });
+ assert.match(csv, /^"id","title","date","status","observation","interpretation","next_step","source_url"\r\n/);
+ assert.match(csv, /"Field notes, week 2"/);
+ assert.match(csv, /"line 1\n""quoted"""/);
+ assert.match(csv, /"'=HYPERLINK/);
+ assert.match(csv, /"'\+SUM/);
+ assert.doesNotMatch(csv, /private|future_metadata/);
+ assert.throws(() => exportResearchJournalCsv({ research_journal: [{ ...first, status: 'published' }] }), /supported status/);
+ const page = readFileSync(new URL('../src/pages/ProjectResearchRecords.jsx', import.meta.url), 'utf8');
+ assert.match(page, /kind === 'journal'.*Export journal CSV/);
+ assert.match(page, /exportResearchJournalCsv\(project\)/);
 });
 test('corrupt, duplicate and over-budget stored collections cannot be silently overwritten', () => {
  for (const rows of [{}, [entry(), entry()], [entry(), { ...entry(), version: 2 }], Array(101).fill(entry())]) assert.throws(() => researchRecordPatch('journal', { research_journal: rows }, entry()));

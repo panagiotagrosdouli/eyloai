@@ -63,3 +63,18 @@ export function researchRecordPatch(kind, project, record, remove = false) {
 export function exportResearchRecords(kind, project) {
   return { format: 'eylo-project-research-records', version: 1, workspace: kind, project: { id: project.id, title: project.title }, records: readResearchRecords(kind, project), disclosure: 'Private user-entered records. Experiment file_ids are references to private EYLO Files; no file bytes are included. Source links and publication statuses are not independently verified. This is a portable snapshot, not an immutable audit trail or proof of reproducibility.' };
 }
+
+function csvCell(value) {
+  let safe = String(value ?? '');
+  if (/^[\u0000-\u0020]*[=+\-@]/.test(safe)) safe = `'${safe}`;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/** Export only saved journal entries; protect spreadsheet applications from formula cells. */
+export function exportResearchJournalCsv(project) {
+  const rows = readResearchRecords('journal', project);
+  const columns = ['id', 'title', 'date', 'status', 'observation', 'interpretation', 'next_step', 'source_url'];
+  return [columns, ...rows.map(row => columns.map(key => row[key] ?? ''))]
+    .map(row => row.map(csvCell).join(','))
+    .join('\r\n') + '\r\n';
+}
