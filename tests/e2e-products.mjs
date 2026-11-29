@@ -748,6 +748,13 @@ try {
     .click();
   await page.getByText("Review snapshot shared.", { exact: true }).waitFor();
   assert.equal(tables.eylo_peer_submissions[0].reviewer_id, ownerB);
+  tables.eylo_connections[0].status = "revoked";
+  await page.reload();
+  await page.getByRole("status").filter({ hasText: "no longer an accepted connection" }).waitFor();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Withdraw to revoke reviewer access", exact: true }).click();
+  await page.getByText("Record deleted.", { exact: true }).waitFor();
+  assert.equal(tables.eylo_peer_submissions.length, 0);
   await capture("peer-review-mobile");
   console.log(
     "PASS fixture: Peer Review explicit snapshot sharing to an accepted connection; real draft privacy SQL checked separately.",

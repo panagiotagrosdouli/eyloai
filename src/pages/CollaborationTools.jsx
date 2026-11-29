@@ -869,12 +869,15 @@ function Workspace({ tool, ownerId }) {
                       </section>
                     ))}
                   {row.user_id === user.id && (
+                    <>
+                      {!accepted.includes(row.reviewer_id) && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">This reviewer is no longer an accepted connection. The shared snapshot remains accessible until you withdraw it.</p>}
                     <button
                       className={button}
                       onClick={() => remove("eylo_peer_submissions", row)}
                     >
-                      Withdraw shared snapshot
+                      {accepted.includes(row.reviewer_id) ? "Withdraw shared snapshot" : "Withdraw to revoke reviewer access"}
                     </button>
+                    </>
                   )}
                 </article>
               ))}
