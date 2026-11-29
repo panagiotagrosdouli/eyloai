@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
@@ -468,7 +469,7 @@ export default function Library() {
                         {o.amount && <p className="text-sm text-muted-foreground mt-1">{o.amount}</p>}
                         {o.eligibility && <p className="text-sm text-muted-foreground mt-1">Eligibility: {o.eligibility}</p>}
                         <p className="mt-2 text-xs text-muted-foreground">Verify eligibility and program terms at the official source.</p>
-                        {isSafeLiteratureSourceUrl(o.url) && <a href={o.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-2 text-sm text-primary hover:underline">Open official source <ExternalLink size={14} aria-hidden="true" /></a>}
+                        {isSafeLiteratureSourceUrl(o.url) && <SourceRecordDetails record={o} label="View opportunity details" />}
                         <ProjectLinkControl item={o} projects={projects} projectsLoaded={projectsLoaded} label="opportunity" onLink={(item, projectId) => linkToProject('SavedOpportunity', item, projectId, setOpportunities, 'opportunity')} />
                       </div>
                       <button onClick={() => deleteOpportunity(o.id)} aria-label={`Remove ${o.title} from library`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg hover:bg-destructive/10 transition-colors">

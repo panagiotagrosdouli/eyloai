@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -499,16 +500,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                         <Bookmark size={14} className="text-muted-foreground" />
                       </button>
                       {isSafeFundingSourceUrl(opp.source_url) && (
-                        <a
-                          href={opp.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2.5 rounded-lg hover:bg-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                          title="Open official source"
-                          aria-label={`Open official source for ${opp.title}`}
-                        >
-                          <ExternalLink size={14} className="text-primary" />
-                        </a>
+                        <SourceRecordDetails record={opp} label="View funding details" />
                       )}
                     </div>
                   </div>

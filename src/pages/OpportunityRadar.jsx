@@ -1,3 +1,4 @@
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { savedChallengeKey } from '@/lib/challenge-records.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
@@ -6,7 +7,7 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { useToast } from '@/components/ui/use-toast';
 import { Sparkles, Bookmark, AlertCircle, Clock,
   DollarSign, Rocket, Trophy, GraduationCap, Award, Building2,
-  Zap, RefreshCw, Star, FolderOpen, ExternalLink, ShieldCheck
+  Zap, RefreshCw, Star, FolderOpen, ShieldCheck
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
@@ -527,10 +528,7 @@ Rules:
                           className="min-h-9 min-w-9 rounded-lg p-1.5 hover:bg-secondary transition-colors disabled:opacity-50" title="Save to library">
                           <Bookmark size={12} className="text-muted-foreground" />
                         </button>
-                        <a href={opp.source_url} target="_blank" rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg hover:bg-secondary transition-colors" title="Open official source">
-                          <ExternalLink size={12} className="text-primary" />
-                        </a>
+                        <SourceRecordDetails record={opp} label="View opportunity details" />
                       </div>
                     </div>
                   </motion.div>
