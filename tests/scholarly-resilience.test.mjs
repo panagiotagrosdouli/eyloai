@@ -97,3 +97,14 @@ test('server retry budget applies bounded equal jitter and caps exponential retr
   assert.equal(calls,3);assert.deepEqual(waits,[250,1000]);
   assert.ok(waits.every(delay=>delay>=250&&delay<=1500));
 });
+
+
+test('a shared reservation denial does not open a local provider-wide cooldown or hide cached results', async () => {
+  let clock = 0; let calls = 0;
+  const resilience = createScholarlyResilience({ now: () => clock, sleep: async ms => { clock += ms; } });
+  const denied = await resilience.execute('openalex_works', 'first', async () => ({ status: 429, body: Buffer.from('busy'), retryAfter: '45', coordinationDenied: true }));
+  assert.equal(denied.status, 429);
+  const next = await resilience.execute('openalex_institutions', 'second', async () => { calls++; return success('verified shared result'); });
+  assert.equal(next.status, 200);
+  assert.equal(calls, 1);
+});

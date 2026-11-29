@@ -59,7 +59,7 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
           signal?.throwIfAborted();
           state.nextStartAt = now() + gapMs;
           const result = await operation();
-          if (result.status === 429) {
+          if (result.status === 429 && !result.coordinationDenied) {
             const seconds = boundedRetryAfterSeconds(result.retryAfter, now());
             state.until = now() + seconds * 1000;
             state.status = 429;
