@@ -12,6 +12,7 @@ export default function VoiceAssistant() {
   const recognitionRef = useRef(null);
   const mountedRef = useRef(true);
   const [transcript, setTranscript] = useState('');
+  const [microphoneConsent, setMicrophoneConsent] = useState(false);
   const [listening, setListening] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
@@ -41,6 +42,10 @@ export default function VoiceAssistant() {
   }, []);
 
   const startListening = () => {
+    if (!microphoneConsent) {
+      setError('Confirm microphone use and browser speech processing before recording.');
+      return;
+    }
     if (!Recognition) {
       setError('Speech recognition is not supported in this browser. Type your question instead.');
       return;
@@ -138,6 +143,17 @@ export default function VoiceAssistant() {
       </header>
 
       <section className="rounded-3xl border border-primary/20 bg-card p-5 sm:p-8">
+        <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-secondary/30 p-3 text-sm leading-6">
+          <input
+            type="checkbox"
+            checked={microphoneConsent}
+            onChange={event => setMicrophoneConsent(event.target.checked)}
+            className="mt-1 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span>
+            I agree to use my microphone for this question. My browser's speech recognition service may process audio outside EYLO; EYLO receives the resulting text only. Recording is optional, and I can type instead.
+          </span>
+        </label>
         <form onSubmit={ask}>
           <textarea
             aria-label="Voice research question"
@@ -151,6 +167,8 @@ export default function VoiceAssistant() {
             <button
               type="button"
               onClick={listening ? stopListening : startListening}
+              disabled={!listening && !microphoneConsent}
+              aria-describedby="voice-microphone-processing"
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${listening ? 'bg-red-500 text-white' : 'border border-border bg-secondary'}`}
             >
               {listening ? <MicOff size={15} /> : <Mic size={15} />}
@@ -167,8 +185,30 @@ export default function VoiceAssistant() {
             <button type="button" onClick={stopSpeaking} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm">
               <Square size={13} /> Stop voice
             </button>
+            {(transcript || result) && (
+              <button type="button" onClick={() => {
+                const recognition = recognitionRef.current;
+                recognitionRef.current = null;
+                if (recognition) {
+                  recognition.onresult = null;
+                  recognition.onerror = null;
+                  recognition.onend = null;
+                  try { recognition.abort(); } catch { /* Browser may already have stopped recording. */ }
+                }
+                setListening(false);
+                stopSpeaking();
+                setTranscript('');
+                setResult(null);
+                setError('');
+              }} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm">
+                Clear question and results
+              </button>
+            )}
           </div>
         </form>
+        <p id="voice-microphone-processing" className="mt-3 text-xs leading-5 text-muted-foreground">
+          Microphone consent is required for each visit. Audio is not saved by EYLO; speech processing is provided by your browser and can follow its privacy settings.
+        </p>
         {!Recognition && (
           <p className="mt-3 flex items-center gap-2 text-xs text-amber-300">
             <AlertCircle size={12} /> This browser has no SpeechRecognition API; typed questions and spoken answers still work.

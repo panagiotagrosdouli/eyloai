@@ -21,3 +21,14 @@ test('voice recognition startup and shutdown errors are visible and retryable', 
   assert.match(page, /try \{ recognition\.stop\(\); \}/);
   assert.match(page, /aria-label="Voice research question"/);
 });
+
+test('microphone use requires per-visit consent and users can clear the in-memory transcript', async () => {
+  const page = await readFile(new URL('../src/pages/VoiceAssistant.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const \[microphoneConsent, setMicrophoneConsent\] = useState\(false\)/);
+  assert.match(page, /if \(!microphoneConsent\)[\s\S]*?before recording/);
+  assert.match(page, /disabled=\{!listening && !microphoneConsent\}/);
+  assert.match(page, /browser's speech recognition service may process audio outside EYLO/);
+  assert.match(page, /Audio is not saved by EYLO/);
+  assert.match(page, /Clear question and results/);
+  assert.match(page, /recognition\.onresult = null[\s\S]*?recognition\.abort\(\)/);
+});
