@@ -322,6 +322,16 @@ export function bibliographyForProposal(papers, sourceIds) {
   }));
 }
 
+/** Attach citations only from saved records selected and linked to this project. */
+export function updateProposalClaimSources(claim, sourceIds, { selectedSourceIds = [], linkedSourceIds = [] } = {}) {
+  if (!claim || typeof claim !== 'object' || Array.isArray(claim)) return null;
+  const selected = new Set((Array.isArray(selectedSourceIds) ? selectedSourceIds : []).map(String));
+  const linked = new Set((Array.isArray(linkedSourceIds) ? linkedSourceIds : []).map(String));
+  const allowed = new Set([...selected].filter(id => linked.has(id)));
+  const citations = Array.isArray(sourceIds) ? sourceIds.map(String).filter(id => allowed.has(id)) : [];
+  return { ...claim, source_ids: [...new Set(citations)], origin: 'researcher' };
+}
+
 function validDoi(value) {
   const doi = String(value || '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '');
   return /^10\.\d{4,9}\/[-._;()/:A-Z0-9]+$/i.test(doi) ? doi : '';

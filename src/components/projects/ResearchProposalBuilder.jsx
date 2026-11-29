@@ -17,6 +17,7 @@ import {
   bibliographyForProposal, defaultBibliographyEntry,
   exportResearchProposalMarkdown, hasProposalSaveReceipt, METHODOLOGY_TOPICS,
   PROPOSAL_SECTIONS, PROPOSAL_STATUSES, projectLinkedProposalPapers, RESEARCH_TYPES,
+  updateProposalClaimSources,
 } from '@/lib/research-proposal-studio.mjs';
 
 function blankProposal() {
@@ -73,6 +74,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const exportApproved = Boolean(!dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
   const hasDraft = Boolean(aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
   const citedIds = [...sections, ...Object.values(methodology)].flatMap(section => (section?.claims || []).flatMap(claim => claim.source_ids || []));
+  const citationSourceIds = new Set([...selectedIds, ...citedIds].map(String));
+  const citationPapers = linkedPapers.filter(paper => citationSourceIds.has(String(paper.id)));
   const bibliography = useMemo(() => bibliographyForProposal(linkedPapers, [...selectedIds, ...citedIds]), [linkedPapers, selectedIds.join('|'), citedIds.join('|')]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
@@ -242,6 +245,14 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     else setSections(current => current.map(section => section.section_id !== sectionId ? section : ({ ...section, claims: section.claims.map((claim, item) => item === index ? { ...claim, text: value, origin: 'researcher' } : claim) })));
   };
 
+  const updateClaimSources = (sectionId, index, sourceIds, methodTopic = null) => {
+    markResearcherEdit();
+    const linkedSourceIds = linkedPapers.map(paper => String(paper.id));
+    const update = claim => updateProposalClaimSources(claim, sourceIds, { selectedSourceIds: [...selectedIds, ...(claim.source_ids || []).map(String)], linkedSourceIds });
+    if (methodTopic) setMethodology(current => ({ ...current, [methodTopic]: { ...current[methodTopic], claims: current[methodTopic].claims.map((claim, item) => item === index ? update(claim) : claim) } }));
+    else setSections(current => current.map(section => section.section_id !== sectionId ? section : ({ ...section, claims: section.claims.map((claim, item) => item === index ? update(claim) : claim) })));
+  };
+
   const updateStatus = (sectionId, status, methodTopic = null) => {
     markResearcherEdit();
     if (methodTopic) setMethodology(current => ({ ...current, [methodTopic]: { ...current[methodTopic], status } }));
@@ -297,6 +308,21 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     <textarea aria-label={`${methodTopic ? METHODOLOGY_TOPICS.find(topic => topic.id === methodTopic)?.label : PROPOSAL_SECTIONS.find(section => section.id === sectionId)?.label} statement ${index + 1}`} value={claim.text} onChange={event => updateClaim(sectionId, index, event.target.value, methodTopic)} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6" />
     <p className="mt-2 text-xs text-muted-foreground">{claim.kind === 'source_fact' ? 'Source fact' : claim.kind === 'interpretation' ? 'EYRA interpretation' : claim.kind === 'proposal' ? 'Proposed plan' : 'Open question'} · {claim.origin === 'researcher' ? 'Researcher edited' : 'EYRA draft'}</p>
     {claim.source_ids?.length ? <ul className="mt-2 space-y-1">{claim.source_ids.map(id => { const source = sourceMap.get(String(id)); const href = source && safeResearchSourceUrl(source); return <li key={id} className="text-xs">{source ? <a href={href || undefined} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} className="inline-flex min-h-8 items-center gap-1 text-primary underline-offset-2 hover:underline">{source.authors} ({source.year}) — {source.title}{href && <ExternalLink size={12} aria-hidden="true" />}</a> : <span className="text-destructive">Linked project source unavailable</span>}</li>; })}</ul> : <p className="mt-2 text-xs text-muted-foreground">No source citation. This is a proposal or open question, not a validated finding.</p>}
+    <fieldset className="mt-3 rounded-lg border border-border p-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Link selected project sources to this statement</legend>
+      {citationPapers.length ? <div className="mt-1 grid gap-2 sm:grid-cols-2">{citationPapers.map(source => {
+        const sourceId = String(source.id);
+        const checked = (claim.source_ids || []).map(String).includes(sourceId);
+        return <label key={sourceId} className="flex min-h-8 items-start gap-2 text-xs text-foreground">
+          <input type="checkbox" aria-label={`${claim.heading || 'Research statement'} — cite ${source.title || 'untitled saved source'}`} checked={checked} onChange={event => {
+            const current = (claim.source_ids || []).map(String);
+            const next = event.target.checked ? [...current, sourceId] : current.filter(id => id !== sourceId);
+            updateClaimSources(sectionId, index, next, methodTopic);
+          }} className="mt-0.5 size-4 shrink-0 accent-primary" />
+          <span className="line-clamp-2">{source.title || 'Untitled saved source'}</span>
+        </label>;
+      })}</div> : <p className="mt-1 text-xs text-muted-foreground">Select project-linked saved sources above before attaching citations.</p>}
+    </fieldset>
   </div>)}</div> : <p className="mt-2 text-sm italic text-muted-foreground">No draft content. Use “Needs researcher input” or add content after generation.</p>;
 
   return <section className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="research-proposal-builder-title">

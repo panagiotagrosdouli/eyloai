@@ -704,6 +704,11 @@ try {
   const proposalBackground = page.getByLabel('Background statement 1', { exact: true });
   await proposalBackground.waitFor();
   await proposalBackground.fill('Researcher-edited proposal evidence note.');
+  const proposalClaimCitation = page.getByLabel('Available abstract evidence — cite Randomized intervention improves clinical outcome in a controlled trial', { exact: true });
+  await proposalClaimCitation.uncheck();
+  assert.equal(await proposalClaimCitation.isChecked(), false, 'researchers can remove a claim-level citation');
+  await proposalClaimCitation.check();
+  assert.equal(await proposalClaimCitation.isChecked(), true, 'researchers can attach a selected project source to a claim');
   await page.getByRole('button', { name: 'Generate Complete Proposal', exact: true }).click();
   await page.getByText(/Your edits remain intact/).waitFor();
   assert.equal(await page.getByLabel('Background statement 1', { exact: true }).inputValue(), 'Researcher-edited proposal evidence note.', 'complete regeneration must not overwrite a researcher-authored claim');
@@ -716,6 +721,7 @@ try {
   await page.getByText('Proposal saved to this private research project.', { exact: true }).waitFor();
   assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 23);
   assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'background').claims[0].text, 'Researcher-edited proposal evidence note.');
+  assert.deepEqual(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'background').claims[0].source_ids, [tables.saved_papers[0].id]);
   assert.deepEqual(tables.projects[0].data.research_proposal.selected_paper_ids, [tables.saved_papers[0].id]);
   const approval = page.locator('section[aria-label="Research quality review"]');
   await approval.getByLabel(/I reviewed the sources, claims, uncertainties/).check();
@@ -734,6 +740,7 @@ try {
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   assert.equal(await page.locator('label').filter({ hasText: 'Research idea' }).locator('textarea').inputValue(), question);
   assert.equal(await page.getByLabel('Background statement 1', { exact: true }).inputValue(), 'Researcher-edited proposal evidence note.');
+  assert.equal(await page.getByLabel('Available abstract evidence — cite Randomized intervention improves clinical outcome in a controlled trial', { exact: true }).isChecked(), true, 'claim-level citation selection survives reload');
   const grantSection = page.locator('section[aria-labelledby="grant-proposal-builder-title"]');
   await grantSection.getByLabel('Official call title').fill('Fixture Research Funding Call');
   await grantSection.getByLabel('Official call HTTPS URL').fill('https://funding.example.org/calls/fixture');

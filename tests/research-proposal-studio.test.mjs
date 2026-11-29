@@ -12,6 +12,7 @@ import {
   proposalErrorMessage,
   RESEARCH_PROPOSAL_SCHEMA,
   stableProposalStringify,
+  updateProposalClaimSources,
   validateResearchProposalDraft,
 } from '../src/lib/research-proposal-studio.mjs';
 
@@ -52,6 +53,19 @@ test('unknown, unselected and cross-project source identifiers fail closed', () 
   assert.throws(() => validateResearchProposalDraft(validProposal('invented-paper'), [papers[0]]), /not selected/);
   assert.throws(() => validateResearchProposalDraft(validProposal('paper-b'), [papers[0]]), /not selected/);
   assert.deepEqual(bibliographyForProposal(projectLinkedProposalPapers(papers, 'project-1'), ['paper-a', 'private-paper']).map(source => source.id), ['paper-a']);
+});
+
+test('researcher citation edits deduplicate and reject unselected or cross-project source IDs', () => {
+  const claim = { heading: 'Evidence', text: 'A source-backed statement.', kind: 'source_fact', source_ids: [], origin: 'eyra' };
+  const updated = updateProposalClaimSources(claim, ['paper-a', 'paper-a', 'paper-b', 'private-paper', 'invented'], {
+    selectedSourceIds: ['paper-a', 'private-paper', 'invented'],
+    linkedSourceIds: ['paper-a', 'paper-b'],
+  });
+  assert.deepEqual(updated.source_ids, ['paper-a']);
+  assert.equal(updated.origin, 'researcher');
+  assert.deepEqual(claim.source_ids, [], 'editing never mutates the prior draft');
+  assert.deepEqual(updateProposalClaimSources(claim, ['paper-a'], { selectedSourceIds: [], linkedSourceIds: ['paper-a'] }).source_ids, []);
+  assert.equal(updateProposalClaimSources(null, ['paper-a']), null);
 });
 
 test('bibliography keeps only well-formed DOI values from saved source metadata', () => {
