@@ -429,3 +429,13 @@ No production migration/history write, hosted data write, production deployment,
 | Release readiness | NO-GO | Current local readiness output has `production_authorized=false`. Hosted staging, full production-project backup/restore verification, Auth/RLS two-account isolation, file/export/deletion acceptance, real-source scientific validation, legal/privacy review, billing lifecycle, and researcher pilot evidence remain unverified or externally blocked. |
 
 No production migration, production data write, production deployment, live billing, main merge, force-push, or unrelated `job` project operation occurred. Product-wide completion and commercial readiness are not established.
+
+## 29 November continuation — application code and exact-head acceptance
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| PR #649 current branch | OPEN / DRAFT; MERGEABLE | Current branch checkpoint `22397b007ce2ec0415faf9c50eac5ef7c65042e4` follows the workspace-coverage implementation and repository-owner tracker/tree corrections. The source branch remains based on main; no merge was performed. |
+| EYRA partial workspace grounding | IMPLEMENTED; EXACT-HEAD CHECKS PASS | Commit `4980c53305ba509f272e25439d082c0a1e6aa625` adds known-source coverage warnings to prompt context and tells EYRA not to treat failed reads as empty researcher data. Build `46243638491`, Quality Gate `46243638489`, Product Quality `46243638480`, and disposable PostgreSQL/Supabase `46243638444` all passed on that exact commit. Product Quality passed EYRA stream/auth, Library and exports, timer/quiz/learning, remaining 22 workflows, landing, discovery, partial-source, credentials, and relevance checks. |
+| Daily Mission reliability | IMPLEMENTED LOCALLY; EXACT-HEAD CI PENDING | The next application change adds visible retry/error recovery for rejected mission requests, request-generation protection against stale results, owner/date-scoped local completion flags, safe bounded storage parsing, and button pressed-state semantics. Focused tests passed 3/3; full `npm run check` passed with 1,377 Node tests, imports, both TypeScript projects, ESLint, production build and configured chunk ceiling. It has not yet passed hosted Actions or browser acceptance. |
+| Security and release boundary | PRESERVED; PRODUCTION NO-GO | No production migration/history/data write, deployment, live billing, provider request, main merge, force-push, or unrelated `job` project operation was performed. Hosted staging, production backup/restore, human scientific evaluation, privacy/operations evidence and actual researcher pilot remain external acceptance blockers. |
+
