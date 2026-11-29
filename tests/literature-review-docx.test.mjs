@@ -4,13 +4,16 @@ import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { createLiteratureReviewDocx } from '../src/lib/literature-review-docx.mjs';
 
-test('literature review workspace exposes the real DOCX exporter with a pending state', async () => {
+test('literature review workspace exposes real DOCX and PDF exporters with pending states', async () => {
   const component = await readFile(new URL('../src/components/projects/LiteratureReviewBuilder.jsx', import.meta.url), 'utf8');
   assert.match(component, /createLiteratureReviewDocx/);
   assert.match(component, /onClick=\{exportDocx\}/);
   assert.match(component, /Export DOCX/);
-  assert.match(component, /PDF export is not available for this review yet/);
+  assert.match(component, /createLiteratureReviewPdf/);
+  assert.match(component, /onClick=\{exportPdf\}/);
+  assert.match(component, /Export PDF/);
   assert.match(component, /The DOCX export could not be created/);
+  assert.match(component, /The PDF export could not be created/);
 });
 
 test('literature review DOCX is a valid Office package with Greek text, review limits and source bibliography', async () => {

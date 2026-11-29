@@ -505,5 +505,13 @@ No production migration, production data write, production deployment, live bill
 |---|---|---|
 | Private paper context ownership | REPAIRED LOCALLY | Daily Mission source retrieval now passes the authenticated `ownerId` to the owner-checked entity API. A generation guard stops before the model call if the owner/project request becomes stale while papers load. |
 | In-flight model request | REPAIRED LOCALLY | Owner/project effect cleanup aborts the active EYRA request through its supported `AbortSignal`; stale results cannot be cached or shown. |
-| Regression coverage | PASS FOCUSED | `tests/daily-missions-integration.test.mjs` now asserts owner-scoped source reads, signal propagation/cancellation, and a generation check before invoking EYRA. The focused mission tests and ESLint passed (7/7 tests); the full local check is running. |
+| Regression coverage | PASS LOCALLY | `tests/daily-missions-integration.test.mjs` now asserts owner-scoped source reads, signal propagation/cancellation, and a generation check before invoking EYRA. Focused mission tests passed (7/7); after combining this account-switch repair with Literature Review PDF, `npm run check` passed across 1,399 Node tests, both TypeScript projects, ESLint, production build and the configured chunk ceiling. |
 | Release boundary | PRESERVED | This change only guards private context and in-memory/UI request lifecycle. No production data or deployment operation occurred. |
+## 29 November implementation — Unicode Literature Review PDF export
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Editable Literature Review PDF | IMPLEMENTED LOCALLY | Added real paginated PDF output with embedded Liberation Sans Unicode fonts from the existing PDF.js dependency, preserving Greek text without remote font requests. Includes question, researcher-defined scope, section claims, claim source labels, bounded bibliography, caveats, and page numbering. Invalid DOI text and unsafe URLs are omitted. |
+| PDF and DOCX export controls | IMPLEMENTED LOCALLY | The review workspace now offers actionable Markdown, DOCX, and PDF downloads with one shared busy state and explicit errors when local document/font generation fails. |
+| Export regression coverage | PASS LOCALLY | Focused DOCX/PDF suite: 6/6. PDF output is parsed with PDF.js to verify valid pagination, embedded Greek, source traceability, bounded content, omitted unsafe links, page numbering, and missing-font failure behavior. ESLint passed on changed source/tests. |
+| Full repository validation | PASS LOCALLY | `npm run check` passed on the PDF implementation: imports, both TypeScript projects, ESLint, all 1,399 Node tests, production build, and the configured 683.6 KiB chunk ceiling. The new lazy PDF generation chunk is 374.9 KiB minified / 122.4 KiB gzip; Vite's pre-existing mixed-import and large-chunk advisories remain non-fatal. |
