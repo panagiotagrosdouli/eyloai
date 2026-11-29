@@ -202,24 +202,27 @@ function entityRepository({ table }) {
         hasMore: rows.length > limit,
       };
     },
-    async search(searchQuery, limit = 100) {
+    async search(searchQuery, limit = 100, expectedOwnerId = null) {
       if (table !== 'notes') throw new Error('Full-text search is only available for notes.');
       const query = String(searchQuery || '').trim();
-      if (!query) return this.list('-updated_date', limit);
+      if (!query) return this.list('-updated_date', limit, expectedOwnerId);
       if (query.length > 200) {
         throw Object.assign(new Error('Search must be 200 characters or fewer.'), { code: 'NOTE_SEARCH_INVALID' });
       }
-      await currentUser();
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
       const { data, error } = await requireSupabase().rpc('search_notes', {
         search_query: query,
         result_limit: Math.max(1, Math.min(Number(limit) || 100, 100)),
       });
       if (error) throw workspaceDataError(error);
+      if (expectedOwnerId && (data || []).some(row => row.user_id !== expectedOwnerId)) throw new Error('The note search owner could not be verified.');
       return (data || []).map(rowToEntity);
     },
-    async versions(entityId, limit = 50) {
+    async versions(entityId, limit = 50, expectedOwnerId = null) {
       if (table !== 'notes') throw new Error('Version history is only available for notes.');
       const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
       const { data, error } = await requireSupabase().from('note_versions')
         .select('id,note_id,user_id,version,snapshot,created_date')
         .eq('note_id', entityId)
