@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Download, RefreshCw, Save } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -15,6 +15,7 @@ import {
   REVIEW_TYPES,
   isSafeLiteratureSourceUrl,
   hasUnsavedReviewChanges,
+  findLiteratureDuplicateCandidates,
 } from '@/lib/literature-review-protocol.mjs';
 
 const FIELD_LABELS = [
@@ -240,6 +241,7 @@ export default function LiteratureReview() {
   const screening = Array.isArray(protocol.screening) ? protocol.screening : [];
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
+  const duplicateCandidates = useMemo(() => findLiteratureDuplicateCandidates(papers), [papers]);
   const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: 100 });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
   // always use the full screening log rather than the visible subset.
@@ -350,6 +352,18 @@ export default function LiteratureReview() {
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
+            {duplicateCandidates.length > 0 && <aside aria-label="Possible duplicate publications" className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <h3 className="text-sm font-semibold">Possible exact duplicates · {duplicateCandidates.length} candidate groups</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Matched by identical normalized DOI, or identical title when DOI is missing. Inspect each record yourself; EYLO does not merge or exclude papers automatically.</p>
+              <ul className="mt-3 space-y-3">{duplicateCandidates.map(group => <li key={`${group.method}:${group.key}`} className="rounded-md border border-border p-3">
+                <p className="text-xs font-medium">{group.method === 'doi' ? `Same DOI: ${group.key}` : 'Same normalized title · no DOI recorded'}</p>
+                <ul className="mt-2 space-y-2">{group.papers.map(paper => <li key={paper.id} className="text-sm">
+                  <span>{paper.title || 'Untitled saved publication'}{paper.year ? ` · ${paper.year}` : ''}</span>
+                  {paper.url && <> · <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Inspect source</a></>}
+                  <span className="ml-2 text-xs text-muted-foreground">{screening.find(item => item.paper_id === paper.id)?.decision || 'not screened'}</span>
+                </li>)}</ul>
+              </li>)}</ul>
+            </aside>}
             <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <label className="block text-sm font-medium" htmlFor="review-paper-search">Find a saved publication
                 <input id="review-paper-search" type="search" value={screeningQuery} onChange={event => setScreeningQuery(event.target.value)}

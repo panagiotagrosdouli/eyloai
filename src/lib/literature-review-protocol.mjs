@@ -92,6 +92,44 @@ export function screeningCounts(protocol) {
   };
 }
 
+function normalizedDoi(paper) {
+  const raw = String(paper?.doi || paper?.url || '').trim();
+  const doi = raw.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').trim().toLowerCase();
+  return /^10\.\d{4,9}\/.+/.test(doi) ? doi : '';
+}
+
+function normalizedTitle(paper) {
+  return String(paper?.title || '').normalize('NFKC').toLocaleLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Identify exact bibliographic duplicate candidates without merging or excluding records. */
+export function findLiteratureDuplicateCandidates(input) {
+  if (!Array.isArray(input) || input.length > 500) throw new Error('Duplicate review supports at most 500 saved publications.');
+  const byDoi = new Map();
+  const byTitle = new Map();
+  for (const paper of input) {
+    const id = String(paper?.id || '').trim();
+    if (!id || id.length > 150) continue;
+    const doi = normalizedDoi(paper);
+    const title = normalizedTitle(paper);
+    const index = doi ? byDoi : byTitle;
+    const key = doi || title;
+    if (!key) continue;
+    if (!index.has(key)) index.set(key, new Map());
+    index.get(key).set(id, { id, title: String(paper.title || '').slice(0, 500), doi: doi || '', year: paper.year || null, url: isSafeLiteratureSourceUrl(paper.url) ? paper.url : '' });
+  }
+  const groups = [];
+  const groupsToReview = [{ method: 'doi', index: byDoi }, { method: 'title_without_doi', index: byTitle }];
+  for (const { method, index } of groupsToReview) {
+    for (const [key, records] of index) {
+      if (records.size < 2) continue;
+      groups.push({ method, key, papers: [...records.values()].sort((a, b) => a.id.localeCompare(b.id)) });
+    }
+  }
+  return groups.sort((a, b) => a.method.localeCompare(b.method) || a.key.localeCompare(b.key)).slice(0, 100);
+}
+
 /** Export only human-reviewed records and known saved publication metadata. */
 export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedAt) {
   const indexed = new Map(savedPapers.map(paper => [String(paper.id), paper]));

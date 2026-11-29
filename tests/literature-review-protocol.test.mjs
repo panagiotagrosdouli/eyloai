@@ -9,6 +9,7 @@ import {
   hasUnsavedReviewChanges,
   reviewProtocolDraftKey,
   screeningLogCsv,
+  findLiteratureDuplicateCandidates,
 } from '../src/lib/literature-review-protocol.mjs';
 
 const full = {
@@ -62,6 +63,25 @@ test('duplicate decisions and exclusion without human explanation fail validatio
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(message => /reason/.test(message)));
   assert.ok(result.errors.some(message => /duplicate/.test(message)));
+});
+
+test('duplicate audit reports exact DOI and title candidates without merging distinct evidence', () => {
+  const groups = findLiteratureDuplicateCandidates([
+    { id: 'a', title: 'A study', doi: '10.1234/ABC', url: 'javascript:alert(1)', year: 2020 },
+    { id: 'b', title: 'Different title', url: 'https://doi.org/10.1234/abc', year: 2021 },
+    { id: 'c', title: 'Unindexed: outcomes & methods' },
+    { id: 'd', title: 'Unindexed outcomes methods!' },
+    { id: 'e', title: 'Same title with distinct DOI', doi: '10.1234/def' },
+    { id: 'f', title: 'Same title with distinct DOI', doi: '10.1234/ghi' },
+    { id: 'b', title: 'duplicate input row', doi: '10.1234/ABC' },
+  ]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].method, 'doi');
+  assert.deepEqual(groups[0].papers.map(paper => paper.id), ['a', 'b']);
+  assert.equal(groups[0].papers.find(paper => paper.id === 'a').url, '');
+  assert.equal(groups[1].method, 'title_without_doi');
+  assert.deepEqual(groups[1].papers.map(paper => paper.id), ['c', 'd']);
+  assert.throws(() => findLiteratureDuplicateCandidates(Array(501).fill({ id: 'paper' })), /500/);
 });
 
 test('invalid calendar dates and oversized screening sets are rejected', () => {
