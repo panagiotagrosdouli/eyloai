@@ -95,7 +95,7 @@ function Workspace({ tool, ownerId }) {
       );
       const next = Object.fromEntries(results);
       if (tool === "peer-review")
-        next.notes = await base44.entities.Note.list("-updated_date", 1000);
+        next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
       if (alive.current) {
         setUser(session.user);
         setData(next);
