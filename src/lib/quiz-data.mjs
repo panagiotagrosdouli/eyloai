@@ -1,4 +1,5 @@
-const cleanText = value => String(value ?? '').trim();
+const cleanText = value => typeof value === 'string' ? value.trim() : '';
+const choiceIndex = value => typeof value === 'number' ? value : typeof value === 'string' && /^[0-3]$/.test(value) ? Number(value) : NaN;
 
 export function normalizeQuizQuestions(value, { min = 3, max = 20 } = {}) {
   if (!Array.isArray(value) || value.length < min || value.length > max) throw new Error(`A quiz needs ${min}–${max} questions.`);
@@ -6,7 +7,7 @@ export function normalizeQuizQuestions(value, { min = 3, max = 20 } = {}) {
   return value.map((item, index) => {
     const prompt = cleanText(item?.prompt);
     const options = Array.isArray(item?.options) ? item.options.map(cleanText) : [];
-    const correctIndex = Number(item?.correct_index);
+    const correctIndex = typeof item?.correct_index === 'number' ? item.correct_index : NaN;
     const explanation = cleanText(item?.explanation);
     const key = prompt.toLocaleLowerCase();
     if (!prompt || prompt.length > 2000 || options.length !== 4 || options.some(option => !option || option.length > 500)
@@ -30,7 +31,7 @@ export function normalizeQuizTitle(input = {}) {
 export function buildQuizAnswers(questions, selected = {}) {
   const answerIds = new Set();
   return (questions || []).map(question => {
-    const index = Number(selected[question.id]);
+    const index = Object.hasOwn(selected, question.id) ? choiceIndex(selected[question.id]) : NaN;
     if (!question.id || answerIds.has(question.id) || !Number.isInteger(index) || index < 0 || index > 3) {
       throw new Error('Choose one answer for every quiz question.');
     }
