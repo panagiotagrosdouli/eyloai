@@ -54,8 +54,9 @@ test('database migration enforces private notes, owned project links, full text 
 test('authenticated Notes repository uses the private search RPC and owner-scoped version reads', () => {
   assert.match(repository, /Note: \{ table: 'notes' \}/);
   assert.match(repository, /rpc\('search_notes'/);
-  assert.match(repository, /from\('note_versions'\)[\s\S]*\.eq\('user_id', user\.id\)/);
-  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate\)/);
+  assert.match(repository, /versions\(entityId, limit = 50, expectedOwnerId = null\)[\s\S]*\.eq\('user_id', user\.id\)/);
+  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate, expectedOwnerId = null\)/);
+  assert.match(repository, /row\?\.user_id !== expectedOwnerId \|\| row\?\.note_id !== entityId/);
   assert.deepEqual(splitPayload({ title: 'Example', version: 99 }), { data: { title: 'Example' } });
 });
 
@@ -65,6 +66,9 @@ test('Notes page exposes saved CRUD, project links, full-text search, history an
   assert.match(page, /base44\.entities\.Note\.delete/);
   assert.match(page, /base44\.entities\.Note\.search/);
   assert.match(page, /base44\.entities\.Note\.versions/);
+  assert.match(page, /Note\.versions\(noteId, 50, ownerId\)/);
+  assert.match(page, /Note\.create\(savePayload, ownerId\)/);
+  assert.match(page, /Note\.delete\(selected\.id, ownerId\)/);
   assert.match(page, /Export Markdown/);
   assert.match(page, /Link to a project/);
   assert.match(page, /ownerRef\.current = user\?\.id \|\| null/);

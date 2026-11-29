@@ -181,9 +181,12 @@ function entityRepository({ table }) {
       if (error) throw workspaceDataError(error);
       return (data || []).map(rowToEntity);
     },
-    async versions(entityId, limit = 50) {
+    async versions(entityId, limit = 50, expectedOwnerId = null) {
       if (table !== 'notes') throw new Error('Version history is only available for notes.');
       const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) {
+        throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
+      }
       const { data, error } = await requireSupabase().from('note_versions')
         .select('id,note_id,user_id,version,snapshot,created_date')
         .eq('note_id', entityId)
@@ -191,6 +194,9 @@ function entityRepository({ table }) {
         .order('version', { ascending: false })
         .limit(Math.max(1, Math.min(Number(limit) || 50, 50)));
       if (error) throw workspaceDataError(error);
+      if (expectedOwnerId && (data || []).some(row => row?.user_id !== expectedOwnerId || row?.note_id !== entityId)) {
+        throw Object.assign(new Error('This version history could not be verified for the signed-in account.'), { code: 'ENTITY_OWNER_MISMATCH' });
+      }
       return data || [];
     },
     async getVersion(entityId, version, expectedOwnerId) {
@@ -247,10 +253,13 @@ function entityRepository({ table }) {
      * Opt-in compare-and-set update for documents with concurrent editors.
      * Keep the original full update API for unrelated existing workflows.
      */
-    async updateIfUnchanged(entityId, patch, expectedUpdatedDate) {
+    async updateIfUnchanged(entityId, patch, expectedUpdatedDate, expectedOwnerId = null) {
       const version = requireEntityVersion(expectedUpdatedDate);
       const user = await currentUser();
-      const existing = await this.get(entityId);
+      if (expectedOwnerId && user.id !== expectedOwnerId) {
+        throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
+      }
+      const existing = await this.get(entityId, expectedOwnerId || user.id);
       const { id: _id, created_date: _created, updated_date: _updated, ...current } = existing;
       const write = splitPayload({ ...current, ...patch });
       const result = await requireSupabase().from(table).update(write)

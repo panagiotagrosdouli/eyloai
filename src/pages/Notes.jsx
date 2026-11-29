@@ -137,7 +137,7 @@ export default function Notes() {
   const loadVersions = async (noteId, ownerId = ownerRef.current) => {
     setVersionError('');
     try {
-      const result = await base44.entities.Note.versions(noteId);
+      const result = await base44.entities.Note.versions(noteId, 50, ownerId);
       if (ownerId === ownerRef.current) setVersions(result);
     } catch {
       if (ownerId === ownerRef.current) {
@@ -257,8 +257,8 @@ export default function Notes() {
       const savePayload = { ...payload, project_title: projectTitle };
       const hadFilter = Boolean(activeSearch || activeTag);
       const saved = targetId
-        ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date)
-        : await base44.entities.Note.create(savePayload);
+        ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.Note.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current) return;
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
       const sameTarget = selectedRef.current?.id === targetId && selectionEpochRef.current === targetEpoch;
@@ -326,7 +326,7 @@ export default function Notes() {
     if (!ownerId) return;
     setError('');
     try {
-      await base44.entities.Note.delete(selected.id);
+      await base44.entities.Note.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setNotes(current => current.filter(note => note.id !== selected.id));
       setSelected(null);
