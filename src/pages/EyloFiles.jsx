@@ -34,7 +34,8 @@ export default function EyloFiles() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
-  const [pending, setPending] = useState(null);
+  const pendingFileRef = useRef(null);
+  const operationRef = useRef(false);
   const [descriptionDrafts, setDescriptionDrafts] = useState({});
   const [error, setError] = useState('');
   const { toast } = useToast();
@@ -85,7 +86,18 @@ export default function EyloFiles() {
     return () => window.clearTimeout(timer);
   }, [focusId, visibleFiles]);
 
+  function chooseUpload(fileId = null) {
+    if (operationRef.current) return;
+    pendingFileRef.current = fileId;
+    if (inputRef.current) {
+      inputRef.current.value = '';
+      inputRef.current.click();
+    }
+  }
+
   async function saveUpload(file, fileId = null) {
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusyId(fileId || 'new');
     setError('');
     try {
@@ -98,12 +110,15 @@ export default function EyloFiles() {
       toast({ title: 'File was not saved', description: cause?.message || 'Please try again.', variant: 'destructive' });
     } finally {
       setBusyId('');
-      setPending(null);
+      operationRef.current = false;
+      pendingFileRef.current = null;
       if (inputRef.current) inputRef.current.value = '';
     }
   }
 
   async function downloadVersion(file, version) {
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusyId(`${file.id}:${version.id}`);
     setError('');
     try {
@@ -112,11 +127,14 @@ export default function EyloFiles() {
     } catch (cause) {
       setError(cause?.message || 'This version could not be downloaded.');
     } finally {
+      operationRef.current = false;
       setBusyId('');
     }
   }
 
   async function updateFile(file, patch) {
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusyId(file.id);
     setError('');
     try {
@@ -126,12 +144,15 @@ export default function EyloFiles() {
     } catch (cause) {
       setError(cause?.message || 'File details could not be saved.');
     } finally {
+      operationRef.current = false;
       setBusyId('');
     }
   }
 
   async function removeFile(file) {
     if (!window.confirm(`Permanently delete “${file.name}” and all ${file.versions.length} stored version(s)?`)) return;
+    if (operationRef.current) return;
+    operationRef.current = true;
     setBusyId(file.id);
     setError('');
     try {
@@ -141,6 +162,7 @@ export default function EyloFiles() {
     } catch (cause) {
       setError(cause?.message || 'The file could not be deleted.');
     } finally {
+      operationRef.current = false;
       setBusyId('');
     }
   }
@@ -155,12 +177,17 @@ export default function EyloFiles() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary"><Plus size={16} aria-hidden="true" />Create a document</Link>
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(busyId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={() => chooseUpload()} disabled={Boolean(busyId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
             {busyId === 'new' ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
             Add a file
           </button>
         </div>
-        <input ref={inputRef} className="sr-only" type="file" aria-label="Choose a file to upload" onChange={event => event.target.files?.[0] && void saveUpload(event.target.files[0], pending)} />
+        <input ref={inputRef} className="sr-only" type="file" aria-label="Choose a file to upload" onChange={event => {
+          const selected = event.target.files?.[0];
+          const fileId = pendingFileRef.current;
+          pendingFileRef.current = null;
+          if (selected) void saveUpload(selected, fileId);
+        }} />
       </header>
 
       <p role="note" className="mb-5 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Private files are available only to your signed-in account. Supported files up to {formatBytes(EYLO_FILE_MAX_BYTES)}. Uploading a replacement creates a new version; it does not overwrite the previous file.</p>
@@ -180,14 +207,14 @@ export default function EyloFiles() {
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-muted-foreground"><FolderOpen size={22} aria-hidden="true" /></div>
           <h2 className="mt-4 text-lg font-semibold">{search ? 'No matching files' : 'Your file workspace is ready'}</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{search ? 'Try another name or note.' : 'Add a proposal, dataset, paper, or working document. Files remain private and can be linked to a project.'}</p>
-          {!search && <div className="mt-5 flex flex-wrap justify-center gap-2"><Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold"><Plus size={16} aria-hidden="true" />Create a document</Link><button type="button" onClick={() => inputRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Upload size={16} aria-hidden="true" />Add your first file</button></div>}
+          {!search && <div className="mt-5 flex flex-wrap justify-center gap-2"><Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold"><Plus size={16} aria-hidden="true" />Create a document</Link><button type="button" onClick={() => chooseUpload()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Upload size={16} aria-hidden="true" />Add your first file</button></div>}
         </section>
         : <section aria-label="Your files" className="grid gap-4 xl:grid-cols-2">
           {visibleFiles.map(file => <article key={file.id} id={`eylo-file-${file.id}`} className={`min-w-0 rounded-2xl border bg-card p-4 sm:p-5 ${focusId === file.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}`}>
             <div className="flex min-w-0 items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} aria-hidden="true" /></div>
               <div className="min-w-0 flex-1"><h2 className="break-words text-sm font-semibold">{file.name}</h2><p className="mt-1 text-xs text-muted-foreground">{formatBytes(file.size_bytes)} · {file.versions.length} version{file.versions.length === 1 ? '' : 's'} · Updated {new Date(file.updated_at).toLocaleDateString()}</p></div>
-              <button type="button" onClick={() => void removeFile(file)} disabled={busyId === file.id} aria-label={`Delete ${file.name} and all versions`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button>
+              <button type="button" onClick={() => void removeFile(file)} disabled={Boolean(busyId)} aria-label={`Delete ${file.name} and all versions`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button>
             </div>
 
             <label className="mt-4 block text-xs font-medium text-muted-foreground">File note
@@ -195,23 +222,23 @@ export default function EyloFiles() {
             </label>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <label className="flex min-h-10 items-center gap-2 text-xs text-muted-foreground">Project
-                <select value={file.project_id || ''} onChange={event => void updateFile(file, { project_id: event.target.value || null })} disabled={busyId === file.id || !projects.length} aria-label={`Link ${file.name} to a project`} className="min-h-10 max-w-52 rounded-lg border border-border bg-background px-2 text-sm text-foreground">
+                <select value={file.project_id || ''} onChange={event => void updateFile(file, { project_id: event.target.value || null })} disabled={Boolean(busyId) || !projects.length} aria-label={`Link ${file.name} to a project`} className="min-h-10 max-w-52 rounded-lg border border-border bg-background px-2 text-sm text-foreground">
                   <option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}
                 </select>
               </label>
-              <button type="button" onClick={() => void updateFile(file, { description: descriptionDrafts[file.id] ?? file.description ?? '' })} disabled={busyId === file.id} className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50">Save details</button>
+              <button type="button" onClick={() => void updateFile(file, { description: descriptionDrafts[file.id] ?? file.description ?? '' })} disabled={Boolean(busyId)} className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50">Save details</button>
             </div>
             {file.project_id && <Link to={`/projects/${file.project_id}`} className="mt-2 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline">Open linked project</Link>}
             {['text/markdown', 'text/plain'].includes(file.mime_type) && <Link to={`/documents/${file.id}`} className="mt-2 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline">Open in Document Editor</Link>}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <span className="text-xs font-semibold text-muted-foreground">Version history</span>
-              <button type="button" onClick={() => { setPending(file.id); inputRef.current?.click(); }} disabled={Boolean(busyId)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><Upload size={13} aria-hidden="true" />Upload new version</button>
+              <button type="button" onClick={() => chooseUpload(file.id)} disabled={Boolean(busyId)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><Upload size={13} aria-hidden="true" />Upload new version</button>
             </div>
             {file.versions.length ? <ol className="mt-2 divide-y divide-border">
               {file.versions.map((version, index) => <li key={version.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                 <span className="text-muted-foreground">Version {version.version_number}{index === 0 ? ' · latest' : ''} · {formatBytes(version.size_bytes)} · {new Date(version.created_at).toLocaleString()}</span>
-                <button type="button" onClick={() => void downloadVersion(file, version)} disabled={busyId === `${file.id}:${version.id}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"><Download size={14} aria-hidden="true" />Download</button>
+                <button type="button" onClick={() => void downloadVersion(file, version)} disabled={Boolean(busyId)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"><Download size={14} aria-hidden="true" />Download</button>
               </li>)}
             </ol> : <p className="mt-2 text-xs text-destructive">No saved version metadata was found. Retry loading or contact support before deleting this file.</p>}
           </article>)}
