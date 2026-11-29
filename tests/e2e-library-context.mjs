@@ -62,7 +62,6 @@ try {
       assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'Private reads must carry the owner predicate');
       const target = url.searchParams.get('data');
       const expectedData = target?.startsWith('cs.') ? JSON.parse(target.slice(3)) : null;
-      reads.push({ table, id: url.searchParams.get('id'), projectId: expectedData?.project_id, range: request.headers().range });
       if (table === 'saved_papers' && failFocused && url.searchParams.get('id') === `eq.${paperB}`) return json(route, { message: 'Temporary failure' }, 503);
       let rows = tables[table].filter(row => filters.every(([key, value]) => String(row[key]) === value.slice(3))
         && (!expectedData || Object.entries(expectedData).every(([key, value]) => row.data[key] === value)));
@@ -76,9 +75,12 @@ try {
       const single = request.headers().accept?.includes('application/vnd.pgrst.object+json');
       if (single && !rows.length) return json(route, { code: 'PGRST116', message: 'No visible row' }, 406);
       // PostgREST ranges are inclusive, matching Supabase .range(start, end).
-      const range = request.headers().range || `0-${Math.max(0, Number(url.searchParams.get('limit')) - 1)}`;
+      const offset = Number(url.searchParams.get('offset')) || 0;
+      const limit = Number(url.searchParams.get('limit')) || rows.length;
+      const range = request.headers().range || `${offset}-${Math.max(offset, offset + limit - 1)}`;
       const [, startText, endText] = range.match(/^(\d+)-(\d+)$/) || [];
       const start = Number(startText || 0), end = Number(endText || Math.max(0, rows.length - 1));
+      reads.push({ table, id: url.searchParams.get('id'), projectId: expectedData?.project_id, range });
       return json(route, single ? rows[0] : rows.slice(start, end + 1));
     });
     await page.goto(host + '/login');
@@ -167,7 +169,7 @@ try {
     await page.getByRole('button', { name: 'Retry loading', exact: true }).click();
     await started;
     await page.getByRole('link', { name: 'Show entire Library', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers so far.' }).waitFor();
     assert.equal(await page.locator('main h4').count(), 50);
     releaseDelayed();
     holdProjectB = false;
@@ -179,10 +181,10 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Show more records', exact: true }).count(), 0);
     await page.goto(`${host}/library`);
     await page.reload();
-    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Showing 50 of 100 loaded papers so far.' }).waitFor();
     const readsBeforeOlderPage = reads.length;
     await page.getByRole('button', { name: 'Load older papers', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Showing 150 of 200 loaded papers.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Showing 150 of 200 loaded papers so far.' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Load older papers', exact: true }).count(), 1);
     assert.ok(reads.slice(readsBeforeOlderPage).some(read => read.table === 'saved_papers' && read.range === '100-200'), 'Loading older records must request the next database range');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
