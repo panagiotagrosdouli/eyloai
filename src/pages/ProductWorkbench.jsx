@@ -45,7 +45,21 @@ const adapters = Object.fromEntries(
                 1000,
               ),
             })
-          : null,
+          : tool === "skills"
+            ? async () => {
+                const session = await getUsableSession({ required: true, validate: true });
+                const client = requireSupabase();
+                const [coursesResult, lessonsResult] = await Promise.all([
+                  client.from("learning_courses").select("id,title,user_id").eq("user_id", session.user.id).order("updated_at", { ascending: false }).limit(500),
+                  client.from("learning_lessons").select("id,course_id,user_id,title,objective").eq("user_id", session.user.id).order("position", { ascending: true }).limit(1000),
+                ]);
+                if (coursesResult.error) throw coursesResult.error;
+                if (lessonsResult.error) throw lessonsResult.error;
+                const courses = new Map((coursesResult.data || []).filter((course) => course.user_id === session.user.id).map((course) => [course.id, course.title]));
+                const learningOutcomes = (lessonsResult.data || []).filter((lesson) => lesson.user_id === session.user.id && courses.has(lesson.course_id)).map((lesson) => ({ ...lesson, course_title: courses.get(lesson.course_id) }));
+                return { learningOutcomes };
+              }
+            : null,
       beforeSave:
         tool === "spaces"
           ? async (_project, doc, extras) => {
@@ -74,7 +88,18 @@ const adapters = Object.fromEntries(
                 throw new Error("A linked project is unavailable.");
               return extras;
             }
-          : null,
+          : tool === "skills"
+            ? async (_project, doc, extras) => {
+                const ids = [...new Set(doc.records.map((record) => record.learning_lesson_id).filter(Boolean))];
+                if (!ids.length) return extras;
+                const session = await getUsableSession({ required: true, validate: true });
+                const { data, error } = await requireSupabase().from("learning_lessons").select("id,user_id").eq("user_id", session.user.id).in("id", ids).limit(ids.length);
+                if (error) throw error;
+                if ((data || []).length !== ids.length || data.some((lesson) => lesson.user_id !== session.user.id || !ids.includes(lesson.id)))
+                  throw new Error("A linked learning outcome is unavailable.");
+                return extras;
+              }
+            : null,
     },
   ]),
 );
@@ -372,6 +397,13 @@ function Editor({
                       </span>
                     ))}
                   </span>
+                ) : type === "learning_outcomes" ? (
+                  <select className={input} value={row[key] || ""} onChange={(e) => setRow({ ...row, [key]: e.target.value })}>
+                    <option value="">No linked learning outcome</option>
+                    {(extras?.learningOutcomes || []).map((lesson) => (
+                      <option key={lesson.id} value={lesson.id}>{lesson.course_title}: {lesson.title || lesson.objective || "Untitled lesson"}</option>
+                    ))}
+                  </select>
                 ) : type === "select" ? (
                   <select
                     className={input}
@@ -517,7 +549,7 @@ function Editor({
         >
           <h2 className="font-semibold">{record.title}</h2>
           <p className="whitespace-pre-wrap text-sm">
-            {previewWorkbenchRecord(tool, record, names)}
+            {previewWorkbenchRecord(tool, record, names, Object.fromEntries((extras?.learningOutcomes || []).map((lesson) => [lesson.id, `${lesson.course_title}: ${lesson.title || lesson.objective || "Untitled lesson"}`])))}
           </p>
           {tool === "spaces" &&
             record.project_ids.map((id) => (

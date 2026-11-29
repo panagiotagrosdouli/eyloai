@@ -62,6 +62,7 @@ const ProjectDecisions = lazy(() => import('@/pages/ProjectDecisions'));
 const Researchers = lazy(() => import('@/pages/Researchers'));
 const PublicCareers = lazy(() => import('@/pages/PublicCareers'));
 const Careers = lazy(() => import('@/pages/Careers'));
+const CvBuilder = lazy(() => import('@/pages/CvBuilder'));
 const Opportunities = lazy(() => import('@/pages/Opportunities'));
 const History = lazy(() => import('@/pages/History'));
 const Profile = lazy(() => import('@/pages/Profile'));
@@ -131,6 +132,7 @@ const AuthenticatedApp = () => {
         <Route element={<AppLayout />}>
           <Route path="/home" element={<Home />} />
           <Route path="/workspace/careers" element={<Careers />} />
+          <Route path="/cv-builder" element={<CvBuilder />} />
           <Route path="/workspace/literature-search" element={<Home searchOnly />} />
           <Route path="/library" element={<Library />} />
           <Route path="/files" element={<EyloFiles />} />

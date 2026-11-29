@@ -12,6 +12,7 @@ export const WORKBENCH_TOOLS = {
       ["baseline", "Starting self-assessment (0–5)", "number"],
       ["current", "Current self-assessment (0–5)", "number"],
       ["target", "Target (0–5)", "number"],
+      ["learning_lesson_id", "Linked EYLO Learn outcome", "learning_outcomes"],
       ["practice", "Practice log", "textarea"],
     ],
   },
@@ -227,6 +228,12 @@ export function validateWorkbenchRecord(tool, row) {
         throw new Error("Select at most 20 distinct owned projects.");
       continue;
     }
+    if (type === "learning_outcomes") {
+      // Older saved skill records predate learning links.
+      if (value !== undefined && value !== "" && !uuid(value))
+        throw new Error("Choose a valid saved learning outcome.");
+      continue;
+    }
     if (
       typeof value !== "string" ||
       value.length > (key === "content" ? 20000 : 6000)
@@ -336,14 +343,14 @@ export function workbenchPatch(project, tool, document) {
     },
   };
 }
-export function previewWorkbenchRecord(tool, row, projectNames = {}) {
+export function previewWorkbenchRecord(tool, row, projectNames = {}, learningOutcomes = {}) {
   validateWorkbenchRecord(tool, row);
   if (tool === "spaces")
     return row.project_ids
       .map((id) => projectNames[id] || "Linked project unavailable")
       .join("\n");
   if (tool === "skills")
-    return `Self-reported change: ${Number(row.current) - Number(row.baseline)} of 5. Remaining target gap: ${Math.max(0, Number(row.target) - Number(row.current))}.\n${row.practice}`;
+    return `Self-reported change: ${Number(row.current) - Number(row.baseline)} of 5. Remaining target gap: ${Math.max(0, Number(row.target) - Number(row.current))}.\nLearning outcome: ${row.learning_lesson_id ? learningOutcomes[row.learning_lesson_id] || "Linked lesson unavailable" : "Not linked"}.\n${row.practice}`;
   if (tool === "interview")
     return `Goal: ${row.role}\nQuestion: ${row.question}\nPractice duration: ${row.seconds}s\nAnswer: ${row.answer}\nNo automated competency score.`;
   if (tool === "workflows")

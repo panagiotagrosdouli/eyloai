@@ -40,6 +40,7 @@ const record = (tool) => {
       baseline: "1",
       current: "3",
       target: "4",
+      learning_lesson_id: "20000000-0000-4000-8000-000000000002",
       practice: "Two supplied practice sessions",
     },
     interview: {
@@ -154,6 +155,21 @@ test("method planning, ethics approval references and conference dates do not fa
       steps: Array(21).fill("Task").join("\n"),
     }),
   );
+});
+test("skills link owned learning outcome IDs without claiming verified competence", () => {
+  const skill = record("skills");
+  const preview = previewWorkbenchRecord("skills", skill, {}, {
+    [skill.learning_lesson_id]: "Research methods: Sampling objective",
+  });
+  assert.match(preview, /Learning outcome: Research methods: Sampling objective/);
+  assert.match(preview, /Self-reported change: 2 of 5/);
+  assert.throws(() => validateWorkbenchRecord("skills", {
+    ...skill,
+    learning_lesson_id: "not-a-lesson-id",
+  }), /learning outcome/);
+  const legacy = { ...skill };
+  delete legacy.learning_lesson_id;
+  assert.doesNotThrow(() => validateWorkbenchRecord("skills", legacy));
 });
 test("private forms validate required, numeric/date types, definition stability and answer identity", () => {
   const definition =

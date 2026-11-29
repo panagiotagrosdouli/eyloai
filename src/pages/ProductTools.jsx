@@ -35,6 +35,7 @@ const DIRECT_TOOLS = [
   { slug: 'saved-ideas', title: 'Idea workspace', description: 'Capture and develop research ideas.', href: '/ideas', category: 'Workspace' },
   { slug: 'for-you', title: 'For you', description: 'Review updates informed by saved research context.', href: '/foryou', category: 'Research' },
   { slug: 'careers', title: 'Research careers', description: 'Explore academic and research roles.', href: '/workspace/careers', category: 'Funding' },
+  { slug: 'cv-builder', title: 'CV Builder', description: 'Create, save and export a private CV.', href: '/cv-builder', category: 'Workspace' },
   { slug: 'challenges', title: 'Open challenges', description: 'Discover research and innovation challenges.', href: '/challenges', category: 'Funding' },
   { slug: 'executive-briefing', title: 'Executive briefing', description: 'Review a sourced summary of priorities and risks.', href: '/briefing', category: 'Specialized tools' },
   { slug: 'scenario-planner', title: 'Scenario planner', description: 'Compare possible future project directions.', href: '/labs/scenario', category: 'Specialized tools' },

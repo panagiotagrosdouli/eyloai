@@ -1,4 +1,5 @@
 import { assertPitchDeckEvidenceReferences } from '@/lib/pitch-deck-evidence.mjs';
+import { createPitchDeckPptx } from '@/lib/pitch-deck-pptx.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
@@ -162,6 +163,16 @@ Rules:
     pdf.save('eylo-pitch-deck.pdf');
   };
 
+  const exportPptx = () => {
+    if (!deck) return;
+    try {
+      const bytes = createPitchDeckPptx(deck);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'eylo-pitch-deck.pptx'; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); setError('');
+    } catch (failure) { setError(failure?.message || 'The editable PowerPoint export failed.'); }
+  };
+
   return (
     <div className="eylo-page">
       <header className="mb-7">
@@ -193,7 +204,7 @@ Rules:
         <section className="mt-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="font-heading text-xl font-bold">{deck.deck_title}</h2><p className="text-xs text-muted-foreground">{deck.deck_subtitle} · {sources.papers.length} papers · {sources.funding.length} funding records</p></div>
-            <div className="flex flex-wrap gap-2"><button type="button" onClick={() => downloadResearchReport({ tool: 'pitch-deck', query: idea, analysis: deck, sources: [...sources.papers.slice(0, 10), ...sources.funding.slice(0, 8)], caveat: 'Ten generated slides; citations point to retrieved metadata, not independently validated claims.' })} className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export editable data (JSON)</button><button type="button" onClick={exportPdf} className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background"><Download size={13} /> Export PDF</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={() => downloadResearchReport({ tool: 'pitch-deck', query: idea, analysis: deck, sources: [...sources.papers.slice(0, 10), ...sources.funding.slice(0, 8)], caveat: 'Ten generated slides; citations point to retrieved metadata, not independently validated claims.' })} className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export editable data (JSON)</button><button type="button" onClick={exportPptx} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-semibold text-primary"><Download size={13} /> Export editable PPTX</button><button type="button" onClick={exportPdf} className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background"><Download size={13} /> Export PDF</button></div>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {deck.slides.map((slide, index) => (
