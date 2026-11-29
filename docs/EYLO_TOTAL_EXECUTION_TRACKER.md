@@ -440,3 +440,12 @@ No production migration, production data write, production deployment, live bill
 | EYRA mission-output contract | IMPLEMENTED LOCALLY; EXACT-HEAD CI PENDING | New validation rejects malformed mission shapes, unsupported action types, invalid durations and overlong text before cache or UI success; unexpected model fields are omitted. Focused contract tests passed 3/3; full local check passed with 1,380 Node tests. This change awaits the next normal PR Actions run. |
 | Security and release boundary | PRESERVED; PRODUCTION NO-GO | No production migration/history/data write, deployment, live billing, provider request, main merge, force-push, or unrelated `job` project operation was performed. Hosted staging, production backup/restore, human scientific evaluation, privacy/operations evidence and actual researcher pilot remain external acceptance blockers. |
 
+
+## 29 November implementation — literature review export safety
+
+| Checkpoint | Result | Evidence and limit |
+|---|---|---|
+| Literature Review Markdown export | IMPLEMENTED | Escapes provider/EYRA-controlled prose, headings, questions and citation labels so metadata cannot inject raw HTML or Markdown links. Export links use the shared validated HTTPS/DOI URL helper. |
+| Regression coverage | PASS LOCALLY | `node --test tests/literature-review-builder.test.mjs`: 8/8 passed, including malicious provider metadata, HTML, JavaScript-link and citation-label cases. |
+| Repository checks | PASS LOCALLY | `npm run check`: imports, both TypeScript projects, ESLint, all 1,378 Node tests, production build and configured chunk ceiling passed. Existing Vite chunk-size/mixed-import advisories remain. |
+| Acceptance boundary | PARTIAL | This fixes exported Markdown injection and source-link formatting only. PDF/DOCX export fidelity, hosted review persistence, independent scientific review and researcher acceptance remain incomplete. |

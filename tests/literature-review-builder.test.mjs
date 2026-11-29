@@ -74,3 +74,35 @@ test('Markdown export contains only known bibliography links and marks prelimina
   assert.match(markdown, /https:\/\/example\.org\/a/);
   assert.doesNotMatch(markdown, /javascript:/i);
 });
+
+test('Markdown export neutralizes provider and EYRA markup in prose and citation labels', () => {
+  const untrusted = {
+    ...papers[0],
+    authors: 'Researcher](https://attacker.example)',
+    title: '<script>alert(1)</script> [fake](javascript:alert(1))',
+    url: 'javascript:alert(1)',
+    doi: 'not-a-doi',
+  };
+  const sections = validateLiteratureReviewDraft({
+    sections: LITERATURE_REVIEW_SECTIONS.map((section, index) => ({
+      section_id: section.id,
+      claims: index === 0 ? [{
+        heading: '[heading](javascript:alert(1))',
+        text: 'Claim <img src=x onerror=alert(1)> [click](javascript:alert(1))',
+        source_ids: [untrusted.id],
+      }] : [],
+    })),
+  }, [untrusted]);
+  const markdown = exportLiteratureReviewMarkdown({
+    question: '<script>question</script>',
+    searchScope: 'scope [link](javascript:alert(1))',
+    sections,
+    bibliography: bibliographyForSelectedPapers([untrusted], [untrusted.id]),
+  });
+
+  assert.doesNotMatch(markdown, /<script|<img/i);
+  assert.doesNotMatch(markdown, /\]\(javascript:/i);
+  assert.doesNotMatch(markdown, /\]\(https:\/\/attacker\.example/);
+  assert.match(markdown, /&lt;script&gt;/i);
+  assert.ok(markdown.includes('Researcher\\]\\(https://attacker\\.example'));
+});
