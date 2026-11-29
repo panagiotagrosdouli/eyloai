@@ -208,7 +208,7 @@ export default function Careers() {
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" disabled={loading} onClick={() => runSearch(query.trim() || 'PhD')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Search size={14} /> Search PhD listings in EYLO</button>
           </div>
-          <details className="mt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Optional external source searches</summary><div className="mt-3 flex flex-wrap gap-3">
+          <details open className="mt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Optional external source searches</summary><div className="mt-3 flex flex-wrap gap-3">
             <a href={phdLinks.findaphd} target="_blank" rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
               {phdLinks.keywords ? `Search FindAPhD: ${phdLinks.keywords}` : 'Browse FindAPhD projects'}
@@ -219,7 +219,7 @@ export default function Careers() {
               Open EURAXESS job search <ExternalLink size={14} aria-hidden="true" />
             </a>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">FindAPhD uses the topic above as search keywords; enter or change the research subject to update the link.</p></details>
+          <p className="mt-3 text-xs text-muted-foreground">Results open on the provider website when using these external search links. FindAPhD uses the topic above as search keywords; enter or change the research subject to update the link.</p></details>
         </section>
       )}
 
