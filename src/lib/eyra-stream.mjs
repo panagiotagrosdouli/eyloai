@@ -1,13 +1,17 @@
 // SSE framing shared by the authenticated server relay and browser reader.
 // Limits apply to bytes received, including incomplete or malicious frames.
-export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024) {
+export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) {
   if (!body?.getReader) throw new Error('EYRA did not provide a response stream.');
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = ''; let bytes = 0; let ended = false;
+  const abortRead = () => { void reader.cancel(signal.reason).catch(() => {}); };
+  signal?.addEventListener('abort', abortRead, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const { value, done } = await reader.read();
+      signal?.throwIfAborted();
       if (done) { ended = true; buffer += decoder.decode(); }
       else { bytes += value.byteLength; if (bytes > maxBytes) throw new Error('EYRA stream exceeded its response budget.'); buffer += decoder.decode(value, { stream: true }); }
       let separator;
@@ -25,7 +29,16 @@ export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024) {
         break;
       }
     }
-  } finally { if (!ended) await reader.cancel().catch(() => {}); reader.releaseLock(); }
+  } finally {
+    signal?.removeEventListener('abort', abortRead);
+    if (!ended) {
+      const cancellation = reader.cancel().catch(() => {});
+      // An underlying source can leave its cancel promise pending. User abort
+      // must release the reader without waiting for remote acknowledgement.
+      if (!signal?.aborted) await cancellation;
+    }
+    reader.releaseLock();
+  }
 }
 
 export async function relayEyraResponse(body, onDelta) {
@@ -71,7 +84,7 @@ export async function relayEyraResponse(body, onDelta) {
  */
 export async function readEyraReply(body, { signal, onDelta } = {}) {
   let characters = 0;
-  for await (const event of readEyraEvents(body)) {
+  for await (const event of readEyraEvents(body, undefined, signal)) {
     signal?.throwIfAborted();
     if (event.type === 'delta') {
       if (typeof event.delta !== 'string') throw new Error('EYRA returned an invalid text event.');
