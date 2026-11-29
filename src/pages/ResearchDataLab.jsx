@@ -47,6 +47,8 @@ export default function ResearchDataLab() {
   const [fileBytes, setFileBytes] = useState(0);
   const [digestError, setDigestError] = useState('');
   const [chartColumn, setChartColumn] = useState('');
+  const [figureTitle, setFigureTitle] = useState('');
+  const [figureYAxisLabel, setFigureYAxisLabel] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
@@ -106,6 +108,8 @@ export default function ResearchDataLab() {
     [dataset, selectedComparisonColumns[0], selectedComparisonColumns[1], minimumCellSize],
   );
   const selectedChartColumn = numericColumns.includes(chartColumn) ? chartColumn : numericColumns[0] || '';
+  const displayedFigureTitle = figureTitle.trim() || `${selectedChartColumn} values by row`;
+  const displayedFigureYAxis = figureYAxisLabel.trim() || selectedChartColumn;
   const chartRows = useMemo(
     () => getResearchDataChartRows(dataset, selectedChartColumn),
     [dataset, selectedChartColumn],
@@ -216,7 +220,7 @@ export default function ResearchDataLab() {
 
   const exportFigure = () => {
     if (!selectedChartColumn || !plottedRows.length) return;
-    const blob = new Blob([buildResearchFigureSvg(selectedChartColumn, plottedRows)], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([buildResearchFigureSvg(selectedChartColumn, plottedRows, { title: displayedFigureTitle, yAxisLabel: displayedFigureYAxis })], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     try {
       const link = document.createElement('a');
@@ -655,8 +659,13 @@ export default function ResearchDataLab() {
               </div>
               {selectedChartColumn ? (
                 <div className="mt-4">
-                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${selectedChartColumn} by row number`} preserveAspectRatio="none">
-                    <title>{selectedChartColumn} values by row</title>
+                  <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs font-medium text-muted-foreground">Figure title<input aria-label="Figure title" maxLength={200} value={figureTitle} onChange={event => setFigureTitle(event.target.value)} placeholder={`${selectedChartColumn} values by row`} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
+                    <label className="grid gap-1 text-xs font-medium text-muted-foreground">Y-axis label or units<input aria-label="Y-axis label or units" maxLength={200} value={figureYAxisLabel} onChange={event => setFigureYAxisLabel(event.target.value)} placeholder={selectedChartColumn} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" /></label>
+                  </div>
+                  <p className="mb-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units.</p>
+                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${displayedFigureYAxis} by row number`} preserveAspectRatio="none">
+                    <title>{displayedFigureTitle}</title>
                     {[0, 1, 2, 3, 4].map((tick) => {
                       const value = chartMax - ((chartRange * tick) / 4);
                       const y = plot.top + ((tick / 4) * plot.height);
@@ -673,6 +682,7 @@ export default function ResearchDataLab() {
                       const { row } = plottedRows[index];
                       return <text key={index} x={plot.left + (index * barStep) + (barStep / 2)} y="250" textAnchor="middle" fontSize="11" fill="currentColor">{row}</text>;
                     })}
+                    <text transform={`translate(12 ${plot.top + (plot.height / 2)}) rotate(-90)`} textAnchor="middle" fontSize="11" fill="currentColor">{displayedFigureYAxis}</text>
                     <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Row number</text>
                   </svg>
                   <div className="sr-only">
