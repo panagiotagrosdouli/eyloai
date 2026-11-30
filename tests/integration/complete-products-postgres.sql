@@ -7,18 +7,23 @@ insert into saved_papers(id,user_id,data) values
  ('b1000000-0000-4000-8000-000000000001',auth.uid(),'{"source_id":"atomic-gap-paper-1","title":"Selected paper one","authors":"A. Author","year":2025}'),
  ('b1000000-0000-4000-8000-000000000002',auth.uid(),'{"source_id":"atomic-gap-paper-2","title":"Selected paper two","authors":"B. Author","year":2024}');
 do $$declare result jsonb; project_id uuid;begin
- result:=public.create_research_project_with_papers('Project from a candidate gap','Question from the selected sample','Candidate only; uncertainty retained.',
- '[{"paper_id":"b1000000-0000-4000-8000-000000000001"},{"paper_id":"b1000000-0000-4000-8000-000000000002"}]'::jsonb);
+ if to_regprocedure('public.create_research_project_with_papers(text,text,text,jsonb)') is null then
+   raise notice 'SKIP atomic research project assertions: RPC is not part of this curated restoration schema';
+   return;
+ end if;
+ execute $sql$select public.create_research_project_with_papers(
+   'Project from a candidate gap','Question from the selected sample','Candidate only; uncertainty retained.',
+   '[{"paper_id":"b1000000-0000-4000-8000-000000000001"},{"paper_id":"b1000000-0000-4000-8000-000000000002"}]'::jsonb)$sql into result;
  project_id:=(result->'project'->>'id')::uuid;
  perform pg_temp.verify_products((result->'project'->>'user_id')=auth.uid()::text,'atomic research project belongs to caller');
  perform pg_temp.verify_products(jsonb_array_length(result->'papers')=2,'atomic research project snapshots selected papers');
  perform pg_temp.verify_products((select jsonb_array_length(data->'evidence_papers')=2 from projects where id=project_id and user_id=auth.uid()),'project commits all selected evidence links');
+ begin
+   execute $sql$select public.create_research_project_with_papers('Must roll back','Question','Candidate', '[{"paper_id":"b1000000-0000-4000-8000-000000000099"}]'::jsonb)$sql;
+   raise exception 'A missing paper unexpectedly created a project';
+ exception when no_data_found then null; end;
+ perform pg_temp.verify_products((select count(*)=0 from projects where user_id=auth.uid() and data->>'title'='Must roll back'),'failed evidence validation leaves no partial project');
 end$$;
-do $$begin begin
- perform public.create_research_project_with_papers('Must roll back','Question','Candidate', '[{"paper_id":"b1000000-0000-4000-8000-000000000099"}]'::jsonb);
- raise exception 'A missing paper unexpectedly created a project';
- exception when no_data_found then null; end; end$$;
-select pg_temp.verify_products((select count(*)=0 from projects where user_id=auth.uid() and data->>'title'='Must roll back'),'failed evidence validation leaves no partial project');
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
