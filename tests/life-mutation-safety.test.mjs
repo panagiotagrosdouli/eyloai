@@ -11,5 +11,6 @@ test('life task, goal and habit writes bind the initiating owner and guard opera
 test('cycleStatus acquires its own operation token before any write',()=>{
  const source=read('Life'); const start=source.indexOf('const cycleStatus = async'); const end=source.indexOf('const projectNames',start); const body=source.slice(start,end);
  assert.match(body,/if \(!ownerId \|\| operationRef.current\) return;/);
- assert.ok(body.indexOf('const operation = {};')>=0 && body.indexOf('const operation = {};')<body.indexOf('await base44.entities.LifeTask.updateIfUnchanged'));
+ assert.ok(body.indexOf('const operation = {};')>=0 && body.indexOf('const operation = {};')<body.indexOf('await base44.entities.LifeTask'));
+ assert.match(body,/completeRecurrence\(task\.id, task\.updated_date, ownerId\)/);
 });
