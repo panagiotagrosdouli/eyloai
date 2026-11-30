@@ -37,7 +37,7 @@ do $$declare accepted jsonb;retry jsonb;begin
  end if;
  execute 'select public.accept_eylo_team_invite($1)' into accepted using 'a0000000-0000-4000-8000-000000000003'::uuid;
  execute 'select public.accept_eylo_team_invite($1)' into retry using 'a0000000-0000-4000-8000-000000000003'::uuid;
- perform pg_temp.verify_products(accepted->>'status'='joined' and retry->>'status'='joined','invite acceptance is atomic and idempotent');
+ perform pg_temp.verify_products(accepted->'invite'->>'status'='joined' and retry->'invite'->>'status'='joined','invite acceptance is atomic and idempotent');
  perform pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000003'),'invite consumed atomically');
 end$$;
 do $$declare n int;begin begin
