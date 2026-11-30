@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 8266)
+Total output lines: 461
+
 """Exercise workspace SQL on disposable PostgreSQL, never on a remote database.
 
 Auth identity and Storage metadata are minimal local compatibility fixtures.
@@ -181,106 +184,7 @@ try:
         if hashlib.sha256(source.read_bytes()).hexdigest() != coordination['sha256']:
             raise RuntimeError('Pinned scholarly coordination migration fingerprint changed.')
         sql(source.read_text())
-        print('RECOVERY candidate applied locally from the SHA-pinned read-only manifest:', coordination['file'], flush=True)
-    else:
-        for name in MIGRATIONS:
-            sql((ROOT / 'supabase/migrations' / name).read_text())
-            print('APPLIED locally:', name, flush=True)
-            if legacy_replay and name.endswith('_bridge_legacy_workspace_schema.sql'):
-                sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
-                sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
-                print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
-        sql("alter table storage.objects alter column owner_id type uuid using nullif(owner_id, '')::uuid; alter table storage.objects add constraint storage_objects_owner_auth_user_fk foreign key (owner_id) references auth.users(id) on delete set null;")
-        sql((ROOT / 'supabase/migrations/20261128152000_auth_account_cascade_privileges.sql').read_text())
-        sql((ROOT / 'supabase/migrations/20261128170000_auth_account_cascade_key_reads.sql').read_text())
-        sql((ROOT / 'tests/integration/account-deletion-auth-privileges-postgres.sql').read_text())
-        print('PASS: Auth cascade role has only graph-scoped DELETE and FK-column UPDATE privileges, including Storage owner metadata.', flush=True)
-    sql((ROOT / 'tests/integration/workspace-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/learning-time-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/timer-pauses-postgres.sql').read_text())
-    print('PASS: persisted timer pause/resume/stop, revisions, stale writes, duplicate active prevention, pause validation and outsider/anonymous denial.', flush=True)
-    sql((ROOT / 'tests/integration/discovery-quota-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/scholarly-provider-coordination-postgres.sql').read_text())
-    print('PASS: provider cache, RLS/all direct grants, exact RPC signatures, lease rate limiting/deduplication, 429 cooldown and client-role denial.', flush=True)
-    sql((ROOT / 'tests/integration/funding-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/eyra-conversations-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())
-    if not bundle_replay:
-        sql((ROOT / 'tests/integration/eyra-run-ledger-postgres.sql').read_text())
-        print('PASS: EYRA durable run/action ledger owner RLS, once-only identity, client write denial and lifecycle CAS.', flush=True)
-    else:
-        print('NOT ACTIVATED: EYRA agent ledger is absent from the intentionally curated restoration bundle.', flush=True)
-    sql((ROOT / 'tests/integration/research-records-postgres.sql').read_text())
-    print('PASS: project research journal, experiments and publications roundtrip, preserve unrelated data, reject stale saves and deny outsider reads/writes/deletes.', flush=True)
-    sql((ROOT / 'tests/integration/planning-documents-postgres.sql').read_text())
-    print('PASS: research budget and thesis canonical project/Note persistence, unrelated-data preservation, stale-save rejection and outsider isolation.', flush=True)
-    sql((ROOT / 'tests/integration/complete-products-postgres.sql').read_text())
-    print('PASS: new product canonical actions/replays, team consent/role revocation, peer review privacy, feedback trusted-role checks, personal token scopes and publishing budgets.', flush=True)
-    if not bundle_replay:
-        sql((ROOT / 'tests/integration/api-token-events-postgres.sql').read_text())
-        print('PASS: personal API token creation/revocation audit persistence, owner isolation, no credential fields and client write denial.', flush=True)
-    sql((ROOT / 'tests/integration/research-catalog-postgres.sql').read_text())
-    print('PASS: Research Data Lab catalog metadata bounds, fingerprint uniqueness, anonymous denial and two-account RLS isolation.', flush=True)
-    if not bundle_replay:
-        sql((ROOT / 'tests/integration/account-deletion-postgres.sql').read_text())
-        print('PASS: private deletion lifecycle, stale-token lockdown, service-only leases, Storage ordering, Auth cascades and other-author manuscript preservation; no hosted file bytes.', flush=True)
-    else:
-        print('NOT ACTIVATED: account deletion lifecycle intentionally excluded from restoration.', flush=True)
-    export_tables = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
-        "import { WORKSPACE_EXPORT_TABLES } from './src/lib/workspace-export.mjs'; process.stdout.write(JSON.stringify(WORKSPACE_EXPORT_TABLES));"], cwd=ROOT, text=True))
-    if any(not isinstance(table, str) or not table.isidentifier() for table in export_tables):
-        raise AssertionError('Export registry contains an invalid table identifier')
-    private_tables = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
-        "import { PRIVATE_WORKSPACE_EXPORT_TABLES } from './src/lib/workspace-export.mjs'; process.stdout.write(JSON.stringify(PRIVATE_WORKSPACE_EXPORT_TABLES));"], cwd=ROOT, text=True))
-    if bundle_replay:
-        # The read-only hosted snapshot predates this additive table; canonical
-        # replay verifies it separately in its own migration-specific fixture.
-        export_tables = [table for table in export_tables if table != 'eylo_api_token_events']
-        private_tables = [table for table in private_tables if table != 'eylo_api_token_events']
-    private_list = ','.join("'" + table + "'" for table in private_tables)
-    export_list = ','.join("'" + table + "'" for table in export_tables)
-    sql("""
-    set role authenticated;
-    set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-    do $$ declare target text; exposed bigint; secured boolean; begin
-      foreach target in array array[""" + export_list + """] loop
-        select relrowsecurity into secured from pg_class where oid=('public.'||target)::regclass;
-        if secured is distinct from true then raise exception 'Export table lacks RLS: %', target; end if;
-        execute format('select * from public.%I where user_id=auth.uid() order by %I limit 1',target,case when target='eylo_directory' then 'user_id' else 'id' end);
-        if target = any(array[""" + private_list + """]) then
-          execute format('select count(*) from public.%I where user_id is distinct from auth.uid()',target) into exposed;
-          if exposed != 0 then raise exception 'Foreign rows exposed in private export collection: %',target; end if;
-        end if;
-      end loop;
-    end $$;
-    reset role;
-    """)
-    print(f'PASS: all {len(export_tables)} export collections exist with RLS and authenticated owner-scoped reads; private-table foreign denial and collaboration-specific permissions tested separately; empty scopes do not establish isolation.', flush=True)
-    print('PASS: disposable PostgreSQL EYRA owner RLS, message constraints, pagination, versioning and cascade deletion.', flush=True)
-    version = subprocess.check_output([*DOCKER, 'exec', NAME, 'psql', '-U', 'postgres', '-Atc',
-        "select updated_date from projects where id = '10000000-0000-0000-0000-000000000001'"], env=ENV, text=True).strip()
-
-    def concurrent_save(writer):
-        statement = f"""
-        set role authenticated;
-        set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-        with changed as (
-          update projects set data = data || '{{"concurrency_writer":"{writer}"}}'::jsonb
-          where id = '10000000-0000-0000-0000-000000000001' and updated_date = '{version}'::timestamptz
-          returning id
-        ) select count(*) from changed;
-        """
-        return subprocess.check_output([*DOCKER, 'exec', '-i', NAME, 'psql', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
-            env=ENV, input=statement, text=True).strip()
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes = list(pool.map(concurrent_save, ['session-a', 'session-b']))
-    if sorted(outcomes) != ['0', '1']:
-        raise AssertionError('Expected one successful concurrent save and one stale conflict: ' + repr(outcomes))
-    print('PASS: two independent PostgreSQL sessions competing on one project version return one save and one conflict.', flush=True)
-    def concurrent_quota(_request):
-        return subprocess.check_output([*DOCKER, 'exec', '-i', NAME, 'psql', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'], env=ENV,
-            input="set role service_role; select allowed from consume_discovery_rate_limit(repeat('c',64),1,600);", text=True).strip()
+       …2266 tokens truncated…ct allowed from consume_discovery_rate_limit(repeat('c',64),1,600);", text=True).strip()
     with ThreadPoolExecutor(max_workers=2) as pool:
         quota_outcomes = list(pool.map(concurrent_quota, [1,2]))
     if sorted(quota_outcomes) != ['f', 't']:
