@@ -30,8 +30,10 @@ do $$declare n int;begin begin
  if n<>0 then raise exception 'Member self role change accepted';end if;
  exception when insufficient_privilege then null;end;end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-select set_eylo_team_member_role('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002','admin');
-select pg_temp.verify_products((select role='admin' from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002'),'owner may assign admin');
+do $$declare changed jsonb;begin
+changed:=set_eylo_team_member_role('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002','admin');
+ perform pg_temp.verify_products(changed->>'role'='admin','owner may assign admin');
+end$$;
 delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002';
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');
