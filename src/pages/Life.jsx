@@ -3,7 +3,7 @@ import { CalendarDays, Check, Circle, Clock3, Plus, Save, Trash2 } from 'lucide-
 import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { isOverdueLifeTask, nextLifeTaskDate, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
+import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -194,7 +194,11 @@ export default function Life() {
     if (!ownerId || operationRef.current) return;
     const operation = {}; operationRef.current = operation; setSaving(true);
     try {
-      const updated = await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
+      const recurringCompletion = nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date;
+      const atomicResult = recurringCompletion
+        ? await base44.entities.LifeTask.completeRecurrence(task.id, task.updated_date, ownerId)
+        : null;
+      const updated = atomicResult?.completed || await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(current => sortLifeTasks(current.map(item => item.id === task.id ? updated : item)));
       if (task.id === selected?.id) {
@@ -202,32 +206,7 @@ export default function Life() {
         setEditor(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
         setBaseline(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
       }
-      let nextOccurrence = null;
-      if (nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date) {
-        const nextDate = nextLifeTaskDate(task.due_date, task.recurrence);
-        const parentId = task.recurrence_parent_id || task.id;
-        const existing = await base44.entities.LifeTask.filter({
-          recurrence_parent_id: parentId,
-          recurrence_instance_date: nextDate,
-        }, '-created_date', 1, ownerId);
-        if (ownerId !== ownerRef.current) return;
-        nextOccurrence = existing[0] || await base44.entities.LifeTask.create({
-          title: task.title,
-          description: task.description || '',
-          status: 'todo',
-          priority: task.priority || 'normal',
-          recurrence: task.recurrence,
-          area: task.area || 'personal',
-          kind: task.kind || 'task',
-          course: task.course || '',
-          syllabus_item: task.syllabus_item || '',
-          recurrence_parent_id: parentId,
-          recurrence_instance_date: nextDate,
-          due_date: nextDate,
-          project_id: task.project_id || null,
-          project_title: task.project_title || '',
-        }, ownerId);
-      }
+      const nextOccurrence = atomicResult?.next || null;
       if (ownerId !== ownerRef.current) return;
       setTasks(current => sortLifeTasks([
         ...current.map(item => item.id === task.id ? updated : item),

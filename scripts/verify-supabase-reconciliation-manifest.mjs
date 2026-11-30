@@ -12,8 +12,8 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   const pendingMigrations = Array.isArray(manifest?.pending_local_migrations) ? manifest.pending_local_migrations : [];
   if (manifest?.schema_version !== 1) errors.push('invalid_schema_version');
   if (manifest?.project_ref !== fingerprints.project_ref) errors.push('project_reference_mismatch');
-  // This is a dated, read-only observation. Newer local migrations do not
-  // invalidate the historical snapshot or imply that they were deployed.
+  // This file is a dated, read-only observation. Later local migrations are
+  // expected and must not rewrite its historical counts or imply deployment.
   if (migrationFiles.length < manifest?.local_migration_files + pendingMigrations.length) errors.push('local_migration_count_decreased');
 
   for (const item of pendingMigrations) {

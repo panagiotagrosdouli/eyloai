@@ -3,12 +3,12 @@
   "scope": "disposable-canonical-test-replay-only",
   "remote_application_authorized": false,
   "canonical_local_order": [
-    "20261115190203_bridge_legacy_workspace_schema.sql",
     "20260803_eylo_core_entities.sql",
-    "20261115191510_workspace_timestamp_support.sql",
-    "20261110_native_video_meetings.sql",
     "20260803_eylo_monitoring_entities.sql",
     "20260811053718_production_billing_entitlements.sql",
+    "20261110_native_video_meetings.sql",
+    "20261112090000_project_scoped_grant_applications.sql",
+    "20261112091000_saved_paper_identity_uniqueness.sql",
     "20261112154425_private_notes.sql",
     "20261112161818_eylo_life_tasks.sql",
     "20261112163010_eylo_life_goals_milestones.sql",
@@ -18,25 +18,26 @@
     "20261112183722_universal_workspace_search.sql",
     "20261112190430_eylo_files.sql",
     "20261112200000_private_file_search.sql",
-    "20261112090000_project_scoped_grant_applications.sql",
-    "20261112091000_saved_paper_identity_uniqueness.sql",
     "20261113062923_canonical_learning_time.sql",
-    "20261113113010_shared_discovery_quota.sql",
     "20261113090000_eyra_conversations.sql",
+    "20261113113010_shared_discovery_quota.sql",
     "20261113114924_eyra_conversation_snapshots.sql",
     "20261113120556_eyra_snapshot_retry_identity.sql",
     "20261113180517_complete_workspace_products.sql",
-    "20261115090000_research_dataset_catalog.sql",
     "20261114063216_account_deletion_lifecycle.sql",
+    "20261115090000_research_dataset_catalog.sql",
     "20261115181809_time_tracker_pause_resume.sql",
+    "20261115190203_bridge_legacy_workspace_schema.sql",
+    "20261115191510_workspace_timestamp_support.sql",
     "20261115233000_eyra_agent_runs.sql",
-    "20261129163112_learning_lesson_progress_policy_qualification.sql",
-    "20261129163111_index_uncovered_foreign_keys.sql",
     "20261128141000_eylo_api_token_events.sql",
     "20261128145000_scholarly_provider_coordination.sql",
     "20261128152000_auth_account_cascade_privileges.sql",
     "20261128170000_auth_account_cascade_key_reads.sql",
     "20261128180000_auth_cascade_skip_project_unlink.sql",
+    "20261129163111_index_uncovered_foreign_keys.sql",
+    "20261129163112_learning_lesson_progress_policy_qualification.sql",
+    "20261130100000_atomic_workflows.sql",
     "20261130113000_atomic_research_project.sql"
   ],
   "files": [
@@ -239,18 +240,6 @@
       "reason": "Owner-scoped execution ledger for idempotent run identity and once-only tool action reservations; validated on disposable PostgreSQL only. No remote migration approval."
     },
     {
-      "name": "20261129163112_learning_lesson_progress_policy_qualification.sql",
-      "sha256": "503cbfd822fbcda4bbe5d9ac2141760cec810098fe0795a3960b3622500923a2",
-      "classification": "canonical-local-replay",
-      "reason": "Forward-only correction explicitly qualifies the owner-scoped course relationship in the lesson-progress write policy; disposable PostgreSQL validation required, no remote migration approval."
-    },
-    {
-      "name": "20261129163111_index_uncovered_foreign_keys.sql",
-      "sha256": "a34db2f2548cdd32d2d0042ca056314f67ec067d74449d757f30085c86861620",
-      "classification": "canonical-local-replay",
-      "reason": "Additive coverage for the 13 read-only advisor foreign-key gaps; disposable PostgreSQL replay only, no remote application approval."
-    },
-    {
       "name": "20261128141000_eylo_api_token_events.sql",
       "sha256": "07383da3a48bfd0ba12804424c76d597bf5638fc9daab37a86003a013fe1bfb3",
       "classification": "canonical-local-replay",
@@ -279,6 +268,24 @@
       "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
       "classification": "canonical-local-replay",
       "reason": "Skip redundant project-linked record updates during Auth account cascades without broadening Auth write grants; local-only acceptance."
+    },
+    {
+      "name": "20261129163111_index_uncovered_foreign_keys.sql",
+      "sha256": "a34db2f2548cdd32d2d0042ca056314f67ec067d74449d757f30085c86861620",
+      "classification": "canonical-local-replay",
+      "reason": "Additive coverage for the 13 read-only advisor foreign-key gaps; disposable PostgreSQL replay only, no remote application approval."
+    },
+    {
+      "name": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+      "sha256": "503cbfd822fbcda4bbe5d9ac2141760cec810098fe0795a3960b3622500923a2",
+      "classification": "canonical-local-replay",
+      "reason": "Forward-only correction explicitly qualifies the owner-scoped course relationship in the lesson-progress write policy; disposable PostgreSQL validation required, no remote migration approval."
+    },
+    {
+      "name": "20261130100000_atomic_workflows.sql",
+      "sha256": "85efdc3fc555db1f1051bd701cd98425c12dcf5f5b00a1e34b628f496c5135cc",
+      "classification": "canonical-local-replay",
+      "reason": "Disposable PostgreSQL verification of atomic invitation acceptance, team role changes and membership revocation, and recurring task completion; no hosted migration authorization."
     },
     {
       "name": "20261130113000_atomic_research_project.sql",

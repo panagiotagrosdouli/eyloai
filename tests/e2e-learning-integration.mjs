@@ -7,6 +7,7 @@ import { Document, HeadingLevel, Packer, Paragraph } from 'docx';
 import { jsPDF } from 'jspdf';
 import { chromium } from 'playwright';
 import { WORKSPACE_EXPORT_TABLES } from '../src/lib/workspace-export.mjs';
+import { nextLifeTaskDate } from '../src/lib/life-domain.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 const supabaseUrl = 'https://eylo-learning-test.supabase.co';
@@ -110,6 +111,25 @@ function rpc(name, args) {
     if (!row) { row = { id: randomUUID(), user_id: user.id, lesson_id: lesson.id, course_id: lesson.course_id }; tables.learning_lesson_progress.push(row); }
     Object.assign(row, { status: args.p_status, updated_at: now(), last_opened_at: now(), completed_at: args.p_status === 'completed' ? now() : null });
     return [row];
+  }
+  if (name === 'complete_recurring_life_task') {
+    const task = tables.life_tasks.find(row => row.id === args.p_task_id && row.user_id === user.id);
+    if (!task) throw Object.assign(new Error('Task not found'), { code: 'PGRST116' });
+    if (task.data.status !== 'done' && args.p_expected_updated_date && task.updated_date !== args.p_expected_updated_date) {
+      throw Object.assign(new Error('Task changed elsewhere'), { code: '40001' });
+    }
+    task.data = { ...task.data, status: 'done' };
+    task.updated_date = now();
+    const recurrence = task.data.recurrence;
+    if (!['daily', 'weekly', 'monthly'].includes(recurrence) || !task.data.due_date) return { completed: task, next: null };
+    const parentId = task.data.recurrence_parent_id || task.id;
+    const nextDate = nextLifeTaskDate(task.data.due_date, recurrence);
+    let next = tables.life_tasks.find(row => row.user_id === user.id && row.data.recurrence_parent_id === parentId && row.data.recurrence_instance_date === nextDate);
+    if (!next) {
+      next = { id: randomUUID(), user_id: user.id, data: { ...task.data, status: 'todo', recurrence_parent_id: parentId, recurrence_instance_date: nextDate, due_date: nextDate }, created_date: now(), updated_date: now() };
+      tables.life_tasks.push(next);
+    }
+    return { completed: task, next };
   }
   throw new Error(`Unexpected fixture RPC: ${name}`);
 }
