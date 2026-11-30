@@ -24,7 +24,11 @@ do $$begin begin insert into eylo_team_members(team_id,user_id,role) values('a00
 select accept_eylo_team_invite('a0000000-0000-4000-8000-000000000003');
 select accept_eylo_team_invite('a0000000-0000-4000-8000-000000000003');
 select pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000003'),'invite consumed atomically');
-do $$declare n int;begin update eylo_team_members set role='admin' where user_id=auth.uid();get diagnostics n=row_count;if n<>0 then raise exception 'Member self role change accepted';end if;end$$;
+do $$declare n int;begin begin
+ update eylo_team_members set role='admin' where user_id=auth.uid();
+ get diagnostics n=row_count;
+ if n<>0 then raise exception 'Member self role change accepted';end if;
+ exception when insufficient_privilege then null;end;end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 select set_eylo_team_member_role('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002','admin');
 select pg_temp.verify_products((select role='admin' from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002'),'owner may assign admin');
