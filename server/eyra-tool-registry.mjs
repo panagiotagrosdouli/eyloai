@@ -102,6 +102,16 @@ export const PROJECT_TOOLS = [
   },
   {
     type: 'function',
+    name: 'memory.search',
+    description: 'Search optional, user-authored long-term EYRA memories only when consent is enabled. These are user assertions, not verified scientific evidence.',
+    parameters: {
+      type: 'object', properties: { query: { type: 'string' } },
+      required: ['query'], additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: 'function',
     name: 'learning.list_flashcard_decks',
     description: 'Read the authenticated user’s saved flashcard decks.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },

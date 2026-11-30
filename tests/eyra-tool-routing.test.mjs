@@ -43,6 +43,11 @@ test('Greek and Greeklish team requests expose the team reader', () => {
   assert.deepEqual(names('List my team memberships'), ['teams.list']);
 });
 
+test('explicit Greek and Greeklish memory requests expose consented memory retrieval', () => {
+  assert.deepEqual(names('Ti thimase gia ta research preferences mou?'), ['memory.search']);
+  assert.deepEqual(names('What do you remember about my preferences?'), ['memory.search']);
+});
+
 test('write tools are exposed only for explicit current-turn write intents', () => {
   assert.equal(names('What would be a good project for this work?').includes('project.create'), false);
   assert.equal(names('Create a project about reproducibility.', { requestedWrites: { project: true } }).includes('project.create'), true);

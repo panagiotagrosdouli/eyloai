@@ -1,5 +1,6 @@
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
 import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
+import EyraMemoryManager from "@/components/eyra/EyraMemoryManager";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -180,6 +181,7 @@ function Memory() {
     });
   return (
     <div className="space-y-4">
+      <EyraMemoryManager />
       <p className="text-sm">
         Search your saved Notes and projects, plus EYRA messages where available,
         without sending them to an AI model. Matches use all search words and
