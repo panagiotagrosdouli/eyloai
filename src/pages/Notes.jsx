@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { normalizeNote, noteMatchesTag, noteToMarkdown } from '@/lib/notes-domain.mjs';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
 const EMPTY_NOTE = { title: '', content: '', tags: [], project_id: '' };
 
@@ -84,6 +85,14 @@ export default function Notes() {
   tagInputRef.current = tagInput;
   selectedRef.current = selected;
   const dirty = !sameNote(editor, baseline) || tagInput.trim() !== baseline.tags.join(', ');
+
+  useWorkspaceSyncRefresh(user?.id, ['notes', 'projects'], () => {
+    if (dirty || saving || savingRef.current) {
+      setNotice('Workspace data changed in another tab. Your unsaved note remains here; reload before saving.');
+      return;
+    }
+    void loadWorkspace(ownerRef.current);
+  });
 
   const projectById = useMemo(() => new Map(projects.map(project => [project.id, project])), [projects]);
   const availableTags = useMemo(() => [...new Set(notes.flatMap(note => Array.isArray(note.tags) ? note.tags : []))].sort((a, b) => a.localeCompare(b)), [notes]);

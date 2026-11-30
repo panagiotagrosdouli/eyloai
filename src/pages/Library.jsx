@@ -15,6 +15,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { loadLibraryCollectionPage, loadLibraryView } from '@/lib/library-view.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
 function downloadReferences(content, filename, mimeType) {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
@@ -87,6 +88,13 @@ export default function Library() {
   const requestGenerationRef = useRef(0);
   const loading = fetching || loadedScope !== scopeKey;
   const { toast } = useToast();
+
+  useWorkspaceSyncRefresh(user?.id, ['saved_papers', 'saved_researchers', 'saved_opportunities', 'projects'], () => {
+    requestGenerationRef.current += 1;
+    setLoading(true);
+    setLoadedScope('');
+    setAttempt(value => value + 1);
+  });
 
   const loadAll = () => setAttempt(value => value + 1);
   const loadMore = async collection => {
