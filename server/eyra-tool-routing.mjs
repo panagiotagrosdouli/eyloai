@@ -18,7 +18,7 @@ const ROUTES = [
   { intent: 'teams', pattern: /\bteams?\b|\bteam members?\b|ομαδε|ομαδα|μελη ομαδ|\bomades?\b/, tools: ['teams.list'] },
   { intent: 'memory', pattern: /\bmy memories\b|\bremembered preferences\b|\bwhat do you remember\b|\blong.term memory\b|τι θυμασαι|μνημη|\bmnimi\b|\bthimase\b/, tools: ['memory.search'] },
   { intent: 'learning', pattern: /\bcourses?\b|\blessons?\b|\bquizzes\b|\bquiz\b|\bflashcards?\b|\blearning\b|\bstudy materials\b|μαθημα|μαθησια|κουιζ|καρτελ/, tools: ['learning.list_flashcard_decks', 'learning.list_lessons', 'learning.list_progress', 'learning.list_courses', 'learning.list_quizzes'] },
-  { intent: 'papers', pattern: /\bpapers?\b|\barticles?\b|\bpublications?\b|\bliterature\b|\bdoi\b|\bsaved research\b|\blibrary\b|\bmelet|\barth|\bdimosiev|\bvivliograph|\bmethodolog|\bevidence\b|\bεπιστημονικ|\bβιβλιογραφ|\bδημοσιευ|\bμεθοδολογ/, tools: ['research.search_publications', 'research.lookup_doi', 'library.search_papers', 'library.list_papers'] },
+  { intent: 'papers', pattern: /\bpapers?\b|\barticles?\b|\bpublications?\b|\bliterature\b|\bdoi\b|\bsaved research\b|\blibrary\b|\bmelet|\barth|\bdimosiev|\bvivliograph|\bmethodolog|\bevidence\b|επιστημονικ|βιβλιογραφ|δημοσιευ|μεθοδολογ|αρθρ/, tools: ['research.search_publications', 'research.lookup_doi', 'library.search_papers', 'library.list_papers'] },
   { intent: 'funding', pattern: /\bfunding\b|\bgrants?\b|\bsaved opportunities\b|χρηματοδο|επιχορηγ|προσκλησ|\bxri?matodot|\bepixorig|\bprosklisi/, tools: ['funding.list_saved_opportunities'] },
   { intent: 'researchers', pattern: /\bresearchers?\b|\bauthors?\b|\bcollaborators?\b|\bsaved researchers\b|ερευνητ|συνεργατ|πανεπιστημ|\berevnites?\b|\bsynerg|\bpanepist/, tools: ['research.list_saved_researchers'] },
 ];
