@@ -117,8 +117,7 @@ begin
   values (auth.uid(), p_enabled, case when p_enabled then now() else null end)
   on conflict (user_id) do update set
     long_term_memory_enabled = excluded.long_term_memory_enabled,
-    consented_at = excluded.consented_at,
-    updated_date = now()
+    consented_at = excluded.consented_at
   returning * into saved;
   return saved;
 end;
