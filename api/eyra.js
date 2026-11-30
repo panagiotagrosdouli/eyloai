@@ -121,8 +121,11 @@ export default async function handler(request, response) {
       });
     }
     const currentIntent = currentUserRequest(prompt, latestUserRequest);
-    const routedProjectTools = routeEyraTools(PROJECT_TOOLS, currentIntent);
     const requestedWrites = requestedEyraWrites(currentIntent);
+    const routedProjectTools = routeEyraTools(PROJECT_TOOLS, currentIntent, {
+      allowProjectWrites: request.body?.write_confirmed === true && requestedWrites.project,
+      allowPaperWrites: request.body?.write_confirmed === true && requestedWrites.paper,
+    });
     // User approval is explicit per request. It never comes from the model,
     // historical messages, or a retrieved document.
     identity.explicitProjectCreate = requestedWrites.project && request.body?.write_confirmed === true;

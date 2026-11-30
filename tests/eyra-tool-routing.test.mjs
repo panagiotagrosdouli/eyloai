@@ -5,8 +5,8 @@ import { classifyEyraToolIntent, routeEyraTools } from '../server/eyra-tool-rout
 
 const names = request => routeEyraTools(PROJECT_TOOLS, request).map(tool => tool.name);
 
-test('routes only workspace tools related to the latest recognized English intent', () => {
-  assert.deepEqual(names('What is in my project?'), ['project.list', 'project.get', 'project.create']);
+test('routes only read tools related to the latest recognized English intent', () => {
+  assert.deepEqual(names('What is in my project?'), ['project.list', 'project.get']);
   assert.deepEqual(names('Show my saved papers'), ['library.search_papers', 'library.list_papers']);
   assert.deepEqual(names('Find publications about sleep'), ['research.search_publications', 'research.lookup_doi']);
   assert.deepEqual(names('Show my learning progress for a course'), [
@@ -26,7 +26,7 @@ test('recognizes Greek and Greeklish workspace requests after accent normalizati
 
 test('keeps mixed requests to the union of relevant capabilities and leaves vague turns tool-free', () => {
   assert.deepEqual(names('Find researchers and grants for this project'), [
-    'project.list', 'project.get', 'project.create', 'funding.list_saved_opportunities',
+    'project.list', 'project.get', 'funding.list_saved_opportunities',
     'research.list_saved_researchers',
   ]);
   assert.deepEqual(classifyEyraToolIntent('help me with this'), { domains: [], confidence: 'none' });
@@ -38,7 +38,16 @@ test('keeps mixed requests to the union of relevant capabilities and leaves vagu
 test('router exposes only registry-allowlisted tools and never invents a capability', () => {
   const reducedRegistry = PROJECT_TOOLS.filter(tool => tool.name !== 'project.create');
   assert.deepEqual(
-    routeEyraTools(reducedRegistry, 'Create a new project').map(tool => tool.name),
+    routeEyraTools(reducedRegistry, 'Create a new project', { allowProjectWrites: true }).map(tool => tool.name),
     ['project.list', 'project.get'],
+  );
+  assert.deepEqual(names('Create a new project'), ['project.list', 'project.get']);
+  assert.deepEqual(
+    routeEyraTools(PROJECT_TOOLS, 'Create a new project', { allowProjectWrites: true }).map(tool => tool.name),
+    ['project.list', 'project.get', 'project.create'],
+  );
+  assert.deepEqual(
+    routeEyraTools(PROJECT_TOOLS, 'Save this paper to my library', { allowPaperWrites: true }).map(tool => tool.name),
+    ['library.search_papers', 'library.list_papers', 'library.save_paper'],
   );
 });

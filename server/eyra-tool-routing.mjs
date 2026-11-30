@@ -20,7 +20,7 @@ const TOOLS_BY_INTENT = {
   learning: ['learning.list_flashcard_decks', 'learning.list_lessons', 'learning.list_progress', 'learning.list_courses', 'learning.list_quizzes'],
   funding: ['funding.list_saved_opportunities'],
   researchers: ['research.list_saved_researchers'],
-  saved_papers: ['library.search_papers', 'library.list_papers'],
+  saved_papers: ['library.search_papers', 'library.save_paper', 'library.list_papers'],
   research: ['research.search_publications', 'research.lookup_doi'],
 };
 
@@ -51,9 +51,11 @@ export function classifyEyraToolIntent(userRequest) {
 }
 
 /** Return the tools relevant to this turn, preserving registry order. */
-export function routeEyraTools(tools, userRequest) {
+export function routeEyraTools(tools, userRequest, { allowProjectWrites = false, allowPaperWrites = false } = {}) {
   const intent = classifyEyraToolIntent(userRequest);
   if (!intent.domains.length) return [];
   const allowed = new Set(intent.domains.flatMap(domain => TOOLS_BY_INTENT[domain] || []));
-  return tools.filter(tool => allowed.has(tool.name));
+  return tools.filter(tool => allowed.has(tool.name)
+    && (tool.name !== 'project.create' || allowProjectWrites)
+    && (tool.name !== 'library.save_paper' || allowPaperWrites));
 }
