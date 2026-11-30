@@ -34,7 +34,11 @@ do $$declare changed jsonb;begin
 changed:=set_eylo_team_member_role('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002','admin');
  perform pg_temp.verify_products(changed->>'role'='admin','owner may assign admin');
 end$$;
-delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002';
+do $$declare removed integer;begin
+ delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002';
+ get diagnostics removed=row_count;
+ perform pg_temp.verify_products(removed=1,'team owner removes the selected membership');
+end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');
 do $$begin begin insert into eylo_team_members(team_id,user_id) values('a0000000-0000-4000-8000-000000000001',auth.uid());raise exception 'Consumed invite restored revoked membership';exception when insufficient_privilege then null;end;end$$;
