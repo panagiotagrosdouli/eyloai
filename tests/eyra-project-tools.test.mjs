@@ -244,9 +244,10 @@ test('project tool mode refuses a create tool call without explicit user intent'
       prompt: 'What would be a good project about explainable diagnosis?',
       tool_intent: 'What would be a good project about explainable diagnosis?', enable_project_tools: true,
     } }, response);
-    assert.equal(response.statusCode, 200);
+    assert.equal(response.statusCode, 502);
+    assert.equal(response.payload.code, 'TOOL_NOT_SELECTED');
     assert.equal(projectWrites, 0);
-    assert.equal(response.payload.actions[0].status, 'failed');
+    assert.deepEqual(response.payload.actions, []);
   } finally {
     globalThis.fetch = previousFetch;
   }

@@ -45,8 +45,8 @@ function fixtureFetch(output, observed) {
     if (path === 'https://api.openai.com/v1/responses') {
       const body = JSON.parse(options.body);
       assert.equal(body.store, false);
-      assert.equal(body.tools.length, 2);
-      assert.deepEqual(body.tools.map(tool => tool.name).sort(), ['library.save_paper', 'project.create']);
+      assert.equal(body.tools.length, 1);
+      assert.deepEqual(body.tools.map(tool => tool.name), ['project.create']);
       assert.match(body.instructions, /preview-only request/);
       return new Response(JSON.stringify({
         status: 'completed', id: 'resp_fixture', model: 'fixture-model', output,
