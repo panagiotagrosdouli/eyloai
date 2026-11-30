@@ -37,7 +37,8 @@
     "20261128152000_auth_account_cascade_privileges.sql",
     "20261128170000_auth_account_cascade_key_reads.sql",
     "20261128180000_auth_cascade_skip_project_unlink.sql",
-    "20261130100000_atomic_team_invite_acceptance.sql"
+    "20261130100000_atomic_team_invite_acceptance.sql",
+    "20261130103000_atomic_life_task_completion.sql"
   ],
   "files": [
     {
@@ -285,6 +286,12 @@
       "sha256": "7506faa988550f98904bb2dce46c4eb99ffee5c98b29bbe18bd6512024d3b424",
       "classification": "canonical-local-replay",
       "reason": "Additive authenticated atomic invitation RPC; disposable CI validation only, no remote history or hosted application authorization."
+    },
+    {
+      "name": "20261130103000_atomic_life_task_completion.sql",
+      "sha256": "4fba1ddc4a92756df25df0e443b026ea86eb98736b6473bf3c8de1a2241d06de",
+      "classification": "canonical-local-replay",
+      "reason": "Atomic owner-checked task completion and recurrence materialization; disposable CI validation only, no remote history or hosted application authorization."
     }
   ]
 }

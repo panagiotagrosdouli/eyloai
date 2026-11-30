@@ -15,6 +15,8 @@ const FILTERS = [
 export default function Notifications() {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const refresh = () => setItems(monitoringStore.notifications());
@@ -31,19 +33,30 @@ export default function Notifications() {
 
   const unreadCount = items.filter(item => !item.dismissed && !item.read).length;
 
+  async function updateNotification(action) {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try { await action(); }
+    catch { setError('Your notification change was not saved. Check your connection and try again.'); }
+    finally { setSaving(false); }
+  }
+
   return (
     <div className="eylo-page max-w-4xl">
       <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div><h1 className="eylo-page-heading">Notifications</h1><p className="text-xs text-muted-foreground">{unreadCount} unread</p></div>
         <button
           type="button"
-          onClick={() => monitoringStore.markAllRead()}
-          disabled={unreadCount === 0}
+          onClick={() => void updateNotification(() => monitoringStore.markAllRead())}
+          disabled={unreadCount === 0 || saving}
           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
         >
           <CheckCheck size={13} /> Clear
         </button>
       </header>
+
+      {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</p>}
 
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Notification filters">
         {FILTERS.map(option => (
@@ -66,7 +79,8 @@ export default function Notifications() {
             <div className="flex gap-4">
               <button
                 type="button"
-                onClick={() => monitoringStore.markNotification(item.id, { read: true })}
+                onClick={() => void updateNotification(() => monitoringStore.markNotification(item.id, { read: true }))}
+                disabled={saving}
                 className="min-w-0 flex-1 text-left"
                 aria-label={`Mark ${item.title} as read`}
               >
@@ -80,7 +94,7 @@ export default function Notifications() {
                     href={safeMonitoringSourceUrl(item.sourceUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => monitoringStore.markNotification(item.id, { read: true })}
+                    onClick={() => void updateNotification(() => monitoringStore.markNotification(item.id, { read: true }))}
                     className="rounded-lg p-2 text-primary hover:bg-primary/10"
                     aria-label={`Open source for ${item.title}`}
                   >
@@ -89,7 +103,8 @@ export default function Notifications() {
                 )}
                 <button
                   type="button"
-                  onClick={() => monitoringStore.markNotification(item.id, { dismissed: true, read: true })}
+                  onClick={() => void updateNotification(() => monitoringStore.markNotification(item.id, { dismissed: true, read: true }))}
+                  disabled={saving}
                   className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
                   aria-label={`Dismiss ${item.title}`}
                 >
