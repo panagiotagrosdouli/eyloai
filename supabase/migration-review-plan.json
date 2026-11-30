@@ -282,9 +282,9 @@
     },
     {
       "name": "20261130100000_atomic_workflows.sql",
-      "sha256": "3f0a92fe8bff4cc1e5bb3d45d651e9dea2d98f480555ce926d2b2444731b5fc0",
+      "sha256": "85efdc3fc555db1f1051bd701cd98425c12dcf5f5b00a1e34b628f496c5135cc",
       "classification": "canonical-local-replay",
-      "reason": "Disposable PostgreSQL verification of atomic invitation acceptance and recurring task completion; no hosted migration authorization."
+      "reason": "Disposable PostgreSQL verification of atomic invitation acceptance, team role changes and membership revocation, and recurring task completion; no hosted migration authorization."
     }
   ]
 }

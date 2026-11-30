@@ -34,10 +34,9 @@ do $$declare changed jsonb;begin
 changed:=set_eylo_team_member_role('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002','admin');
  perform pg_temp.verify_products(changed->>'role'='admin','owner may assign admin');
 end$$;
-do $$declare removed integer;begin
- delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-4000-8000-000000000002';
- get diagnostics removed=row_count;
- perform pg_temp.verify_products(removed=1,'team owner removes the selected membership');
+do $$declare result jsonb;begin
+ result:=remove_eylo_team_member('a0000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000002');
+ perform pg_temp.verify_products(result->>'removed'='true','team owner removes the selected membership');
 end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');

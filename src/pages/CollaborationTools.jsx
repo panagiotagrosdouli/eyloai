@@ -229,6 +229,15 @@ function Workspace({ tool, ownerId }) {
     )
       return;
     await perform(async () => {
+      if (table === "eylo_team_members") {
+        const { data, error } = await requireSupabase().rpc("remove_eylo_team_member", {
+          p_team_id: row.team_id,
+          p_member_user_id: row.user_id,
+        });
+        if (error) throw error;
+        if (data?.removed !== true) throw new Error("Membership removal was not confirmed.");
+        return;
+      }
       const { data: rows, error } = await requireSupabase()
         .from(table)
         .delete()

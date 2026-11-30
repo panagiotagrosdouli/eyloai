@@ -18,6 +18,11 @@ test('team invite acceptance authorizes the recipient and joins inside one RPC t
   assert.match(collaboration, /rpc\("accept_eylo_team_invite"/);
   assert.match(migration, /private\.eylo_team_admin\(p_team_id\)/);
   assert.match(collaboration, /rpc\("set_eylo_team_member_role"/);
+  assert.match(migration, /create or replace function public\.remove_eylo_team_member/);
+  assert.match(migration, /caller <> p_member_user_id and not private\.eylo_team_admin\(p_team_id\)/);
+  assert.match(migration, /revoke delete on public\.eylo_team_members from authenticated/);
+  assert.match(collaboration, /rpc\("remove_eylo_team_member"/);
+  assert.match(recurrenceSqlTest, /team owner removes the selected membership/);
 });
 
 test('recurring task completion is owner scoped, idempotent and creates the next task in the transaction', () => {

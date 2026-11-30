@@ -101,6 +101,36 @@ revoke update(role) on public.eylo_team_members from authenticated;
 revoke all on function public.set_eylo_team_member_role(uuid, uuid, text) from public, anon;
 grant execute on function public.set_eylo_team_member_role(uuid, uuid, text) to authenticated;
 
+create or replace function public.remove_eylo_team_member(p_team_id uuid, p_member_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := auth.uid();
+  removed_id uuid;
+begin
+  if caller is null or p_team_id is null or p_member_user_id is null then
+    raise exception 'Invalid team membership request' using errcode = '42501';
+  end if;
+  if caller <> p_member_user_id and not private.eylo_team_admin(p_team_id) then
+    raise exception 'Team administrator access is required' using errcode = '42501';
+  end if;
+
+  delete from public.eylo_team_members
+  where team_id = p_team_id and user_id = p_member_user_id
+  returning id into removed_id;
+
+  return jsonb_build_object('removed', removed_id is not null, 'user_id', p_member_user_id, 'team_id', p_team_id);
+end;
+$$;
+
+drop policy if exists members_remove on public.eylo_team_members;
+revoke delete on public.eylo_team_members from authenticated;
+revoke all on function public.remove_eylo_team_member(uuid, uuid) from public, anon;
+grant execute on function public.remove_eylo_team_member(uuid, uuid) to authenticated;
+
 create or replace function public.complete_recurring_life_task(
   p_task_id uuid,
   p_expected_updated_date timestamptz default null
