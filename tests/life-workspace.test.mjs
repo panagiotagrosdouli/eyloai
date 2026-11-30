@@ -109,7 +109,8 @@ test('Life workspace supports real saved CRUD, status updates and protected navi
   assert.match(page, /base44\.entities\.LifeTask\.updateIfUnchanged/);
   assert.match(page, /base44\.entities\.LifeTask\.delete/);
   assert.match(page, /cycleStatus/);
-  assert.match(page, /nextLifeTaskDate/);
+  assert.match(page, /completeLifeTaskOccurrence/);
+  assert.match(readFileSync(new URL('../src/lib/life-task-completion.mjs', import.meta.url), 'utf8'), /nextLifeTaskDate/);
   assert.match(page, /Repeat/);
   assert.match(page, /Project link/);
   assert.match(page, /ownerRef\.current = user\?\.id \|\| null/);
@@ -128,7 +129,7 @@ test('Life workspace supports real saved CRUD, status updates and protected navi
   assert.match(habitsPage, /LifeTask\.filter\(\{ kind: 'habit' \}/);
   assert.match(habitsPage, /summarizeHabits/);
   assert.match(habitsPage, /currentStreak/);
-  assert.match(habitsPage, /base44\.entities\.LifeTask\.updateIfUnchanged/);
+  assert.match(habitsPage, /completeLifeTaskOccurrence/);
 });
 
 

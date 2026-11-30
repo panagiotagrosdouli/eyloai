@@ -55,6 +55,12 @@
       "sha256": "7506faa988550f98904bb2dce46c4eb99ffee5c98b29bbe18bd6512024d3b424",
       "applied_to_observed_project": false,
       "reason": "Additive atomic team invitation and membership RPC; local disposable PostgreSQL CI validation only, never authorizes hosted or production application."
+    },
+    {
+      "name": "20261130103000_atomic_life_task_completion.sql",
+      "sha256": "4fba1ddc4a92756df25df0e443b026ea86eb98736b6473bf3c8de1a2241d06de",
+      "applied_to_observed_project": false,
+      "reason": "Additive atomic recurring-task completion RPC; local disposable PostgreSQL CI validation only, never authorizes hosted or production application."
     }
   ],
   "applied_migration_versions": [

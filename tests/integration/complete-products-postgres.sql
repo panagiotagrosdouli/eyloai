@@ -4,9 +4,41 @@ set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'A public display',true);
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000031',auth.uid(),
+ jsonb_build_object('title','Daily research log','description','','status','todo','priority','normal','recurrence','daily','due_date','2026-11-30','area','research','kind','habit')
+);
+do $$declare baseline timestamptz;first_run jsonb;replay jsonb;begin
+ select updated_date into baseline from life_tasks where id='a0000000-0000-4000-8000-000000000031';
+ first_run=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',baseline);
+ replay=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',baseline);
+ if first_run->>'status' is distinct from 'completed'
+    or first_run->'task'->'data'->>'status' is distinct from 'done'
+    or first_run->'occurrence'->'data'->>'due_date' is distinct from '2026-12-01'
+    or replay->'occurrence'->>'id' is distinct from first_run->'occurrence'->>'id'
+    or replay->>'replayed' is distinct from 'true' then raise exception 'Atomic recurring task receipt failed';end if;
+end$$;
+select pg_temp.verify_products((select count(*)=1 from life_tasks where user_id=auth.uid() and data->>'recurrence_parent_id'='a0000000-0000-4000-8000-000000000031' and data->>'recurrence_instance_date'='2026-12-01'),'recurrence retry creates one next task');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000033',auth.uid(),
+ jsonb_build_object('title','Version guarded task','description','','status','todo','priority','normal','recurrence','daily','due_date','2026-11-30','area','research','kind','task')
+);
+do $$begin begin perform public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000033','2000-01-01T00:00:00Z'::timestamptz);raise exception 'Stale task version accepted';exception when serialization_failure then null;end;end$$;
+select pg_temp.verify_products((select data->>'status'='todo' from life_tasks where id='a0000000-0000-4000-8000-000000000033'),'stale task version leaves current occurrence unchanged');
+select pg_temp.verify_products((select count(*)=0 from life_tasks where user_id=auth.uid() and data->>'recurrence_parent_id'='a0000000-0000-4000-8000-000000000033'),'stale task version schedules no next occurrence');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000032',auth.uid(),
+ jsonb_build_object('title','Monthly review','description','','status','todo','priority','normal','recurrence','monthly','due_date','2026-01-31','area','research','kind','task')
+);
+do $$declare baseline timestamptz;result jsonb;begin
+ select updated_date into baseline from life_tasks where id='a0000000-0000-4000-8000-000000000032';
+ result=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000032',baseline);
+ if result->'occurrence'->'data'->>'due_date' is distinct from '2026-02-28' then raise exception 'Month-end recurrence did not clamp';end if;
+end$$;
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);
+do $$begin begin perform public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',now());raise exception 'Cross-account task completion accepted';exception when insufficient_privilege then null;end;end$$;
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'uninvited B cannot read team');
 select pg_temp.verify_products((select count(*)=0 from eylo_feedback),'B cannot read A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
@@ -124,6 +156,7 @@ reset role;
 select pg_temp.verify_products(not has_function_privilege('anon','public.run_project_task_workflow(uuid,uuid,uuid,timestamptz)','execute'),'anonymous cannot run workflows');
 select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_team_member(uuid)','execute'),'private membership helper not anonymous');
 select pg_temp.verify_products(not has_function_privilege('anon','public.accept_team_invitation(uuid)','execute'),'anonymous cannot accept team invitations');
+select pg_temp.verify_products(not has_function_privilege('anon','public.complete_life_task_occurrence(uuid,timestamptz)','execute'),'anonymous cannot complete private tasks');
 
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
 
