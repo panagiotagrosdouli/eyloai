@@ -40,6 +40,8 @@ jobs:
     steps:
       - name: Check out reviewed branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -59,6 +61,8 @@ jobs:
     steps:
       - name: Check out reviewed branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
