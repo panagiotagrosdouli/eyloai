@@ -18,6 +18,7 @@ import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
 import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
+import { eyraResponseLanguageInstruction } from '../server/eyra-language-policy.mjs';
 
 const MAX_PROMPT_LENGTH = 24_000;
 // Bound provider spending and prevent unexpectedly large responses on every model turn.
@@ -113,6 +114,7 @@ export default async function handler(request, response) {
         code: 'INVALID_LATEST_USER_REQUEST',
       });
     }
+    const replyLanguageInstruction = eyraResponseLanguageInstruction(latestUserRequest || prompt);
     if (request.body?.write_confirmed !== undefined && typeof request.body.write_confirmed !== 'boolean') {
       return response.status(400).json({
         error: 'Write confirmation must be a boolean.',
@@ -241,7 +243,10 @@ export default async function handler(request, response) {
     /** @type {Record<string, any>} */
     const requestBody = {
       model: process.env.OPENAI_MODEL || 'gpt-5.6',
-      instructions: previewWrites ? EYRA_INSTRUCTIONS + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : EYRA_INSTRUCTIONS,
+      instructions: [
+        previewWrites ? EYRA_INSTRUCTIONS + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : EYRA_INSTRUCTIONS,
+        replyLanguageInstruction,
+      ].filter(Boolean).join('\n\n'),
       input: resourceInstructions
         ? [{ role: 'user', content: prompt }, { role: 'user', content: resourceInstructions }]
         : prompt,
@@ -504,7 +509,7 @@ export default async function handler(request, response) {
         headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           model: process.env.OPENAI_MODEL || 'gpt-5.6',
-          instructions: EYRA_INSTRUCTIONS,
+          instructions: [EYRA_INSTRUCTIONS, replyLanguageInstruction].filter(Boolean).join('\n\n'),
           // Keep the endpoint stateless (`store: false`) and carry the tool
           // exchange explicitly instead of relying on response retrieval.
           input: toolTranscript,

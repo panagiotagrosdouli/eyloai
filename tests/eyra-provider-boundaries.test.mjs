@@ -33,7 +33,7 @@ function request() {
   };
 }
 
-function mockServices(provider) {
+function mockServices(provider, expectedInput = request().body.prompt) {
   const events = [];
   globalThis.fetch = async (url, options = {}) => {
     const address = String(url);
@@ -53,7 +53,7 @@ function mockServices(provider) {
       const body = JSON.parse(options.body);
       assert.equal(body.store, false);
       assert.equal(body.max_output_tokens, 4096);
-      assert.equal(body.input, request().body.prompt);
+      assert.equal(body.input, expectedInput);
       return provider(body);
     }
     throw new Error('Unexpected mocked request: ' + address);
@@ -71,6 +71,26 @@ test('EYRA applies an explicit output ceiling to a successful mocked Responses c
   await handler(request(), response);
   assert.equal(response.statusCode, 200);
   assert.equal(response.payload.text, 'Evidence is limited.');
+  assert.deepEqual(events, ['reserved', 'provider']);
+});
+
+test('EYRA routes a Greeklish request with explicit Greek reply guidance', async () => {
+  process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  const greeklishPrompt = 'Eksigise mou ti einai to confidence interval';
+  const events = mockServices((body) => {
+    assert.match(body.instructions, /Greeklish or Greek-English/);
+    assert.match(body.instructions, /modern Greek using Greek script/);
+    return new Response(JSON.stringify({
+      id: 'resp_greeklish', status: 'completed', model: 'test-model',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'Το confidence interval εκφράζει την αβεβαιότητα.' }] }],
+    }), { status: 200 });
+  }, greeklishPrompt);
+  const req = request();
+  req.body.prompt = greeklishPrompt;
+  const response = responseMock();
+  await handler(req, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.payload.text, 'Το confidence interval εκφράζει την αβεβαιότητα.');
   assert.deepEqual(events, ['reserved', 'provider']);
 });
 
