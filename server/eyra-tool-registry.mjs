@@ -53,6 +53,27 @@ export const PROJECT_TOOLS = [
   },
   {
     type: 'function',
+    name: 'goals.list',
+    description: 'List the authenticated user’s private goals with their area, status, and target date.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'habits.list',
+    description: 'List the authenticated user’s private habits and next due dates.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'time_entries.list',
+    description: 'List recent time tracking entries from the authenticated user’s workspace, including whether a timer is still running.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
     name: 'calendar.list_events',
     description: 'List the authenticated user’s calendar events.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
