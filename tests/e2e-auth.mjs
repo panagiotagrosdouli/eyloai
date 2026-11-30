@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 21983)
+Total output lines: 1382
+
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -568,8 +571,11 @@ try {
     return sendAuthJson(route, url.searchParams.has('id') ? row : [row]);
   };
   const graphTasksRoute = route => sendAuthJson(route, [{ id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } }]);
+  const graphFileId = '50000000-0000-4000-8000-000000000020';
+  const graphFilesRoute = route => sendAuthJson(route, [{ id: graphFileId, user_id: testUser.id, project_id: 'graph-project-1', name: 'Graph protocol.pdf', mime_type: 'application/pdf', size_bytes: 4200, description: 'Study protocol', updated_at: '2026-11-10T00:00:00Z' }]);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/notes**', graphNotesRoute);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/life_tasks**', graphTasksRoute);
+  await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
   await dataLab.getByRole('heading', { name: 'Knowledge Graph' }).waitFor();
   const graphPaper = dataLab.getByRole('button', { name: 'Explore graph node: Graph paper one (Publications)' });
@@ -586,6 +592,10 @@ try {
   await dataLab.getByRole('button', { name: 'Explore graph node: Graph linked next task (Tasks)', exact: true }).click();
   await dataLab.getByRole('link', { name: 'Open task', exact: true }).click();
   await dataLab.waitForFunction(() => document.querySelector('#life-task-title')?.value === 'Graph linked next task');
+  await dataLab.goto(`${baseUrl}/knowledge-graph`);
+  await dataLab.getByRole('button', { name: 'Explore graph node: Graph protocol.pdf (Private files)', exact: true }).click();
+  assert.equal(await dataLab.getByRole('link', { name: 'Open private file', exact: true }).getAttribute('href'), '/files?focus=' + graphFileId);
+  await dataLab.unroute('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
   graphNoteForeign = true;
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
   await dataLab.getByText(/Unavailable collections: Notes/).waitFor();
@@ -703,112 +713,7 @@ try {
       return;
     }
     throw new Error('Unexpected literature protocol project request: ' + request.method());
-  });
-  await dataLab.goto(baseUrl + '/literature-review?project_id=graph-project-1');
-  await dataLab.getByRole('heading', { name: 'Literature Review Protocol' }).waitFor();
-  await dataLab.getByLabel('Research question').fill('How do graph-based evidence tools support source tracing?');
-  await dataLab.getByLabel('Exact search strings').fill('("graph" AND "citation") AND "research evidence"');
-  await dataLab.getByLabel('Sources searched').fill('OpenAlex and Crossref');
-  await dataLab.getByLabel('Inclusion criteria').fill('Studies reporting source tracing');
-  await dataLab.getByLabel('Exclusion criteria').fill('No source tracing evaluation');
-  await dataLab.getByRole('button', { name: 'Add to screening log' }).first().click();
-  await dataLab.getByLabel('Screening decision for Library persistence test paper', { exact: true }).selectOption('exclude');
-  await dataLab.getByLabel('Reason / screening note').fill('Does not report a method evaluation');
-  await dataLab.getByRole('button', { name: 'Save protocol to project' }).click();
-  try {
-    await dataLab.getByText('Protocol saved privately in this research project.').waitFor({ timeout: 8000 });
-  } catch (error) {
-    const alerts = await dataLab.locator('[role="alert"]').allTextContents();
-    throw new Error('Review protocol save failed: ' + JSON.stringify(alerts), { cause: error });
-  }
-  assert.equal(protocolSaves, 1);
-  await dataLab.reload();
-  await dataLab.getByLabel('Research question').waitFor();
-  assert.equal(await dataLab.getByLabel('Research question').inputValue(),
-    'How do graph-based evidence tools support source tracing?');
-  const reviewDownloadPromise = dataLab.waitForEvent('download');
-  await dataLab.getByRole('button', { name: 'Export reproducible JSON' }).click();
-  const reviewDownload = await reviewDownloadPromise;
-  assert.equal(reviewDownload.suggestedFilename(), 'eylo-review-protocol.json');
-  const { readFile } = await import('node:fs/promises');
-  const exportedReview = JSON.parse(await readFile(await reviewDownload.path(), 'utf8'));
-  assert.equal(exportedReview.project_id, 'graph-project-1');
-  assert.equal(exportedReview.counts.excluded, 1);
-  assert.equal(exportedReview.protocol.screening[0].paper_id, 'library-paper-1');
-  assert.match(exportedReview.reporting_note, /Not a PRISMA-compliant/);
-
-  // Exercise Universal Search through its authenticated browser workflow using
-  // the PostgREST RPC shape. One source outage must be reported as partial.
-  let searchRpcCalls = 0;
-  await dataLab.route('**/rest/v1/rpc/search_workspace_records', async route => {
-    const request = route.request();
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
-    if (request.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
-    const args = request.postDataJSON();
-    assert.equal(args.p_query, 'climate');
-    assert.ok(args.p_page_size <= 50);
-    searchRpcCalls += 1;
-    if (args.p_source === 'LifeGoal') {
-      await route.fulfill({ status: 503, headers, body: JSON.stringify({ code: 'SOURCE_UNAVAILABLE', message: 'notes unavailable' }) });
-      return;
-    }
-    const items = args.p_source === 'Project'
-      ? [{ id: `project-${args.p_page}`, title: `Climate project ${args.p_page}`, snippet: 'Coastal research', score: 0.8, updated_date: '2026-11-12T00:00:00Z' }]
-      : args.p_source === 'Note'
-        ? [{ id: 'note-1', title: 'Climate note', snippet: 'Saved source-backed note', score: 0.8, updated_date: '2026-11-12T00:00:00Z' }]
-        : [];
-    await route.fulfill({ status: 200, headers, body: JSON.stringify({ total: args.p_source === 'Project' ? 21 : args.p_source === 'Note' ? 1 : 0, page: args.p_page, page_size: args.p_page_size, items }) });
-  });
-  await dataLab.route('**/rest/v1/rpc/search_private_files', async route => {
-    const request = route.request();
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
-    if (request.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
-    const args = request.postDataJSON();
-    assert.equal(args.p_query, 'climate');
-    assert.ok(args.p_page_size <= 50);
-    await route.fulfill({ status: 200, headers, body: JSON.stringify({
-      total: 1, page: args.p_page, page_size: args.p_page_size,
-      items: [{ id: 'file-1', title: 'Climate protocol.md', snippet: 'Source screening workflow', score: 0.7, updated_date: '2026-11-12T00:00:00Z' }],
-    }) });
-  });
-  await dataLab.route('**/rest/v1/notes**', async route => {
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
-    if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
-    await route.fulfill({ status: 200, headers, body: JSON.stringify([{ id: 'note-1', user_id: testUser.id, updated_date: '2026-11-12T00:00:00Z', data: { title: 'Climate note', content: 'Saved source-backed note', tags: [], project_id: '' } }]) });
-  });
-  await dataLab.route('**/rest/v1/note_versions**', async route => {
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
-    await route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 200, headers, body: route.request().method() === 'OPTIONS' ? '' : '[]' });
-  });
-  await dataLab.route('**/rest/v1/projects**', async route => {
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
-    await route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 200, headers, body: route.request().method() === 'OPTIONS' ? '' : '[]' });
-  });
-  await dataLab.goto(`${baseUrl}/workspace/search`);
-  await dataLab.getByRole('heading', { name: 'Search your workspace' }).waitFor();
-  await dataLab.getByRole('searchbox', { name: 'Search your records' }).fill('climate');
-  await dataLab.getByRole('alert').getByText('Partial results:', { exact: false }).waitFor();
-  await dataLab.getByRole('link', { name: 'Climate note' }).waitFor();
-  await dataLab.getByRole('link', { name: 'Climate project 1' }).waitFor();
-  const fileSearchResult = dataLab.getByRole('link', { name: 'Climate protocol.md' });
-  await fileSearchResult.waitFor();
-  assert.equal(await fileSearchResult.getAttribute('href'), '/files?focus=file-1');
-  assert.equal(await dataLab.getByText('Page 1 of 2').isVisible(), true);
-  assert.ok(searchRpcCalls >= 8, 'one bounded server search call is made per workspace source');
-  await dataLab.getByRole('region', { name: 'Projects search results' }).getByRole('button', { name: 'Next' }).click();
-  await dataLab.getByRole('link', { name: 'Climate project 2' }).waitFor();
-  await dataLab.getByRole('link', { name: 'Climate note' }).click();
-  assert.equal(new URL(dataLab.url()).pathname, '/notes');
-  assert.equal(new URL(dataLab.url()).searchParams.get('focus'), 'note-1');
-  await dataLab.getByLabel('Note title').waitFor();
-  await dataLab.waitForFunction(() => document.querySelector('#note-title')?.value === 'Climate note');
-  assert.equal(await dataLab.getByLabel('Note title').inputValue(), 'Climate note', 'record deep link should open the exact saved note');
-  console.log('Universal Search rendered paginated results, partial source coverage and opened the exact note from an RPC-shaped response.');
-
-  // EYLO Files browser workflow uses isolated PostgREST and Storage fixtures;
-  // it exercises the real page and SDK calls without touching a live project.
-  const filesPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await filesPage.route('https://eylo-auth-test.supabase.co/auth/v1/token?grant_type=password', route => sendAuthJson(route, {
+ …1983 tokens truncated…dAuthJson(route, {
     access_token: 'eylo-files-e2e-access-token', token_type: 'bearer', expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'eylo-files-e2e-refresh-token', user: testUser,
   }));
