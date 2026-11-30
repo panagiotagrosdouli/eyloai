@@ -11,7 +11,7 @@ This scorecard follows the requested weighting. A numeric score is withheld unti
 | UI/UX and accessibility | 10% | Not measured | Keyboard, screen-reader, responsive, contrast, and task usability assessment | Unknown |
 | Performance and reliability | 10% | Not measured | Reproducible p50/p95, error/partial-source rate, build budgets, recovery evidence | Unknown |
 | Architecture and maintainability | 5% | Package scripts indicate import/type/lint checks; not executed | Full subsystem map, maintainability review, successful static checks | Incomplete; no score |
-| Testing and operational readiness | 5% | Local `npm run check` passed: imports, frontend/API TypeScript, lint, 1,454 Node tests, production build and bundle budget; deterministic discovery benchmark passed 5/5 | Passing exact-head CI, hosted staging workflows, recovery and rollback evidence | Source checks verified locally; hosted operational evidence incomplete; no score |
+| Testing and operational readiness | 5% | Local `npm run check` and exact code-SHA GitHub Build, Product Quality, EYLO Quality Gate, and disposable PostgreSQL workflows passed; deterministic discovery benchmark passed 5/5 | Hosted staging workflows, recovery and rollback evidence | Source and repository CI verified; hosted operational evidence incomplete; no score |
 | Commercial and institutional readiness | 5% | README says billing early access pending configuration; institutional readiness not assessed | Secure entitlement verification, privacy/legal review, support and recovery readiness | Incomplete; no score |
 
 ## Measurement record
