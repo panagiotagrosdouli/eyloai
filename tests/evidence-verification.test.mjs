@@ -81,7 +81,7 @@ test('accepts a literal supported excerpt beyond the first 240 abstract characte
   assert.equal(output.key_findings[0].source_excerpt, tail);
 });
 
- test('a literal contradictory excerpt prevents retaining a claim regardless of review order', () => {
+test('a literal contradictory excerpt prevents retaining a claim regardless of review order', () => {
   const input = { key_findings: [{ finding: 'The intervention works', evidence: '[P1] [P2]' }] };
   const support = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
   const contradiction = { claim_id: 'F0', verdict: 'contradicted', source_id: 'P2', quote: papers[1].summary };
