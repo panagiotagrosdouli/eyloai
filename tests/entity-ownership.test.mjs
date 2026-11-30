@@ -36,5 +36,6 @@ test('entity creation derives owner from validated session, not caller payload',
   const create = methodBody('async create(', 'async update(');
   assert.match(create, /await currentUser\(\)/);
   assert.match(create, /splitPayload\(payload\)/);
-  assert.match(create, /insert\(\{ user_id: user\.id, \.\.\.write \}\)/);
+  assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
+  assert.match(create, /const stableId = \['watchlists', 'monitoring_discoveries', 'notifications'\]/);
 });

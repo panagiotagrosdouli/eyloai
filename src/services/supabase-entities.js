@@ -258,7 +258,18 @@ function entityRepository({ table }) {
       }
       await assertCreateAllowed(table, user);
       const write = splitPayload(payload);
-      const { data, error } = await requireSupabase().from(table).insert({ user_id: user.id, ...write }).select('*').single();
+      const stableId = ['watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
+        ? payload.id : null;
+      const { data, error } = await requireSupabase().from(table)
+        .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
+      if (error && stableId && error.code === '23505') {
+        const existing = await this.get(stableId, user.id);
+        const samePayload = Object.entries(write.data).every(([field, value]) => (
+          JSON.stringify(existing?.[field]) === JSON.stringify(value)
+        ));
+        if (existing?.id === stableId && samePayload) return existing;
+      }
       if (error) throw workspaceDataError(error);
       const entity = rowToEntity(data);
       if (table === 'saved_papers') recordActivation('paper');
@@ -307,24 +318,6 @@ function entityRepository({ table }) {
         trackEyraFollowthrough('project');
       }
       return rowToEntity(row);
-    },
-    async completeRecurrence(entityId, expectedUpdatedDate, expectedOwnerId = null) {
-      if (table !== 'life_tasks') throw new Error('Atomic recurrence completion is only available for Life tasks.');
-      const version = requireEntityVersion(expectedUpdatedDate);
-      const user = await currentUser();
-      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
-      const { data, error } = await requireSupabase().rpc('complete_recurring_life_task', {
-        p_task_id: entityId,
-        p_expected_updated_date: version,
-      });
-      if (error) throw workspaceDataError(error);
-      if (!data?.completed || data.completed.user_id !== user.id) {
-        throw Object.assign(new Error('The task completion could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
-      }
-      return {
-        completed: rowToEntity(data.completed),
-        next: data.next ? rowToEntity(data.next) : null,
-      };
     },
     async delete(entityId, expectedOwnerId = null) {
       const user = await currentUser();
