@@ -29,6 +29,13 @@ export function reviewableClaims(analysis = {}) {
       });
     });
   }
+  // Candidate gaps are especially prone to overclaiming from a small search
+  // sample. Treat them as claims and require the same abstract-level review.
+  const gaps = Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [];
+  gaps.forEach((gap, index) => {
+    if (typeof gap !== 'string' || !gap.trim() || !/\[P\d+\]/.test(gap)) return;
+    result.push({ id: 'G' + index, claim: gap, evidence: gap });
+  });
   return result;
 }
 
@@ -68,9 +75,13 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
       return finding ? [{ ...item, ...finding }] : [];
     });
 
+  const researchGaps = (Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [])
+    .filter((gap, index) => typeof gap === 'string' && accepted.has('G' + index));
+
   return {
     key_findings: filter('key_findings', 'F'),
     trends: filter('trends', 'T'),
+    research_gaps: researchGaps,
     evidence_review: {
       status: 'model_assessed',
       claims_checked: candidates.length,

@@ -64,6 +64,24 @@ test('does not accept excerpts from paper titles when no abstract supports them'
   assert.equal(output.key_findings.length, 0);
 });
 
+test('research-gap hypotheses require an exact excerpt from a cited abstract', () => {
+  const candidateAnalysis = {
+    ...analysis,
+    research_gaps: [
+      'A candidate question about evaluation outside the held-out pedestrian test set [P1]',
+      'A broad claim that no studies exist [P99]',
+      'A gap without any cited record',
+    ],
+  };
+  assert.deepEqual(reviewableClaims(candidateAnalysis).filter(item => item.id.startsWith('G')).map(item => item.id), ['G0', 'G1']);
+
+  const output = selectExcerptSupportedClaims(candidateAnalysis, [
+    { claim_id: 'G0', verdict: 'supported', source_id: 'P1', quote: 'held-out pedestrian test set' },
+    { claim_id: 'G1', verdict: 'supported', source_id: 'P1', quote: papers[0].summary },
+  ], papers);
+  assert.deepEqual(output.research_gaps, [candidateAnalysis.research_gaps[0]]);
+});
+
 test('rejects a quote that is trivially short', () => {
   const output = selectExcerptSupportedClaims(analysis, [{
     claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: 'reduced trajectory',
