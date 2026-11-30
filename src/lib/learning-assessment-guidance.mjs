@@ -28,10 +28,16 @@ export function learningAssessmentGuidance(lesson, attempts = []) {
   const change = previous
     ? Math.round((latest.correct_count / latest.total_count - previous.correct_count / previous.total_count) * 100)
     : null;
+  let reviewIntervalDays = percent < 60 ? 1 : percent < 85 ? 3 : 7;
+  if (change !== null && change <= -10) reviewIntervalDays = Math.min(reviewIntervalDays, 1);
+  const nextReview = new Date(latest.completed_at);
+  nextReview.setUTCDate(nextReview.getUTCDate() + reviewIntervalDays);
   return {
     attemptCount: valid.length,
     latest: { correct: latest.correct_count, total: latest.total_count, percent, completedAt: latest.completed_at },
     changePercentagePoints: change,
+    reviewIntervalDays,
+    suggestedReviewDate: nextReview.toISOString().slice(0, 10),
     text,
   };
 }
