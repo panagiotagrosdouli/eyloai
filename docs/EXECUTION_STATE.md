@@ -15,7 +15,8 @@
 - Read prior repository audit and commercial-readiness records; reconciled this baseline with their date-scoped hosted blockers.
 - Disabled persisted checkout credentials in the two read-only EYRA preflight jobs and public production smoke workflow; added regression coverage.
 - Ran `npm ci`, focused workflow security tests (2/2), `npm run check` (imports, both TypeScript projects, lint, 1,454 tests, build and bundle budget passed), and `npm run benchmark:relevance` (5/5 plus DOI suffix regression passed).
-- Ran `npm run release:readiness`; result is NO-GO because exact-head CI, hosted staging, two-user isolation, and recovery/human review evidence are absent.
+- Ran `npm run release:readiness`; result is NO-GO because hosted staging, two-user isolation, recovery, and human scientific review evidence are absent.
+- GitHub Actions on code SHA `99b2611`: Build, Product Quality, EYLO Quality Gate, and EYRA schema preflight all succeeded. The Vercel Preview check failed with a build-rate-limit / upgrade-to-Pro message; this did not affect GitHub build or tests.
 
 ## Files changed
 
@@ -39,9 +40,9 @@
 - Imports, typecheck, lint, 1,454 unit tests, production build and bundle budget: passed locally on this branch.
 - Deterministic discovery benchmark: 5/5 synthetic cases and DOI suffix regression passed.
 - Production build still reports existing >500 kB advisory chunks; all remain below configured regression ceiling.
-- Hosted browser, staging, two-account, payment, live model and recovery checks were not run.
+- Hosted browser, staging, two-account, payment, live model and recovery checks were not run. CI browser tests use repository fixtures; the full local Supabase preflight passed, but neither is hosted user acceptance.
 - No production environment or credentials were inspected.
-- Documentation baseline head: `dc8da73`. Workflow changes: `36f0aa0`, `0940865`; regression test: `fe0844e`. Evidence updates: `af6eab8`, `802a4c3`, `c0719cf`, `9ba1d08`, `716daf8`; execution-state refresh: this commit.
+- Documentation baseline head: `dc8da73`. Workflow changes: `36f0aa0`, `0940865`; regression test: `fe0844e`. Evidence updates: `af6eab8`, `802a4c3`, `c0719cf`, `9ba1d08`, `716daf8`; CI evidence on code SHA: `99b2611`.
 - No production changes were made.
 
 ## Next highest-priority task
