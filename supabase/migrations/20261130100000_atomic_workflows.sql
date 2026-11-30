@@ -64,6 +64,43 @@ $$;
 revoke all on function public.accept_eylo_team_invite(uuid) from public, anon;
 grant execute on function public.accept_eylo_team_invite(uuid) to authenticated;
 
+create or replace function public.set_eylo_team_member_role(
+  p_team_id uuid,
+  p_member_user_id uuid,
+  p_role text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := auth.uid();
+  member public.eylo_team_members%rowtype;
+begin
+  if caller is null or p_role not in ('member', 'admin') then
+    raise exception 'Invalid team role request' using errcode = '42501';
+  end if;
+  if not private.eylo_team_admin(p_team_id) then
+    raise exception 'Team administrator access is required' using errcode = '42501';
+  end if;
+
+  update public.eylo_team_members
+  set role = p_role
+  where team_id = p_team_id and user_id = p_member_user_id
+  returning * into member;
+  if not found then
+    raise exception 'Team member was not found' using errcode = 'P0002';
+  end if;
+  return to_jsonb(member);
+end;
+$$;
+
+drop policy if exists members_role on public.eylo_team_members;
+revoke update(role) on public.eylo_team_members from authenticated;
+revoke all on function public.set_eylo_team_member_role(uuid, uuid, text) from public, anon;
+grant execute on function public.set_eylo_team_member_role(uuid, uuid, text) to authenticated;
+
 create or replace function public.complete_recurring_life_task(
   p_task_id uuid,
   p_expected_updated_date timestamptz default null

@@ -16,6 +16,8 @@ test('team invite acceptance authorizes the recipient and joins inside one RPC t
   assert.match(migration, /insert into public\.eylo_team_members/);
   assert.match(migration, /return jsonb_build_object\('invite', to_jsonb\(invite\), 'member', to_jsonb\(member\)\)/);
   assert.match(collaboration, /rpc\("accept_eylo_team_invite"/);
+  assert.match(migration, /private\.eylo_team_admin\(p_team_id\)/);
+  assert.match(collaboration, /rpc\("set_eylo_team_member_role"/);
 });
 
 test('recurring task completion is owner scoped, idempotent and creates the next task in the transaction', () => {

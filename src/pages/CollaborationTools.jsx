@@ -630,10 +630,14 @@ function Workspace({ tool, ownerId }) {
                       className={button}
                       onClick={() =>
                         perform(
-                          () =>
-                            update("eylo_team_members", row, {
-                              role: row.role === "admin" ? "member" : "admin",
-                            }),
+                          async () => {
+                            const { error } = await requireSupabase().rpc("set_eylo_team_member_role", {
+                              p_team_id: row.team_id,
+                              p_member_user_id: row.user_id,
+                              p_role: row.role === "admin" ? "member" : "admin",
+                            });
+                            if (error) throw error;
+                          },
                           "Role updated.",
                         )
                       }
