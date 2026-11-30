@@ -5,7 +5,7 @@ import { loadPreferences } from '@/lib/preferences';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
 import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
-import { persistMonitoringRun } from '@/lib/monitoring-persistence.mjs';
+import { persistMonitoringRun, persistNotificationPatch } from '@/lib/monitoring-persistence.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -79,8 +79,26 @@ export const monitoringStore = {
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   deleteWatchlist(itemId) { if (String(itemId).split('-').length >= 5) repositories.watchlists.delete(itemId).catch(() => {}); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },
+  async markNotification(itemId, patch) {
+    const item = read(KEYS.notifications).find(candidate => candidate.id === itemId);
+    if (!item) throw new Error('This notification is no longer available. Refresh and try again.');
+    const session = await getUsableSession({ required: true, validate: true });
+    const ownerId = session.user.id;
+    if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('The signed-in account changed. Reload and try again.');
+    const saved = await persistNotificationPatch({
+      notification: item,
+      patch,
+      update: (notificationId, nextPatch, expectedOwnerId) => repositories.notifications.update(notificationId, nextPatch, expectedOwnerId),
+      ownerId,
+      currentOwnerId: () => isRadarCacheOwner(localStorage, ownerId) ? ownerId : null,
+    });
+    return write(KEYS.notifications, read(KEYS.notifications).map(candidate => candidate.id === itemId ? { ...candidate, ...saved } : candidate));
+  },
+  async markAllRead() {
+    const unread = read(KEYS.notifications).filter(item => !item.dismissed && !item.read);
+    for (const item of unread) await this.markNotification(item.id, { read: true });
+    return read(KEYS.notifications);
+  },
 };
 
 function signalStrength(entity, kind) {

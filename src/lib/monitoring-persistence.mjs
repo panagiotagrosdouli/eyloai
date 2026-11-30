@@ -7,6 +7,17 @@ function confirmed(row, expected, kind) {
   return row;
 }
 
+/** Persist a notification change and validate its owner-bound receipt before cache mutation. */
+export async function persistNotificationPatch({ notification, patch, update, ownerId, currentOwnerId }) {
+  if (!notification || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(notification.id || '')
+      || typeof ownerId !== 'string' || !ownerId || currentOwnerId() !== ownerId || typeof update !== 'function') {
+    throw new Error('Notification access could not be verified. Reload and try again.');
+  }
+  const saved = confirmed(await update(notification.id, patch, ownerId), { id: notification.id, ...patch }, 'notification update');
+  if (currentOwnerId() !== ownerId) throw new Error('The signed-in account changed before the notification update completed.');
+  return saved;
+}
+
 /**
  * Persist discoveries before deriving notification links. A retry re-reads
  * saved rows and fills notifications missing after an interrupted request.

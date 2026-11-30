@@ -39,7 +39,10 @@ test('watchlist and notification screens apply the shared safety rules', async (
   const persistence = await readFile(new URL('../src/lib/monitoring-persistence.mjs', import.meta.url), 'utf8');
   const notifications = await readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8');
   assert.match(monitor, /persistMonitoringRun\(/);
+  assert.match(monitor, /persistNotificationPatch\(/);
   assert.match(persistence, /selectNewMonitoringDiscoveries\(candidates, existingDiscoveries\)/);
   assert.match(monitor, /sourceUrl: safeMonitoringSourceUrl\(/);
   assert.match(notifications, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
+  assert.match(notifications, /Your notification change was not saved/);
+  assert.match(notifications, /await action\(\)/);
 });

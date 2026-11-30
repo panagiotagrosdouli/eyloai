@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { persistMonitoringRun } from '../src/lib/monitoring-persistence.mjs';
+import { persistMonitoringRun, persistNotificationPatch } from '../src/lib/monitoring-persistence.mjs';
 
 const candidate = (id, priority = 'HIGH') => ({
   id: 'temporary-' + id, externalId: id, source: 'OpenAlex', priority,
@@ -49,4 +49,36 @@ test('monitoring persistence fails closed when either database write lacks a rec
     candidates: [], existingDiscoveries: [persisted],
     discoveries: { async create() { throw new Error('unexpected discovery write'); } }, notifications: { async create() { throw new Error('database offline'); } },
   }), /database offline/);
+});
+
+test('notification changes require a valid owner-bound persistence receipt before cache updates', async () => {
+  const notification = { id: '10000000-0000-4000-8000-000000000001', read: false };
+  let owner = 'user-1';
+  let request;
+  const saved = await persistNotificationPatch({
+    notification,
+    patch: { read: true },
+    ownerId: owner,
+    currentOwnerId: () => owner,
+    async update(id, patch, expectedOwnerId) {
+      request = { id, patch, expectedOwnerId };
+      return { ...notification, ...patch };
+    },
+  });
+  assert.deepEqual(request, { id: notification.id, patch: { read: true }, expectedOwnerId: 'user-1' });
+  assert.equal(saved.read, true);
+
+  await assert.rejects(persistNotificationPatch({
+    notification: { ...notification, id: 'temporary-id' }, patch: { dismissed: true },
+    update: async () => { throw new Error('must not write'); }, ownerId: owner, currentOwnerId: () => owner,
+  }), /access could not be verified/);
+  await assert.rejects(persistNotificationPatch({
+    notification, patch: { read: true }, update: async () => ({ ...notification, read: false }),
+    ownerId: owner, currentOwnerId: () => owner,
+  }), /did not confirm the saved notification update/);
+  let ownerChecks = 0;
+  await assert.rejects(persistNotificationPatch({
+    notification, patch: { dismissed: true }, update: async (_id, patch) => ({ ...notification, ...patch }),
+    ownerId: owner, currentOwnerId: () => ++ownerChecks === 1 ? owner : 'user-2',
+  }), /account changed/);
 });
