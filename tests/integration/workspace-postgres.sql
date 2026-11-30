@@ -44,7 +44,7 @@ select pg_temp.assert((search_private_files('Alpha', 1, 20)->>'total')::int = 0,
 select pg_temp.assert((search_workspace_records('Note', 'Alpha', 1, 20)->>'total')::int = 0, 'cross-account note search');
 -- Exercise write isolation against existing A fixtures as B, including
 -- attempted ownership forgery and reassignment of an otherwise writable row.
-do $ declare t text; n bigint; b_id uuid; a_id uuid := '00000000-0000-0000-0000-000000000001'; payload jsonb;
+do $$declare t text; n bigint; b_id uuid; a_id uuid := '00000000-0000-0000-0000-000000000001'; payload jsonb;
 begin
   foreach t in array array['projects','notes','life_tasks','life_goals','study_flashcard_decks','calendar_events'] loop
     execute format('update public.%I set data = data where user_id = $1', t) using a_id;
@@ -69,7 +69,7 @@ begin
     get diagnostics n = row_count;
     perform pg_temp.assert(n = 1, 'own fixture delete succeeds: ' || t);
   end loop;
-end $;
+end$$;
 
 with changed as (update projects set data = '{"title":"Attacker"}' where id = '10000000-0000-0000-0000-000000000001' returning *)
 select pg_temp.assert((select count(*) = 0 from changed), 'cross-account project update denied');
