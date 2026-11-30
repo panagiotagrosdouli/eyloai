@@ -6,8 +6,14 @@ const source = readFileSync(new URL('../src/pages/Projects.jsx', import.meta.url
 
 test('project load errors are tracked separately from project creation errors', () => {
   assert.match(source, /const \[loadError, setLoadError\] = useState\(''\)/);
-  assert.match(source, /catch \(failure\) \{\s*setLoadError\(/);
+  assert.match(source, /catch \(failure\) \{[\s\S]*?setLoadError\(/);
   assert.match(source, /catch \(createError\) \{\s*setError\(/);
+});
+
+test('project lists clear and discard stale loads when the authenticated owner changes', () => {
+  assert.match(source, /setProjects\(\[\]\);\s*setHasMoreProjects\(false\);/);
+  assert.match(source, /const page = await base44\.entities\.Project\.listPage\([^;]+, ownerId\);\s*if \(ownerId !== user\?\.id\) return;/);
+  assert.match(source, /catch \(failure\) \{\s*if \(ownerId !== user\?\.id\) return;/);
 });
 
 test('project empty state does not misrepresent a failed creation as a failed list', () => {

@@ -51,7 +51,13 @@ export default function Projects() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
-  useEffect(() => { loadProjects(user?.id); }, [user?.id]);
+  useEffect(() => {
+    setProjects([]);
+    setHasMoreProjects(false);
+    setLoadingMore(false);
+    if (user?.id) void loadProjects(user.id);
+    else setLoading(false);
+  }, [user?.id]);
 
   useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
 
@@ -77,14 +83,16 @@ export default function Projects() {
     setError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
+      if (ownerId !== user?.id) return;
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
+      if (ownerId !== user?.id) return;
       setProjects([]);
       setHasMoreProjects(false);
       setLoadError(failure?.message || 'Projects could not be loaded.');
     } finally {
-      setLoading(false);
+      if (ownerId === user?.id) setLoading(false);
     }
   };
 
