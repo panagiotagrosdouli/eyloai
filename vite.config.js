@@ -1,34 +1,41 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
-import { readFile, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { unsafePublicEnvironmentVariables } from './server/public-env.mjs'
 
 // https://vite.dev/config/
-export default defineConfig({
-  base: process.env.EYLO_GITHUB_PAGES === 'true' ? '/eyloai/' : '/',
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const unsafe = unsafePublicEnvironmentVariables(env)
+  if (unsafe.length) {
+    throw new Error(`Refusing to start Vite with private credentials in browser variables: ${unsafe.join(', ')}`)
+  }
+
+  return {
+    base: process.env.EYLO_GITHUB_PAGES === 'true' ? '/eyloai/' : '/',
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
     },
-  },
-  plugins: [
-    react(),
-    ...(process.env.EYLO_GITHUB_PAGES === 'true' ? [{
-      name: 'eylo-github-pages-canonical',
-      transformIndexHtml: html => html.replaceAll(
-        'https://eyloai.vercel.app/',
-        'https://panagiotagrosdouli.github.io/eyloai/',
-      ),
-    }] : []),
-  ],
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('/node_modules/@supabase/')) return 'supabase-vendor';
+    plugins: [
+      react(),
+      ...(process.env.EYLO_GITHUB_PAGES === 'true' ? [{
+        name: 'eylo-github-pages-canonical',
+        transformIndexHtml: html => html.replaceAll(
+          'https://eyloai.vercel.app/',
+          'https://panagiotagrosdouli.github.io/eyloai/',
+        ),
+      }] : []),
+    ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('/node_modules/@supabase/')) return 'supabase-vendor';
+          },
         },
       },
     },
-  },
+  }
 });
