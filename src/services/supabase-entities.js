@@ -308,6 +308,24 @@ function entityRepository({ table }) {
       }
       return rowToEntity(row);
     },
+    async completeRecurrence(entityId, expectedUpdatedDate, expectedOwnerId = null) {
+      if (table !== 'life_tasks') throw new Error('Atomic recurrence completion is only available for Life tasks.');
+      const version = requireEntityVersion(expectedUpdatedDate);
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+      const { data, error } = await requireSupabase().rpc('complete_recurring_life_task', {
+        p_task_id: entityId,
+        p_expected_updated_date: version,
+      });
+      if (error) throw workspaceDataError(error);
+      if (!data?.completed || data.completed.user_id !== user.id) {
+        throw Object.assign(new Error('The task completion could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
+      }
+      return {
+        completed: rowToEntity(data.completed),
+        next: data.next ? rowToEntity(data.next) : null,
+      };
+    },
     async delete(entityId, expectedOwnerId = null) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) {
