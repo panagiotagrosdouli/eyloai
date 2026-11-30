@@ -2,7 +2,7 @@ const PRIVATE_FORMATS = [
   ['Supabase secret key', /\bsb_secret_[A-Za-z0-9_-]{8,}\b/i],
   ['OpenAI or Stripe secret key', /\b(?:sk-(?:proj|ant)-[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9_-]{8,}|rk_(?:live|test)_[A-Za-z0-9_-]{8,})\b/i],
   ['Stripe webhook secret', /\bwhsec_[A-Za-z0-9_-]{16,}\b/i],
-  ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_{20,})\b/i],
+  ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/i],
   ['GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}\b/i],
   ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/i],
   ['AWS access key ID', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
@@ -39,8 +39,7 @@ export function privateCredentialFindings(value) {
 export function findCredentialExposuresInFrontendBundle(bundle) {
   const results = [];
   for (const [fileName, item] of Object.entries(bundle || {})) {
-    const isFrontendText = item?.type === 'chunk'
-      || /\.(?:js|mjs|css|html|map)$/i.test(fileName);
+    const isFrontendText = item?.type === 'chunk' || /\.(?:js|mjs|css|html|map)$/i.test(fileName);
     if (!isFrontendText) continue;
     const source = item?.type === 'chunk' ? item.code : item?.source;
     const text = typeof source === 'string'
