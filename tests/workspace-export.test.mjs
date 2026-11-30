@@ -183,7 +183,7 @@ test('SDK export queries pin the owner, correct primary key and credential-safe 
     calls.length = 0;
     fetchWorkspaceExportPage(query, table, {userId:owner,offset:200,limit:200});
     assert.deepEqual(calls[2], ['eq','user_id',owner]);
-    assert.deepEqual(calls[3], ['order',table === 'eylo_directory' ? 'user_id':'id',{ascending:true}]);
+    assert.deepEqual(calls[3], ['order',['eylo_directory','eyra_memory_preferences'].includes(table) ? 'user_id':'id',{ascending:true}]);
     assert.deepEqual(calls[4], ['range',200,399]);
     if(table === 'eylo_api_tokens') assert.equal(calls[1][1].includes('token_hash'),false);
   }

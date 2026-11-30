@@ -61,6 +61,12 @@
       "sha256": "4fba1ddc4a92756df25df0e443b026ea86eb98736b6473bf3c8de1a2241d06de",
       "applied_to_observed_project": false,
       "reason": "Additive atomic recurring-task completion RPC; local disposable PostgreSQL CI validation only, never authorizes hosted or production application."
+    },
+    {
+      "name": "20261130120000_eyra_explicit_memory.sql",
+      "sha256": "18cf752d3ea695417ee0f62f3d4a6af3f82947e98946ff31ba99a527f955fcf5",
+      "applied_to_observed_project": false,
+      "reason": "Additive consent-gated owner-scoped user-authored EYRA memory with bounded full-text search; disposable PostgreSQL verification and explicit staging review remain required, with no hosted or production application authorization."
     }
   ],
   "applied_migration_versions": [

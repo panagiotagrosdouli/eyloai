@@ -38,7 +38,8 @@
     "20261128170000_auth_account_cascade_key_reads.sql",
     "20261128180000_auth_cascade_skip_project_unlink.sql",
     "20261130100000_atomic_team_invite_acceptance.sql",
-    "20261130103000_atomic_life_task_completion.sql"
+    "20261130103000_atomic_life_task_completion.sql",
+    "20261130120000_eyra_explicit_memory.sql"
   ],
   "files": [
     {
@@ -292,6 +293,12 @@
       "sha256": "4fba1ddc4a92756df25df0e443b026ea86eb98736b6473bf3c8de1a2241d06de",
       "classification": "canonical-local-replay",
       "reason": "Atomic owner-checked task completion and recurrence materialization; disposable CI validation only, no remote history or hosted application authorization."
+    },
+    {
+      "name": "20261130120000_eyra_explicit_memory.sql",
+      "sha256": "18cf752d3ea695417ee0f62f3d4a6af3f82947e98946ff31ba99a527f955fcf5",
+      "classification": "canonical-local-replay",
+      "reason": "Explicit consent-gated, owner-scoped user-authored EYRA memory with bounded full-text retrieval; disposable PostgreSQL verification only, no hosted migration authorization."
     }
   ]
 }

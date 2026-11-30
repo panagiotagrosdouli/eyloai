@@ -103,3 +103,27 @@ test('team reader resolves only owned or explicitly joined teams under the calle
     assert.ok(urls.every(url => url.searchParams.get('limit') === '20'));
   } finally { globalThis.fetch = original; }
 });
+
+test('memory search uses the caller-bound consent RPC and labels results as unverified user assertions', async () => {
+  const original = globalThis.fetch;
+  const memoryId = '00000000-0000-4000-8000-000000000201';
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: new URL(url), options };
+    return new Response(JSON.stringify([{
+      id: memoryId, category: 'preference', content: 'I prefer Greek responses for research planning.',
+      provenance: 'user_asserted', relevance: 0.72,
+      expires_at: '2027-01-15T00:00:00Z',
+    }]));
+  };
+  const identity = { supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer fixture', user: { id: '00000000-0000-4000-8000-000000000202' } };
+  try {
+    const records = await executeProjectTool('memory.search', JSON.stringify({ query: 'Greek research' }), identity);
+    assert.equal(request.url.pathname, '/rest/v1/rpc/search_eyra_memory');
+    assert.equal(request.options.method, 'POST');
+    assert.deepEqual(JSON.parse(request.options.body), { p_query: 'Greek research', p_limit: 5 });
+    assert.equal(records[0].provenance, 'user_asserted_not_verified_scientific_evidence');
+    assert.equal(records[0].content, 'I prefer Greek responses for research planning.');
+    await assert.rejects(() => executeProjectTool('memory.search', JSON.stringify({ query: 'x'.repeat(181) }), identity), /Invalid field/);
+  } finally { globalThis.fetch = original; }
+});

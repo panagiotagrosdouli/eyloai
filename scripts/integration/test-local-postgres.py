@@ -204,6 +204,7 @@ try:
     print('PASS: provider cache, RLS/all direct grants, exact RPC signatures, lease rate limiting/deduplication, 429 cooldown and client-role denial.', flush=True)
     sql((ROOT / 'tests/integration/funding-postgres.sql').read_text())
     sql((ROOT / 'tests/integration/eyra-conversations-postgres.sql').read_text())
+    sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())
     if not bundle_replay:
         sql((ROOT / 'tests/integration/eyra-run-ledger-postgres.sql').read_text())
         print('PASS: EYRA durable run/action ledger owner RLS, once-only identity, client write denial and lifecycle CAS.', flush=True)

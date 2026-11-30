@@ -229,6 +229,32 @@ export async function executeProjectTool(name, rawArguments, identity) {
       created_date: row.created_date || '',
     }));
   }
+  if (name === 'memory.search') {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (query.length < 2 || query.length > 200) throw new Error('A memory search query of 2–200 characters is required.');
+    const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/rpc/search_eyra_memory`, {
+      method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ p_query: query, p_limit: 5 }),
+    });
+    if (!upstream.ok) throw new Error('Consented EYRA memory is unavailable. Check memory settings and try again.');
+    const rows = await boundedJsonResponse(upstream);
+    if (!Array.isArray(rows) || rows.length > 5) throw new Error('EYRA memory search returned invalid results.');
+    return rows.map(row => {
+      if (!RUN_UUID.test(row?.id || '')
+        || !['preference', 'interest', 'goal', 'project_context', 'other'].includes(row.category)
+        || row.provenance !== 'user_asserted' || typeof row.content !== 'string'
+        || row.content.length > 2000 || !Number.isFinite(row.relevance)
+        || !Number.isFinite(Date.parse(row.expires_at))) {
+        throw new Error('EYRA memory search returned an invalid record.');
+      }
+      return {
+        id: row.id, category: row.category, content: row.content,
+        provenance: 'user_asserted_not_verified_scientific_evidence',
+        relevance: Math.max(0, Math.min(1, row.relevance)),
+        expires_at: row.expires_at,
+      };
+    });
+  }
   if (name === 'time_entries.list') {
     const params = new URLSearchParams({
       select: 'id,project_id,life_task_id,description,started_at,ended_at',
