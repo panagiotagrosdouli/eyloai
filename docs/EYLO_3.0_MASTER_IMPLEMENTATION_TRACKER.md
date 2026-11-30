@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12437)
-Total output lines: 1008
-
 # EYLO 3.0 Master Implementation Tracker
 
 This persistent tracker inventories every numbered section and every list requirement in the user-provided EYLO 3.0 master specification. Checklist items remain **Not audited** until implementation has a concrete source reference and appropriate verification. A passing source test is not production evidence. Database migrations in this repository are for disposable canonical replay only; remote application remains unauthorized and unverified.
@@ -18,7 +15,7 @@ This persistent tracker inventories every numbered section and every list requir
 | P0.6 | EYRA semantic intent recognition | **Partial; bounded multilingual recognition, three workflows green** | PR #690 adds deterministic Greek/Greeklish reply guidance. Open PR #701 adds latest-turn domain recognition and explicit Greeklish write phrases with tests. This remains bounded rule-based intent handling, not general semantic reasoning; Build, Product quality, and EYLO Quality Gate passed on PR #701. |
 | P0.7 | EYRA intelligent tool routing | **Implemented on open PR #701; three workflows green** | Latest-turn routing exposes relevant allowlisted workspace tools only; vague turns get no tools, and write tools require explicit intent plus confirmation. Focused tests and local full `npm run check` passed; Build, Product quality, and EYLO Quality Gate passed. Not merged or production-verified. |
 | P0.8 | Deep Research and scientific verification | **Partial; further work required** | Existing citation verification compares DOI/title/year/author metadata against Crossref and displays update notices. Metadata matching does not establish scientific correctness; no completed end-to-end Deep Research or claim-to-full-text evidence workflow has been verified. |
-| P0.9 | Global workspace synchronization | **Partial; core-module browser-tab refresh added on open PR #714** | Authenticated entity create/update/delete/clear operations publish owner-scoped metadata only. Same-account tabs refresh Projects, Life, Goals, Habits, Study Planner, Calendar, and Flashcards; unsaved edits remain visible and are flagged. Unit tests cover owner filtering, duplicate suppression, and storage fallback. Cross-device Realtime subscriptions and other-module refresh coverage remain outstanding; no production verification. |
+| P0.9 | Global workspace synchronization | **Partial; core-module browser-tab refresh added on open PR #714** | Authenticated entity create/update/delete/clear operations publish owner-scoped metadata only. Same-account tabs refresh Projects, Notes, Library, Life, Goals, Habits, Study Planner, Calendar, and Flashcards; unsaved edits remain visible and are flagged in Notes, Life, Goals, Study Planner, Calendar, and Flashcards. Unit tests cover owner filtering, duplicate suppression, and storage fallback. Cross-device Realtime subscriptions and other-module refresh coverage remain outstanding; no production verification. |
 | P0.10 | Complete frontend-to-backend integration | **In progress; incomplete inventory** | Several active batches connect existing frontend flows to authenticated RPC/repository paths. Complete route/module integration inventory, offline handling, and end-to-end persistence evidence remain outstanding. |
 
 ## Specification checklist
@@ -445,7 +442,48 @@ This persistent tracker inventories every numbered section and every list requir
 - [ ] **Not audited** — Market research.
 - [ ] **Not audited** — Customer discovery.
 - [ ] **Not audited** — Competitor analysis.
-- […437 tokens truncated… Research positions.
+- [ ] **Not audited** — Product roadmaps.
+- [ ] **Not audited** — MVP planning.
+- [ ] **Not audited** — Lean Canvas.
+- [ ] **Not audited** — SWOT analysis.
+- [ ] **Not audited** — Financial modeling.
+- [ ] **Not audited** — Revenue scenarios.
+- [ ] **Not audited** — Cost modeling.
+- [ ] **Not audited** — Unit economics.
+- [ ] **Not audited** — Fundraising preparation.
+- [ ] **Not audited** — Pitch deck creation.
+- [ ] **Not audited** — Milestone tracking.
+
+### 18. EYLO FUNDING
+
+- [ ] **Not audited** — Grants.gov.
+- [ ] **Not audited** — European funding portals.
+- [ ] **Not audited** — Horizon Europe.
+- [ ] **Not audited** — European Research Council.
+- [ ] **Not audited** — National research funding organizations.
+- [ ] **Not audited** — University funding sources.
+- [ ] **Not audited** — Official scholarship sources.
+- [ ] **Not audited** — Funding search.
+- [ ] **Not audited** — Opportunity filtering.
+- [ ] **Not audited** — Deadline tracking.
+- [ ] **Not audited** — Eligibility information.
+- [ ] **Not audited** — Saved opportunities.
+- [ ] **Not audited** — Funding recommendations.
+- [ ] **Not audited** — Application tracking.
+- [ ] **Not audited** — Proposal preparation.
+- [ ] **Not audited** — Funding calendars.
+- [ ] **Not audited** — Collaboration opportunities.
+- [ ] **Not audited** — Consent-based notifications.
+
+### 19. EYLO CAREER
+
+- [ ] **Not audited** — Academic CV management.
+- [ ] **Not audited** — Skills profiles.
+- [ ] **Not audited** — Professional portfolios.
+- [ ] **Not audited** — Career planning.
+- [ ] **Not audited** — PhD opportunity discovery.
+- [ ] **Not audited** — Postdoctoral opportunity discovery.
+- [ ] **Not audited** — Research positions.
 - [ ] **Not audited** — Internships.
 - [ ] **Not audited** — Academic job discovery.
 - [ ] **Not audited** — Scholarship discovery.
@@ -966,5 +1004,5 @@ This persistent tracker inventories every numbered section and every list requir
 | #705 | Extends two-account read-isolation probes to detect rows owned by arbitrary third accounts. | Build, Product quality, and EYLO Quality Gate passed on the reviewed head. | Open; not merged. |
 | #707 | Adds disposable PostgreSQL write-isolation tests for cross-owner updates, deletes, forged inserts, and owner reassignment. | Build, Product quality, EYLO Quality Gate, and disposable PostgreSQL preflight passed after correcting SQL block delimiters. | Open; not merged. |
 | #708 | Withholds findings when a cited abstract contains a literal, model-identified contradictory excerpt; the UI explains the uncertainty. | Build, Product quality, and EYLO Quality Gate passed on the repaired head. | Open; not merged. |
-| #714 | Adds owner-scoped cross-tab change notifications and refreshes Projects, Life, Goals, Habits, Study Planner, Calendar, and Flashcards without sharing private record content. | Full local checks (1,454 tests), typecheck, lint, and production build passed; latest-head GitHub workflows are pending. | Open; not merged. |
+| #714 | Adds owner-scoped cross-tab change notifications and refreshes Projects, Notes, Library, Life, Goals, Habits, Study Planner, Calendar, and Flashcards without sharing private record content. | Full local checks (1,454 tests), typecheck, lint, and production build passed; latest-head GitHub workflows are pending. | Open; not merged. |
 | #698 | Adds atomic research project creation with caller-owned evidence snapshots and preserves Library source rows. | All four workflows passed after resolving conflicts and combining the migration inventories. | Open; not merged. |
