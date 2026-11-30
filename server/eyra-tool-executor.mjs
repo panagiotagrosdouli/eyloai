@@ -180,6 +180,55 @@ export async function executeProjectTool(name, rawArguments, identity) {
       };
     });
   }
+  if (name === 'teams.list') {
+    const ownerParams = new URLSearchParams({
+      select: 'id,user_id,name,created_date', user_id: `eq.${identity.user.id}`,
+      order: 'created_date.desc', limit: '20',
+    });
+    const membersParams = new URLSearchParams({
+      select: 'team_id,user_id,role', user_id: `eq.${identity.user.id}`, limit: '20',
+    });
+    const request = params => fetch(`${identity.supabaseUrl}/rest/v1/${params === ownerParams ? 'eylo_teams' : 'eylo_team_members'}?${params}`, {
+      headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    });
+    const [ownerResponse, memberResponse] = await Promise.all([request(ownerParams), request(membersParams)]);
+    if (!ownerResponse.ok || !memberResponse.ok) throw new Error('Team workspace records are unavailable.');
+    const [ownedRows, memberships] = await Promise.all([ownerResponse.json(), memberResponse.json()]);
+    if (!Array.isArray(ownedRows) || !Array.isArray(memberships)) {
+      throw new Error('Team service returned invalid records.');
+    }
+    const roles = new Map();
+    for (const membership of memberships.slice(0, 20)) {
+      if (membership?.user_id === identity.user.id && RUN_UUID.test(membership?.team_id || '')
+        && ['member', 'admin'].includes(membership.role)) {
+        roles.set(membership.team_id, membership.role);
+      }
+    }
+    const owned = ownedRows.slice(0, 20).filter(row => RUN_UUID.test(row?.id || '')
+      && row.user_id === identity.user.id && typeof row.name === 'string')
+      .map(row => ({ ...row, role: 'owner' }));
+    const memberIds = [...roles.keys()].filter(id => !owned.some(row => row.id === id));
+    let memberRows = [];
+    if (memberIds.length) {
+      const teamParams = new URLSearchParams({
+        select: 'id,user_id,name,created_date', id: `in.(${memberIds.join(',')})`, limit: '20',
+      });
+      const response = await fetch(`${identity.supabaseUrl}/rest/v1/eylo_teams?${teamParams}`, {
+        headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error('Team membership details are unavailable.');
+      memberRows = await response.json();
+      if (!Array.isArray(memberRows)) throw new Error('Team service returned invalid membership details.');
+    }
+    return [...owned, ...memberRows.slice(0, 20).flatMap(row => (
+      RUN_UUID.test(row?.id || '') && typeof row.name === 'string' && roles.has(row.id)
+        ? [{ id: row.id, name: row.name.slice(0, 100), role: roles.get(row.id), created_date: row.created_date || '' }]
+        : []
+    ))].slice(0, 30).map(row => ({
+      id: row.id, name: row.name.slice(0, 100), role: row.role,
+      created_date: row.created_date || '',
+    }));
+  }
   if (name === 'time_entries.list') {
     const params = new URLSearchParams({
       select: 'id,project_id,life_task_id,description,started_at,ended_at',
