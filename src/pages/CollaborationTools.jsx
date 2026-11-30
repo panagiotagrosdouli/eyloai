@@ -568,22 +568,10 @@ function Workspace({ tool, ownerId }) {
                         className={button}
                         onClick={() =>
                           perform(async () => {
-                            if (row.status === "pending")
-                              await update("eylo_team_invites", row, {
-                                status: "accepted",
-                              });
-                            const { data: existing, error } =
-                              await requireSupabase()
-                                .from("eylo_team_members")
-                                .select("id")
-                                .eq("team_id", row.team_id)
-                                .eq("user_id", user.id);
+                            const { error } = await requireSupabase().rpc("accept_eylo_team_invite", {
+                              p_invite_id: row.id,
+                            });
                             if (error) throw error;
-                            if (!existing?.length)
-                              await insert("eylo_team_members", {
-                                team_id: row.team_id,
-                                role: "member",
-                              });
                           }, "Team joined. Personal records remain private.")
                         }
                       >

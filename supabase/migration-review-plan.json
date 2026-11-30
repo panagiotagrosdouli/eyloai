@@ -36,7 +36,8 @@
     "20261128145000_scholarly_provider_coordination.sql",
     "20261128152000_auth_account_cascade_privileges.sql",
     "20261128170000_auth_account_cascade_key_reads.sql",
-    "20261128180000_auth_cascade_skip_project_unlink.sql"
+    "20261128180000_auth_cascade_skip_project_unlink.sql",
+    "20261130100000_atomic_workflows.sql"
   ],
   "files": [
     {
@@ -278,6 +279,12 @@
       "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
       "classification": "canonical-local-replay",
       "reason": "Skip redundant project-linked record updates during Auth account cascades without broadening Auth write grants; local-only acceptance."
+    },
+    {
+      "name": "20261130100000_atomic_workflows.sql",
+      "sha256": "f30b50097ee7efc2998224818632cfa4b46dcf2cc7a75536990a648bc7c8b105",
+      "classification": "canonical-local-replay",
+      "reason": "Disposable PostgreSQL verification of atomic invitation acceptance and recurring task completion; no hosted migration authorization."
     }
   ]
 }
