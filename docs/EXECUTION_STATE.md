@@ -3,7 +3,7 @@
 - Updated: 2026-11-30 (Europe/Athens)
 - Working branch: `codex/eylo-execution-baseline`
 - Base: `main`
-- Current phase: Wave 1 baseline, partial; persistent execution system initialized.
+- Current phase: Wave 1 baseline, partial; one verified CI security hardening completed.
 - Overall transformation status: In progress. No completion or production-readiness claim.
 
 ## Completed this session
@@ -12,6 +12,10 @@
 - Created working branch `codex/eylo-execution-baseline`.
 - Read README, package scripts, discovery evaluation protocol, discovery and EYRA API routes, rate-limit and provider-coordination modules, CORS, response-size boundary, and Supabase server configuration.
 - Added the execution plan, scorecard, technical and security audit, AI evaluation, scientific validation, architecture decisions, production readiness, limitations, and this continuation state.
+- Read prior repository audit and commercial-readiness records; reconciled this baseline with their date-scoped hosted blockers.
+- Disabled persisted checkout credentials in the two read-only EYRA preflight jobs and public production smoke workflow; added regression coverage.
+- Ran `npm ci`, focused workflow security tests (2/2), `npm run check` (imports, both TypeScript projects, lint, 1,454 tests, build and bundle budget passed), and `npm run benchmark:relevance` (5/5 plus DOI suffix regression passed).
+- Ran `npm run release:readiness`; result is NO-GO because exact-head CI, hosted staging, two-user isolation, and recovery/human review evidence are absent.
 
 ## Files changed
 
@@ -25,16 +29,21 @@
 - `docs/PRODUCTION_READINESS.md`
 - `docs/KNOWN_LIMITATIONS.md`
 - `docs/EXECUTION_STATE.md`
+- `.github/workflows/eyra-schema-preflight.yml`
+- `.github/workflows/public-production-smoke.yml`
+- `tests/github-workflow-security.test.mjs`
 
 ## Verification and blockers
 
-- Repository baseline source inspection: completed for the named files only.
-- Imports, typecheck, lint, tests, production build: not run; full local checkout and execution environment are not available through the current workspace.
-- No product code change is claimed or verified in this session.
+- Repository baseline source inspection: completed for named files, with prior audits consulted; route/RLS/billing coverage remains partial.
+- Imports, typecheck, lint, 1,454 unit tests, production build and bundle budget: passed locally on this branch.
+- Deterministic discovery benchmark: 5/5 synthetic cases and DOI suffix regression passed.
+- Production build still reports existing >500 kB advisory chunks; all remain below configured regression ceiling.
+- Hosted browser, staging, two-account, payment, live model and recovery checks were not run.
 - No production environment or credentials were inspected.
-- Commit references: each file addition is committed to the working branch by the GitHub contents API; collect final commit SHAs from the operation results.
-- No tests were run.
+- Documentation baseline head: `dc8da73`. Hardening commits include `36f0aa0`, `0940865`, and `526c1bc`; documentation evidence updates follow.
+- No production changes were made.
 
 ## Next highest-priority task
 
-Resume with EYLO-002 in `docs/MASTER_EXECUTION_PLAN.md`: acquire a local checkout of this branch in an authorized development workspace, inventory all API routes, migrations, RLS policies, billing boundaries, and CI configuration, then verify the highest-risk paths with the repository's existing tests.
+Resume EYLO-002 from the existing full-site/security audits and verify current route/RLS/billing state against repository code. Next resolve independently actionable findings; staging quota, organization billing, hosted accounts, and human review remain external blockers.
