@@ -8,7 +8,7 @@ test('all EYRA tools are uniquely named strict functions with closed argument sh
   for (const tool of PROJECT_TOOLS) {
     assert.equal(tool.type, 'function');
     assert.equal(tool.strict, true, tool.name);
-    assert.match(tool.name, /^[a-z]+(?:\.[a-z_]+)+$/);
+    assert.match(tool.name, /^[a-z_]+(?:\.[a-z_]+)+$/);
     assert.equal(tool.parameters.type, 'object', tool.name);
     assert.equal(tool.parameters.additionalProperties, false, tool.name);
     assert.deepEqual(new Set(tool.parameters.required), new Set(Object.keys(tool.parameters.properties)), tool.name);

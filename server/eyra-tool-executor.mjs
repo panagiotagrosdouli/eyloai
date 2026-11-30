@@ -119,12 +119,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
     prefer: 'return=representation',
   };
 
-  if (['notes.list', 'tasks.list', 'calendar.list_events',
+  if (['notes.list', 'tasks.list', 'goals.list', 'habits.list', 'calendar.list_events',
     'learning.list_flashcard_decks', 'funding.list_saved_opportunities',
     'research.list_saved_researchers'].includes(name)) {
     const table = {
       'notes.list': 'notes',
       'tasks.list': 'life_tasks',
+      'goals.list': 'life_goals',
+      'habits.list': 'life_tasks',
       'calendar.list_events': 'calendar_events',
       'learning.list_flashcard_decks': 'study_flashcard_decks',
       'funding.list_saved_opportunities': 'saved_opportunities',
@@ -136,6 +138,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       order: 'updated_date.desc',
       limit: '20',
     });
+    if (name === 'habits.list') params.set('data->>kind', 'eq.habit');
     const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/${table}?${params}`, {
       headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
     });
@@ -152,6 +155,9 @@ export async function executeProjectTool(name, rawArguments, identity) {
         title: String(item.title || item.name || '').slice(0, 180),
         status: String(item.status || '').slice(0, 40),
         due_date: String(item.due_date || item.dueDate || '').slice(0, 60),
+        target_date: String(item.target_date || '').slice(0, 60),
+        area: String(item.area || '').slice(0, 40),
+        description: ['goals.list', 'habits.list'].includes(name) ? String(item.description || '').slice(0, 500) : '',
         start_time: String(item.start_time || item.startTime || '').slice(0, 60),
         preview: name === 'notes.list' ? String(item.content || item.body || '').slice(0, 300) : '',
         source_url: ['funding.list_saved_opportunities', 'research.list_saved_researchers'].includes(name)
@@ -161,6 +167,37 @@ export async function executeProjectTool(name, rawArguments, identity) {
           : name === 'research.list_saved_researchers'
             ? 'saved_record_not_live_affiliation_verification' : '',
         updated_date: row.updated_date || '',
+      };
+    });
+  }
+  if (name === 'time_entries.list') {
+    const params = new URLSearchParams({
+      select: 'id,project_id,life_task_id,description,started_at,ended_at',
+      user_id: `eq.${identity.user.id}`,
+      order: 'started_at.desc',
+      limit: '30',
+    });
+    const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/time_entries?${params}`, {
+      headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    });
+    if (!upstream.ok) throw new Error('Time tracking entries are unavailable.');
+    const rows = await boundedJsonResponse(upstream);
+    if (!Array.isArray(rows)) throw new Error('Time tracking service returned invalid records.');
+    return rows.slice(0, 30).map(row => {
+      if (!RUN_UUID.test(row?.id || '') || typeof row.description !== 'string'
+        || !Number.isFinite(Date.parse(row.started_at))
+        || (row.ended_at !== null && !Number.isFinite(Date.parse(row.ended_at)))) {
+        throw new Error('Time tracking service returned an invalid record.');
+      }
+      return {
+        id: row.id,
+        description: row.description.slice(0, 300),
+        project_id: typeof row.project_id === 'string' && RUN_UUID.test(row.project_id) ? row.project_id : null,
+        life_task_id: typeof row.life_task_id === 'string' && RUN_UUID.test(row.life_task_id) ? row.life_task_id : null,
+        started_at: row.started_at,
+        ended_at: row.ended_at,
+        running: row.ended_at === null,
+        source: 'authenticated_time_tracking',
       };
     });
   }

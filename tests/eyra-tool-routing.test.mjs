@@ -25,6 +25,13 @@ test('multi-intent Greeklish requests expose all matching scholarly capabilities
   assert.equal(route.tools.length, 6);
 });
 
+test('Greek and Greeklish intents expose private goals, habits, and time tracking readers', () => {
+  assert.deepEqual(names('Deikse mou stoxous kai synitheies kai ton xrono pou katagrapsa'), [
+    'goals.list', 'habits.list', 'time_entries.list',
+  ]);
+  assert.deepEqual(names('Show my goals and time tracking entries'), ['goals.list', 'time_entries.list']);
+});
+
 test('write tools are exposed only for explicit current-turn write intents', () => {
   assert.equal(names('What would be a good project for this work?').includes('project.create'), false);
   assert.equal(names('Create a project about reproducibility.', { requestedWrites: { project: true } }).includes('project.create'), true);
