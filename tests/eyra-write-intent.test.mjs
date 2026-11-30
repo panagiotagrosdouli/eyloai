@@ -18,6 +18,13 @@ test('EYRA supports positive Greek writes and refuses negations', () => {
   assert.deepEqual(requestedEyraWrites('Do not create a project.'), { project: false, paper: false });
 });
 
+test('EYRA recognizes explicit Greeklish writes without granting negated requests', () => {
+  assert.equal(requestedEyraWrites('Dimiourgise neo ergo gia tin erevna mou.').project, true);
+  assert.equal(requestedEyraWrites('Apothikeuse auto to arthro sti vivliothiki mou.').paper, true);
+  assert.deepEqual(requestedEyraWrites('Min apothikeuse to arthro.'), { project: false, paper: false });
+  assert.deepEqual(requestedEyraWrites('Ti tha eprepe na apothikeuso?'), { project: false, paper: false });
+});
+
 test('invalid or overly large requests never imply write authorization', () => {
   assert.deepEqual(requestedEyraWrites({ text: 'Create a project' }), { project: false, paper: false });
   assert.deepEqual(requestedEyraWrites('Create a project ' + 'x'.repeat(2000)), { project: false, paper: false });

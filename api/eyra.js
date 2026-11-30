@@ -4,6 +4,7 @@ import { billingActive, serverHeaders, authenticate } from '../server/eyra-auth-
 import { usageState, reserveUsage, releaseUsage } from '../server/eyra-usage-boundary.mjs';
 import { currentUserRequest } from '../server/eyra-turn-authorization.mjs';
 import { PROJECT_TOOLS } from '../server/eyra-tool-registry.mjs';
+import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
 import { executeProjectTool } from '../server/eyra-tool-executor.mjs';
 import { EYRA_INSTRUCTIONS } from '../server/eyra-system-instructions.mjs';
 import { loadAuthorizedResourceContext } from '../server/eyra-workspace-context.mjs';
@@ -120,6 +121,7 @@ export default async function handler(request, response) {
       });
     }
     const currentIntent = currentUserRequest(prompt, latestUserRequest);
+    const routedProjectTools = routeEyraTools(PROJECT_TOOLS, currentIntent);
     const requestedWrites = requestedEyraWrites(currentIntent);
     // User approval is explicit per request. It never comes from the model,
     // historical messages, or a retrieved document.
@@ -249,7 +251,8 @@ export default async function handler(request, response) {
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(stream ? { stream: true } : {}),
       ...(previewWrites ? { tools: PROJECT_TOOLS.filter(tool => ['project.create', 'library.save_paper'].includes(tool.name)), tool_choice: 'auto' }
-        : request.body?.enable_project_tools === true ? { tools: PROJECT_TOOLS, tool_choice: 'auto' } : {}),
+        : request.body?.enable_project_tools === true && routedProjectTools.length
+          ? { tools: routedProjectTools, tool_choice: 'auto' } : {}),
     };
 
     if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
