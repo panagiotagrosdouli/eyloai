@@ -5,9 +5,16 @@ const PRIVATE_FORMATS = [
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/i],
   ['GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}\b/i],
   ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/i],
+  ['Slack app token', /\bxapp-[A-Za-z0-9-]{20,}\b/i],
   ['AWS access key ID', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
+  ['DigitalOcean token', /\bdop_v1_[a-f0-9]{64}\b/i],
+  ['Vercel token', /\bvercel_[A-Za-z0-9_-]{24,}\b/i],
+  ['npm token', /\bnpm_[A-Za-z0-9]{30,}\b/],
+  ['PyPI token', /\bpypi-[A-Za-z0-9_-]{30,}\b/i],
+  ['Hugging Face token', /\bhf_[A-Za-z0-9]{30,}\b/],
   ['SendGrid token', /\bSG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/],
   ['Resend or Brevo token', /\b(?:re_[A-Za-z0-9_-]{24,}|xkeysib-[A-Za-z0-9_-]{20,})\b/i],
+  ['Google OAuth client secret', /\bGOCSPX-[A-Za-z0-9_-]{20,}\b/],
   ['Private key block', /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ['Azure storage key', /\bAccountKey\s*=\s*[A-Za-z0-9+/]{20,}={0,2}/i],
   ['Embedded URL credentials', /\bhttps?:\/\/[^\s/:@]+:[^\s/@]+@[^\s/]+/i],
@@ -15,14 +22,16 @@ const PRIVATE_FORMATS = [
 ];
 
 function jwtHasServiceRole(value) {
-  const match = String(value || '').match(/\b([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\b/);
-  if (!match) return false;
-  try {
-    const claims = JSON.parse(Buffer.from(match[2], 'base64url').toString());
-    return claims?.role === 'service_role';
-  } catch {
-    return false;
+  const tokens = String(value || '').matchAll(/\b[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+\b/g);
+  for (const match of tokens) {
+    try {
+      const claims = JSON.parse(Buffer.from(match[1], 'base64url').toString());
+      if (claims?.role === 'service_role') return true;
+    } catch {
+      // An unrelated or malformed JWT does not hide a later credential token.
+    }
   }
+  return false;
 }
 
 /** Return only pattern labels; credential text is never returned or logged. */
