@@ -4,7 +4,8 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences } from '@/lib/preferences';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
-import { safeMonitoringSourceUrl, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
+import { persistMonitoringRun, persistNotificationPatch } from '@/lib/monitoring-persistence.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -78,8 +79,26 @@ export const monitoringStore = {
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   deleteWatchlist(itemId) { if (String(itemId).split('-').length >= 5) repositories.watchlists.delete(itemId).catch(() => {}); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },
+  async markNotification(itemId, patch) {
+    const item = read(KEYS.notifications).find(candidate => candidate.id === itemId);
+    if (!item) throw new Error('This notification is no longer available. Refresh and try again.');
+    const session = await getUsableSession({ required: true, validate: true });
+    const ownerId = session.user.id;
+    if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('The signed-in account changed. Reload and try again.');
+    const saved = await persistNotificationPatch({
+      notification: item,
+      patch,
+      update: (notificationId, nextPatch, expectedOwnerId) => repositories.notifications.update(notificationId, nextPatch, expectedOwnerId),
+      ownerId,
+      currentOwnerId: () => isRadarCacheOwner(localStorage, ownerId) ? ownerId : null,
+    });
+    return write(KEYS.notifications, read(KEYS.notifications).map(candidate => candidate.id === itemId ? { ...candidate, ...saved } : candidate));
+  },
+  async markAllRead() {
+    const unread = read(KEYS.notifications).filter(item => !item.dismissed && !item.read);
+    for (const item of unread) await this.markNotification(item.id, { read: true });
+    return read(KEYS.notifications);
+  },
 };
 
 function signalStrength(entity, kind) {
@@ -128,15 +147,19 @@ function pushBrowserNotifications(items) {
   if (!items.length || !loadPreferences().notifications_browser) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   items.slice(0, 3).forEach(item => {
-    const notification = new Notification(item.title, {
-      body: item.description,
-      tag: `eylo-${item.discoveryId}`,
-      icon: '/brand/eyra.png',
-    });
-    notification.onclick = () => {
-      window.focus();
-      window.location.assign('/notifications');
-    };
+    try {
+      const notification = new Notification(item.title, {
+        body: item.description,
+        tag: `eylo-${item.discoveryId}`,
+        icon: '/brand/eyra.png',
+      });
+      notification.onclick = () => {
+        window.focus();
+        window.location.assign('/notifications');
+      };
+    } catch {
+      // Browser delivery is optional; do not fail an already persisted alert.
+    }
   });
 }
 
@@ -167,16 +190,39 @@ export async function runWatchlist(watchlist) {
   if (!isRadarCacheOwner(localStorage, ownerId)) {
     throw new Error('Watchlist check was canceled because the signed-in account changed.');
   }
-  const existing = read(KEYS.discoveries);
-  const fresh = selectNewMonitoringDiscoveries(candidates, existing);
-  write(KEYS.discoveries, [...fresh, ...existing].slice(0, 300));
-  fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
-  const notifications = fresh.filter(item => item.priority === 'HIGH').map(item => ({ id: id(), discoveryId: item.id, title: item.title, description: item.priorityReason, priority: item.priority, type: item.type, sourceUrl: item.sourceUrl, read: false, createdAt: item.detectedAt }));
-  write(KEYS.notifications, [...notifications, ...read(KEYS.notifications)].slice(0, 100));
-  pushBrowserNotifications(notifications);
-  notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
-  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
-  return { discovered: fresh.length, notifications: notifications.length, failedSources };
+  const currentSession = await getUsableSession({ required: true, validate: true });
+  if (currentSession.user.id !== ownerId || !isRadarCacheOwner(localStorage, ownerId)) {
+    throw new Error('Watchlist check was canceled because the signed-in account changed.');
+  }
+  // Re-read server state before writing so retries recover from a lost response
+  // without creating a second notification for a saved discovery.
+  const [existing, existingNotifications] = await Promise.all([
+    repositories.discoveries.list('-created_date', 300, ownerId),
+    repositories.notifications.list('-created_date', 500, ownerId),
+  ]);
+  const saved = await persistMonitoringRun({
+    discoveries: repositories.discoveries,
+    notifications: repositories.notifications,
+    candidates,
+    existingDiscoveries: existing,
+    existingNotifications,
+  });
+  if (!isRadarCacheOwner(localStorage, ownerId)) {
+    throw new Error('Watchlist check was canceled because the signed-in account changed.');
+  }
+  write(KEYS.discoveries, [...saved.discoveries, ...existing].slice(0, 300));
+  write(KEYS.notifications, [...saved.notifications, ...existingNotifications].slice(0, 100));
+  pushBrowserNotifications(saved.notifications);
+
+  const checkedAt = new Date().toISOString();
+  if (String(watchlist.id).split('-').length >= 5) {
+    const persistedWatchlist = await repositories.watchlists.update(watchlist.id, { lastCheckedAt: checkedAt });
+    if (persistedWatchlist?.id !== watchlist.id || persistedWatchlist?.lastCheckedAt !== checkedAt) {
+      throw new Error('The database did not confirm the watchlist check time.');
+    }
+  }
+  write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === watchlist.id ? { ...item, lastCheckedAt: checkedAt } : item));
+  return { discovered: saved.discoveries.length, notifications: saved.notifications.length, failedSources };
 }
 
 export async function runAllWatchlists() {
