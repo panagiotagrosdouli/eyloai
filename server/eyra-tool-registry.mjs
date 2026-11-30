@@ -95,6 +95,13 @@ export const PROJECT_TOOLS = [
   },
   {
     type: 'function',
+    name: 'teams.list',
+    description: 'List teams the authenticated user owns or belongs to; returns team names and the user’s own role only.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
     name: 'learning.list_flashcard_decks',
     description: 'Read the authenticated user’s saved flashcard decks.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },

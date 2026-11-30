@@ -59,3 +59,47 @@ test('goals, habits, and time tracking tools query only the authenticated user a
     assert.equal(urls[4].searchParams.get('limit'), '30');
   } finally { globalThis.fetch = original; }
 });
+
+test('team reader resolves only owned or explicitly joined teams under the caller identity', async () => {
+  const original = globalThis.fetch;
+  const userId = '00000000-0000-4000-8000-000000000101';
+  const ownId = '00000000-0000-4000-8000-000000000102';
+  const joinedId = '00000000-0000-4000-8000-000000000103';
+  const otherId = '00000000-0000-4000-8000-000000000104';
+  const urls = [];
+  globalThis.fetch = async url => {
+    const parsed = new URL(url);
+    urls.push(parsed);
+    if (parsed.pathname.endsWith('/eylo_teams') && parsed.searchParams.has('user_id')) {
+      return new Response(JSON.stringify([
+        { id: ownId, user_id: userId, name: 'My lab', created_date: '2026-11-01T00:00:00Z' },
+        { id: otherId, user_id: '00000000-0000-4000-8000-000000000999', name: 'Private team' },
+      ]));
+    }
+    if (parsed.pathname.endsWith('/eylo_team_members')) {
+      return new Response(JSON.stringify([
+        { team_id: joinedId, user_id: userId, role: 'member' },
+        { team_id: otherId, user_id: '00000000-0000-4000-8000-000000000997', role: 'admin' },
+      ]));
+    }
+    if (parsed.pathname.endsWith('/eylo_teams')) {
+      return new Response(JSON.stringify([
+        { id: joinedId, user_id: '00000000-0000-4000-8000-000000000998', name: 'Partner lab', created_date: '2026-11-02T00:00:00Z' },
+        { id: otherId, user_id: '00000000-0000-4000-8000-000000000999', name: 'Private team' },
+      ]));
+    }
+    throw new Error(`Unexpected request ${parsed.pathname}`);
+  };
+  const identity = { supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer fixture', user: { id: userId } };
+  try {
+    const records = await executeProjectTool('teams.list', '{}', identity);
+    assert.deepEqual(records.map(({ id, role, name }) => ({ id, role, name })), [
+      { id: ownId, role: 'owner', name: 'My lab' },
+      { id: joinedId, role: 'member', name: 'Partner lab' },
+    ]);
+    assert.equal(urls[0].searchParams.get('user_id'), `eq.${userId}`);
+    assert.equal(urls[1].searchParams.get('user_id'), `eq.${userId}`);
+    assert.equal(urls[2].searchParams.get('id'), `in.(${joinedId})`);
+    assert.ok(urls.every(url => url.searchParams.get('limit') === '20'));
+  } finally { globalThis.fetch = original; }
+});

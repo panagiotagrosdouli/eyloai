@@ -38,6 +38,11 @@ test('workspace meeting and notification requests can be combined', () => {
   assert.deepEqual(route.tools.map(tool => tool.name), ['meetings.list', 'notifications.list']);
 });
 
+test('Greek and Greeklish team requests expose the team reader', () => {
+  assert.deepEqual(names('Deikse tis omades mou kai ta teams pou symmetexo'), ['teams.list']);
+  assert.deepEqual(names('List my team memberships'), ['teams.list']);
+});
+
 test('write tools are exposed only for explicit current-turn write intents', () => {
   assert.equal(names('What would be a good project for this work?').includes('project.create'), false);
   assert.equal(names('Create a project about reproducibility.', { requestedWrites: { project: true } }).includes('project.create'), true);
