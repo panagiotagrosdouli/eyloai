@@ -25,3 +25,8 @@ Partial read-only source review of discovery request validation and quota enforc
 ## Findings
 
 No critical vulnerability is confirmed by the partial review. This is not a clean security bill: the unreviewed areas above remain open. The current status is **incomplete** until route, database, billing, and isolation evidence is available.
+
+
+## Verified CI hardening (2026-11-30)
+
+The read-only `eyra-schema-preflight.yml` and `public-production-smoke.yml` workflows checked out source with the default persisted GitHub credential, despite declaring only `contents: read` and performing no push. Their checkouts now set `persist-credentials: false`. A regression test covers both preflight jobs and the smoke workflow. The change passed the focused test (2/2) and full local `npm run check` (1,454/1,454 tests, build and bundle budget included). This narrows runner credential exposure; it does not replace branch protection, action pinning, or hosted authorization testing.
