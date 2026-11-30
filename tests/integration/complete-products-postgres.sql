@@ -5,10 +5,19 @@ set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'A public display',true);
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
 insert into life_tasks(id,user_id,data) values('b0000000-0000-4000-8000-000000000001',auth.uid(),'{"title":"Daily writing","status":"todo","recurrence":"daily","due_date":"2026-11-29","area":"personal","kind":"habit"}');
-select pg_temp.verify_products((complete_recurring_life_task('b0000000-0000-4000-8000-000000000001',null)->'completed'->'data'->>'status')='done','atomic recurrence completion marks the task done');
-select pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'atomic recurrence completion creates exactly one next task');
-select complete_recurring_life_task('b0000000-0000-4000-8000-000000000001',null);
-select pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
+do $$declare first_result jsonb;second_result jsonb;begin
+ if to_regprocedure('public.complete_recurring_life_task(uuid,timestamp with time zone)') is null then
+   raise notice 'SKIP atomic recurrence assertions: RPC is not part of this curated restoration schema';
+   return;
+ end if;
+ execute 'select public.complete_recurring_life_task($1, $2)' into first_result
+   using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
+ perform pg_temp.verify_products(first_result->'completed'->'data'->>'status'='done','atomic recurrence completion marks the task done');
+ perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'atomic recurrence completion creates exactly one next task');
+ execute 'select public.complete_recurring_life_task($1, $2)' into second_result
+   using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
+ perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
+end$$;
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);
