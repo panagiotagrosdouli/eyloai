@@ -268,6 +268,26 @@ function entityRepository({ table }) {
       }
       return entity;
     },
+    async createWithPapers(payload, papers, expectedOwnerId = null) {
+      if (table !== 'projects') throw new Error('Atomic project and paper creation is only available for Projects.');
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+      await assertCreateAllowed(table, user);
+      const { data, error } = await requireSupabase().rpc('create_research_project_with_papers', {
+        p_title: payload?.title,
+        p_goal: payload?.goal,
+        p_eyra_analysis: payload?.eyra_analysis || '',
+        p_papers: papers,
+      });
+      if (error) throw workspaceDataError(error);
+      if (data?.project?.user_id !== user.id || !Array.isArray(data?.papers) || data.papers.some(paper => paper?.user_id !== user.id)) {
+        throw Object.assign(new Error('The research project could not be verified for this account.'), { code: 'ENTITY_OWNER_MISMATCH' });
+      }
+      const project = rowToEntity(data.project);
+      if (containsSavedEyraOutput(payload)) trackEyraFollowthrough('project');
+      recordActivation('project');
+      return { project, papers: data.papers.map(rowToEntity) };
+    },
     async update(entityId, patch, expectedOwnerId = null) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) {
