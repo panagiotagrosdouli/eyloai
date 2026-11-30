@@ -39,7 +39,7 @@ function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [] } = {}) {
+export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], files = [] } = {}) {
   const nodes = new Map();
   const edges = new Map();
   const paperNodes = new Map();
@@ -49,6 +49,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
   const researcherRows = listOf(researchers).slice(0, MAX_SAVED_RECORDS);
   const noteRows = listOf(notes).filter(row => !row?.archived_at && !row?.archived).slice(0, MAX_SAVED_RECORDS);
   const taskRows = listOf(tasks).slice(0, MAX_SAVED_RECORDS);
+  const fileRows = listOf(files).slice(0, MAX_SAVED_RECORDS);
 
   for (const project of projectRows) {
     const id = stableRecordId(project?.id);
@@ -86,6 +87,25 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
         source_url: '', provenance: 'Explicit project_id on the saved EYLO record; not a citation', inferred: false,
       });
     }
+  }
+
+  for (const file of fileRows) {
+    const id = stableRecordId(file?.id);
+    if (!id) continue;
+    const nodeId = `document:${id}`;
+    addNode(nodes, {
+      id: nodeId, entity_id: id, type: 'document',
+      label: String(file.name || 'Private document').slice(0, 180),
+      details: [file.mime_type, file.size_bytes ? `${file.size_bytes} bytes` : ''].filter(Boolean).join(' · ').slice(0, 300),
+      source_url: '', href: `/files?focus=${encodeURIComponent(id)}`,
+      provenance: 'Private file metadata only; contents were not extracted or indexed',
+    });
+    const projectId = String(file.project_id || '');
+    if (projectIds.has(projectId)) addEdge(edges, {
+      from: `project:${projectId}`, to: nodeId, kind: 'project-document',
+      label: 'File linked to project', source_url: '',
+      provenance: 'Explicit project_id on the owner-scoped file record', inferred: false,
+    });
   }
 
   for (const paper of paperRows) {
@@ -337,6 +357,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       projects: projectRows.length,
       notes: [...nodes.values()].filter(node => node.type === 'note').length,
       tasks: [...nodes.values()].filter(node => node.type === 'task').length,
+      files: [...nodes.values()].filter(node => node.type === 'document').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
       citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
       inferredTopicLinks: [...edges.values()].filter(edge => edge.inferred).length,

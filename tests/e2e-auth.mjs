@@ -568,8 +568,11 @@ try {
     return sendAuthJson(route, url.searchParams.has('id') ? row : [row]);
   };
   const graphTasksRoute = route => sendAuthJson(route, [{ id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } }]);
+  const graphFileId = '50000000-0000-4000-8000-000000000020';
+  const graphFilesRoute = route => sendAuthJson(route, [{ id: graphFileId, user_id: testUser.id, project_id: 'graph-project-1', name: 'Graph protocol.pdf', mime_type: 'application/pdf', size_bytes: 4200, description: 'Study protocol', updated_at: '2026-11-10T00:00:00Z' }]);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/notes**', graphNotesRoute);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/life_tasks**', graphTasksRoute);
+  await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
   await dataLab.getByRole('heading', { name: 'Knowledge Graph' }).waitFor();
   const graphPaper = dataLab.getByRole('button', { name: 'Explore graph node: Graph paper one (Publications)' });
@@ -586,6 +589,10 @@ try {
   await dataLab.getByRole('button', { name: 'Explore graph node: Graph linked next task (Tasks)', exact: true }).click();
   await dataLab.getByRole('link', { name: 'Open task', exact: true }).click();
   await dataLab.waitForFunction(() => document.querySelector('#life-task-title')?.value === 'Graph linked next task');
+  await dataLab.goto(`${baseUrl}/knowledge-graph`);
+  await dataLab.getByRole('button', { name: 'Explore graph node: Graph protocol.pdf (Private files)', exact: true }).click();
+  assert.equal(await dataLab.getByRole('link', { name: 'Open private file', exact: true }).getAttribute('href'), '/files?focus=' + graphFileId);
+  await dataLab.unroute('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
   graphNoteForeign = true;
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
   await dataLab.getByText(/Unavailable collections: Notes/).waitFor();
