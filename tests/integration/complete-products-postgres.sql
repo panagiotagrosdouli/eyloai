@@ -15,15 +15,30 @@ insert into eylo_team_invites(id,team_id,user_id,recipient_id) values('a0000000-
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=1 from eylo_teams),'pending invite reveals only team metadata');
 update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000002';
-update eylo_team_invites set status='accepted' where id='a0000000-0000-4000-8000-000000000003';
 do $$begin begin insert into eylo_team_members(team_id,user_id,role) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'admin');raise exception 'Self promotion accepted';exception when insufficient_privilege then null;end;end$$;
-insert into eylo_team_members(id,team_id,user_id) values('a0000000-0000-4000-8000-000000000004','a0000000-0000-4000-8000-000000000001',auth.uid());
+do $$declare receipt jsonb;replay jsonb;begin
+ receipt=public.accept_team_invitation('a0000000-0000-4000-8000-000000000003');
+ if receipt->>'status' is distinct from 'joined' or receipt->>'invite_id' is distinct from 'a0000000-0000-4000-8000-000000000003' or receipt->>'team_id' is distinct from 'a0000000-0000-4000-8000-000000000001' or receipt->>'replayed' is distinct from 'false' then raise exception 'Atomic invite receipt is invalid';end if;
+ replay=public.accept_team_invitation('a0000000-0000-4000-8000-000000000003');
+ if replay->>'status' is distinct from 'joined' or replay->>'member_id' is distinct from receipt->>'member_id' or replay->>'replayed' is distinct from 'true' then raise exception 'Invite replay receipt is invalid';end if;
+end$$;
 select pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000003'),'invite consumed atomically');
+select pg_temp.verify_products((select count(*)=1 from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()),'atomic invite creates exactly one membership');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+insert into eylo_team_invites(id,team_id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000030','a0000000-0000-4000-8000-000000000001',auth.uid(),'00000000-0000-0000-0000-000000000002');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+do $$declare receipt jsonb;begin
+ receipt=public.accept_team_invitation('a0000000-0000-4000-8000-000000000030');
+ if receipt->>'status' is distinct from 'joined' or receipt->>'replayed' is distinct from 'true'
+    or receipt->>'member_id' is distinct from (select id::text from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()) then raise exception 'Existing-member invitation receipt is invalid';end if;
+end$$;
+select pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000030'),'redundant invite is consumed idempotently');
+select pg_temp.verify_products((select count(*)=1 from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()),'redundant invite creates no duplicate membership');
 do $$declare n int;begin update eylo_team_members set role='admin' where user_id=auth.uid();get diagnostics n=row_count;if n<>0 then raise exception 'Member self role change accepted';end if;end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-update eylo_team_members set role='admin' where id='a0000000-0000-4000-8000-000000000004';
-select pg_temp.verify_products((select role='admin' from eylo_team_members where id='a0000000-0000-4000-8000-000000000004'),'owner may assign admin');
-delete from eylo_team_members where id='a0000000-0000-4000-8000-000000000004';
+update eylo_team_members set role='admin' where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002';
+select pg_temp.verify_products((select role='admin' from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002'),'owner may assign admin');
+delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002';
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');
 do $$begin begin insert into eylo_team_members(team_id,user_id) values('a0000000-0000-4000-8000-000000000001',auth.uid());raise exception 'Consumed invite restored revoked membership';exception when insufficient_privilege then null;end;end$$;
@@ -108,6 +123,7 @@ do $$begin begin perform run_project_task_workflow('a0000000-0000-4000-8000-0000
 reset role;
 select pg_temp.verify_products(not has_function_privilege('anon','public.run_project_task_workflow(uuid,uuid,uuid,timestamptz)','execute'),'anonymous cannot run workflows');
 select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_team_member(uuid)','execute'),'private membership helper not anonymous');
+select pg_temp.verify_products(not has_function_privilege('anon','public.accept_team_invitation(uuid)','execute'),'anonymous cannot accept team invitations');
 
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
 
