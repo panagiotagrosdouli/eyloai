@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 15099)
-Total output lines: 1034
-
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
@@ -445,7 +442,210 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/20 bg-cyan-300/5 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-cyan-300"><Compass size={10} /> Your research path</span>
               <span className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[9px] text-slate-400">{discoveryProfile.level}</span>
-              <span className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[9px] text-slate-400">{disco…3099 tokens truncated…-foreground mt-0.5">Deduplicated and organized by purpose · {sourceIndexes.join(' · ')}</p>
+              <span className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[9px] text-slate-400">{discoveryProfile.goal}</span>
+              <span className="rounded-full bg-white/[0.04] px-2.5 py-1 text-[9px] text-slate-400">{String(discoveryProfile.recency).replace('_', ' ')}</span>
+            </div>
+            <h2 className="mt-4 font-heading text-xl font-bold text-white sm:text-2xl">Begin with context, then move to the frontier.</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">{results.audience_summary || results.goal_analysis || (results.papers?.length ? 'The retrieved evidence is organized for your stated level and goal.' : 'No scholarly paper record was available for an evidence-based synthesis.')}</p>
+            <div className="mt-4 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-white/5 bg-white/[0.025] px-2.5 py-1 text-[9px] text-slate-400">{source}</span>)}</div>
+          </div>
+          {results.papers?.length > 0 && (
+            <button type="button" onClick={() => setActiveTab('papers')} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-4 py-2.5 text-xs font-semibold text-white"><BookOpen size={13} /> Open paper path</button>
+          )}
+        </div>
+        {results.recommended_next_questions?.length > 0 && (
+          <div className="relative mt-5 border-t border-white/5 pt-4">
+            <p className="mb-2 text-[9px] font-bold uppercase tracking-wider text-slate-500">Continue with</p>
+            <div className="flex flex-wrap gap-2">{results.recommended_next_questions.map(question => (
+              <button key={question} type="button" onClick={() => onNewSearch({ ...discoveryProfile, topic: question })} className="rounded-xl border border-white/5 bg-white/[0.025] px-3 py-2 text-left text-[10px] text-slate-300 hover:border-cyan-300/20 hover:text-cyan-200">{question}</button>
+            ))}</div>
+          </div>
+        )}
+      </section>
+
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-1 mb-6 border-b border-border/60">
+        {TABS.map(tab => {
+          const Icon = tab.icon;
+          return (
+            <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px ${
+                activeTab === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Icon size={13} /> {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* OVERVIEW */}
+      {activeTab === 'overview' && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+
+          {/* EYRA Goal Analysis */}
+          {results.goal_analysis && (
+            <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <EyraSectionLabel label="EYRA Analysis" />
+                </div>
+                <ConfidenceBadge level={evidenceCoverage} />
+              </div>
+              <p className="text-sm leading-relaxed text-foreground">{results.goal_analysis}</p>
+
+              {/* Data summary */}
+              {results.data_summary && (
+                <div className="mt-4 pt-4 border-t border-primary/15 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Papers analysed', value: results.data_summary.total_papers },
+                    { label: 'Researchers found', value: results.data_summary.total_researchers },
+                    { label: 'Publication range', value: results.data_summary.date_range },
+                    { label: 'Top cited author', value: results.data_summary.top_researcher || '—' },
+                  ].map(s => (
+                    <div key={s.label} className="text-center">
+                      <p className="font-bold text-sm text-foreground">{s.value}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Stats grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: 'Papers Found', value: results.papers?.length || 0, icon: FileText, color: 'text-primary bg-primary/10', tab: 'papers' },
+              { label: 'Researchers', value: results.researchers?.length || 0, icon: Users, color: 'text-accent bg-accent/10', tab: 'researchers' },
+              { label: 'Institutions', value: results.institutions?.length || 0, icon: Building2, color: 'text-chart-3 bg-chart-3/10', tab: 'institutions' },
+              { label: 'Opportunities', value: results.funding_opportunities?.length || 0, icon: Award, color: 'text-chart-4 bg-chart-4/10', tab: 'funding' },
+            ].map(s => {
+              const Icon = s.icon;
+              return (
+                <button key={s.label} onClick={() => setActiveTab(s.tab)}
+                  className="p-4 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors text-left">
+                  <div className={`w-7 h-7 rounded-lg ${s.color} flex items-center justify-center mb-2`}>
+                    <Icon size={13} />
+                  </div>
+                  <div className="text-xl font-bold font-heading">{s.value}</div>
+                  <div className="text-xs text-muted-foreground">{s.label}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Key Findings from real data */}
+          {results.key_findings?.length > 0 && (
+            <div>
+              <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+                <ShieldCheck size={13} className="text-primary" />
+                Key findings · AI-reviewed abstract excerpts
+              </h3>
+              <div className="space-y-2">
+                {results.key_findings.map((f, i) => (
+                  <div key={i} className="p-4 rounded-xl border border-border bg-card">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <p className="text-sm text-foreground font-medium flex-1">{f.finding}</p>
+                      <span className="text-[10px] text-muted-foreground">AI-reviewed excerpt</span>
+                    </div>
+                    <EvidenceNote text={f.evidence} />
+                    {f.source_excerpt && <p className="mt-2 text-xs italic text-muted-foreground">Excerpt: “{f.source_excerpt}”</p>}
+                    {f.source_url && <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline">Read cited source <ExternalLink size={11} /></a>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Top 3 papers */}
+          {results.papers?.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-sm">Start here · selected for your level</h3>
+                <button onClick={() => setActiveTab('papers')} className="text-xs text-primary font-medium flex items-center gap-1 hover:underline">
+                  View all <ChevronRight size={12} />
+                </button>
+              </div>
+              <div className="space-y-3">
+                {(startHere.length ? startHere : results.papers.slice(0, 3)).map((p, i) => (
+                  <PaperCard key={i} paper={p} onSave={() => savePaper(p)} projectId={projectCreated?.id || ''} rank={i + 1} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Research gaps */}
+          {results.research_gaps?.length > 0 && (
+            <div>
+              <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+                <AlertTriangle size={13} className="text-amber-400" />
+                Potential research gaps to investigate
+                <span className="text-[10px] text-muted-foreground font-normal ml-1">AI interpretation of retrieved literature — not established facts</span>
+              </h3>
+              <div className="space-y-2">
+                <p className="mb-3 text-xs leading-5 text-muted-foreground">These directions require checking the original studies and contrary evidence. The available search results cannot prove that a gap exists.</p>
+                {(results.papers || []).filter(paper => paper.url && paper.title).length > 0 && (
+                  <div className="mb-4 rounded-xl border border-border/80 bg-secondary/20 p-4">
+                    <p className="text-xs font-semibold text-foreground">Literature to check before treating any gap as established</p>
+                    <p className="mt-1 text-xs text-muted-foreground">These are retrieved records, not automatically verified support for each claim. Read the full studies and look for contradicting evidence.</p>
+                    <div className="mt-3 flex flex-col gap-2">
+                      {(results.papers || []).filter(paper => paper.url && paper.title).slice(0, 4).map(paper => (
+                        <a key={paper._dedupeKey || paper.id || paper.url} href={paper.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-2 text-xs text-primary hover:underline">
+                          <ExternalLink size={12} className="mt-0.5 shrink-0" /> {paper.title}{paper.year ? ` (${paper.year})` : ''}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {results.research_gaps.map((gap, i) => (
+                  <div key={i} className="flex items-start gap-3 p-4 rounded-xl border border-border bg-card">
+                    <div className="w-5 h-5 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">{i + 1}</div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{gap}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Keywords */}
+          {results.keywords?.length > 0 && (
+            <div>
+              <h3 className="font-semibold text-xs mb-3 text-muted-foreground uppercase tracking-wider">Research Keywords · Extracted from real papers</h3>
+              <div className="flex flex-wrap gap-2">
+                {results.keywords.map((kw, i) => (
+                  <span key={i} className="px-3 py-1.5 rounded-full text-xs font-medium bg-secondary text-foreground border border-border/60">{kw}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CTA */}
+          {!projectCreated && (
+            <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5 flex items-start gap-4">
+              <div className="w-10 h-10 rounded-xl overflow-hidden bg-white flex-shrink-0">
+                <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-sm text-foreground mb-1">Turn this into a project workspace</p>
+                <p className="text-xs text-muted-foreground mb-3">Save researchers, track progress, get EYRA's ongoing strategic guidance.</p>
+                <button onClick={createProject} disabled={creatingProject}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl eyra-gradient text-white text-xs font-semibold">
+                  <Plus size={12} /> Create Project Workspace
+                </button>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* PAPERS */}
+      {activeTab === 'papers' && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <h2 className="font-heading font-bold text-lg">Research Papers</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Deduplicated and organized by purpose · {sourceIndexes.join(' · ')}</p>
             </div>
             <ConfidenceBadge level={evidenceCoverage} />
           </div>
