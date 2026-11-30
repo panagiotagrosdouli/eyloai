@@ -28,3 +28,10 @@ These are source observations, not independent security verification.
 - Measure client/server bundle and latency baselines.
 
 No complete repository inventory or production verdict is claimed.
+
+
+## Repository context and new verification (2026-11-30)
+
+The checkout contains prior, broader audit records, including `docs/FULL_SITE_FUNCTIONAL_AUDIT.md`, `docs/INTEGRATED_EYLO_EYRA_AUDIT_2026-11-18.md`, `docs/DEPENDENCY_AUDIT.md`, and the 2026-11-28 commercial readiness review. These date-scoped records supersede any implication that no prior audit exists; reconcile each observation with current code and evidence before reuse.
+
+On this working branch, `npm run check` passed after a CI hardening change: imports resolved, both TypeScript projects passed, ESLint passed, all 1,454 Node tests passed, the production Vite build passed, and the bundle budget check passed. The build still emits warnings for chunks above 500 kB (MeetingRoom 593.42 kB, PDF 558.13 kB, core index 507.39 kB); all remain below the configured 683.6 KiB regression ceiling. No UI performance or field latency conclusion follows from bundle output.
