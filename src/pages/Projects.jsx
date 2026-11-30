@@ -10,6 +10,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
 import { getResearchIdeaForNewProject } from '@/lib/discovery/workspaceSignup';
+import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
 const PROJECT_PAGE_SIZE = 100;
 
@@ -29,6 +31,7 @@ const FILTERS = [
 ];
 
 export default function Projects() {
+  const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
@@ -48,7 +51,9 @@ export default function Projects() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
-  useEffect(() => { loadProjects(); }, []);
+  useEffect(() => { loadProjects(user?.id); }, [user?.id]);
+
+  useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
 
   useEffect(() => {
     setSearchTerm(searchParams.get('q') || '');
@@ -65,12 +70,13 @@ export default function Projects() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const loadProjects = async () => {
+  const loadProjects = async (ownerId = user?.id) => {
+    if (!ownerId || ownerId !== user?.id) return;
     setLoading(true);
     setLoadError('');
     setError('');
     try {
-      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0);
+      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {

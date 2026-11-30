@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, Plus, Save, Target, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { lifeGoalProgress, normalizeLifeGoal } from '@/lib/life-domain.mjs';
 
 const EMPTY_GOAL = { title: '', description: '', status: 'active', area: 'personal', target_date: '', project_id: '', milestones: [] };
@@ -32,6 +33,14 @@ export default function LifeGoals() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !sameGoal(editor, baseline);
+
+  useWorkspaceSyncRefresh(user?.id, ['life_goals', 'projects'], () => {
+    if (dirty || saving) {
+      setNotice('Workspace data changed in another tab. Your unsaved goal remains here; reload before saving.');
+      return;
+    }
+    void load(ownerRef.current);
+  });
 
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;

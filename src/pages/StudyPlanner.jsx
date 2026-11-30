@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
 
 const EMPTY_ITEM = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'study', kind: 'study', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -38,6 +39,14 @@ export default function StudyPlanner() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !sameItem(editor, baseline);
+
+  useWorkspaceSyncRefresh(user?.id, ['life_tasks', 'life_goals', 'projects'], () => {
+    if (dirty || saving) {
+      setNotice('Workspace data changed in another tab. Your unsaved study plan remains here; reload before saving.');
+      return;
+    }
+    void load(ownerRef.current);
+  });
 
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;
