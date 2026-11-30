@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
+import { acceptTeamInvitation } from "@/lib/team-invitation.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -568,22 +569,11 @@ function Workspace({ tool, ownerId }) {
                         className={button}
                         onClick={() =>
                           perform(async () => {
-                            if (row.status === "pending")
-                              await update("eylo_team_invites", row, {
-                                status: "accepted",
-                              });
-                            const { data: existing, error } =
-                              await requireSupabase()
-                                .from("eylo_team_members")
-                                .select("id")
-                                .eq("team_id", row.team_id)
-                                .eq("user_id", user.id);
-                            if (error) throw error;
-                            if (!existing?.length)
-                              await insert("eylo_team_members", {
-                                team_id: row.team_id,
-                                role: "member",
-                              });
+                            await acceptTeamInvitation(
+                              requireSupabase(),
+                              row.id,
+                              row.team_id,
+                            );
                           }, "Team joined. Personal records remain private.")
                         }
                       >

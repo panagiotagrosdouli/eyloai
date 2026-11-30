@@ -4,9 +4,41 @@ set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'A public display',true);
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000031',auth.uid(),
+ jsonb_build_object('title','Daily research log','description','','status','todo','priority','normal','recurrence','daily','due_date','2026-11-30','area','research','kind','habit')
+);
+do $$declare baseline timestamptz;first_run jsonb;replay jsonb;begin
+ select updated_date into baseline from life_tasks where id='a0000000-0000-4000-8000-000000000031';
+ first_run=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',baseline);
+ replay=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',baseline);
+ if first_run->>'status' is distinct from 'completed'
+    or first_run->'task'->'data'->>'status' is distinct from 'done'
+    or first_run->'occurrence'->'data'->>'due_date' is distinct from '2026-12-01'
+    or replay->'occurrence'->>'id' is distinct from first_run->'occurrence'->>'id'
+    or replay->>'replayed' is distinct from 'true' then raise exception 'Atomic recurring task receipt failed';end if;
+end$$;
+select pg_temp.verify_products((select count(*)=1 from life_tasks where user_id=auth.uid() and data->>'recurrence_parent_id'='a0000000-0000-4000-8000-000000000031' and data->>'recurrence_instance_date'='2026-12-01'),'recurrence retry creates one next task');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000033',auth.uid(),
+ jsonb_build_object('title','Version guarded task','description','','status','todo','priority','normal','recurrence','daily','due_date','2026-11-30','area','research','kind','task')
+);
+do $$begin begin perform public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000033','2000-01-01T00:00:00Z'::timestamptz);raise exception 'Stale task version accepted';exception when serialization_failure then null;end;end$$;
+select pg_temp.verify_products((select data->>'status'='todo' from life_tasks where id='a0000000-0000-4000-8000-000000000033'),'stale task version leaves current occurrence unchanged');
+select pg_temp.verify_products((select count(*)=0 from life_tasks where user_id=auth.uid() and data->>'recurrence_parent_id'='a0000000-0000-4000-8000-000000000033'),'stale task version schedules no next occurrence');
+insert into life_tasks(id,user_id,data) values(
+ 'a0000000-0000-4000-8000-000000000032',auth.uid(),
+ jsonb_build_object('title','Monthly review','description','','status','todo','priority','normal','recurrence','monthly','due_date','2026-01-31','area','research','kind','task')
+);
+do $$declare baseline timestamptz;result jsonb;begin
+ select updated_date into baseline from life_tasks where id='a0000000-0000-4000-8000-000000000032';
+ result=public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000032',baseline);
+ if result->'occurrence'->'data'->>'due_date' is distinct from '2026-02-28' then raise exception 'Month-end recurrence did not clamp';end if;
+end$$;
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);
+do $$begin begin perform public.complete_life_task_occurrence('a0000000-0000-4000-8000-000000000031',now());raise exception 'Cross-account task completion accepted';exception when insufficient_privilege then null;end;end$$;
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'uninvited B cannot read team');
 select pg_temp.verify_products((select count(*)=0 from eylo_feedback),'B cannot read A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
@@ -15,15 +47,30 @@ insert into eylo_team_invites(id,team_id,user_id,recipient_id) values('a0000000-
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=1 from eylo_teams),'pending invite reveals only team metadata');
 update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000002';
-update eylo_team_invites set status='accepted' where id='a0000000-0000-4000-8000-000000000003';
 do $$begin begin insert into eylo_team_members(team_id,user_id,role) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'admin');raise exception 'Self promotion accepted';exception when insufficient_privilege then null;end;end$$;
-insert into eylo_team_members(id,team_id,user_id) values('a0000000-0000-4000-8000-000000000004','a0000000-0000-4000-8000-000000000001',auth.uid());
+do $$declare receipt jsonb;replay jsonb;begin
+ receipt=public.accept_team_invitation('a0000000-0000-4000-8000-000000000003');
+ if receipt->>'status' is distinct from 'joined' or receipt->>'invite_id' is distinct from 'a0000000-0000-4000-8000-000000000003' or receipt->>'team_id' is distinct from 'a0000000-0000-4000-8000-000000000001' or receipt->>'replayed' is distinct from 'false' then raise exception 'Atomic invite receipt is invalid';end if;
+ replay=public.accept_team_invitation('a0000000-0000-4000-8000-000000000003');
+ if replay->>'status' is distinct from 'joined' or replay->>'member_id' is distinct from receipt->>'member_id' or replay->>'replayed' is distinct from 'true' then raise exception 'Invite replay receipt is invalid';end if;
+end$$;
 select pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000003'),'invite consumed atomically');
+select pg_temp.verify_products((select count(*)=1 from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()),'atomic invite creates exactly one membership');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+insert into eylo_team_invites(id,team_id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000030','a0000000-0000-4000-8000-000000000001',auth.uid(),'00000000-0000-0000-0000-000000000002');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+do $$declare receipt jsonb;begin
+ receipt=public.accept_team_invitation('a0000000-0000-4000-8000-000000000030');
+ if receipt->>'status' is distinct from 'joined' or receipt->>'replayed' is distinct from 'true'
+    or receipt->>'member_id' is distinct from (select id::text from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()) then raise exception 'Existing-member invitation receipt is invalid';end if;
+end$$;
+select pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000030'),'redundant invite is consumed idempotently');
+select pg_temp.verify_products((select count(*)=1 from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id=auth.uid()),'redundant invite creates no duplicate membership');
 do $$declare n int;begin update eylo_team_members set role='admin' where user_id=auth.uid();get diagnostics n=row_count;if n<>0 then raise exception 'Member self role change accepted';end if;end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-update eylo_team_members set role='admin' where id='a0000000-0000-4000-8000-000000000004';
-select pg_temp.verify_products((select role='admin' from eylo_team_members where id='a0000000-0000-4000-8000-000000000004'),'owner may assign admin');
-delete from eylo_team_members where id='a0000000-0000-4000-8000-000000000004';
+update eylo_team_members set role='admin' where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002';
+select pg_temp.verify_products((select role='admin' from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002'),'owner may assign admin');
+delete from eylo_team_members where team_id='a0000000-0000-4000-8000-000000000001' and user_id='00000000-0000-0000-0000-000000000002';
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');
 do $$begin begin insert into eylo_team_members(team_id,user_id) values('a0000000-0000-4000-8000-000000000001',auth.uid());raise exception 'Consumed invite restored revoked membership';exception when insufficient_privilege then null;end;end$$;
@@ -108,6 +155,8 @@ do $$begin begin perform run_project_task_workflow('a0000000-0000-4000-8000-0000
 reset role;
 select pg_temp.verify_products(not has_function_privilege('anon','public.run_project_task_workflow(uuid,uuid,uuid,timestamptz)','execute'),'anonymous cannot run workflows');
 select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_team_member(uuid)','execute'),'private membership helper not anonymous');
+select pg_temp.verify_products(not has_function_privilege('anon','public.accept_team_invitation(uuid)','execute'),'anonymous cannot accept team invitations');
+select pg_temp.verify_products(not has_function_privilege('anon','public.complete_life_task_occurrence(uuid,timestamptz)','execute'),'anonymous cannot complete private tasks');
 
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
 

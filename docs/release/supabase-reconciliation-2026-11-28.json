@@ -49,6 +49,18 @@
       "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
       "applied_to_observed_project": false,
       "reason": "Prevents invoker project-unlink triggers from requiring extra Auth write grants during user deletion; local acceptance only, no hosted or production application authorization."
+    },
+    {
+      "name": "20261130100000_atomic_team_invite_acceptance.sql",
+      "sha256": "7506faa988550f98904bb2dce46c4eb99ffee5c98b29bbe18bd6512024d3b424",
+      "applied_to_observed_project": false,
+      "reason": "Additive atomic team invitation and membership RPC; local disposable PostgreSQL CI validation only, never authorizes hosted or production application."
+    },
+    {
+      "name": "20261130103000_atomic_life_task_completion.sql",
+      "sha256": "4fba1ddc4a92756df25df0e443b026ea86eb98736b6473bf3c8de1a2241d06de",
+      "applied_to_observed_project": false,
+      "reason": "Additive atomic recurring-task completion RPC; local disposable PostgreSQL CI validation only, never authorizes hosted or production application."
     }
   ],
   "applied_migration_versions": [
