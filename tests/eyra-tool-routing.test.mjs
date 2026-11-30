@@ -32,6 +32,12 @@ test('Greek and Greeklish intents expose private goals, habits, and time trackin
   assert.deepEqual(names('Show my goals and time tracking entries'), ['goals.list', 'time_entries.list']);
 });
 
+test('workspace meeting and notification requests can be combined', () => {
+  const route = routeEyraTools('Deikse tis synantiseis kai tis eidopoiiseis mou', PROJECT_TOOLS);
+  assert.deepEqual(route.intents, ['meetings', 'notifications']);
+  assert.deepEqual(route.tools.map(tool => tool.name), ['meetings.list', 'notifications.list']);
+});
+
 test('write tools are exposed only for explicit current-turn write intents', () => {
   assert.equal(names('What would be a good project for this work?').includes('project.create'), false);
   assert.equal(names('Create a project about reproducibility.', { requestedWrites: { project: true } }).includes('project.create'), true);

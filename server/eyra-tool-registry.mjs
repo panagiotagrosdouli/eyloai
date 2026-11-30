@@ -81,6 +81,20 @@ export const PROJECT_TOOLS = [
   },
   {
     type: 'function',
+    name: 'meetings.list',
+    description: 'List recent meetings from the authenticated user’s private workspace.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'notifications.list',
+    description: 'List recent notifications from the authenticated user’s private workspace and whether they have been read.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
     name: 'learning.list_flashcard_decks',
     description: 'Read the authenticated user’s saved flashcard decks.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },

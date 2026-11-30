@@ -119,7 +119,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
     prefer: 'return=representation',
   };
 
-  if (['notes.list', 'tasks.list', 'goals.list', 'habits.list', 'calendar.list_events',
+  if (['notes.list', 'tasks.list', 'goals.list', 'habits.list', 'calendar.list_events', 'meetings.list', 'notifications.list',
     'learning.list_flashcard_decks', 'funding.list_saved_opportunities',
     'research.list_saved_researchers'].includes(name)) {
     const table = {
@@ -128,6 +128,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
       'goals.list': 'life_goals',
       'habits.list': 'life_tasks',
       'calendar.list_events': 'calendar_events',
+      'meetings.list': 'meetings',
+      'notifications.list': 'notifications',
       'learning.list_flashcard_decks': 'study_flashcard_decks',
       'funding.list_saved_opportunities': 'saved_opportunities',
       'research.list_saved_researchers': 'saved_researchers',
@@ -158,6 +160,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
         target_date: String(item.target_date || '').slice(0, 60),
         area: String(item.area || '').slice(0, 40),
         description: ['goals.list', 'habits.list'].includes(name) ? String(item.description || '').slice(0, 500) : '',
+        agenda: name === 'meetings.list' ? String(item.agenda || item.summary || '').slice(0, 500) : '',
+        participant_count: name === 'meetings.list' && Array.isArray(item.participants) ? Math.min(item.participants.length, 100) : null,
+        type: ['meetings.list', 'notifications.list'].includes(name) ? String(item.type || '').slice(0, 60) : '',
+        priority: name === 'notifications.list' ? String(item.priority || '').slice(0, 30) : '',
+        is_read: name === 'notifications.list' && typeof item.read === 'boolean' ? item.read : null,
+        dismissed: name === 'notifications.list' && typeof item.dismissed === 'boolean' ? item.dismissed : null,
+        created_at: ['meetings.list', 'notifications.list'].includes(name)
+          ? String(item.createdAt || row.created_date || '').slice(0, 40) : '',
         start_time: String(item.start_time || item.startTime || '').slice(0, 60),
         preview: name === 'notes.list' ? String(item.content || item.body || '').slice(0, 300) : '',
         source_url: ['funding.list_saved_opportunities', 'research.list_saved_researchers'].includes(name)
