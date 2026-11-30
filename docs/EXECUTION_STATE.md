@@ -41,7 +41,7 @@
 - Production build still reports existing >500 kB advisory chunks; all remain below configured regression ceiling.
 - Hosted browser, staging, two-account, payment, live model and recovery checks were not run.
 - No production environment or credentials were inspected.
-- Documentation baseline head: `dc8da73`. Hardening commits include `36f0aa0`, `0940865`, and `526c1bc`; documentation evidence updates follow.
+- Documentation baseline head: `dc8da73`. Workflow changes: `36f0aa0`, `0940865`; regression test: `fe0844e`. Evidence updates: `af6eab8`, `802a4c3`, `c0719cf`, `9ba1d08`, `716daf8`; execution-state refresh: this commit.
 - No production changes were made.
 
 ## Next highest-priority task
