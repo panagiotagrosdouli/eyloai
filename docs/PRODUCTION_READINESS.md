@@ -25,4 +25,4 @@ Production promotion remains out of scope until the required gates are evidenced
 
 ## Current branch checks (2026-11-30)
 
-The local `npm run check` passes on the reviewed branch, and the deterministic discovery benchmark passes 5/5 synthetic cases. `npm run release:readiness` returns **NO-GO**: it requires exact-head CI evidence, an owner-confirmed isolated staging database and identities, hosted Auth and two-user isolation checks, file/product acceptance, operations/recovery evidence, and human review. Local success does not clear these gates.
+Local `npm run check` and GitHub Actions Build, Product Quality, EYLO Quality Gate, and disposable PostgreSQL preflight passed on code SHA `99b2611`; the deterministic discovery benchmark passes 5/5 synthetic cases. Vercel Preview did not build because the project reported its build-rate limit. `npm run release:readiness` returns **NO-GO**: an owner-confirmed isolated staging database and identities, hosted Auth and two-user isolation checks, file/product acceptance, operations/recovery evidence, and human review remain missing. CI fixtures do not clear hosted gates.
