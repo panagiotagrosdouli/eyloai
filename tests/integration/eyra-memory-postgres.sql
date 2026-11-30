@@ -8,8 +8,8 @@ set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 select pg_temp.eyra_memory_assert((public.set_eyra_memory_consent(true)).long_term_memory_enabled,
   'owner can explicitly enable memory');
-insert into public.eyra_memories(id,user_id,category,content) values
-  ('a1000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000001','preference','Prefers concise explanations of Bayesian methods');
+insert into public.eyra_memories(user_id,category,content) values
+  ('00000000-0000-0000-0000-000000000001','preference','Prefers concise explanations of Bayesian methods');
 select pg_temp.eyra_memory_assert((select count(*)=1 from public.search_eyra_memory('Bayesian preference',5)),
   'consented owner can retrieve matching active memory');
 select pg_temp.eyra_memory_assert((select bool_and(provenance='user_asserted') from public.search_eyra_memory('Bayesian',5)),
@@ -20,7 +20,9 @@ select pg_temp.eyra_memory_assert(not (public.set_eyra_memory_consent(false)).lo
   'owner can revoke future memory use');
 select pg_temp.eyra_memory_assert((select count(*)=0 from public.search_eyra_memory('Bayesian',5)),
   'revoked memory consent immediately disables retrieval');
-delete from public.eyra_memories where id='a1000000-0000-4000-8000-000000000001';
+delete from public.eyra_memories
+  where user_id='00000000-0000-0000-0000-000000000001'
+    and content='Prefers concise explanations of Bayesian methods';
 select pg_temp.eyra_memory_assert((select count(*)=0 from public.eyra_memories),
   'owner can permanently delete memory after revoking consent');
 rollback;
