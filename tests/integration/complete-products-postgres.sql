@@ -11,15 +11,16 @@ do $$declare result jsonb; project_id uuid;begin
    raise notice 'SKIP atomic research project assertions: RPC is not part of this curated restoration schema';
    return;
  end if;
- execute $sql$select public.create_research_project_with_papers(
-   'Project from a candidate gap','Question from the selected sample','Candidate only; uncertainty retained.',
-   '[{"paper_id":"b1000000-0000-4000-8000-000000000001"},{"paper_id":"b1000000-0000-4000-8000-000000000002"}]'::jsonb)$sql into result;
+ execute 'select public.create_research_project_with_papers($1, $2, $3, $4)'
+   into result using 'Project from a candidate gap','Question from the selected sample','Candidate only; uncertainty retained.',
+   '[{"paper_id":"b1000000-0000-4000-8000-000000000001"},{"paper_id":"b1000000-0000-4000-8000-000000000002"}]'::jsonb;
  project_id:=(result->'project'->>'id')::uuid;
  perform pg_temp.verify_products((result->'project'->>'user_id')=auth.uid()::text,'atomic research project belongs to caller');
  perform pg_temp.verify_products(jsonb_array_length(result->'papers')=2,'atomic research project snapshots selected papers');
  perform pg_temp.verify_products((select jsonb_array_length(data->'evidence_papers')=2 from projects where id=project_id and user_id=auth.uid()),'project commits all selected evidence links');
  begin
-   execute $sql$select public.create_research_project_with_papers('Must roll back','Question','Candidate', '[{"paper_id":"b1000000-0000-4000-8000-000000000099"}]'::jsonb)$sql;
+   execute 'select public.create_research_project_with_papers($1, $2, $3, $4)'
+     using 'Must roll back','Question','Candidate', '[{"paper_id":"b1000000-0000-4000-8000-000000000099"}]'::jsonb;
    raise exception 'A missing paper unexpectedly created a project';
  exception when no_data_found then null; end;
  perform pg_temp.verify_products((select count(*)=0 from projects where user_id=auth.uid() and data->>'title'='Must roll back'),'failed evidence validation leaves no partial project');
