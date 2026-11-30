@@ -152,6 +152,7 @@ test('OpenAlex work metadata retains bounded authorship, indexed topics and refe
   globalThis.fetch = async () => new Response(JSON.stringify({ results: [{
     id: openAlex('W123'),
     title: 'Source record',
+    type: 'article',
     authorships: [{ author: { id: openAlex('A12'), display_name: 'Researcher A' }, institutions: [{ id: openAlex('I34'), display_name: 'University A' }] }],
     topics: [{ id: openAlex('T56'), display_name: 'Research topic' }],
     referenced_works: [openAlex('W99')],
