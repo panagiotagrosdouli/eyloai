@@ -36,6 +36,7 @@ const Notes = lazy(() => import('@/pages/Notes'));
 const TimeTracker = lazy(() => import('@/pages/TimeTracker'));
 const QuizGenerator = lazy(() => import('@/pages/QuizGenerator'));
 const Learn = lazy(() => import('@/pages/Learn'));
+const EnglishAcademy = lazy(() => import('@/pages/EnglishAcademy'));
 const Life = lazy(() => import('@/pages/Life'));
 const LifeGoals = lazy(() => import('@/pages/LifeGoals'));
 const StudyPlanner = lazy(() => import('@/pages/StudyPlanner'));
@@ -140,6 +141,7 @@ const AuthenticatedApp = () => {
           <Route path="/time-tracker" element={<TimeTracker />} />
           <Route path="/quiz-generator" element={<QuizGenerator />} />
           <Route path="/learn" element={<Learn />} />
+          <Route path="/english" element={<EnglishAcademy />} />
           <Route path="/life" element={<Life />} />
           <Route path="/life/goals" element={<LifeGoals />} />
           <Route path="/study-planner" element={<StudyPlanner />} />
