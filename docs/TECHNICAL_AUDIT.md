@@ -89,3 +89,10 @@ PR #723 uses a single conditional PostgREST PATCH that repeats the exact invitat
 
 - #709 and #710 are merged; #711 remains open based on the #710 stack. #712 is a child of #711 and its metadata-only graph design keeps private file descriptions/content outside graph evidence.
 - The #712 → #713 and #713 → #715 child branches had become diverged as parent fixes were added. Both children now include their latest parent using non-force merge commits: #713 head `edc443ab6dc0db6dad70ff49f266c980ec821b38` and #715 head `47664f01854c1e0f2d8e42c7c35336f5423758c2`. Local full checks on the combined source trees passed (1,504 and 1,506 Node tests respectively, with import/type/lint/build checks). Updated-head Product Quality was still running. This repairs stack lineage; it does not prove Greek or clinical retrieval quality against live providers or researchers.
+
+
+### Main-base compatibility of the EYRA memory and multilingual stack
+
+The open #711→#712→#713→#715 tail is based on a much longer branch lineage rooted at #692. PR #692 directly targets main but its head `e48c3ca4ecc3d9cec1a0a4b12d3d5b9dcd225870` is 71 commits behind current main `5bab7685b319b1eb6a1019ddf81d0e7c7be6b976` (merge base `970c4f4e47d781b984ac0c666c8ccd32d2d1d4be`). Intervening feature PRs #693–#710 include merges into parent branches rather than main, so green CI/mergeability relative to a feature base does not prove current-main compatibility. The bottom of the stack was synchronized and its local checks passed, but main refresh and review of the complete chain remain a blocker before landing those PRs.
+
+Separate root #701 was safely refreshed to current main in head `602572474971086e3e49a44afec4db09906503b4` using a non-force merge. Its combined source passes the local full check (1,464 tests); exact-head Build and Quality Gate passed while Product Quality ran. This is bounded intent routing and does not demonstrate general semantic reasoning or scientific answer accuracy.
