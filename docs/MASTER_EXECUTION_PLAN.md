@@ -34,3 +34,9 @@ Continue EYLO-002 using the prior full-site, security, and commercial-readiness 
 
 - Draft PR #723 closes a verified invitation acceptance race through a token-bound compare-and-set transition; full local check passed on its current head. Hosted database concurrency is still an evidence gap.
 - Continue EYLO-002 with route-by-route auth and owner/RLS review. Treat CI, synthetic race tests, and preview deployment as separate from live identity isolation.
+
+
+### Main-base stack review
+
+- Root #701 has been refreshed against current main and its combined source passed the full local checks; exact-head GitHub CI is still completing.
+- The #711 memory/Knowledge Graph/multilingual sequence descends from #692, which is 71 commits behind main. Do not equate parent-branch merges or PR-level mergeability with main readiness. Reconcile the complete chain in order and rerun exact-head validation before any main-bound landing decision.
