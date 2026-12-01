@@ -183,7 +183,7 @@ try {
   await page
     .getByRole("heading", { name: "Fixture: Sleep and learning", exact: true })
     .waitFor();
-  await page.getByText("conference abstract", { exact: true }).waitFor();
+  await page.getByText("Conference abstract only", { exact: true }).waitFor();
   await page.getByText(/through EYLO’s research connection/).waitFor();
   // Researcher outreach must never retain the old draft/recipient when the
   // user searches for a different researcher or topic.

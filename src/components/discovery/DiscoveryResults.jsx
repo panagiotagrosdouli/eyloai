@@ -2,6 +2,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
+import { publicationTypeLabel } from '@/lib/publication-type-label';
 import { motion } from 'framer-motion';
 import {
   FileText, Users, Building2, TrendingUp, DollarSign,
@@ -957,8 +958,8 @@ function PaperCard({ paper, onSave, projectId, rank }) {
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">{paper.discovery_category.replace('_', ' ')}</span>
             )}
             {paper.type && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-muted-foreground capitalize" aria-label={`OpenAlex work type: ${paper.type.replace(/-/g, ' ')}`}>
-                {paper.type.replace(/-/g, ' ')}
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-muted-foreground" aria-label={`Publication type: ${publicationTypeLabel(paper.type)}`}>
+                {publicationTypeLabel(paper.type)}
               </span>
             )}
             {paper.year && <span className="text-xs text-muted-foreground">{paper.year}</span>}
