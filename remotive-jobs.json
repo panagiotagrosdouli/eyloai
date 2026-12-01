@@ -1,9 +1,23 @@
 {
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-11-30T16:53:38.114Z",
+  "retrieved_at": "2026-12-01T23:51:09.167Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-2091165",
+      "title": "Full-Stack Developer",
+      "organization": "Fluence International, Inc.",
+      "country": "Worldwide",
+      "description": "We’re looking for a pragmatic, security-minded Full-Stack Developer to help build and scale Fluence’s B2B products used by clinicians, researchers, and organizations in psychedelic-assisted therapy and mental health. You’ll work closely with and report to our Senior AI & Design Lead to turn product requirements into robust, secure, and well-documented applications, as well as maintain existing ones. What you’ll do Build and maintain full-stack web applications using React and Next.js . Architect reliable, performant backends and APIs; familiarity with AWS (Lambda, ECS/Fargate, API Gateway, RDS/DynamoDB, S3, CloudFront, Cognito, etc.) is important. AWS Bedrock and AWS CloudTrail experience is a plus. Implement secure authentication, authorization, and role-based access for clinician, admin, and other user workflows. Design data models and flows with privacy, auditability, and regulatory considerations in mind. Integrate with internal and external APIs and third-party services used in our B2B stack. Experience with LLM/AI features in production (guardrails, logging, security considerations). Implement logging, monitor performance, and ship production-quality code. Datadog and Sentry ",
+      "salary": "$3.5k–$5k/month",
+      "category": "Software Development",
+      "job_type": "contract",
+      "published_at": "2026-11-29T18:56:57",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/software-development/full-stack-developer-2091165"
+    },
     {
       "id": "remotive-2091212",
       "title": "Produktspezialist:in (German-speaking)",
