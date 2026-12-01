@@ -216,6 +216,8 @@ try:
     sql((ROOT / 'tests/integration/complete-products-postgres.sql').read_text())
     print('PASS: new product canonical actions/replays, team consent/role revocation, peer review privacy, feedback trusted-role checks, personal token scopes and publishing budgets.', flush=True)
     if not bundle_replay:
+        sql((ROOT / 'tests/integration/billing-entitlements-postgres.sql').read_text())
+        print('PASS: Stripe entitlement owner binding, duplicate/stale events, checkout replacement, service-role RPC access, and out-of-order cancellation replay.', flush=True)
         sql((ROOT / 'tests/integration/api-token-events-postgres.sql').read_text())
         print('PASS: personal API token creation/revocation audit persistence, owner isolation, no credential fields and client write denial.', flush=True)
     sql((ROOT / 'tests/integration/research-catalog-postgres.sql').read_text())
