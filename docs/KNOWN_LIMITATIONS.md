@@ -27,3 +27,11 @@ This list records confirmed documentation limits and unverified areas; it is not
 - No accepted hosted staging project or synthetic test identities are available on the current Free Supabase plan. Two-account hosted RLS, Auth recovery, file bytes, durable save/reload/export/delete, live provider-backed EYRA, and production migration verification remain outstanding.
 - Open PR CI and source checks provide branch-specific evidence only. They do not prove production isolation, researcher-reviewed scientific quality, availability, cost, adoption, or revenue.
 - Existing PR dependencies remain open: #711 is stacked on #709/#710, #712 is a child of #711, and #713/#715 build on that chain. No PR was merged as part of this cycle.
+
+
+## Current execution limits (2026-12-01)
+
+- #711 is base-dependent and not main-compatible yet: a non-mutating current-main merge simulation found eight conflicts across product pages, migration/export preflight SQL and regression fixtures. The base stack needs semantic resolution and exact-head CI before landing.
+- #693 now contains the refreshed #692 root, but exact-head Product Quality was still running at last poll; other downstream stack branches were not refreshed in this cycle.
+- Full local checks and disposable database CI do not demonstrate hosted two-account RLS, production migration safety, live provider reliability, or researcher-reviewed scientific answer quality.
+- CI/preview statuses can invoke configured preview workflows. No paid retry or additional resource was used; no production deployment, hosted migration, live billing change, or external customer communication occurred.
