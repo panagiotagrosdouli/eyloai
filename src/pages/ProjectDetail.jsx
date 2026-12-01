@@ -146,7 +146,13 @@ export default function ProjectDetail() {
     const mtgs = meetingsResult.status === 'fulfilled' ? meetingsResult.value : [];
     setProject(data);
     setWorkplanItems(normalizeWorkplan(data.plan_items));
-    setSavedPapers(papers.filter(item => item.project_id === id));
+    const linkedPapers = papers.filter(item => item.project_id === id);
+    const evidenceSnapshots = Array.isArray(data.evidence_papers)
+      ? data.evidence_papers.map(item => ({ ...(item?.data || {}), id: item?.id, project_id: id, project_title: data.title }))
+      : [];
+    const mergedPapers = new Map(linkedPapers.map(item => [String(item.id), item]));
+    for (const item of evidenceSnapshots) mergedPapers.set(String(item.id), item);
+    setSavedPapers([...mergedPapers.values()]);
     setSavedResearchers(researchers.filter(item => item.project_id === id));
     setSavedOpportunities(opportunities.filter(item => item.project_id === id));
     setMeetings(mtgs);

@@ -1,0 +1,22 @@
+# EYLO Master Execution Plan
+
+## Scope and operating rules
+
+Improve the existing research workspace in dependency order. Keep the claims in product copy aligned with tested behavior. Use evidence and human review for scientific evaluation; retain explicit unknowns. Never perform production promotions, live billing actions, destructive migrations, or credential disclosure as part of this plan.
+
+## Work register
+
+| ID | Priority | Dependencies | Scope | Acceptance criteria | Status | Verification / risks |
+|---|---|---|---|---|---|---|
+| EYLO-001 | P0 | None | Repository baseline and execution state | Record inspected sources, available evidence, and blockers in the persistent docs | Implemented | GitHub metadata, README, package scripts, discovery proxy, rate-limit, provider coordination, CORS, response-size, and Supabase config were inspected through GitHub. Full checkout unavailable; broad baseline remains incomplete. |
+| EYLO-002 | P0 | EYLO-001 | Security and authorization review | Review server routes, RLS, migrations, auth boundaries, secret handling, billing, and data isolation; resolve verified critical findings | Pending | Route and migration inventory still needed. No vulnerability conclusion from partial source review. |
+| EYLO-003 | P1 | EYLO-002 | Core workflow and scientific trust verification | Validate discovery, source traceability, project context, EYRA evidence/inference labeling, and failure states | Pending | Requires local environment and relevant credentials or fixtures. |
+| EYLO-004 | P1 | EYLO-003 | Automated and browser validation | Run documented import, type, lint, unit, build, and applicable browser checks; record exact outputs | Implemented | Local check and exact code-SHA GitHub Build, Product Quality, EYLO Quality Gate, and disposable PostgreSQL workflows passed; hosted acceptance remains blocked. |
+| EYLO-005 | P2 | EYLO-004 | Performance, accessibility, and operational readiness | Record measured baselines, fix verified issues, document rollback and recovery | Pending | Metrics and mobile/browser environment not available. |
+| EYLO-006 | P2 | EYLO-005 | Independent review and release assessment | Re-review changes and report evidence, residual risk, and blockers | Pending | Must not be marked complete before evidence exists. |
+
+| EYLO-007 | P1 | EYLO-001 | Read-only CI credential minimization | Read-only workflows do not persist checkout credentials and regression tests enforce this | Verified | Two preflight jobs and one public smoke checkout hardened; focused test 2/2 and full local check passed. |
+
+## Next action
+
+Continue EYLO-002 using the prior full-site, security, and commercial-readiness audits. Reconcile date-scoped evidence against current code, then investigate route/RLS/billing boundaries. Hosted staging identity, two-account isolation, migration/recovery evidence, Auth password protection, and independent scientific review remain open.
