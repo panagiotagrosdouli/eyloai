@@ -76,3 +76,10 @@ This finding does not activate billing. Checkout creation remains explicitly dis
 ### PR #716 exact-head CI correction
 
 Exact-head Product Quality at #716 commit `96e98ee3744750dce3e37e8cc69b1e8cf8a5e491` failed the deterministic partial-retrieval script because its synthetic OpenAlex result omitted the newly required `type`. The real behavior was intentional; the fixture contradicted the provider-type validation. Commit `9590398d806921cf4b120859bf4532c894fa77f4` adds `type: 'article'` to that fixture. Build passed on the updated commit; Product Quality/browser and EYLO Quality Gate were still running at checkpoint time. No provider-backed result quality is inferred from this fixture.
+
+
+### Meeting invitation acceptance race — fixed in draft PR #723
+
+Source review found that native meeting invitation acceptance validated token, recipient, pending status, and expiry in a read, then performed a privileged service-role PATCH filtered only by row ID. A revocation/reissue between those requests could let a stale request mutate the updated row; overlapping acceptance requests were also not guarded by a conditional transition.
+
+PR #723 uses a single conditional PostgREST PATCH that repeats the exact invitation hash, meeting, recipient, `status=invited`, and unexpired deadline, asks for the updated row, and reports success only if precisely that row now belongs to the authenticated user with accepted status. A synthetic race regression makes the compare-and-set return no rows and confirms the handler returns conflict. Focused meeting tests pass 4/4; full local `npm run check` passes with 1,460 tests. The test is mocked, so hosted PostgREST/RLS concurrency is not verified. No hosted database or production data was changed. See [PR #723](https://github.com/panagiotagrosdouli/eyloai/pull/723), head `a1738a6934300b57a3d0fef20450b6421198c473`.
