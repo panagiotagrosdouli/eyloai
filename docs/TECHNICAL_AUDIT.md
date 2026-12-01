@@ -61,3 +61,18 @@ The current review identified two verified code-quality/security improvements al
 - Local Chromium E2E: blocked because the installed Chromium wrapper points to a missing executable; official browser download was denied by the CDN with HTTP 403. No test result is claimed for that local browser run.
 - Deployment, database, Auth, billing, and user-data mutations performed: none.
 - Review branches/PRs: existing #705, #691, #711, #712, #716, and documentation PR #717. Production merge or deployment performed: none.
+
+
+## EYLO-002 follow-up finding (2026-12-01)
+
+### Billing webhook owner/session validation — fixed in draft PR #722
+
+The checkout completion handler previously selected `client_reference_id` before `metadata.user_id` without checking whether both owner fields agreed; it also applied a plan based on metadata without requiring subscription mode, a Stripe subscription ID, or a completed payment state. The signed Stripe event alone did not establish that the fields were internally consistent with EYLO's own checkout contract.
+
+The fix validates a syntactically valid Supabase UUID and rejects conflicting identifiers, then requires `mode === 'subscription'`, a subscription ID, and `paid` or `no_payment_required` payment status before the RPC write. New tests assert invalid events make zero RPC calls and the accepted event binds the exact UUID, plan, customer, and subscription. Focused webhook tests pass 8/8; full local `npm run check` passes with 1,461 tests. The test uses a mock RPC and is not Stripe or hosted billing acceptance. See [PR #722](https://github.com/panagiotagrosdouli/eyloai/pull/722), head `8a54a96634e9b2d004ffd0efe25da33403176714`.
+
+This finding does not activate billing. Checkout creation remains explicitly disabled outside confirmed isolated Stripe test mode. Live billing lifecycle, portal/cancellation, webhook deployment, and entitlement reconciliation still require separate acceptance. No billing settings or databases were changed.
+
+### PR #716 exact-head CI correction
+
+Exact-head Product Quality at #716 commit `96e98ee3744750dce3e37e8cc69b1e8cf8a5e491` failed the deterministic partial-retrieval script because its synthetic OpenAlex result omitted the newly required `type`. The real behavior was intentional; the fixture contradicted the provider-type validation. Commit `9590398d806921cf4b120859bf4532c894fa77f4` adds `type: 'article'` to that fixture. Build passed on the updated commit; Product Quality/browser and EYLO Quality Gate were still running at checkpoint time. No provider-backed result quality is inferred from this fixture.
