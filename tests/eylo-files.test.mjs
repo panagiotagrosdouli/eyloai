@@ -104,8 +104,18 @@ test('upload persists a private file and reload restores its version history', a
   assert.equal(reloaded[0].versions[0].id, saved.versions[0].id);
 });
 
-test('private file metadata listing is owner scoped and independently bounded', async () => {
+test('private file metadata listing is owner scoped, bounded, and excludes descriptions', async () => {
   const { client } = testClient();
+  const selections = [];
+  const originalFrom = client.from.bind(client);
+  client.from = table => {
+    const query = originalFrom(table);
+    if (table === 'eylo_files') {
+      const originalSelect = query.select.bind(query);
+      query.select = columns => { selections.push(columns); return originalSelect(columns); };
+    }
+    return query;
+  };
   const service = createEyloFilesService(client);
   const saved = await service.upload(file('protocol.pdf'));
   const rows = await service.listMetadata({ limit: 25 });
@@ -113,6 +123,7 @@ test('private file metadata listing is owner scoped and independently bounded', 
   assert.equal(rows[0].id, saved.id);
   assert.equal(rows[0].user_id, 'user-a');
   assert.equal(Object.hasOwn(rows[0], 'versions'), false);
+  assert.equal(selections.at(-1), 'id,user_id,project_id,name,mime_type,size_bytes,updated_at');
   await assert.rejects(service.listMetadata({ limit: 501 }), /Invalid file metadata limit/);
 });
 
