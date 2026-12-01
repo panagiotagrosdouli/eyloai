@@ -163,9 +163,10 @@ test('browser tool_intent cannot authorize a project write absent from prompt', 
         enable_project_tools: true,
       },
     }, response);
-    assert.equal(response.statusCode, 200);
+    assert.equal(response.statusCode, 502);
+    assert.equal(response.payload.code, 'TOOL_NOT_SELECTED');
     assert.equal(writes, 0);
-    assert.equal(response.payload.actions[0].status, 'failed');
+    assert.deepEqual(response.payload.actions, []);
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -520,7 +521,7 @@ test('rejects malformed model arguments before any database side effect', async 
   try {
     const response = responseMock();
     await handler({ method: 'POST', headers: { authorization: 'Bearer user-access-token' }, body: {
-      prompt: 'Create a project about robotics.', enable_project_tools: true,
+      prompt: 'Create a project about robotics and look up DOI 10.1234/example.', enable_project_tools: true,
     } }, response);
     assert.equal(response.statusCode, 200);
     assert.equal(writes, 0);

@@ -9,13 +9,14 @@ This tracker records implementation and evidence visible in the repository. “I
 | Account ownership hardening in EYRA history, Meetings, and Learn | Merged to `main` | PR #689, commit `970c4f4`; owner-bound requests and regression tests are in source. |
 | Deterministic Greek/Greeklish reply guidance | Implementation and CI verified; PR open | PR #690; local `npm run check`, production audit, and three GitHub workflows passed. No review submissions or inline threads were present at the last check. No staging/production verification. |
 | Greeklish and multilingual scholarly retrieval intent | Implemented locally; PR/CI pending | Added a deterministic multi-intent planner, Greeklish/Greek scholarly cues, conservative query expansions, and regression tests. Full local `npm run check` passed; no staging/provider live retrieval claim. |
+| Intent-scoped EYRA tool routing | Implemented locally; PR/CI pending | Clear workspace requests now receive a narrowed allowlisted tool set; ambiguous prompts retain model selection. Unadvertised tool calls are rejected before execution. Focused tool and API regression tests pass. |
 
 ## Master specification status
 
 | Priority | Area | Status at last source inspection | Next concrete work |
 | --- | --- | --- | --- |
 | 1 | Semantic and multi-intent routing | Partial. Retrieval routing is keyword based; this batch adds bounded English, Greek, and Greeklish rules. No validated model classifier contract yet. | Add structured classification to the provider/orchestration boundary without granting permissions from model output. |
-| 2 | Tool selection and orchestration | Partial. `api/eyra.js`, `server/eyra-tool-registry.mjs`, and `server/eyra-tool-executor.mjs` provide allowlisted provider-selected tools, bounded rounds, receipts, and durable run checks. | Add intent-scoped tool exposure, explicit per-tool budgets, and execution status coverage. |
+| 2 | Tool selection and orchestration | Partial. `server/eyra-tool-routing.mjs` now narrows clear multi-intent requests to a subset of registered tools and preserves model fallback for ambiguous requests; the API rejects calls outside the advertised subset. Bounded rounds, receipts, and durable run checks also exist. | Add model-classifier schemas, explicit per-tool budgets, and execution-status coverage. |
 | 3 | Greek and Greeklish scientific search | Partial. Greek-script rules existed; this batch adds Greeklish cues and conservative English query expansions. | Expand evaluated spelling variants and measure multilingual retrieval on a fixed judged corpus. |
 | 4 | Deep Research and multi-stage evidence retrieval | Partial. `src/lib/eyra-engine.js`, retrieval adapters, provenance, evidence budgets, and claim review exist. | Validate deduplication, source quality, contradiction reporting, and citation-to-passage support end to end. |
 | 5 | Scientific claim verification | Partial. Existing evidence-review and source filters reject unsupported claims in some flows. | Consolidate verification across discovery and chat; add claim-level source passage and retraction checks where providers support them. |
