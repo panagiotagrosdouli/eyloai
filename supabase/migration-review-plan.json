@@ -296,7 +296,7 @@
     },
     {
       "name": "20261201193000_billing_webhook_owner_binding.sql",
-      "sha256": "c3a657dd2896c53a5b74be4bded304a00914bd6280c951b95c150281a5c5108f",
+      "sha256": "546e3bf40c043c5450b7abe25082dae43662a4ef25395ab9ab2cb69b06b544d1",
       "classification": "canonical-local-replay",
       "reason": "Require an authenticated checkout owner/customer/subscription binding before lifecycle events can change entitlements; disposable database verification only, no hosted migration authorization."
     }

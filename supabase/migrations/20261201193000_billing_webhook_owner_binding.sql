@@ -63,6 +63,9 @@ begin
      for update;
 
     if found then
+      if p_event_created_at < current_entitlement.last_stripe_event_created_at then
+        return false;
+      end if;
       if current_entitlement.stripe_customer_id is not null
         and current_entitlement.stripe_customer_id <> p_stripe_customer_id then
         return false;

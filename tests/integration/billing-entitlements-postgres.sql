@@ -100,7 +100,7 @@ select pg_temp.billing_assert(
   'older lifecycle events cannot override the latest entitlement'
 );
 select pg_temp.billing_assert(
-  (select plan = 'founder' and stripe_subscription_id = 'sub_owner_a'
+  (select plan = 'founder' and stripe_subscription_id = 'sub_ownerA'
     from public.billing_entitlements where user_id = '00000000-0000-4000-8000-000000000101'),
   'duplicate and stale deliveries leave the current entitlement unchanged'
 );
@@ -111,6 +111,13 @@ select pg_temp.billing_assert(
     '00000000-0000-4000-8000-000000000101', 'free', 'canceled', 'cus_ownerA', 'sub_ownerA', null
   ),
   'a matching cancellation revokes the existing subscription entitlement'
+);
+select pg_temp.billing_assert(
+  not public.apply_billing_entitlement(
+    'evt_stale_checkout_owner_a', 'checkout.session.completed', 129,
+    '00000000-0000-4000-8000-000000000101', 'pro', 'active', 'cus_ownerA', 'sub_ownerA', null
+  ),
+  'an older checkout cannot resurrect a canceled subscription'
 );
 select pg_temp.billing_assert(
   public.apply_billing_entitlement(
