@@ -38,7 +38,8 @@
     "20261128170000_auth_account_cascade_key_reads.sql",
     "20261128180000_auth_cascade_skip_project_unlink.sql",
     "20261130100000_atomic_workflows.sql",
-    "20261130113000_atomic_research_project.sql"
+    "20261130113000_atomic_research_project.sql",
+    "20261201193000_billing_webhook_owner_binding.sql"
   ],
   "files": [
     {
@@ -292,6 +293,12 @@
       "sha256": "f2f542eb728f745cafde5cf763cb42d1c6fccaa2fb5acba0357a4a64b1b1b9fc",
       "classification": "canonical-local-replay",
       "reason": "Disposable PostgreSQL replay for atomic creation of a project with owner-verified evidence snapshots; no hosted migration authorization."
+    },
+    {
+      "name": "20261201193000_billing_webhook_owner_binding.sql",
+      "sha256": "c3a657dd2896c53a5b74be4bded304a00914bd6280c951b95c150281a5c5108f",
+      "classification": "canonical-local-replay",
+      "reason": "Require an authenticated checkout owner/customer/subscription binding before lifecycle events can change entitlements; disposable database verification only, no hosted migration authorization."
     }
   ]
 }

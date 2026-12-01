@@ -62,7 +62,7 @@ function serverHeaders(key) {
   return headers;
 }
 
-async function applyEntitlement(event, userId, entitlement, authoritative = true) {
+async function applyEntitlement(event, userId, entitlement) {
   const config = readSupabaseApiConfig();
   if (!config.hasServerConfig) throw new Error('An explicit Supabase project URL and server key are required.');
   const serviceKey = config.serverKey;
@@ -75,7 +75,7 @@ async function applyEntitlement(event, userId, entitlement, authoritative = true
       body: JSON.stringify({
         p_event_id: event.id,
         p_event_type: event.type,
-        p_event_created_at: authoritative ? Number(event.created || 0) : 0,
+        p_event_created_at: Number(event.created || 0),
         p_user_id: userId,
         p_plan: entitlement.plan,
         p_subscription_status: entitlement.subscription_status,
@@ -92,9 +92,11 @@ async function applyEntitlement(event, userId, entitlement, authoritative = true
   }
 }
 
-function objectId(value) {
-  if (typeof value === 'string') return value;
-  return value?.id || null;
+function objectId(value, prefix) {
+  const id = typeof value === 'string' ? value : value?.id;
+  return typeof id === 'string' && new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(id)
+    ? id
+    : null;
 }
 
 function verifiedStripeUserId(value) {
@@ -124,8 +126,8 @@ function subscriptionEntitlement(subscription) {
       ? metadataPlan
       : 'free',
     subscription_status: status,
-    stripe_customer_id: objectId(subscription.customer),
-    stripe_subscription_id: subscription.id || null,
+    stripe_customer_id: objectId(subscription.customer, 'cus'),
+    stripe_subscription_id: objectId(subscription.id, 'sub'),
     subscription_renewal_at: subscription.current_period_end
       ? new Date(subscription.current_period_end * 1000).toISOString()
       : null,
@@ -155,21 +157,23 @@ export default async function handler(request, response) {
 
     const object = event.data?.object || {};
 
-    if (event.type === 'checkout.session.completed') {
+    if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) {
       const userId = verifiedCheckoutUserId(object);
       const plan = object.metadata?.plan;
-      const subscriptionId = objectId(object.subscription);
+      const customerId = objectId(object.customer, 'cus');
+      const subscriptionId = objectId(object.subscription, 'sub');
       const completedSubscriptionCheckout = object.mode === 'subscription'
+        && Boolean(customerId)
         && Boolean(subscriptionId)
         && ['paid', 'no_payment_required'].includes(object.payment_status);
       if (userId && ['pro', 'founder'].includes(plan) && completedSubscriptionCheckout) {
         await applyEntitlement(event, userId, {
           plan,
           subscription_status: 'active',
-          stripe_customer_id: objectId(object.customer),
+          stripe_customer_id: customerId,
           stripe_subscription_id: subscriptionId,
           subscription_renewal_at: null,
-        }, false);
+        });
       }
     }
 
@@ -179,8 +183,9 @@ export default async function handler(request, response) {
       'customer.subscription.deleted',
     ].includes(event.type)) {
       const userId = verifiedStripeUserId(object.metadata?.user_id);
-      if (userId) {
-        await applyEntitlement(event, userId, subscriptionEntitlement(object));
+      const entitlement = subscriptionEntitlement(object);
+      if (userId && entitlement.stripe_customer_id && entitlement.stripe_subscription_id) {
+        await applyEntitlement(event, userId, entitlement);
       }
     }
 

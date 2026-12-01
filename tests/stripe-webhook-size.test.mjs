@@ -23,7 +23,8 @@ function response() {
 }
 
 function signedRequest(event, secret) {
-  const payload = JSON.stringify(event);
+  const signedEvent = { created: Math.floor(Date.now() / 1000), ...event };
+  const payload = JSON.stringify(signedEvent);
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex');
   return request(Buffer.from(payload), `t=${timestamp},v1=${signature}`);
@@ -147,6 +148,9 @@ test('checkout entitlement requires a matching UUID owner and completed subscrip
       { ...baseSession, metadata: { ...baseSession.metadata, user_id: 'another-user' } },
       { ...baseSession, mode: 'payment' },
       { ...baseSession, subscription: null },
+      { ...baseSession, customer: null },
+      { ...baseSession, customer: 'malformed-customer' },
+      { ...baseSession, subscription: 'malformed-subscription' },
       { ...baseSession, payment_status: 'unpaid' },
     ];
 
@@ -173,7 +177,7 @@ test('checkout entitlement requires a matching UUID owner and completed subscrip
   });
 });
 
-test('valid checkout entitlement RPC uses the verified account and subscription identifiers', async (t) => {
+test('valid checkout entitlement RPC uses the verified account and Stripe identifiers', async (t) => {
   await withWebhookConfig(t, async (secret) => {
     let rpcBody;
     globalThis.fetch = async (_url, options) => {
@@ -207,22 +211,32 @@ test('valid checkout entitlement RPC uses the verified account and subscription 
 test('subscription lifecycle events ignore malformed or non-UUID owner metadata', async (t) => {
   await withWebhookConfig(t, async (secret) => {
     let rpcCalls = 0;
-    globalThis.fetch = async () => {
+    let rpcBody = null;
+    globalThis.fetch = async (_url, options) => {
       rpcCalls += 1;
+      rpcBody = JSON.parse(options.body);
       return new Response(null, { status: 204 });
     };
 
-    const invalidOwners = ['not-a-uuid', '', '  ', 123, null];
-    for (const [index, userId] of invalidOwners.entries()) {
+    const invalidOwners = [
+      { user_id: 'not-a-uuid' },
+      { user_id: '' },
+      { user_id: '  ' },
+      { user_id: 123 },
+      { user_id: null },
+      { user_id: '123e4567-e89b-42d3-a456-426614174000', customer: null },
+      { user_id: '123e4567-e89b-42d3-a456-426614174000', id: 'malformed-subscription' },
+    ];
+    for (const [index, metadata] of invalidOwners.entries()) {
       const res = response();
       await handler(signedRequest({
         id: `evt_invalid_subscription_owner_${index}`,
         type: 'customer.subscription.updated',
         data: { object: {
-          id: 'sub_fixture',
+          id: metadata.id || 'sub_fixture',
           status: 'active',
-          customer: 'cus_fixture',
-          metadata: { user_id: userId, plan: 'pro' },
+          customer: metadata.customer === null ? null : 'cus_fixture',
+          metadata: { user_id: metadata.user_id, plan: 'pro' },
         } },
       }, secret), res);
       assert.equal(res.code, 200);
@@ -244,5 +258,48 @@ test('subscription lifecycle events ignore malformed or non-UUID owner metadata'
     }, secret), valid);
     assert.equal(valid.code, 200);
     assert.equal(rpcCalls, 1);
+    assert.equal(rpcBody.p_user_id, '123e4567-e89b-42d3-a456-426614174000');
+    assert.equal(rpcBody.p_stripe_customer_id, 'cus_fixture');
+    assert.equal(rpcBody.p_stripe_subscription_id, 'sub_fixture');
+  });
+});
+
+test('checkout async payment success grants only a completed, identified subscription', async (t) => {
+  await withWebhookConfig(t, async (secret) => {
+    const calls = [];
+    globalThis.fetch = async (_url, options) => {
+      calls.push(JSON.parse(options.body));
+      return new Response(null, { status: 204 });
+    };
+    const owner = '123e4567-e89b-42d3-a456-426614174000';
+    const baseSession = {
+      client_reference_id: owner,
+      mode: 'subscription',
+      payment_status: 'paid',
+      customer: 'cus_fixture',
+      subscription: 'sub_fixture',
+      metadata: { user_id: owner, plan: 'pro' },
+    };
+    const res = response();
+    await handler(signedRequest({
+      id: 'evt_async_payment_success',
+      created: 1_764_000_000,
+      type: 'checkout.session.async_payment_succeeded',
+      data: { object: baseSession },
+    }, secret), res);
+    assert.equal(res.code, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].p_event_type, 'checkout.session.async_payment_succeeded');
+    assert.equal(calls[0].p_event_created_at, 1_764_000_000);
+
+    const failed = response();
+    await handler(signedRequest({
+      id: 'evt_async_payment_unpaid',
+      created: 1_764_000_001,
+      type: 'checkout.session.async_payment_succeeded',
+      data: { object: { ...baseSession, payment_status: 'unpaid' } },
+    }, secret), failed);
+    assert.equal(failed.code, 200);
+    assert.equal(calls.length, 1);
   });
 });
