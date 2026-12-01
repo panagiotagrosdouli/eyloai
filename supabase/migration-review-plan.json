@@ -296,7 +296,7 @@
     },
     {
       "name": "20261130120000_eyra_explicit_memory.sql",
-      "sha256": "18cf752d3ea695417ee0f62f3d4a6af3f82947e98946ff31ba99a527f955fcf5",
+      "sha256": "61bbb5eb7dcac08c72d8b4379f5949355b1f3458e527d0d3b9c25f659abf96b9",
       "classification": "canonical-local-replay",
       "reason": "Explicit consent-gated, owner-scoped user-authored EYRA memory with bounded full-text retrieval; disposable PostgreSQL verification only, no hosted migration authorization."
     }

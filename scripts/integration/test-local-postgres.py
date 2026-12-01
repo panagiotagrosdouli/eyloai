@@ -242,11 +242,18 @@ try:
     sql("""
     set role authenticated;
     set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-    do $$ declare target text; exposed bigint; secured boolean; begin
+    do $$ declare target text; exposed bigint; secured boolean; primary_key text; begin
       foreach target in array array[""" + export_list + """] loop
         select relrowsecurity into secured from pg_class where oid=('public.'||target)::regclass;
         if secured is distinct from true then raise exception 'Export table lacks RLS: %', target; end if;
-        execute format('select * from public.%I where user_id=auth.uid() order by %I limit 1',target,case when target='eylo_directory' then 'user_id' else 'id' end);
+        select a.attname into primary_key
+          from pg_index i
+          join lateral unnest(i.indkey) with ordinality as k(attnum, position) on true
+          join pg_attribute a on a.attrelid=i.indrelid and a.attnum=k.attnum
+          where i.indrelid=('public.'||target)::regclass and i.indisprimary
+          order by k.position limit 1;
+        if primary_key is null then raise exception 'Export table lacks a primary key: %', target; end if;
+        execute format('select * from public.%I where user_id=auth.uid() order by %I limit 1',target,primary_key);
         if target = any(array[""" + private_list + """]) then
           execute format('select count(*) from public.%I where user_id is distinct from auth.uid()',target) into exposed;
           if exposed != 0 then raise exception 'Foreign rows exposed in private export collection: %',target; end if;
