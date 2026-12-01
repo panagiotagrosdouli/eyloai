@@ -140,8 +140,33 @@ export default async function handler(request, response) {
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(raw) || !user.email_confirmed_at) return send(response, 403, { error: 'A valid invitation and verified account are required.' });
       const rows = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&invite_token_hash=eq.${hashInvitation(raw)}&status=eq.invited&select=id,invited_email,expires_at`);
       const invitation = rows?.[0];
-      if (!invitation || invitation.invited_email !== user.email.toLowerCase() || new Date(invitation.expires_at).getTime() < Date.now()) return send(response, 403, { error: 'This invitation is invalid, expired or addressed to another account.' });
-      await db(supabase, `meeting_participants?id=eq.${encodeURIComponent(invitation.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: user.id, status: 'accepted', invite_token_hash: null, accepted_at: new Date().toISOString() }) });
+      const expiry = Date.parse(invitation?.expires_at || '');
+      if (!invitation || invitation.invited_email !== user.email.toLowerCase()
+        || !Number.isFinite(expiry) || expiry <= Date.now()) {
+        return send(response, 403, { error: 'This invitation is invalid, expired or addressed to another account.' });
+      }
+      // Consume the exact token with a compare-and-set update. A host may
+      // revoke or reissue an invitation after the read above; filtering on its
+      // hash, status and expiry prevents a stale request from accepting the
+      // replacement invitation or racing another acceptance.
+      const acceptedAt = new Date().toISOString();
+      const acceptFilters = new URLSearchParams({
+        id: `eq.${invitation.id}`,
+        meeting_id: `eq.${meetingId}`,
+        invited_email: `eq.${user.email.toLowerCase()}`,
+        invite_token_hash: `eq.${hashInvitation(raw)}`,
+        status: 'eq.invited',
+        expires_at: `gt.${acceptedAt}`,
+      });
+      const accepted = await db(supabase, `meeting_participants?${acceptFilters}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ user_id: user.id, status: 'accepted', invite_token_hash: null, accepted_at: acceptedAt }),
+      });
+      if (accepted?.length !== 1 || accepted[0]?.id !== invitation.id
+        || accepted[0]?.user_id !== user.id || accepted[0]?.status !== 'accepted') {
+        return send(response, 409, { error: 'This invitation changed while it was being accepted. Request a current invitation and retry.' });
+      }
       return send(response, 200, { accepted: true });
     }
 
