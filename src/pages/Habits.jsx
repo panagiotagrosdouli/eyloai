@@ -4,8 +4,6 @@ import { Check, Flame, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { canRecordHabitOccurrence, habitOccurrenceState, normalizeLifeTask, summarizeHabits } from '@/lib/life-domain.mjs';
-import { completeLifeTaskOccurrence } from '@/lib/life-task-completion.mjs';
-import { requireSupabase } from '@/lib/supabaseClient';
 
 function todayLocal() {
   const date = new Date();
@@ -107,16 +105,14 @@ export default function Habits() {
     const operation = {}; operationRef.current = operation; setSaving(true);
     setError('');
     try {
-      const completion = await completeLifeTaskOccurrence(requireSupabase(), current);
-      const completed = completion.task;
+      const { completed, next } = await base44.entities.LifeTask.completeRecurrence(current.id, current.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(old => [...old.filter(item => item.id !== completed.id), completed]);
-      const next = completion.occurrence;
       if (ownerId !== ownerRef.current) return;
-      setTasks(old => [...old.filter(item => item.id !== completed.id && item.id !== next.id), completed, next]);
+      setTasks(old => [...old.filter(item => item.id !== completed.id && item.id !== next?.id), completed, ...(next ? [next] : [])]);
       setNotice(current.status === 'done'
-        ? `Next check-in scheduled for ${dateLabel(next.due_date)}.`
-        : `Recorded for ${dateLabel(completed.due_date)}. Next check-in is ${dateLabel(next.due_date)}.`);
+        ? (next ? `Next check-in scheduled for ${dateLabel(next.due_date)}.` : 'Habit completion confirmed.')
+        : (next ? `Recorded for ${dateLabel(completed.due_date)}. Next check-in is ${dateLabel(next.due_date)}.` : `Recorded for ${dateLabel(completed.due_date)}.`));
     } catch (completeError) {
       if (ownerId === ownerRef.current) setError(completeError?.code === 'ENTITY_CONFLICT'
         ? 'This habit changed in another tab. Reload before checking it off.'

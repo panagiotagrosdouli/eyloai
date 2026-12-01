@@ -4,8 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
-import { completeLifeTaskOccurrence } from '@/lib/life-task-completion.mjs';
-import { requireSupabase } from '@/lib/supabaseClient';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -196,10 +194,11 @@ export default function Life() {
     if (!ownerId || operationRef.current) return;
     const operation = {}; operationRef.current = operation; setSaving(true);
     try {
-      const completion = nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date
-        ? await completeLifeTaskOccurrence(requireSupabase(), task)
+      const recurringCompletion = nextStatus === 'done' && task.recurrence && task.recurrence !== 'none' && task.due_date;
+      const atomicResult = recurringCompletion
+        ? await base44.entities.LifeTask.completeRecurrence(task.id, task.updated_date, ownerId)
         : null;
-      const updated = completion?.task || await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
+      const updated = atomicResult?.completed || await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(current => sortLifeTasks(current.map(item => item.id === task.id ? updated : item)));
       if (task.id === selected?.id) {
@@ -207,7 +206,7 @@ export default function Life() {
         setEditor(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
         setBaseline(current => ({...current, status: updated.status, updated_date: updated.updated_date}));
       }
-      const nextOccurrence = completion?.occurrence || null;
+      const nextOccurrence = atomicResult?.next || null;
       if (ownerId !== ownerRef.current) return;
       setTasks(current => sortLifeTasks([
         ...current.map(item => item.id === task.id ? updated : item),

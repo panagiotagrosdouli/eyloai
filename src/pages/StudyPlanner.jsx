@@ -4,8 +4,6 @@ import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save } from 'lucide
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
-import { completeLifeTaskOccurrence } from '@/lib/life-task-completion.mjs';
-import { requireSupabase } from '@/lib/supabaseClient';
 
 const EMPTY_ITEM = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'study', kind: 'study', course: '', syllabus_item: '', due_date: '', project_id: '' };
 const copyItem = item => ({ ...EMPTY_ITEM, ...(item || {}), due_date: item?.due_date || '', project_id: item?.project_id || '' });
@@ -152,10 +150,11 @@ export default function StudyPlanner() {
     setSaving(true);
     const status = item.status === 'done' ? 'todo' : 'done';
     try {
-      const completion = status === 'done' && item.recurrence && item.recurrence !== 'none' && item.due_date
-        ? await completeLifeTaskOccurrence(requireSupabase(), item)
+      const recurringCompletion = status === 'done' && item.recurrence && item.recurrence !== 'none' && item.due_date;
+      const atomicResult = recurringCompletion
+        ? await base44.entities.LifeTask.completeRecurrence(item.id, item.updated_date, ownerId)
         : null;
-      const saved = completion?.task || await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date, ownerId);
+      const saved = atomicResult?.completed || await base44.entities.LifeTask.updateIfUnchanged(item.id, { status }, item.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setItems(current => sortLifeTasks(current.map(value => value.id === saved.id ? saved : value)));
       if (selected?.id === saved.id) {
@@ -163,7 +162,7 @@ export default function StudyPlanner() {
         setEditor(current => ({ ...current, status: saved.status, updated_date: saved.updated_date }));
         setBaseline(current => ({ ...current, status: saved.status, updated_date: saved.updated_date }));
       }
-      const nextOccurrence = completion?.occurrence || null;
+      const nextOccurrence = atomicResult?.next || null;
       if (ownerId !== ownerRef.current) return;
       setItems(current => sortLifeTasks([
         ...current.map(value => value.id === saved.id ? saved : value),

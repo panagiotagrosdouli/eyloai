@@ -12,7 +12,9 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   const pendingMigrations = Array.isArray(manifest?.pending_local_migrations) ? manifest.pending_local_migrations : [];
   if (manifest?.schema_version !== 1) errors.push('invalid_schema_version');
   if (manifest?.project_ref !== fingerprints.project_ref) errors.push('project_reference_mismatch');
-  if (migrationFiles.length !== manifest?.local_migration_files + pendingMigrations.length) errors.push('local_migration_count_changed');
+  // This file is a dated, read-only observation. Later local migrations are
+  // expected and must not rewrite its historical counts or imply deployment.
+  if (migrationFiles.length < manifest?.local_migration_files + pendingMigrations.length) errors.push('local_migration_count_decreased');
 
   for (const item of pendingMigrations) {
     if (typeof item?.name !== 'string' || !/^\d{14}_[a-z0-9_]+\.sql$/i.test(item.name)) {
@@ -46,7 +48,7 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   if (versions.length !== 19 || new Set(versions).size !== versions.length || versions.some(version => !/^\d{14}$/.test(version))) errors.push('invalid_applied_version_inventory');
   if (manifest?.remote_public_table_count !== 34 || manifest?.remote_public_tables_with_rls_enabled !== 34) errors.push('observed_schema_snapshot_changed');
   if (manifest?.staging?.branch_status !== 'MIGRATIONS_FAILED' || manifest?.release_decision !== 'NO-GO') errors.push('unsafe_release_or_staging_status');
-  return { valid: errors.length === 0, errors, local_migration_files: migrationFiles.length, pending_local_migrations: pendingMigrations.length, prior_fingerprints_checked: exact + divergent, exact_sql_matches: exact, known_divergences: divergent };
+  return { valid: errors.length === 0, errors, local_migration_files: migrationFiles.length, pending_local_migrations: pendingMigrations.length, later_local_migrations: Math.max(0, migrationFiles.length - manifest.local_migration_files - pendingMigrations.length), prior_fingerprints_checked: exact + divergent, exact_sql_matches: exact, known_divergences: divergent };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
