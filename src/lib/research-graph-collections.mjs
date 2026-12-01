@@ -5,20 +5,19 @@ const SOURCES = [
   ["projects", "Project", "-updated_date"],
   ["notes", "Note", "-updated_date"],
   ["tasks", "LifeTask", "-updated_date"],
+  ["files", "EyloFile", "-updated_at"],
 ];
 
 /** Read-only canonical collections. The repository validates the expected owner
  * against Auth and the raw PostgreSQL user_id before flattening JSONB records. */
-export async function loadResearchGraphCollections({ entities, ownerId }) {
+export async function loadResearchGraphCollections({ entities, files = null, ownerId }) {
   if (typeof ownerId !== "string" || !ownerId.trim())
     throw new Error("Sign in to load your research graph.");
   const results = await Promise.allSettled(
     SOURCES.map(async ([, entity, sort]) => {
-      const rows = await entities[entity].list(
-        sort,
-        GRAPH_COLLECTION_LIMIT + 1,
-        ownerId,
-      );
+      const rows = entity === "EyloFile"
+        ? await files.listMetadata({ limit: GRAPH_COLLECTION_LIMIT + 1 })
+        : await entities[entity].list(sort, GRAPH_COLLECTION_LIMIT + 1, ownerId);
       if (!Array.isArray(rows)) throw new Error("Invalid collection response.");
       return rows;
     }),
