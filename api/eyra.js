@@ -18,6 +18,7 @@ import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
 import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
+import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
 
 const MAX_PROMPT_LENGTH = 24_000;
 // Bound provider spending and prevent unexpectedly large responses on every model turn.
@@ -149,6 +150,10 @@ export default async function handler(request, response) {
       });
     }
 
+    const routedTools = request.body?.enable_project_tools === true
+      ? routeEyraTools(currentIntent, PROJECT_TOOLS, { requestedWrites, preview: previewWrites }).tools
+      : [];
+
 
     const requestedSchema = request.body?.response_json_schema;
     const stream = request.body?.stream === true;
@@ -248,8 +253,7 @@ export default async function handler(request, response) {
       store: false,
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(stream ? { stream: true } : {}),
-      ...(previewWrites ? { tools: PROJECT_TOOLS.filter(tool => ['project.create', 'library.save_paper'].includes(tool.name)), tool_choice: 'auto' }
-        : request.body?.enable_project_tools === true ? { tools: PROJECT_TOOLS, tool_choice: 'auto' } : {}),
+      ...(previewWrites || request.body?.enable_project_tools === true ? { tools: routedTools, tool_choice: 'auto' } : {}),
     };
 
     if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
@@ -429,6 +433,13 @@ export default async function handler(request, response) {
       if (request.body?.enable_project_tools !== true) {
         return response.status(502).json({ error: 'EYRA requested a tool that is not enabled.', code: 'TOOL_NOT_ENABLED' });
       }
+      if (!previewWrites && calls.some(call => !routedTools.some(tool => tool.name === call.name))) {
+        return response.status(502).json({
+          error: 'EYRA selected a workspace tool outside the request’s routed capability set. No unselected tool was run.',
+          code: 'TOOL_NOT_SELECTED',
+          actions: actionResults,
+        });
+      }
       // Reject malformed or repeated provider IDs before sending another
       // Responses request. Duplicate call IDs cannot be safely disambiguated
       // in the stateless provider transcript.
@@ -508,7 +519,7 @@ export default async function handler(request, response) {
           // Keep the endpoint stateless (`store: false`) and carry the tool
           // exchange explicitly instead of relying on response retrieval.
           input: toolTranscript,
-          tools: PROJECT_TOOLS,
+          tools: routedTools,
           tool_choice: 'auto',
           store: false,
           max_output_tokens: MAX_OUTPUT_TOKENS,
