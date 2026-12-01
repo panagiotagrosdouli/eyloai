@@ -45,3 +45,13 @@ Continue EYLO-002 using the prior full-site, security, and commercial-readiness 
 ### Root branch checkpoint
 
 - PR #692 root now includes current main and passes full local checks (1,462 tests). Its children in the EYRA memory/research stack do not yet include that merge and remain blocked until the root refresh is propagated in order.
+
+
+## Current execution checkpoint (2026-12-01)
+
+- #707 is already merged to current main; its workflow changes can trigger configured deployment integrations on matching main changes. No deployment command was run in this cycle.
+- #692 and separate #701 roots are refreshed to current main. Root #692's immediate open child #693 has now received the current root through a non-force merge and passed the full local check (1,466 tests); exact-head Product Quality is still running.
+- #711 passed a fresh local full check on its exact remote head, with Product Quality and disposable PostgreSQL preflight green. It is not current-main ready: refreshing the base stack surfaces eight source/test/manifest conflicts. Resolve them on a reviewable branch before updating dependent PR heads.
+- Keep PR #716's scholarly type filter and labels as the primary current discovery improvement; exact-head Build, Product Quality and Quality Gate are green. Continue with provider-backed relevance evaluation only when reproducible, human-judged data is available.
+- Continue EYLO-002 with route-by-route authenticated ownership and RLS verification. Keep #722 and #723 as existing security fixes; do not duplicate their implementation.
+- Do not merge, deploy, execute hosted migrations, change production Auth/billing, or spend funds without separate authorization.
