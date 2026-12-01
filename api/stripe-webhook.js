@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const MAX_WEBHOOK_BODY_BYTES = 1024 * 1024; // Reject unusually large webhook requests before parsing.
+const USER_ID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const config = {
   api: { bodyParser: false },
@@ -96,6 +97,20 @@ function objectId(value) {
   return value?.id || null;
 }
 
+function verifiedCheckoutUserId(session) {
+  const clientReferenceId = typeof session.client_reference_id === 'string'
+    ? session.client_reference_id.trim() : '';
+  const metadataUserId = typeof session.metadata?.user_id === 'string'
+    ? session.metadata.user_id.trim() : '';
+
+  // Our checkout endpoint writes both fields from the authenticated user. A
+  // disagreement is malformed for EYLO and must never choose one identity by
+  // precedence; doing so could attach a signed event to the wrong account.
+  if (clientReferenceId && metadataUserId && clientReferenceId !== metadataUserId) return null;
+  const userId = clientReferenceId || metadataUserId;
+  return USER_ID_UUID.test(userId) ? userId : null;
+}
+
 function subscriptionEntitlement(subscription) {
   const status = subscription.status || 'unknown';
   const active = ['active', 'trialing'].includes(status);
@@ -137,15 +152,18 @@ export default async function handler(request, response) {
     const object = event.data?.object || {};
 
     if (event.type === 'checkout.session.completed') {
-      const userId = object.client_reference_id || object.metadata?.user_id;
+      const userId = verifiedCheckoutUserId(object);
       const plan = object.metadata?.plan;
-      if (userId && ['pro', 'founder'].includes(plan)) {
-        const paid = ['paid', 'no_payment_required'].includes(object.payment_status);
+      const subscriptionId = objectId(object.subscription);
+      const completedSubscriptionCheckout = object.mode === 'subscription'
+        && Boolean(subscriptionId)
+        && ['paid', 'no_payment_required'].includes(object.payment_status);
+      if (userId && ['pro', 'founder'].includes(plan) && completedSubscriptionCheckout) {
         await applyEntitlement(event, userId, {
-          plan: paid ? plan : 'free',
-          subscription_status: paid ? 'active' : 'checkout_completed',
+          plan,
+          subscription_status: 'active',
           stripe_customer_id: objectId(object.customer),
-          stripe_subscription_id: objectId(object.subscription),
+          stripe_subscription_id: subscriptionId,
           subscription_renewal_at: null,
         }, false);
       }
