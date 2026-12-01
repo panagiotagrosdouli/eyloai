@@ -106,3 +106,12 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - A full main refresh of the whole lineage would require sequential parent merges and exact-head CI across every level. This cycle did not rewrite or retarget that chain; do not merge #711/#712/#713/#715 to main until that reconciliation is completed and reviewed.
 - Exact-head CI is green for #716 (`9590398d806921cf4b120859bf4532c894fa77f4`), #722 (`8a54a96634e9b2d004ffd0efe25da33403176714`), and #723 (`a1738a6934300b57a3d0fef20450b6421198c473`); all three named GitHub workflows passed for each. #716 local partial-retrieval test also passed after the fixture correction.
 - No merges, production deployment, paid spend, billing, Auth setting or database operations occurred. The current-main root refresh for #701 only changes a feature branch; its automated build/test runs remain separate from any production release.
+
+
+### Latest stack-root refresh (2026-12-01, 09:40 UTC)
+
+- Refreshed root PR #692 to current main via a non-force merge. Exact head is `18f68ee5975bd59c3b11cf027cd2bfc29df64a18`; GitHub reports mergeable against main. Local full `npm run check` passed on its combined source tree (1,462 tests, imports, TypeScript, lint, production build and bundle ceiling). `git diff --check` passed. Build/Quality Gate CI was pending at the last poll.
+- Important lineage limit: #711/#712/#713/#715 still descend from the earlier #692 parent commit `e48c3ca4ecc3d9cec1a0a4b12d3d5b9dcd225870`, so they do not contain the new root/main merge yet. Their internal tail is synchronized and Product Quality passed on #713/#715, but the refreshed root must still be propagated down the parent chain before those PRs can be considered current-main compatible.
+- #701 is a separate current-main root at `602572474971086e3e49a44afec4db09906503b4`; local full checks passed (1,464 tests); exact-head Build and Quality Gate passed while Product Quality remained in progress.
+- Corrected the #711/#712/#713/#715 PR descriptions and prior technical notes to distinguish root refresh from downstream propagation. Do not rely on the still-green base-relative mergeability fields as proof that descendants contain refreshed main.
+- No merges, production deployment, paid spend, billing, Auth setting or database operations occurred. Next work: propagate #692's current-main merge through the remaining open stack in order, or keep those descendants explicitly blocked while continuing independent security work.
