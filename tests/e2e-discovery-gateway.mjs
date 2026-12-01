@@ -113,7 +113,10 @@ try {
               publication_year: 2025,
               cited_by_count: 0,
               type: "article",
-              authorships: [],
+              authorships: [{ author: {
+                id: "https://openalex.org/A5033953099",
+                display_name: "Fixture Researcher",
+              } }],
               abstract_inverted_index: { Sleep: [0], learning: [1] },
             },
           ],
