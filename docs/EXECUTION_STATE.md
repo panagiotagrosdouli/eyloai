@@ -1,6 +1,6 @@
 # EYLO Execution State
 
-- Updated: 2026-11-30 (Europe/Athens)
+- Updated: 2026-12-01 (Europe/Athens)
 - Working branch: `codex/eylo-execution-baseline`
 - Base: `main`
 - Current phase: Wave 1 baseline, partial; one verified CI security hardening completed.
@@ -44,6 +44,22 @@
 - No production environment or credentials were inspected.
 - Documentation baseline head: `dc8da73`. Workflow changes: `36f0aa0`, `0940865`; regression test: `fe0844e`. Evidence updates: `af6eab8`, `802a4c3`, `c0719cf`, `9ba1d08`, `716daf8`; CI evidence on code SHA: `99b2611`.
 - No production changes were made.
+
+## EYLO-002 continuation (2026-12-01)
+
+- Re-read the live GitHub state and current code branches. `main` is `5bab7685b319b1eb6a1019ddf81d0e7c7be6b976` after #707. #707 changes CI path filters/tests only; its merge triggered the configured Vercel production and GitHub Pages deployment paths, and Vercel was READY on the exact merge SHA. No deployment command was run in this cycle.
+- Reviewed #705's broader two-account RLS read probe. Exact head `e927988b12245d9bcb3485bd2622935934fc80d7` passed Build, Product Quality, and EYLO Quality Gate. The regression detects rows owned by a third user; it is not hosted isolation evidence.
+- Reviewed #711 and its stacked dependency chain. #711 head `ab3818f73e35e51654d81aa635b0274d87a1f077` passed Product Quality and disposable PostgreSQL preflight. Its full disposable Supabase acceptance is from an earlier ancestor (`13d232b`). #711 depends on #709/#710 and #712 is its child; no child was retargeted or merged.
+- Reviewed #712's private-file Knowledge Graph changes. It now selects only graph-required metadata and excludes private descriptions. Exact-head local full check passed (1,481 Node tests, typecheck, lint, build and bundle ceiling), 26 focused tests passed, and exact-head Product Quality passed. The file contents remain unextracted and unindexed.
+- Improved #716 in its existing branch, not a duplicate PR: added support and UI labels for book review, conference abstract, data paper, and software paper records; corrected two fixture author lists. Exact source commit `83bfbfbe50eeecec70df0a2e0be0de4e33fda7d4` passed local `npm run check` (1,452 Node tests and all checks) and focused OpenAlex tests (2/2); GitHub Build and EYLO Quality Gate passed while Product Quality/browser verification was still running. Official OpenAlex work-type vocabulary is linked in the technical audit.
+- Updated the existing #717 documentation branch for current `main`; merge conflict in `docs/TECHNICAL_AUDIT.md` was reconciled and branch head is `f89ec9b4dc6efc3c08e1d81b692eadc3435c66b6`. This preserves upstream main changes and refreshes the audit/roadmap. Exact-head local check on the merged branch is running; `git diff --check` passes for documentation edits.
+- Updated #705, #711, #712, and #716 PR descriptions with current evidence and branch dependencies. No PR was merged.
+
+### Limits and next step
+
+- Local Chromium E2E is unavailable: `/usr/bin/chromium` points to a missing executable, and Playwright's browser CDN returned HTTP 403. Product Quality CI is the available browser verification.
+- The Free Supabase organization has no isolated staging capacity; leaked-password protection requires an owner-managed paid plan. No paid resources, Auth configuration, production data/schema, billing, or infrastructure were changed.
+- Next: finish exact-head CI for #716 and this documentation branch, then continue EYLO-002 with the open secret-handling PR #691 (currently reported non-mergeable) and a route/RLS/billing authorization matrix. Retain the NO-GO release posture until hosted and scientific acceptance gates are evidenced.
 
 ## Next highest-priority task
 

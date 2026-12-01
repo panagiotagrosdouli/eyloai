@@ -26,3 +26,11 @@ Production promotion remains out of scope until the required gates are evidenced
 ## Current branch checks (2026-11-30)
 
 Local `npm run check` and GitHub Actions Build, Product Quality, EYLO Quality Gate, and disposable PostgreSQL preflight passed on code SHA `99b2611`; the deterministic discovery benchmark passes 5/5 synthetic cases. Vercel Preview did not build because the project reported its build-rate limit. `npm run release:readiness` returns **NO-GO**: an owner-confirmed isolated staging database and identities, hosted Auth and two-user isolation checks, file/product acceptance, operations/recovery evidence, and human review remain missing. CI fixtures do not clear hosted gates.
+
+## Current evidence checkpoint (2026-12-01)
+
+The current main baseline is `5bab7685b319b1eb6a1019ddf81d0e7c7be6b976`. PR #707's merge initiated the normal main-branch Vercel production and GitHub Pages deployment paths; the Vercel production deployment reported READY for that exact SHA. This establishes deployment identity/status, not application acceptance or authorization to deploy future changes.
+
+Open development evidence includes: PR #705 exact-head Build/Product Quality/EYLO Quality Gate passing; PR #711 exact-head Product Quality and disposable PostgreSQL preflight passing; PR #712 exact-head Product Quality passing; and PR #716 exact-head Build and EYLO Quality Gate passing while Product Quality/browser checks were still in progress at the time of this record. Local `npm run check` passed on #716 source changes (1,452 tests plus imports, typecheck, lint, build and bundle ceiling). These checks do not substitute for hosted account isolation, authenticated persistence, production schema validation, or human scientific review.
+
+**Verdict remains NO-GO for external pilot, public beta, or paid launch.** The connected Supabase organization remains on Free and has no capacity for a separate staging project. Leaked-password protection requires an owner-managed plan/settings action. No paid resource, production deployment command, database migration, production Auth setting, billing action, or user-data mutation was performed in this review.

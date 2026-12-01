@@ -19,3 +19,11 @@ This list records confirmed documentation limits and unverified areas; it is not
 - UI/mobile/accessibility, latency, performance, and resilience measurements remain unknown.
 - Human-judged scientific and EYRA evaluations remain unknown.
 - Findings are based on a partial read-only source review and must not be interpreted as a security certification.
+
+## EYLO-002 continuation (2026-12-01)
+
+- A local checkout and dependencies are now available, and `npm run check` passed on the #716 implementation tree (1,452 Node tests, imports, TypeScript, lint, production build and bundle ceiling). This does not retroactively change the scope of the earlier 2026-11-30 baseline session above.
+- Local browser E2E could not run because Chromium is not installed as an executable in the environment. The official Playwright browser download returned HTTP 403; exact-head GitHub Product Quality remains the browser test source for PRs.
+- No accepted hosted staging project or synthetic test identities are available on the current Free Supabase plan. Two-account hosted RLS, Auth recovery, file bytes, durable save/reload/export/delete, live provider-backed EYRA, and production migration verification remain outstanding.
+- Open PR CI and source checks provide branch-specific evidence only. They do not prove production isolation, researcher-reviewed scientific quality, availability, cost, adoption, or revenue.
+- Existing PR dependencies remain open: #711 is stacked on #709/#710, #712 is a child of #711, and #713/#715 build on that chain. No PR was merged as part of this cycle.
