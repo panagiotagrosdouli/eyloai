@@ -19,7 +19,7 @@ on:
       - 'server/scholarly-provider-coordination.mjs'
       - 'server/scholarly-resilience.mjs'
       - 'tests/eyra-schema-readiness.test.mjs'
-      - 'tests/integration/account-deletion-auth-privileges-postgres.sql'
+      - 'tests/integration/**'
       - 'tests/integration/scholarly-provider-coordination-postgres.sql'
       - 'api/system.js'
       - 'server/account-deletion.js'
@@ -40,6 +40,8 @@ jobs:
     steps:
       - name: Check out reviewed branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -59,6 +61,8 @@ jobs:
     steps:
       - name: Check out reviewed branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

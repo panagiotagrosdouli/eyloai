@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Flame, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { canRecordHabitOccurrence, habitOccurrenceState, nextLifeTaskDate, normalizeLifeTask, summarizeHabits } from '@/lib/life-domain.mjs';
+import { canRecordHabitOccurrence, habitOccurrenceState, normalizeLifeTask, summarizeHabits } from '@/lib/life-domain.mjs';
 
 function todayLocal() {
   const date = new Date();
@@ -105,32 +105,14 @@ export default function Habits() {
     const operation = {}; operationRef.current = operation; setSaving(true);
     setError('');
     try {
-      const completed = current.status === 'done'
-        ? current
-        : await base44.entities.LifeTask.updateIfUnchanged(current.id, { status: 'done' }, current.updated_date, ownerId);
+      const { completed, next } = await base44.entities.LifeTask.completeRecurrence(current.id, current.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setTasks(old => [...old.filter(item => item.id !== completed.id), completed]);
-      const nextDate = nextLifeTaskDate(current.due_date, habit.frequency);
-      const parentId = current.recurrence_parent_id || current.id;
-      const existing = await base44.entities.LifeTask.filter({ recurrence_parent_id: parentId, recurrence_instance_date: nextDate }, '-created_date', 1, ownerId);
       if (ownerId !== ownerRef.current) return;
-      const next = existing[0] || await base44.entities.LifeTask.create({
-        title: current.title,
-        description: current.description || '',
-        status: 'todo',
-        priority: current.priority || 'normal',
-        recurrence: habit.frequency,
-        recurrence_parent_id: parentId,
-        recurrence_instance_date: nextDate,
-        area: 'personal',
-        kind: 'habit',
-        due_date: nextDate,
-      }, ownerId);
-      if (ownerId !== ownerRef.current) return;
-      setTasks(old => [...old.filter(item => item.id !== completed.id && item.id !== next.id), completed, next]);
+      setTasks(old => [...old.filter(item => item.id !== completed.id && item.id !== next?.id), completed, ...(next ? [next] : [])]);
       setNotice(current.status === 'done'
-        ? `Next check-in scheduled for ${dateLabel(next.due_date)}.`
-        : `Recorded for ${dateLabel(completed.due_date)}. Next check-in is ${dateLabel(next.due_date)}.`);
+        ? (next ? `Next check-in scheduled for ${dateLabel(next.due_date)}.` : 'Habit completion confirmed.')
+        : (next ? `Recorded for ${dateLabel(completed.due_date)}. Next check-in is ${dateLabel(next.due_date)}.` : `Recorded for ${dateLabel(completed.due_date)}.`));
     } catch (completeError) {
       if (ownerId === ownerRef.current) setError(completeError?.code === 'ENTITY_CONFLICT'
         ? 'This habit changed in another tab. Reload before checking it off.'
