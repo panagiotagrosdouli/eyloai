@@ -96,3 +96,8 @@ PR #723 uses a single conditional PostgREST PATCH that repeats the exact invitat
 The open #711→#712→#713→#715 tail is based on a much longer branch lineage rooted at #692. PR #692 directly targets main but its head `e48c3ca4ecc3d9cec1a0a4b12d3d5b9dcd225870` is 71 commits behind current main `5bab7685b319b1eb6a1019ddf81d0e7c7be6b976` (merge base `970c4f4e47d781b984ac0c666c8ccd32d2d1d4be`). Intervening feature PRs #693–#710 include merges into parent branches rather than main, so green CI/mergeability relative to a feature base does not prove current-main compatibility. The bottom of the stack was synchronized and its local checks passed, but main refresh and review of the complete chain remain a blocker before landing those PRs.
 
 Separate root #701 was safely refreshed to current main in head `602572474971086e3e49a44afec4db09906503b4` using a non-force merge. Its combined source passes the local full check (1,464 tests); exact-head Build and Quality Gate passed while Product Quality ran. This is bounded intent routing and does not demonstrate general semantic reasoning or scientific answer accuracy.
+
+
+### Root refresh update
+
+Open multilingual root PR #692 has now been merged with current main on branch head `18f68ee5975bd59c3b11cf027cd2bfc29df64a18`; the exact combined source tree passed local full checks (1,462 tests). This removes the 71-commit lag at that root. Descendant PRs #693–#715 have not yet incorporated the refreshed root; their branch-level checks are not current-main evidence until the change is propagated and rerun through the chain. Root PR #701 was separately refreshed to main at `602572474971086e3e49a44afec4db09906503b4` and passed local full checks (1,464 tests); exact-head Product Quality was still running.
