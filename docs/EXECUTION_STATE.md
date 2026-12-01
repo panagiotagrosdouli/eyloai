@@ -85,3 +85,14 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - PR #723 and #722 are separate, reviewable draft changes. Their automated checks/preview results remain pending at this checkpoint. The daily Vercel free preview cap has been exhausted in recent runs; no paid retry or upgrade was used.
 - #716 is now at commit `9590398d806921cf4b120859bf4532c894fa77f4`; Build and Quality Gate passed while Product Quality was in progress at the last status read after fixing its fixture. Exact status still needs polling.
 - The next autonomous audit remains API auth/RLS matrix, including server-role database writes and race-safe state transitions; release readiness remains NO-GO without isolated hosted validation and researcher-reviewed scientific evidence.
+
+
+### CI and stack status refresh (2026-12-01, 09:25 UTC)
+
+- PR #716 exact head `9590398d806921cf4b120859bf4532c894fa77f4`: Build, Product Quality (browser plus retrieval), and EYLO Quality Gate all passed. Its earlier Product Quality failure was confined to a missing `type` in a synthetic OpenAlex fixture; local `npm run test:retrieval` also passes after the fixture fix.
+- PR #722 exact head `8a54a96634e9b2d004ffd0efe25da33403176714`: Build, Product Quality, and EYLO Quality Gate all passed.
+- PR #723 exact head `a1738a6934300b57a3d0fef20450b6421198c473`: Build, Product Quality, and EYLO Quality Gate all passed. It remains a draft pending review; no merge or production rollout.
+- Refreshed the multilingual research stack without force-pushes: #713's old head was diverged from #712 (three commits ahead, two behind). Added a merge commit carrying #712 head `830e3d044b64515c5c2853f773ed51e09b311128`; current #713 head is `edc443ab6dc0db6dad70ff49f266c980ec821b38`, mergeable and no longer diverged. The exact combined source tree passed local `npm run check` (1,504 tests).
+- #715 was then behind the refreshed #713 parent by three commits. Added a merge commit preserving both branches; current #715 head is `47664f01854c1e0f2d8e42c7c35336f5423758c2`, mergeable and no longer diverged. The exact combined source tree passed local `npm run check` (1,506 tests). GitHub Product Quality was in progress for updated #713 and #715 at the last poll; no live provider retrieval or answer-quality claims.
+- Updated #716, #717, #722, and #723 PR descriptions with current evidence. PR #717's latest docs head is `e4a788ccf52d5eb6ccd0d6618284caeb43e85ef0`, draft/open/mergeable on main; its previously recorded Vercel Preview is READY. Documentation branch changes are documentation-only after the full local check at code tree `820f436d00835dfcb41c18b1aeea5a4eccacce43`.
+- No production merge/deploy, database/Auth change, live billing action, paid resource, or user-data mutation occurred. Continue monitoring exact-head CI and security-route review; release remains NO-GO without authorized hosted isolation and independent scientific evaluation.
