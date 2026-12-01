@@ -11,6 +11,7 @@ globalThis.fetch = async (url) => {
           publication_year: 2025,
           cited_by_count: 12,
           relevance_score: 1,
+          type: 'article',
           authorships: [{ author: { id: 'https://openalex.org/A5033953099', display_name: 'Fixture Researcher' } }],
           open_access: { is_oa: true },
           primary_location: { source: { display_name: 'Test journal' } },
