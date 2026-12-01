@@ -97,6 +97,11 @@ function objectId(value) {
   return value?.id || null;
 }
 
+function verifiedStripeUserId(value) {
+  const userId = typeof value === 'string' ? value.trim() : '';
+  return USER_ID_UUID.test(userId) ? userId : null;
+}
+
 function verifiedCheckoutUserId(session) {
   const clientReferenceId = typeof session.client_reference_id === 'string'
     ? session.client_reference_id.trim() : '';
@@ -107,8 +112,7 @@ function verifiedCheckoutUserId(session) {
   // disagreement is malformed for EYLO and must never choose one identity by
   // precedence; doing so could attach a signed event to the wrong account.
   if (clientReferenceId && metadataUserId && clientReferenceId !== metadataUserId) return null;
-  const userId = clientReferenceId || metadataUserId;
-  return USER_ID_UUID.test(userId) ? userId : null;
+  return verifiedStripeUserId(clientReferenceId || metadataUserId);
 }
 
 function subscriptionEntitlement(subscription) {
@@ -174,7 +178,7 @@ export default async function handler(request, response) {
       'customer.subscription.updated',
       'customer.subscription.deleted',
     ].includes(event.type)) {
-      const userId = object.metadata?.user_id;
+      const userId = verifiedStripeUserId(object.metadata?.user_id);
       if (userId) {
         await applyEntitlement(event, userId, subscriptionEntitlement(object));
       }

@@ -203,3 +203,46 @@ test('valid checkout entitlement RPC uses the verified account and subscription 
     assert.equal(rpcBody.p_event_type, 'checkout.session.completed');
   });
 });
+
+test('subscription lifecycle events ignore malformed or non-UUID owner metadata', async (t) => {
+  await withWebhookConfig(t, async (secret) => {
+    let rpcCalls = 0;
+    globalThis.fetch = async () => {
+      rpcCalls += 1;
+      return new Response(null, { status: 204 });
+    };
+
+    const invalidOwners = ['not-a-uuid', '', '  ', 123, null];
+    for (const [index, userId] of invalidOwners.entries()) {
+      const res = response();
+      await handler(signedRequest({
+        id: `evt_invalid_subscription_owner_${index}`,
+        type: 'customer.subscription.updated',
+        data: { object: {
+          id: 'sub_fixture',
+          status: 'active',
+          customer: 'cus_fixture',
+          metadata: { user_id: userId, plan: 'pro' },
+        } },
+      }, secret), res);
+      assert.equal(res.code, 200);
+      assert.deepEqual(res.payload, { received: true });
+    }
+
+    assert.equal(rpcCalls, 0, 'unverified metadata must never reach the entitlement RPC');
+
+    const valid = response();
+    await handler(signedRequest({
+      id: 'evt_valid_subscription_owner',
+      type: 'customer.subscription.updated',
+      data: { object: {
+        id: 'sub_fixture',
+        status: 'active',
+        customer: 'cus_fixture',
+        metadata: { user_id: '123e4567-e89b-42d3-a456-426614174000', plan: 'pro' },
+      } },
+    }, secret), valid);
+    assert.equal(valid.code, 200);
+    assert.equal(rpcCalls, 1);
+  });
+});
