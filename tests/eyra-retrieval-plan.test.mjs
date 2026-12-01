@@ -38,6 +38,28 @@ test('Greeklish scholarly requests select the matching retrieval sources', () =>
   assert.equal(shouldRetrieve('Vres xrimatodotisi kai proskliseis gia AI', 'strategy').funding, true);
 });
 
+test('clinical evidence questions activate scholarly retrieval in English, Greek and Greeklish', () => {
+  const cases = [
+    ['What do randomized controlled trials show about hypertension?', /randomized controlled trials/],
+    ['Τι δείχνουν οι κλινικές δοκιμές για την υπέρταση;', /clinical trials/],
+    ['Ti dixnoun oi klinikes dokimes gia tin ypertasi?', /clinical trials/],
+  ];
+  for (const [query, expansion] of cases) {
+    const result = classifyEyraResearchIntent(query);
+    assert.equal(result.papers, true, query);
+    assert.match(compactQuery(query, ''), expansion);
+    assert.match(compactQuery(query, ''), /υπέρταση|ypertasi|hypertension/i);
+  }
+});
+
+test('English clinical trial terminology routes research retrieval without a generic research keyword', () => {
+  for (const query of [
+    'What does clinical evidence say about sleep?',
+    'Summarize controlled trials of cognitive behavioral therapy.',
+    'Compare experiments testing retrieval practice.',
+  ]) assert.equal(classifyEyraResearchIntent(query).papers, true, query);
+});
+
 test('mixed multi-intent requests retain every requested evidence stream', () => {
   const result = classifyEyraResearchIntent(
     'Find papers, erevnites, and funding opportunities for explainable diagnosis', 'strategy',

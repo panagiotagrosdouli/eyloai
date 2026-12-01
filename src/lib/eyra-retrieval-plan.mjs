@@ -1,5 +1,5 @@
 /** Pure multilingual retrieval planner; never treats workspace text as evidence. */
-const RESEARCH_QUERY_TERMS = /(?:\bpapers?\b|\barticles?\b|\bliterature\b|\bevidence\b|\bstud(?:y|ies)\b|\bresearch(?:\s+gap)?\b|\bmethods?\b|\bmethodology\b|\bcitations?\b|\bpublications?\b|\bdoi\b|systematic review|δημοσιευ|βιβλιογραφ|ερευν|μελετ|μεθοδολογ|επιστημονικ|\barthr|\bdimosiev|\berevn|\bmelet|\bmethodolog|\bvivliograph|\bapodeix)/u;
+const RESEARCH_QUERY_TERMS = /(?:\bpapers?\b|\barticles?\b|\bliterature\b|\bevidence\b|\bstud(?:y|ies)\b|\bresearch(?:\s+gap)?\b|\bmethods?\b|\bmethodology\b|\bcitations?\b|\bpublications?\b|\bdoi\b|systematic review|clinical\s+(?:trials?|studies|evidence)|randomi[sz]ed\s+(?:controlled\s+)?trials?|controlled\s+trials?|\bexperiments?\b|δημοσιευ|βιβλιογραφ|ερευν|μελετ|μεθοδολογ|επιστημονικ|κλινικ|δοκιμ|πειραμα|\barthr|\bdimosiev|\berevn|\bmelet|\bmethodolog|\bvivliograph|\bapodeix|\bklin\w*|\bdokim\w*|\bpeiram\w*)/u;
 const PEOPLE_QUERY_TERMS = /(?:\bcollaborat|\bresearchers?\b|\bauthors?\b|\binstitutions?\b|\buniversit(?:y|ies)\b|\bteams?\b|\bconsortium\b|συνεργα|ερευνητ|πανεπιστημ|ομαδα|\bsynerg|\berevnites?\b|\bsyggrafe|\bpanepist)/u;
 const FUNDING_QUERY_TERMS = /(?:\bgrants?\b|\bfunding\b|\bcall for\b|\bopportunit|χρηματοδο|επιχορηγ|προσκλησ|\bxri?matodot|\bepixorig|\bprosklisi)/u;
 const GREETINGS_ONLY = /^(?:hi|hello|hey|hey there|hello there|good morning|good afternoon|good evening|γεια|γεια σου|γεια σας|καλημερα|καλησπερα)[!?.\s]*$/u;
@@ -12,6 +12,8 @@ const GREEKLISH_TO_ENGLISH = new Map([
   ['apodeixeis', 'evidence'], ['stoixeia', 'evidence'], ['kena', 'gaps'],
   ['synergates', 'collaborators'], ['synergasia', 'collaboration'],
   ['panepistimio', 'university'], ['panepistimia', 'universities'], ['omada', 'team'],
+  ['kliniki', 'clinical'], ['klinikes', 'clinical trials'], ['klinikon', 'clinical'],
+  ['dokimi', 'trial'], ['dokimes', 'trials'], ['peirama', 'experiment'], ['peiramata', 'experiments'],
   ['xrimatodotisi', 'funding'], ['xrhmatodothsh', 'funding'], ['epixorigisi', 'grant'],
   ['epichorigisi', 'grant'], ['prosklisi', 'funding call'],
 ]);
@@ -23,6 +25,8 @@ const GREEK_TO_ENGLISH = new Map([
   ['αποδειξη', 'evidence'], ['αποδειξεις', 'evidence'], ['στοιχεια', 'evidence'],
   ['κενα', 'gaps'], ['συνεργατες', 'collaborators'], ['συνεργασια', 'collaboration'],
   ['πανεπιστημιο', 'university'], ['πανεπιστημια', 'universities'], ['ομαδα', 'team'],
+  ['κλινικη', 'clinical'], ['κλινικες', 'clinical trials'], ['κλινικων', 'clinical'],
+  ['δοκιμη', 'trial'], ['δοκιμες', 'trials'], ['πειραμα', 'experiment'], ['πειραματα', 'experiments'],
   ['χρηματοδοτηση', 'funding'], ['επιχορηγηση', 'grant'], ['προσκληση', 'funding call'],
 ]);
 function normalizedText(value) {
