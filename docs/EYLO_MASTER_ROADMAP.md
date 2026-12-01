@@ -1,7 +1,7 @@
 # EYLO AI master roadmap
 
-**Updated:** 2026-11-30  
-**Baseline:** `main` at `d85383039e2eb72336c1cc3a3b58f92cafe58db3`  
+**Updated:** 2026-12-01
+**Baseline:** `main` at `5bab7685b319b1eb6a1019ddf81d0e7c7be6b976`
 **Status vocabulary:** Pending · In progress · Implemented · Verified · Blocked
 
 This roadmap sequences the transformation around evidence, private research data, and safe releases. Existing code and prior documentation are substantial; a feature is not marked verified solely because its source path exists. For the current prioritized audit register, see [TECHNICAL_AUDIT.md](./TECHNICAL_AUDIT.md).
@@ -17,6 +17,16 @@ This roadmap sequences the transformation around evidence, private research data
 | 5 | Refresh repository inventory and audit register | In progress | Inventory matches a named current commit; P0/P1 items have evidence-based disposition and acceptance criteria. |
 
 The 2026-11-28 readiness review supports internal development only. Do not infer approval for external users or production actions from passing CI or a successful preview.
+
+## 2026-12-01 execution checkpoint
+
+- PR #707 is now on main at the baseline SHA. Its workflow-only change broadens the EYRA schema preflight to all integration SQL tests; the merge triggered the configured Vercel production and GitHub Pages deploy paths. Vercel reported READY on the merge SHA. No deployment command or production mutation was performed in this review.
+- PR #705 extends the private-workspace RLS smoke test to detect any non-owner rows, not only rows for a second named account. All three GitHub workflows passed on its exact head; hosted two-account isolation is still not established.
+- PR #711's consent-RPC/grant fix and PR #712's owner-scoped file-metadata graph changes passed their recorded exact-head CI/local checks. #711/#712 remain stacked on the team-read and consent-memory branches. #712 excludes private file descriptions from the Knowledge Graph query and does not index document content.
+- PR #716's OpenAlex filtering now labels work types and includes newer scholarly categories; local `npm run check` passed on its implementation head. Build and EYLO Quality Gate passed; Product Quality/browser verification was still running when this checkpoint was written.
+- The Free Supabase project limit, disabled leaked-password protection requiring a paid-plan owner action, and lack of accepted isolated staging continue to block hosted security acceptance. Do not upgrade or change Auth settings without separate approval.
+
+See [the current technical audit](./TECHNICAL_AUDIT.md) for SHAs, workflow links, verification scope, deployment triggers, and limitations.
 
 ## Phase checklist
 
