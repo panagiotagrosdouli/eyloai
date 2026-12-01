@@ -111,6 +111,7 @@ function scoreWork(w) {
 
 const OPENALEX_PUBLICATION_TYPES = new Set([
   'article', 'book', 'book-chapter', 'conference-paper', 'dissertation',
+  'book-review', 'conference-abstract', 'data-paper', 'software-paper',
   'letter', 'preprint', 'reference-entry', 'report', 'review', 'standard',
 ]);
 

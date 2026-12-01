@@ -112,7 +112,7 @@ try {
               title: "Fixture: Sleep and learning",
               publication_year: 2025,
               cited_by_count: 0,
-              type: "article",
+              type: "conference-abstract",
               authorships: [{ author: {
                 id: "https://openalex.org/A5033953099",
                 display_name: "Fixture Researcher",
@@ -183,6 +183,7 @@ try {
   await page
     .getByRole("heading", { name: "Fixture: Sleep and learning", exact: true })
     .waitFor();
+  await page.getByText("conference abstract", { exact: true }).waitFor();
   await page.getByText(/through EYLO’s research connection/).waitFor();
   // Researcher outreach must never retain the old draft/recipient when the
   // user searches for a different researcher or topic.

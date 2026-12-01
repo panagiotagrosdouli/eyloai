@@ -49,9 +49,22 @@ test('OpenAlex search omits non-publication catalog records and never guesses a 
       type: 'article',
       authorships: [{ author: { id: 'https://openalex.org/A103', display_name: 'Sam Scholar' } }],
     },
+    ...['book-review', 'conference-abstract', 'data-paper', 'software-paper'].map((type, index) => ({
+      id: `https://openalex.org/W${104 + index}`,
+      title: `A verified ${type} with authors`,
+      type,
+      authorships: [{ author: { id: `https://openalex.org/A${104 + index}`, display_name: 'Researcher' } }],
+    })),
   ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
   const papers = await searchOpenAlexWorks('machine learning interpretability', 10);
-  assert.deepEqual(papers.map(paper => paper.id), ['https://openalex.org/W103']);
+  assert.deepEqual(papers.map(paper => paper.id), [
+    'https://openalex.org/W103',
+    'https://openalex.org/W104',
+    'https://openalex.org/W105',
+    'https://openalex.org/W106',
+    'https://openalex.org/W107',
+  ]);
+  assert.deepEqual(papers.slice(1).map(paper => paper.type), ['book-review', 'conference-abstract', 'data-paper', 'software-paper']);
   assert.equal(papers[0].type, 'article');
 });

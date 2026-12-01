@@ -956,6 +956,11 @@ function PaperCard({ paper, onSave, projectId, rank }) {
             {paper.discovery_category && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">{paper.discovery_category.replace('_', ' ')}</span>
             )}
+            {paper.type && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-muted-foreground capitalize" aria-label={`OpenAlex work type: ${paper.type.replace(/-/g, ' ')}`}>
+                {paper.type.replace(/-/g, ' ')}
+              </span>
+            )}
             {paper.year && <span className="text-xs text-muted-foreground">{paper.year}</span>}
             {paper.cited_by_count > 0 && (
               <span className="text-[10px] text-muted-foreground">{paper.cited_by_count.toLocaleString()} citations</span>
