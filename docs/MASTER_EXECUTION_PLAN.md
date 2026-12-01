@@ -20,3 +20,11 @@ Improve the existing research workspace in dependency order. Keep the claims in 
 ## Next action
 
 Continue EYLO-002 using the prior full-site, security, and commercial-readiness audits. Reconcile date-scoped evidence against current code, then complete a route/RLS/billing authorization matrix. PR #691's head is already an ancestor of main and the credential guard is present; its open, non-mergeable PR appears redundant rather than an unimplemented finding. #705's third-owner read probe is covered by green CI but is not hosted isolation acceptance. Hosted staging identity, two-account isolation, migration/recovery evidence, owner-controlled Auth password protection, and independent scientific review remain open.
+
+
+
+### Follow-up delta
+
+- Webhook entitlement owner/session validation is implemented on draft PR #722 (head `8a54a96634e9b2d004ffd0efe25da33403176714`), with eight focused tests and a passing full local check of 1,461 tests. CI remains the next acceptance gate.
+- PR #716's exact-head Product Quality failure traced to the partial-retrieval synthetic OpenAlex fixture omitting `type`; that fixture is corrected in commit `9590398d806921cf4b120859bf4532c894fa77f4`. Exact-head CI is pending.
+- Next source audit: finish API route authentication and RLS coverage matrix, then prioritize any independently reproducible finding. Do not claim hosted isolation, live billing, or scientific answer quality without the corresponding environment and reviewed data.
