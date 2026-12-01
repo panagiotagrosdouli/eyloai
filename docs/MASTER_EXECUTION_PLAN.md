@@ -40,3 +40,8 @@ Continue EYLO-002 using the prior full-site, security, and commercial-readiness 
 
 - Root #701 has been refreshed against current main and its combined source passed the full local checks; exact-head GitHub CI is still completing.
 - The #711 memory/Knowledge Graph/multilingual sequence descends from #692, which is 71 commits behind main. Do not equate parent-branch merges or PR-level mergeability with main readiness. Reconcile the complete chain in order and rerun exact-head validation before any main-bound landing decision.
+
+
+### Root branch checkpoint
+
+- PR #692 root now includes current main and passes full local checks (1,462 tests). Its children in the EYRA memory/research stack do not yet include that merge and remain blocked until the root refresh is propagated in order.
