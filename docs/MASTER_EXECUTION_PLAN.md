@@ -28,3 +28,9 @@ Continue EYLO-002 using the prior full-site, security, and commercial-readiness 
 - Webhook entitlement owner/session validation is implemented on draft PR #722 (head `8a54a96634e9b2d004ffd0efe25da33403176714`), with eight focused tests and a passing full local check of 1,461 tests. CI remains the next acceptance gate.
 - PR #716's exact-head Product Quality failure traced to the partial-retrieval synthetic OpenAlex fixture omitting `type`; that fixture is corrected in commit `9590398d806921cf4b120859bf4532c894fa77f4`. Exact-head CI is pending.
 - Next source audit: finish API route authentication and RLS coverage matrix, then prioritize any independently reproducible finding. Do not claim hosted isolation, live billing, or scientific answer quality without the corresponding environment and reviewed data.
+
+
+### Security follow-up
+
+- Draft PR #723 closes a verified invitation acceptance race through a token-bound compare-and-set transition; full local check passed on its current head. Hosted database concurrency is still an evidence gap.
+- Continue EYLO-002 with route-by-route auth and owner/RLS review. Treat CI, synthetic race tests, and preview deployment as separate from live identity isolation.
