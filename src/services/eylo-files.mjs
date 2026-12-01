@@ -64,7 +64,7 @@ export function createEyloFilesService(client) {
       const user = await requireUser(supabase);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > FILE_LIMIT) throw new Error('Invalid file metadata limit.');
       const { data, error } = await supabase.from('eylo_files')
-        .select('id,user_id,project_id,name,mime_type,size_bytes,description,updated_at')
+        .select('id,user_id,project_id,name,mime_type,size_bytes,updated_at')
         .eq('user_id', user.id).order('updated_at', { ascending: false }).limit(limit)
         .abortSignal(AbortSignal.timeout(15_000));
       raise(error);
