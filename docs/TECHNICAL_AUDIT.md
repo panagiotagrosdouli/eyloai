@@ -101,3 +101,16 @@ Separate root #701 was safely refreshed to current main in head `602572474971086
 ### Root refresh update
 
 Open multilingual root PR #692 has now been merged with current main on branch head `18f68ee5975bd59c3b11cf027cd2bfc29df64a18`; the exact combined source tree passed local full checks (1,462 tests). This removes the 71-commit lag at that root. Descendant PRs #693–#715 have not yet incorporated the refreshed root; their branch-level checks are not current-main evidence until the change is propagated and rerun through the chain. Root PR #701 was separately refreshed to main at `602572474971086e3e49a44afec4db09906503b4` and passed local full checks (1,464 tests); exact-head Product Quality was still running.
+
+
+## Latest PR and security review (2026-12-01)
+
+PR #711's consent-RPC correction is technically supported by local full-check evidence on exact source head `ab3818f73e35e51654d81aa635b0274d87a1f077`, plus exact-head Product Quality and disposable PostgreSQL preflight. The correction removes the RPC's explicit update to trigger-owned `updated_date`; its fixture now uses the database-generated ID, and the export preflight derives each table's real primary key. This does not constitute hosted migration authorization or production schema acceptance.
+
+A current-main refresh simulation against #711's base branch found eight content conflicts: `src/pages/CollaborationTools.jsx`, `src/pages/Habits.jsx`, `src/pages/Life.jsx`, `src/pages/StudyPlanner.jsx`, `supabase/migration-review-plan.json`, `tests/integration/complete-products-postgres.sql`, `tests/life-workspace.test.mjs`, and `tests/supabase-reconciliation-manifest.test.mjs`. No remote ref was updated by this simulation. Treat the stacked PR as base-dependent until these conflicts are reconciled and the new exact head passes.
+
+Root #692 is refreshed at `18f68ee5975bd59c3b11cf027cd2bfc29df64a18`; immediate child #693 now includes that root at `acef7b8dba88abc07364e44037ad99388cddce2f`. Local full check passed on its exact tree (1,466 tests); exact-head Product Quality remained in progress at last poll.
+
+PR #716's OpenAlex filtering and human-readable record-type labeling are green on exact head `9590398d806921cf4b120859bf4532c894fa77f4` (Build, Product Quality and Quality Gate). The work distinguishes conference abstracts and does not infer peer review. Its deterministic provider-fixture tests are not evidence of live retrieval quality.
+
+Security follow-ups #722 and #723 remain open drafts: checkout entitlement handling validates matched UUID identities and paid subscription sessions; meeting invitation acceptance uses a token-bound compare-and-set. Their synthetic tests and CI passed, but hosted Stripe/PostgREST, Auth isolation and production workflows remain unverified.
