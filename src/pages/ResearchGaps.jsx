@@ -22,6 +22,7 @@ export default function ResearchGaps() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedProjectId = searchParams.get('project_id') || '';
   const loadEpoch = useRef(0);
+  const projectCreationRef = useRef(false);
   const [papers, setPapers] = useState([]);
   const [selected, setSelected] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -34,6 +35,7 @@ export default function ResearchGaps() {
   const [gaps, setGaps] = useState([]);
   const [error, setError] = useState('');
   const [savingCandidate, setSavingCandidate] = useState(false);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [savedCandidateKeys, setSavedCandidateKeys] = useState({});
   const [literatureQuery, setLiteratureQuery] = useState('');
   const [literatureResults, setLiteratureResults] = useState([]);
@@ -55,14 +57,17 @@ export default function ResearchGaps() {
         : base44.entities.SavedPaper.list('-created_date', 100),
       base44.entities.Project.list('-updated_date', 100),
     ]);
+    let linkedProject = null;
     if (epoch !== loadEpoch.current) return;
     if (projectResult.status === 'fulfilled') {
       let authorizedProjects = projectResult.value;
+      linkedProject = requestedProjectId ? authorizedProjects.find(item => String(item.id) === requestedProjectId) || null : null;
       if (requestedProjectId && !authorizedProjects.some(item => String(item.id) === requestedProjectId)) {
         try {
           const exact = await base44.entities.Project.get(requestedProjectId);
           if (!exact || String(exact.id) !== requestedProjectId) throw new Error('Unavailable project');
           authorizedProjects = [exact, ...authorizedProjects];
+          linkedProject = exact;
         } catch {
           if (epoch !== loadEpoch.current) return;
           setProjects(authorizedProjects); setProjectId('');
@@ -75,7 +80,14 @@ export default function ResearchGaps() {
       setProjects(authorizedProjects);
       setProjectId(requestedProjectId);
     }
-    if (paperResult.status === 'fulfilled') setPapers(paperResult.value);
+    if (paperResult.status === 'fulfilled') {
+      const evidenceSnapshots = Array.isArray(linkedProject?.evidence_papers)
+        ? linkedProject.evidence_papers.map(item => ({ ...(item?.data || {}), id: item?.id, project_id: requestedProjectId, project_title: linkedProject.title }))
+        : [];
+      const merged = new Map((paperResult.value || []).map(item => [String(item.id), item]));
+      for (const item of evidenceSnapshots) if (!merged.has(String(item.id))) merged.set(String(item.id), item);
+      setPapers([...merged.values()]);
+    }
     if (paperResult.status === 'rejected' || projectResult.status === 'rejected') setError('Some saved research could not be loaded. Retry after your connection recovers.');
     setLoading(false);
   };
@@ -268,21 +280,23 @@ export default function ResearchGaps() {
   };
 
   const createProject = async (gap) => {
+    if (projectCreationRef.current) return;
+    projectCreationRef.current = true;
+    setCreatingProject(true);
     try {
       const linkedPapers = sourcePapers.filter((paper) => selected.includes(paper.id));
       const proposedQuestion = String(gap.proposed_question || gap.question || '').trim();
       if (!proposedQuestion) throw new Error('EYRA did not provide a research question for this candidate gap.');
-      const project = await base44.entities.Project.create({ title: proposedQuestion.slice(0, 100) || 'Research project from evidence gap', goal: proposedQuestion, status: 'active', eyra_analysis: `Candidate research gap (uncertain, based on a selected evidence sample)\n\n${JSON.stringify(gap, null, 2)}` });
-      await Promise.all(linkedPapers.map((paper) => base44.entities.SavedPaper.create({
-        source_id: paper.source_id || paper.doi || paper.url || paper.title,
-        title: paper.title, authors: paper.authors || '', doi: paper.doi || '', year: paper.year || null,
-        source: paper.source || '', url: paper.url || '', summary: paper.summary || '',
-        open_access: paper.open_access ?? null, cited_by_count: paper.cited_by_count ?? null,
-        eyra_summary: paper.eyra_summary || null, project_id: project.id, project_title: project.title,
-      })));
-      toast({ title: 'Research project created', description: 'Copies of the selected source papers were linked to the new project; existing project links were preserved.' });
+      const { project } = await base44.entities.Project.createWithPapers({
+        title: proposedQuestion.slice(0, 100) || 'Research project from evidence gap',
+        goal: proposedQuestion,
+        status: 'active',
+        eyra_analysis: `Candidate research gap (uncertain, based on a selected evidence sample)\n\n${JSON.stringify(gap, null, 2)}`,
+      }, linkedPapers.map(paper => ({ paper_id: paper.id })));
+      toast({ title: 'Research project created', description: 'The selected saved papers were snapshotted as project evidence. Their original Library records and links remain unchanged.' });
       await load();
     } catch (failure) { toast({ title: 'Could not create research project', description: failure?.message || 'Please retry.', variant: 'destructive' }); }
+    finally { projectCreationRef.current = false; setCreatingProject(false); }
   };
 
   return <main className="eylo-page">
@@ -391,7 +405,7 @@ export default function ResearchGaps() {
         ['Counterevidence papers', gap.counterevidence_papers.length ? paperLinks(gap.counterevidence_papers) : gap.counterevidence],
         ['Counterevidence explanation', gap.counterevidence], ['Search limitations', gap.limitations], ['Scientific uncertainty', gap.uncertainty], ['Proposed research question', gap.proposed_question], ['Suggested methodology', gap.methodology],
       ].map(([label, value]) => <div key={label}><h3 className="text-xs font-semibold text-foreground">{label}</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">{value || 'Not specified.'}</p></div>)}</div><div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => createProject(gap)} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Create project from this gap</button>
+        <button type="button" disabled={creatingProject} onClick={() => createProject(gap)} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{creatingProject ? 'Creating project…' : 'Create project from this gap'}</button>
         <button type="button" disabled={!projectId || savingCandidate || savedCandidateKeys[projectId + ':' + index]} onClick={() => saveCandidate(gap, index)}
           className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-foreground disabled:opacity-50">
           {savedCandidateKeys[projectId + ':' + index] ? 'Saved for human review' : savingCandidate ? 'Saving…' : 'Save candidate to selected project'}
