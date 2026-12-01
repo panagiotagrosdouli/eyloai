@@ -56,7 +56,7 @@ The current review identified two verified code-quality/security improvements al
 
 ## Verification record
 
-- Tests actually run locally: `npm run check` passed on the #716 implementation tree (1,452 Node tests plus imports, TypeScript, lint, build, and bundle budget); focused OpenAlex tests passed (2/2); `git diff --check` passed.
+- Tests actually run locally: `npm run check` passed on the current-main audit branch head `820f436d00835dfcb41c18b1aeea5a4eccacce43` (1,459 Node tests plus imports, TypeScript, lint, build, and bundle budget). On #716's source tree, `npm run check` passed (1,452 tests) and focused OpenAlex tests passed (2/2); `git diff --check` passed.
 - GitHub CI: #705 Build/Product quality/Quality Gate passed; #711 Product Quality and disposable PostgreSQL passed on exact head; #712 Product Quality passed on exact head; #716 Build and Quality Gate passed on current head while Product Quality was still running at review time.
 - Local Chromium E2E: blocked because the installed Chromium wrapper points to a missing executable; official browser download was denied by the CDN with HTTP 403. No test result is claimed for that local browser run.
 - Deployment, database, Auth, billing, and user-data mutations performed: none.
