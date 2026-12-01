@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRetrieve, compactQuery } from '../src/lib/eyra-retrieval-plan.mjs';
+import { shouldRetrieve, compactQuery, classifyEyraResearchIntent } from '../src/lib/eyra-retrieval-plan.mjs';
 
 test('research retrieval planner respects explicit modes and Greek/English intent', () => {
   // Pure greetings must not query providers regardless of the selected mode.
@@ -29,5 +29,30 @@ test('short conversational retrieval query uses bounded workspace anchor', () =>
 test('retrieval input never creates unbounded provider query strings', () => {
   const content = 'paper '.repeat(1000);
   const query = compactQuery(content, '');
+  assert.ok(query.length <= 280);
+});
+
+test('Greeklish scholarly requests select the matching retrieval sources', () => {
+  assert.equal(shouldRetrieve('Vres erevnes kai arthra gia climate change', 'strategy').papers, true);
+  assert.equal(shouldRetrieve('Vres erevnites apo panepistimia', 'strategy').people, true);
+  assert.equal(shouldRetrieve('Vres xrimatodotisi kai proskliseis gia AI', 'strategy').funding, true);
+});
+
+test('mixed multi-intent requests retain every requested evidence stream', () => {
+  const result = classifyEyraResearchIntent(
+    'Find papers, erevnites, and funding opportunities for explainable diagnosis', 'strategy',
+  );
+  assert.deepEqual(result.intents, ['papers', 'people', 'funding']);
+  assert.equal(result.multi_intent, true);
+  assert.deepEqual(shouldRetrieve('Find papers and funding for causal inference', 'strategy'), {
+    papers: true, people: false, funding: true,
+  });
+});
+
+test('Greek search concepts gain conservative English expansions while original topic words remain', () => {
+  const query = compactQuery('Βρες βιβλιογραφία και μελέτες για climate change', '');
+  assert.match(query, /climate change/);
+  assert.match(query, /literature/);
+  assert.match(query, /studies/);
   assert.ok(query.length <= 280);
 });
