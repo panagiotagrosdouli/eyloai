@@ -236,10 +236,11 @@ try:
     private_tables = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
         "import { PRIVATE_WORKSPACE_EXPORT_TABLES } from './src/lib/workspace-export.mjs'; process.stdout.write(JSON.stringify(PRIVATE_WORKSPACE_EXPORT_TABLES));"], cwd=ROOT, text=True))
     if bundle_replay:
-        # The read-only hosted snapshot predates this additive table; canonical
-        # replay verifies it separately in its own migration-specific fixture.
-        export_tables = [table for table in export_tables if table != 'eylo_api_token_events']
-        private_tables = [table for table in private_tables if table != 'eylo_api_token_events']
+        # The read-only hosted snapshot predates these additive tables; canonical
+        # replay verifies them separately after applying their migrations.
+        absent_from_snapshot = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}
+        export_tables = [table for table in export_tables if table not in absent_from_snapshot]
+        private_tables = [table for table in private_tables if table not in absent_from_snapshot]
     private_list = ','.join("'" + table + "'" for table in private_tables)
     export_list = ','.join("'" + table + "'" for table in export_tables)
     sql("""
