@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 9805)
-Total output lines: 1017
-
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -375,7 +372,288 @@ function Workspace({ tool, ownerId }) {
                     onChange={(e) => setName(e.target.value)}
                   />
                 </label>
-                <label className="block text-sm"…2805 tokens truncated…tton>
+                <label className="block text-sm">
+                  Public bio
+                  <textarea
+                    className={input}
+                    maxLength={1000}
+                    value={about}
+                    onChange={(e) => setAbout(e.target.value)}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[true, false].map((visible) => (
+                    <button
+                      key={String(visible)}
+                      className={button}
+                      disabled={!name.trim()}
+                      onClick={() => {
+                        if (
+                          visible &&
+                          !window.confirm(
+                            "Publish your display name and bio to signed-in EYLO members?",
+                          )
+                        )
+                          return;
+                        void perform(
+                          async () => {
+                            const old = (data.eylo_directory || []).find(
+                              (r) => r.user_id === user.id,
+                            );
+                            const query = old
+                              ? requireSupabase()
+                                  .from("eylo_directory")
+                                  .update({
+                                    display_name: name,
+                                    about,
+                                    visible,
+                                  })
+                                  .eq("user_id", user.id)
+                              : requireSupabase()
+                                  .from("eylo_directory")
+                                  .insert({
+                                    user_id: user.id,
+                                    display_name: name,
+                                    about,
+                                    visible,
+                                  });
+                            const { data: confirmed, error } = await query.select("user_id,visible").maybeSingle();
+                            if (error) throw error;
+                            if (confirmed?.user_id !== ownerId || confirmed.visible !== visible) {
+                              throw new Error("The database did not confirm the directory profile change.");
+                            }
+                          },
+                          visible
+                            ? "Directory profile published."
+                            : "Directory profile hidden.",
+                        );
+                      }}
+                    >
+                      {visible
+                        ? "Publish directory profile"
+                        : "Hide directory profile"}
+                    </button>
+                  ))}
+                </div>
+              </section>
+              {personSelect}
+              <button
+                className={button}
+                disabled={!target}
+                onClick={() =>
+                  perform(
+                    () => insert("eylo_connections", { recipient_id: target }),
+                    "Connection request saved.",
+                  )
+                }
+              >
+                Request connection
+              </button>
+              {connections.map((row) => (
+                <article
+                  key={row.id}
+                  className="rounded-xl border border-border p-4"
+                >
+                  <p>
+                    {names[
+                      row.user_id === user.id ? row.recipient_id : row.user_id
+                    ] || "Member"}{" "}
+                    · {row.status}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {row.recipient_id === user.id &&
+                      row.status === "pending" &&
+                      ["accepted", "declined"].map((status) => (
+                        <button
+                          className={button}
+                          key={status}
+                          onClick={() =>
+                            perform(
+                              () => update("eylo_connections", row, { status }),
+                              `Connection ${status}.`,
+                            )
+                          }
+                        >
+                          {status === "accepted"
+                            ? "Accept connection"
+                            : "Decline connection"}
+                        </button>
+                      ))}
+                    {["pending", "accepted"].includes(row.status) && (
+                      <button
+                        className={button}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Disconnect or withdraw this connection?",
+                            )
+                          )
+                            void perform(
+                              () =>
+                                update("eylo_connections", row, {
+                                  status: "disconnected",
+                                }),
+                              "Connection disconnected.",
+                            );
+                        }}
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
+          {tool === "teams" && (
+            <>
+              <label className="block text-sm">
+                Team name
+                <input
+                  className={input}
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <button
+                className={button}
+                disabled={!name.trim()}
+                onClick={() =>
+                  perform(
+                    () => insert("eylo_teams", { name }),
+                    "Team created. Its owner manages invitations and roles.",
+                  )
+                }
+              >
+                Create team
+              </button>
+              <label className="block text-sm">
+                Team
+                <select
+                  aria-label="Team"
+                  className={input}
+                  value={team}
+                  onChange={(e) => setTeam(e.target.value)}
+                >
+                  <option value="">Choose team</option>
+                  {(data.eylo_teams || []).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {personSelect}
+              <button
+                className={button}
+                disabled={!team || !target || !canManage(team)}
+                onClick={() =>
+                  perform(
+                    () =>
+                      insert("eylo_team_invites", {
+                        team_id: team,
+                        recipient_id: target,
+                      }),
+                    "Invitation saved. No email was sent.",
+                  )
+                }
+              >
+                Invite member
+              </button>
+              {(data.eylo_team_invites || []).map((row) => (
+                <article
+                  key={row.id}
+                  className="rounded-xl border border-border p-4"
+                >
+                  <p>
+                    Invitation ·{" "}
+                    {(data.eylo_teams || []).find((t) => t.id === row.team_id)
+                      ?.name || "Team"}{" "}
+                    · {row.status}
+                  </p>
+                  {row.recipient_id === user.id &&
+                    ["pending", "accepted"].includes(row.status) && (
+                      <button
+                        className={button}
+                        onClick={() =>
+                          perform(async () => {
+                            const { error } = await requireSupabase().rpc("accept_eylo_team_invite", {
+                              p_invite_id: row.id,
+                            });
+                            if (error) throw workspaceDataError(error);
+                          }, "Team joined. Personal records remain private.")
+                        }
+                      >
+                        Accept and join team
+                      </button>
+                    )}
+                  {row.recipient_id === user.id && row.status === "pending" && (
+                    <button
+                      className={button}
+                      disabled={busy}
+                      onClick={() =>
+                        perform(
+                          () =>
+                            update("eylo_team_invites", row, {
+                              status: "declined",
+                            }),
+                          "Invitation declined.",
+                        )
+                      }
+                    >
+                      Decline invite
+                    </button>
+                  )}
+                  {row.status === "pending" && (
+                    <button
+                      className={button}
+                      disabled={
+                        row.user_id !== user.id && !canManage(row.team_id)
+                      }
+                      onClick={() =>
+                        perform(
+                          () =>
+                            update("eylo_team_invites", row, {
+                              status: "cancelled",
+                            }),
+                          "Invitation cancelled.",
+                        )
+                      }
+                    >
+                      Cancel invite
+                    </button>
+                  )}
+                </article>
+              ))}
+              {(data.eylo_team_members || []).map((row) => (
+                <article
+                  key={row.id}
+                  className="rounded-xl border border-border p-4"
+                >
+                  <p>
+                    {names[row.user_id] || "Member"} · {row.role}
+                  </p>
+                  {(data.eylo_teams || []).find((t) => t.id === row.team_id)
+                    ?.user_id === user.id && (
+                    <button
+                      className={button}
+                      onClick={() =>
+                        perform(
+                          async () => {
+                            const { error } = await requireSupabase().rpc("set_eylo_team_member_role", {
+                              p_team_id: row.team_id,
+                              p_member_user_id: row.user_id,
+                              p_role: row.role === "admin" ? "member" : "admin",
+                            });
+                            if (error) throw error;
+                          },
+                          "Role updated.",
+                        )
+                      }
+                    >
+                      Set {row.role === "admin" ? "member" : "admin"} role
+                    </button>
                   )}
                   <button
                     className={button}
