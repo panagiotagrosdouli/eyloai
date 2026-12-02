@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   collectWorkspaceExport, WORKSPACE_EXPORT_TABLES, assertWorkspaceExportOwner,
   MAX_WORKSPACE_EXPORT_BYTES, WorkspaceExportSizeError, fetchWorkspaceExportPage,
@@ -252,3 +253,11 @@ test('download byte budget includes indentation used by the generated JSON file'
   }), error => error instanceof WorkspaceExportSizeError);
 });
 
+
+test('disposable PostgreSQL export probe uses each table primary key instead of assuming an id column', () => {
+  const runner = readFileSync(new URL('../scripts/integration/test-local-postgres.py', import.meta.url), 'utf8');
+  assert.match(runner, /pg_catalog\.pg_constraint/);
+  assert.match(runner, /c\.contype = 'p'/);
+  assert.match(runner, /order by %I limit 1/);
+  assert.doesNotMatch(runner, /target='eylo_directory' then 'user_id' else 'id'/);
+});
