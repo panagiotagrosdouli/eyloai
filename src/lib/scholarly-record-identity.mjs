@@ -1,4 +1,5 @@
 const textKey = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+let unmatchedRecordSequence = 0;
 export function scholarlyDoi(value) {
   let doi = String(value || '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
   try { doi = decodeURIComponent(doi); } catch { /* Opaque malformed encodings are not repaired by guessing. */ }
@@ -16,16 +17,53 @@ function sourceRecord(paper) {
   return [{ provider, record_url }];
 }
 
+function identityFor(paper) {
+  const doi = scholarlyDoi(paper.doi) || scholarlyDoi(paper.url);
+  if (doi) return { key: `doi:${doi}`, basis: 'doi', doi };
+
+  const title = textKey(paper.title);
+  const authors = textKey(paper.authors).split(' ').filter(author => author !== 'and').join(' ');
+  const year = String(paper.year ?? '').trim();
+  if (title && authors && /^\d{4}$/.test(year)) {
+    return { key: `title:${title}|year:${year}|authors:${authors}`, basis: 'title_author_year_metadata' };
+  }
+
+  const providerId = String(paper.id ?? '').trim();
+  if (providerId) {
+    let provider = String(paper.source_index || '').trim().toLowerCase();
+    if (!provider) {
+      try { provider = new URL(providerId).hostname.toLowerCase(); } catch { /* Use the supplied source label below. */ }
+    }
+    provider ||= String(paper.source || 'unknown').trim().toLowerCase();
+    return { key: `provider-id:${provider}:${providerId}`, basis: 'provider_record_id', warning: true };
+  }
+
+  // A record URL is a stable identity only for that provider record. Do not
+  // infer DOI identity from arbitrary URL path fragments.
+  const recordUrl = sourceRecord(paper)[0]?.record_url;
+  if (recordUrl) return { key: `provider-url:${recordUrl}`, basis: 'provider_record_url', warning: true };
+
+  // With insufficient metadata there is no defensible cross-provider key.
+  // Keep the row separate; a process-unique key also avoids UI/list collisions.
+  unmatchedRecordSequence += 1;
+  return {
+    key: `unmatched:${unmatchedRecordSequence}`,
+    basis: 'insufficient_metadata',
+    warning: true,
+  };
+}
+
 /** Preserve provider provenance without converting co-indexing into independent studies. */
 export function mergeScholarlyRecords(records) {
   const unique = new Map();
   for (const paper of records) {
-    const doi = scholarlyDoi(paper.doi) || scholarlyDoi(paper.url);
-    const key = doi ? `doi:${doi}` : `title:${textKey(paper.title)}|year:${paper.year || ''}|authors:${textKey(paper.authors)}`;
+    const identity = identityFor(paper);
+    const { key, basis, doi } = identity;
     const provenance = sourceRecord(paper);
     const existing = unique.get(key);
     if (!existing) {
-      unique.set(key, { ...paper, _dedupeKey: key, identity_basis: doi ? 'doi' : 'title_author_year_metadata',
+      unique.set(key, { ...paper, _dedupeKey: key, identity_basis: basis,
+        ...(identity.warning ? { identity_warning: true } : {}),
         indexed_by: provenance.map(source => source.provider), source_records: provenance,
         summary_source: hasSummary(paper.summary) ? (provenance[0]?.provider || '') : '' });
       continue;

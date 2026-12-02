@@ -53,3 +53,23 @@ test('confirmed reservation has stable action id passed to exact release RPC', a
     await releaseUsage(reservation);
   } finally { globalThis.fetch = prev; }
 });
+
+test('malformed, incomplete or failed usage reservations fail closed before any model action', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const invalidResponses = [
+    new Response('{broken', { status: 200 }),
+    new Response(JSON.stringify({ allowed: true, used: 'bad' }), { status: 200 }),
+    new Response(JSON.stringify({ allowed: true, used: '1' }), { status: 200 }),
+    new Response(JSON.stringify({ allowed: 'true', used: 1 }), { status: 200 }),
+    new Response(JSON.stringify({ allowed: true, used: -1 }), { status: 200 }),
+    new Response(JSON.stringify([{ allowed: true, used: 1 }, { allowed: true, used: 2 }]), { status: 200 }),
+    new Response('{}', { status: 503 }),
+  ];
+  for (const response of invalidResponses) {
+    globalThis.fetch = async () => response;
+    await assert.rejects(() => reserveUsage(identity, usageState(identity)), error => error.code === 'USAGE_CONTROLS_UNAVAILABLE');
+  }
+  globalThis.fetch = async () => { throw new Error('simulated unavailable provider'); };
+  await assert.rejects(() => reserveUsage(identity, usageState(identity)), error => error.code === 'USAGE_CONTROLS_UNAVAILABLE');
+});

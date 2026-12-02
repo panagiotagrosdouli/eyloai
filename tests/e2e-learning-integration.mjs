@@ -1158,7 +1158,7 @@ try {
   const provenanceTitle = 'Coastal adaptation provenance fixture';
   const provenanceDoi = '10.1234/coastal-provenance-fixture';
   await page.route('https://api.openalex.org/**', route => json(route, { results: route.request().url().includes('/works?') ? [{
-    id: 'https://openalex.org/W1234', doi: `https://doi.org/${provenanceDoi}`, title: provenanceTitle, publication_year: 2025, type: 'article', authorships: [],
+    id: 'https://openalex.org/W1234', doi: `https://doi.org/${provenanceDoi}`, title: provenanceTitle, publication_year: 2025, type: 'article', authorships: [{ author: { id: 'https://openalex.org/A1234', display_name: 'Fixture Researcher' } }],
   }] : [] }));
   await page.route('https://api.crossref.org/**', route => json(route, { message: { items: [{ DOI: provenanceDoi, title: [provenanceTitle], published: { 'date-parts': [[2025]] }, type: 'journal-article', abstract: '<jats:p>Coastal adaptation provenance fixture abstract.</jats:p>' }] } }));
   await page.route('https://export.arxiv.org/**', route => route.fulfill({ status: 200, headers, contentType: 'application/atom+xml', body: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>' }));

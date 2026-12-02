@@ -58,6 +58,9 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
       source_records: Array.isArray(paper.source_records) ? paper.source_records : [],
       summary_source: typeof paper.summary_source === 'string' ? paper.summary_source : '',
       metadata_conflict: Boolean(paper.metadata_conflict),
+      identity_basis: ['doi', 'title_author_year_metadata', 'provider_record_id', 'provider_record_url', 'insufficient_metadata'].includes(paper.identity_basis)
+        ? paper.identity_basis : '',
+      identity_warning: Boolean(paper.identity_warning),
       authorships: Array.isArray(paper.authorships) ? paper.authorships : [],
       openalex_topics: Array.isArray(paper.openalex_topics) ? paper.openalex_topics : [],
       referenced_work_ids: Array.isArray(paper.referenced_work_ids) ? paper.referenced_work_ids : [],

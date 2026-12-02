@@ -37,11 +37,12 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
   const candidates = reviewableClaims(analysis);
   const byId = new Map(candidates.map(claim => [claim.id, claim]));
   const accepted = new Map();
+  const disputed = new Set();
 
   for (const review of Array.isArray(reviews) ? reviews : []) {
-    if (!review || typeof review !== 'object' || review.verdict !== 'supported') continue;
+    if (!review || typeof review !== 'object' || !['supported', 'contradicted'].includes(review.verdict)) continue;
     const original = byId.get(review.claim_id);
-    if (!original || accepted.has(review.claim_id)) continue;
+    if (!original) continue;
     const sourceMatch = /^P([1-9]\d*)$/.exec(String(review.source_id || ''));
     if (!sourceMatch) continue;
     const sourceNumber = Number(sourceMatch[1]);
@@ -54,6 +55,11 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     const normalizedQuote = normalized(quote);
     if (normalizedQuote.length < MIN_QUOTE_LENGTH || !abstractText.includes(normalizedQuote)) continue;
 
+    if (review.verdict === 'contradicted') {
+      disputed.add(review.claim_id);
+      continue;
+    }
+    if (accepted.has(review.claim_id)) continue;
     accepted.set(review.claim_id, {
       source_id: reference,
       source_url: typeof paper.url === 'string' && /^https:\/\//i.test(paper.url) ? paper.url : '',
@@ -61,6 +67,8 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
       evidence_review_label: 'AI-reviewed excerpt (not independent verification)',
     });
   }
+
+  for (const id of disputed) accepted.delete(id);
 
   const filter = (field, prefix) => (Array.isArray(analysis[field]) ? analysis[field] : [])
     .flatMap((item, index) => {
@@ -75,6 +83,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
       status: 'model_assessed',
       claims_checked: candidates.length,
       claims_retained: accepted.size,
+      claims_with_conflicting_evidence: disputed.size,
       limitation: 'Source excerpts were checked against retrieved abstracts and assessed by a model; this is not peer review or independent scientific verification.',
     },
   };

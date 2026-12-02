@@ -1,5 +1,6 @@
 import { getBillingStatus } from '@/lib/billing';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
+import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { mergeWorkspaceProfile, assertCanonicalProfileWrite } from '@/lib/profile-merge.mjs';
 import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/legacy-profile-schema.mjs';
 import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
@@ -258,9 +259,20 @@ function entityRepository({ table }) {
       }
       await assertCreateAllowed(table, user);
       const write = splitPayload(payload);
-      const { data, error } = await requireSupabase().from(table).insert({ user_id: user.id, ...write }).select('*').single();
+      const stableId = ['watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
+        ? payload.id : null;
+      const { data, error } = await requireSupabase().from(table)
+        .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
+      if (error && stableId && error.code === '23505') {
+        const { data: existing, error: lookupError } = await requireSupabase().from(table)
+          .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
+        if (!lookupError && existing?.id === stableId && existing.user_id === user.id
+          && JSON.stringify(existing.data) === JSON.stringify(write.data)) return rowToEntity(existing);
+      }
       if (error) throw workspaceDataError(error);
       const entity = rowToEntity(data);
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'create' });
       if (table === 'saved_papers') recordActivation('paper');
       if (table === 'projects') {
         recordActivation('project');
@@ -283,6 +295,8 @@ function entityRepository({ table }) {
       if (data?.project?.user_id !== user.id || !Array.isArray(data?.papers) || data.papers.some(paper => paper?.user_id !== user.id)) {
         throw Object.assign(new Error('The research project could not be verified for this account.'), { code: 'ENTITY_OWNER_MISMATCH' });
       }
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'create' });
+      if (data.papers.length) workspaceSync.publish({ ownerId: user.id, table: 'saved_papers', operation: 'create' });
       const project = rowToEntity(data.project);
       if (containsSavedEyraOutput(payload)) trackEyraFollowthrough('project');
       recordActivation('project');
@@ -303,6 +317,7 @@ function entityRepository({ table }) {
       if (table === 'projects' && containsSavedEyraOutput(patch)) {
         trackEyraFollowthrough('project');
       }
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return rowToEntity(data);
     },
     /**
@@ -326,6 +341,7 @@ function entityRepository({ table }) {
       if (table === 'projects' && containsSavedEyraOutput(patch)) {
         trackEyraFollowthrough('project');
       }
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return rowToEntity(row);
     },
     async completeRecurrence(entityId, expectedUpdatedDate, expectedOwnerId = null) {
@@ -341,6 +357,7 @@ function entityRepository({ table }) {
       if (!data?.completed || data.completed.user_id !== user.id) {
         throw Object.assign(new Error('The task completion could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
       }
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return {
         completed: rowToEntity(data.completed),
         next: data.next ? rowToEntity(data.next) : null,
@@ -357,6 +374,7 @@ function entityRepository({ table }) {
       if (!data?.some(row => row.id === entityId)) {
         throw Object.assign(new Error('Record was not found or access was denied.'), { code: 'ENTITY_NOT_FOUND' });
       }
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
       return { id: entityId };
     },
     async clear() {
@@ -364,6 +382,7 @@ function entityRepository({ table }) {
       const user = await currentUser();
       const { error } = await requireSupabase().from(table).delete().eq('user_id', user.id);
       if (error) throw workspaceDataError(error);
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'clear' });
       return { cleared: true };
     },
   };

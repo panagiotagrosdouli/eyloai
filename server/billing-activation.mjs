@@ -15,6 +15,7 @@ export function isBillingTestEnabled(env = process.env) {
   const projectRef = REF_FROM_URL.exec(config.url)?.[1];
   return Boolean(
     projectRef
+    && env.VERCEL_ENV !== 'production'
     && !EXCLUDED_REFS.has(projectRef)
     && env.EYLO_ENVIRONMENT === 'staging'
     && env.EYLO_BILLING_TEST_ENABLED === '1'

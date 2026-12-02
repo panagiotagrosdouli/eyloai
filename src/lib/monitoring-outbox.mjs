@@ -1,0 +1,107 @@
+export const MONITORING_OUTBOX_KEY = 'eylo_monitoring_outbox_v1';
+const MAX_QUEUE_ITEMS = 500;
+const MAX_ENTRY_BYTES = 256 * 1024;
+const BUCKETS = new Set(['watchlists', 'discoveries', 'notifications']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function validEntry(item) {
+  return Boolean(item && typeof item === 'object' && !Array.isArray(item)
+    && typeof item.ownerId === 'string' && item.ownerId
+    && typeof item.operationId === 'string' && item.operationId
+    && UUID.test(item.itemId) && BUCKETS.has(item.bucket)
+    && ['create', 'update', 'delete'].includes(item.operation));
+}
+
+function readQueue(storage) {
+  try {
+    const value = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY) || '[]');
+    return Array.isArray(value) ? value.filter(validEntry).slice(-MAX_QUEUE_ITEMS) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(storage, queue) {
+  storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
+}
+
+export function enqueueMonitoringWrite(storage, entry) {
+  if (!validEntry(entry)
+    || (entry.operation === 'create' && (!entry.payload || typeof entry.payload !== 'object' || Array.isArray(entry.payload)))
+    || (entry.operation === 'update' && (!entry.patch || typeof entry.patch !== 'object' || Array.isArray(entry.patch)))) {
+    throw new Error('A valid owner-scoped monitoring write is required.');
+  }
+  if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > MAX_ENTRY_BYTES) {
+    throw new Error('Monitoring write exceeds the local retry queue limit.');
+  }
+  const queue = readQueue(storage);
+  if (!queue.some(item => item.operationId === entry.operationId)) {
+    if (queue.length >= MAX_QUEUE_ITEMS) throw new Error('The local monitoring retry queue is full.');
+    queue.push({ ...entry, attempts: 0, retryAt: 0 });
+    writeQueue(storage, queue);
+  }
+  return queue.length;
+}
+
+export function pendingMonitoringWrites(storage, ownerId = null) {
+  return readQueue(storage).filter(item => !ownerId || item.ownerId === ownerId);
+}
+
+/** Overlay queued local writes on a remote snapshot so a failed sync is visible and recoverable. */
+export function overlayPendingMonitoringWrites(collections, storage, ownerId) {
+  const result = Object.fromEntries(Object.entries(collections).map(([key, rows]) => [key, [...rows]]));
+  for (const item of pendingMonitoringWrites(storage, ownerId)) {
+    const rows = result[item.bucket];
+    if (!rows) continue;
+    const index = rows.findIndex(row => row?.id === item.itemId);
+    if (item.operation === 'delete') {
+      if (index >= 0) rows.splice(index, 1);
+    } else if (item.operation === 'update') {
+      if (index >= 0) rows[index] = { ...rows[index], ...item.patch };
+    } else if (index < 0) {
+      rows.unshift({ ...item.payload, id: item.itemId });
+    } else if (item.operation === 'create') {
+      rows[index] = { ...rows[index], ...item.payload, id: item.itemId };
+    }
+  }
+  return result;
+}
+
+export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = Date.now() }) {
+  if (!ownerId || !isOwner(ownerId)) return { saved: 0, pending: pendingMonitoringWrites(storage, ownerId).length };
+  let queue = readQueue(storage);
+  let saved = 0;
+  const blockedItems = new Set();
+
+  for (const item of queue) {
+    if (item.ownerId !== ownerId || blockedItems.has(item.itemId) || Number(item.retryAt || 0) > now) continue;
+    if (!isOwner(ownerId)) break;
+    const repository = repositories[item.bucket];
+    if (!repository) {
+      blockedItems.add(item.itemId);
+      continue;
+    }
+    try {
+      if (item.operation === 'create') {
+        await repository.create({ ...item.payload, id: item.itemId }, ownerId);
+      } else if (item.operation === 'update') {
+        await repository.update(item.itemId, item.patch, ownerId);
+      } else {
+        await repository.delete(item.itemId, ownerId);
+      }
+      if (!isOwner(ownerId)) break;
+      queue = queue.filter(candidate => candidate.operationId !== item.operationId);
+      writeQueue(storage, queue);
+      saved += 1;
+    } catch {
+      blockedItems.add(item.itemId);
+      queue = queue.map(candidate => candidate.operationId === item.operationId
+        ? { ...candidate, attempts: Number(candidate.attempts || 0) + 1,
+          retryAt: now + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))) }
+        : candidate);
+      writeQueue(storage, queue);
+    }
+  }
+
+  return { saved, pending: pendingMonitoringWrites(storage, ownerId).length };
+}

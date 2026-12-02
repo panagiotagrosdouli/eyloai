@@ -1,4 +1,5 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
+import { classifyRemotiveLocation, normalizeRemotiveItem, parseRemotiveSnapshot, plainText } from '../src/lib/remotive-feed.mjs';
 const FEEDS = [
   { source: 'Arbeitnow Europe', url: 'https://www.arbeitnow.com/api/job-board-api?page=1', region: 'Europe' },
   { source: 'Arbeitnow UK', url: 'https://www.arbeitnow.co.uk/api/job-board-api?page=1', region: 'United Kingdom' },
@@ -6,34 +7,8 @@ const FEEDS = [
 const REMOTIVE_FEED_URL = 'https://raw.githubusercontent.com/panagiotagrosdouli/eyloai/career-feed/remotive-jobs.json';
 const TIMEOUT_MS = 10000;
 const MAX_ITEMS_PER_FEED = 300;
-const MAX_REMOTIVE_ITEMS = 100;
+const MAX_REMOTIVE_ITEMS = 500;
 
-function decodeEntities(value = '') {
-  return String(value)
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_, number) => {
-      const codePoint = Number(number);
-      return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ' ';
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, number) => {
-      const codePoint = parseInt(number, 16);
-      return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ' ';
-    });
-}
-
-function plainText(value = '') {
-  return decodeEntities(value)
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 function safePostingUrl(value) {
   try {
     const url = new URL(value);
@@ -49,43 +24,34 @@ function normalizeJob(job, feed) {
   const sourceUrl = safePostingUrl(job.url);
   const title = plainText(job.title || '');
   if (!sourceUrl || !title) return null;
+  const country = plainText(job.location || feed.region);
+  const geographic = classifyRemotiveLocation(country);
+  const feedRegion = feed.region === 'Europe' || feed.region === 'United Kingdom' ? 'europe' : '';
+  const eligibleRegions = geographic.location_scope === 'worldwide' || geographic.eligible_regions.length
+    ? geographic.eligible_regions
+    : feedRegion ? [feedRegion] : [];
   return {
     id: feed.source.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + String(job.slug || job.id || sourceUrl),
     title,
     organization: plainText(job.company_name || ''),
-    country: plainText(job.location || feed.region),
+    country,
     description: plainText(job.description || '').slice(0, 700),
     published_at: Number.isFinite(Number(job.created_at)) && Number(job.created_at) > 0
       ? new Date(Number(job.created_at) * 1000).toISOString() : '',
     work_arrangement: job.remote === true ? 'Remote' : '',
-    deadline: '',
+    salary: plainText(job.salary || ''),
+    job_type: plainText(job.job_type || job.employment_type || ''),
+    deadline: String(job.deadline || job.application_deadline || ''),
     source: feed.source,
     source_url: sourceUrl,
+    location_scope: geographic.location_scope === 'unspecified' && feedRegion ? 'restricted' : geographic.location_scope,
+    eligible_regions: eligibleRegions,
   };
 }
 
 function normalizeRemotiveJob(job) {
-  try {
-    const sourceUrl = new URL(job?.source_url || job?.url);
-    if (sourceUrl.protocol !== 'https:' || !['remotive.com', 'www.remotive.com'].includes(sourceUrl.hostname.toLowerCase())) return null;
-    const title = plainText(job?.title || '');
-    const id = String(job?.id || '').trim();
-    if (!title || !id) return null;
-    return {
-      id,
-      title,
-      organization: plainText(job?.organization || job?.company_name || ''),
-      country: plainText(job?.country || job?.candidate_required_location || 'Remote'),
-      description: plainText(job?.description || '').slice(0, 700),
-      published_at: String(job?.published_at || job?.publication_date || '').slice(0, 40),
-      work_arrangement: 'Remote',
-      deadline: '',
-      source: 'Remotive',
-      source_url: sourceUrl.toString(),
-    };
-  } catch {
-    return null;
-  }
+  const item = normalizeRemotiveItem(job);
+  return item ? { ...item, description: item.description.slice(0, 700) } : null;
 }
 
 async function loadRemotiveJobs() {
@@ -94,15 +60,13 @@ async function loadRemotiveJobs() {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!upstream.ok) throw new Error('Remotive snapshot returned ' + upstream.status);
-  const snapshot = await upstream.json();
-  if (snapshot?.source !== 'Remotive' || !Array.isArray(snapshot?.items) || !snapshot.items.length || !Number.isFinite(Date.parse(snapshot.retrieved_at))) {
-    throw new Error('Remotive snapshot is invalid.');
-  }
+  const snapshot = parseRemotiveSnapshot(await upstream.text());
   const items = snapshot.items.slice(0, MAX_REMOTIVE_ITEMS).map(normalizeRemotiveJob).filter(Boolean);
   if (!items.length) throw new Error('Remotive snapshot has no usable listings.');
   return {
     items,
     retrieved_at: typeof snapshot.retrieved_at === 'string' ? snapshot.retrieved_at : null,
+    age_hours: Math.max(0, (Date.now() - Date.parse(snapshot.retrieved_at)) / 3600000),
   };
 }
 
@@ -131,11 +95,19 @@ export default async function handler(request, response) {
   const results = await Promise.allSettled(requests);
   const items = results.flatMap((result, index) => result.status !== 'fulfilled'
     ? []
-    : index === FEEDS.length ? result.value.items : result.value);
+    : index === FEEDS.length ? result.value.items.map(item => ({
+      ...item,
+      snapshot_retrieved_at: result.value.retrieved_at,
+      snapshot_is_stale: result.value.age_hours > 48,
+    })) : result.value);
   const remoteSnapshotResult = results[FEEDS.length];
   let remotiveSnapshotAt = null;
+  let remotiveSnapshotAgeHours = null;
+  let remotiveSnapshotIsStale = false;
   if (remoteSnapshotResult && remoteSnapshotResult.status === 'fulfilled') {
     remotiveSnapshotAt = remoteSnapshotResult.value.retrieved_at;
+    remotiveSnapshotAgeHours = remoteSnapshotResult.value.age_hours;
+    remotiveSnapshotIsStale = remotiveSnapshotAgeHours > 48;
   }
   const failed = results.flatMap((result, index) => result.status === 'rejected' ? [sourceNames[index]] : []);
   if (!items.length) {
@@ -154,6 +126,8 @@ export default async function handler(request, response) {
     remotive_attribution_url: 'https://remotive.com/remote-jobs/api',
     remotive_provider_delay_hours: 24,
     remotive_snapshot_retrieved_at: remotiveSnapshotAt,
+    remotive_snapshot_age_hours: remotiveSnapshotAgeHours,
+    remotive_snapshot_is_stale: remotiveSnapshotIsStale,
     items,
     failed_sources: failed,
   });

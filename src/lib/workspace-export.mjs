@@ -22,7 +22,8 @@ export const PRIVATE_WORKSPACE_EXPORT_TABLES = Object.freeze([
   'study_flashcard_decks', 'activity_events', 'time_entries',
   'quizzes', 'quiz_questions', 'quiz_attempts',
   'learning_courses', 'learning_lessons', 'learning_enrollments', 'learning_lesson_progress',
-  'eylo_files', 'eylo_file_versions', 'eyra_conversations', 'eyra_messages', 'grant_applications',
+  'eylo_files', 'eylo_file_versions', 'eyra_conversations', 'eyra_messages',
+  'eyra_memory_preferences', 'eyra_memories', 'grant_applications',
   'research_datasets', 'eylo_api_token_events',
 ]);
 
@@ -31,7 +32,7 @@ export const PRIVATE_WORKSPACE_EXPORT_TABLES = Object.freeze([
 // that a table is missing from its schema. Permission, network and other
 // errors must still fail the entire export.
 export const OPTIONAL_WORKSPACE_EXPORT_TABLES = Object.freeze([
-  'eyra_conversations', 'eyra_messages', 'grant_applications',
+  'eyra_conversations', 'eyra_messages', 'eyra_memory_preferences', 'eyra_memories', 'grant_applications',
   'eylo_directory', 'eylo_teams', 'eylo_team_invites',
   'eylo_team_members', 'eylo_connections', 'eylo_community_posts',
   'eylo_peer_submissions', 'eylo_peer_reviews', 'eylo_feedback',
@@ -57,7 +58,7 @@ export const WORKSPACE_EXPORT_TABLES = Object.freeze([
 export function workspaceExportQuery(table) {
   if (!WORKSPACE_EXPORT_TABLES.includes(table)) throw new Error('Unknown workspace export collection.');
   return {
-    key: table === 'eylo_directory' ? 'user_id' : 'id',
+    key: ['eylo_directory', 'eyra_memory_preferences'].includes(table) ? 'user_id' : 'id',
     columns: table === 'eylo_api_tokens'
       ? 'id,user_id,name,project_ids,expires_at,revoked_at,created_date,updated_date'
       : '*',

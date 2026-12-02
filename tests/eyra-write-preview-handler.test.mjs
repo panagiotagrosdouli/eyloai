@@ -45,8 +45,9 @@ function fixtureFetch(output, observed) {
     if (path === 'https://api.openai.com/v1/responses') {
       const body = JSON.parse(options.body);
       assert.equal(body.store, false);
-      assert.equal(body.tools.length, 2);
-      assert.deepEqual(body.tools.map(tool => tool.name).sort(), ['library.save_paper', 'project.create']);
+      assert.equal(body.tools.length, 1);
+      assert.deepEqual(body.tools.map(tool => tool.name), ['project_create']);
+      assert.ok(body.tools.every(tool => /^[A-Za-z0-9_-]{1,64}$/.test(tool.name)));
       assert.match(body.instructions, /preview-only request/);
       return new Response(JSON.stringify({
         status: 'completed', id: 'resp_fixture', model: 'fixture-model', output,
@@ -60,7 +61,7 @@ test('preview API returns proposed project fields without calling any workspace 
   const prior = globalThis.fetch;
   const calls = [];
   globalThis.fetch = fixtureFetch([{
-    type: 'function_call', name: 'project.create', call_id: 'call_a',
+    type: 'function_call', name: 'project_create', call_id: 'call_a',
     arguments: JSON.stringify({ title: 'Research audit', description: 'Draft only', goal: 'Reproducibility', milestones: '', tasks: '' }),
   }], calls);
   try {
@@ -83,7 +84,7 @@ test('malicious model-proposed action never reaches the executor', async () => {
   const prior = globalThis.fetch;
   const calls = [];
   globalThis.fetch = fixtureFetch([{
-    type: 'function_call', name: 'project.list', call_id: 'call_bad', arguments: '{}',
+    type: 'function_call', name: 'project_list', call_id: 'call_bad', arguments: '{}',
   }], calls);
   try {
     const response = responseMock();

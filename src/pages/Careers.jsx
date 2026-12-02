@@ -5,9 +5,14 @@ import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib
 import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
-import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
+import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, filterCareerItemsByRegion, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
 
 const TOPICS = ['PhD climate research', 'postdoctoral AI', 'public health research'];
+const REVIEW_FLAG_LABELS = {
+  applicant_payment: 'The description appears to require an applicant payment. Verify independently before proceeding.',
+  salary_description_mismatch: 'The salary field and description may conflict. Check the original listing.',
+  location_description_mismatch: 'The title and provider location may conflict. Check the original listing.',
+};
 
 export default function Careers() {
   const [params, setParams] = useSearchParams();
@@ -32,6 +37,7 @@ export default function Careers() {
   const [searchedQuery, setSearchedQuery] = useState('');
   const [sourceQuery, setSourceQuery] = useState('');
   const [country, setCountry] = useState('');
+  const [eligibilityRegion, setEligibilityRegion] = useState('');
   const activeSearch = useRef(null);
   const supervisorRequest = useRef(null);
   const [supervisors, setSupervisors] = useState([]);
@@ -60,7 +66,19 @@ export default function Careers() {
   const showPhdSources = phdEntry || /\b(?:ph\.?d\.?|doctoral|doctorate)\b/i.test(query);
   const phdLinks = useMemo(() => phdSourceLinks(query || searchedQuery), [query, searchedQuery]);
 
-  const rankedItems = useMemo(() => rankCareers(items.filter(item => !country || item.country === country), cvText, searchedQuery), [items, cvText, searchedQuery, country]);
+  const rankedItems = useMemo(() => rankCareers(
+    filterCareerItemsByRegion(items.filter(item => !item.snapshot_is_stale && (!country || item.country === country)), eligibilityRegion),
+    cvText,
+    searchedQuery,
+  ), [items, cvText, searchedQuery, country, eligibilityRegion]);
+  const staleItems = useMemo(() => rankCareers(
+    filterCareerItemsByRegion(items.filter(item => item.snapshot_is_stale && (!country || item.country === country)), eligibilityRegion),
+    '',
+    searchedQuery,
+  ), [items, searchedQuery, country, eligibilityRegion]);
+  const remotiveSnapshotAgeHours = remotiveSnapshotAt && Number.isFinite(Date.parse(remotiveSnapshotAt))
+    ? Math.max(0, Math.floor((Date.now() - Date.parse(remotiveSnapshotAt)) / 3600000))
+    : null;
 
   const runSearch = async (term, page = 0) => {
     const clean = String(term || '').trim();
@@ -118,7 +136,8 @@ export default function Careers() {
       notices.push('Some sources are temporarily unavailable (' + unavailableSources.join(', ') + '). Search coverage is incomplete. Retry or check the original source.');
     }
     if (general?.remotive_snapshot_retrieved_at && Date.now() - Date.parse(general.remotive_snapshot_retrieved_at) > 48 * 60 * 60 * 1000) {
-      notices.push('The Remotive snapshot is over 48 hours old. Availability must be checked on the original posting.');
+      const ageHours = Math.floor((Date.now() - Date.parse(general.remotive_snapshot_retrieved_at)) / 3600000);
+      notices.push(`The last valid Remotive snapshot is ${ageHours} hours old. Older listings are shown for reference and are not confirmed current; verify availability at the original posting.`);
     }
     setSourceNotice(notices.join(' '));
     if (initialResearchResult.status === 'rejected' && generalResult.status === 'rejected') {
@@ -193,7 +212,7 @@ export default function Careers() {
           <div className="mx-auto mt-2 flex max-w-4xl flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
             <span>Search terms go to EURAXESS · job feeds are matched locally</span> <span aria-hidden="true">·</span> <a href="https://www.arbeitnow.com/" target="_blank" rel="noreferrer" className="hover:underline">Europe/UK listings by Arbeitnow</a> <span aria-hidden="true">·</span> <a href="https://remotive.com/remote-jobs/api" target="_blank" rel="noreferrer" className="hover:underline">Remote listings by Remotive</a>
             {sourceUrl && <a href={sourceUrl} target="_blank" rel="noreferrer" className="hover:underline">Source search <ExternalLink size={11} className="inline" /></a>}
-            <p className="basis-full text-[10px] leading-5">Remotive listings can be delayed by the provider and EYLO refreshes the snapshot daily.{remotiveSnapshotAt ? ' Snapshot refreshed ' + new Date(remotiveSnapshotAt).toLocaleString() + '.' : ''}</p>
+            <p className="basis-full text-[10px] leading-5">Remotive delays public jobs by up to 24 hours; EYLO checks once per day.{remotiveSnapshotAt ? ` Last valid snapshot: ${remotiveSnapshotAgeHours} hours ago (${new Date(remotiveSnapshotAt).toLocaleString()}).` : ' Snapshot age is unavailable.'}</p>
           </div>
         </form>
       </section>
@@ -234,6 +253,7 @@ export default function Careers() {
             </div>
           )}
           {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+          <label className="block text-sm">Eligibility region<select aria-label="Eligibility region" value={eligibilityRegion} onChange={event => setEligibilityRegion(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All listings; restrictions shown</option><option value="europe">Europe or worldwide</option><option value="usa">USA or worldwide</option><option value="other">Other specified regions or worldwide</option></select></label>
           {loading && <div role="status" className="flex items-center gap-3 rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" />Searching EURAXESS and loading Europe/UK and remote listings…</div>}
           {!loading && !error && items.length > 0 && <p className="text-xs text-muted-foreground">{rankedItems.length} matching research, Europe/UK and remote roles · {retrievedAt ? 'updated ' + new Date(retrievedAt).toLocaleString() : 'current source records'} · sorted by {cvText ? 'CV overlap' : 'search relevance'}</p>}
           {!loading && rankedItems.map(item => (
@@ -242,9 +262,16 @@ export default function Careers() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-primary">{item.source}</span>
                   {item.country && <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"><MapPin size={11} />{item.country}</span>}
+                  {item.location_scope === 'worldwide' && <span className="rounded-full border border-emerald-500/30 px-2 py-1 text-[9px] text-emerald-700">Worldwide remote</span>}
+                  {item.location_scope === 'restricted' && <span className="rounded-full border border-amber-500/30 px-2 py-1 text-[9px] text-amber-700">Geographic restrictions apply</span>}
+                  {item.location_scope === 'unspecified' && <span className="rounded-full border border-border px-2 py-1 text-[9px] text-muted-foreground">Eligibility not specified</span>}
                 </div>
                 {item.deadline && <span className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground">Deadline {item.deadline}</span>}
               </div>
+              {item.salary && <p className="mt-2 text-xs text-muted-foreground"><strong className="text-foreground">Provider salary description:</strong> {item.salary}</p>}
+              {item.job_type && <p className="mt-1 text-xs text-muted-foreground"><strong className="text-foreground">Employment type:</strong> {item.job_type.replace(/[_-]+/g, ' ')}</p>}
+              {item.snapshot_is_stale && <p role="note" className="mt-3 rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">This listing comes from an old Remotive snapshot and may no longer be available. Verify it at the source.</p>}
+              {item.review_flags?.length > 0 && <ul aria-label="Listing review flags" className="mt-3 space-y-2">{item.review_flags.map(flag => <li key={flag} role="note" className="rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">{REVIEW_FLAG_LABELS[flag] || 'Review this listing carefully against its original source.'}</li>)}</ul>}
               {item.published_at && <p className="mt-2 text-xs text-muted-foreground">Published {item.published_at.slice(0, 10)}</p>}
               <h2 className="mt-3 font-serif text-xl leading-7 text-foreground">{item.title}</h2>
               {item.organization && <p className="mt-1 text-sm font-medium text-muted-foreground">{item.organization}</p>}
@@ -257,6 +284,12 @@ export default function Careers() {
               </div>
             </article>
           ))}
+          {!loading && staleItems.length > 0 && <details className="rounded-xl border border-amber-500/30 bg-amber-50/40 p-4 text-sm text-amber-950">
+            <summary className="cursor-pointer font-semibold">Older Remotive snapshot listings ({staleItems.length}) · not treated as current matches</summary>
+            <p className="mt-2 text-xs">Last valid snapshot: {remotiveSnapshotAt ? new Date(remotiveSnapshotAt).toLocaleString() : 'timestamp unavailable'}. Verify availability and eligibility at Remotive before acting.</p>
+            <ul className="mt-3 space-y-2">{staleItems.map(item => <li key={item.id}><a href={item.source_url} target="_blank" rel="noopener noreferrer" className="font-medium underline">{item.title}</a>{item.country ? ` · ${item.country}` : ''}{item.salary ? ` · ${item.salary}` : ''}</li>)}</ul>
+          </details>}
+          {!loading && items.length > 0 && !rankedItems.length && !staleItems.length && <p role="status" className="rounded-lg border border-border p-3 text-xs text-muted-foreground">No listings match the selected eligibility region. Location restrictions remain provider supplied; verify each original posting.</p>}
           {!loading && hasMore && <button type="button" onClick={() => runSearch(searchedQuery, resultPage + 1)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Load more EURAXESS results</button>}
           {!loading && !error && items.length === 0 && <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center"><Briefcase size={24} className="mx-auto text-muted-foreground" /><h2 className="mt-3 text-lg font-semibold text-foreground">Find your research role</h2><p className="mt-2 text-sm text-muted-foreground">Search by field, methods, skills, PhD or postdoctoral role.</p></div>}
         </div>

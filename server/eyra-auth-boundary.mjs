@@ -1,4 +1,5 @@
 import { readSupabaseApiConfig } from './supabase-config.mjs';
+import { isBillingTestEnabled } from './billing-activation.mjs';
 
 /** Owner identity and private entitlement lookup. Never trust browser-supplied user IDs. */
 export function supabaseServerKey() {
@@ -17,13 +18,7 @@ export function serverHeaders(key) {
 }
 
 export function billingActive() {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY
-    && process.env.STRIPE_WEBHOOK_SECRET
-    && process.env.STRIPE_PRO_PRICE_ID
-    && process.env.STRIPE_FOUNDER_PRICE_ID
-    && supabaseServerKey()
-  );
+  return isBillingTestEnabled();
 }
 
 export async function authenticate(authorization) {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck } from '@/lib/flashcards-domain.mjs';
 
 const EMPTY_DECK = { title: '', description: '', course: '', project_id: '', cards: [] };
@@ -32,6 +33,14 @@ export default function Flashcards() {
   const [revealed, setRevealed] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
   const dirty = !sameDeck(editor, baseline);
+
+  useWorkspaceSyncRefresh(user?.id, ['study_flashcard_decks', 'projects'], () => {
+    if (dirty || saving || reviewSaving) {
+      setNotice('Workspace data changed in another tab. Your unsaved deck remains here; reload before saving.');
+      return;
+    }
+    void load(ownerRef.current);
+  });
 
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;

@@ -39,6 +39,23 @@ test('live source records are saved with source metadata and selected project as
   assert.equal(created.source_index, 'OpenAlex');
 });
 
+test('incomplete scholarly identity warning persists with the source record', async () => {
+  let created;
+  await saveDiscoveredGapPaper({
+    entities: { SavedPaper: {
+      filter: async () => [],
+      create: async record => { created = record; return record; },
+    } },
+    paper: {
+      id: 'W-incomplete', title: 'Partial record', source_index: 'OpenAlex',
+      identity_basis: 'provider_record_id', identity_warning: true,
+      url: 'https://openalex.org/W-incomplete',
+    },
+  });
+  assert.equal(created.identity_basis, 'provider_record_id');
+  assert.equal(created.identity_warning, true);
+});
+
 test('DOI identity is normalized across provider IDs and duplicate records are reused', async () => {
   assert.deepEqual(researchPaperIdentity({ id: 'openalex:W1', doi: 'https://doi.org/10.1234/ABC.1' }), {
     doi: '10.1234/abc.1', sourceId: 'doi:10.1234/abc.1',

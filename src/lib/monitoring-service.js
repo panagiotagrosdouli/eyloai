@@ -5,14 +5,20 @@ import { loadPreferences } from '@/lib/preferences';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
 import { safeMonitoringSourceUrl, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import {
+  enqueueMonitoringWrite, flushMonitoringWrites, overlayPendingMonitoringWrites,
+  pendingMonitoringWrites,
+} from '@/lib/monitoring-outbox.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
 const write = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent(EVENT)); return value; };
-const id = () => `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+const id = () => globalThis.crypto.randomUUID();
 let hydrationPromise;
+let persistenceQueue = Promise.resolve();
+const queueFailures = new Set();
 
 const repositories = {
   watchlists: supabaseEntities.Watchlist,
@@ -22,21 +28,56 @@ const repositories = {
 
 function notify() { window.dispatchEvent(new CustomEvent(EVENT)); }
 
+function flushPendingWrites(ownerId) {
+  const task = persistenceQueue.catch(() => {}).then(async () => {
+    const result = await flushMonitoringWrites({
+      storage: localStorage, ownerId, repositories,
+      isOwner: candidate => isRadarCacheOwner(localStorage, candidate),
+    });
+    if (result.pending === 0) queueFailures.delete(ownerId);
+    notify();
+    return result;
+  });
+  persistenceQueue = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+function enqueueWrite(bucket, itemId, operation, values = {}) {
+  const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
+  if (!ownerId || !isRadarCacheOwner(localStorage, ownerId)) return;
+  try {
+    enqueueMonitoringWrite(localStorage, {
+      operationId: id(), ownerId, operation, bucket, itemId, ...values,
+    });
+    queueFailures.delete(ownerId);
+    notify();
+    void flushPendingWrites(ownerId).catch(() => {
+      queueFailures.add(ownerId);
+      notify();
+    });
+  } catch {
+    queueFailures.add(ownerId);
+    notify();
+  }
+}
+
 async function hydrateFromSupabase() {
   try {
     const initialSession = await getUsableSession({ required: true, validate: true });
     const ownerId = initialSession.user.id;
+    await flushPendingWrites(ownerId);
     const [watchlists, discoveries, notifications] = await Promise.all([
-      repositories.watchlists.list('-updated_date', 100),
-      repositories.discoveries.list('-created_date', 300),
-      repositories.notifications.list('-created_date', 100),
+      repositories.watchlists.list('-updated_date', 100, ownerId),
+      repositories.discoveries.list('-created_date', 300, ownerId),
+      repositories.notifications.list('-created_date', 100, ownerId),
     ]);
     // An earlier account may have signed out during the asynchronous reads.
     const currentSession = await getUsableSession({ required: true, validate: true });
     if (currentSession.user.id !== ownerId || !isRadarCacheOwner(localStorage, ownerId)) return;
-    localStorage.setItem(KEYS.watchlists, JSON.stringify(watchlists));
-    localStorage.setItem(KEYS.discoveries, JSON.stringify(discoveries));
-    localStorage.setItem(KEYS.notifications, JSON.stringify(notifications));
+    const merged = overlayPendingMonitoringWrites({ watchlists, discoveries, notifications }, localStorage, ownerId);
+    localStorage.setItem(KEYS.watchlists, JSON.stringify(merged.watchlists));
+    localStorage.setItem(KEYS.discoveries, JSON.stringify(merged.discoveries));
+    localStorage.setItem(KEYS.notifications, JSON.stringify(merged.notifications));
     notify();
   } catch (error) {
     // The local cache remains usable while a new Supabase migration is being
@@ -50,18 +91,16 @@ function hydrate() {
   return hydrationPromise;
 }
 
-function persistCreate(bucket, temporaryId, payload) {
-  const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
-  repositories[bucket].create(payload).then(created => {
-    if (!isRadarCacheOwner(localStorage, ownerId)) return;
-    const current = read(KEYS[bucket]);
-    write(KEYS[bucket], current.map(item => item.id === temporaryId ? created : item));
-  }).catch(() => {});
-}
+function persistCreate(bucket, itemId, payload) { enqueueWrite(bucket, itemId, 'create', { payload }); }
 
 function persistUpdate(bucket, itemId, patch) {
-  if (!String(itemId).includes('-') || String(itemId).split('-').length < 5) return;
-  repositories[bucket].update(itemId, patch).catch(() => {});
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(itemId))) return;
+  enqueueWrite(bucket, itemId, 'update', { patch });
+}
+
+function persistDelete(bucket, itemId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(itemId))) return;
+  enqueueWrite(bucket, itemId, 'delete');
 }
 
 export const monitoringStore = {
@@ -69,6 +108,10 @@ export const monitoringStore = {
   discoveries: () => read(KEYS.discoveries),
   notifications: () => read(KEYS.notifications),
   hydrate,
+  syncStatus() {
+    const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
+    return { pending: ownerId ? pendingMonitoringWrites(localStorage, ownerId).length : 0, failed: ownerId ? queueFailures.has(ownerId) : false };
+  },
   subscribe(callback) { window.addEventListener(EVENT, callback); void hydrate(); return () => window.removeEventListener(EVENT, callback); },
   addWatchlist(input) {
     const item = { id: id(), type: input.type || 'topic', query: input.query.trim(), active: true, createdAt: new Date().toISOString(), lastCheckedAt: null };
@@ -76,7 +119,7 @@ export const monitoringStore = {
     const { id: _id, ...payload } = item; persistCreate('watchlists', item.id, payload); return result;
   },
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  deleteWatchlist(itemId) { if (String(itemId).split('-').length >= 5) repositories.watchlists.delete(itemId).catch(() => {}); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
+  deleteWatchlist(itemId) { persistDelete('watchlists', itemId); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },

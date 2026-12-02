@@ -10,6 +10,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
 import { getResearchIdeaForNewProject } from '@/lib/discovery/workspaceSignup';
+import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
 const PROJECT_PAGE_SIZE = 100;
 
@@ -29,6 +31,7 @@ const FILTERS = [
 ];
 
 export default function Projects() {
+  const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
@@ -48,7 +51,15 @@ export default function Projects() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
-  useEffect(() => { loadProjects(); }, []);
+  useEffect(() => {
+    setProjects([]);
+    setHasMoreProjects(false);
+    setLoadingMore(false);
+    if (user?.id) void loadProjects(user.id);
+    else setLoading(false);
+  }, [user?.id]);
+
+  useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
 
   useEffect(() => {
     setSearchTerm(searchParams.get('q') || '');
@@ -65,38 +76,44 @@ export default function Projects() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const loadProjects = async () => {
+  const loadProjects = async (ownerId = user?.id) => {
+    if (!ownerId || ownerId !== user?.id) return;
     setLoading(true);
     setLoadError('');
     setError('');
     try {
-      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0);
+      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
+      if (ownerId !== user?.id) return;
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
+      if (ownerId !== user?.id) return;
       setProjects([]);
       setHasMoreProjects(false);
       setLoadError(failure?.message || 'Projects could not be loaded.');
     } finally {
-      setLoading(false);
+      if (ownerId === user?.id) setLoading(false);
     }
   };
 
   const loadOlderProjects = async () => {
-    if (loadingMore || !hasMoreProjects) return;
+    const ownerId = user?.id;
+    if (!ownerId || loadingMore || !hasMoreProjects) return;
     setLoadingMore(true);
     setLoadError('');
     try {
-      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, projects.length);
+      const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, projects.length, ownerId);
+      if (ownerId !== user?.id) return;
       setProjects(current => {
         const existingIds = new Set(current.map(project => project.id));
         return [...current, ...page.items.filter(project => !existingIds.has(project.id))];
       });
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
+      if (ownerId !== user?.id) return;
       setLoadError(failure?.message || 'Older projects could not be loaded.');
     } finally {
-      setLoadingMore(false);
+      if (ownerId === user?.id) setLoadingMore(false);
     }
   };
 

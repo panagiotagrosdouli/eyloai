@@ -119,13 +119,17 @@ export async function executeProjectTool(name, rawArguments, identity) {
     prefer: 'return=representation',
   };
 
-  if (['notes.list', 'tasks.list', 'calendar.list_events',
+  if (['notes.list', 'tasks.list', 'goals.list', 'habits.list', 'calendar.list_events', 'meetings.list', 'notifications.list',
     'learning.list_flashcard_decks', 'funding.list_saved_opportunities',
     'research.list_saved_researchers'].includes(name)) {
     const table = {
       'notes.list': 'notes',
       'tasks.list': 'life_tasks',
+      'goals.list': 'life_goals',
+      'habits.list': 'life_tasks',
       'calendar.list_events': 'calendar_events',
+      'meetings.list': 'meetings',
+      'notifications.list': 'notifications',
       'learning.list_flashcard_decks': 'study_flashcard_decks',
       'funding.list_saved_opportunities': 'saved_opportunities',
       'research.list_saved_researchers': 'saved_researchers',
@@ -136,11 +140,12 @@ export async function executeProjectTool(name, rawArguments, identity) {
       order: 'updated_date.desc',
       limit: '20',
     });
+    if (name === 'habits.list') params.set('data->>kind', 'eq.habit');
     const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/${table}?${params}`, {
       headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
     });
     if (!upstream.ok) throw new Error('Workspace records are unavailable.');
-    const rows = await upstream.json();
+    const rows = await boundedJsonResponse(upstream);
     if (!Array.isArray(rows)) throw new Error('Workspace service returned invalid records.');
     return rows.slice(0, 20).map(row => {
       if (typeof row?.id !== 'string' || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
@@ -152,6 +157,17 @@ export async function executeProjectTool(name, rawArguments, identity) {
         title: String(item.title || item.name || '').slice(0, 180),
         status: String(item.status || '').slice(0, 40),
         due_date: String(item.due_date || item.dueDate || '').slice(0, 60),
+        target_date: String(item.target_date || '').slice(0, 60),
+        area: String(item.area || '').slice(0, 40),
+        description: ['goals.list', 'habits.list'].includes(name) ? String(item.description || '').slice(0, 500) : '',
+        agenda: name === 'meetings.list' ? String(item.agenda || item.summary || '').slice(0, 500) : '',
+        participant_count: name === 'meetings.list' && Array.isArray(item.participants) ? Math.min(item.participants.length, 100) : null,
+        type: ['meetings.list', 'notifications.list'].includes(name) ? String(item.type || '').slice(0, 60) : '',
+        priority: name === 'notifications.list' ? String(item.priority || '').slice(0, 30) : '',
+        is_read: name === 'notifications.list' && typeof item.read === 'boolean' ? item.read : null,
+        dismissed: name === 'notifications.list' && typeof item.dismissed === 'boolean' ? item.dismissed : null,
+        created_at: ['meetings.list', 'notifications.list'].includes(name)
+          ? String(item.createdAt || row.created_date || '').slice(0, 40) : '',
         start_time: String(item.start_time || item.startTime || '').slice(0, 60),
         preview: name === 'notes.list' ? String(item.content || item.body || '').slice(0, 300) : '',
         source_url: ['funding.list_saved_opportunities', 'research.list_saved_researchers'].includes(name)
@@ -161,6 +177,107 @@ export async function executeProjectTool(name, rawArguments, identity) {
           : name === 'research.list_saved_researchers'
             ? 'saved_record_not_live_affiliation_verification' : '',
         updated_date: row.updated_date || '',
+      };
+    });
+  }
+  if (name === 'teams.list') {
+    const ownerParams = new URLSearchParams({
+      select: 'id,user_id,name,created_date', user_id: `eq.${identity.user.id}`,
+      order: 'created_date.desc', limit: '20',
+    });
+    const membersParams = new URLSearchParams({
+      select: 'team_id,user_id,role', user_id: `eq.${identity.user.id}`, limit: '20',
+    });
+    const [ownerResponse, memberResponse] = await Promise.all([
+      fetch(`${identity.supabaseUrl}/rest/v1/eylo_teams?${ownerParams}`, {
+        headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      }),
+      fetch(`${identity.supabaseUrl}/rest/v1/eylo_team_members?${membersParams}`, {
+        headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      }),
+    ]);
+    if (!ownerResponse.ok || !memberResponse.ok) throw new Error('Team workspace records are unavailable.');
+    const [ownedRows, memberships] = await Promise.all([
+      boundedJsonResponse(ownerResponse), boundedJsonResponse(memberResponse),
+    ]);
+    if (!Array.isArray(ownedRows) || !Array.isArray(memberships)) throw new Error('Team service returned invalid records.');
+    const roles = new Map();
+    for (const membership of memberships.slice(0, 20)) {
+      if (membership?.user_id === identity.user.id && RUN_UUID.test(membership?.team_id || '')
+        && ['member', 'admin'].includes(membership.role)) roles.set(membership.team_id, membership.role);
+    }
+    const owned = ownedRows.slice(0, 20).filter(row => RUN_UUID.test(row?.id || '')
+      && row.user_id === identity.user.id && typeof row.name === 'string')
+      .map(row => ({ id: row.id, name: row.name.slice(0, 100), role: 'owner', created_date: row.created_date || '' }));
+    const memberIds = [...roles.keys()].filter(teamId => !owned.some(row => row.id === teamId));
+    let memberRows = [];
+    if (memberIds.length) {
+      const teamParams = new URLSearchParams({
+        select: 'id,name,created_date', id: `in.(${memberIds.join(',')})`, limit: '20',
+      });
+      const response = await fetch(`${identity.supabaseUrl}/rest/v1/eylo_teams?${teamParams}`, {
+        headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error('Team membership details are unavailable.');
+      memberRows = await boundedJsonResponse(response);
+      if (!Array.isArray(memberRows)) throw new Error('Team service returned invalid membership details.');
+    }
+    const members = memberRows.slice(0, 20).flatMap(row => (
+      RUN_UUID.test(row?.id || '') && typeof row.name === 'string' && roles.has(row.id)
+        ? [{ id: row.id, name: row.name.slice(0, 100), role: roles.get(row.id), created_date: row.created_date || '' }]
+        : []
+    ));
+    return [...owned, ...members].slice(0, 30);
+  }
+  if (name === 'memory.search') {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (query.length < 2 || query.length > 200) throw new Error('A memory search query of 2–200 characters is required.');
+    const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/rpc/search_eyra_memory`, {
+      method: 'POST', headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ p_query: query, p_limit: 5 }),
+    });
+    if (!upstream.ok) throw new Error('Consented EYRA memory is unavailable. Check memory settings and try again.');
+    const rows = await boundedJsonResponse(upstream);
+    if (!Array.isArray(rows) || rows.length > 5) throw new Error('EYRA memory search returned invalid results.');
+    return rows.map(row => {
+      if (!RUN_UUID.test(row?.id || '')
+        || !['preference', 'interest', 'goal', 'project_context', 'other'].includes(row.category)
+        || row.provenance !== 'user_asserted' || typeof row.content !== 'string'
+        || row.content.length > 2000 || !Number.isFinite(row.relevance)
+        || !Number.isFinite(Date.parse(row.expires_at))) {
+        throw new Error('EYRA memory search returned an invalid record.');
+      }
+      return {
+        id: row.id, category: row.category, content: row.content,
+        provenance: 'user_asserted_not_verified_scientific_evidence',
+        relevance: Math.max(0, Math.min(1, row.relevance)),
+        expires_at: row.expires_at,
+      };
+    });
+  }
+  if (name === 'time.list_entries') {
+    const params = new URLSearchParams({
+      select: 'id,project_id,life_task_id,description,started_at,ended_at',
+      user_id: `eq.${identity.user.id}`, order: 'started_at.desc', limit: '30',
+    });
+    const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/time_entries?${params}`, {
+      headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    });
+    if (!upstream.ok) throw new Error('Time tracking entries are unavailable.');
+    const rows = await boundedJsonResponse(upstream);
+    if (!Array.isArray(rows)) throw new Error('Time tracking service returned invalid records.');
+    return rows.slice(0, 30).map(row => {
+      if (!RUN_UUID.test(row?.id || '') || typeof row.description !== 'string'
+        || !Number.isFinite(Date.parse(row.started_at))
+        || (row.ended_at !== null && !Number.isFinite(Date.parse(row.ended_at)))) {
+        throw new Error('Time tracking service returned an invalid record.');
+      }
+      return {
+        id: row.id, description: row.description.slice(0, 300),
+        project_id: typeof row.project_id === 'string' && RUN_UUID.test(row.project_id) ? row.project_id : null,
+        life_task_id: typeof row.life_task_id === 'string' && RUN_UUID.test(row.life_task_id) ? row.life_task_id : null,
+        started_at: row.started_at, ended_at: row.ended_at, running: row.ended_at === null,
+        source: 'authenticated_time_tracking',
       };
     });
   }

@@ -20,6 +20,7 @@ const enabledSettings = Object.freeze({
 
 test('billing test-mode activation requires every explicit staging identity and secret', () => {
   assert.equal(isBillingTestEnabled(enabledSettings), true);
+  assert.equal(isBillingTestEnabled({ ...enabledSettings, VERCEL_ENV: 'production' }), false);
   for (const key of Object.keys(enabledSettings)) {
     const missing = { ...enabledSettings };
     delete missing[key];

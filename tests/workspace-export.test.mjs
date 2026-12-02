@@ -136,6 +136,8 @@ test('portable workspace version3 preserves canonical notes, file versions, lear
     notes: [{ ...row('notes', 1), data: { title: 'Private note', content: 'Owner material' }, version: 2 }],
     note_versions: [{ ...row('note_versions', 1), snapshot: { content: 'Earlier owner material' } }],
     eyra_messages: [{ ...row('eyra_messages', 1), role: 'assistant', content: { text: 'Owner conversation' }, sources: [] }],
+    eyra_memory_preferences: [{ user_id: owner, long_term_memory_enabled: true, consented_at: '2026-12-01T10:00:00Z' }],
+    eyra_memories: [{ ...row('eyra_memories', 1), category: 'preference', content: 'I prefer Greek study plans.', provenance: 'user_asserted', expires_at: '2027-03-01T00:00:00Z' }],
     eylo_file_versions: [{ ...row('eylo_file_versions', 1), storage_path: `${owner}/private-file/version.txt` }],
     learning_courses: [row('learning_courses', 1)],
     grant_applications: [row('grant_applications', 1)],
@@ -146,6 +148,8 @@ test('portable workspace version3 preserves canonical notes, file versions, lear
   for (const [table, rows] of Object.entries(data)) assert.deepEqual(result.collections[table], rows);
   assert.ok(result.limitations.some(value => value.includes('uploaded file bytes are not')));
   assert.ok(fetcher.calls.every(call => WORKSPACE_EXPORT_TABLES.includes(call.table)));
+  assert.deepEqual(result.collections.eyra_memory_preferences, data.eyra_memory_preferences);
+  assert.deepEqual(result.collections.eyra_memories, data.eyra_memories);
 });
 test('a foreign canonical EYRA message aborts export before any file can be emitted', async () => {
   const fetcher = makeFetcher({ eyra_messages: [{ ...row('eyra_messages', 1, 'other-owner'), content: { text: 'Private other account' } }] });
@@ -183,7 +187,7 @@ test('SDK export queries pin the owner, correct primary key and credential-safe 
     calls.length = 0;
     fetchWorkspaceExportPage(query, table, {userId:owner,offset:200,limit:200});
     assert.deepEqual(calls[2], ['eq','user_id',owner]);
-    assert.deepEqual(calls[3], ['order',table === 'eylo_directory' ? 'user_id':'id',{ascending:true}]);
+    assert.deepEqual(calls[3], ['order', ['eylo_directory', 'eyra_memory_preferences'].includes(table) ? 'user_id':'id',{ascending:true}]);
     assert.deepEqual(calls[4], ['range',200,399]);
     if(table === 'eylo_api_tokens') assert.equal(calls[1][1].includes('token_hash'),false);
   }

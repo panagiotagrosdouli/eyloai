@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import handler from '../api/meeting-room.js';
 
 function responseRecorder() {
@@ -74,3 +75,62 @@ test('a different authenticated account cannot join without accepted membership'
     globalThis.fetch = originalFetch;
   }
 });
+
+test('invite acceptance uses compare-and-set so a stale token cannot accept a reissued invitation', async () => {
+  setMeetingEnv();
+  const originalFetch = globalThis.fetch;
+  const token = 'A'.repeat(43);
+  const owner = '123e4567-e89b-12d3-a456-426614174000';
+  const meetingId = '123e4567-e89b-12d3-a456-426614174000';
+  const invitationId = '123e4567-e89b-12d3-a456-426614174001';
+  const calls = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(String(input));
+    calls.push({ url, options });
+    if (url.pathname === '/auth/v1/user') {
+      return new Response(JSON.stringify({
+        id: '123e4567-e89b-12d3-a456-426614174002',
+        email: 'researcher@example.test',
+        email_confirmed_at: '2026-01-01T00:00:00Z',
+      }), { status: 200 });
+    }
+    if (url.pathname === '/rest/v1/meetings') {
+      return new Response(JSON.stringify([{ id: meetingId, user_id: owner, data: {} }]), { status: 200 });
+    }
+    if (url.pathname === '/rest/v1/meeting_participants' && options.method !== 'PATCH') {
+      return new Response(JSON.stringify([{
+        id: invitationId,
+        invited_email: 'researcher@example.test',
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      }]), { status: 200 });
+    }
+    if (url.pathname === '/rest/v1/meeting_participants' && options.method === 'PATCH') {
+      // Simulate the host replacing or revoking the invitation after the
+      // initial lookup; the conditional update therefore affects no row.
+      return new Response('[]', { status: 200 });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    const response = responseRecorder();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-test-token' },
+      body: { action: 'accept-invite', meetingId, inviteToken: token },
+    }, response);
+    assert.equal(response.statusCode, 409);
+    assert.match(response.body.error, /changed while it was being accepted/i);
+    const patch = calls.find(call => call.options.method === 'PATCH');
+    assert.ok(patch, 'acceptance must use a conditional update');
+    assert.equal(patch.url.searchParams.get('invite_token_hash'), `eq.${cryptoHash(token)}`);
+    assert.equal(patch.url.searchParams.get('status'), 'eq.invited');
+    assert.ok(patch.url.searchParams.get('expires_at')?.startsWith('gt.'));
+    assert.match(patch.options.headers.Prefer, /return=representation/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+function cryptoHash(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
