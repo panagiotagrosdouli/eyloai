@@ -59,16 +59,23 @@ function makeId() {
 
 export function createEyloFilesService(client) {
   return {
-    async listMetadata({ limit = FILE_LIMIT } = {}) {
+    /** @param {{ limit?: number, expectedOwnerId: string }} options */
+    async listMetadata({ limit = FILE_LIMIT, expectedOwnerId }) {
       const supabase = fileClient(client);
+      if (typeof expectedOwnerId !== 'string' || !expectedOwnerId.trim()) {
+        throw new Error('An expected file owner is required.');
+      }
       const user = await requireUser(supabase);
+      if (user.id !== expectedOwnerId) throw new Error('Private file owner changed during graph loading.');
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > FILE_LIMIT) throw new Error('Invalid file metadata limit.');
       const { data, error } = await supabase.from('eylo_files')
         .select('id,user_id,project_id,name,mime_type,size_bytes,updated_at')
-        .eq('user_id', user.id).order('updated_at', { ascending: false }).limit(limit)
+        .eq('user_id', expectedOwnerId).order('updated_at', { ascending: false }).limit(limit)
         .abortSignal(AbortSignal.timeout(15_000));
       raise(error);
-      if (!Array.isArray(data) || data.some(row => row?.user_id !== user.id
+      const currentUser = await requireUser(supabase);
+      if (currentUser.id !== expectedOwnerId) throw new Error('Private file owner changed during graph loading.');
+      if (!Array.isArray(data) || data.some(row => row?.user_id !== expectedOwnerId
         || typeof row.id !== 'string' || typeof row.name !== 'string'
         || !Number.isSafeInteger(row.size_bytes) || row.size_bytes < 0)) {
         throw new Error('Private file metadata could not be verified.');

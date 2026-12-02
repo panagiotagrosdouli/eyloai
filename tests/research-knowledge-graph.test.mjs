@@ -57,7 +57,7 @@ test('graph collection reads bind the expected owner, bound coverage and report 
   assert.equal(calls.length, 5);
   assert.ok(calls.every(call => call[2] === 251 && call[3] === 'owner-a'));
   assert.equal(result.collections.notes.length, 250);
-  assert.deepEqual(fileRead, { limit: 251 });
+  assert.deepEqual(fileRead, { limit: 251, expectedOwnerId: 'owner-a' });
   assert.equal(result.collections.files.length, 1);
   assert.deepEqual(result.unavailable, ['tasks']);
   assert.deepEqual(result.truncated, ['notes']);

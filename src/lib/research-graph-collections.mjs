@@ -16,7 +16,7 @@ export async function loadResearchGraphCollections({ entities, files = null, own
   const results = await Promise.allSettled(
     SOURCES.map(async ([, entity, sort]) => {
       const rows = entity === "EyloFile"
-        ? await files.listMetadata({ limit: GRAPH_COLLECTION_LIMIT + 1 })
+        ? await files.listMetadata({ limit: GRAPH_COLLECTION_LIMIT + 1, expectedOwnerId: ownerId })
         : await entities[entity].list(sort, GRAPH_COLLECTION_LIMIT + 1, ownerId);
       if (!Array.isArray(rows)) throw new Error("Invalid collection response.");
       return rows;
