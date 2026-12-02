@@ -559,6 +559,24 @@ try {
   }]));
   const graphNoteId = '30000000-0000-4000-8000-000000000020';
   const graphTaskId = '40000000-0000-4000-8000-000000000020';
+  const graphFileId = '50000000-0000-4000-8000-000000000020';
+  let graphFileForeign = false;
+  const graphFilesRoute = async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'OPTIONS') return sendAuthJson(route, []);
+    assert.equal(url.searchParams.get('user_id'), `eq.${testUser.id}`);
+    assert.equal(url.searchParams.get('select'), 'id,user_id,project_id,name,mime_type,size_bytes,updated_at');
+    const row = {
+      id: graphFileId,
+      user_id: graphFileForeign ? '00000000-0000-4000-8000-000000000099' : testUser.id,
+      project_id: 'graph-project-1',
+      name: graphFileForeign ? 'Other-account private document.pdf' : 'Graph protocol document.pdf',
+      mime_type: 'application/pdf', size_bytes: 4096, updated_at: '2026-11-10T00:00:00Z',
+      extracted_text: 'This private content must never enter the metadata graph.',
+    };
+    return sendAuthJson(route, [row]);
+  };
+  await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
   let graphNoteForeign = false;
   const graphNotesRoute = async route => {
     const url = new URL(route.request().url());
@@ -583,6 +601,15 @@ try {
   await dataLab.getByRole('heading', { name: 'Notes', exact: true }).waitFor();
   await dataLab.waitForFunction(() => document.querySelector('#note-title')?.value === 'Graph linked reading note');
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
+  await dataLab.getByRole('button', { name: 'Explore graph node: Graph protocol document.pdf (Private files)', exact: true }).click();
+  assert.equal(await dataLab.getByRole('link', { name: 'Open private file', exact: true }).getAttribute('href'), '/files?focus=' + graphFileId);
+  assert.equal(await dataLab.getByText('This private content must never enter the metadata graph.', { exact: true }).count(), 0);
+  graphFileForeign = true;
+  await dataLab.goto(`${baseUrl}/knowledge-graph`);
+  await dataLab.getByText(/Unavailable collections: private files/).waitFor();
+  assert.equal(await dataLab.getByText('Other-account private document.pdf', { exact: true }).count(), 0, 'foreign file metadata never enters the graph');
+  graphFileForeign = false;
+  await dataLab.goto(`${baseUrl}/knowledge-graph`);
   await dataLab.getByRole('button', { name: 'Explore graph node: Graph linked next task (Tasks)', exact: true }).click();
   await dataLab.getByRole('link', { name: 'Open task', exact: true }).click();
   await dataLab.waitForFunction(() => document.querySelector('#life-task-title')?.value === 'Graph linked next task');
@@ -593,7 +620,8 @@ try {
   await dataLab.getByRole('button', { name: 'Explore graph node: Graph paper one (Publications)', exact: true }).waitFor();
   await dataLab.unroute('https://eylo-auth-test.supabase.co/rest/v1/notes**', graphNotesRoute);
   await dataLab.unroute('https://eylo-auth-test.supabase.co/rest/v1/life_tasks**', graphTasksRoute);
-  console.log('Knowledge Graph connected canonical Notes/tasks to exact editor links and refused a foreign-owner collection while retaining available publications. Browser transport is isolated fixtures, not hosted RLS.');
+  await dataLab.unroute('https://eylo-auth-test.supabase.co/rest/v1/eylo_files**', graphFilesRoute);
+  console.log('Knowledge Graph connected owner-scoped file metadata and canonical Notes/tasks to exact destinations; excluded foreign-owner rows and file contents. Browser transport is isolated fixtures, not hosted RLS.');
 
   // Verify a Library outage is recoverable and paper/project links survive a
   // page reload. These are isolated PostgREST fixtures, not live-RLS evidence.
