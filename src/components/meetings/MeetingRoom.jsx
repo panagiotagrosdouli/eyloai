@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Copy, Maximize, Mic, MicOff, MonitorUp, Phone, PhoneOff, Send, Users, X } from 'lucide-react';
 import { loadAuthorizedMeetingMedia } from '@/lib/meeting-media-loader.mjs';
-import { getUsableSession } from '@/lib/supabaseClient';
+import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 
-async function meetingRequest(session, payload) {
+async function meetingRequest(session, payload, signal) {
   const response = await fetch('/api/meeting-room', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(payload),
+    signal,
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || 'Meeting request failed.');
@@ -81,7 +82,10 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
 
   useEffect(() => {
     let active = true;
+    let accountChanged = false;
     let connectedRoom;
+    let authSubscription;
+    const controller = new AbortController();
     setStatus('Connecting…');
     setError('');
     setRoom(null);
@@ -91,13 +95,41 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         setError('');
         const loaded = await loadAuthorizedMeetingMedia({
           authorize: async () => {
-            const session = await getUsableSession({ required: true, validate: true });
-            return meetingRequest(session, { action, meetingId: meeting.id, displayName: session.user?.user_metadata?.full_name });
+            const session = await getUsableSession({ required: true, validate: true, signal: controller.signal });
+            const userId = session.user?.id;
+            if (!userId) throw new Error('Your account could not be verified for this meeting.');
+            const auth = requireSupabase().auth.onAuthStateChange((_event, nextSession) => {
+              if (nextSession?.user?.id === userId) return;
+              accountChanged = true;
+              controller.abort();
+              connectedRoom?.disconnect();
+              if (active) {
+                setRoom(null);
+                setTrackSources(null);
+                setRole('participant');
+                setChat([]);
+                setMessage('');
+                setInviteEmail('');
+                setInviteLink('');
+                setError('Your account changed or signed out. Close and reopen the meeting to continue.');
+                setStatus('Connection stopped');
+              }
+            });
+            authSubscription = auth.data?.subscription;
+            const access = await meetingRequest(session, { action, meetingId: meeting.id, displayName: session.user?.user_metadata?.full_name }, controller.signal);
+            return { access, userId };
           },
-          isActive: () => active,
+          verifyAccess: ({ userId }) => getUsableSession({
+            required: true,
+            validate: true,
+            expectedUserId: userId,
+            signal: controller.signal,
+          }),
+          isActive: () => active && !accountChanged,
+          signal: controller.signal,
         });
         if (loaded.status === 'cancelled') return;
-        const { access, sdk: { Room, RoomEvent, Track } } = loaded;
+        const { authorization: { access }, sdk: { Room, RoomEvent, Track } } = loaded;
         setTrackSources({
           microphone: Track.Source.Microphone,
           camera: Track.Source.Camera,
@@ -126,19 +158,25 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         });
         setRoom(connectedRoom);
         await connectedRoom.connect(access.serverUrl, access.token, { autoSubscribe: true });
-        if (!active) return;
+        if (!active || accountChanged) return;
         await Promise.all([connectedRoom.localParticipant.setMicrophoneEnabled(true), connectedRoom.localParticipant.setCameraEnabled(true)]);
-        if (!active) return;
+        if (!active || accountChanged) return;
         setMicOn(true); setCameraOn(true); setStatus('Connected');
         const all = await navigator.mediaDevices?.enumerateDevices?.() || [];
+        if (!active || accountChanged) return;
         setDevices({ audio: all.filter(item => item.kind === 'audioinput'), video: all.filter(item => item.kind === 'videoinput') });
       } catch (cause) {
-        if (active) { setRoom(null); setTrackSources(null); setError(cause instanceof Error ? cause.message : 'Could not connect to this meeting.'); setStatus('Connection failed'); }
+        if (active && !accountChanged) { setRoom(null); setTrackSources(null); setError(cause instanceof Error ? cause.message : 'Could not connect to this meeting.'); setStatus('Connection failed'); }
         connectedRoom?.disconnect();
       }
     };
     connect();
-    return () => { active = false; connectedRoom?.disconnect(); };
+    return () => {
+      active = false;
+      controller.abort();
+      authSubscription?.unsubscribe();
+      connectedRoom?.disconnect();
+    };
   }, [action, attempt, meeting.id]);
 
   useEffect(() => { chatEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [chat]);
