@@ -7,6 +7,7 @@ import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
+import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
 
 const ENTITY_SCHEMAS = {
   Project: { table: 'projects' },
@@ -292,9 +293,10 @@ function entityRepository({ table }) {
         p_papers: papers,
       });
       if (error) throw workspaceDataError(error);
-      if (data?.project?.user_id !== user.id || !Array.isArray(data?.papers) || data.papers.some(paper => paper?.user_id !== user.id)) {
-        throw Object.assign(new Error('The research project could not be verified for this account.'), { code: 'ENTITY_OWNER_MISMATCH' });
-      }
+      requireResearchProjectReceipt(data, {
+        ownerId: user.id, payload,
+        paperIds: Array.isArray(papers) ? papers.map(paper => paper?.paper_id) : [],
+      });
       workspaceSync.publish({ ownerId: user.id, table, operation: 'create' });
       if (data.papers.length) workspaceSync.publish({ ownerId: user.id, table: 'saved_papers', operation: 'create' });
       const project = rowToEntity(data.project);
@@ -354,9 +356,7 @@ function entityRepository({ table }) {
         p_expected_updated_date: version,
       });
       if (error) throw workspaceDataError(error);
-      if (!data?.completed || data.completed.user_id !== user.id) {
-        throw Object.assign(new Error('The task completion could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
-      }
+      requireRecurringTaskReceipt(data, { taskId: entityId, ownerId: user.id });
       workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return {
         completed: rowToEntity(data.completed),

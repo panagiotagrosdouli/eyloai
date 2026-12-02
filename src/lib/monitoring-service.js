@@ -4,9 +4,9 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences } from '@/lib/preferences';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
-import { safeMonitoringSourceUrl, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import { safeMonitoringSourceUrl, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
 import {
-  enqueueMonitoringWrite, flushMonitoringWrites, nextMonitoringRetryAt,
+  enqueueMonitoringWrite, flushMonitoringWrites, nextMonitoringRetryAt, pendingMonitoringWrites,
   overlayPendingMonitoringWrites, monitoringOutboxStatus,
 } from '@/lib/monitoring-outbox.mjs';
 import { createMonitoringRetryScheduler } from '@/lib/monitoring-retry.mjs';
@@ -238,10 +238,16 @@ export async function runWatchlist(watchlist) {
   }
   const existing = read(KEYS.discoveries);
   const fresh = selectNewMonitoringDiscoveries(candidates, existing);
+  fresh.forEach(item => {
+    if (item.priority === 'HIGH' && !item.notificationId) item.notificationId = id();
+  });
   write(KEYS.discoveries, [...fresh, ...existing].slice(0, 300));
   fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
-  const notifications = fresh.filter(item => item.priority === 'HIGH').map(item => ({ id: id(), discoveryId: item.id, title: item.title, description: item.priorityReason, priority: item.priority, type: item.type, sourceUrl: item.sourceUrl, read: false, createdAt: item.detectedAt }));
-  write(KEYS.notifications, [...notifications, ...read(KEYS.notifications)].slice(0, 100));
+  const currentNotifications = read(KEYS.notifications);
+  const notifications = selectMissingHighPriorityNotifications(
+    [...fresh, ...existing], currentNotifications, pendingMonitoringWrites(localStorage, ownerId),
+  );
+  write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);
   notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
   monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
