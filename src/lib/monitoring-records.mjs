@@ -18,6 +18,54 @@ export function selectNewMonitoringDiscoveries(candidates, existing = []) {
   });
 }
 
+/** Recover notifications for saved discoveries when a previous local/remote
+ * notification write failed. A stable notification ID is stored on the
+ * discovery before persistence, so retries use the same idempotency key. */
+export function selectMissingHighPriorityNotifications(discoveries, notifications = [], pendingWrites = []) {
+  const notifiedDiscoveryIds = new Set(
+    (Array.isArray(notifications) ? notifications : [])
+      .map(item => item?.discoveryId).filter(value => typeof value === 'string' && value),
+  );
+  const existingNotificationIds = new Set(
+    (Array.isArray(notifications) ? notifications : [])
+      .map(item => item?.id).filter(value => typeof value === 'string' && value),
+  );
+  const queuedDiscoveryIds = new Set(
+    (Array.isArray(pendingWrites) ? pendingWrites : [])
+      .filter(item => item?.bucket === 'notifications' && item?.operation === 'create')
+      .map(item => item?.payload?.discoveryId)
+      .filter(value => typeof value === 'string' && value),
+  );
+  const queuedNotificationIds = new Set(
+    (Array.isArray(pendingWrites) ? pendingWrites : [])
+      .filter(item => item?.bucket === 'notifications' && item?.operation === 'create')
+      .map(item => item?.itemId)
+      .filter(value => typeof value === 'string' && value),
+  );
+  const seen = new Set();
+  return (Array.isArray(discoveries) ? discoveries : [])
+    .filter(item => {
+      const discoveryId = item?.id;
+      if (item?.priority !== 'HIGH' || !item?.notificationId
+          || typeof discoveryId !== 'string' || seen.has(discoveryId)
+          || notifiedDiscoveryIds.has(discoveryId) || existingNotificationIds.has(item.notificationId)
+          || queuedDiscoveryIds.has(discoveryId) || queuedNotificationIds.has(item.notificationId)) return false;
+      seen.add(discoveryId);
+      return true;
+    })
+    .map(item => ({
+      id: item.notificationId,
+      discoveryId: item.id,
+      title: item.title,
+      description: item.priorityReason || item.description || '',
+      priority: item.priority,
+      type: item.type,
+      sourceUrl: item.sourceUrl,
+      read: false,
+      createdAt: item.detectedAt || item.createdAt,
+    }));
+}
+
 // Treat a provider's URL as untrusted input, including entries already saved
 // before the validation was added. Use the normalized absolute HTTPS URL only.
 export function safeMonitoringSourceUrl(value) {

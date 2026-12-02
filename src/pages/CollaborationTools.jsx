@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { workspaceDataError } from "@/lib/workspace-schema-error.mjs";
+import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -578,10 +579,13 @@ function Workspace({ tool, ownerId }) {
                         className={button}
                         onClick={() =>
                           perform(async () => {
-                            const { error } = await requireSupabase().rpc("accept_eylo_team_invite", {
+                            const { data: receipt, error } = await requireSupabase().rpc("accept_eylo_team_invite", {
                               p_invite_id: row.id,
                             });
                             if (error) throw workspaceDataError(error);
+                            requireAcceptedTeamInviteReceipt(receipt, {
+                              inviteId: row.id, teamId: row.team_id, recipientId: ownerId,
+                            });
                           }, "Team joined. Personal records remain private.")
                         }
                       >
