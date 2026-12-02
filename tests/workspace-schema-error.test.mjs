@@ -18,6 +18,19 @@ test('projects.updated_date mismatch is identified without assuming the replacem
   assert.doesNotMatch(error.message, /updated_at|updated_date/);
 });
 
+test('a missing atomic RPC is reported as a database contract mismatch without exposing its name', () => {
+  for (const error of [
+    { code: 'PGRST202', message: 'Could not find the function public.accept_eylo_team_invite(p_invite_id) in the schema cache' },
+    { code: '42883', message: 'function public.complete_recurring_life_task(uuid, timestamp with time zone) does not exist' },
+  ]) {
+    const normalized = workspaceDataError(error);
+    assert.equal(normalized.code, 'WORKSPACE_SCHEMA_MISMATCH');
+    assert.equal(normalized.status, 503);
+    assert.match(normalized.message, /missing a required operation/);
+    assert.doesNotMatch(normalized.message, /accept_eylo_team_invite|complete_recurring_life_task|schema cache/);
+  }
+});
+
 test('ordinary authentication, network and permission failures keep their original identity', () => {
   for (const error of [
     { code: '42501', message: 'permission denied' },
@@ -33,4 +46,5 @@ test('entity and file adapters apply schema errors, and profile does not silentl
   assert.match(entity, /if \(error\) throw workspaceDataError\(error\)/);
   assert.match(entity, /if \(workspaceDataError\(error\) !== error\) throw workspaceDataError\(error\)/);
   assert.match(files, /if \(error\) throw workspaceDataError\(error\)/);
+  assert.match(await readFile(new URL('../src/pages/CollaborationTools.jsx', import.meta.url), 'utf8'), /if \(error\) throw workspaceDataError\(error\)/);
 });
