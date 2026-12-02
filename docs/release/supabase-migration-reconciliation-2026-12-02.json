@@ -650,7 +650,7 @@
     "failure_run": "b3fa3870018f4f7b8313fa97213ff369",
     "failure_message": "Remote migration versions not found in local migrations directory.",
     "schema_observation": {
-      "scope": "Read-only catalog query for public.profiles columns, constraints and RLS policies; not a full schema dump.",
+      "scope": "Read-only catalog queries for public.profiles, the grouped EYRA/grants/meetings/collaboration tables and the EYRA snapshot RPC; not a full schema dump or RLS behavior test.",
       "retrieved_on_utc_date": "2026-12-02",
       "facts": [
         {
@@ -687,9 +687,39 @@
           "kind": "policy",
           "name": "profiles_update",
           "detail": "authenticated UPDATE USING and WITH CHECK ((SELECT auth.uid()) = id)"
+        },
+        {
+          "kind": "table_group",
+          "name": "20261129142801 EYRA restore scope",
+          "detail": "eyra_conversations, eyra_messages, eyra_agent_runs and eyra_agent_actions exist; RLS enabled on all four; not forced"
+        },
+        {
+          "kind": "function",
+          "name": "save_eyra_conversation_snapshot(text,jsonb,uuid)",
+          "detail": "exists; SECURITY INVOKER; empty search_path; execute granted to authenticated only among anon/authenticated/service_role"
+        },
+        {
+          "kind": "policy_group",
+          "name": "EYRA restore scope",
+          "detail": "conversation owner SELECT/INSERT/UPDATE/DELETE; message owner SELECT and parent-owner checked INSERT; run/action owner SELECT policies present"
+        },
+        {
+          "kind": "table_group",
+          "name": "20261129143414 grants/meetings restore scope",
+          "detail": "grant_applications and meeting_participants exist; RLS enabled on both; not forced"
+        },
+        {
+          "kind": "policy_group",
+          "name": "grants/meetings restore scope",
+          "detail": "grant applications use authenticated owner ALL policy; meeting participants have authenticated SELECT scoped to participant or meeting owner"
+        },
+        {
+          "kind": "table_group",
+          "name": "20261129144150 collaboration restore scope",
+          "detail": "eylo_directory, eylo_teams, eylo_team_invites, eylo_team_members, eylo_connections, eylo_community_posts, eylo_peer_submissions, eylo_peer_reviews, eylo_feedback and eylo_api_tokens exist; RLS enabled on all ten; not forced"
         }
       ],
-      "interpretation": "For profiles only, the observed id = user_id check makes the deployed auth.uid() = id policy ownership condition equivalent to auth.uid() = user_id while the constraint holds. This does not establish historical SQL equivalence or inspect other tables."
+      "interpretation": "The observed profiles id = user_id check makes the deployed auth.uid() = id policy ownership condition equivalent to auth.uid() = user_id while the constraint holds. The other facts establish object/policy presence only, not full definition equality, dependency equivalence, or denied cross-account behavior. This evidence does not establish historical SQL equivalence."
     }
   }
 }

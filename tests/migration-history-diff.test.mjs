@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -133,6 +132,8 @@ test('captured Supabase inventory reconciles every remote version without claimi
   }));
   const result = reconcileMigrationFingerprints(snapshot.migrations, local);
   assert.equal(snapshot.migrations.length, 25);
+  assert.match(snapshot.schema_observation.scope, /not a full schema dump/);
+  assert.ok(snapshot.schema_observation.facts.some((item) => item.name === 'save_eyra_conversation_snapshot(text,jsonb,uuid)'));
   assert.deepEqual(result.status_counts, {
     EXACT_VERSION_AND_CONTENT_MATCH: 2,
     CONTENT_MATCH_VERSION_MISMATCH: 19,
@@ -175,7 +176,7 @@ test('fingerprint report order does not depend on supplied inventory order', () 
 });
 
 test('CLI rejects malformed JSON without connecting to or mutating a database', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'eylo-migration-history-'));
+  const directory = mkdtempSync(join(process.cwd(), '.eylo-migration-history-'));
   const input = join(directory, 'malformed.json');
   writeFileSync(input, '{');
   try {
