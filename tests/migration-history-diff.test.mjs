@@ -108,6 +108,37 @@ test('matching version wins over a repeated content fingerprint, while ambiguity
   assert.equal(result.remote_history_verified, false);
 });
 
+test('one local migration is never matched to multiple remote versions', () => {
+  const digest = 'a'.repeat(32);
+  const result = reconcileMigrationFingerprints([
+    { version: '20261129163111', name: 'first', sql_md5: digest },
+    { version: '20261129163112', name: 'second', sql_md5: digest },
+  ], [
+    { filename: '20261129163113_shared.sql', sql_md5: digest },
+  ]);
+  assert.deepEqual(result.remote_inventory.map((item) => item.status), ['UNKNOWN', 'UNKNOWN']);
+  assert.deepEqual(result.remote_inventory.map((item) => item.reason), [
+    'ambiguous_remote_fingerprint', 'ambiguous_remote_fingerprint',
+  ]);
+  assert.ok(result.remote_inventory.every((item) => item.local_matches.length === 1));
+  assert.equal(result.remote_history_verified, false);
+});
+
+test('a fingerprint alias cannot take a local file already claimed by an exact version', () => {
+  const digest = 'b'.repeat(32);
+  const result = reconcileMigrationFingerprints([
+    { version: '20261129163111', name: 'exact', sql_md5: digest },
+    { version: '20261129163112', name: 'alias', sql_md5: digest },
+  ], [
+    { filename: '20261129163111_exact.sql', sql_md5: digest },
+  ]);
+  assert.deepEqual(result.remote_inventory.map((item) => item.status), [
+    'EXACT_VERSION_AND_CONTENT_MATCH', 'UNKNOWN',
+  ]);
+  assert.equal(result.remote_inventory[1].reason, 'fingerprint_claims_exact_version_mapping');
+  assert.equal(result.remote_history_verified, false);
+});
+
 test('malformed, incomplete and duplicate fingerprint inventories fail closed', () => {
   assert.throws(() => reconcileMigrationFingerprints([], [{ filename: '20261129163111_one.sql' }]), /Invalid/);
   assert.throws(() => reconcileMigrationFingerprints([

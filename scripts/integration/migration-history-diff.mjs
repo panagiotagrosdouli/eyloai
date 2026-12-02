@@ -84,6 +84,18 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
     add(byVersion, item.version, item);
     add(byDigest, item.sql_md5, item);
   }
+  const exactVersionFiles = new Set(remote.flatMap((item) => {
+    const candidates = byVersion.get(item.version) || [];
+    return candidates.length === 1 ? [candidates[0].filename] : [];
+  }));
+  const unmatchedRemoteDigests = new Map();
+  const unmatchedRemoteNames = new Map();
+  for (const item of remote) {
+    if ((byVersion.get(item.version) || []).length === 0) {
+      add(unmatchedRemoteDigests, item.sql_md5, item);
+      add(unmatchedRemoteNames, item.name, item);
+    }
+  }
   const usedLocal = new Set();
   const remoteInventory = remote.map((item) => {
     const versionCandidates = byVersion.get(item.version) || [];
@@ -108,16 +120,39 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
     } else if (digestCandidates.length === 1) {
       const candidate = digestCandidates[0];
       localMatches = [candidate];
-      usedLocal.add(candidate.filename);
-      status = 'CONTENT_MATCH_VERSION_MISMATCH';
-      reason = 'identical_fingerprint_different_version';
+      if (exactVersionFiles.has(candidate.filename)) {
+        status = 'UNKNOWN';
+        reason = 'fingerprint_claims_exact_version_mapping';
+      } else if ((unmatchedRemoteDigests.get(item.sql_md5) || []).length > 1) {
+        status = 'UNKNOWN';
+        reason = 'ambiguous_remote_fingerprint';
+      } else if (usedLocal.has(candidate.filename)) {
+        status = 'UNKNOWN';
+        reason = 'local_migration_already_matched';
+      } else {
+        usedLocal.add(candidate.filename);
+        status = 'CONTENT_MATCH_VERSION_MISMATCH';
+        reason = 'identical_fingerprint_different_version';
+      }
     } else {
       const sameName = local.filter((candidate) => candidate.name === item.name);
       if (sameName.length === 1) {
+        const [candidate] = sameName;
         localMatches = sameName;
-        usedLocal.add(sameName[0].filename);
-        status = 'CONTENT_DIVERGENCE';
-        reason = 'same_name_different_fingerprint';
+        if (exactVersionFiles.has(candidate.filename)) {
+          status = 'UNKNOWN';
+          reason = 'name_claims_exact_version_mapping';
+        } else if ((unmatchedRemoteNames.get(item.name) || []).length > 1) {
+          status = 'UNKNOWN';
+          reason = 'ambiguous_remote_name';
+        } else if (usedLocal.has(candidate.filename)) {
+          status = 'UNKNOWN';
+          reason = 'local_migration_already_matched';
+        } else {
+          usedLocal.add(candidate.filename);
+          status = 'CONTENT_DIVERGENCE';
+          reason = 'same_name_different_fingerprint';
+        }
       } else {
         status = sameName.length > 1 ? 'UNKNOWN' : 'REMOTE_ONLY';
         localMatches = sameName;
