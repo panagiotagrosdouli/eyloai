@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Copy, Maximize, Mic, MicOff, MonitorUp, Phone, PhoneOff, Send, Users, X } from 'lucide-react';
-import { Room, RoomEvent, Track } from 'livekit-client';
-import { getUsableSession } from '@/lib/supabaseClient';
+import { loadAuthorizedMeetingMedia } from '@/lib/meeting-media-loader.mjs';
+import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 
-async function meetingRequest(session, payload) {
+async function meetingRequest(session, payload, signal) {
   const response = await fetch('/api/meeting-room', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify(payload),
+    signal,
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || 'Meeting request failed.');
@@ -18,22 +19,22 @@ function useParticipants(room, revision) {
   return useMemo(() => room ? [room.localParticipant, ...room.remoteParticipants.values()] : [], [room, revision]);
 }
 
-function ParticipantAudio({ participant, isLocal, revision }) {
+function ParticipantAudio({ participant, isLocal, revision, microphoneSource }) {
   const audioRef = useRef(null);
   useEffect(() => {
     if (isLocal) return undefined;
-    const track = participant.getTrackPublication(Track.Source.Microphone)?.track;
+    const track = participant.getTrackPublication(microphoneSource)?.track;
     if (track && audioRef.current) track.attach(audioRef.current);
     return () => { if (track && audioRef.current) track.detach(audioRef.current); };
   }, [participant, isLocal, revision]);
   return isLocal ? null : <audio ref={audioRef} autoPlay />;
 }
 
-function ParticipantTile({ participant, isLocal, revision }) {
+function ParticipantTile({ participant, isLocal, revision, cameraSource, screenShareSource }) {
   const videoRef = useRef(null);
   const screenRef = useRef(null);
-  const cameraTrack = participant.getTrackPublication(Track.Source.Camera)?.track;
-  const screenTrack = participant.getTrackPublication(Track.Source.ScreenShare)?.track;
+  const cameraTrack = participant.getTrackPublication(cameraSource)?.track;
+  const screenTrack = participant.getTrackPublication(screenShareSource)?.track;
   useEffect(() => {
     if (cameraTrack && videoRef.current) cameraTrack.attach(videoRef.current);
     if (screenTrack && screenRef.current) screenTrack.attach(screenRef.current);
@@ -64,6 +65,8 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [trackSources, setTrackSources] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [screenOn, setScreenOn] = useState(false);
@@ -79,13 +82,59 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
 
   useEffect(() => {
     let active = true;
+    let accountChanged = false;
     let connectedRoom;
+    let authSubscription;
+    const controller = new AbortController();
+    setStatus('Connecting…');
+    setError('');
+    setRoom(null);
+    setTrackSources(null);
     const connect = async () => {
       try {
         setError('');
-        const session = await getUsableSession({ required: true, validate: true });
-        const access = await meetingRequest(session, { action, meetingId: meeting.id, displayName: session.user?.user_metadata?.full_name });
-        if (!active) return;
+        const loaded = await loadAuthorizedMeetingMedia({
+          authorize: async () => {
+            const session = await getUsableSession({ required: true, validate: true, signal: controller.signal });
+            const userId = session.user?.id;
+            if (!userId) throw new Error('Your account could not be verified for this meeting.');
+            const auth = requireSupabase().auth.onAuthStateChange((_event, nextSession) => {
+              if (nextSession?.user?.id === userId) return;
+              accountChanged = true;
+              controller.abort();
+              connectedRoom?.disconnect();
+              if (active) {
+                setRoom(null);
+                setTrackSources(null);
+                setRole('participant');
+                setChat([]);
+                setMessage('');
+                setInviteEmail('');
+                setInviteLink('');
+                setError('Your account changed or signed out. Close and reopen the meeting to continue.');
+                setStatus('Connection stopped');
+              }
+            });
+            authSubscription = auth.data?.subscription;
+            const access = await meetingRequest(session, { action, meetingId: meeting.id, displayName: session.user?.user_metadata?.full_name }, controller.signal);
+            return { access, userId };
+          },
+          verifyAccess: ({ userId }) => getUsableSession({
+            required: true,
+            validate: true,
+            expectedUserId: userId,
+            signal: controller.signal,
+          }),
+          isActive: () => active && !accountChanged,
+          signal: controller.signal,
+        });
+        if (loaded.status === 'cancelled') return;
+        const { authorization: { access }, sdk: { Room, RoomEvent, Track } } = loaded;
+        setTrackSources({
+          microphone: Track.Source.Microphone,
+          camera: Track.Source.Camera,
+          screenShare: Track.Source.ScreenShare,
+        });
         setRole(access.role);
         connectedRoom = new Room({ adaptiveStream: true, dynacast: true });
         const changed = () => setRevision(value => value + 1);
@@ -109,18 +158,28 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         });
         setRoom(connectedRoom);
         await connectedRoom.connect(access.serverUrl, access.token, { autoSubscribe: true });
+        if (!active || accountChanged) return;
         await Promise.all([connectedRoom.localParticipant.setMicrophoneEnabled(true), connectedRoom.localParticipant.setCameraEnabled(true)]);
+        if (!active || accountChanged) return;
         setMicOn(true); setCameraOn(true); setStatus('Connected');
         const all = await navigator.mediaDevices?.enumerateDevices?.() || [];
+        if (!active || accountChanged) return;
         setDevices({ audio: all.filter(item => item.kind === 'audioinput'), video: all.filter(item => item.kind === 'videoinput') });
       } catch (cause) {
-        if (active) { setError(cause instanceof Error ? cause.message : 'Could not connect to this meeting.'); setStatus('Connection failed'); }
+        authSubscription?.unsubscribe();
+        authSubscription = undefined;
+        if (active && !accountChanged) { setRoom(null); setTrackSources(null); setError(cause instanceof Error ? cause.message : 'Could not connect to this meeting.'); setStatus('Connection failed'); }
         connectedRoom?.disconnect();
       }
     };
     connect();
-    return () => { active = false; connectedRoom?.disconnect(); };
-  }, [action, meeting.id]);
+    return () => {
+      active = false;
+      controller.abort();
+      authSubscription?.unsubscribe();
+      connectedRoom?.disconnect();
+    };
+  }, [action, attempt, meeting.id]);
 
   useEffect(() => { chatEndRef.current?.scrollIntoView({ block: 'nearest' }); }, [chat]);
 
@@ -184,10 +243,10 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         <div><h2 className="text-base font-semibold text-foreground">{meeting.title}</h2><p className="text-xs text-muted-foreground">{status} · {participants.length} {participants.length === 1 ? 'participant' : 'participants'}</p></div>
         <div className="flex items-center gap-2"><button onClick={fullscreen} aria-label="Full screen" className="rounded-lg border border-border p-2"><Maximize size={16}/></button><button onClick={() => disconnect()} className="rounded-lg border border-border p-2" aria-label="Close meeting"><X size={16}/></button></div>
       </header>
-      {error && <div role="alert" className="mb-3 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">{error}<button onClick={() => window.location.reload()} className="underline">Retry</button></div>}
+      {error && <div role="alert" className="mb-3 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">{error}<button type="button" onClick={() => setAttempt(value => value + 1)} className="underline">Retry connection</button></div>}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="flex min-h-0 flex-col gap-3 overflow-auto">
-          {room ? <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">{participants.map((participant, index) => <React.Fragment key={participant.sid || participant.identity || index}><ParticipantTile participant={participant} isLocal={participant === room.localParticipant} revision={revision} /><ParticipantAudio participant={participant} isLocal={participant === room.localParticipant} revision={revision} /></React.Fragment>)}</div> : <div className="flex min-h-56 flex-1 items-center justify-center text-sm text-muted-foreground">{status}</div>}
+          {room && trackSources ? <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">{participants.map((participant, index) => <React.Fragment key={participant.sid || participant.identity || index}><ParticipantTile participant={participant} isLocal={participant === room.localParticipant} revision={revision} cameraSource={trackSources.camera} screenShareSource={trackSources.screenShare} /><ParticipantAudio participant={participant} isLocal={participant === room.localParticipant} revision={revision} microphoneSource={trackSources.microphone} /></React.Fragment>)}</div> : <div className="flex min-h-56 flex-1 items-center justify-center text-sm text-muted-foreground">{status}</div>}
           <div className="mt-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-3">
             <button disabled={!room} onClick={toggleMic} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} className="rounded-full border border-border p-3 disabled:opacity-50">{micOn ? <Mic size={19}/> : <MicOff size={19}/>}</button>
             <button disabled={!room} onClick={toggleCamera} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} className="rounded-full border border-border p-3 disabled:opacity-50">{cameraOn ? <Camera size={19}/> : <CameraOff size={19}/>}</button>

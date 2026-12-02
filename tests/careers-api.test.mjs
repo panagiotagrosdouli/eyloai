@@ -141,6 +141,29 @@ test('European eligibility excludes USA-only remote jobs and retains worldwide o
   assert.deepEqual(listings.items.find(item => item.id === 'remotive-unknown').eligible_regions, []);
 });
 
+test('ambiguous America labels never imply USA eligibility', () => {
+  const listings = normalizeRemotiveSnapshot({
+    source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+    retrieved_at: new Date().toISOString(),
+    items: [
+      { id: 'remotive-latin', title: 'Latin America role', country: 'Latin America', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/latin/1' },
+      { id: 'remotive-south', title: 'South America role', country: 'South America', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/south/2' },
+      { id: 'remotive-central', title: 'Central America role', country: 'Central America', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/central/3' },
+      { id: 'remotive-north', title: 'North America role', country: 'North America', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/north/4' },
+      { id: 'remotive-americas', title: 'Americas role', country: 'Americas', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/americas/5' },
+      { id: 'remotive-us', title: 'USA role', country: 'United States', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/us/6' },
+    ],
+  });
+
+  assert.deepEqual(filterCareerItemsByRegion(listings.items, 'usa').map(item => item.id), ['remotive-us']);
+  assert.deepEqual(filterCareerItemsByRegion(listings.items, 'europe'), []);
+  assert.deepEqual(filterCareerItemsByRegion(listings.items, 'other').map(item => item.id), [
+    'remotive-central', 'remotive-latin', 'remotive-south',
+  ]);
+  assert.deepEqual(listings.items.find(item => item.id === 'remotive-north').eligible_regions, []);
+  assert.deepEqual(listings.items.find(item => item.id === 'remotive-americas').eligible_regions, []);
+});
+
 test('listing review flags identify applicant payments and salary/location conflicts', () => {
   const snapshot = normalizeRemotiveSnapshot({
     source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
