@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
+import { workspaceDataError } from "@/lib/workspace-schema-error.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -580,7 +581,7 @@ function Workspace({ tool, ownerId }) {
                             const { error } = await requireSupabase().rpc("accept_eylo_team_invite", {
                               p_invite_id: row.id,
                             });
-                            if (error) throw error;
+                            if (error) throw workspaceDataError(error);
                           }, "Team joined. Personal records remain private.")
                         }
                       >
