@@ -1,7 +1,8 @@
 {
+  "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-01T23:51:09.167Z",
+  "retrieved_at": "2026-12-02T11:31:39.413Z",
   "provider_delay_hours": 24,
   "items": [
     {
@@ -9,14 +10,22 @@
       "title": "Full-Stack Developer",
       "organization": "Fluence International, Inc.",
       "country": "Worldwide",
-      "description": "We’re looking for a pragmatic, security-minded Full-Stack Developer to help build and scale Fluence’s B2B products used by clinicians, researchers, and organizations in psychedelic-assisted therapy and mental health. You’ll work closely with and report to our Senior AI & Design Lead to turn product requirements into robust, secure, and well-documented applications, as well as maintain existing ones. What you’ll do Build and maintain full-stack web applications using React and Next.js . Architect reliable, performant backends and APIs; familiarity with AWS (Lambda, ECS/Fargate, API Gateway, RDS/DynamoDB, S3, CloudFront, Cognito, etc.) is important. AWS Bedrock and AWS CloudTrail experience is a plus. Implement secure authentication, authorization, and role-based access for clinician, admin, and other user workflows. Design data models and flows with privacy, auditability, and regulatory considerations in mind. Integrate with internal and external APIs and third-party services used in our B2B stack. Experience with LLM/AI features in production (guardrails, logging, security considerations). Implement logging, monitor performance, and ship production-quality code. Datadog and Sentry ",
+      "description": "We’re looking for a pragmatic, security-minded Full-Stack Developer to help build and scale Fluence’s B2B products used by clinicians, researchers, and organizations in psychedelic-assisted therapy and mental health. You’ll work closely with and report to our Senior AI & Design Lead to turn product requirements into robust, secure, and well-documented applications, as well as maintain existing ones. What you’ll do Build and maintain full-stack web applications using React and Next.js . Architect reliable, performant backends and APIs; familiarity with AWS (Lambda, ECS/Fargate, API Gateway, RDS/DynamoDB, S3, CloudFront, Cognito, etc.) is important. AWS Bedrock and AWS CloudTrail experience is a plus. Implement secure authentication, authorization, and role-based access for clinician, admin, and other user workflows. Design data models and flows with privacy, auditability, and regulatory considerations in mind. Integrate with internal and external APIs and third-party services used in our B2B stack. Experience with LLM/AI features in production (guardrails, logging, security considerations). Implement logging, monitor performance, and ship production-quality code. Datadog and Sentry",
       "salary": "$3.5k–$5k/month",
       "category": "Software Development",
       "job_type": "contract",
       "published_at": "2026-11-29T18:56:57",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/full-stack-developer-2091165"
+      "source_url": "https://remotive.com/remote-jobs/software-development/full-stack-developer-2091165",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091212",
@@ -30,7 +39,13 @@
       "published_at": "2026-11-25T11:26:35",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/produktspezialist-in-german-speaking-2091212"
+      "source_url": "https://remotive.com/remote-jobs/customer-service/produktspezialist-in-german-speaking-2091212",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "europe"
+      ]
     },
     {
       "id": "remotive-2091179",
@@ -44,7 +59,14 @@
       "published_at": "2026-11-24T10:31:32",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/wordpress-theme-plugin-developer-2091179"
+      "source_url": "https://remotive.com/remote-jobs/software-development/wordpress-theme-plugin-developer-2091179",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091177",
@@ -53,12 +75,18 @@
       "country": "USA",
       "description": "Every search represents someone seeking reliable information. They depend on search results being accurate, trustworthy, and relevant to their local context. But search engines only learn to return trustworthy information if human evaluators with deep research expertise and cultural knowledge verify and correct them. Your linguistic precision, fact-checking rigor, and understanding of how your culture communicates and values information is irreplaceable in building search systems that people can actually trust. In this role, you will evaluate search queries, results, and AI-generated content for factual accuracy, authority, relevance, and user intent alignment. Your judgment determines whether search systems return trustworthy, contextually appropriate information. Analyze multi-turn search queries and web results for factual accuracy, source authority, and user intent alignment Conduct cross-referencing and fact-checking using regional sources, specialized databases, academic resources, and web directories Assess localized content relevancy across diverse domains—news, sports, local culture, technical queries considering regional context and cultural nuance Evaluate AI-generated c",
       "salary": "$14/hour",
-      "category": "All others",
+      "category": "All Others",
       "job_type": "part_time",
       "published_at": "2026-11-19T14:58:42",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091177"
+      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091177",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
     },
     {
       "id": "remotive-2069746",
@@ -72,7 +100,14 @@
       "published_at": "2026-11-14T20:33:53",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/tech-lead-full-stack-rails-engineer-2069746"
+      "source_url": "https://remotive.com/remote-jobs/software-development/tech-lead-full-stack-rails-engineer-2069746",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091173",
@@ -86,7 +121,14 @@
       "published_at": "2026-11-13T17:29:57",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/marketing/content-creator-youtube-2091173"
+      "source_url": "https://remotive.com/remote-jobs/marketing/content-creator-youtube-2091173",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-1680495",
@@ -100,7 +142,15 @@
       "published_at": "2026-11-11T20:17:48",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/marketing/remote-office-assistant-1680495"
+      "source_url": "https://remotive.com/remote-jobs/marketing/remote-office-assistant-1680495",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091137",
@@ -114,7 +164,15 @@
       "published_at": "2026-11-11T18:39:59",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/data/senior-data-engineer-2091137"
+      "source_url": "https://remotive.com/remote-jobs/data/senior-data-engineer-2091137",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091171",
@@ -128,7 +186,13 @@
       "published_at": "2026-11-11T09:11:58",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/customer-service-representative-2091171"
+      "source_url": "https://remotive.com/remote-jobs/customer-service/customer-service-representative-2091171",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
     },
     {
       "id": "remotive-2091136",
@@ -142,7 +206,15 @@
       "published_at": "2026-11-10T14:25:05",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/senior-react-full-stack-developer-2091136"
+      "source_url": "https://remotive.com/remote-jobs/software-development/senior-react-full-stack-developer-2091136",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2086540",
@@ -156,7 +228,17 @@
       "published_at": "2026-11-08T21:47:58",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/sales/inside-sales-contractor-2086540"
+      "source_url": "https://remotive.com/remote-jobs/sales/inside-sales-contractor-2086540",
+      "work_arrangement": "Remote",
+      "review_flags": [
+        "salary_description_mismatch"
+      ],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091045",
@@ -170,7 +252,15 @@
       "published_at": "2026-11-07T01:10:55",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/information-technology/tier-iii-service-desk-engineer-2091045"
+      "source_url": "https://remotive.com/remote-jobs/information-technology/tier-iii-service-desk-engineer-2091045",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091168",
@@ -184,7 +274,13 @@
       "published_at": "2026-11-06T08:51:01",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/us-remote-patient-care-advocate-customer-service-2091168"
+      "source_url": "https://remotive.com/remote-jobs/customer-service/us-remote-patient-care-advocate-customer-service-2091168",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
     },
     {
       "id": "remotive-1185979",
@@ -198,7 +294,17 @@
       "published_at": "2026-11-04T16:53:35",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/writing/freelance-writer-1185979"
+      "source_url": "https://remotive.com/remote-jobs/writing/freelance-writer-1185979",
+      "work_arrangement": "Remote",
+      "review_flags": [
+        "salary_description_mismatch"
+      ],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     },
     {
       "id": "remotive-2091166",
@@ -207,12 +313,18 @@
       "country": "USA",
       "description": "We are looking for an independent, flexible, remote opportunity where you can help improve AI-powered search technology from the comfort of your home? If you're curious, internet-savvy, and enjoy evaluating online content, this freelance project could be a great fit. A Day in the Life of a Content Reviewer - US In this role, you will analyze and provide feedback on text, webpages, images, and other types of online content for leading search engines using a specialized online platform. By reviewing and rating search results for relevance and quality, you will help improve the overall search experience for millions of users around the world, including yourself. Join our global community and put your skills to work supporting one of the world's leading search technologies. Service Rates The rate of pay is $0.2333 per completed task, with an estimated earning potential of $14 per hour. Compensation is based on tasks completed and project availability. Estimated earnings may vary depending on task volume and program requirements including, quality, and productivity, in accordance with the program's quality standards and guidelines. Please note that only one member per household may part",
       "salary": "$14/hour",
-      "category": "All others",
+      "category": "All Others",
       "job_type": "part_time",
       "published_at": "2026-11-04T13:39:06",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091166"
+      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091166",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
     },
     {
       "id": "remotive-1749306",
@@ -226,7 +338,15 @@
       "published_at": "2026-11-02T20:01:00",
       "deadline": "",
       "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/writing/freelance-copywriter-1749306"
+      "source_url": "https://remotive.com/remote-jobs/writing/freelance-copywriter-1749306",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
     }
   ]
 }
