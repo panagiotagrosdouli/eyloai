@@ -123,3 +123,19 @@ test('a literal contradictory excerpt prevents retaining a claim regardless of r
   const result = selectExcerptSupportedClaims(input, [support, { ...contradiction, quote: 'fabricated contradictory excerpt' }], papers);
   assert.equal(result.key_findings.length, 1);
 });
+
+test('unreviewable findings, trends and research gaps cannot bypass the empty review path', async () => {
+  const uncited = {
+    key_findings: [{ finding: 'Unsupported finding', evidence: 'unverified' }],
+    trends: [{ title: 'Unverified trend', description: 'Unverified trend', evidence: '' }],
+    research_gaps: ['No studies exist on this topic'],
+  };
+  assert.deepEqual(reviewableClaims(uncited), []);
+  const assessed = selectExcerptSupportedClaims(uncited, [], papers);
+  assert.deepEqual(assessed.key_findings, []);
+  assert.deepEqual(assessed.trends, []);
+  assert.deepEqual(assessed.research_gaps, []);
+  const { readFile } = await import('node:fs/promises');
+  const engine = await readFile(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /else \{\s*\/\/ Missing or malformed citations[\s\S]*?aiAnalysis = \{ \.\.\.aiAnalysis, key_findings: \[\], trends: \[\], research_gaps: \[\] \};\s*evidenceReview = \{ status: 'no_reviewable_claims'/);
+});

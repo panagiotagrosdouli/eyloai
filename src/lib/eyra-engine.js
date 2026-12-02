@@ -168,6 +168,9 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
           evidenceReviewWarning = 'AI evidence review was unavailable. Retrieved papers remain accessible; unreviewed findings, trends, and research-gap hypotheses were withheld.';
         }
       } else {
+        // Missing or malformed citations are not permission to bypass review.
+        // No abstract-supported claims may appear as verified findings or gaps.
+        aiAnalysis = { ...aiAnalysis, key_findings: [], trends: [], research_gaps: [] };
         evidenceReview = { status: 'no_reviewable_claims', claims_checked: 0, claims_retained: 0 };
       }
     } catch (error) {
