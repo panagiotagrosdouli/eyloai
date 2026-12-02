@@ -69,6 +69,48 @@ test('monitoring writes are owner scoped and preserve per-record order after a f
   assert.equal(pendingMonitoringWrites(storage, 'account-b').length, 1);
 });
 
+test('notification creates wait for their discovery create to reach the database', async () => {
+  const storage = storageMock();
+  const discoveryId = 'c61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  const notificationId = 'd61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  enqueueMonitoringWrite(storage, entry({
+    operationId: 'discovery-create', ownerId: 'account-a', bucket: 'discoveries',
+    itemId: discoveryId, payload: { title: 'New paper' },
+  }));
+  enqueueMonitoringWrite(storage, entry({
+    operationId: 'notification-create', ownerId: 'account-a', bucket: 'notifications',
+    itemId: notificationId, payload: { title: 'New paper', discoveryId },
+  }));
+  let discoveryAttempts = 0;
+  const calls = [];
+  const repositories = {
+    discoveries: { async create(payload, owner) {
+      calls.push(['discovery', owner, payload.id]);
+      discoveryAttempts += 1;
+      if (discoveryAttempts === 1) throw new Error('temporary offline');
+      return payload;
+    } },
+    notifications: { async create(payload, owner) {
+      calls.push(['notification', owner, payload.discoveryId]);
+      return payload;
+    } },
+  };
+  const isOwner = owner => owner === 'account-a';
+
+  const first = await flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner, now: 10_000 });
+  assert.deepEqual(first, { saved: 0, pending: 2 });
+  assert.deepEqual(calls, [['discovery', 'account-a', discoveryId]]);
+
+  const retryAt = pendingMonitoringWrites(storage, 'account-a').find(item => item.itemId === discoveryId).retryAt;
+  const retry = await flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner, now: retryAt });
+  assert.deepEqual(retry, { saved: 2, pending: 0 });
+  assert.deepEqual(calls, [
+    ['discovery', 'account-a', discoveryId],
+    ['discovery', 'account-a', discoveryId],
+    ['notification', 'account-a', discoveryId],
+  ]);
+});
+
 test('pending creates and updates remain visible over an older remote snapshot', () => {
   const storage = storageMock();
   enqueueMonitoringWrite(storage, entry({ payload: { title: 'Local title', read: false } }));

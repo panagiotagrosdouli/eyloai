@@ -76,6 +76,18 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
   for (const item of queue) {
     if (item.ownerId !== ownerId || blockedItems.has(item.itemId) || Number(item.retryAt || 0) > now) continue;
     if (!isOwner(ownerId)) break;
+    // Notification records may point at a discovery created in the same
+    // monitoring run. Keep that dependent write queued until the discovery
+    // has a durable receipt; otherwise an offline retry can leave an orphan
+    // notification because the two rows have different queue item IDs.
+    if (item.bucket === 'notifications' && item.operation === 'create'
+        && typeof item.payload?.discoveryId === 'string'
+        && queue.some(candidate => candidate.ownerId === ownerId
+          && candidate.bucket === 'discoveries'
+          && candidate.operation === 'create'
+          && candidate.itemId === item.payload.discoveryId)) {
+      continue;
+    }
     const repository = repositories[item.bucket];
     if (!repository) {
       blockedItems.add(item.itemId);
