@@ -47,3 +47,9 @@ test('disposable PostgreSQL integration exercises consent, isolation, revocation
   }
   assert.ok(runner.includes('tests/integration/eyra-memory-postgres.sql'));
 });
+
+test('curated restoration replay does not claim coverage for post-snapshot EYRA memory tables', () => {
+  const runner = readFileSync(new URL('../scripts/integration/test-local-postgres.py', import.meta.url), 'utf8');
+  assert.ok(runner.includes("if not bundle_replay:\n        sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())"));
+  assert.ok(runner.includes("restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}"));
+});

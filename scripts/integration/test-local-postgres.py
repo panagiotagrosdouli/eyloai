@@ -204,7 +204,11 @@ try:
     print('PASS: provider cache, RLS/all direct grants, exact RPC signatures, lease rate limiting/deduplication, 429 cooldown and client-role denial.', flush=True)
     sql((ROOT / 'tests/integration/funding-postgres.sql').read_text())
     sql((ROOT / 'tests/integration/eyra-conversations-postgres.sql').read_text())
-    sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())
+    if not bundle_replay:
+        sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())
+        print('PASS: consent-gated EYRA memory owner isolation, provenance, expiry and revocation.', flush=True)
+    else:
+        print('NOT ACTIVATED: EYRA memory schema is absent from the pinned curated restoration bundle.', flush=True)
     if not bundle_replay:
         sql((ROOT / 'tests/integration/eyra-run-ledger-postgres.sql').read_text())
         print('PASS: EYRA durable run/action ledger owner RLS, once-only identity, client write denial and lifecycle CAS.', flush=True)
@@ -237,8 +241,9 @@ try:
     if bundle_replay:
         # The read-only hosted snapshot predates this additive table; canonical
         # replay verifies it separately in its own migration-specific fixture.
-        export_tables = [table for table in export_tables if table != 'eylo_api_token_events']
-        private_tables = [table for table in private_tables if table != 'eylo_api_token_events']
+        restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}
+        export_tables = [table for table in export_tables if table not in restoration_excluded_tables]
+        private_tables = [table for table in private_tables if table not in restoration_excluded_tables]
     private_list = ','.join("'" + table + "'" for table in private_tables)
     export_list = ','.join("'" + table + "'" for table in export_tables)
     sql("""
