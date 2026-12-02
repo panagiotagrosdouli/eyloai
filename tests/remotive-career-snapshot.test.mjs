@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 import { normalizeRemotivePayload, refreshRemotiveSnapshot, writeSnapshotAtomically } from '../scripts/update-remotive-snapshot.mjs';
@@ -76,6 +78,19 @@ test('expired provider listings are removed without treating old publication dat
 test('merge markers and malformed JSON fail closed', () => {
   assert.throws(() => parseRemotiveSnapshot('{\n<<<<<<< main\n{}\n=======\n{}\n>>>>>>> feed\n'), /conflict markers/);
   assert.throws(() => parseRemotiveSnapshot('{"source": "Remotive",'), /malformed JSON/);
+});
+
+test('generated career snapshots stay isolated on the data branch instead of app source', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/remotive-jobs.yml', import.meta.url), 'utf8');
+  const trackedFiles = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0');
+
+  assert.match(workflow, /ref: main/);
+  assert.match(workflow, /ref: career-feed\s+path: feed-data/);
+  assert.match(workflow, /node scripts\/update-remotive-snapshot\.mjs feed-data\/remotive-jobs\.json/);
+  assert.match(workflow, /working-directory: feed-data/);
+  assert.match(workflow, /git add remotive-jobs\.json[\s\S]*git push origin HEAD:career-feed/);
+  assert.doesNotMatch(workflow, /pull_request:/);
+  assert.equal(trackedFiles.includes('remotive-jobs.json'), false);
 });
 
 test('provider failure leaves the last valid snapshot byte-for-byte unchanged', async () => {
