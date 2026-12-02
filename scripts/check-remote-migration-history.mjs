@@ -14,8 +14,14 @@ if (!input || process.argv.length !== 3) {
     const entries = Array.isArray(remote) ? remote : remote?.migrations;
     const directory = new URL('../supabase/migrations/', import.meta.url);
     const names = (await readdir(directory)).filter(name => name.endsWith('.sql')).sort();
-    const hasFingerprints = Array.isArray(entries) && entries.length > 0
-      && entries.every(item => item && typeof item === 'object' && typeof item.sql_md5 === 'string');
+    const fingerprintFieldCount = Array.isArray(entries)
+      ? entries.filter(item => item && typeof item === 'object' && Object.hasOwn(item, 'sql_md5')).length
+      : 0;
+    if (fingerprintFieldCount > 0 && fingerprintFieldCount !== entries.length) {
+      throw new Error('Mixed fingerprint coverage cannot be downgraded to a version-only comparison.');
+    }
+    // Present-but-invalid fingerprints must be validated by the strict content matcher.
+    const hasFingerprints = fingerprintFieldCount > 0;
     const local = hasFingerprints
       ? await Promise.all(names.map(async (filename) => ({
         filename,

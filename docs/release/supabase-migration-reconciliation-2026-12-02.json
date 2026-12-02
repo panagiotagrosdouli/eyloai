@@ -721,5 +721,232 @@
       ],
       "interpretation": "The observed profiles id = user_id check makes the deployed auth.uid() = id policy ownership condition equivalent to auth.uid() = user_id while the constraint holds. The other facts establish object/policy presence only, not full definition equality, dependency equivalence, or denied cross-account behavior. This evidence does not establish historical SQL equivalence."
     }
+  },
+  "version_aliases": [
+    {
+      "remote_version": "20260817083110",
+      "remote_name": "production_billing_entitlements",
+      "local_filename": "20260811053718_production_billing_entitlements.sql",
+      "local_version": "20260811053718",
+      "sql_md5": "0873007b008aebada77e111b44aa8c4b"
+    },
+    {
+      "remote_version": "20260817083217",
+      "remote_name": "operational_services",
+      "local_filename": "20260817090000_operational_services.sql",
+      "local_version": "20260817090000",
+      "sql_md5": "727a23c638b294eaca040281e71e8fe2"
+    },
+    {
+      "remote_version": "20260817083711",
+      "remote_name": "analytics_rpc_boundary",
+      "local_filename": "20260817090600_analytics_rpc_boundary.sql",
+      "local_version": "20260817090600",
+      "sql_md5": "c2baf96801794b0416236f3470a3a5c6"
+    },
+    {
+      "remote_version": "20260817083904",
+      "remote_name": "analytics_smoke_verification",
+      "local_filename": "20260817090700_analytics_smoke_verification.sql",
+      "local_version": "20260817090700",
+      "sql_md5": "bafa48399b73ec21e43dcd0a910e4009"
+    },
+    {
+      "remote_version": "20261115185428",
+      "remote_name": "shared_discovery_quota",
+      "local_filename": "20261113113010_shared_discovery_quota.sql",
+      "local_version": "20261113113010",
+      "sql_md5": "8c93f94168a5f253fedd086c102478c6"
+    },
+    {
+      "remote_version": "20261115191303",
+      "remote_name": "bridge_legacy_workspace_schema",
+      "local_filename": "20261115190203_bridge_legacy_workspace_schema.sql",
+      "local_version": "20261115190203",
+      "sql_md5": "b057ce99ca8e04454ac9e7ec183ba80a"
+    },
+    {
+      "remote_version": "20261115192654",
+      "remote_name": "eylo_life_tasks",
+      "local_filename": "20261112161818_eylo_life_tasks.sql",
+      "local_version": "20261112161818",
+      "sql_md5": "0df38d1ffe5daf10834d0c5b79a68641"
+    },
+    {
+      "remote_version": "20261115192808",
+      "remote_name": "eylo_life_goals_milestones",
+      "local_filename": "20261112163010_eylo_life_goals_milestones.sql",
+      "local_version": "20261112163010",
+      "sql_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4"
+    },
+    {
+      "remote_version": "20261115193737",
+      "remote_name": "restore_missing_eylo_files_and_versions",
+      "local_filename": "20261112190430_eylo_files.sql",
+      "local_version": "20261112190430",
+      "sql_md5": "084af8eaa193f77be8a55d465f6b13ab"
+    },
+    {
+      "remote_version": "20261115194119",
+      "remote_name": "restore_private_notes",
+      "local_filename": "20261112154425_private_notes.sql",
+      "local_version": "20261112154425",
+      "sql_md5": "185bfe5c1363367ab89b3bf65a0c99a3"
+    },
+    {
+      "remote_version": "20261115194121",
+      "remote_name": "restore_study_flashcards",
+      "local_filename": "20261112165449_eylo_study_flashcards.sql",
+      "local_version": "20261112165449",
+      "sql_md5": "089a8e7f04d5c6ed6731b310e2c6252a"
+    },
+    {
+      "remote_version": "20261115194124",
+      "remote_name": "restore_calendar_events",
+      "local_filename": "20261112173500_eylo_calendar_events.sql",
+      "local_version": "20261112173500",
+      "sql_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d"
+    },
+    {
+      "remote_version": "20261115194126",
+      "remote_name": "restore_research_dataset_catalog",
+      "local_filename": "20261115090000_research_dataset_catalog.sql",
+      "local_version": "20261115090000",
+      "sql_md5": "0e6dfe58a7faa5dcca701e65d130ff5c"
+    },
+    {
+      "remote_version": "20261115194209",
+      "remote_name": "restore_canonical_learning_time",
+      "local_filename": "20261113062923_canonical_learning_time.sql",
+      "local_version": "20261113062923",
+      "sql_md5": "2d258ad56c9b74e364a63a36ca257411"
+    },
+    {
+      "remote_version": "20261115194212",
+      "remote_name": "restore_workspace_activity_history",
+      "local_filename": "20261112181000_eylo_activity_history.sql",
+      "local_version": "20261112181000",
+      "sql_md5": "0d633c96e2b82789a4455a5fd8929bb3"
+    },
+    {
+      "remote_version": "20261115194215",
+      "remote_name": "restore_workspace_search",
+      "local_filename": "20261112183722_universal_workspace_search.sql",
+      "local_version": "20261112183722",
+      "sql_md5": "4431d31d01d2ba4f862ca40ca12d2ba1"
+    },
+    {
+      "remote_version": "20261115194217",
+      "remote_name": "restore_private_file_search",
+      "local_filename": "20261112200000_private_file_search.sql",
+      "local_version": "20261112200000",
+      "sql_md5": "6c445dd41bc6605099979691459ad2e4"
+    },
+    {
+      "remote_version": "20261115194359",
+      "remote_name": "restore_time_tracker_pause_resume",
+      "local_filename": "20261115181809_time_tracker_pause_resume.sql",
+      "local_version": "20261115181809",
+      "sql_md5": "144690d7664519f5be27d1c1a9b642ac"
+    },
+    {
+      "remote_version": "20261129142052",
+      "remote_name": "scholarly_provider_coordination",
+      "local_filename": "20261128145000_scholarly_provider_coordination.sql",
+      "local_version": "20261128145000",
+      "sql_md5": "7a498eb772e261f1877cf3dcb4d626e2"
+    }
+  ],
+  "recovered_sql": {
+    "storage_scope": "Private task workspace only; original SQL is intentionally excluded from the public repository branch.",
+    "entries": 4,
+    "fingerprints_verified_against_remote_inventory": true,
+    "fingerprint_verification": "Local read-only recovery query result compared byte-for-byte via MD5 against each remote inventory row on 2026-12-02.",
+    "versions": [
+      {
+        "version": "20260817083616",
+        "classification": "CONTENT_DIVERGENCE",
+        "sql_md5": "46518c869218662e544fc3b73b19bea0"
+      },
+      {
+        "version": "20261129142801",
+        "classification": "REMOTE_ONLY",
+        "sql_md5": "aded143bebb6a67342b5c3a2b77f1877"
+      },
+      {
+        "version": "20261129143414",
+        "classification": "REMOTE_ONLY",
+        "sql_md5": "4e4c99cd61cdf37308251d8643ddb59f"
+      },
+      {
+        "version": "20261129144150",
+        "classification": "REMOTE_ONLY",
+        "sql_md5": "1404adb53041e6326e495b8d2984f68e"
+      }
+    ],
+    "remote_migration_history_modified": false
+  },
+  "candidate_execution": {
+    "clean_database_install": "NOT_RUN: docker, podman, psql, pg_ctl, and Supabase CLI are unavailable in this execution environment.",
+    "historical_upgrade": "NOT_RUN: a disposable PostgreSQL/Supabase service is unavailable; no hosted database was modified.",
+    "remote_reconciliation": "PREPARED_ONLY: exact aliases and recovered SQL are recorded; no history repair or migration push was executed.",
+    "remote_application_authorized": false
+  },
+  "prior_pending_inventory_reclassified": {
+    "source_observation": "docs/release/supabase-reconciliation-2026-11-28.json",
+    "reclassified_on_utc_date": "2026-12-02",
+    "entries": [
+      {
+        "filename": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+        "version": "20261129163112",
+        "current_remote_version_record": true,
+        "current_remote_status": "NOW_APPLIED"
+      },
+      {
+        "filename": "20261129163111_index_uncovered_foreign_keys.sql",
+        "version": "20261129163111",
+        "current_remote_version_record": true,
+        "current_remote_status": "NOW_APPLIED"
+      },
+      {
+        "filename": "20261128141000_eylo_api_token_events.sql",
+        "version": "20261128141000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      },
+      {
+        "filename": "20261128145000_scholarly_provider_coordination.sql",
+        "version": "20261128145000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      },
+      {
+        "filename": "20261128152000_auth_account_cascade_privileges.sql",
+        "version": "20261128152000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      },
+      {
+        "filename": "20261128170000_auth_account_cascade_key_reads.sql",
+        "version": "20261128170000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      },
+      {
+        "filename": "20261128180000_auth_cascade_skip_project_unlink.sql",
+        "version": "20261128180000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      },
+      {
+        "filename": "20261202120000_eyra_explicit_memory.sql",
+        "version": "20261202120000",
+        "current_remote_version_record": false,
+        "current_remote_status": "NOT_IN_REMOTE_HISTORY"
+      }
+    ],
+    "now_recorded_count": 2,
+    "not_in_remote_history_count": 6,
+    "database_replay_validation": "NOT_RUN: disposable PostgreSQL/Supabase tools unavailable in the current environment."
   }
 }

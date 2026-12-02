@@ -28,6 +28,10 @@ on:
       - 'src/lib/api-cors.mjs'
       - 'supabase/migrations/**'
       - 'supabase/migration-review-plan.json'
+      - 'tests/migration-history-diff.test.mjs'
+      - 'docs/release/supabase-migration-reconciliation-2026-12-02.json'
+      - 'docs/release/supabase-recovered-remote-sql-2026-12-02.json'
+      - 'docs/release/EYLO_MIGRATION_RECONCILIATION_CANDIDATE_2026-12-02.md'
   workflow_dispatch:
 
 permissions:

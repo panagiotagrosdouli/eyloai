@@ -220,3 +220,69 @@ test('CLI rejects malformed JSON without connecting to or mutating a database', 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('CLI rejects a partially fingerprinted inventory rather than silently downgrading to version-only verification', () => {
+  const directory = mkdtempSync(join(process.cwd(), '.eylo-migration-history-'));
+  const input = join(directory, 'mixed-fingerprints.json');
+  writeFileSync(input, JSON.stringify([
+    { version: '20261129163111', name: 'index_uncovered_foreign_keys', sql_md5: 'a'.repeat(32) },
+    { version: '20261129163112' },
+  ]));
+  try {
+    const script = fileURLToPath(new URL('../scripts/check-remote-migration-history.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [script, input], { encoding: 'utf8' });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /No database operation was attempted/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the 25-version reconciliation candidate resolves aliases, reclassifies the prior eight and preserves six exclusions', () => {
+  const reconciliation = JSON.parse(readFileSync(new URL('../docs/release/supabase-migration-reconciliation-2026-12-02.json', import.meta.url), 'utf8'));
+  const plan = JSON.parse(readFileSync(new URL('../supabase/migration-review-plan.json', import.meta.url), 'utf8'));
+  assert.equal(reconciliation.remote_inventory.length, 25);
+  assert.equal(reconciliation.status_counts.EXACT_VERSION_AND_CONTENT_MATCH
+    + reconciliation.status_counts.CONTENT_MATCH_VERSION_MISMATCH
+    + reconciliation.status_counts.VERIFIED_SEMANTIC_EQUIVALENCE
+    + reconciliation.status_counts.CONTENT_DIVERGENCE
+    + reconciliation.status_counts.REMOTE_ONLY, 25);
+  assert.equal(reconciliation.status_counts.EXACT_VERSION_AND_CONTENT_MATCH
+    + reconciliation.status_counts.CONTENT_MATCH_VERSION_MISMATCH
+    + reconciliation.status_counts.VERIFIED_SEMANTIC_EQUIVALENCE
+    + reconciliation.status_counts.CONTENT_DIVERGENCE
+    + reconciliation.status_counts.LOCAL_ONLY, 44);
+  assert.equal(reconciliation.version_aliases.length, 19);
+  assert.equal(reconciliation.recovered_sql.entries, 4);
+  assert.equal(reconciliation.recovered_sql.fingerprints_verified_against_remote_inventory, true);
+  for (const recovered of reconciliation.recovered_sql.versions) {
+    const remote = reconciliation.remote_inventory.find(item => item.remote_version === recovered.version);
+    assert.equal(remote?.status, recovered.classification, recovered.version);
+    assert.equal(remote?.remote_sql_md5, recovered.sql_md5, recovered.version);
+  }
+  const remoteVersions = new Set(reconciliation.remote_inventory.map(item => item.remote_version));
+  const localAliasFiles = new Set();
+  for (const alias of reconciliation.version_aliases) {
+    assert.ok(remoteVersions.has(alias.remote_version), alias.remote_version);
+    assert.equal(localAliasFiles.has(alias.local_filename), false, alias.local_filename);
+    localAliasFiles.add(alias.local_filename);
+    assert.equal(createHash('md5').update(readFileSync(new URL(`../supabase/migrations/${alias.local_filename}`, import.meta.url))).digest('hex'), alias.sql_md5, alias.local_filename);
+  }
+  const priorPending = reconciliation.prior_pending_inventory_reclassified;
+  assert.equal(priorPending.entries.length, 8);
+  assert.equal(priorPending.now_recorded_count, 2);
+  assert.equal(priorPending.not_in_remote_history_count, 6);
+  assert.deepEqual(priorPending.entries.filter(entry => entry.current_remote_version_record).map(entry => entry.version).sort(), ['20261129163111', '20261129163112']);
+  const selected = new Set(plan.canonical_local_order);
+  const exclusions = plan.files.map(file => file.name).filter(name => !selected.has(name)).sort();
+  assert.deepEqual(exclusions, [
+    '20260817090000_operational_services.sql',
+    '20260817090500_security_hardening.sql',
+    '20260817090600_analytics_rpc_boundary.sql',
+    '20260817090700_analytics_smoke_verification.sql',
+    '20260817091000_scheduled_monitoring.sql',
+    '20261017090000_monitoring_discovery_uniqueness.sql',
+  ]);
+  assert.equal(reconciliation.candidate_execution.remote_application_authorized, false);
+});
