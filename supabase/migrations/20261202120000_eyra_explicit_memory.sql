@@ -14,7 +14,8 @@ create table public.eyra_memories (
   content text not null check (char_length(trim(content)) between 1 and 2000),
   provenance text not null default 'user_asserted' check (provenance = 'user_asserted'),
   search_document tsvector generated always as
-    (to_tsvector('simple', category || ' ' || content)) stored,
+    (to_tsvector('english', category || ' ' || content)
+      || to_tsvector('simple', category || ' ' || content)) stored,
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '90 days'),
@@ -137,7 +138,10 @@ begin
     where p.user_id = (select auth.uid()) and p.long_term_memory_enabled) then
     return;
   end if;
-  terms := websearch_to_tsquery('simple', p_query);
+  -- The English branch stems inflections ("prefer" / "preferences"); the
+  -- simple branch keeps Greek and other non-English tokens searchable.
+  terms := websearch_to_tsquery('simple', p_query)
+    || websearch_to_tsquery('english', p_query);
   return query
     select m.id, m.category, m.content, m.provenance, m.created_date, m.expires_at,
       ts_rank(m.search_document, terms)::real

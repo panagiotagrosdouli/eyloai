@@ -17,6 +17,8 @@ test('long-term EYRA memory requires explicit consent and keeps owner and proven
   assert.match(migration, /provenance text not null default 'user_asserted' check \(provenance = 'user_asserted'\)/);
   assert.match(migration, /m\.expires_at > now\(\)/);
   assert.match(migration, /p\.long_term_memory_enabled\)/);
+  assert.match(migration, /to_tsvector\('english',[\s\S]*to_tsvector\('simple'/);
+  assert.match(migration, /websearch_to_tsquery\('simple', p_query\)[\s\S]*websearch_to_tsquery\('english', p_query\)/);
   assert.match(migration, /verify_eyra_memory_account_deletion/);
   assert.match(migration, /grant execute on function public\.search_eyra_memory\(text, integer\) to authenticated/);
   assert.match(ui, /Entries are saved only when you write them here/);
