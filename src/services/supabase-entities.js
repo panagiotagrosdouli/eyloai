@@ -6,6 +6,7 @@ import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/le
 import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
+import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
 
 const ENTITY_SCHEMAS = {
@@ -292,15 +293,15 @@ function entityRepository({ table }) {
         p_papers: papers,
       });
       if (error) throw workspaceDataError(error);
-      if (data?.project?.user_id !== user.id || !Array.isArray(data?.papers) || data.papers.some(paper => paper?.user_id !== user.id)) {
-        throw Object.assign(new Error('The research project could not be verified for this account.'), { code: 'ENTITY_OWNER_MISMATCH' });
-      }
+      const verified = verifyResearchProjectCreationReceipt(data, { ownerId: user.id, papers });
+      const after = await currentUser();
+      if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during project creation.'), { code: 'ENTITY_OWNER_CHANGED' });
       workspaceSync.publish({ ownerId: user.id, table, operation: 'create' });
-      if (data.papers.length) workspaceSync.publish({ ownerId: user.id, table: 'saved_papers', operation: 'create' });
-      const project = rowToEntity(data.project);
+      if (verified.papers.length) workspaceSync.publish({ ownerId: user.id, table: 'saved_papers', operation: 'create' });
+      const project = rowToEntity(verified.project);
       if (containsSavedEyraOutput(payload)) trackEyraFollowthrough('project');
       recordActivation('project');
-      return { project, papers: data.papers.map(rowToEntity) };
+      return { project, papers: verified.papers.map(rowToEntity) };
     },
     async update(entityId, patch, expectedOwnerId = null) {
       const user = await currentUser();
@@ -354,13 +355,13 @@ function entityRepository({ table }) {
         p_expected_updated_date: version,
       });
       if (error) throw workspaceDataError(error);
-      if (!data?.completed || data.completed.user_id !== user.id) {
-        throw Object.assign(new Error('The task completion could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
-      }
+      const verified = verifyRecurringTaskCompletionReceipt(data, { taskId: entityId, ownerId: user.id });
+      const after = await currentUser();
+      if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during task completion.'), { code: 'ENTITY_OWNER_CHANGED' });
       workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return {
-        completed: rowToEntity(data.completed),
-        next: data.next ? rowToEntity(data.next) : null,
+        completed: rowToEntity(verified.completed),
+        next: verified.next ? rowToEntity(verified.next) : null,
       };
     },
     async delete(entityId, expectedOwnerId = null) {
