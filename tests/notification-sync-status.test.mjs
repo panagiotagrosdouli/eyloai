@@ -13,14 +13,14 @@ test('reports pending notification writes without claiming they are saved remote
 test('reports failed synchronization while keeping queued changes recoverable', () => {
   assert.equal(
     notificationSyncMessage({ pending: 2, failed: true }),
-    'Some notification changes are waiting to sync. They remain saved on this device and will retry.',
+    'Some notification changes are waiting to sync. They are queued on this device; synchronization has not completed.',
   );
 });
 
 test('reports a local queue failure without claiming remote success', () => {
   assert.equal(
     notificationSyncMessage({ pending: 0, failed: true }),
-    'The latest notification change could not be queued for sync. It remains visible on this device.',
+    'The latest notification change could not be queued for sync. Local storage may be unavailable; this change is not confirmed saved.',
   );
 });
 
