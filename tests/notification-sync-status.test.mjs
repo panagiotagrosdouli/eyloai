@@ -7,20 +7,32 @@ test('does not imply a save when the retry queue is clear', () => {
 });
 
 test('reports pending notification writes without claiming they are saved remotely', () => {
-  assert.equal(notificationSyncMessage({ pending: 2, failed: false }), 'Saving notification changes…');
+  assert.equal(notificationSyncMessage({ pending: 2, failed: false }), 'Notification changes are queued on this device; remote persistence is not confirmed.');
 });
 
-test('reports failed synchronization while keeping queued changes recoverable', () => {
+test('distinguishes confirmed local queue entries with failed remote writes', () => {
   assert.equal(
-    notificationSyncMessage({ pending: 2, failed: true }),
-    'Some notification changes are waiting to sync. They are queued on this device; synchronization has not completed.',
+    notificationSyncMessage({ pending: 2, failed: true, remoteFailed: true, localStorageAvailable: true }),
+    'Some notification changes remain queued on this device after a failed remote save. Remote persistence is not confirmed.',
   );
 });
 
-test('reports a local queue failure without claiming remote success', () => {
+test('does not imply local persistence when storage is unavailable or queue insertion failed', () => {
+  assert.match(notificationSyncMessage({ localStorageAvailable: false }), /could not be confirmed as saved locally/);
+  assert.match(notificationSyncMessage({ localQueueFailed: true }), /may be lost/);
+});
+
+test('reports failed remote synchronization while preserving the queued write', () => {
   assert.equal(
-    notificationSyncMessage({ pending: 0, failed: true }),
-    'The latest notification change could not be queued for sync. Local storage may be unavailable; this change is not confirmed saved.',
+    notificationSyncMessage({ pending: 2, failed: true, remoteFailed: true, localStorageAvailable: true }),
+    'Some notification changes remain queued on this device after a failed remote save. Remote persistence is not confirmed.',
+  );
+});
+
+test('reports a local queue failure without claiming the change is saved', () => {
+  assert.equal(
+    notificationSyncMessage({ pending: 0, failed: true, localQueueFailed: true, localStorageAvailable: true }),
+    'A notification change could not be confirmed as saved locally. It may be lost; review it before leaving this page.',
   );
 });
 

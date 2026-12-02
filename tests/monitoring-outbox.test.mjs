@@ -5,6 +5,8 @@ import {
   enqueueMonitoringWrite,
   flushMonitoringWrites,
   MONITORING_OUTBOX_KEY,
+  monitoringOutboxStatus,
+  nextMonitoringRetryAt,
   overlayPendingMonitoringWrites,
   pendingMonitoringWrites,
 } from '../src/lib/monitoring-outbox.mjs';
@@ -139,4 +141,71 @@ test('monitoring service queues every account write and reports pending sync sta
   assert.match(service, /persistDelete\('watchlists'/);
   assert.match(service, /syncStatus\(\)/);
   assert.match(ui, /changes are waiting to sync to your account/);
+});
+
+test('failed remote writes and their next retry are observable', async () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry());
+  const result = await flushMonitoringWrites({
+    storage, ownerId: 'account-a',
+    repositories: { notifications: { async create() { throw new Error('offline'); } } },
+    isOwner: () => true, now: 10_000,
+  });
+  assert.deepEqual(result, { saved: 0, pending: 1 });
+  const queued = pendingMonitoringWrites(storage, 'account-a')[0];
+  assert.deepEqual(monitoringOutboxStatus(storage, 'account-a'), {
+    available: true, pending: 1, remoteFailed: true,
+  });
+  assert.equal(nextMonitoringRetryAt(storage, 'account-a'), queued.retryAt);
+});
+
+test('a later write cannot overtake an earlier record write in backoff', async () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry({ operationId: 'create-a' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'update-a', operation: 'update', patch: { read: true }, payload: undefined }));
+  const calls = [];
+  let createAttempts = 0;
+  const repositories = { notifications: {
+    async create() {
+      calls.push('create');
+      if (createAttempts++ === 0) throw new Error('temporary offline');
+    },
+    async update() { calls.push('update'); },
+  } };
+  const options = { storage, ownerId: 'account-a', repositories, isOwner: () => true, now: 20_000 };
+  await flushMonitoringWrites(options);
+  const retryAt = pendingMonitoringWrites(storage, 'account-a')[0].retryAt;
+  await flushMonitoringWrites({ ...options, now: retryAt - 1 });
+  assert.deepEqual(calls, ['create']);
+  assert.equal(pendingMonitoringWrites(storage, 'account-a').length, 2);
+  const retried = await flushMonitoringWrites({ ...options, now: retryAt });
+  assert.deepEqual(calls, ['create', 'create', 'update']);
+  assert.deepEqual(retried, { saved: 2, pending: 0 });
+});
+
+test('concurrent enqueue survives an in-flight repository write', async () => {
+  const storage = storageMock();
+  const first = entry({ operationId: 'in-flight' });
+  const second = entry({ operationId: 'enqueued-during-flight', itemId: 'a51c0d2f-288a-47d0-b1e9-65f2134d540f' });
+  enqueueMonitoringWrite(storage, first);
+  let markStarted;
+  let releaseCreate;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const createBlocked = new Promise(resolve => { releaseCreate = resolve; });
+  const repositories = { notifications: { async create() { markStarted(); await createBlocked; } } };
+  const flushing = flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner: () => true, now: 30_000 });
+  await started;
+  enqueueMonitoringWrite(storage, second);
+  releaseCreate();
+  await flushing;
+  assert.deepEqual(pendingMonitoringWrites(storage, 'account-a').map(item => item.operationId), [second.operationId]);
+});
+
+test('outbox status reports unavailable and corrupt local storage', () => {
+  assert.deepEqual(monitoringOutboxStatus({ getItem() { throw new Error('denied'); } }, 'account-a'), {
+    available: false, pending: 0, remoteFailed: false,
+  });
+  assert.deepEqual(monitoringOutboxStatus({ getItem() { return '{bad json'; } }, 'account-a'), {
+    available: false, pending: 0, remoteFailed: false,
+  });
 });
