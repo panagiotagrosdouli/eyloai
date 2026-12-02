@@ -1,0 +1,695 @@
+{
+  "schema_version": 1,
+  "fingerprint_algorithm": "md5",
+  "remote_count": 25,
+  "local_count": 44,
+  "remote_inventory": [
+    {
+      "remote_version": "20260817083110",
+      "remote_name": "production_billing_entitlements",
+      "remote_sql_md5": "0873007b008aebada77e111b44aa8c4b",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20260811053718_production_billing_entitlements.sql",
+          "version": "20260811053718",
+          "sql_md5": "0873007b008aebada77e111b44aa8c4b"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20260811053718_production_billing_entitlements.sql",
+          "version": "20260811053718"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20260817083217",
+      "remote_name": "operational_services",
+      "remote_sql_md5": "727a23c638b294eaca040281e71e8fe2",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20260817090000_operational_services.sql",
+          "version": "20260817090000",
+          "sql_md5": "727a23c638b294eaca040281e71e8fe2"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20260817090000_operational_services.sql",
+          "version": "20260817090000"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20260817083616",
+      "remote_name": "security_hardening",
+      "remote_sql_md5": "46518c869218662e544fc3b73b19bea0",
+      "status": "CONTENT_DIVERGENCE",
+      "local_matches": [
+        {
+          "filename": "20260817090500_security_hardening.sql",
+          "version": "20260817090500",
+          "sql_md5": "4e15258714896ad570cd845967c4e65c"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [],
+      "reason": "same_name_different_fingerprint"
+    },
+    {
+      "remote_version": "20260817083711",
+      "remote_name": "analytics_rpc_boundary",
+      "remote_sql_md5": "c2baf96801794b0416236f3470a3a5c6",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20260817090600_analytics_rpc_boundary.sql",
+          "version": "20260817090600",
+          "sql_md5": "c2baf96801794b0416236f3470a3a5c6"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20260817090600_analytics_rpc_boundary.sql",
+          "version": "20260817090600"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20260817083904",
+      "remote_name": "analytics_smoke_verification",
+      "remote_sql_md5": "bafa48399b73ec21e43dcd0a910e4009",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20260817090700_analytics_smoke_verification.sql",
+          "version": "20260817090700",
+          "sql_md5": "bafa48399b73ec21e43dcd0a910e4009"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20260817090700_analytics_smoke_verification.sql",
+          "version": "20260817090700"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115185428",
+      "remote_name": "shared_discovery_quota",
+      "remote_sql_md5": "8c93f94168a5f253fedd086c102478c6",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261113113010_shared_discovery_quota.sql",
+          "version": "20261113113010",
+          "sql_md5": "8c93f94168a5f253fedd086c102478c6"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261113113010_shared_discovery_quota.sql",
+          "version": "20261113113010"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115191303",
+      "remote_name": "bridge_legacy_workspace_schema",
+      "remote_sql_md5": "b057ce99ca8e04454ac9e7ec183ba80a",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261115190203_bridge_legacy_workspace_schema.sql",
+          "version": "20261115190203",
+          "sql_md5": "b057ce99ca8e04454ac9e7ec183ba80a"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261115190203_bridge_legacy_workspace_schema.sql",
+          "version": "20261115190203"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115192654",
+      "remote_name": "eylo_life_tasks",
+      "remote_sql_md5": "0df38d1ffe5daf10834d0c5b79a68641",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112161818_eylo_life_tasks.sql",
+          "version": "20261112161818",
+          "sql_md5": "0df38d1ffe5daf10834d0c5b79a68641"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112161818_eylo_life_tasks.sql",
+          "version": "20261112161818"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115192808",
+      "remote_name": "eylo_life_goals_milestones",
+      "remote_sql_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112163010_eylo_life_goals_milestones.sql",
+          "version": "20261112163010",
+          "sql_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112163010_eylo_life_goals_milestones.sql",
+          "version": "20261112163010"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115193737",
+      "remote_name": "restore_missing_eylo_files_and_versions",
+      "remote_sql_md5": "084af8eaa193f77be8a55d465f6b13ab",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112190430_eylo_files.sql",
+          "version": "20261112190430",
+          "sql_md5": "084af8eaa193f77be8a55d465f6b13ab"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112190430_eylo_files.sql",
+          "version": "20261112190430"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194119",
+      "remote_name": "restore_private_notes",
+      "remote_sql_md5": "185bfe5c1363367ab89b3bf65a0c99a3",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112154425_private_notes.sql",
+          "version": "20261112154425",
+          "sql_md5": "185bfe5c1363367ab89b3bf65a0c99a3"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112154425_private_notes.sql",
+          "version": "20261112154425"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194121",
+      "remote_name": "restore_study_flashcards",
+      "remote_sql_md5": "089a8e7f04d5c6ed6731b310e2c6252a",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112165449_eylo_study_flashcards.sql",
+          "version": "20261112165449",
+          "sql_md5": "089a8e7f04d5c6ed6731b310e2c6252a"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112165449_eylo_study_flashcards.sql",
+          "version": "20261112165449"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194124",
+      "remote_name": "restore_calendar_events",
+      "remote_sql_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112173500_eylo_calendar_events.sql",
+          "version": "20261112173500",
+          "sql_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112173500_eylo_calendar_events.sql",
+          "version": "20261112173500"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194126",
+      "remote_name": "restore_research_dataset_catalog",
+      "remote_sql_md5": "0e6dfe58a7faa5dcca701e65d130ff5c",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261115090000_research_dataset_catalog.sql",
+          "version": "20261115090000",
+          "sql_md5": "0e6dfe58a7faa5dcca701e65d130ff5c"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261115090000_research_dataset_catalog.sql",
+          "version": "20261115090000"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194209",
+      "remote_name": "restore_canonical_learning_time",
+      "remote_sql_md5": "2d258ad56c9b74e364a63a36ca257411",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261113062923_canonical_learning_time.sql",
+          "version": "20261113062923",
+          "sql_md5": "2d258ad56c9b74e364a63a36ca257411"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261113062923_canonical_learning_time.sql",
+          "version": "20261113062923"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194212",
+      "remote_name": "restore_workspace_activity_history",
+      "remote_sql_md5": "0d633c96e2b82789a4455a5fd8929bb3",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112181000_eylo_activity_history.sql",
+          "version": "20261112181000",
+          "sql_md5": "0d633c96e2b82789a4455a5fd8929bb3"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112181000_eylo_activity_history.sql",
+          "version": "20261112181000"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194215",
+      "remote_name": "restore_workspace_search",
+      "remote_sql_md5": "4431d31d01d2ba4f862ca40ca12d2ba1",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112183722_universal_workspace_search.sql",
+          "version": "20261112183722",
+          "sql_md5": "4431d31d01d2ba4f862ca40ca12d2ba1"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112183722_universal_workspace_search.sql",
+          "version": "20261112183722"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194217",
+      "remote_name": "restore_private_file_search",
+      "remote_sql_md5": "6c445dd41bc6605099979691459ad2e4",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261112200000_private_file_search.sql",
+          "version": "20261112200000",
+          "sql_md5": "6c445dd41bc6605099979691459ad2e4"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261112200000_private_file_search.sql",
+          "version": "20261112200000"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261115194359",
+      "remote_name": "restore_time_tracker_pause_resume",
+      "remote_sql_md5": "144690d7664519f5be27d1c1a9b642ac",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261115181809_time_tracker_pause_resume.sql",
+          "version": "20261115181809",
+          "sql_md5": "144690d7664519f5be27d1c1a9b642ac"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261115181809_time_tracker_pause_resume.sql",
+          "version": "20261115181809"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261129142052",
+      "remote_name": "scholarly_provider_coordination",
+      "remote_sql_md5": "7a498eb772e261f1877cf3dcb4d626e2",
+      "status": "CONTENT_MATCH_VERSION_MISMATCH",
+      "local_matches": [
+        {
+          "filename": "20261128145000_scholarly_provider_coordination.sql",
+          "version": "20261128145000",
+          "sql_md5": "7a498eb772e261f1877cf3dcb4d626e2"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261128145000_scholarly_provider_coordination.sql",
+          "version": "20261128145000"
+        }
+      ],
+      "reason": "identical_fingerprint_different_version"
+    },
+    {
+      "remote_version": "20261129142801",
+      "remote_name": "restore_eyra_conversations_snapshots_and_agent_ledger",
+      "remote_sql_md5": "aded143bebb6a67342b5c3a2b77f1877",
+      "status": "REMOTE_ONLY",
+      "local_matches": [],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [],
+      "reason": "no_local_content_match"
+    },
+    {
+      "remote_version": "20261129143414",
+      "remote_name": "restore_grant_applications_and_meeting_participants",
+      "remote_sql_md5": "4e4c99cd61cdf37308251d8643ddb59f",
+      "status": "REMOTE_ONLY",
+      "local_matches": [],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [],
+      "reason": "no_local_content_match"
+    },
+    {
+      "remote_version": "20261129144150",
+      "remote_name": "restore_workspace_collaboration_and_developer_contracts",
+      "remote_sql_md5": "1404adb53041e6326e495b8d2984f68e",
+      "status": "REMOTE_ONLY",
+      "local_matches": [],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [],
+      "reason": "no_local_content_match"
+    },
+    {
+      "remote_version": "20261129163111",
+      "remote_name": "index_uncovered_foreign_keys",
+      "remote_sql_md5": "49fd01c9abc12d37e2215d41498c0bb9",
+      "status": "EXACT_VERSION_AND_CONTENT_MATCH",
+      "local_matches": [
+        {
+          "filename": "20261129163111_index_uncovered_foreign_keys.sql",
+          "version": "20261129163111",
+          "sql_md5": "49fd01c9abc12d37e2215d41498c0bb9"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261129163111_index_uncovered_foreign_keys.sql",
+          "version": "20261129163111"
+        }
+      ]
+    },
+    {
+      "remote_version": "20261129163112",
+      "remote_name": "learning_lesson_progress_policy_qualification",
+      "remote_sql_md5": "188f0be254432691f1c43dca27fbc4dc",
+      "status": "EXACT_VERSION_AND_CONTENT_MATCH",
+      "local_matches": [
+        {
+          "filename": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+          "version": "20261129163112",
+          "sql_md5": "188f0be254432691f1c43dca27fbc4dc"
+        }
+      ],
+      "fingerprint_ambiguous": false,
+      "fingerprint_candidates": [
+        {
+          "filename": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+          "version": "20261129163112"
+        }
+      ]
+    }
+  ],
+  "local_inventory": [
+    {
+      "filename": "20260803_eylo_core_entities.sql",
+      "version": "20260803",
+      "sql_md5": "6efd3572c614c15f117ba55ec4d28f8b",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20260803_eylo_monitoring_entities.sql",
+      "version": "20260803",
+      "sql_md5": "600e9a772f0fbadb5550b6b39a5c5b46",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20260817091000_scheduled_monitoring.sql",
+      "version": "20260817091000",
+      "sql_md5": "81d31466999f5d2f3a97d954e537a73b",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261017090000_monitoring_discovery_uniqueness.sql",
+      "version": "20261017090000",
+      "sql_md5": "8e6b97fadeb542dc9fa63a6c3e9b3618",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261110_native_video_meetings.sql",
+      "version": "20261110",
+      "sql_md5": "46a5aaabf91010486028cc27c6c06f58",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261112090000_project_scoped_grant_applications.sql",
+      "version": "20261112090000",
+      "sql_md5": "e2b0f7f8fc77ac78b013a169c375a1dc",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261112091000_saved_paper_identity_uniqueness.sql",
+      "version": "20261112091000",
+      "sql_md5": "89df5b7e9868e908fecd407f9abe4922",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261113090000_eyra_conversations.sql",
+      "version": "20261113090000",
+      "sql_md5": "b16c148b7f8b2a2135670725cec67a8d",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261113114924_eyra_conversation_snapshots.sql",
+      "version": "20261113114924",
+      "sql_md5": "1ce6c1296fc757e09f32dd14257bd74e",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261113120556_eyra_snapshot_retry_identity.sql",
+      "version": "20261113120556",
+      "sql_md5": "390e2ef2f839ea838ffdf4a1e22e7b39",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261113180517_complete_workspace_products.sql",
+      "version": "20261113180517",
+      "sql_md5": "f75cd61472a50db7c1b739eb41a9d2af",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261114063216_account_deletion_lifecycle.sql",
+      "version": "20261114063216",
+      "sql_md5": "97cf6e47ccbdf02eec75bbecf7ec8465",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261115191510_workspace_timestamp_support.sql",
+      "version": "20261115191510",
+      "sql_md5": "cd0ae74987be6fbd2ff284e83eef6744",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261115233000_eyra_agent_runs.sql",
+      "version": "20261115233000",
+      "sql_md5": "1894dafb6692c038d2c2bb856c7df695",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261128141000_eylo_api_token_events.sql",
+      "version": "20261128141000",
+      "sql_md5": "6d49dd251bb0f253856fbed4ac785aea",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261128152000_auth_account_cascade_privileges.sql",
+      "version": "20261128152000",
+      "sql_md5": "e8fc1e582ed033b7a875f5106c922874",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261128170000_auth_account_cascade_key_reads.sql",
+      "version": "20261128170000",
+      "sql_md5": "3fd9d9f7447111af06534ee665363eab",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261128180000_auth_cascade_skip_project_unlink.sql",
+      "version": "20261128180000",
+      "sql_md5": "e6196ba5b7ae49fdef9d47055f1fbd9d",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261130100000_atomic_workflows.sql",
+      "version": "20261130100000",
+      "sql_md5": "0c7fc91aeb6de6915783eb7cceaf13cf",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261130113000_atomic_research_project.sql",
+      "version": "20261130113000",
+      "sql_md5": "543ef59f89cffff032cff89cb476a1da",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261201193000_billing_webhook_owner_binding.sql",
+      "version": "20261201193000",
+      "sql_md5": "d88796cfa8934af684eec8a9fbd16218",
+      "status": "LOCAL_ONLY"
+    },
+    {
+      "filename": "20261202120000_eyra_explicit_memory.sql",
+      "version": "20261202120000",
+      "sql_md5": "a316d2ba223112ea94fc8b6665791014",
+      "status": "LOCAL_ONLY"
+    }
+  ],
+  "status_counts": {
+    "EXACT_VERSION_AND_CONTENT_MATCH": 2,
+    "CONTENT_MATCH_VERSION_MISMATCH": 19,
+    "VERIFIED_SEMANTIC_EQUIVALENCE": 0,
+    "CONTENT_DIVERGENCE": 1,
+    "REMOTE_ONLY": 3,
+    "LOCAL_ONLY": 22,
+    "PENDING": 0,
+    "UNKNOWN": 0
+  },
+  "remote_history_verified": false,
+  "schema_comparison": {
+    "status": "UNVERIFIED",
+    "missing": [],
+    "differing": [],
+    "unexpected": []
+  },
+  "schema_equivalence_verified": false,
+  "remote_application_authorized": false,
+  "note": "Read-only content fingerprint comparison. MD5 is used only for historical equality; inspect SQL, dependencies and schema before any history repair. No database mutation is authorized.",
+  "source_observation": {
+    "project_ref": "kbzjngpzxpniaumlupaa",
+    "retrieved_on_utc_date": "2026-12-02",
+    "failure_run": "b3fa3870018f4f7b8313fa97213ff369",
+    "failure_message": "Remote migration versions not found in local migrations directory.",
+    "schema_observation": {
+      "scope": "Read-only catalog query for public.profiles columns, constraints and RLS policies; not a full schema dump.",
+      "retrieved_on_utc_date": "2026-12-02",
+      "facts": [
+        {
+          "kind": "column",
+          "name": "id",
+          "detail": "NOT NULL"
+        },
+        {
+          "kind": "column",
+          "name": "user_id",
+          "detail": "NOT NULL"
+        },
+        {
+          "kind": "constraint",
+          "name": "profiles_bridge_owner_matches",
+          "detail": "CHECK ((id = user_id))"
+        },
+        {
+          "kind": "constraint",
+          "name": "profiles_id_fkey",
+          "detail": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        },
+        {
+          "kind": "policy",
+          "name": "profiles_select",
+          "detail": "authenticated SELECT USING ((SELECT auth.uid()) = id)"
+        },
+        {
+          "kind": "policy",
+          "name": "profiles_insert",
+          "detail": "authenticated INSERT WITH CHECK ((SELECT auth.uid()) = id)"
+        },
+        {
+          "kind": "policy",
+          "name": "profiles_update",
+          "detail": "authenticated UPDATE USING and WITH CHECK ((SELECT auth.uid()) = id)"
+        }
+      ],
+      "interpretation": "For profiles only, the observed id = user_id check makes the deployed auth.uid() = id policy ownership condition equivalent to auth.uid() = user_id while the constraint holds. This does not establish historical SQL equivalence or inspect other tables."
+    }
+  }
+}
