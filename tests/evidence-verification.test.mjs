@@ -64,6 +64,36 @@ test('does not accept excerpts from paper titles when no abstract supports them'
   assert.equal(output.key_findings.length, 0);
 });
 
+test('research-gap hypotheses require a literal excerpt from a cited abstract', () => {
+  const candidateAnalysis = {
+    research_gaps: [
+      'A candidate question about held-out pedestrian testing [P1]',
+      'A broad claim that no studies exist [P99]',
+      'A gap without a cited record',
+    ],
+  };
+  assert.deepEqual(reviewableClaims(candidateAnalysis).map(item => item.id), ['G0', 'G1']);
+
+  const output = selectExcerptSupportedClaims(candidateAnalysis, [
+    { claim_id: 'G0', verdict: 'supported', source_id: 'P1', quote: 'held-out pedestrian test set' },
+    { claim_id: 'G1', verdict: 'supported', source_id: 'P1', quote: papers[0].summary },
+  ], papers);
+  assert.deepEqual(output.research_gaps, [candidateAnalysis.research_gaps[0]]);
+  assert.equal(output.evidence_review.claims_checked, 2);
+  assert.equal(output.evidence_review.claims_retained, 1);
+});
+
+test('a contradictory cited excerpt withholds a research-gap hypothesis', () => {
+  const candidateAnalysis = { research_gaps: ['Possible gap [P1] [P2]'] };
+  const support = { claim_id: 'G0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  const contradiction = { claim_id: 'G0', verdict: 'contradicted', source_id: 'P2', quote: papers[1].summary };
+  for (const reviews of [[support, contradiction], [contradiction, support]]) {
+    const output = selectExcerptSupportedClaims(candidateAnalysis, reviews, papers);
+    assert.deepEqual(output.research_gaps, []);
+    assert.equal(output.evidence_review.claims_with_conflicting_evidence, 1);
+  }
+});
+
 test('rejects a quote that is trivially short', () => {
   const output = selectExcerptSupportedClaims(analysis, [{
     claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: 'reduced trajectory',
@@ -92,4 +122,20 @@ test('a literal contradictory excerpt prevents retaining a claim regardless of r
   }
   const result = selectExcerptSupportedClaims(input, [support, { ...contradiction, quote: 'fabricated contradictory excerpt' }], papers);
   assert.equal(result.key_findings.length, 1);
+});
+
+test('unreviewable findings, trends and research gaps cannot bypass the empty review path', async () => {
+  const uncited = {
+    key_findings: [{ finding: 'Unsupported finding', evidence: 'unverified' }],
+    trends: [{ title: 'Unverified trend', description: 'Unverified trend', evidence: '' }],
+    research_gaps: ['No studies exist on this topic'],
+  };
+  assert.deepEqual(reviewableClaims(uncited), []);
+  const assessed = selectExcerptSupportedClaims(uncited, [], papers);
+  assert.deepEqual(assessed.key_findings, []);
+  assert.deepEqual(assessed.trends, []);
+  assert.deepEqual(assessed.research_gaps, []);
+  const { readFile } = await import('node:fs/promises');
+  const engine = await readFile(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /else \{\s*\/\/ Missing or malformed citations[\s\S]*?aiAnalysis = \{ \.\.\.aiAnalysis, key_findings: \[\], trends: \[\], research_gaps: \[\] \};\s*evidenceReview = \{ status: 'no_reviewable_claims'/);
 });

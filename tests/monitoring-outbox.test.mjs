@@ -5,6 +5,8 @@ import {
   enqueueMonitoringWrite,
   flushMonitoringWrites,
   MONITORING_OUTBOX_KEY,
+  monitoringOutboxStatus,
+  nextMonitoringRetryAt,
   overlayPendingMonitoringWrites,
   pendingMonitoringWrites,
 } from '../src/lib/monitoring-outbox.mjs';
@@ -69,6 +71,48 @@ test('monitoring writes are owner scoped and preserve per-record order after a f
   assert.equal(pendingMonitoringWrites(storage, 'account-b').length, 1);
 });
 
+test('notification creates wait for their discovery create to reach the database', async () => {
+  const storage = storageMock();
+  const discoveryId = 'c61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  const notificationId = 'd61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  enqueueMonitoringWrite(storage, entry({
+    operationId: 'discovery-create', ownerId: 'account-a', bucket: 'discoveries',
+    itemId: discoveryId, payload: { title: 'New paper' },
+  }));
+  enqueueMonitoringWrite(storage, entry({
+    operationId: 'notification-create', ownerId: 'account-a', bucket: 'notifications',
+    itemId: notificationId, payload: { title: 'New paper', discoveryId },
+  }));
+  let discoveryAttempts = 0;
+  const calls = [];
+  const repositories = {
+    discoveries: { async create(payload, owner) {
+      calls.push(['discovery', owner, payload.id]);
+      discoveryAttempts += 1;
+      if (discoveryAttempts === 1) throw new Error('temporary offline');
+      return payload;
+    } },
+    notifications: { async create(payload, owner) {
+      calls.push(['notification', owner, payload.discoveryId]);
+      return payload;
+    } },
+  };
+  const isOwner = owner => owner === 'account-a';
+
+  const first = await flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner, now: 10_000 });
+  assert.deepEqual(first, { saved: 0, pending: 2 });
+  assert.deepEqual(calls, [['discovery', 'account-a', discoveryId]]);
+
+  const retryAt = pendingMonitoringWrites(storage, 'account-a').find(item => item.itemId === discoveryId).retryAt;
+  const retry = await flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner, now: retryAt });
+  assert.deepEqual(retry, { saved: 2, pending: 0 });
+  assert.deepEqual(calls, [
+    ['discovery', 'account-a', discoveryId],
+    ['discovery', 'account-a', discoveryId],
+    ['notification', 'account-a', discoveryId],
+  ]);
+});
+
 test('pending creates and updates remain visible over an older remote snapshot', () => {
   const storage = storageMock();
   enqueueMonitoringWrite(storage, entry({ payload: { title: 'Local title', read: false } }));
@@ -97,4 +141,71 @@ test('monitoring service queues every account write and reports pending sync sta
   assert.match(service, /persistDelete\('watchlists'/);
   assert.match(service, /syncStatus\(\)/);
   assert.match(ui, /changes are waiting to sync to your account/);
+});
+
+test('failed remote writes and their next retry are observable', async () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry());
+  const result = await flushMonitoringWrites({
+    storage, ownerId: 'account-a',
+    repositories: { notifications: { async create() { throw new Error('offline'); } } },
+    isOwner: () => true, now: 10_000,
+  });
+  assert.deepEqual(result, { saved: 0, pending: 1 });
+  const queued = pendingMonitoringWrites(storage, 'account-a')[0];
+  assert.deepEqual(monitoringOutboxStatus(storage, 'account-a'), {
+    available: true, pending: 1, remoteFailed: true,
+  });
+  assert.equal(nextMonitoringRetryAt(storage, 'account-a'), queued.retryAt);
+});
+
+test('a later write cannot overtake an earlier record write in backoff', async () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry({ operationId: 'create-a' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'update-a', operation: 'update', patch: { read: true }, payload: undefined }));
+  const calls = [];
+  let createAttempts = 0;
+  const repositories = { notifications: {
+    async create() {
+      calls.push('create');
+      if (createAttempts++ === 0) throw new Error('temporary offline');
+    },
+    async update() { calls.push('update'); },
+  } };
+  const options = { storage, ownerId: 'account-a', repositories, isOwner: () => true, now: 20_000 };
+  await flushMonitoringWrites(options);
+  const retryAt = pendingMonitoringWrites(storage, 'account-a')[0].retryAt;
+  await flushMonitoringWrites({ ...options, now: retryAt - 1 });
+  assert.deepEqual(calls, ['create']);
+  assert.equal(pendingMonitoringWrites(storage, 'account-a').length, 2);
+  const retried = await flushMonitoringWrites({ ...options, now: retryAt });
+  assert.deepEqual(calls, ['create', 'create', 'update']);
+  assert.deepEqual(retried, { saved: 2, pending: 0 });
+});
+
+test('concurrent enqueue survives an in-flight repository write', async () => {
+  const storage = storageMock();
+  const first = entry({ operationId: 'in-flight' });
+  const second = entry({ operationId: 'enqueued-during-flight', itemId: 'a51c0d2f-288a-47d0-b1e9-65f2134d540f' });
+  enqueueMonitoringWrite(storage, first);
+  let markStarted;
+  let releaseCreate;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const createBlocked = new Promise(resolve => { releaseCreate = resolve; });
+  const repositories = { notifications: { async create() { markStarted(); await createBlocked; } } };
+  const flushing = flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner: () => true, now: 30_000 });
+  await started;
+  enqueueMonitoringWrite(storage, second);
+  releaseCreate();
+  await flushing;
+  assert.deepEqual(pendingMonitoringWrites(storage, 'account-a').map(item => item.operationId), [second.operationId]);
+});
+
+test('outbox status reports unavailable and corrupt local storage', () => {
+  assert.deepEqual(monitoringOutboxStatus({ getItem() { throw new Error('denied'); } }, 'account-a'), {
+    available: false, pending: 0, remoteFailed: false,
+  });
+  assert.deepEqual(monitoringOutboxStatus({ getItem() { return '{bad json'; } }, 'account-a'), {
+    available: false, pending: 0, remoteFailed: false,
+  });
 });

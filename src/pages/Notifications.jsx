@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, CheckCheck, ExternalLink, Trash2 } from 'lucide-react';
 import { monitoringStore } from '@/lib/monitoring-service';
+import { notificationSyncMessage } from '@/lib/notification-sync-status.mjs';
 import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
 
 const FILTERS = [
@@ -15,9 +16,13 @@ const FILTERS = [
 export default function Notifications() {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [syncMessage, setSyncMessage] = useState('');
 
   useEffect(() => {
-    const refresh = () => setItems(monitoringStore.notifications());
+    const refresh = () => {
+      setItems(monitoringStore.notifications());
+      setSyncMessage(notificationSyncMessage(monitoringStore.syncStatus()));
+    };
     refresh();
     return monitoringStore.subscribe(refresh);
   }, []);
@@ -44,6 +49,12 @@ export default function Notifications() {
           <CheckCheck size={13} /> Clear
         </button>
       </header>
+
+      {syncMessage && (
+        <p role="status" aria-live="polite" className="mb-4 rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+          {syncMessage}
+        </p>
+      )}
 
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Notification filters">
         {FILTERS.map(option => (

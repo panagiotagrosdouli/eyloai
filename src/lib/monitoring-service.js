@@ -6,9 +6,10 @@ import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
 import { safeMonitoringSourceUrl, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
 import {
-  enqueueMonitoringWrite, flushMonitoringWrites, overlayPendingMonitoringWrites,
-  pendingMonitoringWrites,
+  enqueueMonitoringWrite, flushMonitoringWrites, nextMonitoringRetryAt,
+  overlayPendingMonitoringWrites, monitoringOutboxStatus,
 } from '@/lib/monitoring-outbox.mjs';
+import { createMonitoringRetryScheduler } from '@/lib/monitoring-retry.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -34,13 +35,22 @@ function flushPendingWrites(ownerId) {
       storage: localStorage, ownerId, repositories,
       isOwner: candidate => isRadarCacheOwner(localStorage, candidate),
     });
-    if (result.pending === 0) queueFailures.delete(ownerId);
+    const retryAt = nextMonitoringRetryAt(localStorage, ownerId);
+    if (retryAt === null) monitoringRetryScheduler.cancel(ownerId);
+    else monitoringRetryScheduler.schedule(ownerId, retryAt);
     notify();
     return result;
   });
   persistenceQueue = task.then(() => undefined, () => undefined);
   return task;
 }
+
+const monitoringRetryScheduler = createMonitoringRetryScheduler({
+  setTimer: (callback, delay) => setTimeout(callback, delay),
+  clearTimer: timer => clearTimeout(timer),
+  flush: ownerId => flushPendingWrites(ownerId),
+  isOwner: ownerId => isRadarCacheOwner(localStorage, ownerId),
+});
 
 function enqueueWrite(bucket, itemId, operation, values = {}) {
   const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
@@ -49,7 +59,6 @@ function enqueueWrite(bucket, itemId, operation, values = {}) {
     enqueueMonitoringWrite(localStorage, {
       operationId: id(), ownerId, operation, bucket, itemId, ...values,
     });
-    queueFailures.delete(ownerId);
     notify();
     void flushPendingWrites(ownerId).catch(() => {
       queueFailures.add(ownerId);
@@ -109,8 +118,25 @@ export const monitoringStore = {
   notifications: () => read(KEYS.notifications),
   hydrate,
   syncStatus() {
-    const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
-    return { pending: ownerId ? pendingMonitoringWrites(localStorage, ownerId).length : 0, failed: ownerId ? queueFailures.has(ownerId) : false };
+    let ownerId;
+    try {
+      ownerId = localStorage.getItem(RADAR_OWNER_KEY);
+    } catch {
+      return { pending: 0, failed: true, remoteFailed: false, localQueueFailed: true, localStorageAvailable: false };
+    }
+    if (!ownerId) {
+      return { pending: 0, failed: false, remoteFailed: false, localQueueFailed: false, localStorageAvailable: true };
+    }
+    const outbox = monitoringOutboxStatus(localStorage, ownerId);
+    const localQueueFailed = queueFailures.has(ownerId) || !outbox.available;
+    const remoteFailed = outbox.remoteFailed;
+    return {
+      pending: outbox.pending,
+      failed: localQueueFailed || remoteFailed,
+      remoteFailed,
+      localQueueFailed,
+      localStorageAvailable: outbox.available,
+    };
   },
   subscribe(callback) { window.addEventListener(EVENT, callback); void hydrate(); return () => window.removeEventListener(EVENT, callback); },
   addWatchlist(input) {
