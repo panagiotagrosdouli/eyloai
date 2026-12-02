@@ -3,7 +3,7 @@ import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { billingActive, serverHeaders, authenticate } from '../server/eyra-auth-boundary.mjs';
 import { usageState, reserveUsage, releaseUsage } from '../server/eyra-usage-boundary.mjs';
 import { currentUserRequest } from '../server/eyra-turn-authorization.mjs';
-import { PROJECT_TOOLS } from '../server/eyra-tool-registry.mjs';
+import { PROJECT_TOOLS, fromProviderToolName, toProviderTools } from '../server/eyra-tool-registry.mjs';
 import { executeProjectTool } from '../server/eyra-tool-executor.mjs';
 import { EYRA_INSTRUCTIONS } from '../server/eyra-system-instructions.mjs';
 import { loadAuthorizedResourceContext } from '../server/eyra-workspace-context.mjs';
@@ -253,7 +253,7 @@ export default async function handler(request, response) {
       store: false,
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(stream ? { stream: true } : {}),
-      ...(previewWrites || request.body?.enable_project_tools === true ? { tools: routedTools, tool_choice: 'auto' } : {}),
+      ...(previewWrites || request.body?.enable_project_tools === true ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
     };
 
     if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
@@ -380,7 +380,10 @@ export default async function handler(request, response) {
       // model call here or pass it through the normal tool executor loop.
       let proposals;
       try {
-        proposals = proposedEyraWriteActions(result.output || [], requestedWrites);
+        const canonicalOutput = (result.output || []).map(item => item?.type === 'function_call'
+          ? { ...item, name: fromProviderToolName(item.name) }
+          : item);
+        proposals = proposedEyraWriteActions(canonicalOutput, requestedWrites);
       } catch {
         await releaseUsage(reservation); reservation = null;
         return response.status(422).json({
@@ -433,7 +436,7 @@ export default async function handler(request, response) {
       if (request.body?.enable_project_tools !== true) {
         return response.status(502).json({ error: 'EYRA requested a tool that is not enabled.', code: 'TOOL_NOT_ENABLED' });
       }
-      if (!previewWrites && calls.some(call => !routedTools.some(tool => tool.name === call.name))) {
+      if (!previewWrites && calls.some(call => !routedTools.some(tool => tool.name === fromProviderToolName(call.name)))) {
         return response.status(502).json({
           error: 'EYRA selected a workspace tool outside the request’s routed capability set. No unselected tool was run.',
           code: 'TOOL_NOT_SELECTED',
@@ -462,6 +465,7 @@ export default async function handler(request, response) {
       for (const id of roundIds) seenToolCallIds.add(id);
       const outputs = [];
       for (const call of calls) {
+        const toolName = fromProviderToolName(call.name);
         let actionLedgerId = null;
         try {
           if (agentRunId) {
@@ -469,27 +473,27 @@ export default async function handler(request, response) {
               throw new Error('This agent run was cancelled before the next action.');
             }
             const reserved = await reserveAgentAction(identity, agentRunId, call.call_id,
-              call.name, requestFingerprint({ name: call.name, arguments: call.arguments }));
+              toolName, requestFingerprint({ name: toolName, arguments: call.arguments }));
             if (!reserved.reserved) {
               throw new Error('This tool action was already reserved or its outcome is uncertain. Review the run before retrying.');
             }
             actionLedgerId = reserved.id;
           }
-          if (call.name === 'project.create' && actionResults.some((action) => action.tool === 'project.create' && action.status === 'succeeded')) {
+          if (toolName === 'project.create' && actionResults.some((action) => action.tool === 'project.create' && action.status === 'succeeded')) {
             throw new Error('Only one project can be created in a single EYRA request.');
           }
-          const value = await executeProjectTool(call.name, call.arguments, identity);
+          const value = await executeProjectTool(toolName, call.arguments, identity);
           if (actionLedgerId) {
             await completeAgentAction(identity, actionLedgerId, 'succeeded',
               { record_id: typeof value?.id === 'string' ? value.id.slice(0, 100) : null });
           }
-          actionResults.push({ action_id: call.call_id, tool: call.name, status: 'succeeded', result: value });
+          actionResults.push({ action_id: call.call_id, tool: toolName, status: 'succeeded', result: value });
           outputs.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({ ok: true, result: value }) });
         } catch (error) {
           let safeError = error instanceof Error ? error.message : 'The project action failed.';
           if (actionLedgerId) {
             // A write may have committed despite a response or transport error.
-            const uncertain = ['project.create', 'library.save_paper'].includes(call.name);
+            const uncertain = ['project.create', 'library.save_paper'].includes(toolName);
             try {
               await completeAgentAction(identity, actionLedgerId,
                 uncertain ? 'needs_review' : 'failed', { reason: 'execution_incomplete' });
@@ -499,9 +503,9 @@ export default async function handler(request, response) {
             if (uncertain) safeError += ' Verify the workspace before a new write; the action may have committed.';
           }
           const needsReview = Boolean(actionLedgerId)
-            && ['project.create', 'library.save_paper'].includes(call.name);
+            && ['project.create', 'library.save_paper'].includes(toolName);
           actionResults.push({
-            action_id: call.call_id, tool: call.name,
+            action_id: call.call_id, tool: toolName,
             status: needsReview ? 'needs_review' : 'failed', error: safeError,
           });
           outputs.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({ ok: false, error: safeError }) });
@@ -519,7 +523,7 @@ export default async function handler(request, response) {
           // Keep the endpoint stateless (`store: false`) and carry the tool
           // exchange explicitly instead of relying on response retrieval.
           input: toolTranscript,
-          tools: routedTools,
+          tools: toProviderTools(routedTools),
           tool_choice: 'auto',
           store: false,
           max_output_tokens: MAX_OUTPUT_TOKENS,
@@ -664,6 +668,13 @@ export default async function handler(request, response) {
       ...(actionResults.length ? { actions: actionResults } : {}),
     });
   } catch (error) {
+    if (error?.code === 'USAGE_CONTROLS_UNAVAILABLE') {
+      console.error('EYRA usage reservation failed validation');
+      return response.status(503).json({
+        error: 'EYRA usage limits could not be verified. No AI action was started.',
+        code: 'USAGE_CONTROLS_UNAVAILABLE',
+      });
+    }
     // Do not refund a request that already executed/attempted real tools.
     // Network failure after a write must not make a further attempt free.
     if (!actionResults.length) await releaseUsage(reservation);

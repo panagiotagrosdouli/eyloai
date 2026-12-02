@@ -15,6 +15,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { loadLibraryCollectionPage, loadLibraryView } from '@/lib/library-view.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
 function downloadReferences(content, filename, mimeType) {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
@@ -87,6 +88,12 @@ export default function Library() {
   const requestGenerationRef = useRef(0);
   const loading = fetching || loadedScope !== scopeKey;
   const { toast } = useToast();
+
+  useWorkspaceSyncRefresh(user?.id, ['saved_papers', 'saved_researchers', 'saved_opportunities', 'projects'], () => {
+    requestGenerationRef.current += 1;
+    setLoadedScope('');
+    setAttempt(value => value + 1);
+  });
 
   const loadAll = () => setAttempt(value => value + 1);
   const loadMore = async collection => {
@@ -426,6 +433,7 @@ export default function Library() {
                         <h4 className="font-semibold text-sm text-foreground">{p.title}</h4>
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}
                         {p.doi && <p className="mt-1 text-xs text-muted-foreground">DOI: {p.doi}</p>}
+                        {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
                         <CitationVerification paper={p} />
                         {p.summary && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{p.summary}</p>}
                         <EyraResearchCompanion paper={p} />

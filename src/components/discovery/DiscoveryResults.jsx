@@ -2,6 +2,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
+import { publicationTypeLabel } from '@/lib/publication-type-label';
 import { motion } from 'framer-motion';
 import {
   FileText, Users, Building2, TrendingUp, DollarSign,
@@ -135,6 +136,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         source: paper.source,
         source_index: paper.source_index || paper.source,
         indexed_by: paper.indexed_by || [], source_records: paper.source_records || [], summary_source: paper.summary_source || '', metadata_conflict: Boolean(paper.metadata_conflict),
+        identity_basis: paper.identity_basis || '', identity_warning: Boolean(paper.identity_warning),
         cited_by_count: paper.cited_by_count,
         authorships: paper.authorships || [],
         openalex_topics: paper.openalex_topics || [],
@@ -238,6 +240,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             source: paper.source,
             source_index: paper.source_index || paper.source,
             indexed_by: paper.indexed_by || [], source_records: paper.source_records || [], summary_source: paper.summary_source || '', metadata_conflict: Boolean(paper.metadata_conflict),
+            identity_basis: paper.identity_basis || '', identity_warning: Boolean(paper.identity_warning),
             cited_by_count: paper.cited_by_count,
             open_access: paper.open_access,
             url: paper.url,
@@ -422,6 +425,11 @@ export default function DiscoveryResults({ results, onNewSearch }) {
       {results.evidence_review?.status === 'model_assessed' && (
         <div role="status" className="mb-4 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-xs leading-5 text-muted-foreground">
           EYRA performed a separate AI review of cited abstract excerpts: {results.evidence_review.claims_retained} of {results.evidence_review.claims_checked} claims passed. This does not establish scientific truth. Confirm findings against original full-text studies.
+          {Number(results.evidence_review.claims_with_conflicting_evidence) > 0 && (
+            <span className="mt-1 block text-amber-300">
+              EYRA withheld {results.evidence_review.claims_with_conflicting_evidence} claim{results.evidence_review.claims_with_conflicting_evidence === 1 ? '' : 's'} after its reviewer found conflicting passages in cited abstracts. This flags disagreement; it does not resolve which result is correct.
+            </span>
+          )}
         </div>
       )}
       {results.funding_error && (
@@ -956,6 +964,11 @@ function PaperCard({ paper, onSave, projectId, rank }) {
             {paper.discovery_category && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">{paper.discovery_category.replace('_', ' ')}</span>
             )}
+            {paper.type && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-muted-foreground" aria-label={`Publication type: ${publicationTypeLabel(paper.type)}`}>
+                {publicationTypeLabel(paper.type)}
+              </span>
+            )}
             {paper.year && <span className="text-xs text-muted-foreground">{paper.year}</span>}
             {paper.cited_by_count > 0 && (
               <span className="text-[10px] text-muted-foreground">{paper.cited_by_count.toLocaleString()} citations</span>
@@ -971,7 +984,8 @@ function PaperCard({ paper, onSave, projectId, rank }) {
           {paper.authors && <p className="text-xs text-muted-foreground mb-2">{paper.authors}</p>}
           {paper.indexed_by?.length > 1 && <p className="mb-1 text-[10px] text-muted-foreground">Indexed by {paper.indexed_by.join(', ')} · one publication, not independent studies.</p>}
           {paper.summary_source && paper.summary_source !== paper.source_index && <p className="mb-1 text-[10px] text-muted-foreground">Abstract metadata from {paper.summary_source}.</p>}
-          {paper.metadata_conflict && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Provider titles conflict for this DOI. Check the original record before relying on it.</p>}
+          {paper.identity_warning && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
+          {paper.metadata_conflict && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Provider titles conflict for this record identity. Check the original records before relying on them.</p>}
           {paper.summary && <p className="text-xs text-muted-foreground/80 leading-relaxed line-clamp-2">{paper.summary}</p>}
           <PaperSummary paper={paper} projectId={projectId} />
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(paper.title || '')}`)} className="mt-2 text-[11px] font-medium text-muted-foreground hover:text-primary">Find similar papers</button>

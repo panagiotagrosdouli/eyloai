@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { eventsForMonth, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel } from '@/lib/calendar-domain.mjs';
 
 const EMPTY = { title: '', description: '', start_at: '', end_at: '', reminder_at: '', recurrence: 'none', project_id: '', all_day: false };
@@ -39,6 +40,14 @@ export default function Calendar() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !equal(editor, baseline);
+
+  useWorkspaceSyncRefresh(user?.id, ['calendar_events', 'projects'], () => {
+    if (dirty || saving) {
+      setNotice('Workspace data changed in another tab. Your unsaved event remains here; reload before saving.');
+      return;
+    }
+    void load(owner.current);
+  });
 
   const load = async (ownerId = owner.current) => {
     if (!ownerId || ownerId !== owner.current) return;

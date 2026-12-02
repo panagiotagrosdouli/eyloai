@@ -7,6 +7,7 @@ import { shouldClearPrivateCache } from '@/lib/auth/privateSessionBoundary';
 import { bindRadarBrowserCache, clearRadarBrowserCache } from '@/lib/auth/privateRadarCache.mjs';
 import { clearOfflineVaults } from '@/lib/offline-vault.mjs';
 import { queryClientInstance } from '@/lib/query-client';
+import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { AppErrorCode, createAppError, mapSupabaseError } from '@/lib/supabase/errors';
 
 const AuthContext = createContext(null);
@@ -73,6 +74,17 @@ export const AuthProvider = ({ children }) => {
       cleanupAuthRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const ownerId = state.status === 'authenticated' ? state.user?.id : null;
+    if (!ownerId) return undefined;
+    return workspaceSync.subscribe(change => {
+      if (change.sourceId === workspaceSync.sourceId || change.ownerId !== ownerId) return;
+      window.dispatchEvent(new CustomEvent('eylo:workspace-updated', {
+        detail: { table: change.table, operation: change.operation },
+      }));
+    }, ownerId);
+  }, [state.status, state.user?.id]);
 
   const loadAuthRuntime = useCallback(async () => {
     if (!runtimeRef.current) {

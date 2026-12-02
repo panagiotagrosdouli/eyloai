@@ -205,6 +205,11 @@ try:
     sql((ROOT / 'tests/integration/funding-postgres.sql').read_text())
     sql((ROOT / 'tests/integration/eyra-conversations-postgres.sql').read_text())
     if not bundle_replay:
+        sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())
+        print('PASS: consent-gated EYRA memory owner isolation, provenance, expiry and revocation.', flush=True)
+    else:
+        print('NOT ACTIVATED: EYRA memory schema is absent from the pinned curated restoration bundle.', flush=True)
+    if not bundle_replay:
         sql((ROOT / 'tests/integration/eyra-run-ledger-postgres.sql').read_text())
         print('PASS: EYRA durable run/action ledger owner RLS, once-only identity, client write denial and lifecycle CAS.', flush=True)
     else:
@@ -236,18 +241,25 @@ try:
     if bundle_replay:
         # The read-only hosted snapshot predates this additive table; canonical
         # replay verifies it separately in its own migration-specific fixture.
-        export_tables = [table for table in export_tables if table != 'eylo_api_token_events']
-        private_tables = [table for table in private_tables if table != 'eylo_api_token_events']
+        restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}
+        export_tables = [table for table in export_tables if table not in restoration_excluded_tables]
+        private_tables = [table for table in private_tables if table not in restoration_excluded_tables]
     private_list = ','.join("'" + table + "'" for table in private_tables)
     export_list = ','.join("'" + table + "'" for table in export_tables)
     sql("""
     set role authenticated;
     set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-    do $$ declare target text; exposed bigint; secured boolean; begin
+    do $$ declare target text; exposed bigint; secured boolean; key_column text; begin
       foreach target in array array[""" + export_list + """] loop
         select relrowsecurity into secured from pg_class where oid=('public.'||target)::regclass;
         if secured is distinct from true then raise exception 'Export table lacks RLS: %', target; end if;
-        execute format('select * from public.%I where user_id=auth.uid() order by %I limit 1',target,case when target='eylo_directory' then 'user_id' else 'id' end);
+        select a.attname into key_column
+           from pg_catalog.pg_constraint c
+           join pg_catalog.pg_attribute a
+             on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+           where c.conrelid = ('public.'||target)::regclass and c.contype = 'p';
+         if key_column is null then raise exception 'Export table lacks primary key: %', target; end if;
+         execute format('select * from public.%I where user_id=auth.uid() order by %I limit 1', target, key_column);
         if target = any(array[""" + private_list + """]) then
           execute format('select count(*) from public.%I where user_id is distinct from auth.uid()',target) into exposed;
           if exposed != 0 then raise exception 'Foreign rows exposed in private export collection: %',target; end if;

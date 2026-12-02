@@ -263,3 +263,52 @@ test('allowed Vercel request receives shared quota before provider response', as
   assert.match(requests[4], /rpc\/write_scholarly_provider_cache$/);
   assert.match(requests[5], /rpc\/finish_scholarly_provider_request$/);
 });
+
+test('shared quota accepts server-only project URL without a Vite build variable', async () => {
+  let requestedUrl;
+  const result = await consumeDiscoveryQuota({ headers: { 'x-vercel-forwarded-for': '203.0.113.12' } }, {
+    env: { VERCEL: '1', SUPABASE_URL: 'https://server-only.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_fixture' },
+    fetchImpl: async url => { requestedUrl = url; return Response.json([{ allowed: true, remaining: 119, retry_after_seconds: 300 }]); },
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.allowed, true);
+  assert.equal(requestedUrl, 'https://server-only.supabase.co/rest/v1/rpc/consume_discovery_rate_limit');
+});
+
+test('all scholarly gateway providers keep shared quota enforcement with runtime-only configuration', async t => {
+  const keys = ['VERCEL', 'SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+  process.env.VERCEL = '1';
+  process.env.SUPABASE_URL = 'https://server-gateway.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
+  delete process.env.VITE_SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  for (const provider of ['openalex_works', 'openalex_authors', 'openalex_institutions', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar']) {
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes('/rpc/consume_discovery_rate_limit')) return Response.json([{ allowed: true, remaining: 119, retry_after_seconds: 300 }]);
+      if (String(url).includes('/rpc/read_scholarly_provider_cache')) return Response.json([]);
+      if (String(url).includes('/rpc/reserve_scholarly_provider_slot')) return Response.json([{ allowed: true, status: 'acquired', retry_after_seconds: 0, lease_id: '00000000-0000-4000-8000-000000000001' }]);
+      if (String(url).includes('/rpc/write_scholarly_provider_cache') || String(url).includes('/rpc/finish_scholarly_provider_request')) return Response.json(true);
+      const payload = provider === 'arxiv' ? '<feed></feed>'
+        : provider === 'europe_pmc' ? '{"resultList":{"result":[]}}'
+          : provider === 'crossref' ? '{"message":{"items":[]}}'
+            : provider === 'semantic_scholar' ? '{"data":[]}' : '{"results":[]}';
+      return new Response(payload, { headers: { 'content-type': provider === 'arxiv' ? 'application/atom+xml' : 'application/json' } });
+    };
+    const response = responseRecorder();
+    await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '203.0.113.12' }, query: { provider, q: 'shared runtime config regression' } }, response);
+    assert.equal(response.statusCode, 200, provider);
+    assert.match(calls[0], /^https:\/\/server-gateway\.supabase\.co\/rest\/v1\/rpc\/consume_discovery_rate_limit$/);
+    assert.ok(calls.length >= 4, `${provider} obtains quota and shared-cache coordination before upstream access`);
+    assert.ok(calls[0].endsWith('/rpc/consume_discovery_rate_limit'));
+  }
+});

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadLibraryCollectionPage, loadLibraryView } from '../src/lib/library-view.mjs';
 
 function fixture() {
@@ -108,4 +109,11 @@ test('owner identity is mandatory before any read', async () => {
   const { calls, entities } = fixture();
   await assert.rejects(loadLibraryView({ entities, ownerId: '' }), /Sign in/);
   assert.deepEqual(calls, []);
+});
+
+test('saved scholarly records disclose incomplete bibliographic identity', () => {
+  const library = readFileSync(new URL('../src/pages/Library.jsx', import.meta.url), 'utf8');
+  assert.match(library, /p\.identity_warning/);
+  assert.match(library, /Bibliographic identity is incomplete/);
+  assert.match(library, /before treating this as a verified publication/);
 });

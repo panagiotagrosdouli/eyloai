@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { broaderCareerSearchTerm, combineCareerSearchResults, filterCareerListings, normalizeRemotiveSnapshot, rankCareers } from '../src/lib/careers-api.js';
+import { broaderCareerSearchTerm, combineCareerSearchResults, filterCareerItemsByRegion, filterCareerListings, normalizeRemotiveSnapshot, rankCareers } from '../src/lib/careers-api.js';
 
 test('browser Remotive snapshots keep only safe source-linked roles', () => {
   const snapshot = normalizeRemotiveSnapshot({
@@ -40,6 +40,124 @@ test('browser Remotive snapshots reject malformed or unusable data', () => {
     retrieved_at: '2026-11-07T00:00:00.000Z',
     items: [{ id: 'no-link', title: 'No trusted source', source_url: 'https://example.org/job' }],
   }), /no usable listings/);
+});
+
+test('browser snapshot normalization preserves salary, employment, publication, deadline and attribution fields', () => {
+  const snapshot = normalizeRemotiveSnapshot({
+    source: 'Remotive',
+    source_url: 'https://remotive.com/remote-jobs/api',
+    provider_delay_hours: 24,
+    retrieved_at: '2026-12-01T23:51:09.167Z',
+    items: [{
+      id: 'remotive-42', title: 'Analyst', country: 'Europe', salary: '€48k–€55k', job_type: 'contract',
+      category: 'Research', published_at: '2026-11-29T10:00:00', deadline: '',
+      source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/research/role-42',
+    }],
+  });
+  assert.equal(snapshot.items[0].salary, '€48k–€55k');
+  assert.equal(snapshot.items[0].job_type, 'contract');
+  assert.equal(snapshot.items[0].category, 'Research');
+  assert.equal(snapshot.items[0].published_at, '2026-11-29T10:00:00');
+  assert.equal(snapshot.items[0].deadline, '');
+  assert.equal(snapshot.items[0].source_url, 'https://remotive.com/remote-jobs/research/role-42');
+});
+
+test('duplicate snapshot IDs are reconciled and stale snapshots are marked with their original age', () => {
+  const snapshot = normalizeRemotiveSnapshot({
+    source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+    retrieved_at: '2026-11-01T00:00:00.000Z',
+    items: [
+      { id: 'remotive-4', title: 'Role', country: 'Worldwide', salary: '', job_type: '', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/role/4' },
+      { id: 'remotive-4', title: 'Role', country: 'Worldwide', salary: '$70,000', job_type: 'full_time', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/role/4' },
+    ],
+  });
+  assert.equal(snapshot.items.length, 1);
+  assert.equal(snapshot.items[0].salary, '$70,000');
+  assert.equal(snapshot.items[0].snapshot_is_stale, true);
+  assert.ok(snapshot.age_hours > 48);
+});
+
+test('newest successful Remotive snapshot wins over a stale API cache', async () => {
+  const { loadGeneralCareerListings } = await import('../src/lib/careers-api.js');
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes('raw.githubusercontent.com')) return {
+      ok: true,
+      json: async () => ({ source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+        retrieved_at: '2026-12-01T23:51:09.167Z', items: [{ id: 'remotive-new', title: 'Current role', country: 'Worldwide', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/current/1' }] }),
+    };
+    return {
+      ok: true,
+      json: async () => ({ items: [{ id: 'remotive-old', title: 'Old role', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/old/2' }],
+        retrieved_at: '2026-12-01T00:00:00.000Z', remotive_snapshot_retrieved_at: '2026-11-30T00:00:00.000Z', failed_sources: [] }),
+    };
+  };
+  try {
+    const result = await loadGeneralCareerListings();
+    assert.deepEqual(result.items.filter(item => item.source === 'Remotive').map(item => item.id), ['remotive-new']);
+    assert.equal(result.remotive_snapshot_retrieved_at, '2026-12-01T23:51:09.167Z');
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test('browser keeps the last valid snapshot on API failure and discloses its age', async () => {
+  const { loadGeneralCareerListings } = await import('../src/lib/careers-api.js');
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes('raw.githubusercontent.com')) return {
+      ok: true,
+      json: async () => ({ source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+        retrieved_at: '2026-11-01T00:00:00.000Z', items: [{ id: 'remotive-last', title: 'Last valid role', country: 'Worldwide', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/last/1' }] }),
+    };
+    throw new Error('general API unavailable');
+  };
+  try {
+    const result = await loadGeneralCareerListings();
+    assert.equal(result.items[0].id, 'remotive-last');
+    assert.ok(result.remotive_snapshot_age_hours > 48);
+    assert.equal(result.remotive_snapshot_is_stale, true);
+    assert.deepEqual(result.failed_sources, ['General listings']);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test('European eligibility excludes USA-only remote jobs and retains worldwide or Europe-scoped jobs', () => {
+  const listings = normalizeRemotiveSnapshot({
+    source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+    retrieved_at: new Date().toISOString(),
+    items: [
+      { id: 'remotive-us', title: 'US role', country: 'USA', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/us/1' },
+      { id: 'remotive-world', title: 'Global role', country: 'Worldwide', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/global/2' },
+      { id: 'remotive-eu', title: 'EU role', country: 'Europe, European timezones', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/eu/3' },
+      { id: 'remotive-unknown', title: 'Unknown role', country: '', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/unknown/4' },
+    ],
+  });
+  assert.deepEqual(filterCareerItemsByRegion(listings.items, 'europe').map(item => item.id), ['remotive-eu', 'remotive-world']);
+  assert.deepEqual(filterCareerItemsByRegion(listings.items, 'usa').map(item => item.id), ['remotive-us', 'remotive-world']);
+  assert.deepEqual(filterCareerItemsByRegion([
+    { id: 'euraxess-fr', country: 'France', source: 'EURAXESS' },
+    { id: 'euraxess-us', country: 'United States', source: 'EURAXESS' },
+  ], 'europe').map(item => item.id), ['euraxess-fr']);
+  assert.equal(listings.items.find(item => item.id === 'remotive-us').location_scope, 'restricted');
+  assert.equal(listings.items.find(item => item.id === 'remotive-world').location_scope, 'worldwide');
+  assert.deepEqual(listings.items.find(item => item.id === 'remotive-unknown').eligible_regions, []);
+});
+
+test('listing review flags identify applicant payments and salary/location conflicts', () => {
+  const snapshot = normalizeRemotiveSnapshot({
+    source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+    retrieved_at: new Date().toISOString(),
+    items: [{ id: 'remotive-flagged', title: 'US Remote Analyst', country: 'Europe only', salary: '$90,000',
+      description: 'Pay an application fee before interview. Salary range is €45,000.',
+      source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/flagged/1' }],
+  });
+  assert.deepEqual(snapshot.items[0].review_flags.sort(), ['applicant_payment', 'location_description_mismatch', 'salary_description_mismatch'].sort());
+
+  const noFee = normalizeRemotiveSnapshot({
+    source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/api', provider_delay_hours: 24,
+    retrieved_at: new Date().toISOString(),
+    items: [{ id: 'remotive-no-fee', title: 'Analyst', country: 'Worldwide', description: 'No application fee is required.',
+      source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/no-fee/2' }],
+  });
+  assert.deepEqual(noFee.items[0].review_flags, []);
 });
 
 test('career search excludes weak description-only hits and ranks exact role titles first', () => {

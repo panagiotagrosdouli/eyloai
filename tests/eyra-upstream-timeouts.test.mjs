@@ -15,6 +15,11 @@ const previousServerKeys = {
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   STRIPE_PRO_PRICE_ID: process.env.STRIPE_PRO_PRICE_ID,
   STRIPE_FOUNDER_PRICE_ID: process.env.STRIPE_FOUNDER_PRICE_ID,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  EYLO_ENVIRONMENT: process.env.EYLO_ENVIRONMENT,
+  EYLO_BILLING_TEST_ENABLED: process.env.EYLO_BILLING_TEST_ENABLED,
+  EYLO_STAGING_SUPABASE_REF: process.env.EYLO_STAGING_SUPABASE_REF,
+  EYLO_STAGING_CONFIRMED_REF: process.env.EYLO_STAGING_CONFIRMED_REF,
 };
 after(() => {
   globalThis.fetch = previousFetch;
@@ -154,7 +159,17 @@ test('EYRA distinguishes auth outages from rejected credentials without calling 
 
 test('EYRA bounds billing entitlement lookup and fails closed before model calls', async () => {
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
-  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID']) process.env[key] = 'fixture';
+  const stagingRef = 'abcdefghijklmnopqrst';
+  process.env.VERCEL_ENV = 'preview';
+  process.env.VITE_SUPABASE_URL = `https://${stagingRef}.supabase.co`;
+  process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+  process.env.STRIPE_PRO_PRICE_ID = 'price_fixturepro';
+  process.env.STRIPE_FOUNDER_PRICE_ID = 'price_fixturefounder';
+  process.env.EYLO_ENVIRONMENT = 'staging';
+  process.env.EYLO_BILLING_TEST_ENABLED = '1';
+  process.env.EYLO_STAGING_SUPABASE_REF = stagingRef;
+  process.env.EYLO_STAGING_CONFIRMED_REF = stagingRef;
   let calls = 0;
   globalThis.fetch = async (url, options) => {
     calls++;

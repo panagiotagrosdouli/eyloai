@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Flame, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { canRecordHabitOccurrence, habitOccurrenceState, normalizeLifeTask, summarizeHabits } from '@/lib/life-domain.mjs';
 
 function todayLocal() {
@@ -31,6 +32,10 @@ export default function Habits() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useWorkspaceSyncRefresh(user?.id, ['life_tasks'], () => {
+    if (!saving) void load(ownerRef.current);
+  });
 
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;

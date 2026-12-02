@@ -3,6 +3,7 @@ import { CalendarDays, Check, Circle, Clock3, Plus, Save, Trash2 } from 'lucide-
 import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
@@ -43,6 +44,14 @@ export default function Life() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !sameTask(editor, baseline);
+
+  useWorkspaceSyncRefresh(user?.id, ['life_tasks', 'projects'], () => {
+    if (dirty || saving) {
+      setNotice('Workspace data changed in another tab. Your unsaved task remains here; reload before saving.');
+      return;
+    }
+    void load(ownerRef.current);
+  });
 
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;

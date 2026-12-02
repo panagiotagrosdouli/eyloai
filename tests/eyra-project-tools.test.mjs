@@ -28,6 +28,31 @@ function responseMock() {
   };
 }
 
+test('malformed usage reservation fails closed before contacting the model provider', async () => {
+  const previousFetch = globalThis.fetch;
+  let openAiCount = 0;
+  globalThis.fetch = async (url) => {
+    const address = String(url);
+    if (address.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'user-a' }), { status: 200 });
+    if (address.endsWith('/rest/v1/rpc/reserve_eyra_usage')) {
+      return new Response(JSON.stringify([{ allowed: true, used: 'unknown' }]), { status: 200 });
+    }
+    if (address === 'https://api.openai.com/v1/responses') openAiCount += 1;
+    throw new Error(`Unexpected request ${address}`);
+  };
+  try {
+    const response = responseMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer user-access-token' }, body: {
+      prompt: 'Summarize this source.',
+    } }, response);
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.payload.code, 'USAGE_CONTROLS_UNAVAILABLE');
+    assert.equal(openAiCount, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test('explicit project request uses the authenticated RLS route and reports the verified record', async () => {
   const previousFetch = globalThis.fetch;
   const calls = [];
@@ -39,9 +64,11 @@ test('explicit project request uses the authenticated RLS route and reports the 
     if (address.endsWith('/rest/v1/rpc/reserve_eyra_usage')) return new Response(JSON.stringify([{ allowed: true, used: 1 }]), { status: 200 });
     if (address === 'https://api.openai.com/v1/responses') {
       openAiCount += 1;
+      const requestBody = JSON.parse(options.body);
+      assert.ok(requestBody.tools.every(tool => /^[A-Za-z0-9_-]{1,64}$/.test(tool.name)));
       return new Response(JSON.stringify(openAiCount === 1 ? {
         id: 'resp_tool_call', status: 'completed', output: [{
-          type: 'function_call', call_id: 'call_create_1', name: 'project.create',
+          type: 'function_call', call_id: 'call_create_1', name: 'project_create',
           arguments: JSON.stringify({ title: 'Explainable diagnosis', description: 'Study project', goal: 'Evaluate explanations', milestones: 'Protocol\nData collection', tasks: 'Draft protocol', }),
         }],
       } : { id: 'resp_final', status: 'completed', output: [{ content: [{ type: 'output_text', text: 'Created project Explainable diagnosis (id: project-1).' }] }] }), { status: 200 });

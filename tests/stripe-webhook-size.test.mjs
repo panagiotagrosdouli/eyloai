@@ -1,7 +1,30 @@
-import test from 'node:test';
+import test, { after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import handler from '../api/stripe-webhook.js';
+
+const STAGING_REF = 'abcdefghijklmnopqrst';
+const STAGING_ENV_KEYS = [
+  'VERCEL_ENV', 'EYLO_ENVIRONMENT', 'EYLO_BILLING_TEST_ENABLED',
+  'EYLO_STAGING_SUPABASE_REF', 'EYLO_STAGING_CONFIRMED_REF',
+  'VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
+  'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
+];
+const ORIGINAL_STAGING_ENV = Object.fromEntries(STAGING_ENV_KEYS.map(key => [key, process.env[key]]));
+beforeEach(() => Object.assign(process.env, {
+  VERCEL_ENV: 'preview', EYLO_ENVIRONMENT: 'staging', EYLO_BILLING_TEST_ENABLED: '1',
+  EYLO_STAGING_SUPABASE_REF: STAGING_REF, EYLO_STAGING_CONFIRMED_REF: STAGING_REF,
+  VITE_SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test', SUPABASE_SECRET_KEY: 'sb_secret_test',
+  STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_fixture',
+  STRIPE_PRO_PRICE_ID: 'price_fixturepro', STRIPE_FOUNDER_PRICE_ID: 'price_fixturefounder',
+}));
+after(() => {
+  for (const [key, value] of Object.entries(ORIGINAL_STAGING_ENV)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 function request(body, signature = 't=1,v1=invalid') {
   return {
@@ -23,7 +46,7 @@ function response() {
 }
 
 function signedRequest(event, secret) {
-  const signedEvent = { created: Math.floor(Date.now() / 1000), ...event };
+  const signedEvent = { created: Math.floor(Date.now() / 1000), livemode: false, ...event };
   const payload = JSON.stringify(signedEvent);
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex');
@@ -32,14 +55,12 @@ function signedRequest(event, secret) {
 
 async function withWebhookConfig(t, run) {
   const originalEnv = {
-    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
-    VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL,
-    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    ...Object.fromEntries(STAGING_ENV_KEYS.map(key => [key, process.env[key]])),
   };
   const originalFetch = globalThis.fetch;
-  const secret = 'disposable-signature-test-secret';
+  const secret = 'whsec_disposable_signature_test_secret';
   process.env.STRIPE_WEBHOOK_SECRET = secret;
-  process.env.VITE_SUPABASE_URL = 'https://eylofixtureproject.supabase.co';
+  process.env.VITE_SUPABASE_URL = `https://${STAGING_REF}.supabase.co`;
   process.env.SUPABASE_SECRET_KEY = 'test-service-role-key';
   t.after(() => {
     for (const [key, value] of Object.entries(originalEnv)) {
@@ -67,10 +88,10 @@ test('Stripe webhook still rejects untrusted signatures on ordinary payloads', a
 
 test('Stripe webhook accepts valid signed small events without database updates', async () => {
   const previous = process.env.STRIPE_WEBHOOK_SECRET;
-  const secret = 'test-only-secret';
+  const secret = 'whsec_test_only_secret';
   process.env.STRIPE_WEBHOOK_SECRET = secret;
   try {
-    const payload = JSON.stringify({ id: 'evt_test', type: 'ping', data: { object: {} } });
+    const payload = JSON.stringify({ id: 'evt_test', type: 'ping', livemode: false, data: { object: {} } });
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${payload}`).digest('hex');
     const res = response();
@@ -85,7 +106,7 @@ test('Stripe webhook accepts valid signed small events without database updates'
 
 test('a correctly signed but malformed JSON event fails with 400, not a retryable 500', async () => {
   const previous = process.env.STRIPE_WEBHOOK_SECRET;
-  const secret = 'disposable-signature-test-secret';
+  const secret = 'whsec_disposable_signature_test_secret';
   process.env.STRIPE_WEBHOOK_SECRET = secret;
   try {
     const payload = '{not valid json';
@@ -110,7 +131,7 @@ test('malformed Stripe signature header types fail authentication cleanly', asyn
 
 test('signed array or null events are rejected before entitlement processing', async () => {
   const previous = process.env.STRIPE_WEBHOOK_SECRET;
-  const secret = 'disposable-signature-test-secret';
+  const secret = 'whsec_disposable_signature_test_secret';
   process.env.STRIPE_WEBHOOK_SECRET = secret;
   try {
     for (const payload of ['[]', 'null']) {
@@ -124,6 +145,41 @@ test('signed array or null events are rejected before entitlement processing', a
   } finally {
     if (previous === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
     else process.env.STRIPE_WEBHOOK_SECRET = previous;
+  }
+});
+
+test('webhook rejects production and otherwise disabled environments before reading payload', async () => {
+  let fetched = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { fetched = true; throw new Error('must not fetch'); };
+  try {
+    for (const [key, value] of [['EYLO_ENVIRONMENT', 'production'], ['VERCEL_ENV', 'production']]) {
+      const previous = process.env[key];
+      process.env[key] = value;
+      const res = response();
+      await handler({ method: 'POST', headers: {} }, res);
+      assert.equal(res.code, 503);
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+    assert.equal(fetched, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('signed live-mode Stripe events are rejected by the staging-only webhook', async () => {
+  const originalFetch = globalThis.fetch;
+  let fetched = false;
+  globalThis.fetch = async () => { fetched = true; throw new Error('must not fetch'); };
+  try {
+    const res = response();
+    await handler(signedRequest({ id: 'evt_live', type: 'ping', livemode: true, data: { object: {} } }, process.env.STRIPE_WEBHOOK_SECRET), res);
+    assert.equal(res.code, 400);
+    assert.deepEqual(res.payload, { error: 'Invalid Stripe event.' });
+    assert.equal(fetched, false);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

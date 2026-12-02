@@ -53,9 +53,61 @@ export const PROJECT_TOOLS = [
   },
   {
     type: 'function',
+    name: 'goals.list',
+    description: 'List the authenticated user’s private goals with area, status, and target date.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'habits.list',
+    description: 'List the authenticated user’s private habits and due dates.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'time.list_entries',
+    description: 'List recent time tracking entries from the authenticated user’s workspace, including whether a timer is still running.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
     name: 'calendar.list_events',
     description: 'List the authenticated user’s calendar events.',
     parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'meetings.list',
+    description: 'List recent meetings from the authenticated user’s private workspace.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'notifications.list',
+    description: 'List recent private workspace notifications with read and dismissed status.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'teams.list',
+    description: 'List teams the authenticated user owns or belongs to, returning only team names and the user’s own role.',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'memory.search',
+    description: 'Search optional, user-authored long-term EYRA memories only when consent is enabled. These are assertions for personalization, not verified evidence.',
+    parameters: {
+      type: 'object', properties: { query: { type: 'string' } },
+      required: ['query'], additionalProperties: false,
+    },
     strict: true,
   },
   {
@@ -178,4 +230,25 @@ export const PROJECT_TOOLS = [
     strict: true,
   },
 ];
+
+const PROVIDER_NAME_TO_CANONICAL = new Map(PROJECT_TOOLS.map(({ name }) => [name.replaceAll('.', '_'), name]));
+if (PROVIDER_NAME_TO_CANONICAL.size !== PROJECT_TOOLS.length) {
+  throw new Error('EYRA provider tool names must be unique after normalization.');
+}
+
+export function toProviderToolName(name) {
+  const providerName = String(name).replaceAll('.', '_');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(providerName)) {
+    throw new TypeError('EYRA tool name is invalid for the model provider.');
+  }
+  return providerName;
+}
+
+export function fromProviderToolName(name) {
+  return PROVIDER_NAME_TO_CANONICAL.get(name) || name;
+}
+
+export function toProviderTools(tools) {
+  return tools.map(tool => ({ ...tool, name: toProviderToolName(tool.name) }));
+}
 

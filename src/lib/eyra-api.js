@@ -109,6 +109,19 @@ function scoreWork(w) {
   return recencyScore + citationScore + relevanceScore;
 }
 
+const OPENALEX_PUBLICATION_TYPES = new Set([
+  'article', 'book', 'book-chapter', 'conference-paper', 'dissertation',
+  'book-review', 'conference-abstract', 'data-paper', 'software-paper',
+  'letter', 'preprint', 'reference-entry', 'report', 'review', 'standard',
+]);
+
+function isScholarlyOpenAlexWork(work) {
+  const type = String(work?.type || '').trim().toLowerCase();
+  const hasNamedAuthor = Array.isArray(work?.authorships)
+    && work.authorships.some(authorship => String(authorship?.author?.display_name || '').trim());
+  return Boolean(work?.title && String(work.title).trim() && OPENALEX_PUBLICATION_TYPES.has(type) && hasNamedAuthor);
+}
+
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
@@ -116,7 +129,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();
-    return (data.results || []).map(w => ({
+    return (data.results || []).filter(isScholarlyOpenAlexWork).map(w => ({
       id: w.id,
       doi: w.doi ? w.doi.replace('https://doi.org/', '') : '',
       pmcid: String(w.pmcid || w.ids?.pmcid || w.ids?.pmc || '').match(/PMC\d+/i)?.[0]?.toUpperCase() || '',
@@ -152,7 +165,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
       source: w.primary_location?.source?.display_name || 'OpenAlex',
       cited_by_count: w.cited_by_count || 0,
       open_access: !!w.open_access?.is_oa,
-      type: w.type || 'article',
+      type: w.type,
       relevance_score: w.relevance_score || 0,
       _score: scoreWork(w),
     }));

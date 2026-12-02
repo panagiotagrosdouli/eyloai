@@ -36,3 +36,24 @@ test('invalid Supabase URLs are rejected', () => {
   assert.equal(result.ok, false);
   assert.deepEqual(result.invalid, ['VITE_SUPABASE_URL']);
 });
+
+test('canonical production origins are pinned to the verified EYLO Supabase project', () => {
+  const expected = 'https://kbzjngpzxpniaumlupaa.supabase.co';
+  assert.equal(validateEnvironment({ PROD: true, VITE_SUPABASE_URL: expected, VITE_SUPABASE_ANON_KEY: 'test' }, 'eyloai.vercel.app').ok, true);
+  for (const host of ['eyloai.vercel.app', 'panagiotagrosdouli.github.io']) {
+    assert.deepEqual(validateEnvironment({ PROD: true, VITE_SUPABASE_URL: 'https://other-tenant.supabase.co', VITE_SUPABASE_ANON_KEY: 'test' }, host).invalid, ['VITE_SUPABASE_URL']);
+  }
+  assert.equal(validateEnvironment({ PROD: true, VITE_SUPABASE_URL: 'https://preview-tenant.supabase.co', VITE_SUPABASE_ANON_KEY: 'test' }, 'eyloai-git-preview.vercel.app').ok, true);
+});
+
+test('frontend Supabase URLs reject credentials, ports, paths, queries and fragments', () => {
+  for (const url of [
+    'https://user:pass@example.supabase.co',
+    'https://example.supabase.co:444',
+    'https://example.supabase.co/project',
+    'https://example.supabase.co/?token=private',
+    'https://example.supabase.co/#fragment',
+  ]) {
+    assert.deepEqual(validateEnvironment({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: 'test' }).invalid, ['VITE_SUPABASE_URL']);
+  }
+});

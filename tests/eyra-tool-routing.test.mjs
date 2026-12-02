@@ -25,6 +25,28 @@ test('multi-intent Greeklish requests expose all matching scholarly capabilities
   assert.equal(route.tools.length, 6);
 });
 
+test('workspace read intents route to owner-scoped goals, habits, time, meeting, notification and team tools', () => {
+  const route = routeEyraTools(
+    'Show my goals, habits, tracked time, meetings, notifications and teams.',
+    PROJECT_TOOLS,
+  );
+  assert.deepEqual(route.intents, ['goals', 'habits', 'time_tracking', 'meetings', 'notifications', 'teams']);
+  assert.deepEqual(route.tools.map(tool => tool.name), [
+    'goals.list', 'habits.list', 'time.list_entries', 'meetings.list', 'notifications.list', 'teams.list',
+  ]);
+  assert.deepEqual(routeEyraTools('δειξε τους στοχους και τις συνηθειες μου', PROJECT_TOOLS).tools.map(tool => tool.name), [
+    'goals.list', 'habits.list',
+  ]);
+});
+
+test('English, Greek and Greeklish memory questions route only to consent-gated search', () => {
+  for (const prompt of ['What do you remember about my preferences?', 'τι θυμασαι για μενα;', 'ti thymas gia emena']) {
+    const route = routeEyraTools(prompt, PROJECT_TOOLS);
+    assert.deepEqual(route.intents, ['memory']);
+    assert.deepEqual(route.tools.map(tool => tool.name), ['memory.search']);
+  }
+});
+
 test('write tools are exposed only for explicit current-turn write intents', () => {
   assert.equal(names('What would be a good project for this work?').includes('project.create'), false);
   assert.equal(names('Create a project about reproducibility.', { requestedWrites: { project: true } }).includes('project.create'), true);

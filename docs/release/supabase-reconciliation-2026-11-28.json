@@ -49,6 +49,12 @@
       "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
       "applied_to_observed_project": false,
       "reason": "Prevents invoker project-unlink triggers from requiring extra Auth write grants during user deletion; local acceptance only, no hosted or production application authorization."
+    },
+    {
+      "name": "20261202120000_eyra_explicit_memory.sql",
+      "sha256": "021cd916cc8d826d95ecd6f720321ffc64237c30631f4047cb26964c08b90440",
+      "applied_to_observed_project": false,
+      "reason": "Consent-gated user-authored memory schema; replay and two-account/deletion acceptance are local-only and do not authorize hosted or production application."
     }
   ],
   "applied_migration_versions": [

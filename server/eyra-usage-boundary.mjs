@@ -21,27 +21,38 @@ export function usageState(identity) {
 
 export async function reserveUsage(identity, usage) {
   const actionId = crypto.randomUUID();
-  const result = await fetch(
-    `${identity.supabaseUrl}/rest/v1/rpc/reserve_eyra_usage`,
-    {
-      method: 'POST',
-      headers: serverHeaders(identity.serverKey),
-      body: JSON.stringify({
-        p_action_id: actionId,
-        p_user_id: identity.user.id,
-        p_usage_month: usage.month,
-        p_limit: usage.limit,
-      }),
-      signal: AbortSignal.timeout(15_000),
-    },
-  );
-  if (!result.ok) throw new Error(`Usage reservation failed: ${result.status}`);
+  let result;
+  try {
+    result = await fetch(
+      `${identity.supabaseUrl}/rest/v1/rpc/reserve_eyra_usage`,
+      {
+        method: 'POST',
+        headers: serverHeaders(identity.serverKey),
+        body: JSON.stringify({
+          p_action_id: actionId,
+          p_user_id: identity.user.id,
+          p_usage_month: usage.month,
+          p_limit: usage.limit,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+  } catch {
+    throw Object.assign(new Error('EYRA usage reservation is unavailable.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+  }
+  if (!result.ok) throw Object.assign(new Error('EYRA usage reservation is unavailable.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
 
-  const payload = await result.json();
-  const reservation = Array.isArray(payload) ? payload[0] : payload;
+  const payload = await result.json().catch(() => null);
+  const reservation = Array.isArray(payload) && payload.length === 1 ? payload[0]
+    : (!Array.isArray(payload) ? payload : null);
+  const used = reservation?.used;
+  if (typeof reservation?.allowed !== 'boolean' || typeof used !== 'number'
+    || !Number.isSafeInteger(used) || used < 0) {
+    throw Object.assign(new Error('EYRA usage reservation returned invalid data.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
+  }
   return {
-    allowed: reservation?.allowed === true,
-    used: Number(reservation?.used || 0),
+    allowed: reservation.allowed,
+    used,
     actionId: reservation?.allowed === true ? actionId : null,
     serverKey: identity.serverKey,
     supabaseUrl: identity.supabaseUrl,

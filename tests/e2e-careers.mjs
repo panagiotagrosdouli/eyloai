@@ -19,7 +19,10 @@ try {
   }
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium' });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.route('https://raw.githubusercontent.com/**', route => route.fulfill({ status: 503, body: '{}' }));
+  let remotiveSnapshot = null;
+  await page.route('https://raw.githubusercontent.com/**', route => remotiveSnapshot
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(remotiveSnapshot) })
+    : route.fulfill({ status: 503, body: '{}' }));
   await page.route('**/api/general-jobs', route => route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"source unavailable"}' }));
   let unavailable = true;
   let empty = false;
@@ -53,7 +56,31 @@ try {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no horizontal overflow at ${width}px`);
   }
-  console.log('PASS Careers browser fixtures: outage, retry, synonyms, partial coverage, pagination, original links, responsive widths.');
+
+  remotiveSnapshot = {
+    schemaVersion: 1,
+    source: 'Remotive',
+    source_url: 'https://remotive.com/remote-jobs/api',
+    provider_delay_hours: 24,
+    retrieved_at: new Date().toISOString(),
+    items: [
+      { id: 'remotive-us-1', title: 'Research analyst USA-only', organization: 'US Lab', country: 'USA', description: 'Research analysis. An application fee is required to apply.', salary: '$90,000', job_type: 'full_time', category: 'Research', published_at: '2026-11-29T10:00:00', deadline: '', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/research/usa-1' },
+      { id: 'remotive-world-2', title: 'Research analyst worldwide', organization: 'Global Lab', country: 'Worldwide', description: 'Research analysis worldwide.', salary: '€50,000/month', job_type: 'contract', category: 'Research', published_at: '2026-11-29T10:00:00', deadline: '', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/research/world-2' },
+      { id: 'remotive-unknown-3', title: 'Research analyst location unspecified', organization: 'Lab', country: '', description: 'Research analysis.', salary: '', job_type: '', category: 'Research', published_at: '2026-11-29T10:00:00', deadline: '', source: 'Remotive', source_url: 'https://remotive.com/remote-jobs/research/unknown-3' },
+    ],
+  };
+  await page.getByRole('textbox', { name: 'Research field or role' }).fill('Research analyst');
+  await page.getByRole('button', { name: 'Search roles' }).click();
+  await page.getByRole('heading', { name: 'Research analyst USA-only', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Research analyst worldwide', exact: true }).waitFor();
+  await page.getByText('The description appears to require an applicant payment. Verify independently before proceeding.', { exact: true }).waitFor();
+  await page.getByText('Provider salary description: €50,000/month', { exact: true }).waitFor();
+  await page.getByText('Employment type: contract', { exact: true }).waitFor();
+  await page.getByText('Eligibility not specified', { exact: true }).waitFor();
+  await page.getByRole('combobox', { name: 'Eligibility region' }).selectOption('europe');
+  await page.getByRole('heading', { name: 'Research analyst USA-only', exact: true }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { name: 'Research analyst worldwide', exact: true }).waitFor();
+  console.log('PASS Careers browser fixtures: outage, retry, partial coverage, pagination, source links, eligibility, applicant-payment flags, salary/type, and responsive widths.');
 } finally {
   await browser?.close();
   const stopped = once(server, 'exit');

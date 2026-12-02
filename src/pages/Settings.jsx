@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -425,6 +426,7 @@ export default function Settings() {
                   <div className={`w-4 h-4 rounded-full bg-white mx-1 transition-transform ${prefs.data_personalization ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
               </div>
+              <EyraMemoryManager />
               <div className="rounded-xl border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">Download device preferences</h3>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">Export the settings saved in this browser as JSON. This does not export cloud projects, history, papers, billing records or your account.</p>
