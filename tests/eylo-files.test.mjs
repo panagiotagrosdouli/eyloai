@@ -35,6 +35,7 @@ class Query {
   in(key, values) { this.filters.push(row => values.includes(row[key])); return this; }
   order(key, { ascending = true } = {}) { this.orders.push([key, ascending]); return this; }
   limit(count) { this.max = count; return this; }
+  abortSignal() { return this; }
   range(start, end) { this.start = start; this.max = end - start + 1; return this; }
   insert(payload) { this.action = 'insert'; this.payload = payload; return this; }
   update(payload) { this.action = 'update'; this.payload = payload; return this; }
@@ -101,6 +102,29 @@ test('upload persists a private file and reload restores its version history', a
   assert.equal(reloaded.length, 1);
   assert.equal(reloaded[0].name, 'study.txt');
   assert.equal(reloaded[0].versions[0].id, saved.versions[0].id);
+});
+
+test('private file metadata listing is owner scoped, bounded, and excludes descriptions', async () => {
+  const { client } = testClient();
+  const selections = [];
+  const originalFrom = client.from.bind(client);
+  client.from = table => {
+    const query = originalFrom(table);
+    if (table === 'eylo_files') {
+      const originalSelect = query.select.bind(query);
+      query.select = columns => { selections.push(columns); return originalSelect(columns); };
+    }
+    return query;
+  };
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('protocol.pdf'));
+  const rows = await service.listMetadata({ limit: 25 });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, saved.id);
+  assert.equal(rows[0].user_id, 'user-a');
+  assert.equal(Object.hasOwn(rows[0], 'versions'), false);
+  assert.equal(selections.at(-1), 'id,user_id,project_id,name,mime_type,size_bytes,updated_at');
+  await assert.rejects(service.listMetadata({ limit: 501 }), /Invalid file metadata limit/);
 });
 
 test('new versions preserve prior content and can be individually downloaded', async () => {

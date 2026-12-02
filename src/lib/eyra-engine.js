@@ -154,13 +154,18 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
           const reviews = await requestEvidenceReview(candidates, papers, signal);
           signal?.throwIfAborted();
           const assessed = selectExcerptSupportedClaims(aiAnalysis, reviews, papers);
-          aiAnalysis = { ...aiAnalysis, key_findings: assessed.key_findings, trends: assessed.trends };
+          aiAnalysis = {
+            ...aiAnalysis,
+            key_findings: assessed.key_findings,
+            trends: assessed.trends,
+            research_gaps: assessed.research_gaps,
+          };
           evidenceReview = assessed.evidence_review;
         } catch {
           // Never publish unreviewed citations as validated findings after a verifier outage.
-          aiAnalysis = { ...aiAnalysis, key_findings: [], trends: [] };
+          aiAnalysis = { ...aiAnalysis, key_findings: [], trends: [], research_gaps: [] };
           evidenceReview = { status: 'unavailable', claims_checked: candidates.length, claims_retained: 0 };
-          evidenceReviewWarning = 'AI evidence review was unavailable. Retrieved papers remain accessible; unreviewed findings and trends were withheld.';
+          evidenceReviewWarning = 'AI evidence review was unavailable. Retrieved papers remain accessible; unreviewed findings, trends, and research-gap hypotheses were withheld.';
         }
       } else {
         // Missing or malformed citations are not permission to bypass review.
