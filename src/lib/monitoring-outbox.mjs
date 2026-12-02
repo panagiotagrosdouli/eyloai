@@ -25,6 +25,16 @@ function writeQueue(storage, queue) {
   storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
 }
 
+function removeQueuedOperation(storage, operationId) {
+  const current = readQueue(storage);
+  writeQueue(storage, current.filter(item => item.operationId !== operationId));
+}
+
+function updateQueuedOperation(storage, operationId, update) {
+  const current = readQueue(storage);
+  writeQueue(storage, current.map(item => item.operationId === operationId ? update(item) : item));
+}
+
 export function enqueueMonitoringWrite(storage, entry) {
   if (!validEntry(entry)
     || (entry.operation === 'create' && (!entry.payload || typeof entry.payload !== 'object' || Array.isArray(entry.payload)))
@@ -45,6 +55,32 @@ export function enqueueMonitoringWrite(storage, entry) {
 
 export function pendingMonitoringWrites(storage, ownerId = null) {
   return readQueue(storage).filter(item => !ownerId || item.ownerId === ownerId);
+}
+
+export function monitoringOutboxStatus(storage, ownerId) {
+  try {
+    const raw = storage.getItem(MONITORING_OUTBOX_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return { available: false, pending: 0, remoteFailed: false };
+    const entries = parsed.filter(item => validEntry(item) && item.ownerId === ownerId);
+    return {
+      available: true,
+      pending: entries.length,
+      remoteFailed: entries.some(item => Number(item.attempts || 0) > 0),
+    };
+  } catch {
+    return { available: false, pending: 0, remoteFailed: false };
+  }
+}
+
+export function nextMonitoringRetryAt(storage, ownerId) {
+  if (!ownerId) return null;
+  return readQueue(storage)
+    .filter(item => item.ownerId === ownerId && Number(item.attempts || 0) > 0)
+    .reduce((earliest, item) => {
+      const retryAt = Number(item.retryAt || 0);
+      return retryAt > 0 && (earliest === null || retryAt < earliest) ? retryAt : earliest;
+    }, null);
 }
 
 /** Overlay queued local writes on a remote snapshot so a failed sync is visible and recoverable. */
@@ -74,7 +110,12 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
   const blockedItems = new Set();
 
   for (const item of queue) {
-    if (item.ownerId !== ownerId || blockedItems.has(item.itemId) || Number(item.retryAt || 0) > now) continue;
+    if (item.ownerId !== ownerId || blockedItems.has(item.itemId)) continue;
+    if (Number(item.retryAt || 0) > now) {
+      // Preserve record order while an earlier operation waits for its retry.
+      blockedItems.add(item.itemId);
+      continue;
+    }
     if (!isOwner(ownerId)) break;
     // Notification records may point at a discovery created in the same
     // monitoring run. Keep that dependent write queued until the discovery
@@ -103,15 +144,17 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
       }
       if (!isOwner(ownerId)) break;
       queue = queue.filter(candidate => candidate.operationId !== item.operationId);
-      writeQueue(storage, queue);
+      removeQueuedOperation(storage, item.operationId);
       saved += 1;
     } catch {
       blockedItems.add(item.itemId);
-      queue = queue.map(candidate => candidate.operationId === item.operationId
-        ? { ...candidate, attempts: Number(candidate.attempts || 0) + 1,
-          retryAt: now + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))) }
-        : candidate);
-      writeQueue(storage, queue);
+      const backoff = candidate => ({
+        ...candidate,
+        attempts: Number(candidate.attempts || 0) + 1,
+        retryAt: now + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
+      });
+      queue = queue.map(candidate => candidate.operationId === item.operationId ? backoff(candidate) : candidate);
+      updateQueuedOperation(storage, item.operationId, backoff);
     }
   }
 
