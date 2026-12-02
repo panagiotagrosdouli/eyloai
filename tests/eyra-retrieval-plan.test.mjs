@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRetrieve, compactQuery, classifyEyraResearchIntent } from '../src/lib/eyra-retrieval-plan.mjs';
+import { shouldRetrieve, compactQuery, classifyEyraResearchIntent, classifyScientificResearchAction } from '../src/lib/eyra-retrieval-plan.mjs';
+import { readFileSync } from 'node:fs';
 
 test('research retrieval planner respects explicit modes and Greek/English intent', () => {
   // Pure greetings must not query providers regardless of the selected mode.
@@ -55,4 +56,36 @@ test('Greek search concepts gain conservative English expansions while original 
   assert.match(query, /literature/);
   assert.match(query, /studies/);
   assert.ok(query.length <= 280);
+});
+
+const scientificIntentCorpus = JSON.parse(readFileSync(
+  new URL('./fixtures/eyra-scientific-intents-v1.json', import.meta.url), 'utf8',
+));
+
+test('scientific intent corpus is versioned, multilingual, and balanced across search/design/negative cases', () => {
+  assert.equal(scientificIntentCorpus.version, 1);
+  assert.equal(scientificIntentCorpus.cases.length, 28);
+  assert.deepEqual(new Set(scientificIntentCorpus.cases.map(item => item.language)), new Set(['en', 'el', 'el-Latn']));
+  assert.ok(scientificIntentCorpus.cases.some(item => item.action === 'experiment_design'));
+  assert.ok(scientificIntentCorpus.cases.some(item => item.action === null));
+});
+
+test('clinical and experimental intent classification matches the fixed multilingual corpus', () => {
+  let correct = 0;
+  for (const item of scientificIntentCorpus.cases) {
+    const actual = classifyScientificResearchAction(item.prompt);
+    assert.equal(actual, item.action, `classification mismatch for ${item.id}: ${item.prompt}`);
+    if (actual === item.action) correct += 1;
+  }
+  assert.equal(correct, scientificIntentCorpus.cases.length);
+  assert.equal(correct / scientificIntentCorpus.cases.length, 1);
+});
+
+test('experiment-design requests do not trigger published-evidence retrieval unless they ask for sources', () => {
+  assert.deepEqual(shouldRetrieve('Help me design a randomized clinical trial for this question.', 'strategy'), {
+    papers: false, people: false, funding: false,
+  });
+  assert.deepEqual(shouldRetrieve('Find papers on how to design a randomized clinical trial.', 'strategy'), {
+    papers: true, people: false, funding: false,
+  });
 });

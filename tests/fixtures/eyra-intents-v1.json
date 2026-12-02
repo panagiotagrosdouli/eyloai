@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "purpose": "Historical 22-prompt regression corpus for EYRA workspace and scholarly tool routing; it does not measure answer quality.",
+  "cases": [
+    { "id": "en-workspace-1", "language": "en", "prompt": "List my notes, tasks, and calendar events.", "intents": ["notes", "tasks", "calendar"] },
+    { "id": "en-workspace-2", "language": "en", "prompt": "Show my goals, habits, and time tracking entries.", "intents": ["goals", "habits", "time_tracking"] },
+    { "id": "en-research-1", "language": "en", "prompt": "Find papers, researchers, and funding opportunities about explainable AI.", "intents": ["papers", "funding", "researchers"] },
+    { "id": "en-research-2", "language": "en", "prompt": "Look up this DOI and list the saved papers in my library.", "intents": ["papers"] },
+    { "id": "en-learning-1", "language": "en", "prompt": "Show my courses, lessons, quizzes, and flashcards.", "intents": ["learning"] },
+    { "id": "en-collaboration-1", "language": "en", "prompt": "List the teams I own and the teams I have joined.", "intents": ["teams"] },
+    { "id": "en-memory-1", "language": "en", "prompt": "What do you remember about my research preferences?", "intents": ["memory"] },
+    { "id": "en-meetings-1", "language": "en", "prompt": "Show my recent meetings and notifications.", "intents": ["meetings", "notifications"] },
+    { "id": "el-workspace-1", "language": "el", "prompt": "Δείξε τους στόχους και τις συνήθειές μου.", "intents": ["goals", "habits"] },
+    { "id": "el-workspace-2", "language": "el", "prompt": "Θέλω να δω το ημερολόγιο και τα ραντεβού μου.", "intents": ["calendar"] },
+    { "id": "el-research-1", "language": "el", "prompt": "Βρες επιστημονικά άρθρα και βιβλιογραφία για την αναπαραγωγιμότητα.", "intents": ["papers"] },
+    { "id": "el-research-2", "language": "el", "prompt": "Δείξε μου ερευνητές, πανεπιστήμια και χρηματοδοτικές προσκλήσεις.", "intents": ["funding", "researchers"] },
+    { "id": "el-learning-1", "language": "el", "prompt": "Λίστα με τα μαθήματα, τα κουίζ και τις κάρτες επανάληψης.", "intents": ["learning"] },
+    { "id": "el-memory-1", "language": "el", "prompt": "Τι θυμάσαι για τις προτιμήσεις μου;", "intents": ["memory"] },
+    { "id": "el-meetings-1", "language": "el", "prompt": "Δείξε τις συναντήσεις και τις ειδοποιήσεις μου.", "intents": ["meetings", "notifications"] },
+    { "id": "gl-research-1", "language": "el-Latn", "prompt": "Vres papers, erevnites kai funding gia explainable AI.", "intents": ["papers", "funding", "researchers"] },
+    { "id": "gl-research-2", "language": "el-Latn", "prompt": "Psakse arthra kai methodologia gia tin kliniki erevna.", "intents": ["papers"] },
+    { "id": "gl-workspace-1", "language": "el-Latn", "prompt": "Deikse mou stoxous, synitheies kai xrono pou katagrapsa.", "intents": ["goals", "habits", "time_tracking"] },
+    { "id": "gl-team-1", "language": "el-Latn", "prompt": "Deikse tis omades mou kai ta teams pou symmetexo.", "intents": ["teams"] },
+    { "id": "mixed-multi-1", "language": "el-mixed", "prompt": "Δείξε τα notes μου και τα upcoming events στο calendar.", "intents": ["notes", "calendar"] },
+    { "id": "mixed-multi-2", "language": "el-mixed", "prompt": "Βρες publications και saved researchers για explainable AI.", "intents": ["papers", "researchers"] },
+    { "id": "ambiguous-1", "language": "en", "prompt": "Can you help me think this through?", "intents": [], "strategy": "model_fallback" }
+  ]
+}
