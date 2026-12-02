@@ -461,13 +461,21 @@ try {
   await page.getByRole('button', { name: 'Open lesson' }).click();
   await page.getByRole('button', { name: 'Mark lesson complete' }).click();
   await page.getByRole('button', { name: 'Reopen lesson' }).waitFor();
+  tables.quiz_attempts.push({
+    id: randomUUID(), user_id: user.id, quiz_id: tables.learning_lessons[0].quiz_id,
+    learning_lesson_id: tables.learning_lessons[0].id, correct_count: 3, total_count: 4,
+    completed_at: '2026-02-01T00:00:00Z',
+  });
   await page.reload();
   await page.getByText('Lesson 1 · Complete').waitFor();
+  await page.getByRole('button', { name: 'Open lesson' }).click();
+  await page.getByRole('region', { name: 'Assessment-based study guidance' }).getByText(/Latest result: 3\/4 \(75%\)/).waitFor();
+  await page.getByRole('region', { name: 'Assessment-based study guidance' }).getByText(/Suggested spaced review:/).waitFor();
   assert.equal(tables.learning_lessons[0].quiz_id, tables.quizzes[0].id);
   assert.equal(aiCalls, 0, 'manual lesson creation must not invoke AI');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   await capture(page, 'learning-course-mobile');
-  console.log('PASS fixture: manual course, linked quiz, saved lesson progress, reload and mobile viewport.');
+  console.log('PASS fixture: manual course, linked quiz, owner-scoped saved-attempt guidance, lesson progress, reload and mobile viewport.');
 
   await page.route('**/api/capabilities', route => json(route, { ai: true, billing: false, contact: false, scheduled_monitoring: false, institution_analytics: false }));
   const answer = 'Use your saved task to plan the next step.';
