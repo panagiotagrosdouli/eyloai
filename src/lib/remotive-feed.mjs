@@ -43,8 +43,8 @@ export function classifyRemotiveLocation(value) {
   const worldwide = /\b(worldwide|global(?:ly)?|anywhere(?: in the world)?|all countries)\b/i.test(normalized);
   const europe = /\b(europe|european|emea|eu|eea|uk|united kingdom|ireland)\b/i.test(normalized)
     || EUROPEAN_COUNTRIES.test(normalized);
-  const usa = /\b(usa|u\.?s\.?a?\.?|united states|america|us timezones?|u\.?s\.? timezones?)\b/i.test(normalized);
-  const other = /\b(canada|latam|latin america|apac|asia|australia|africa|middle east|mexico|singapore)\b/i.test(normalized);
+  const usa = /\b(usa|u\.?s\.?a?\.?|united states|us timezones?|u\.?s\.? timezones?)\b/i.test(normalized);
+  const other = /\b(canada|latam|latin america|south america|central america|apac|asia|australia|africa|middle east|mexico|singapore)\b/i.test(normalized);
   const eligibleRegions = worldwide ? ['europe', 'usa', 'other'] : [
     ...(europe ? ['europe'] : []),
     ...(usa ? ['usa'] : []),
