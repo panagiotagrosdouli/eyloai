@@ -108,4 +108,5 @@ test('meeting UI keeps LiveKit out of the eager module and retries locally', () 
   assert.match(source, /onAuthStateChange/);
   assert.match(source, /expectedUserId: userId/);
   assert.match(source, /controller\.abort\(\)/);
+  assert.match(source, /catch \(cause\) \{\s*authSubscription\?\.unsubscribe\(\);\s*authSubscription = undefined;/);
 });

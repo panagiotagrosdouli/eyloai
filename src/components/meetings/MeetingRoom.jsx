@@ -166,6 +166,8 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         if (!active || accountChanged) return;
         setDevices({ audio: all.filter(item => item.kind === 'audioinput'), video: all.filter(item => item.kind === 'videoinput') });
       } catch (cause) {
+        authSubscription?.unsubscribe();
+        authSubscription = undefined;
         if (active && !accountChanged) { setRoom(null); setTrackSources(null); setError(cause instanceof Error ? cause.message : 'Could not connect to this meeting.'); setStatus('Connection failed'); }
         connectedRoom?.disconnect();
       }
