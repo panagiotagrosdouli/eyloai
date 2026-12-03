@@ -1,0 +1,46 @@
+# EYLO AI + EYRA execution ledger
+
+Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and evidence from the current engineering session. It is not a release attestation.
+
+## Repository state
+
+- Starting checkpoint supplied by the requester: `957ed32032bed93f99ea5606e58a4cd24da56986`.
+- `main` advanced during this session through PR #752 to `72f7c67834f5f30e0d25f551aa4ac4a9ab052566`; the local checkout was refreshed before candidate branches were integrated.
+- The branch inventory contained 689 remote branches, including 268 already merged and 421 not merged at the initial scan. 137 open PRs were present. Every non-merged open-PR head mapped to an open PR; 284 remaining unmerged branches had no open PR. No branch was deleted because its unique work had not been established as redundant.
+- This was an inventory and targeted triage, not a line-by-line code review of all branches or PRs.
+
+## Candidate work and verification
+
+| Work | Evidence | Current disposition |
+| --- | --- | --- |
+| PR #739 — validate atomic team-invite, project, and recurring-task RPC receipts | On exact candidate tree based on `main` `72f7c678`, `npm run check` passed: import resolution, both TypeScript projects, ESLint, 1,722/1,722 tests, production build, and configured JavaScript bundle ceiling. A duplicate invitation-acceptance RPC discovered during review was removed and a regression assertion added. | Updated exact head `498163828c2297f9b5805ace32bef37022c4910c`; draft PR remains open. Latest exact-head GitHub `build`, disposable PostgreSQL preflight, and imports passed at snapshot time. `full-local-supabase-acceptance`, `build-and-benchmark`, and `verify` were still running. The preceding head's browser workflow failed in the Habit completion scenario; cause not yet isolated. Do not merge until the fresh exact-head checks finish and the browser failure is resolved or shown to be transient by a successful rerun. |
+| PR #742 — production dependency update | `npm ci` and `npm run check` passed on the updated candidate based on `72f7c678`. GitHub build, full local Supabase acceptance, build-and-benchmark, imports, disposable PostgreSQL preflight, and verify checks passed. | Open and mergeable. Vercel Preview is blocked by the account/project build rate limit. No merge performed while that deployment check is failing. |
+| PR #753 — closed-beta pilot scorer and protocol | Local `npm run check` passed: 1,719/1,719 tests, build, typecheck, lint, import checks, and bundle ceiling. Separate E2E attempt could not run locally because Chromium was unavailable; Playwright's browser download endpoint returned HTTP 403. | Open draft PR. GitHub build, verify, imports, and build-and-benchmark passed; Supabase Preview was skipped; Vercel Preview hit the build rate limit. This is a pilot framework, not evidence of real participants or a completed pilot. |
+| PR #754 — canonical arXiv deduplication and source coverage | Local `npm ci && npm run check` passed: 1,715/1,715 tests and production build/bundle ceiling. | Open draft PR. GitHub build, verify, imports, and build-and-benchmark passed; Supabase Preview was skipped; Vercel Preview hit the build rate limit. Baseline discovery evidence still records one query below source-diversity coverage; no live retrieval improvement is claimed. |
+
+## Release gate
+
+- On `main` `72f7c67834f5f30e0d25f551aa4ac4a9ab052566`, `npm run release:readiness` returned `NO-GO` at `2026-12-03T16:07:42Z`; all 15 acceptance domains were `BLOCKED`.
+- Missing prerequisites include an authorized isolated staging database, owner confirmation and independent identity verification, exact Vercel team/project identities, an immutable Preview deployment bound to the reviewed commit, and current sanitized hosted acceptance evidence.
+- Synthetic browser fixtures and local database checks do not establish hosted RLS, real-user isolation, production operations, scientific validity, or live-provider acceptance.
+- No production database, production migration history, paid infrastructure, live payment, or production deployment was changed. No real pilot participants or responses were created.
+
+## Decisions at this snapshot
+
+| Milestone | Decision | Basis |
+| --- | --- | --- |
+| Development build | GO for the verified local candidate build | Production bundle built and passed its configured chunk ceiling. This does not mean the candidate is merged or deployed. |
+| Local functional readiness | NO-GO | Latest exact-head CI is incomplete and the preceding browser run failed in the Habit completion scenario. |
+| Internal Alpha | NO-GO | No exact hosted staging identity and multi-user acceptance evidence. |
+| Closed Beta | NO-GO | Hosted security, privacy, scientific-quality, operations, legal review, and real-participant pilot evidence remain absent. |
+| Public Beta | NO-GO | Closed Beta and capacity/operations gates are not verified. |
+| Commercial Production | NO-GO | Hosted production readiness, legal review, recovery evidence, and separate payment authorization are absent. |
+
+## Next actions
+
+1. Finish exact-head CI for PR #739 and investigate or rerun the failing Habit browser scenario without weakening assertions.
+2. Resolve the Vercel build-rate-limit condition before merging candidates that require a successful Preview check; do not buy a paid plan without approval.
+3. Keep PRs #739, #742, #753, and #754 open pending their stated check and review requirements.
+4. Continue reviewing useful open PRs and uniquely changed unmerged branches; preserve unreviewed work.
+5. Obtain explicit owner authorization and exact staging/project identity before attempting hosted acceptance. Do not write to production infrastructure.
+6. Update this ledger when evidence, candidate heads, or release decisions change.
