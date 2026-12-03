@@ -57,3 +57,11 @@ test('frontend Supabase URLs reject credentials, ports, paths, queries and fragm
     assert.deepEqual(validateEnvironment({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: 'test' }).invalid, ['VITE_SUPABASE_URL']);
   }
 });
+
+test('Preview browser config requires the designated isolated tenant', () => {
+  const base = { VITE_EYLO_PREVIEW: true, VITE_EYLO_STAGING_SUPABASE_REF: 'abcdefghijklmnopqrst', VITE_SUPABASE_ANON_KEY: 'test' };
+  assert.equal(validateEnvironment({ ...base, VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }).ok, true);
+  for (const url of ['', 'https://kbzjngpzxpniaumlupaa.supabase.co', 'https://other-tenant.supabase.co']) {
+    assert.equal(validateEnvironment({ ...base, VITE_SUPABASE_URL: url }).ok, false);
+  }
+});

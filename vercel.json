@@ -49,11 +49,7 @@
       "source": "/api/deployment-status",
       "destination": "/api/system?endpoint=deployment-status"
     },
-    {
-      "source": "/supabase/:path*",
-      "destination": "https://kbzjngpzxpniaumlupaa.supabase.co/:path*"
-    },
-    {
+     {
       "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }

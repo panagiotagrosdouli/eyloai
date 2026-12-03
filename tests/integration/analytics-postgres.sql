@@ -2,7 +2,7 @@
 begin;
 insert into auth.users(id) values ('a1000000-0000-4000-8000-000000000001'), ('a1000000-0000-4000-8000-000000000002'), ('a1000000-0000-4000-8000-000000000003');
 insert into public.profiles(user_id,data) values ('a1000000-0000-4000-8000-000000000001','{"organization":"Fixture lab"}'), ('a1000000-0000-4000-8000-000000000002','{"full_name":"Fixture member"}');
-insert into public.projects(user_id,data) values ('a1000000-0000-4000-8000-000000000001','{}'), ('a1000000-0000-4000-8000-000000000002','{}'), ('a1000000-0000-4000-8000-000000000003','{}');
+insert into public.projects(user_id,data) values ('a1000000-0000-4000-8000-000000000001','{"title":"Fixture admin project"}'), ('a1000000-0000-4000-8000-000000000002','{"title":"Fixture member project"}'), ('a1000000-0000-4000-8000-000000000003','{"title":"Fixture suspended project"}');
 set local role service_role;
 insert into public.institution_memberships(user_id,institution_id,institution_name,role,status) values
  ('a1000000-0000-4000-8000-000000000001','fixture-lab','Fixture lab','admin','active'),

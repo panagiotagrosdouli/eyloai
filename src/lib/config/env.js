@@ -1,3 +1,5 @@
+import { isPreviewSupabaseTarget } from './preview-supabase.mjs';
+
 // Canonical production origins must use EYLO's verified Supabase tenant.
 const EYLO_PRODUCTION_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
 const EYLO_PRODUCTION_HOSTS = new Set(['eyloai.vercel.app', 'panagiotagrosdouli.github.io']);
@@ -12,6 +14,8 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
  * @property {string} [VITE_SUPABASE_URL]
  * @property {string} [VITE_SUPABASE_ANON_KEY]
  * @property {boolean} [PROD]
+ * @property {boolean} [VITE_EYLO_PREVIEW]
+ * @property {string} [VITE_EYLO_STAGING_SUPABASE_REF]
  */
 
 /** @param {SupabaseEnvironmentSource} [source] */
@@ -55,6 +59,12 @@ export function validateEnvironment(
   // hosts, leaving isolated preview deployments free to use their test tenant.
   if (source.PROD === true && EYLO_PRODUCTION_HOSTS.has(hostname.toLowerCase())
     && values.VITE_SUPABASE_URL.replace(/\/$/, '') !== EYLO_PRODUCTION_SUPABASE_URL
+    && !invalid.includes('VITE_SUPABASE_URL')) {
+    invalid.push('VITE_SUPABASE_URL');
+  }
+
+  if (source.VITE_EYLO_PREVIEW === true
+    && !isPreviewSupabaseTarget(values.VITE_SUPABASE_URL, source.VITE_EYLO_STAGING_SUPABASE_REF)
     && !invalid.includes('VITE_SUPABASE_URL')) {
     invalid.push('VITE_SUPABASE_URL');
   }

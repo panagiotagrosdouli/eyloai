@@ -1,3 +1,4 @@
+import { isPreviewSupabaseTarget } from './src/lib/config/preview-supabase.mjs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
@@ -24,12 +25,23 @@ function guardGeneratedFrontendBundles() {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const preview = process.env.VERCEL_ENV === 'preview'
+  if (preview && (!isPreviewSupabaseTarget(env.VITE_SUPABASE_URL, process.env.EYLO_STAGING_SUPABASE_REF)
+    || !String(process.env.VITE_SUPABASE_ANON_KEY || '').trim()
+    || !isPreviewSupabaseTarget(process.env.VITE_SUPABASE_URL, process.env.EYLO_STAGING_SUPABASE_REF)
+    || (env.SUPABASE_URL && !isPreviewSupabaseTarget(env.SUPABASE_URL, process.env.EYLO_STAGING_SUPABASE_REF)))) {
+    throw new Error('Preview requires explicit isolated Supabase configuration; production fallback is forbidden.')
+  }
   const unsafe = unsafePublicEnvironmentVariables(env)
   if (unsafe.length) {
     throw new Error(`Refusing to start Vite with private credentials in browser variables: ${unsafe.join(', ')}`)
   }
 
   return {
+    define: {
+      'import.meta.env.VITE_EYLO_PREVIEW': JSON.stringify(preview),
+      'import.meta.env.VITE_EYLO_STAGING_SUPABASE_REF': JSON.stringify(preview ? process.env.EYLO_STAGING_SUPABASE_REF : ''),
+    },
     base: process.env.EYLO_GITHUB_PAGES === 'true' ? '/eyloai/' : '/',
     resolve: {
       alias: {

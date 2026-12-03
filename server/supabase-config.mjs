@@ -1,3 +1,5 @@
+import { isPreviewSupabaseTarget } from '../src/lib/config/preview-supabase.mjs';
+
 /**
  * Read only an explicitly configured Supabase project for serverless handlers.
  * Requiring the official HTTPS host suffix prevents bearer tokens and service
@@ -34,7 +36,8 @@ export function readSupabaseApiConfig(env = process.env) {
       && parsed.pathname === '/'
       && !parsed.search
       && !parsed.hash
-      && (env.VERCEL_ENV !== 'production' || url === 'https://kbzjngpzxpniaumlupaa.supabase.co');
+      && (env.VERCEL_ENV !== 'production' || url === 'https://kbzjngpzxpniaumlupaa.supabase.co')
+      && (env.VERCEL_ENV !== 'preview' || isPreviewSupabaseTarget(url, env.EYLO_STAGING_SUPABASE_REF));
   } catch {
     // Missing and invalid configuration both fail closed.
   }
