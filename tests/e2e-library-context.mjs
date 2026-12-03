@@ -50,6 +50,16 @@ try {
     let holdProjectB = false;
     page.on('pageerror', error => errors.push(error.message));
     await context.route('**/api/capabilities', route => json(route, { ai: false, billing: false }));
+    await context.route('**/api/discovery?**', route => {
+      const query = new URL(route.request().url()).searchParams;
+      assert.equal(query.get('provider'), 'crossref');
+      assert.equal(query.get('doi'), '10.1234/retained');
+      return json(route, { message: {
+        DOI: '10.1234/retained',
+        title: ['Older focused publication'],
+        'updated-by': [{ DOI: '10.1234/fixture-notice', type: 'retraction', label: 'Retraction', source: 'publisher' }],
+      } });
+    });
     await context.route(`${sb}/**`, async route => {
       const request = route.request(), url = new URL(request.url());
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
@@ -93,6 +103,11 @@ try {
     await page.waitForFunction(() => document.querySelector('h4') || document.querySelector('main [role="alert"]'));
     assert.deepEqual(await page.locator('main h4').allTextContents(), ['Older focused publication'], 'An exact old-paper link must render that paper only, rather than unrelated recent records');
     assert.equal(await page.getByRole('link', { name: 'Open source for Older focused publication', exact: true }).count(), 0, 'Executable source URLs must not become links');
+    await page.getByRole('button', { name: 'Verify citation metadata', exact: true }).click();
+    await page.getByRole('status').getByText('Crossref update notices: Retraction notice found for this work', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Open notice record', exact: true }).getAttribute('href'),
+      'https://api.crossref.org/works/10.1234%2Ffixture-notice');
+
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export RIS', exact: true }).click();
     const content = await readFile(await (await download).path(), 'utf8');

@@ -8,12 +8,12 @@ import { evaluateReleaseReadiness, RELEASE_CHECKS } from '../src/lib/release-rea
 const commit = 'a'.repeat(40);
 const now = Date.parse('2026-11-13T12:01:00Z');
 function reviewedFixture() {
-  const target = { environment: 'staging', supabase_ref: 'abcdefghijklmnopqrst', owner_confirmed: true, connector_verified: true, vercel_team_id: 'team_fixture', vercel_project_id: 'prj_fixture', deployment_environment: 'preview', deployment_sha: commit, manifest_sha: commit };
+  const target = { environment: 'staging', supabase_ref: 'abcdefghijklmnopqrst', owner_confirmed: true, connector_verified: true, vercel_team_id: 'team_fixture', vercel_project_id: 'prj_fixture', vercel_deployment_id: 'dpl_previewOne', deployment_environment: 'preview', deployment_sha: commit, manifest_sha: commit };
   return { schema_version: 1, scope: 'research-workspace-v1', commit, target,
     checks: Object.fromEntries(RELEASE_CHECKS.map(([id, scope, assertions]) => [id, {
       status: 'PASS', scope, commit, executed_at: '2026-11-13T12:00:00Z', evidence: 'https://github.com/example/fixture/actions/runs/1', reviewed_by: 'Unit-test fixture only, not live evidence',
       assertions: Object.fromEntries(assertions.map(assertion => [assertion, true])),
-      supabase_ref: target.supabase_ref, vercel_project_id: target.vercel_project_id,
+      supabase_ref: target.supabase_ref, vercel_project_id: target.vercel_project_id, vercel_deployment_id: target.vercel_deployment_id,
       test_user_ids: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'],
       metrics: { queries: 5, covered_queries: 5, human_reviewed_queries: 5, factual_claims: 5, independently_reviewed_claims: 5, abstract_only_distinguished: true }, expert_reviewer_ids: ['expert-fixture-one', 'expert-fixture-two'], expert_adjudication_complete: true, test_mode: true, livemode: false,
     }])) };
@@ -31,7 +31,7 @@ test('local fixtures and an empty ledger cannot establish hosted acceptance even
   assert.equal(evaluate({}).decision, 'NO-GO');
 });
 test('live EYLO and unrelated connected database identities are rejected as staging', () => {
-  for (const ref of ['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw']) {
+  for (const ref of ['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw', 'eqgukmgmmbpxjstleipe']) {
     const input = reviewedFixture(); input.target.supabase_ref = ref;
     assert.equal(evaluate(input).decision, 'NO-GO');
   }
@@ -50,6 +50,45 @@ test('same-account isolation fixtures and reports from another project cannot pa
   input.checks.isolation.test_user_ids = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']; input.checks.isolation.vercel_project_id = 'prj_other';
   assert.equal(evaluate(input).decision, 'NO-GO');
 });
+test('hosted evidence cannot be reused on another Preview rebuilt from the same commit', () => {
+  const input = reviewedFixture();
+  input.checks.auth.vercel_deployment_id = 'dpl_previewTwo';
+  const result = evaluate(input);
+  const auth = result.checks.find(check => check.id === 'auth');
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(auth.reported_status, 'PASS');
+  assert.equal(auth.status, 'BLOCKED');
+  assert.match(auth.reasons.join(' '), /exact Vercel Preview deployment ID/);
+
+  delete input.target.vercel_deployment_id;
+  delete input.checks.auth.vercel_deployment_id;
+  assert.match(evaluate(input).identity_issues.join(' '), /immutable Vercel Preview deployment ID/);
+});
+
+test('recorded outcomes remain distinguishable without granting acceptance', () => {
+  const input = reviewedFixture();
+  input.checks.auth.status = 'FAIL';
+  input.checks.files.status = 'BLOCKED';
+  input.checks.eyra.status = 'NOT_RUN';
+  delete input.checks.projects;
+  input.checks.funding.status = 'unexpected';
+  const result = evaluate(input);
+  const value = id => result.checks.find(check => check.id === id);
+  assert.deepEqual(['auth', 'files', 'eyra', 'projects', 'funding'].map(id => value(id).reported_status),
+    ['FAIL', 'BLOCKED', 'NOT_RUN', 'NOT_RUN', 'UNKNOWN']);
+  assert.ok(['auth', 'files', 'eyra', 'projects', 'funding'].every(id => value(id).status === 'BLOCKED'));
+  assert.equal(result.decision, 'NO-GO');
+});
+
+test('alternate casing cannot make one staging test identity count as two', () => {
+  const input = reviewedFixture();
+  input.checks.isolation.test_user_ids = [
+    'aba00000-0000-4000-8000-000000000001',
+    'ABA00000-0000-4000-8000-000000000001',
+  ];
+  assert.equal(evaluate(input).decision, 'NO-GO');
+});
+
 test('the current 3/5 retrieval coverage or missing human review cannot be relabeled as release ready', () => {
   const input = reviewedFixture(); input.checks.research.metrics.covered_queries = 3;
   assert.equal(evaluate(input).decision, 'NO-GO');

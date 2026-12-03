@@ -33,8 +33,8 @@ function crossrefYear(record) {
   return Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : null;
 }
 
-function crossrefUpdateNotices(record) {
-  const updates = Array.isArray(record?.['update-to']) ? record['update-to'] : [];
+function crossrefUpdates(record, relation) {
+  const updates = Array.isArray(record?.[relation]) ? record[relation] : [];
   return updates
     .filter(update => update && typeof update === 'object')
     .map(update => {
@@ -47,7 +47,7 @@ function crossrefUpdateNotices(record) {
         label: label || type || 'Related update',
         source: String(update.source || '').trim(),
         updated: update.updated?.['date-parts']?.[0]?.[0] || null,
-        isRetraction: type === 'retraction' || /retract/i.test(label),
+        isRetraction: type === 'retraction' || type === 'partial_retraction',
       };
     })
     .filter(update => update.doi || update.type || update.label !== 'Related update');
@@ -95,18 +95,32 @@ export function compareCitationMetadata(saved, record) {
 
   const hasMismatch = fields.some(item => item.status === 'mismatch');
   const hasUnavailable = fields.some(item => item.status === 'unavailable');
-  const updateNotices = crossrefUpdateNotices(record);
-  const retractionStatus = updateNotices.some(update => update.isRetraction)
-    ? 'Retraction notice found'
-    : updateNotices.length ? 'Other update notice listed' : 'No Crossref update notice listed';
+  // Crossref's updated-by points to notices about this DOI. The inverse,
+  // update-to, means this DOI is itself a notice about another work.
+  const updateNotices = crossrefUpdates(record, 'updated-by');
+  const updatedWorks = crossrefUpdates(record, 'update-to');
+  const hasRetraction = updateNotices.some(update => update.type === 'retraction');
+  const hasPartialRetraction = updateNotices.some(update => update.type === 'partial_retraction');
+  let retractionStatus = 'No Crossref update notice listed';
+  if (hasRetraction) retractionStatus = 'Retraction notice found for this work';
+  else if (hasPartialRetraction) retractionStatus = 'Partial retraction notice found for this work';
+  else if (updateNotices.length) retractionStatus = 'Other update notice listed';
+  else if (updatedWorks.length) retractionStatus = 'This DOI is an update notice for another work';
+  const caveat = 'Crossref metadata comparison only; matching metadata does not establish scientific correctness.';
+  const interpretation = hasRetraction
+    ? 'Do not use retracted findings as supporting evidence.'
+    : hasPartialRetraction
+      ? 'Check the notice before relying on findings that may be affected.'
+      : 'Crossref update notices are useful signals, but an absent notice does not confirm that no correction or retraction exists.';
   return {
     status: hasMismatch || hasUnavailable ? 'Partially verified' : 'Verified',
-    note: 'Crossref metadata comparison only; matching metadata does not establish scientific correctness. Crossref update notices are useful signals, but an absent notice does not confirm that no correction or retraction exists.',
+    note: caveat + ' ' + interpretation,
     fields,
     source: 'Crossref',
     sourceUrl: 'https://api.crossref.org/works/' + encodeURIComponent(sourceDoi),
     journal: record?.['container-title']?.[0] || '',
     updateNotices,
+    updatedWorks,
     retractionStatus,
   };
 }
