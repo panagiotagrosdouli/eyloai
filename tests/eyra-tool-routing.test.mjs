@@ -69,3 +69,11 @@ test('Greek researcher nouns do not imply literature searches', () => {
   assert.deepEqual(routeEyraTools('Βρες έρευνες και ερευνητές', PROJECT_TOOLS).intents, ['papers', 'researchers']);
   assert.deepEqual(routeEyraTools('Vres erevnites', PROJECT_TOOLS).intents, ['researchers']);
 });
+
+test('Greeklish meeting, notification and team requests retain the canonical read tools', () => {
+  const combined = routeEyraTools('Deikse tis synantiseis kai tis eidopoiiseis mou', PROJECT_TOOLS);
+  assert.deepEqual(combined.intents, ['meetings', 'notifications']);
+  assert.deepEqual(combined.tools.map(tool => tool.name), ['meetings.list', 'notifications.list']);
+  assert.deepEqual(names('Deikse tis omades mou kai ta teams pou symmetexo'), ['teams.list']);
+  assert.deepEqual(names('List my team memberships'), ['teams.list']);
+});
