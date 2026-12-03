@@ -293,6 +293,7 @@ function entityRepository({ table }) {
         p_papers: papers,
       });
       if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       requireResearchProjectReceipt(data, {
         ownerId: user.id, payload,
         paperIds: Array.isArray(papers) ? papers.map(paper => paper?.paper_id) : [],
@@ -356,6 +357,7 @@ function entityRepository({ table }) {
         p_expected_updated_date: version,
       });
       if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       requireRecurringTaskReceipt(data, { taskId: entityId, ownerId: user.id });
       workspaceSync.publish({ ownerId: user.id, table, operation: 'update' });
       return {

@@ -6,9 +6,11 @@ import { validateReleaseCandidateManifest, hashGitBlob } from '../scripts/verify
 const manifest = JSON.parse(readFileSync(new URL('../docs/release/candidates/pr626-2026-11-27.json', import.meta.url), 'utf8'));
 const lockfile = readFileSync(new URL('../package-lock.json', import.meta.url));
 
-test('frozen release candidate is reproducibly bound to its exact lockfile bytes', () => {
-  assert.equal(hashGitBlob(lockfile), '7d232c6c4f93e156dca171dda11aac019b3f90c5');
-  assert.deepEqual(validateReleaseCandidateManifest(manifest, { lockfileBytes: lockfile }), { valid: true, errors: [] });
+test('frozen release candidate retains its historical lockfile fingerprint and rejects the changed current lockfile', () => {
+  const historicalLockfileHash = '7d232c6c4f93e156dca171dda11aac019b3f90c5';
+  assert.equal(manifest.frozen_candidate.lockfile.git_blob_sha, historicalLockfileHash);
+  assert.notEqual(hashGitBlob(lockfile), historicalLockfileHash);
+  assert.ok(validateReleaseCandidateManifest(manifest, { lockfileBytes: lockfile }).errors.includes('lockfile_bytes_changed'));
 });
 
 test('release preflight rejects substituted lockfile and purported preview for a different SHA', () => {

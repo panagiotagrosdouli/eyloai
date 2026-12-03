@@ -65,9 +65,13 @@ jobs:
         run: npm run test:e2e:library
 
       - name: Verify canonical timer, quiz and learning workflows
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
         run: npm run test:e2e:learning
 
       - name: Verify the remaining22 product workflows and offline production shell
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
         run: npm run test:e2e:products
 
       - name: Verify the public company landing on the GitHub Pages base path
@@ -87,3 +91,12 @@ jobs:
 
       - name: Run deterministic relevance benchmark
         run: npm run benchmark:relevance
+
+      - name: Upload real-browser synthetic-fixture screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eylo-browser-screenshots-${{ github.sha }}
+          path: ${{ runner.temp }}/eylo-e2e-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 1

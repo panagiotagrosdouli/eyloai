@@ -583,6 +583,11 @@ function Workspace({ tool, ownerId }) {
                               p_invite_id: row.id,
                             });
                             if (error) throw workspaceDataError(error);
+                            await getUsableSession({
+                              required: true,
+                              validate: true,
+                              expectedUserId: ownerId,
+                            });
                             requireAcceptedTeamInviteReceipt(receipt, {
                               inviteId: row.id, teamId: row.team_id, recipientId: ownerId,
                             });
