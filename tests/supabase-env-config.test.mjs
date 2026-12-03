@@ -46,6 +46,35 @@ test('canonical production origins are pinned to the verified EYLO Supabase proj
   assert.equal(validateEnvironment({ PROD: true, VITE_SUPABASE_URL: 'https://preview-tenant.supabase.co', VITE_SUPABASE_ANON_KEY: 'test' }, 'eyloai-git-preview.vercel.app').ok, true);
 });
 
+test('Preview browser configuration must match its explicitly designated staging ref', () => {
+  const ref = 'abcdefghijklmnopqrst';
+  const good = {
+    VERCEL_ENV: 'preview',
+    VITE_STAGING_SUPABASE_REF: ref,
+    VITE_SUPABASE_URL: `https://${ref}.supabase.co`,
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_preview',
+  };
+  assert.equal(validateEnvironment(good).ok, true);
+  assert.deepEqual(validateEnvironment({ ...good, VITE_SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co' }).invalid, ['VITE_SUPABASE_URL']);
+  assert.deepEqual(validateEnvironment({ ...good, VITE_STAGING_SUPABASE_REF: '' }).invalid, ['VITE_SUPABASE_URL']);
+  const unrelated = 'eqgukmgmmbpxjstleipe';
+  assert.deepEqual(validateEnvironment({
+    ...good,
+    VITE_STAGING_SUPABASE_REF: unrelated,
+    VITE_SUPABASE_URL: `https://${unrelated}.supabase.co`,
+  }).invalid, ['VITE_SUPABASE_URL']);
+});
+
+test('Vercel production builds are pinned to the production tenant', () => {
+  const good = {
+    VERCEL_ENV: 'production',
+    VITE_SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_production',
+  };
+  assert.equal(validateEnvironment(good).ok, true);
+  assert.deepEqual(validateEnvironment({ ...good, VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }).invalid, ['VITE_SUPABASE_URL']);
+});
+
 test('frontend Supabase URLs reject credentials, ports, paths, queries and fragments', () => {
   for (const url of [
     'https://user:pass@example.supabase.co',
@@ -55,13 +84,5 @@ test('frontend Supabase URLs reject credentials, ports, paths, queries and fragm
     'https://example.supabase.co/#fragment',
   ]) {
     assert.deepEqual(validateEnvironment({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: 'test' }).invalid, ['VITE_SUPABASE_URL']);
-  }
-});
-
-test('Preview browser config requires the designated isolated tenant', () => {
-  const base = { VITE_EYLO_PREVIEW: true, VITE_EYLO_STAGING_SUPABASE_REF: 'abcdefghijklmnopqrst', VITE_SUPABASE_ANON_KEY: 'test' };
-  assert.equal(validateEnvironment({ ...base, VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }).ok, true);
-  for (const url of ['', 'https://kbzjngpzxpniaumlupaa.supabase.co', 'https://other-tenant.supabase.co']) {
-    assert.equal(validateEnvironment({ ...base, VITE_SUPABASE_URL: url }).ok, false);
   }
 });

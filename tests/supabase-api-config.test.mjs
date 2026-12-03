@@ -52,7 +52,31 @@ test('production serverless functions reject any tenant except the verified EYLO
   assert.equal(wrong.url, '');
   assert.equal(wrong.hasPublicConfig, false);
   assert.equal(wrong.hasServerConfig, false);
-  assert.equal(readSupabaseApiConfig({ ...base, VERCEL_ENV: 'preview', VITE_SUPABASE_URL: 'https://disposable-preview.supabase.co' }).hasServerConfig, false);
+  const previewRef = 'abcdefghijklmnopqrst';
+  const previewUrl = `https://${previewRef}.supabase.co`;
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    EYLO_ENVIRONMENT: 'staging',
+    EYLO_STAGING_SUPABASE_REF: previewRef,
+    EYLO_STAGING_CONFIRMED_REF: previewRef,
+    SUPABASE_URL: previewUrl,
+    VITE_SUPABASE_URL: previewUrl,
+  }).hasServerConfig, true);
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    VITE_SUPABASE_URL: 'https://disposable-preview.supabase.co',
+  }).hasServerConfig, false);
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    EYLO_ENVIRONMENT: 'staging',
+    EYLO_STAGING_SUPABASE_REF: 'eqgukmgmmbpxjstleipe',
+    EYLO_STAGING_CONFIRMED_REF: 'eqgukmgmmbpxjstleipe',
+    SUPABASE_URL: 'https://eqgukmgmmbpxjstleipe.supabase.co',
+    VITE_SUPABASE_URL: 'https://eqgukmgmmbpxjstleipe.supabase.co',
+  }).hasServerConfig, false);
 });
 
 test('server configuration accepts SUPABASE_URL without requiring a Vite build variable', () => {
@@ -65,15 +89,4 @@ test('different frontend and server projects fail closed rather than sending cre
   const config = readSupabaseApiConfig({ SUPABASE_URL: 'https://one.supabase.co', VITE_SUPABASE_URL: 'https://two.supabase.co', SUPABASE_SECRET_KEY: 'fixture-private' });
   assert.equal(config.url, '');
   assert.equal(config.hasServerConfig, false);
-});
-
-test('Preview requires a separately designated isolated project and rejects production', () => {
-  const base = { VERCEL_ENV: 'preview', EYLO_STAGING_SUPABASE_REF: 'abcdefghijklmnopqrst', SUPABASE_SECRET_KEY: 'fixture-private' };
-  const staging = 'https://abcdefghijklmnopqrst.supabase.co';
-  for (const url of ['', 'https://kbzjngpzxpniaumlupaa.supabase.co', 'https://other-tenant.supabase.co']) {
-    assert.equal(readSupabaseApiConfig({ ...base, SUPABASE_URL: url }).hasServerConfig, false);
-  }
-  assert.equal(readSupabaseApiConfig({ ...base, SUPABASE_URL: staging }).hasServerConfig, true);
-  assert.equal(readSupabaseApiConfig({ ...base, SUPABASE_URL: staging, VITE_SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co' }).hasServerConfig, false);
-  assert.equal(readSupabaseApiConfig({ ...base, EYLO_STAGING_SUPABASE_REF: 'kbzjngpzxpniaumlupaa', SUPABASE_URL: 'https://kbzjngpzxpniaumlupaa.supabase.co' }).hasServerConfig, false);
 });
