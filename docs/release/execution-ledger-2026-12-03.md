@@ -13,7 +13,7 @@ Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and eviden
 
 | Work | Evidence | Current disposition |
 | --- | --- | --- |
-| PR #739 — validate atomic team-invite, project, and recurring-task RPC receipts | On exact candidate tree based on `main` `72f7c678`, `npm run check` passed: import resolution, both TypeScript projects, ESLint, 1,722/1,722 tests, production build, and configured JavaScript bundle ceiling. Review found and removed a duplicate invitation-acceptance RPC; a regression assertion now enforces one call. | Updated exact head `deb56c37ba261338556ad148eea66f36dc318550`; draft PR remains open. The browser workflow failed twice at Habit completion because the synthetic authenticated user IDs used UUID version `0000`, which the new RFC-UUID receipt validator correctly rejects. Updated the browser fixtures to valid UUID v4 identities; exact-head checks for this correction are pending. The prior candidate's other exact-head GitHub `build`, disposable PostgreSQL preflight, verify, and imports passed. Do not merge until the new browser run and all required checks pass. |
+| PR #739 — validate atomic team-invite, project, and recurring-task RPC receipts | On exact candidate tree based on `main` `72f7c678`, `npm run check` passed: import resolution, both TypeScript projects, ESLint, 1,722/1,722 tests, production build, and configured JavaScript bundle ceiling. Review found and removed a duplicate invitation-acceptance RPC; a regression assertion enforces one call. | Updated exact head `deb56c37ba261338556ad148eea66f36dc318550`; draft PR remains open. Browser failure reproduced twice at Habit completion because synthetic authenticated user IDs used UUID version `0000`, which the RFC-UUID receipt validator correctly rejects. Updated fixtures to valid UUID v4 identities; the corrected exact-head browser workflow and all other GitHub checks now pass. Vercel status remains `build-rate-limit`; no Preview deployment exists for this exact head. Do not merge until exact-head Preview evidence is available and the deployment check is resolved. |
 | PR #742 — production dependency update | `npm ci` and `npm run check` passed on the updated candidate based on `72f7c678`. GitHub build, full local Supabase acceptance, build-and-benchmark, imports, disposable PostgreSQL preflight, and verify checks passed. | Open and mergeable. Vercel Preview is blocked by the account/project build rate limit. No merge performed while that deployment check is failing. |
 | PR #753 — closed-beta pilot scorer and protocol | Local `npm run check` passed: 1,719/1,719 tests, build, typecheck, lint, import checks, and bundle ceiling. Separate E2E attempt could not run locally because Chromium was unavailable; Playwright's browser download endpoint returned HTTP 403. | Open draft PR. GitHub build, verify, imports, and build-and-benchmark passed; Supabase Preview was skipped; Vercel Preview hit the build rate limit. This is a pilot framework, not evidence of real participants or a completed pilot. |
 | PR #754 — canonical arXiv deduplication and source coverage | Local `npm ci && npm run check` passed: 1,715/1,715 tests and production build/bundle ceiling. | Open draft PR. GitHub build, verify, imports, and build-and-benchmark passed; Supabase Preview was skipped; Vercel Preview hit the build rate limit. Baseline discovery evidence still records one query below source-diversity coverage; no live retrieval improvement is claimed. |
@@ -32,7 +32,7 @@ Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and eviden
 | Milestone | Decision | Basis |
 | --- | --- | --- |
 | Development build | GO for the verified local candidate build | Production bundle built and passed its configured chunk ceiling. This does not mean the candidate is merged or deployed. |
-| Local functional readiness | NO-GO | Latest exact-head CI is incomplete and the preceding browser run failed in the Habit completion scenario. |
+| Local functional readiness | GO for locally exercised candidate workflows | The exact PR #739 candidate passed local `npm run check`, disposable Supabase acceptance, and the complete GitHub synthetic browser/benchmark suite. This is not platform-wide hosted or scientific acceptance. |
 | Internal Alpha | NO-GO | No exact hosted staging identity and multi-user acceptance evidence. |
 | Closed Beta | NO-GO | Hosted security, privacy, scientific-quality, operations, legal review, and real-participant pilot evidence remain absent. |
 | Public Beta | NO-GO | Closed Beta and capacity/operations gates are not verified. |
@@ -40,9 +40,9 @@ Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and eviden
 
 ## Next actions
 
-1. Finish exact-head CI for PR #739 and investigate or rerun the failing Habit browser scenario without weakening assertions.
+1. Keep PR #739 in draft until a Preview deployment and Vercel check correspond to its exact head.
 2. Resolve the Vercel build-rate-limit condition before merging candidates that require a successful Preview check; do not buy a paid plan without approval.
-3. Keep PRs #739, #742, #753, and #754 open pending their stated check and review requirements.
+3. Keep PRs #742, #753, and #754 open pending their stated deployment and review requirements.
 4. Continue reviewing useful open PRs and uniquely changed unmerged branches; preserve unreviewed work.
 5. Obtain explicit owner authorization and exact staging/project identity before attempting hosted acceptance. Do not write to production infrastructure.
 6. Update this ledger when evidence, candidate heads, or release decisions change.
