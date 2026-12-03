@@ -11,7 +11,7 @@ import { nextLifeTaskDate } from '../src/lib/life-domain.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 const supabaseUrl = 'https://eylo-learning-test.supabase.co';
-const user = { id: '00000000-0000-0000-0000-000000000001', email: 'learning@example.org', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {} };
+const user = { id: '00000000-0000-4000-8000-000000000001', email: 'learning@example.org', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {} };
 let fixtureUser = user;
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], {
   env: { ...process.env, VITE_SUPABASE_URL: supabaseUrl, VITE_SUPABASE_ANON_KEY: 'learning-browser-public-test-key' }, stdio: 'ignore',
@@ -939,7 +939,7 @@ try {
   assert.equal(tables.saved_papers.length, sourcesBeforeReloadResume, 'resume after active-request reload must not duplicate source linking');
   assert.equal(tables.projects[0].data.grant_proposal.autonomous_run.status, 'complete');
 
-  const grantSwitchUser = { ...user, id: '00000000-0000-0000-0000-000000000003', email: 'third-fixture@example.org' };
+  const grantSwitchUser = { ...user, id: '00000000-0000-4000-8000-000000000003', email: 'third-fixture@example.org' };
   grantDraftResponseMode = 'hold';
   const switchingGrantRequest = new Promise(resolve => { grantDraftRequestStartedResolve = resolve; });
   await reloadedGrant.getByRole('button', { name: 'Generate Complete Grant Proposal', exact: true }).click();
@@ -1207,7 +1207,7 @@ try {
   await page.getByLabel('Select literature review project').waitFor();
   assert.equal(await page.getByLabel('Select literature review project').inputValue(), olderProjectId);
   assert.equal(await page.getByLabel('Research question').inputValue(), '');
-  tables.projects.push({ id: '10000000-0000-4000-8000-000000000998', user_id: '00000000-0000-0000-0000-000000000002', data: { title: 'Other account private fixture project' }, updated_date: now() });
+  tables.projects.push({ id: '10000000-0000-4000-8000-000000000998', user_id: '00000000-0000-4000-8000-000000000002', data: { title: 'Other account private fixture project' }, updated_date: now() });
   await page.goto(`${origin}/literature-review?project_id=10000000-0000-4000-8000-000000000998`);
   await page.getByText('Could not load the requested private project and saved papers. Check access and your connection, then retry.').waitFor();
   assert.equal(await page.getByLabel('Select literature review project').count(), 0, 'a missing/foreign requested ID never substitutes another owned project');
@@ -1413,7 +1413,7 @@ try {
   assert.equal(pinExport.notes[0].content, pinnedOriginal.data.content);
   assert.equal(pinExport.notes[0].updated_date, '', 'archive time must not masquerade as the original save time');
   const historyRow = tables.note_versions.find(row => row.note_id === pinnedOriginal.id);
-  const forgedVersion = async route => json(route, { ...historyRow, user_id: '00000000-0000-0000-0000-000000000002', snapshot: { content: 'Foreign history must not render' } });
+  const forgedVersion = async route => json(route, { ...historyRow, user_id: '00000000-0000-4000-8000-000000000002', snapshot: { content: 'Foreign history must not render' } });
   await page.route(`${supabaseUrl}/rest/v1/note_versions**`, forgedVersion);
   await page.getByRole('button', { name: 'Refresh saved Notes' }).click();
   await page.getByRole('alert').filter({ hasText: 'Counts are incomplete' }).waitFor();
@@ -1472,7 +1472,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#note-title')?.value === 'Authorized old chapter note');
   assert.equal(await page.getByLabel('Note content', { exact: true }).inputValue(), 'Exact older chapter content');
   const foreignNoteId = '30000000-0000-4000-8000-000000009998';
-  tables.notes.push({ id: foreignNoteId, user_id: '00000000-0000-0000-0000-000000000002', data: { title: 'Foreign confidential note', content: 'Must never show', tags: [] }, updated_date: now() });
+  tables.notes.push({ id: foreignNoteId, user_id: '00000000-0000-4000-8000-000000000002', data: { title: 'Foreign confidential note', content: 'Must never show', tags: [] }, updated_date: now() });
   await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, `/notes?focus=${foreignNoteId}`);
   await page.getByRole('alert').filter({ hasText: 'The requested private note could not be loaded' }).waitFor();
   assert.equal(await page.getByLabel('Note title', { exact: true }).inputValue(), '');
@@ -1489,7 +1489,7 @@ try {
   const contributionTables = WORKSPACE_EXPORT_TABLES.filter(table => table.startsWith('eylo_') && !['eylo_files','eylo_file_versions'].includes(table));
   for (const table of contributionTables) tables[table] = [
     {id: randomUUID(),user_id:user.id,display_name:'Owned contribution',name:'Owner record'},
-    {id: randomUUID(),user_id:'00000000-0000-0000-0000-000000000002',display_name:'Foreign collaboration data'},
+    {id: randomUUID(),user_id:'00000000-0000-4000-8000-000000000002',display_name:'Foreign collaboration data'},
   ];
   delete tables.eylo_directory[0].id;
   tables.eylo_api_tokens[0].token_hash='digest-never-export';
@@ -1524,7 +1524,7 @@ try {
   console.log(`PASS fixture: Settings downloads owner-validated portable workspace v3 with${WORKSPACE_EXPORT_TABLES.length} collections and excludes token material/foreign contributions; including canonical notes, learning and timer records; file bytes explicitly excluded.`);
   const privateATitle = 'Account A confidential fixture paper';
   const privateBTitle = 'Account B confidential fixture paper';
-  const ownerB = { ...user, id: '00000000-0000-0000-0000-000000000002', email: 'second-fixture@example.org' };
+  const ownerB = { ...user, id: '00000000-0000-4000-8000-000000000002', email: 'second-fixture@example.org' };
   tables.saved_papers.push({ id: '90000000-0000-4000-8000-000000000010', user_id: user.id, data: { title: privateATitle } });
   tables.saved_papers.push({ id: '90000000-0000-4000-8000-000000000011', user_id: ownerB.id, data: { title: privateBTitle } });
   await page.goto(`${origin}/library`);
