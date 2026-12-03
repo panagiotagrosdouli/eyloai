@@ -8,9 +8,9 @@ test('GitHub Pages builds from Vite output and verifies deployed release', () =>
   const workflow = read('.github/workflows/deploy-pages.yml');
   assert.match(workflow, /EYLO_GITHUB_PAGES: 'true'/);
   assert.match(workflow, /npm run build/);
-  assert.match(workflow, /upload-pages-artifact@v4/);
+  assert.match(workflow, /upload-pages-artifact@v5/);
   assert.match(workflow, /path: dist/);
-  assert.match(workflow, /actions\/deploy-pages@v4/);
+  assert.match(workflow, /actions\/deploy-pages@v5/);
   assert.match(workflow, /release\.git_commit !== process\.env\.GITHUB_SHA/);
 });
 

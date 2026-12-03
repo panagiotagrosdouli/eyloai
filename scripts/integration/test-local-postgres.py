@@ -196,6 +196,9 @@ try:
         sql((ROOT / 'tests/integration/account-deletion-auth-privileges-postgres.sql').read_text())
         print('PASS: Auth cascade role has only graph-scoped DELETE and FK-column UPDATE privileges, including Storage owner metadata.', flush=True)
     sql((ROOT / 'tests/integration/workspace-postgres.sql').read_text())
+    if not bundle_replay:
+        sql((ROOT / 'tests/integration/analytics-postgres.sql').read_text())
+        print('PASS: analytics personal and institution scope, suspended member isolation and client membership denial.', flush=True)
     sql((ROOT / 'tests/integration/learning-time-postgres.sql').read_text())
     sql((ROOT / 'tests/integration/timer-pauses-postgres.sql').read_text())
     print('PASS: persisted timer pause/resume/stop, revisions, stale writes, duplicate active prevention, pause validation and outsider/anonymous denial.', flush=True)
