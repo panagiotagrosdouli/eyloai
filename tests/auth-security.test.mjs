@@ -118,10 +118,18 @@ test('provider rate-limit codes map to an actionable retry message', () => {
   assert.match(limited.message, /wait and try again/i);
 });
 
-test('Supabase gateway fallback keeps the same bounded request timeout', async () => {
+test('direct Supabase requests retain a bounded deadline without gateway replay', async () => {
   const source = await readFile(new URL('../src/lib/supabaseClient.js', import.meta.url), 'utf8');
-  assert.match(source, /return fetchWithTimeout\(directUrl, init\)/);
-  assert.doesNotMatch(source, /return fetch\(directUrl, init\)/);
+  const routing = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.match(source, /const supabaseUrl = environment\.values\.VITE_SUPABASE_URL;/);
+  assert.match(source, /global:\s*\{\s*fetch: fetchWithTimeout\s*\}/);
+  assert.match(source, /SUPABASE_REQUEST_TIMEOUT_MS = 15_000/);
+  assert.match(source, /setTimeout\(\(\) => controller\.abort\(\), SUPABASE_REQUEST_TIMEOUT_MS\)/);
+  assert.match(source, /return await fetch\(input, \{ \.\.\.init, signal: controller\.signal \}\)/);
+  assert.match(source, /clearTimeout\(timeoutId\)/);
+  assert.match(source, /requestSignal\?\.removeEventListener\('abort', abortFromRequest\)/);
+  assert.doesNotMatch(source, /gatewayFetch|directUrl|VITE_SUPABASE_USE_PROXY/);
+  assert.equal(routing.rewrites.some(rule => rule.source.startsWith('/supabase') || /\.supabase\.co(?:\/|$)/i.test(rule.destination)), false);
 });
 
 

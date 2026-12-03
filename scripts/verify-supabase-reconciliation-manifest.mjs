@@ -16,6 +16,24 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   // expected and must not rewrite its historical counts or imply deployment.
   if (migrationFiles.length < manifest?.local_migration_files + pendingMigrations.length) errors.push('local_migration_count_decreased');
 
+  // Current inventory is independently fingerprinted by the reviewed replay plan.
+  const currentPlan = JSON.parse(readFileSync(resolve(root, 'supabase/migration-review-plan.json'), 'utf8'));
+  const currentNames = new Set();
+  for (const item of currentPlan.files || []) {
+    if (!/^\d{8,14}_[a-z0-9_]+\.sql$/i.test(item.name) || currentNames.has(item.name)) {
+      errors.push('invalid_current_migration_name');
+      continue;
+    }
+    currentNames.add(item.name);
+    if (!migrationFiles.includes(item.name)) {
+      errors.push('missing_current_migration:' + item.name);
+      continue;
+    }
+    if (createHash('sha256').update(readFileSync(resolve(migrationsDir, item.name))).digest('hex') !== item.sha256) errors.push('current_migration_hash_changed:' + item.name);
+  }
+  for (const name of migrationFiles) if (!currentNames.has(name)) errors.push('unreviewed_current_migration:' + name);
+  if (currentPlan.remote_application_authorized !== false) errors.push('unsafe_current_remote_authorization');
+
   for (const item of pendingMigrations) {
     if (typeof item?.name !== 'string' || !/^\d{14}_[a-z0-9_]+\.sql$/i.test(item.name)) {
       errors.push('unsafe_pending_migration_name');

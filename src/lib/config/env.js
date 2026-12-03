@@ -63,7 +63,7 @@ export function validateEnvironment(
     const expectedStagingUrl = /^[a-z]{20}$/.test(stagingRef) && !FORBIDDEN_STAGING_SUPABASE_REFS.has(stagingRef)
       ? `https://${stagingRef}.supabase.co`
       : '';
-    if (!expectedStagingUrl || values.VITE_SUPABASE_URL.replace(/\/$/, '') !== expectedStagingUrl) {
+    if ((!expectedStagingUrl || values.VITE_SUPABASE_URL.replace(/\/$/, '') !== expectedStagingUrl) && !invalid.includes('VITE_SUPABASE_URL')) {
       invalid.push('VITE_SUPABASE_URL');
     }
   }

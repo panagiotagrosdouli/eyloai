@@ -1,3 +1,4 @@
+import { inspectVercelSupabaseEnvironment } from './server/vercel-supabase-environment.mjs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
@@ -24,6 +25,8 @@ function guardGeneratedFrontendBundles() {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const deployment = inspectVercelSupabaseEnvironment(process.env)
+  if (!deployment.safe) throw new Error('Unsafe Vercel Supabase deployment identity; configure the authorized tenant explicitly.')
   const unsafe = unsafePublicEnvironmentVariables(env)
   if (unsafe.length) {
     throw new Error(`Refusing to start Vite with private credentials in browser variables: ${unsafe.join(', ')}`)
