@@ -40,7 +40,8 @@
     "20261130100000_atomic_workflows.sql",
     "20261130113000_atomic_research_project.sql",
     "20261201193000_billing_webhook_owner_binding.sql",
-    "20261202120000_eyra_explicit_memory.sql"
+    "20261202120000_eyra_explicit_memory.sql",
+    "20261203123000_analytics_canonical_profiles.sql"
   ],
   "files": [
     {
@@ -306,6 +307,12 @@
       "sha256": "021cd916cc8d826d95ecd6f720321ffc64237c30631f4047cb26964c08b90440",
       "classification": "canonical-local-replay",
       "reason": "Explicit user-consented memory with owner RLS, provenance, expiry and account deletion checks; local disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261203123000_analytics_canonical_profiles.sql",
+      "sha256": "54a490fc7fd7f6c0f889c1100130ff4f5a050943181a6aaeda83f25849d382cb",
+      "classification": "canonical-local-replay",
+      "reason": "Forward-only canonical analytics and trusted membership authorization; disposable replay only, no hosted application authorization."
     }
   ]
 }
