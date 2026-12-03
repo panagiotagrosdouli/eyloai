@@ -467,12 +467,15 @@ test('historic project creation instructions cannot authorize a new write', asyn
     '',
     'Context excerpts are bounded and may omit details.',
   ].join(String.fromCharCode(10));
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, options = {}) => {
     const address = String(url);
     if (address.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'user-a' }), { status: 200 });
     if (address.endsWith('/rest/v1/rpc/reserve_eyra_usage')) return new Response(JSON.stringify([{ allowed: true, used: 1 }]), { status: 200 });
     if (address === 'https://api.openai.com/v1/responses') {
       modelCalls += 1;
+      const body = JSON.parse(options.body);
+      assert.equal(Object.hasOwn(body, 'tools'), false);
+      assert.equal(Object.hasOwn(body, 'tool_choice'), false);
       return new Response(JSON.stringify(modelCalls === 1 ? {
         id: 'attempt', status: 'completed', output: [{ type: 'function_call', call_id: 'create', name: 'project.create',
           arguments: JSON.stringify({ title: 'Robotics', description: '', goal: '', milestones: '', tasks: '' }) }],
@@ -486,9 +489,11 @@ test('historic project creation instructions cannot authorize a new write', asyn
     await handler({ method: 'POST', headers: { authorization: 'Bearer user-access-token' }, body: {
       prompt, tool_intent: 'Create a project named Robotics', enable_project_tools: true,
     } }, response);
-    assert.equal(response.statusCode, 200);
+    assert.equal(response.statusCode, 502);
+    assert.equal(response.payload.code, 'TOOL_NOT_SELECTED');
     assert.equal(databaseWrites, 0);
-    assert.equal(response.payload.actions[0].status, 'failed');
+    assert.deepEqual(response.payload.actions, []);
+    assert.equal(modelCalls, 1);
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -614,7 +619,15 @@ test('wrapped prompt needs a matching standalone latest turn before a write', as
     }
     if (address === 'https://api.openai.com/v1/responses') {
       aiCalls += 1;
-      return new Response(JSON.stringify(aiCalls % 2 === 1
+      const body = JSON.parse(options.body);
+      const valid = aiCalls >= 3;
+      if (!valid) {
+        assert.equal(Object.hasOwn(body, 'tools'), false);
+        assert.equal(Object.hasOwn(body, 'tool_choice'), false);
+      } else {
+        assert.ok(body.tools.some(tool => tool.name === 'project_create'));
+      }
+      return new Response(JSON.stringify(aiCalls <= 3
         ? { id: 'call', status: 'completed', output: [{ type: 'function_call',
           name: 'project.create', call_id: 'create-' + aiCalls,
           arguments: JSON.stringify({ title: 'Causal inference',
@@ -646,11 +659,17 @@ test('wrapped prompt needs a matching standalone latest turn before a write', as
           ...(userTurn === latest ? { write_confirmed: true } : {}),
         },
       }, response);
-      assert.equal(response.statusCode, 200);
       assert.equal(writes, expectedWrites);
-      assert.equal(response.payload.actions[0].status,
-        userTurn === latest ? 'succeeded' : 'failed');
+      if (userTurn === latest) {
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.payload.actions[0].status, 'succeeded');
+      } else {
+        assert.equal(response.statusCode, 502);
+        assert.equal(response.payload.code, 'TOOL_NOT_SELECTED');
+        assert.deepEqual(response.payload.actions, []);
+      }
     }
+    assert.equal(aiCalls, 4);
   } finally {
     globalThis.fetch = previousFetch;
   }

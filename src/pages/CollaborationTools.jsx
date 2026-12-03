@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
+import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -582,6 +583,12 @@ function Workspace({ tool, ownerId }) {
                               inviteId: row.id,
                               teamId: row.team_id,
                               ownerId,
+                            });
+                            const accepted = await acceptTeamInvitation(requireSupabase(), {
+                              inviteId: row.id, teamId: row.team_id, ownerId,
+                            });
+                            requireAcceptedTeamInviteReceipt(accepted, {
+                              inviteId: row.id, teamId: row.team_id, recipientId: ownerId,
                             });
                           }, "Team joined. Personal records remain private.")
                         }

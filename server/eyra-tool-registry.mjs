@@ -103,7 +103,7 @@ export const PROJECT_TOOLS = [
   {
     type: 'function',
     name: 'memory.search',
-    description: 'Search optional, user-authored long-term EYRA memories only when consent is enabled. These are assertions for personalization, not verified evidence.',
+    description: 'Search optional, user-authored long-term EYRA memories only when consent is enabled. Use a short 2–200 character query; equivalent concepts in different languages may be separated with uppercase OR. These are assertions for personalization, not verified evidence.',
     parameters: {
       type: 'object', properties: { query: { type: 'string' } },
       required: ['query'], additionalProperties: false,

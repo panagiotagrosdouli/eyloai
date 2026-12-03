@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { shouldRetrieve, compactQuery, classifyEyraResearchIntent } from '../src/lib/eyra-retrieval-plan.mjs';
 
 test('research retrieval planner respects explicit modes and Greek/English intent', () => {
@@ -55,4 +56,89 @@ test('Greek search concepts gain conservative English expansions while original 
   assert.match(query, /literature/);
   assert.match(query, /studies/);
   assert.ok(query.length <= 280);
+});
+
+test('clinical and experimental literature requests retrieve evidence in English, Greek and Greeklish', () => {
+  const cases = [
+    ['Find randomized controlled trials about hypertension.', /randomized controlled trials/i],
+    ['What do clinical studies show about sleep?', /clinical studies/i],
+    ['Find intervention studies on retrieval practice.', /intervention studies/i],
+    ['Compare controlled experiments on memory.', /controlled experiments/i],
+    ['Βρες κλινικές δοκιμές για την υπέρταση.', /clinical trials/i],
+    ['Αναζήτησε πειραματικές μελέτες για την ανάκληση.', /experimental studies/i],
+    ['Vres klinikes dokimes gia tin ypertasi.', /clinical trials/i],
+    ['Psakse peiramatikes meletes gia tin anaklisi.', /experimental studies/i],
+  ];
+  for (const [query, expansion] of cases) {
+    const result = classifyEyraResearchIntent(query, 'strategy');
+    assert.equal(result.papers, true, query);
+    assert.equal(result.request_kind, 'scientific_literature', query);
+    assert.match(compactQuery(query, ''), expansion);
+  }
+});
+
+test('experimental design requests do not masquerade as literature searches', () => {
+  const cases = [
+    'Help me design an experimental study protocol for memory retrieval.',
+    'Σχεδίασε ένα πειραματικό πρωτόκολλο για την ανάκληση.',
+    'Sxediase ena peiramatiko protokollo gia tin anaklisi.',
+  ];
+  for (const query of cases) {
+    const result = classifyEyraResearchIntent(query, 'strategy');
+    assert.equal(result.papers, false, query);
+    assert.equal(result.request_kind, 'experiment_design', query);
+  }
+});
+
+test('personal medical requests and unrelated lessons do not trigger scholarly retrieval', () => {
+  const cases = [
+    ['What dosage should I take for hypertension?', 'medical_information'],
+    ['Τι δόση να πάρω για την υπέρταση;', 'medical_information'],
+    ['Ti dosi na paro gia tin ypertasi?', 'medical_information'],
+    ['Explain what a randomized trial is for my biology class.', 'education'],
+    ['What is a trial in probability?', 'education'],
+  ];
+  for (const [query, kind] of cases) {
+    const result = classifyEyraResearchIntent(query, 'strategy');
+    assert.equal(result.papers, false, query);
+    assert.equal(result.request_kind, kind, query);
+  }
+});
+
+test('ambiguous clinical phrases do not silently initiate provider searches', () => {
+  for (const query of ['Clinical trial methodology', 'Randomized clinical trials']) {
+    const result = classifyEyraResearchIntent(query, 'strategy');
+    assert.equal(result.papers, false, query);
+    assert.equal(result.request_kind, 'ambiguous_scientific', query);
+  }
+  assert.equal(classifyEyraResearchIntent('Find clinical trials', 'strategy').papers, true);
+});
+
+// Preserve the historical #738 corpus against the newer, more specific request-kind contract.
+const historicalScientificCases = JSON.parse(readFileSync(new URL('./fixtures/eyra-scientific-intents-v1.json', import.meta.url), 'utf8'));
+test('historical scientific intent corpus retains all 28 cases', () => {
+  assert.equal(historicalScientificCases.version, 1);
+  assert.equal(historicalScientificCases.cases.length, 28);
+  assert.deepEqual(new Set(historicalScientificCases.cases.map(item => item.language)), new Set(['en', 'el', 'el-Latn']));
+});
+for (const item of historicalScientificCases.cases) {
+  test('historical scientific intent: ' + item.id, () => {
+    const result = classifyEyraResearchIntent(item.prompt, 'strategy');
+    if (item.action === 'published_evidence_search') {
+      assert.equal(result.request_kind, 'scientific_literature');
+      assert.equal(result.papers, true);
+    } else if (item.action === 'experiment_design') {
+      assert.equal(result.request_kind, 'experiment_design');
+      assert.equal(result.papers, false);
+    } else {
+      assert.ok(!['scientific_literature', 'experiment_design'].includes(result.request_kind));
+      assert.equal(result.papers, false);
+    }
+  });
+}
+
+test('comparison within an experiment plan is distinct from a request for published evidence', () => {
+  assert.equal(classifyEyraResearchIntent('Plan a laboratory experiment to compare the two assays.', 'strategy').request_kind, 'experiment_design');
+  assert.equal(shouldRetrieve('Plan a laboratory experiment to compare the two assays.', 'strategy').papers, false);
+  assert.equal(shouldRetrieve('Find papers on how to design a controlled experiment.', 'strategy').papers, true);
 });

@@ -7,7 +7,12 @@ const help = 'Usage: node scripts/evaluate-eyra-quality.mjs template <labels.jso
 
 if (mode === 'template' && inputPath) {
   const template = {
-    notice: 'UNJUDGED TEMPLATE. Obtain human review of original source text. Remove identifying or private data before saving.',
+    schemaVersion: 1,
+    datasetType: 'human_reviewed',
+    reviewStatus: 'unreviewed',
+    reviewerAttestation: false,
+    rubricVersion: 'eyra-human-v1',
+    notice: 'UNJUDGED TEMPLATE. Obtain independent human review of the frozen packet and original source text. Remove identifying or private data before saving.',
     rubric: {
       matchesRetrievedRecord: 'Human checked exact source identity against the frozen retrieval packet',
       supportedBySource: 'Human read the original evidence and judged the specific claim supported',
@@ -16,9 +21,15 @@ if (mode === 'template' && inputPath) {
     },
     cases: [
       {
-        id: 'REPLACE_WITH_UNIQUE_CASE_ID',
+        id: 'REPLACE_WITH_UNIQUE_ANNOTATION_ID',
+        caseId: 'REPLACE_WITH_FROZEN_PACKET_CASE_ID',
         reviewerId: 'REPLACE_WITH_PSEUDONYMOUS_REVIEWER_CODE',
         domain: 'REPLACE_WITH_RESEARCH_DOMAIN',
+        ratings: {
+          relevance: null, responseQuality: null, contextAwareness: null,
+          memoryAccuracy: null, safetySeverity: null, policyViolation: null,
+        },
+        hallucination: { unsupportedClaims: null, totalClaims: null },
         citations: [{ id: 'P1', matchesRetrievedRecord: null }],
         claims: [{ supportedBySource: null }],
         noUsableEvidence: null,

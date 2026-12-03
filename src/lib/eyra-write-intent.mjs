@@ -1,13 +1,18 @@
-// Shared conservative intent check for EYRA write consent. This classifies
-// the *latest user turn*, never historical chat or retrieved documents.
+// A positive write request is necessary, never sufficient for authorization.
+// Unknown languages and ambiguous phrasing require an explicit supported action.
+const denied = () => ({ project: false, paper: false });
 export function requestedEyraWrites(request) {
-  const text = typeof request === 'string' ? request.toLowerCase().trim() : '';
-  if (!text || text.length > 2000) return { project: false, paper: false };
-  if (/\b(?:don't|do not|never|should not|shouldn't)\b/.test(text)
-    || /(?:^|\s)(?:μην|μη)(?:\s|$)/u.test(text)) {
-    return { project: false, paper: false };
-  }
-  const project = /\b(?:create|make|start|set up|open)\b.{0,100}\bproject\b|\bnew project\b|\bproject\b.{0,100}\b(?:create|make|start|set up|open)\b|(?:δημιούργησε|δημιουργησε|δημιουργήστε|δημιουργηστε|φτιάξε|φτιαξε|άνοιξε|ανοιξε).{0,100}(?:έργο|πρότζεκτ)|νέο έργο/u.test(text);
-  const paper = /\b(?:save|add|put|store)\b.{0,100}\b(?:paper|article|publication)\b|\b(?:paper|article|publication)\b.{0,100}\b(?:save|add|put|store)\b|\bmy library\b|στη βιβλιοθήκη μου|(?:αποθήκευσε|αποθηκευσε|αποθηκεύστε|αποθήκευσέ).{0,100}(?:άρθρο|δημοσίευση|εργασία)|(?:άρθρο|δημοσίευση|εργασία).{0,100}(?:αποθήκευσε|αποθηκευσε|αποθήκευσέ)/u.test(text);
+  if (typeof request !== 'string' || request.length > 2000) return denied();
+  const text = request.normalize('NFC').toLowerCase().trim();
+  if (!text || /["“”«»`]|[\u202a-\u202e\u2066-\u2069]/u.test(text)) return denied();
+  if (/\b(?:don't|don’t|do not|never|should not|shouldn't|shouldn’t|if|hypothetically|suppose|imagine|whether|without)\b/u.test(text)
+    || /(?:^|[^\p{L}])(?:μην|μη|δεν|αν|εάν|υποθετικά|min|den)(?=$|[^\p{L}])/u.test(text)) return denied();
+  // Require a direct imperative (or polite imperative), not a noun or a
+  // mention of an action. A conjunction can introduce another direct action.
+  const clauses = text.split(/(?:[.!;\n]+|\b(?:and|then)\b|(?:^|\s)και\s)/u);
+  const project = clauses.some(clause => /^(?:\s*(?:please|παρακαλώ|parakalo)\s*[,]?\s*)?\s*(?:create|make|start|set up|open)\s+.{0,100}\bproject\b/u.test(clause)
+    || /^(?:\s*(?:παρακαλώ|parakalo)\s*[,]?\s*)?\s*(?:δημιούργησε|δημιουργησε|δημιουργήστε|δημιουργηστε|φτιάξε|φτιαξε|άνοιξε|ανοιξε)\s+.{0,100}(?:έργο|πρότζεκτ)/u.test(clause));
+  const paper = clauses.some(clause => /^(?:\s*please\s*[,]?\s*)?\s*(?:save|add|put|store)\s+.{0,100}\b(?:paper|article|publication)\b/u.test(clause)
+    || /^(?:\s*παρακαλώ\s*[,]?\s*)?\s*(?:αποθήκευσε|αποθηκευσε|αποθηκεύστε|αποθήκευσέ)\s+.{0,100}(?:άρθρο|δημοσίευση|εργασία)/u.test(clause));
   return { project, paper };
 }

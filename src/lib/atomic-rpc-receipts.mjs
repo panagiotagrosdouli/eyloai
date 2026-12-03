@@ -1,0 +1,80 @@
+import { nextLifeTaskDate } from './life-domain.mjs';
+
+const invalidReceipt = () => Object.assign(
+  new Error('The database response did not confirm the requested operation.'),
+  { code: 'RPC_RECEIPT_INVALID' },
+);
+const ownerMismatch = () => Object.assign(
+  new Error('The database response could not be verified for this account.'),
+  { code: 'ENTITY_OWNER_MISMATCH' },
+);
+const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** @param {any} data @param {{inviteId?: string, teamId?: string, recipientId?: string}} [options] */
+export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recipientId } = {}) {
+  const invite = data?.invite;
+  const member = data?.member;
+  if (!isRecord(invite) || !isRecord(member)
+      || typeof member.id !== 'string' || !UUID.test(member.id)) throw invalidReceipt();
+  if (invite.recipient_id !== recipientId || member.user_id !== recipientId) throw ownerMismatch();
+  if (invite.id !== inviteId || invite.team_id !== teamId || invite.status !== 'joined'
+      || member.team_id !== teamId || !['admin', 'member'].includes(member.role)) throw invalidReceipt();
+  return data;
+}
+
+/** @param {any} data @param {{ownerId?: string, payload?: Record<string, any>, paperIds?: string[]}} [options] */
+export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds } = {}) {
+  const project = data?.project;
+  const papers = data?.papers;
+  if (!isRecord(project) || !isRecord(project.data) || !Array.isArray(papers)
+      || typeof project.id !== 'string' || !UUID.test(project.id)) throw invalidReceipt();
+  if (project.user_id !== ownerId || papers.some(paper => paper?.user_id !== ownerId)) throw ownerMismatch();
+  const expectedTitle = String(payload?.title || '').trim();
+  const expectedGoal = String(payload?.goal || '').trim();
+  if (project.data.title !== expectedTitle || project.data.goal !== expectedGoal
+      || project.data.status !== 'active' || papers.length !== paperIds?.length) throw invalidReceipt();
+  const expected = new Set(paperIds);
+  if (expected.size !== paperIds.length || paperIds.some(id => typeof id !== 'string' || !UUID.test(id))) throw invalidReceipt();
+  const returned = new Set();
+  for (const paper of papers) {
+    if (!isRecord(paper) || !isRecord(paper.data) || typeof paper.id !== 'string' || !UUID.test(paper.id)
+        || !expected.has(paper.id) || returned.has(paper.id)
+        || paper.data.id !== paper.id || paper.data.project_id !== project.id
+        || paper.data.project_title !== project.data.title) throw invalidReceipt();
+    returned.add(paper.id);
+  }
+  if (returned.size !== expected.size) throw invalidReceipt();
+  return data;
+}
+
+/** @param {any} data @param {{taskId?: string, ownerId?: string}} [options] */
+export function requireRecurringTaskReceipt(data, { taskId, ownerId } = {}) {
+  const completed = data?.completed;
+  if (!isRecord(completed) || !isRecord(completed.data)
+      || completed.id !== taskId || !UUID.test(completed.id) || completed.data.status !== 'done') throw invalidReceipt();
+  if (completed.user_id !== ownerId) throw ownerMismatch();
+
+  const recurrence = completed.data.recurrence || 'none';
+  const dueDate = completed.data.due_date;
+  const shouldRepeat = ['daily', 'weekly', 'monthly'].includes(recurrence)
+    && typeof dueDate === 'string' && dueDate;
+  if (!shouldRepeat) {
+    if (data.next !== null) throw invalidReceipt();
+    return data;
+  }
+
+  const next = data.next;
+  if (!isRecord(next) || !isRecord(next.data)) throw invalidReceipt();
+  if (next.user_id !== ownerId) throw ownerMismatch();
+  const rootId = completed.data.recurrence_parent_id || completed.id;
+  let expectedDate;
+  try { expectedDate = nextLifeTaskDate(dueDate, recurrence); } catch { throw invalidReceipt(); }
+  if (typeof next.id !== 'string' || !UUID.test(next.id) || next.id === completed.id
+      || next.data.status !== 'todo'
+      || next.data.recurrence !== recurrence
+      || next.data.recurrence_parent_id !== rootId
+      || next.data.recurrence_instance_date !== expectedDate
+      || next.data.due_date !== expectedDate) throw invalidReceipt();
+  return data;
+}

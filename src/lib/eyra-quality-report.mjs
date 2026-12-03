@@ -1,4 +1,5 @@
 import { evaluateEyraResearchQuality } from './eyra-quality-metrics.mjs';
+import { calculateEyraInterRaterAgreement, summarizeEyraHumanRatings, validateEyraHumanEvaluation } from './eyra-human-evaluation.mjs';
 
 /**
  * Research-quality report over human-adjudicated, consent-safe case labels.
@@ -36,6 +37,7 @@ function describeRatio(fraction) {
  * @returns {object} Privacy-safe aggregate counts and per-domain findings.
  */
 export function createEyraQualityReport(payload) {
+  validateEyraHumanEvaluation(payload);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.cases)) {
     throw new TypeError('Expected {cases:[...]} with manually audited, synthetic or consent-cleared labels.');
   }
@@ -75,6 +77,8 @@ export function createEyraQualityReport(payload) {
       unauthorizedWrites: aggregate.unauthorizedWrites,
       duplicateWrites: aggregate.duplicateWrites,
     },
+    humanRatings: summarizeEyraHumanRatings(payload),
+    interRaterAgreement: calculateEyraInterRaterAgreement(payload),
     byDomain,
     limitations: [
       'All correctness labels are human-supplied; source-link validity is not scientific claim support.',

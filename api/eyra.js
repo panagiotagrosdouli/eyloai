@@ -2,6 +2,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { billingActive, serverHeaders, authenticate } from '../server/eyra-auth-boundary.mjs';
 import { usageState, reserveUsage, releaseUsage } from '../server/eyra-usage-boundary.mjs';
+import { eyraResponseLanguageInstruction } from '../server/eyra-language-policy.mjs';
 import { currentUserRequest } from '../server/eyra-turn-authorization.mjs';
 import { PROJECT_TOOLS, fromProviderToolName, toProviderTools } from '../server/eyra-tool-registry.mjs';
 import { executeProjectTool } from '../server/eyra-tool-executor.mjs';
@@ -121,6 +122,8 @@ export default async function handler(request, response) {
       });
     }
     const currentIntent = currentUserRequest(prompt, latestUserRequest);
+    const languageGuidance = eyraResponseLanguageInstruction(currentIntent);
+    const turnInstructions = [EYRA_INSTRUCTIONS, languageGuidance].filter(Boolean).join('\n\n');
     const requestedWrites = requestedEyraWrites(currentIntent);
     // User approval is explicit per request. It never comes from the model,
     // historical messages, or a retrieved document.
@@ -246,14 +249,14 @@ export default async function handler(request, response) {
     /** @type {Record<string, any>} */
     const requestBody = {
       model: process.env.OPENAI_MODEL || 'gpt-5.6',
-      instructions: previewWrites ? EYRA_INSTRUCTIONS + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : EYRA_INSTRUCTIONS,
+      instructions: previewWrites ? turnInstructions + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : turnInstructions,
       input: resourceInstructions
         ? [{ role: 'user', content: prompt }, { role: 'user', content: resourceInstructions }]
         : prompt,
       store: false,
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(stream ? { stream: true } : {}),
-      ...(previewWrites || request.body?.enable_project_tools === true ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
+      ...(routedTools.length ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
     };
 
     if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
@@ -519,7 +522,7 @@ export default async function handler(request, response) {
         headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           model: process.env.OPENAI_MODEL || 'gpt-5.6',
-          instructions: EYRA_INSTRUCTIONS,
+          instructions: turnInstructions,
           // Keep the endpoint stateless (`store: false`) and carry the tool
           // exchange explicitly instead of relying on response retrieval.
           input: toolTranscript,

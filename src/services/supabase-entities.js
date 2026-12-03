@@ -8,6 +8,7 @@ import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
 import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
+import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
 
 const ENTITY_SCHEMAS = {
   Project: { table: 'projects' },
@@ -293,6 +294,11 @@ function entityRepository({ table }) {
         p_papers: papers,
       });
       if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+      requireResearchProjectReceipt(data, {
+        ownerId: user.id, payload,
+        paperIds: Array.isArray(papers) ? papers.map(paper => paper?.paper_id) : [],
+      });
       const verified = verifyResearchProjectCreationReceipt(data, { ownerId: user.id, papers });
       const after = await currentUser();
       if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during project creation.'), { code: 'ENTITY_OWNER_CHANGED' });
@@ -355,6 +361,8 @@ function entityRepository({ table }) {
         p_expected_updated_date: version,
       });
       if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+      requireRecurringTaskReceipt(data, { taskId: entityId, ownerId: user.id });
       const verified = verifyRecurringTaskCompletionReceipt(data, { taskId: entityId, ownerId: user.id });
       const after = await currentUser();
       if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during task completion.'), { code: 'ENTITY_OWNER_CHANGED' });
