@@ -127,6 +127,8 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
           && candidate.bucket === 'discoveries'
           && candidate.operation === 'create'
           && candidate.itemId === item.payload.discoveryId)) {
+      // Updates and deletes must not overtake this deferred create either.
+      blockedItems.add(item.itemId);
       continue;
     }
     const repository = repositories[item.bucket];

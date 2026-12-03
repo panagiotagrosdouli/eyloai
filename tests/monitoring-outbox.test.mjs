@@ -209,3 +209,30 @@ test('outbox status reports unavailable and corrupt local storage', () => {
     available: false, pending: 0, remoteFailed: false,
   });
 });
+
+test('dependent notification updates and deletes cannot overtake the deferred create', async () => {
+  const storage = storageMock();
+  const discoveryId = 'c61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  enqueueMonitoringWrite(storage, entry({ operationId: 'dependency', bucket: 'discoveries', itemId: discoveryId }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification', payload: { discoveryId, read: false } }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'read', operation: 'update', patch: { read: true }, payload: undefined }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'delete', operation: 'delete', payload: undefined }));
+  let attempts = 0;
+  const calls = [];
+  const repositories = {
+    discoveries: { async create() { calls.push('discovery'); if (attempts++ === 0) throw new Error('offline'); } },
+    notifications: {
+      async create() { calls.push('notification'); },
+      async update() { calls.push('read'); },
+      async delete() { calls.push('delete'); },
+    },
+  };
+  const options = { storage, ownerId: 'account-a', repositories, isOwner: owner => owner === 'account-a', now: 10_000 };
+  assert.deepEqual(await flushMonitoringWrites(options), { saved: 0, pending: 4 });
+  assert.deepEqual(calls, ['discovery']);
+  const retryAt = nextMonitoringRetryAt(storage, 'account-a');
+  assert.deepEqual(await flushMonitoringWrites({ ...options, now: retryAt - 1 }), { saved: 0, pending: 4 });
+  assert.deepEqual(calls, ['discovery']);
+  assert.deepEqual(await flushMonitoringWrites({ ...options, now: retryAt }), { saved: 4, pending: 0 });
+  assert.deepEqual(calls, ['discovery', 'discovery', 'notification', 'read', 'delete']);
+});
