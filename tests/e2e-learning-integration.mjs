@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer as createPortProbe } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { strFromU8, unzipSync } from 'fflate';
 import { Document, HeadingLevel, Packer, Paragraph } from 'docx';
 import { jsPDF } from 'jspdf';
 import { chromium } from 'playwright';
+import { createServer as createViteServer } from 'vite';
 import { WORKSPACE_EXPORT_TABLES } from '../src/lib/workspace-export.mjs';
 import { nextLifeTaskDate } from '../src/lib/life-domain.mjs';
 
-const origin = 'http://127.0.0.1:4174';
 const supabaseUrl = 'https://eylo-learning-test.supabase.co';
 const user = { id: '00000000-0000-0000-0000-000000000001', email: 'learning@example.org', aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {} };
 let fixtureUser = user;
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], {
-  env: { ...process.env, VITE_SUPABASE_URL: supabaseUrl, VITE_SUPABASE_ANON_KEY: 'learning-browser-public-test-key' }, stdio: 'ignore',
-});
-let browser;
+let browser, vite, cacheDir;
 const now = () => new Date().toISOString();
 const tables = {
   projects: [{ id: '10000000-0000-0000-0000-000000000001', user_id: user.id, data: { title: 'Canonical project' }, updated_date: now() }],
@@ -40,6 +40,7 @@ let failNextTimerTransition = true;
 let interruptSnapshotSave = true;
 let snapshotWrites = 0;
 let roadmapMode = 'normal';
+let roadmapResponseGate;
 const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS' };
 function containsJson(value, expected) {
   if (Array.isArray(expected)) return Array.isArray(value) && expected.every(item => value.some(candidate => containsJson(candidate, item)));
@@ -135,12 +136,19 @@ function rpc(name, args) {
 }
 
 try {
-  for (let i = 0; i < 100; i++) {
-    if (server.exitCode !== null) throw new Error('Learning browser server exited');
-    try { if ((await fetch(origin)).ok) break; } catch { /* server starting */ }
-    if (i === 99) throw new Error('Learning browser server did not start');
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
+  process.env.VITE_SUPABASE_URL = supabaseUrl;
+  process.env.VITE_SUPABASE_ANON_KEY = 'learning-browser-public-test-key';
+  cacheDir = await mkdtemp(join(tmpdir(), 'eylo-learning-vite-'));
+  const host = '127.0.0.1';
+  const portProbe = createPortProbe().listen(0, host);
+  await once(portProbe, 'listening');
+  const { port } = portProbe.address();
+  await new Promise((resolve, reject) => portProbe.close(error => error ? reject(error) : resolve()));
+  vite = await createViteServer({ cacheDir, logLevel: 'error', server: { host, port } });
+  // Wait for this Vite instance, not a response from whatever owns an old test port.
+  // Vite may pick another free port if it loses the race after the probe closes.
+  await vite.listen();
+  const origin = `http://${host}:${vite.httpServer.address().port}`;
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(20_000);
@@ -208,7 +216,7 @@ try {
     if (body.prompt?.includes('reviewable research execution roadmap')) {
       if (roadmapMode === 'error') return route.fulfill({ status: 503, headers, contentType: 'application/json', body: JSON.stringify({ error: 'fixture provider credential leaked' }) });
       if (roadmapMode === 'cancel') {
-        await new Promise(resolve => setTimeout(resolve, 800));
+        await roadmapResponseGate;
         try { return await json(route, { data: { tasks: [] } }); } catch { return; }
       }
       const [sourceId] = [...body.prompt.matchAll(/"source_id":"([^"]+)"/g)].map(match => match[1]);
@@ -992,11 +1000,23 @@ try {
   assert.doesNotMatch(await roadmapSection.getByRole('alert').innerText(), /credential leaked/);
   assert.equal((tables.projects[0].data.plan_items || []).length, 0, 'provider failure must not modify the workplan');
   roadmapMode = 'cancel';
-  await roadmapSection.getByRole('button', { name: 'Draft roadmap with EYRA', exact: true }).click();
-  await roadmapSection.getByRole('button', { name: 'Cancel drafting', exact: true }).click();
-  await roadmapSection.getByRole('alert').filter({ hasText: 'Roadmap drafting was cancelled' }).waitFor();
-  assert.equal((tables.projects[0].data.plan_items || []).length, 0, 'cancellation must not modify the workplan');
-  roadmapMode = 'normal';
+  let releaseRoadmapResponse;
+  roadmapResponseGate = new Promise(resolve => { releaseRoadmapResponse = resolve; });
+  try {
+    await Promise.all([
+      page.waitForRequest(request => request.method() === 'POST'
+        && new URL(request.url()).pathname === '/api/eyra'
+        && request.postDataJSON()?.prompt?.includes('reviewable research execution roadmap')),
+      roadmapSection.getByRole('button', { name: 'Draft roadmap with EYRA', exact: true }).click(),
+    ]);
+    await roadmapSection.getByRole('button', { name: 'Cancel drafting', exact: true }).click();
+    await roadmapSection.getByRole('alert').filter({ hasText: 'Roadmap drafting was cancelled' }).waitFor();
+    assert.equal((tables.projects[0].data.plan_items || []).length, 0, 'cancellation must not modify the workplan');
+  } finally {
+    releaseRoadmapResponse();
+    roadmapResponseGate = null;
+    roadmapMode = 'normal';
+  }
   await roadmapSection.getByRole('button', { name: 'Draft roadmap with EYRA', exact: true }).click();
   const roadmapTaskTitle = roadmapSection.getByLabel('Proposed task').first();
   await roadmapTaskTitle.waitFor();
@@ -1658,7 +1678,14 @@ try {
   } finally { releaseTimeOwnerQuery(); }
 
 } finally {
-  if (browser) await browser.close();
-  server.kill('SIGTERM');
+  try {
+    await browser?.close();
+  } finally {
+    try {
+      await vite?.close();
+    } finally {
+      if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+    }
+  }
 }
 
