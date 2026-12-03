@@ -16,6 +16,7 @@ test('team invite acceptance authorizes the recipient and joins inside one RPC t
   assert.match(migration, /insert into public\.eylo_team_members/);
   assert.match(migration, /return jsonb_build_object\('invite', to_jsonb\(invite\), 'member', to_jsonb\(member\)\)/);
   assert.match(collaboration, /acceptTeamInvitation\(requireSupabase\(\),\s*\{/);
+  assert.equal((collaboration.match(/acceptTeamInvitation\(requireSupabase\(\),/g) || []).length, 1);
   assert.doesNotMatch(collaboration, /rpc\("accept_eylo_team_invite"/);
   assert.match(read('src/lib/atomic-workflow-receipts.mjs'), /verifyTeamInvitationAcceptanceReceipt/);
   assert.match(migration, /private\.eylo_team_admin\(p_team_id\)/);

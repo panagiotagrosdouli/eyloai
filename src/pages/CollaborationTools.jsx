@@ -579,11 +579,6 @@ function Workspace({ tool, ownerId }) {
                         className={button}
                         onClick={() =>
                           perform(async () => {
-                            await acceptTeamInvitation(requireSupabase(), {
-                              inviteId: row.id,
-                              teamId: row.team_id,
-                              ownerId,
-                            });
                             const accepted = await acceptTeamInvitation(requireSupabase(), {
                               inviteId: row.id, teamId: row.team_id, ownerId,
                             });
