@@ -15,7 +15,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recipientId } = {}) {
   const invite = data?.invite;
   const member = data?.member;
-  if (!isRecord(invite) || !isRecord(member)) throw invalidReceipt();
+  if (!isRecord(invite) || !isRecord(member)
+      || typeof member.id !== 'string' || !UUID.test(member.id)) throw invalidReceipt();
   if (invite.recipient_id !== recipientId || member.user_id !== recipientId) throw ownerMismatch();
   if (invite.id !== inviteId || invite.team_id !== teamId || invite.status !== 'joined'
       || member.team_id !== teamId || !['admin', 'member'].includes(member.role)) throw invalidReceipt();
@@ -34,6 +35,7 @@ export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds
   if (project.data.title !== expectedTitle || project.data.goal !== expectedGoal
       || project.data.status !== 'active' || papers.length !== paperIds?.length) throw invalidReceipt();
   const expected = new Set(paperIds);
+  if (expected.size !== paperIds.length || paperIds.some(id => typeof id !== 'string' || !UUID.test(id))) throw invalidReceipt();
   const returned = new Set();
   for (const paper of papers) {
     if (!isRecord(paper) || !isRecord(paper.data) || typeof paper.id !== 'string' || !UUID.test(paper.id)
