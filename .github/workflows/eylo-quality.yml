@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feature/research-collaboration-vision]
   push:
-    branches: [feature/unified-premium-workspace]
+    branches: [main, feature/unified-premium-workspace]
   workflow_dispatch:
 
 permissions:
