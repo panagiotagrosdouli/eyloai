@@ -90,7 +90,7 @@ export default async function handler(request, response) {
   let attempted = false;
   try {
     if (await isAgentRunCancelled(identity, run.id)) {
-      throw new Error('The approved run was cancelled before starting its action.');
+      throw new Error('The approved run is no longer running.');
     }
     const reservation = await reserveAgentAction(
       identity, run.id, 'exact_fields_approved', proposal.tool,
@@ -98,6 +98,9 @@ export default async function handler(request, response) {
     );
     if (!reservation.reserved) throw new Error('Action was already reserved or has an uncertain outcome.');
     actionId = reservation.id;
+    if (await isAgentRunCancelled(identity, run.id)) {
+      throw new Error('The approved run stopped after reservation.');
+    }
 
     // The actual model output is never fetched or regenerated on approval.
     identity.explicitProjectCreate = proposal.tool === 'project.create';

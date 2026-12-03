@@ -46,7 +46,7 @@ function mockBackend(events, replay = false) {
     }
     if (path === '/rest/v1/eyra_agent_runs' && method === 'GET') {
       assert.equal(parsed.searchParams.get('user_id'), 'eq.' + owner);
-      return respond([{ id: runId, user_id: owner, request_id: events.find(e=>e.path==='/rest/v1/eyra_agent_runs'&&e.method==='POST').body.request_id, request_hash: events.find(e=>e.path==='/rest/v1/eyra_agent_runs'&&e.method==='POST').body.request_hash, status:'completed' }]);
+      return respond([{ id: runId, user_id: owner, request_id: events.find(e=>e.path==='/rest/v1/eyra_agent_runs'&&e.method==='POST').body.request_id, request_hash: events.find(e=>e.path==='/rest/v1/eyra_agent_runs'&&e.method==='POST').body.request_hash, status: replay ? 'completed' : 'running' }]);
     }
     if (path === '/rest/v1/eyra_agent_actions' && method === 'POST') {
       assert.equal(JSON.parse(options.body).user_id, owner);
@@ -223,5 +223,34 @@ test('ambiguous post-write transport loss triggers needs_review and never retrie
       && e.method === 'PATCH' && e.body.status === 'needs_review'));
     assert.ok(events.some(e => e.path === '/rest/v1/eyra_agent_runs'
       && e.method === 'PATCH' && e.body.status === 'needs_review'));
+  } finally { globalThis.fetch = prior; }
+});
+
+test('approved writes stop if the run enters manual review after reservation', async () => {
+  enable();
+  const prior = globalThis.fetch;
+  const events = [];
+  const normal = mockBackend(events);
+  let checks = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/rest/v1/eyra_agent_runs' && options.method === 'GET') {
+      return respond([{ id: runId, status: ++checks === 1 ? 'running' : 'needs_review' }]);
+    }
+    if (path === '/rest/v1/eyra_agent_actions' && options.method === 'PATCH') {
+      assert.equal(JSON.parse(options.body).status, 'failed');
+      return respond([{ id: actionId, status: 'failed' }]);
+    }
+    if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') return respond([]);
+    return normal(url, options);
+  };
+  try {
+    const token = sealEyraWriteProposal({ ownerId: owner, request, proposal });
+    const res = responseMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { request, approval_token: token } }, res);
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.payload.code, 'APPROVED_WRITE_NOT_STARTED');
+    assert.equal(checks, 2);
+    assert.equal(events.some(e => e.path === '/rest/v1/projects'), false);
   } finally { globalThis.fetch = prior; }
 });

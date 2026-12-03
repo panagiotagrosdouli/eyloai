@@ -194,7 +194,7 @@ test('captured Supabase inventory reconciles every remote version without claimi
     VERIFIED_SEMANTIC_EQUIVALENCE: 19,
     CONTENT_DIVERGENCE: 1,
     REMOTE_ONLY: 3,
-    LOCAL_ONLY: 23,
+    LOCAL_ONLY: 24,
     PENDING: 0,
     UNKNOWN: 0,
   });
