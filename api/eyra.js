@@ -473,7 +473,7 @@ export default async function handler(request, response) {
         try {
           if (agentRunId) {
             if (await isAgentRunCancelled(identity, agentRunId)) {
-              throw new Error('This agent run was cancelled before the next action.');
+              throw new Error('This agent run is no longer running; no further action is authorized.');
             }
             const reserved = await reserveAgentAction(identity, agentRunId, call.call_id,
               toolName, requestFingerprint({ name: toolName, arguments: call.arguments }));
@@ -481,6 +481,9 @@ export default async function handler(request, response) {
               throw new Error('This tool action was already reserved or its outcome is uncertain. Review the run before retrying.');
             }
             actionLedgerId = reserved.id;
+            if (await isAgentRunCancelled(identity, agentRunId)) {
+              throw new Error('This agent run stopped after reservation; no further action is authorized.');
+            }
           }
           if (toolName === 'project.create' && actionResults.some((action) => action.tool === 'project.create' && action.status === 'succeeded')) {
             throw new Error('Only one project can be created in a single EYRA request.');

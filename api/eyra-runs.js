@@ -157,7 +157,7 @@ export default async function handler(request, response) {
         status: 'cancelled', finished_at: new Date().toISOString(),
         updated_at: new Date().toISOString(), error_code: 'CANCEL_REQUESTED',
       }, { prefer: 'return=representation' });
-      if (rows.length !== 1) {
+      if (rows.length !== 1 || rows[0]?.id !== id || rows[0]?.status !== 'cancelled') {
         return fail(response, 409, 'RUN_NOT_CANCELLABLE',
           'This run is already terminal or inaccessible; inspect its status.');
       }
@@ -169,7 +169,7 @@ export default async function handler(request, response) {
       select: 'id', id: 'eq.' + id,
       user_id: 'eq.' + owner, status: 'neq.running',
     }, undefined, { prefer: 'return=representation' });
-    if (removed.length !== 1) {
+    if (removed.length !== 1 || removed[0]?.id !== id) {
       return fail(response, 409, 'RUN_NOT_DELETABLE',
         'Only terminal runs owned by the caller may be deleted.');
     }

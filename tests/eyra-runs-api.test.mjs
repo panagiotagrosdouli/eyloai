@@ -75,7 +75,7 @@ test('cancellation is a running-state compare-and-swap with owner filter', async
     assert.equal(options.method, 'PATCH');
     assert.equal(JSON.parse(options.body).status, 'cancelled');
     updated++;
-    return reply(updated === 1 ? [{ id: runId }] : []);
+    return reply(updated === 1 ? [{ id: runId, status: 'cancelled' }] : []);
   };
   try {
     for (const [expectedStatus, expectedCode] of [[200, undefined],[409, 'RUN_NOT_CANCELLABLE']]) {
@@ -278,6 +278,25 @@ test('agent history separates auth outages from invalid credentials before privi
         assert.doesNotMatch(JSON.stringify(res.payload), /private upstream detail/);
         assert.equal(res.headers['cache-control'], 'private, no-store');
       }
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test('cancellation and deletion reject mismatched or incomplete mutation receipts', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const [method, rows, expectedCode] of [
+      ['POST', [{ id: runId, status: 'running' }], 'RUN_NOT_CANCELLABLE'],
+      ['POST', [{ id: runId }], 'RUN_NOT_CANCELLABLE'],
+      ['POST', [{ id: owner, status: 'cancelled' }], 'RUN_NOT_CANCELLABLE'],
+      ['DELETE', [{ id: owner }], 'RUN_NOT_DELETABLE'],
+      ['DELETE', [null], 'RUN_NOT_DELETABLE'],
+    ]) {
+      globalThis.fetch = async url => new URL(String(url)).pathname === '/auth/v1/user' ? reply({ id: owner }) : reply(rows);
+      const res = responseMock();
+      await handler({ method, body: { id: runId, action: 'cancel' }, headers: { authorization: 'Bearer fixture' } }, res);
+      assert.equal(res.statusCode, 409);
+      assert.equal(res.payload.code, expectedCode);
     }
   } finally { globalThis.fetch = previousFetch; }
 });
