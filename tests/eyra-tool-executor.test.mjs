@@ -129,6 +129,13 @@ test('memory search uses the authenticated RPC and labels results as user assert
     assert.deepEqual(JSON.parse(request.options.body), { p_query: 'Greek answers', p_limit: 5 });
     assert.equal(request.options.headers.authorization, 'Bearer user-jwt');
     assert.equal(result[0].provenance, 'user_asserted_not_verified_scientific_evidence');
+    const multilingualQuery = 'robotics OR ρομποτική OR Robotik';
+    await executeProjectTool('memory.search', JSON.stringify({ query: multilingualQuery }), {
+      supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer user-jwt',
+      user: { id: ownerId },
+    });
+    assert.deepEqual(JSON.parse(request.options.body), { p_query: multilingualQuery, p_limit: 5 });
+    assert.equal(request.options.headers.authorization, 'Bearer user-jwt');
     await assert.rejects(() => executeProjectTool('memory.search', '{"query":"x"}', {
       supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer user-jwt',
       user: { id: ownerId },
