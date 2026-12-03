@@ -256,7 +256,7 @@ export default async function handler(request, response) {
       store: false,
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(stream ? { stream: true } : {}),
-      ...(previewWrites || request.body?.enable_project_tools === true ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
+      ...(routedTools.length ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
     };
 
     if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {

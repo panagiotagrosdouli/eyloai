@@ -56,8 +56,16 @@ test('write tools are exposed only for explicit current-turn write intents', () 
 test('ambiguous prompts retain model-based selection and previews expose write tools only', () => {
   const fallback = routeEyraTools('Can you help me think this through?', PROJECT_TOOLS);
   assert.equal(fallback.strategy, 'model_fallback');
-  assert.deepEqual(fallback.tools, PROJECT_TOOLS);
+  assert.deepEqual(fallback.tools, PROJECT_TOOLS.filter(tool => !['project.create', 'library.save_paper'].includes(tool.name)));
+  assert.deepEqual(names(''), []);
+  assert.deepEqual(names('   '), []);
   assert.deepEqual(names('Create a project about reproducibility.', {
     requestedWrites: { project: true }, preview: true,
   }), ['project.create']);
+});
+
+test('Greek researcher nouns do not imply literature searches', () => {
+  assert.deepEqual(routeEyraTools('Δείξε μου ερευνητές, πανεπιστήμια και χρηματοδοτικές προσκλήσεις.', PROJECT_TOOLS).intents, ['funding', 'researchers']);
+  assert.deepEqual(routeEyraTools('Βρες έρευνες και ερευνητές', PROJECT_TOOLS).intents, ['papers', 'researchers']);
+  assert.deepEqual(routeEyraTools('Vres erevnites', PROJECT_TOOLS).intents, ['researchers']);
 });
