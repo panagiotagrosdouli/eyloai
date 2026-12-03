@@ -15,6 +15,7 @@ function parseRows(text) {
   let field = '';
   let quoted = false;
   let quoteClosed = false;
+  let recordHasQuotes = false;
 
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
@@ -37,6 +38,7 @@ function parseRows(text) {
     if (character === '"') {
       if (field.length) throw new Error('A quoted field must start at the beginning of a CSV cell.');
       quoted = true;
+      recordHasQuotes = true;
     } else if (character === ',') {
       row.push(field);
       field = '';
@@ -46,8 +48,9 @@ function parseRows(text) {
       row.push(field);
       field = '';
       quoteClosed = false;
-      if (row.some((cell) => cell !== '')) rows.push(row);
+      if (row.length > 1 || row.some((cell) => cell !== '') || recordHasQuotes) rows.push(row);
       row = [];
+      recordHasQuotes = false;
     } else {
       field += character;
     }
@@ -55,7 +58,7 @@ function parseRows(text) {
 
   if (quoted) throw new Error('A quoted CSV field is not closed.');
   row.push(field);
-  if (row.some((cell) => cell !== '')) rows.push(row);
+  if (row.length > 1 || row.some((cell) => cell !== '') || recordHasQuotes) rows.push(row);
   return rows;
 }
 

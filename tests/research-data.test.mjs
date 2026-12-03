@@ -70,3 +70,14 @@ test('summary CSV quotes cells, protects formulas and retains negative numeric r
   assert.match(csv, /,"-4"/);
   assert.match(csv, /,"-2"/);
 });
+
+test('CSV preserves explicitly empty observations while ignoring blank physical lines', () => {
+  const dataset = parseResearchCsv('a,b\n1,2\n,\n"",""\n\n3,4\n');
+  assert.deepEqual(dataset.rows, [['1','2'], ['',''], ['',''], ['3','4']]);
+  const [a,b] = summarizeResearchData(dataset, { minimumCellSize: 1 });
+  assert.equal(a.rows, 4);
+  assert.equal(a.missing, 2);
+  assert.equal(b.missing, 2);
+  assert.deepEqual(parseResearchCsv('value\n1\n""\n\n2').rows, [['1'], [''], ['2']]);
+  assert.throws(() => parseResearchCsv('a,b\n1,2\n,', { ...DATA_LAB_LIMITS, rows: 1 }), /data-row limit/);
+});
