@@ -136,3 +136,9 @@ for (const item of historicalScientificCases.cases) {
     }
   });
 }
+
+test('comparison within an experiment plan is distinct from a request for published evidence', () => {
+  assert.equal(classifyEyraResearchIntent('Plan a laboratory experiment to compare the two assays.', 'strategy').request_kind, 'experiment_design');
+  assert.equal(shouldRetrieve('Plan a laboratory experiment to compare the two assays.', 'strategy').papers, false);
+  assert.equal(shouldRetrieve('Find papers on how to design a controlled experiment.', 'strategy').papers, true);
+});
