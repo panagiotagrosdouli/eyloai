@@ -85,7 +85,7 @@ export function remotiveReviewFlags(job) {
   return flags;
 }
 
-function isExpired(value, now) {
+export function isCareerDeadlineExpired(value, now = Date.now()) {
   if (!value) return false;
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? Date.parse(`${value}T23:59:59.999Z`)
@@ -148,7 +148,7 @@ export function normalizeRemotiveItem(raw, { now = Date.now(), providerShape = f
     review_flags: [],
     ...classifyRemotiveLocation(country),
   };
-  if (isExpired(item.deadline, now)) return null;
+  if (isCareerDeadlineExpired(item.deadline, now)) return null;
   item.review_flags = remotiveReviewFlags(item);
   if (providerShape) item.id = `remotive-${providerId}`;
   return item;
@@ -194,7 +194,7 @@ export function validateRemotiveSnapshot(snapshot, { now = Date.now() } = {}) {
       || (item.job_type !== undefined && typeof item.job_type !== 'string')
       || typeof item.country !== 'string' || typeof item.source !== 'string'
       || item.source !== 'Remotive' || !safeRemotivePostingUrl(item.source_url)
-      || (item.deadline && isExpired(item.deadline, now))) {
+      || (item.deadline && isCareerDeadlineExpired(item.deadline, now))) {
       throw new Error('Remotive snapshot contains an invalid or duplicate listing.');
     }
     ids.add(item.id);
