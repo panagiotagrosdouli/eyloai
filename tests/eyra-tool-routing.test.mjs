@@ -63,3 +63,9 @@ test('ambiguous prompts retain model-based selection and previews expose write t
     requestedWrites: { project: true }, preview: true,
   }), ['project.create']);
 });
+
+test('Greek researcher nouns do not imply literature searches', () => {
+  assert.deepEqual(routeEyraTools('Δείξε μου ερευνητές, πανεπιστήμια και χρηματοδοτικές προσκλήσεις.', PROJECT_TOOLS).intents, ['funding', 'researchers']);
+  assert.deepEqual(routeEyraTools('Βρες έρευνες και ερευνητές', PROJECT_TOOLS).intents, ['papers', 'researchers']);
+  assert.deepEqual(routeEyraTools('Vres erevnites', PROJECT_TOOLS).intents, ['researchers']);
+});
