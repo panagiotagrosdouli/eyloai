@@ -45,8 +45,8 @@ const lines = [
   `LOCAL_SUPABASE_PROJECT_DIR=${path.resolve(project)}`,
 ];
 for (const line of lines) if (line.endsWith('=')) throw new Error('A local Supabase endpoint is missing.');
-await appendFile(githubEnv, `${lines.join('\n')}\n`);
 await readFile(path.join(project, 'reviewed-migration-replay.json'), 'utf8');
+await appendFile(githubEnv, `${lines.join('\n')}\n`);
 console.log('PASS: validated loopback-only environment exported.');
 }
 try { await main(); } catch { console.error('Local environment export failed (details withheld).'); process.exitCode = 1; }
