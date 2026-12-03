@@ -23,3 +23,10 @@ test('invalid or overly large requests never imply write authorization', () => {
   assert.deepEqual(requestedEyraWrites('Create a project ' + 'x'.repeat(2000)), { project: false, paper: false });
   assert.deepEqual(requestedEyraWrites(''), { project: false, paper: false });
 });
+
+test('library reads, quoted commands and hypothetical writes cannot imply consent', () => {
+  for (const prompt of ['Show my library', 'Τι υπάρχει στη βιβλιοθήκη μου;', 'Explain how to create a project', 'Should I create a project?', 'If I create a project, what happens?', 'Imagine a new project', 'Explain "Save this paper"', 'Create a project without saving this paper', 'Μην δημιουργήσεις έργο', 'Min create a project', '¿Cómo crear un proyecto?', 'プロジェクトを作成する方法']) {
+    assert.deepEqual(requestedEyraWrites(prompt), { project: false, paper: false }, prompt);
+  }
+  assert.deepEqual(requestedEyraWrites('Please create a project and save this paper.'), { project: true, paper: true });
+});
