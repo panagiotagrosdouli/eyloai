@@ -56,7 +56,9 @@ test('write tools are exposed only for explicit current-turn write intents', () 
 test('ambiguous prompts retain model-based selection and previews expose write tools only', () => {
   const fallback = routeEyraTools('Can you help me think this through?', PROJECT_TOOLS);
   assert.equal(fallback.strategy, 'model_fallback');
-  assert.deepEqual(fallback.tools, PROJECT_TOOLS);
+  assert.deepEqual(fallback.tools, PROJECT_TOOLS.filter(tool => !['project.create', 'library.save_paper'].includes(tool.name)));
+  assert.deepEqual(names(''), []);
+  assert.deepEqual(names('   '), []);
   assert.deepEqual(names('Create a project about reproducibility.', {
     requestedWrites: { project: true }, preview: true,
   }), ['project.create']);
