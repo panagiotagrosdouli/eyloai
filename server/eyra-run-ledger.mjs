@@ -93,7 +93,7 @@ export async function reserveAgentAction(identity, runId, callId, name, argument
   }, { prefer: 'resolution=ignore-duplicates,return=representation' });
   if (rows.length !== 1 || rows[0].run_id !== runId
     || rows[0].user_id !== identity.user.id || rows[0].call_id !== callId
-    || rows[0].status !== 'started') {
+    || rows[0].status !== 'started' || !UUID.test(rows[0].id || '')) {
     // Fail closed on replay, ambiguous insert, or backend response corruption.
     return { reserved: false };
   }
@@ -142,11 +142,12 @@ export async function finalizeAgentRun(identity, runId, status, text, actions = 
   }
 }
 
+// Only a confirmed running state permits another tool action.
 export async function isAgentRunCancelled(identity, runId) {
   const rows = await ledgerRequest(identity, 'eyra_agent_runs', 'GET', {
     select: 'id,status', id: 'eq.' + runId,
     user_id: 'eq.' + identity.user.id, limit: '1',
   });
   if (rows.length !== 1 || rows[0].id !== runId) throw new Error('Agent run state unavailable.');
-  return rows[0].status === 'cancelled';
+  return rows[0].status !== 'running';
 }
