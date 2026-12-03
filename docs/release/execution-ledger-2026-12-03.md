@@ -22,6 +22,7 @@ Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and eviden
 
 - On `main` `72f7c67834f5f30e0d25f551aa4ac4a9ab052566`, `npm run release:readiness` returned `NO-GO` at `2026-12-03T16:07:42Z`; all 15 acceptance domains were `BLOCKED`. This gate was evaluated on `main`, not on the newer unmerged PR candidate.
 - Missing prerequisites include an authorized isolated staging database, owner confirmation and independent identity verification, exact Vercel team/project identities, an immutable Preview deployment bound to the reviewed commit, and current sanitized hosted acceptance evidence.
+- A read-only Supabase connector inventory found an active project named `eyloai`, but its only listed development branch (`main`) reported `MIGRATIONS_FAILED`. No database or branch was changed; this branch is not accepted as healthy staging evidence.
 - Synthetic browser fixtures and local database checks do not establish hosted RLS, real-user isolation, production operations, scientific validity, or live-provider acceptance.
 - No production database, production migration history, paid infrastructure, live payment, or production deployment was changed. No real pilot participants or responses were created.
 
