@@ -166,3 +166,15 @@ test('ledger HTTP failures never become successful action reservations', async (
       'project.create', requestFingerprint({ call: 1 })), /storage request failed/);
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test('only a confirmed running state permits another agent tool action', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const status of ['running', 'cancelled', 'needs_review', 'completed', 'failed', 'partial', 'unknown', null]) {
+      globalThis.fetch = async () => respond([{ id: runId, status }]);
+      assert.equal(await isAgentRunCancelled(identity, runId), status !== 'running');
+    }
+    globalThis.fetch = async () => respond([]);
+    await assert.rejects(() => isAgentRunCancelled(identity, runId), /state unavailable/);
+  } finally { globalThis.fetch = previousFetch; }
+});

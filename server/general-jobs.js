@@ -1,5 +1,5 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
-import { classifyRemotiveLocation, normalizeRemotiveItem, parseRemotiveSnapshot, plainText } from '../src/lib/remotive-feed.mjs';
+import { classifyRemotiveLocation, isCareerDeadlineExpired, normalizeRemotiveItem, parseRemotiveSnapshot, plainText } from '../src/lib/remotive-feed.mjs';
 const FEEDS = [
   { source: 'Arbeitnow Europe', url: 'https://www.arbeitnow.com/api/job-board-api?page=1', region: 'Europe' },
   { source: 'Arbeitnow UK', url: 'https://www.arbeitnow.co.uk/api/job-board-api?page=1', region: 'United Kingdom' },
@@ -12,7 +12,8 @@ const MAX_REMOTIVE_ITEMS = 500;
 function safePostingUrl(value) {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && /(^|\.)arbeitnow\.(com|co\.uk)$/i.test(url.hostname)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port
+      && /(^|\.)arbeitnow\.(com|co\.uk)$/i.test(url.hostname)
       ? url.toString()
       : '';
   } catch {
@@ -20,7 +21,24 @@ function safePostingUrl(value) {
   }
 }
 
+function normalizePublicationTimestamp(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return '';
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const date = new Date(seconds * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : '';
+}
+
+function normalizeDeadline(value) {
+  if (typeof value !== 'string') return '';
+  const deadline = value.trim();
+  return deadline.length <= 40 && Number.isFinite(Date.parse(deadline)) ? deadline : '';
+}
+
 function normalizeJob(job, feed) {
+  if (!job || typeof job !== 'object' || Array.isArray(job)) return null;
+  const deadline = normalizeDeadline(job.deadline || job.application_deadline);
+  if (isCareerDeadlineExpired(deadline)) return null;
   const sourceUrl = safePostingUrl(job.url);
   const title = plainText(job.title || '');
   if (!sourceUrl || !title) return null;
@@ -36,12 +54,11 @@ function normalizeJob(job, feed) {
     organization: plainText(job.company_name || ''),
     country,
     description: plainText(job.description || '').slice(0, 700),
-    published_at: Number.isFinite(Number(job.created_at)) && Number(job.created_at) > 0
-      ? new Date(Number(job.created_at) * 1000).toISOString() : '',
+    published_at: normalizePublicationTimestamp(job.created_at),
     work_arrangement: job.remote === true ? 'Remote' : '',
     salary: plainText(job.salary || ''),
     job_type: plainText(job.job_type || job.employment_type || ''),
-    deadline: String(job.deadline || job.application_deadline || ''),
+    deadline,
     source: feed.source,
     source_url: sourceUrl,
     location_scope: geographic.location_scope === 'unspecified' && feedRegion ? 'restricted' : geographic.location_scope,
