@@ -476,8 +476,17 @@ try {
   });
   await page.reload();
   await page.getByText('Lesson 1 · Complete').waitFor();
+  const savedCompletion = { ...tables.learning_lesson_progress[0] };
   await page.getByRole('button', { name: 'Open lesson' }).click();
   await page.getByRole('region', { name: 'Assessment-based study guidance' }).getByText(/Latest result: 3\/4 \(75%\)/).waitFor();
+  assert.equal(await page.getByRole('progressbar', { name: 'Course completion' }).getAttribute('aria-valuenow'), '100',
+    'reviewing the completed lesson must not reset course completion');
+  assert.deepEqual(tables.learning_lesson_progress[0], savedCompletion, 'reviewing is read-only and preserves the completion timestamp');
+  await page.getByRole('button', { name: 'Reopen lesson' }).click();
+  await page.getByRole('button', { name: 'Mark lesson complete' }).waitFor();
+  assert.equal(tables.learning_lesson_progress[0].status, 'in_progress', 'explicitly reopening a lesson still updates saved progress');
+  await page.getByRole('button', { name: 'Mark lesson complete' }).click();
+  await page.getByRole('button', { name: 'Reopen lesson' }).waitFor();
   await page.getByRole('region', { name: 'Assessment-based study guidance' }).getByText(/Suggested spaced review:/).waitFor();
   assert.equal(tables.learning_lessons[0].quiz_id, tables.quizzes[0].id);
   assert.equal(aiCalls, 0, 'manual lesson creation must not invoke AI');
