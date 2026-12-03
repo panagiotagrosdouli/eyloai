@@ -3,6 +3,11 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "ignoreCommand": "node scripts/check-vercel-supabase-environment.mjs --vercel-ignore",
+  "git": {
+    "deploymentEnabled": {
+      "codex/final-staging-consolidation-2026-12-03-r2": false
+    }
+  },
   "outputDirectory": "dist",
   "installCommand": "npm ci --no-audit --no-fund",
   "headers": [

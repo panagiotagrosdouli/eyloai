@@ -55,11 +55,12 @@ def run(*args, **kwargs):
     return subprocess.run([*DOCKER, *args], env=ENV, check=True, **kwargs)
 
 def sql(text):
-    run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', input=text, text=True)
+    run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1',
+        '-v', 'VERBOSITY=verbose', '-q', input=text, text=True)
 
 def sql_database(database, text):
     result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-d', database,
-        '-v', 'ON_ERROR_STOP=1', '-q', '-A', '-t', '-F', '|'], env=ENV, check=True,
+        '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q', '-A', '-t', '-F', '|'], env=ENV, check=True,
         input=text, text=True, capture_output=True)
     return result.stdout.strip()
 

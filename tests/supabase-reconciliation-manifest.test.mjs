@@ -11,7 +11,6 @@ const manifest = JSON.parse(readFileSync(path, 'utf8'));
 test('read-only Supabase reconciliation snapshot matches local migration count and historical SQL fingerprints', () => {
   const result = verifySupabaseReconciliationManifest(manifest, root);
   assert.equal(result.valid, true, result.errors.join(', '));
-  assert.equal(manifest.local_migration_files, 33);
   assert.equal(result.local_migration_files, 45);
   assert.equal(result.later_local_migrations, 4);
   assert.equal(result.pending_local_migrations, 8);

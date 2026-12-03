@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { inspectVercelSupabaseEnvironment } from '../server/vercel-supabase-environment.mjs';
@@ -16,6 +17,11 @@ const preview = {
   SUPABASE_URL: stageUrl,
   SUPABASE_SECRET_KEY: 'sb_secret_preview',
 };
+
+test('final integration branch is excluded from Vercel deployment creation', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(config.git.deploymentEnabled['codex/final-staging-consolidation-2026-12-03-r2'], false);
+});
 
 test('Preview builds require confirmed, matching browser and server staging identities', () => {
   assert.deepEqual(inspectVercelSupabaseEnvironment(preview), {
