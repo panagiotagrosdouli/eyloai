@@ -26,3 +26,14 @@ test('database workflow execution blocks use the metadata-only output boundary',
     }
   }
 });
+
+test('local migration upgrade fixture receives validated service endpoints before seeding', () => {
+  const source = readFileSync(new URL('../.github/workflows/eyra-schema-preflight.yml', import.meta.url), 'utf8');
+  const baseline = source.indexOf('node scripts/integration/prepare-local-migration-upgrade.mjs');
+  const firstExport = source.indexOf('node scripts/integration/export-local-supabase-env.mjs');
+  const seed = source.indexOf('node scripts/integration/seed-local-migration-upgrade-fixture.mjs');
+  const upgrade = source.indexOf('supabase db push --local --yes');
+  const verify = source.indexOf('node scripts/integration/verify-local-migration-upgrade-fixture.mjs');
+  const refresh = source.lastIndexOf('node scripts/integration/export-local-supabase-env.mjs');
+  assert.ok(baseline >= 0 && baseline < firstExport && firstExport < seed && seed < upgrade && upgrade < verify && verify < refresh);
+});

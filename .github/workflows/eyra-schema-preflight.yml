@@ -162,6 +162,10 @@ jobs:
             node scripts/integration/prepare-local-migration-upgrade.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
           echo "PASS: isolated database step completed."
+      - name: Export local-only service endpoints without printing generated keys (before upgrade fixture)
+        run: |
+          set -o pipefail
+          node scripts/integration/export-local-supabase-env.mjs
       - name: Seed one synthetic owner record at the migration baseline
         run: |
           set -o pipefail
