@@ -73,6 +73,7 @@ async function applyEntitlement(event, userId, entitlement) {
     {
       method: 'POST',
       headers: serverHeaders(serviceKey),
+      cache: 'no-store', signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         p_event_id: event.id,
         p_event_type: event.type,
