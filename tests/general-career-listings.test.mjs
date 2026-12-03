@@ -146,3 +146,38 @@ test('malformed Arbeitnow payloads are reported as failed sources while Remotive
     assert.equal(response.body.items[0].published_at, '2026-11-14');
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test('Arbeitnow filters expired listings and isolates malformed records without losing valid jobs', async () => {
+  const previousFetch = globalThis.fetch;
+  const expired = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+  const upcoming = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  const posting = (id, fields = {}) => ({
+    id, title: 'Research role ' + id, location: 'Europe',
+    url: 'https://www.arbeitnow.com/jobs/example/' + id, ...fields,
+  });
+  globalThis.fetch = async url => String(url).includes('raw.githubusercontent.com') || String(url).includes('arbeitnow.co.uk')
+    ? { ok: false, status: 503 }
+    : { ok: true, json: async () => ({ data: [
+      null,
+      posting('expired', { deadline: expired }),
+      posting('future', { application_deadline: upcoming, created_at: 1700000000 }),
+      posting('invalid-date', { created_at: Number.MAX_VALUE, deadline: 'not a date' }),
+      posting('unknown-date', { created_at: { unexpected: true } }),
+      posting('unsafe-url', { url: 'https://name:password@www.arbeitnow.com/jobs/example/unsafe' }),
+      posting('unsafe-port', { url: 'https://www.arbeitnow.com:8443/jobs/example/unsafe' }),
+    ] }) };
+  try {
+    const response = createResponse();
+    await handler({ method: 'GET', headers: {}, query: {} }, response);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body.items.map(item => item.id), [
+      'arbeitnow-europe-future', 'arbeitnow-europe-invalid-date', 'arbeitnow-europe-unknown-date',
+    ]);
+    assert.equal(response.body.items[0].deadline, upcoming);
+    assert.equal(response.body.items[0].published_at, '2023-11-14T22:13:20.000Z');
+    assert.equal(response.body.items[1].published_at, '');
+    assert.equal(response.body.items[1].deadline, '');
+    assert.equal(response.body.items[2].published_at, '');
+    assert.deepEqual(response.body.failed_sources, ['Arbeitnow UK', 'Remotive']);
+  } finally { globalThis.fetch = previousFetch; }
+});
