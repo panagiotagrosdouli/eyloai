@@ -1,6 +1,11 @@
 // Canonical production origins must use EYLO's verified Supabase tenant.
 const EYLO_PRODUCTION_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
 const EYLO_PRODUCTION_HOSTS = new Set(['eyloai.vercel.app', 'panagiotagrosdouli.github.io']);
+const FORBIDDEN_STAGING_SUPABASE_REFS = new Set([
+  'kbzjngpzxpniaumlupaa',
+  'umzrggayitzfgrrofjnw',
+  'eqgukmgmmbpxjstleipe',
+]);
 
 const REQUIRED_ENVIRONMENT_VARIABLES = [
   'VITE_SUPABASE_URL',
@@ -11,6 +16,8 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
  * @typedef {Object} SupabaseEnvironmentSource
  * @property {string} [VITE_SUPABASE_URL]
  * @property {string} [VITE_SUPABASE_ANON_KEY]
+ * @property {string} [VITE_STAGING_SUPABASE_REF]
+ * @property {string} [VERCEL_ENV]
  * @property {boolean} [PROD]
  */
 
@@ -48,6 +55,22 @@ export function validateEnvironment(
   const invalid = [];
 
   if (values.VITE_SUPABASE_URL && !isValidSupabaseUrl(values.VITE_SUPABASE_URL)) {
+    invalid.push('VITE_SUPABASE_URL');
+  }
+
+  if (source.VERCEL_ENV === 'preview') {
+    const stagingRef = String(source.VITE_STAGING_SUPABASE_REF || '').trim();
+    const expectedStagingUrl = /^[a-z]{20}$/.test(stagingRef) && !FORBIDDEN_STAGING_SUPABASE_REFS.has(stagingRef)
+      ? `https://${stagingRef}.supabase.co`
+      : '';
+    if (!expectedStagingUrl || values.VITE_SUPABASE_URL.replace(/\/$/, '') !== expectedStagingUrl) {
+      invalid.push('VITE_SUPABASE_URL');
+    }
+  }
+
+  if (source.VERCEL_ENV === 'production'
+    && values.VITE_SUPABASE_URL.replace(/\/$/, '') !== EYLO_PRODUCTION_SUPABASE_URL
+    && !invalid.includes('VITE_SUPABASE_URL')) {
     invalid.push('VITE_SUPABASE_URL');
   }
 

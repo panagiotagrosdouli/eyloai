@@ -12,6 +12,9 @@ const WORKSPACE_SOURCE_LABELS = Object.freeze({
 /** Return readable section names without exposing backend error details. */
 export function describeWorkspaceSourceFailures(failedSources) {
   const uniqueSources = [...new Set(Array.isArray(failedSources) ? failedSources : [])];
-  const labels = uniqueSources.map((source) => typeof source === 'string' && Object.hasOwn(WORKSPACE_SOURCE_LABELS, source) ? WORKSPACE_SOURCE_LABELS[source] : 'Another workspace section');
+  const labels = uniqueSources.map((source) => typeof source === 'string'
+    && Object.hasOwn(WORKSPACE_SOURCE_LABELS, source)
+    ? WORKSPACE_SOURCE_LABELS[source]
+    : 'Another workspace section');
   return labels.length ? labels.join(', ') : '';
 }

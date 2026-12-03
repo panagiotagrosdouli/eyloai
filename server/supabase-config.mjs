@@ -4,6 +4,11 @@
  * credentials from being sent to an arbitrary host by a mistyped env value.
  */
 export function readSupabaseApiConfig(env = process.env) {
+  const forbiddenStagingRefs = new Set([
+    'kbzjngpzxpniaumlupaa',
+    'umzrggayitzfgrrofjnw',
+    'eqgukmgmmbpxjstleipe',
+  ]);
   const normalizeUrl = value => String(value || '').trim().replace(/\/$/, '');
   const serverUrl = normalizeUrl(env.SUPABASE_URL);
   const browserUrl = normalizeUrl(env.VITE_SUPABASE_URL);
@@ -11,6 +16,17 @@ export function readSupabaseApiConfig(env = process.env) {
   // A disagreement is unsafe: never silently select a different tenant.
   const urlConflict = Boolean(serverUrl && browserUrl && serverUrl !== browserUrl);
   const url = serverUrl || browserUrl;
+  const previewRef = String(env.EYLO_STAGING_SUPABASE_REF || '').trim();
+  const previewUrl = /^[a-z]{20}$/.test(previewRef) && !forbiddenStagingRefs.has(previewRef)
+    ? `https://${previewRef}.supabase.co`
+    : '';
+  const previewIdentityValid = env.VERCEL_ENV !== 'preview' || (
+    env.EYLO_ENVIRONMENT === 'staging'
+    && env.EYLO_STAGING_CONFIRMED_REF === previewRef
+    && Boolean(previewUrl)
+    && serverUrl === previewUrl
+    && browserUrl === previewUrl
+  );
   const publicKey = String(
     env.SUPABASE_PUBLISHABLE_KEY
     || env.SUPABASE_ANON_KEY
@@ -34,7 +50,8 @@ export function readSupabaseApiConfig(env = process.env) {
       && parsed.pathname === '/'
       && !parsed.search
       && !parsed.hash
-      && (env.VERCEL_ENV !== 'production' || url === 'https://kbzjngpzxpniaumlupaa.supabase.co');
+      && (env.VERCEL_ENV !== 'production' || url === 'https://kbzjngpzxpniaumlupaa.supabase.co')
+      && previewIdentityValid;
   } catch {
     // Missing and invalid configuration both fail closed.
   }
