@@ -124,18 +124,6 @@ test('a literal contradictory excerpt prevents retaining a claim regardless of r
   assert.equal(result.key_findings.length, 1);
 });
 
-test('a literal contradictory excerpt prevents retaining a claim regardless of review order', () => {
-  const input = { key_findings: [{ finding: 'The intervention works', evidence: '[P1] [P2]' }] };
-  const support = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
-  const contradiction = { claim_id: 'F0', verdict: 'contradicted', source_id: 'P2', quote: papers[1].summary };
-  for (const reviews of [[support, contradiction], [contradiction, support]]) {
-    const result = selectExcerptSupportedClaims(input, reviews, papers);
-    assert.equal(result.key_findings.length, 0);
-    assert.equal(result.evidence_review.claims_with_conflicting_evidence, 1);
-  }
-  const result = selectExcerptSupportedClaims(input, [support, { ...contradiction, quote: 'fabricated contradictory excerpt' }], papers);
-  assert.equal(result.key_findings.length, 1);
-});
 
 test('unreviewable findings, trends and research gaps cannot bypass the empty review path', async () => {
   const uncited = {
