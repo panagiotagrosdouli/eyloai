@@ -30,6 +30,10 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: {
+      'import.meta.env.VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || ''),
+      'import.meta.env.VITE_STAGING_SUPABASE_REF': JSON.stringify(process.env.EYLO_STAGING_SUPABASE_REF || ''),
+    },
     base: process.env.EYLO_GITHUB_PAGES === 'true' ? '/eyloai/' : '/',
     resolve: {
       alias: {

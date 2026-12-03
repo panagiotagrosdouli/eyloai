@@ -5,6 +5,7 @@ import handler from '../api/eyra.js';
 const previousFetch = globalThis.fetch;
 const previousOpenAIKey = process.env.OPENAI_API_KEY;
 const previousSupabaseUrl = process.env.VITE_SUPABASE_URL;
+const previousServerSupabaseUrl = process.env.SUPABASE_URL;
 const previousPublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
@@ -16,6 +17,7 @@ const previousServerKeys = {
   STRIPE_PRO_PRICE_ID: process.env.STRIPE_PRO_PRICE_ID,
   STRIPE_FOUNDER_PRICE_ID: process.env.STRIPE_FOUNDER_PRICE_ID,
   VERCEL_ENV: process.env.VERCEL_ENV,
+  SUPABASE_URL: process.env.SUPABASE_URL,
   EYLO_ENVIRONMENT: process.env.EYLO_ENVIRONMENT,
   EYLO_BILLING_TEST_ENABLED: process.env.EYLO_BILLING_TEST_ENABLED,
   EYLO_STAGING_SUPABASE_REF: process.env.EYLO_STAGING_SUPABASE_REF,
@@ -27,6 +29,8 @@ after(() => {
   else process.env.OPENAI_API_KEY = previousOpenAIKey;
   if (previousSupabaseUrl === undefined) delete process.env.VITE_SUPABASE_URL;
   else process.env.VITE_SUPABASE_URL = previousSupabaseUrl;
+  if (previousServerSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = previousServerSupabaseUrl;
   if (previousPublishableKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
   else process.env.SUPABASE_PUBLISHABLE_KEY = previousPublishableKey;
   for (const [key, value] of Object.entries(previousServerKeys)) {
@@ -162,6 +166,7 @@ test('EYRA bounds billing entitlement lookup and fails closed before model calls
   const stagingRef = 'abcdefghijklmnopqrst';
   process.env.VERCEL_ENV = 'preview';
   process.env.VITE_SUPABASE_URL = `https://${stagingRef}.supabase.co`;
+  process.env.SUPABASE_URL = `https://${stagingRef}.supabase.co`;
   process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
   process.env.STRIPE_PRO_PRICE_ID = 'price_fixturepro';

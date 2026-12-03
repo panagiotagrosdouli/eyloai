@@ -19,5 +19,8 @@ test('workspace dashboard failure summary never exposes unknown backend details'
 });
 
 test('prototype names and non-string values are treated as unknown sections', () => {
-  assert.equal(describeWorkspaceSourceFailures(['constructor', '__proto__', null]), 'Another workspace section, Another workspace section, Another workspace section');
+  assert.equal(
+    describeWorkspaceSourceFailures(['constructor', '__proto__', null]),
+    'Another workspace section, Another workspace section, Another workspace section',
+  );
 });

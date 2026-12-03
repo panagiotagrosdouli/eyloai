@@ -52,7 +52,31 @@ test('production serverless functions reject any tenant except the verified EYLO
   assert.equal(wrong.url, '');
   assert.equal(wrong.hasPublicConfig, false);
   assert.equal(wrong.hasServerConfig, false);
-  assert.equal(readSupabaseApiConfig({ ...base, VERCEL_ENV: 'preview', VITE_SUPABASE_URL: 'https://disposable-preview.supabase.co' }).hasServerConfig, true);
+  const previewRef = 'abcdefghijklmnopqrst';
+  const previewUrl = `https://${previewRef}.supabase.co`;
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    EYLO_ENVIRONMENT: 'staging',
+    EYLO_STAGING_SUPABASE_REF: previewRef,
+    EYLO_STAGING_CONFIRMED_REF: previewRef,
+    SUPABASE_URL: previewUrl,
+    VITE_SUPABASE_URL: previewUrl,
+  }).hasServerConfig, true);
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    VITE_SUPABASE_URL: 'https://disposable-preview.supabase.co',
+  }).hasServerConfig, false);
+  assert.equal(readSupabaseApiConfig({
+    ...base,
+    VERCEL_ENV: 'preview',
+    EYLO_ENVIRONMENT: 'staging',
+    EYLO_STAGING_SUPABASE_REF: 'eqgukmgmmbpxjstleipe',
+    EYLO_STAGING_CONFIRMED_REF: 'eqgukmgmmbpxjstleipe',
+    SUPABASE_URL: 'https://eqgukmgmmbpxjstleipe.supabase.co',
+    VITE_SUPABASE_URL: 'https://eqgukmgmmbpxjstleipe.supabase.co',
+  }).hasServerConfig, false);
 });
 
 test('server configuration accepts SUPABASE_URL without requiring a Vite build variable', () => {
