@@ -73,3 +73,58 @@ test('public probes reject embedded credentials and cap JSON responses instead o
   assert.ok(result.issues.some(issue => issue.includes('budget')));
   assert.ok(JSON.stringify(result).length < 5000, 'raw response bodies are not retained in the report');
 });
+
+test('identity-only probe never uses provider quota or treats skipped checks as successful', async () => {
+  const calls = [];
+  const fixture = fetcher();
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, mode: 'identity-only',
+    fetcher: (url, options) => {
+      calls.push(url.pathname);
+      assert.equal(options.redirect, 'error');
+      return fixture(url, options);
+    },
+  });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status']);
+  assert.equal(result.probe_mode, 'identity-only');
+  assert.equal(result.identity_verified, true);
+  assert.equal(result.decision, 'PROBE_PASSED');
+  assert.equal(result.discovery_available, null);
+  assert.equal(result.configured_capabilities, null);
+  assert.equal(result.market_readiness_proven, false);
+  assert.equal(result.production_authorized, false);
+});
+
+test('identity-only reports an older deployed SHA without disclosing transport errors', async () => {
+  const older = 'b'.repeat(40);
+  const old = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, mode: 'identity-only',
+    fetcher: fetcher({
+      '/release.json': () => Response.json({ git_commit: older }),
+      '/api/deployment-status': () => Response.json({ deployment_sha: older, provenance_verified: true }),
+    }),
+  });
+  assert.equal(old.decision, 'PROBE_FAILED');
+  assert.equal(old.observed_manifest_sha, older);
+  assert.equal(old.observed_deployment_sha, older);
+  const unavailable = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, mode: 'identity-only',
+    fetcher: fetcher({ '/api/deployment-status': () => { throw new Error('transport-private-marker'); } }),
+  });
+  assert.equal(unavailable.decision, 'PROBE_FAILED');
+  assert.doesNotMatch(JSON.stringify(unavailable), /transport-private-marker/);
+});
+
+test('free beta smoke can omit billing but still checks other capabilities and discovery', async () => {
+  const noBilling = fetcher({ '/api/capabilities': () => Response.json({ ...flags, billing: false }) });
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, fetcher: noBilling, billingRequired: false });
+  assert.equal(result.decision, 'PROBE_PASSED');
+  assert.equal(result.configured_capabilities.billing, false);
+  assert.equal(result.discovery_available, true);
+  assert.deepEqual(result.required_capabilities, ['ai', 'contact']);
+  assert.deepEqual(result.excluded_capabilities, ['billing']);
+  const defaultCheck = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, fetcher: noBilling });
+  assert.equal(defaultCheck.decision, 'PROBE_FAILED');
+  const noContact = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit, billingRequired: false,
+    fetcher: fetcher({ '/api/capabilities': () => Response.json({ ...flags, billing: false, contact: false }) }),
+  });
+  assert.equal(noContact.decision, 'PROBE_FAILED');
+  assert.ok(noContact.issues.some(issue => issue.includes('contact')));
+});

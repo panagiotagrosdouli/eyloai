@@ -46,5 +46,8 @@ test('entity and file adapters apply schema errors, and profile does not silentl
   assert.match(entity, /if \(error\) throw workspaceDataError\(error\)/);
   assert.match(entity, /if \(workspaceDataError\(error\) !== error\) throw workspaceDataError\(error\)/);
   assert.match(files, /if \(error\) throw workspaceDataError\(error\)/);
-  assert.match(await readFile(new URL('../src/pages/CollaborationTools.jsx', import.meta.url), 'utf8'), /if \(error\) throw workspaceDataError\(error\)/);
+  const collaboration = await readFile(new URL('../src/pages/CollaborationTools.jsx', import.meta.url), 'utf8');
+  const atomicReceipt = await readFile(new URL('../src/lib/atomic-workflow-receipts.mjs', import.meta.url), 'utf8');
+  assert.match(collaboration, /acceptTeamInvitation\(requireSupabase\(\),\s*\{/);
+  assert.match(atomicReceipt, /if \(error\) throw workspaceDataError\(error\)/);
 });

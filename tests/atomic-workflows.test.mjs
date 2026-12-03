@@ -15,7 +15,10 @@ test('team invite acceptance authorizes the recipient and joins inside one RPC t
   assert.match(migration, /update public\.eylo_team_invites set status = 'accepted'/);
   assert.match(migration, /insert into public\.eylo_team_members/);
   assert.match(migration, /return jsonb_build_object\('invite', to_jsonb\(invite\), 'member', to_jsonb\(member\)\)/);
-  assert.match(collaboration, /rpc\("accept_eylo_team_invite"/);
+  assert.match(collaboration, /acceptTeamInvitation\(requireSupabase\(\),\s*\{/);
+  assert.equal((collaboration.match(/acceptTeamInvitation\(requireSupabase\(\),/g) || []).length, 1);
+  assert.doesNotMatch(collaboration, /rpc\("accept_eylo_team_invite"/);
+  assert.match(read('src/lib/atomic-workflow-receipts.mjs'), /verifyTeamInvitationAcceptanceReceipt/);
   assert.match(migration, /private\.eylo_team_admin\(p_team_id\)/);
   assert.match(collaboration, /rpc\("set_eylo_team_member_role"/);
   assert.match(migration, /create or replace function public\.remove_eylo_team_member/);
@@ -40,5 +43,6 @@ test('recurring task completion is owner scoped, idempotent and creates the next
 test('atomic RPC results are discarded if the authenticated account changed while the RPC was in flight', () => {
   assert.match(repository, /rpc\('create_research_project_with_papers'[\s\S]*?await getUsableSession\(\{ required: true, validate: true, expectedUserId: user\.id \}\)[\s\S]*?requireResearchProjectReceipt/);
   assert.match(repository, /rpc\('complete_recurring_life_task'[\s\S]*?await getUsableSession\(\{ required: true, validate: true, expectedUserId: user\.id \}\)[\s\S]*?requireRecurringTaskReceipt/);
-  assert.match(collaboration, /rpc\("accept_eylo_team_invite"[\s\S]*?await getUsableSession\(\{[\s\S]*?expectedUserId: ownerId[\s\S]*?\}\)[\s\S]*?requireAcceptedTeamInviteReceipt/);
+  assert.match(collaboration, /acceptTeamInvitation\(requireSupabase\(\),\s*\{/);
+  assert.match(collaboration, /requireAcceptedTeamInviteReceipt\(accepted,/);
 });

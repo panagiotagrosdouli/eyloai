@@ -107,22 +107,45 @@ function midpoint(first, second) {
 
 function numericMoments(values) {
   if (!values.length) return { mean: null, sampleStandardDeviation: null };
-  const scale = Math.max(...values.map(Math.abs)) || 1;
+  let minimum = Infinity;
+  let maximum = -Infinity;
+  for (const value of values) {
+    minimum = Math.min(minimum, value);
+    maximum = Math.max(maximum, value);
+  }
+  const absoluteScale = Math.max(Math.abs(minimum), Math.abs(maximum)) || 1;
+  const span = maximum - minimum;
+  // With a narrow span, subtract an observed endpoint before division so that
+  // a large common offset does not consume precision needed for variation.
+  const narrowSpan = span / absoluteScale <= 1 / 16;
+  const origin = narrowSpan ? (minimum < 0 ? maximum : minimum) : 0;
+  const scale = narrowSpan ? span || 1 : absoluteScale;
   let meanScaled = 0;
   let sumSquares = 0;
   values.forEach((value, index) => {
-    const scaled = value / scale;
+    const scaled = (value - origin) / scale;
     const delta = scaled - meanScaled;
     meanScaled += delta / (index + 1);
     sumSquares += delta * (scaled - meanScaled);
   });
-  const mean = Math.max(-1, Math.min(1, meanScaled)) * scale;
+  const mean = Math.max(minimum, Math.min(maximum, origin + meanScaled * scale));
   const scaledDeviation = values.length > 1 ? Math.sqrt(Math.max(0, sumSquares / (values.length - 1))) : null;
   const sampleStandardDeviation = scaledDeviation === null ? null : scaledDeviation * scale;
   return {
     mean: Number.isFinite(mean) ? mean : null,
     sampleStandardDeviation: Number.isFinite(sampleStandardDeviation) ? sampleStandardDeviation : null,
   };
+}
+
+function positionWithinRange(minimum, maximum) {
+  const span = maximum - minimum;
+  if (span === 0) return () => 0;
+  if (Number.isFinite(span)) return value => (value - minimum) / span;
+  // For a span wider than a finite number, scale first to prevent overflow.
+  const scale = Math.max(Math.abs(minimum), Math.abs(maximum));
+  const low = minimum / scale;
+  const scaledSpan = maximum / scale - low;
+  return value => (value / scale - low) / scaledSpan;
 }
 
 function disclosureThreshold(value = 1) {
@@ -241,14 +264,14 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
     };
   }
 
-  // Pearson r is unchanged by scaling each variable independently. Scaling
-  // first keeps the online covariance calculation finite for large CSV values.
+  // Pearson r is unchanged by an independent translation and positive
+  // scaling of each variable. Center before dividing when the span allows it.
   const firstMin = pairs.reduce((min, pair) => Math.min(min, pair.first), Infinity);
   const firstMax = pairs.reduce((max, pair) => Math.max(max, pair.first), -Infinity);
   const secondMin = pairs.reduce((min, pair) => Math.min(min, pair.second), Infinity);
   const secondMax = pairs.reduce((max, pair) => Math.max(max, pair.second), -Infinity);
-  const firstScale = Math.max(Math.abs(firstMin), Math.abs(firstMax)) || 1;
-  const secondScale = Math.max(Math.abs(secondMin), Math.abs(secondMax)) || 1;
+  const firstPosition = positionWithinRange(firstMin, firstMax);
+  const secondPosition = positionWithinRange(secondMin, secondMax);
   let firstMean = 0;
   let secondMean = 0;
   let firstSquares = 0;
@@ -256,8 +279,8 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
   let coMoment = 0;
   pairs.forEach(({ first, second }, index) => {
     const count = index + 1;
-    const scaledFirst = first / firstScale;
-    const scaledSecond = second / secondScale;
+    const scaledFirst = firstPosition(first);
+    const scaledSecond = secondPosition(second);
     const firstDelta = scaledFirst - firstMean;
     const secondDelta = scaledSecond - secondMean;
     firstMean += firstDelta / count;
@@ -280,16 +303,12 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
 
   const pearsonR = Math.max(-1, Math.min(1, coMoment / denominator));
   const plotLimit = DATA_LAB_SCATTER_LIMIT;
-  const firstLow = firstMin / firstScale;
-  const firstRange = firstMax / firstScale - firstLow || 1;
-  const secondLow = secondMin / secondScale;
-  const secondRange = secondMax / secondScale - secondLow || 1;
   const sampledPairs = deterministicScatterSample(pairs, plotLimit);
   const scatterSample = sampledPairs.map((point) => {
     return {
       ...point,
-      xPosition: Math.max(0, Math.min(1, ((point.first / firstScale) - firstLow) / firstRange)),
-      yPosition: Math.max(0, Math.min(1, ((point.second / secondScale) - secondLow) / secondRange)),
+      xPosition: Math.max(0, Math.min(1, firstPosition(point.first))),
+      yPosition: Math.max(0, Math.min(1, secondPosition(point.second))),
     };
   });
   return {
