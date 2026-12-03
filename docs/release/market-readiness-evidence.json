@@ -9,6 +9,7 @@
     "connector_verified": false,
     "vercel_team_id": null,
     "vercel_project_id": null,
+    "vercel_deployment_id": null,
     "deployment_environment": "preview",
     "deployment_sha": null,
     "manifest_sha": null
@@ -26,6 +27,7 @@
     "auth": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -35,6 +37,7 @@
     "isolation": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -44,6 +47,7 @@
     "files": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -53,6 +57,7 @@
     "projects": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -62,6 +67,7 @@
     "eyra": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -92,6 +98,7 @@
     "funding": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -101,6 +108,7 @@
     "stripe": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -110,6 +118,7 @@
     "livekit": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -119,6 +128,7 @@
     "privacy": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -128,6 +138,7 @@
     "ux": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,
@@ -137,6 +148,7 @@
     "operations": {
       "status": "NOT_RUN",
       "scope": "hosted-staging",
+      "vercel_deployment_id": null,
       "commit": null,
       "executed_at": null,
       "evidence": null,

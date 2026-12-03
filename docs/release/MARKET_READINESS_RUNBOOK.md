@@ -13,7 +13,7 @@ The first release is a research workspace, not a claim that all 77 products are 
 
 Use `docs/release/market-readiness-evidence.json` as a NOT_RUN template. Produce actual acceptance artifacts outside the checked-in template for the exact candidate commit; reports can live under `docs/release/evidence/` or reference exact GitHub Actions runs. A report containing its own commit should be generated after checkout/testing and kept as an artifact, not committed with a self-referential SHA.
 
-For every gate provide PASS only after execution, the required scope, exact commit, UTC execution time, artifact reference, accountable reviewer and all required assertions. Hosted reports must name the same independently verified staging ref and Vercel project. Isolation/media/privacy need two distinct disposable users. Research needs at least five sufficiently covered real-provider queries plus independent human review of those queries. Stripe must explicitly report test_mode=true and livemode=false. All gates require current evidence within 7 days. These are compatibility checks on reviewed reports, not cryptographic attestations or independent reruns.
+For every gate provide PASS only after execution, the required scope, exact commit, UTC execution time, artifact reference, accountable reviewer and all required assertions. Hosted reports must name the same independently verified staging ref, Vercel project and immutable Preview deployment ID (`target.vercel_deployment_id` and the matching report `vercel_deployment_id`). A rebuilt Preview is a new deployment even when the source SHA is unchanged: rerun hosted checks on that specific deployment. The JSON result preserves the reported outcome (`PASS`, `FAIL`, `BLOCKED`, or `NOT_RUN`) separately from the gate’s evidence verdict (`VERIFIED` or `BLOCKED`). Isolation/media/privacy need two distinct disposable users. Research needs at least five sufficiently covered real-provider queries plus independent human review of those queries. Stripe must explicitly report test_mode=true and livemode=false. All gates require current evidence within 7 days. These are compatibility checks on reviewed reports, not cryptographic attestations or independent reruns.
 
 ```sh
 npm run check
@@ -28,7 +28,7 @@ npm run release:readiness -- /path/to/real-candidate-evidence.json
 
 Local fixtures, disposable PostgreSQL, hosted staging, real public-provider calls, human review and production observations are different scopes. Do not relabel one as another. A complete compatibility result is READY_FOR_OWNER_REVIEW, not permission to deploy. Production migrations/promotion and live payments require a separately reviewed rollout, backup/recovery plan and explicit owner authorization.
 
-## Current constraints
+## Historical constraints (2026-11-14)
 
 - Connected Supabase access still excludes live EYLO and no separate staging project is connected.
 - The connected Vercel team lists no EYLO project; project and deployment logs return404. Earlier quota failures do not establish the cause of later deployment failures.

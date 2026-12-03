@@ -2,8 +2,10 @@
  * migrate databases, enable payments or authorize a production release. */
 const SHA = /^[a-f0-9]{40}$/i;
 const REF = /^[a-z]{20}$/;
+const VERCEL_DEPLOYMENT_ID = /^dpl_[a-zA-Z0-9]+$/;
+const REPORTED_STATUSES = new Set(['PASS', 'FAIL', 'BLOCKED', 'NOT_RUN']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const FORBIDDEN_REFS = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw']);
+const FORBIDDEN_REFS = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw', 'eqgukmgmmbpxjstleipe']);
 /** @type {ReadonlyArray<readonly [string, string, readonly string[]]>} */
 export const RELEASE_CHECKS = Object.freeze([
   ['ci', 'ci', ['imports_types_lint_tests_build', 'all_required_workflows']],
@@ -42,9 +44,12 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
   if (target.owner_confirmed !== true || target.connector_verified !== true) issues.push('Owner confirmation and independent connector identity verification are required.');
   if (!/^team_[\w]+$/.test(target.vercel_team_id || '') || !/^prj_[\w]+$/.test(target.vercel_project_id || '')) issues.push('Exact Vercel team and project identities are missing.');
   if (target.deployment_environment !== 'preview' || target.deployment_sha !== expectedCommit || target.manifest_sha !== expectedCommit) issues.push('Preview deployment, server provenance and browser manifest must match the reviewed commit.');
+  const hasPreviewId = typeof target.vercel_deployment_id === 'string' && VERCEL_DEPLOYMENT_ID.test(target.vercel_deployment_id);
+  if (!hasPreviewId) issues.push('The exact immutable Vercel Preview deployment ID is required.');
   const checks = RELEASE_CHECKS.map(([id, scope, requiredAssertions]) => {
     const report = input?.checks?.[id];
     const reasons = [];
+    const reported_status = !report ? 'NOT_RUN' : REPORTED_STATUSES.has(report.status) ? report.status : 'UNKNOWN';
     if (!report || report.status !== 'PASS') reasons.push('Successful acceptance evidence not recorded.');
     if (report?.scope !== scope) reasons.push(`Required scope is ${scope}; local fixtures cannot replace hosted or human evidence.`);
     if (report?.commit !== expectedCommit) reasons.push('Report belongs to another source commit.');
@@ -52,10 +57,14 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
     if (!evidenceReference(report?.evidence)) reasons.push('A sanitized acceptance artifact or exact CI run reference is required.');
     if (typeof report?.reviewed_by !== 'string' || !report.reviewed_by.trim()) reasons.push('An accountable reviewer must inspect the evidence.');
     for (const assertion of requiredAssertions) if (report?.assertions?.[assertion] !== true) reasons.push(`Unverified: ${assertion}.`);
-    if (scope === 'hosted-staging' && (report?.supabase_ref !== target.supabase_ref || report?.vercel_project_id !== target.vercel_project_id)) reasons.push('Hosted report targets different or unspecified infrastructure.');
+    if (scope === 'hosted-staging') {
+      if (report?.supabase_ref !== target.supabase_ref || report?.vercel_project_id !== target.vercel_project_id) reasons.push('Hosted report targets different or unspecified infrastructure.');
+      // Two Preview deployments can share a Git SHA but have different settings.
+      if (!hasPreviewId || report?.vercel_deployment_id !== target.vercel_deployment_id) reasons.push('Hosted report does not match the exact Vercel Preview deployment ID.');
+    }
     if (id === 'isolation' || id === 'livekit' || id === 'privacy') {
       const actors = report?.test_user_ids;
-      if (!Array.isArray(actors) || actors.length !== 2 || actors.some(actor => typeof actor !== 'string' || !UUID.test(actor)) || actors[0] === actors[1]) reasons.push('Two distinct disposable test-account identities are required.');
+      if (!Array.isArray(actors) || actors.length !== 2 || actors.some(actor => typeof actor !== 'string' || !UUID.test(actor)) || actors[0]?.toLowerCase() === actors[1]?.toLowerCase()) reasons.push('Two distinct disposable test-account identities are required.');
     }
     if (id === 'research') {
       const metrics = report?.metrics;
@@ -77,7 +86,7 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
       if (report?.expert_adjudication_complete !== true) reasons.push('Independent scientific disagreements require human adjudication and sign-off.');
     }
     if (id === 'stripe' && (report?.test_mode !== true || report?.livemode !== false)) reasons.push('Stripe acceptance must use test mode; live payments are not authorized by this gate.');
-    return { id, required_scope: scope, status: reasons.length ? 'BLOCKED' : 'VERIFIED', reasons };
+    return { id, required_scope: scope, reported_status, status: reasons.length ? 'BLOCKED' : 'VERIFIED', reasons };
   });
   const ready = issues.length === 0 && checks.every(check => check.status === 'VERIFIED');
   return { schema_version: 1, scope: input?.scope || null, commit: expectedCommit || null, evaluated_at: new Date(now).toISOString(),
