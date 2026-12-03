@@ -32,6 +32,15 @@ on:
       - 'docs/release/supabase-migration-reconciliation-2026-12-02.json'
       - 'docs/release/supabase-recovered-remote-sql-2026-12-02.json'
       - 'docs/release/EYLO_MIGRATION_RECONCILIATION_CANDIDATE_2026-12-02.md'
+      - 'package-lock.json'
+      - 'src/pages/CollaborationTools.jsx'
+      - 'src/services/supabase-entities.js'
+      - 'tests/atomic-workflows.test.mjs'
+      - 'tests/release-candidate-manifest.test.mjs'
+      - 'scripts/integration/verify-local-migration-replay.mjs'
+      - 'scripts/integration/prepare-local-migration-upgrade.mjs'
+      - 'scripts/integration/seed-local-migration-upgrade-fixture.mjs'
+      - 'scripts/integration/verify-local-migration-upgrade-fixture.mjs'
   workflow_dispatch:
 
 permissions:
@@ -91,6 +100,39 @@ jobs:
       - name: Start the complete disposable Supabase stack
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: supabase start
+      - name: Reset the disposable database and replay the reviewed migration set
+        working-directory: ${{ runner.temp }}/eyloai-local-supabase
+        run: supabase db reset --local --no-seed
+      - name: Verify the database recorded the complete reviewed migration order
+        run: node scripts/integration/verify-local-migration-replay.mjs
+      - name: Exercise backup and restore with synthetic-only data
+        shell: bash
+        run: |
+          set -euo pipefail
+          backup="$RUNNER_TEMP/eylo-synthetic-backup.dump"
+          trap 'rm -f "$backup"' EXIT
+          db_container="supabase_db_eyloai-local-supabase"
+          docker ps --format '{{.Names}}' | grep -Fxq "$db_container"
+          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+            "create schema release_restore; create table release_restore.synthetic_marker (marker text primary key); insert into release_restore.synthetic_marker values ('ephemeral-beta-backup-check');"
+          docker exec "$db_container" pg_dump -U postgres -d postgres --format=custom --schema=release_restore > "$backup"
+          test -s "$backup"
+          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "drop schema release_restore cascade;"
+          docker exec -i "$db_container" pg_restore -U postgres -d postgres --exit-on-error < "$backup"
+          docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+            "do \$\$ begin if (select count(*) from release_restore.synthetic_marker where marker = 'ephemeral-beta-backup-check') <> 1 then raise exception 'Synthetic backup restore verification failed'; end if; end \$\$;"
+          echo 'PASS: synthetic-only disposable database backup restored and verified.'
+      - name: Prepare an earlier migration baseline for the upgrade-path check
+        run: node scripts/integration/prepare-local-migration-upgrade.mjs
+      - name: Seed one synthetic owner record at the migration baseline
+        run: node scripts/integration/seed-local-migration-upgrade-fixture.mjs
+      - name: Upgrade the disposable database through remaining local migrations
+        working-directory: ${{ runner.temp }}/eyloai-local-supabase
+        run: supabase db push --local --yes
+      - name: Verify the full upgrade history and preservation of synthetic owner data
+        run: |
+          node scripts/integration/verify-local-migration-replay.mjs
+          node scripts/integration/verify-local-migration-upgrade-fixture.mjs
       - name: Apply and verify Auth cascade grants after Auth role bootstrap
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: |

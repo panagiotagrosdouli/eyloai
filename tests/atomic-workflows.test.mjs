@@ -36,3 +36,9 @@ test('recurring task completion is owner scoped, idempotent and creates the next
   assert.match(read('src/pages/StudyPlanner.jsx'), /LifeTask\.completeRecurrence/);
   assert.match(recurrenceSqlTest, /recurrence completion retry is idempotent/);
 });
+
+test('atomic RPC results are discarded if the authenticated account changed while the RPC was in flight', () => {
+  assert.match(repository, /rpc\('create_research_project_with_papers'[\s\S]*?await getUsableSession\(\{ required: true, validate: true, expectedUserId: user\.id \}\)[\s\S]*?requireResearchProjectReceipt/);
+  assert.match(repository, /rpc\('complete_recurring_life_task'[\s\S]*?await getUsableSession\(\{ required: true, validate: true, expectedUserId: user\.id \}\)[\s\S]*?requireRecurringTaskReceipt/);
+  assert.match(collaboration, /rpc\("accept_eylo_team_invite"[\s\S]*?await getUsableSession\(\{[\s\S]*?expectedUserId: ownerId[\s\S]*?\}\)[\s\S]*?requireAcceptedTeamInviteReceipt/);
+});

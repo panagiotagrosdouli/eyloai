@@ -1587,7 +1587,15 @@ try {
   await page.getByRole('button', { name: 'Save habit', exact: true }).click();
   await page.getByRole('heading', { name: 'Today reading routine', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Check in for Today reading routine', exact: true }).click();
-  await page.getByText(/Recorded for .*Next check-in is/).waitFor();
+  const completionNotice = page.getByRole('status').filter({ hasText: /Recorded for .*Next check-in is/ });
+  const completionError = page.getByRole('alert');
+  await Promise.race([
+    completionNotice.waitFor().then(() => true),
+    completionError.waitFor().then(async () => {
+      throw new Error(`Habit completion was rejected: ${await completionError.innerText()}`);
+    }),
+  ]);
+  assert.match(await completionNotice.innerText(), /Recorded for .*Next check-in is/);
   await page.reload();
   const routine = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Today reading routine', exact: true }) });
   await routine.getByText('Saved check-in history', { exact: true }).click();
