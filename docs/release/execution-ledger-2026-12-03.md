@@ -21,8 +21,9 @@ Snapshot recorded 2026-12-03 (UTC). This ledger records observed work and eviden
 ## Release gate
 
 - On `main` `72f7c67834f5f30e0d25f551aa4ac4a9ab052566`, `npm run release:readiness` returned `NO-GO` at `2026-12-03T16:07:42Z`; all 15 acceptance domains were `BLOCKED`. This gate was evaluated on `main`, not on the newer unmerged PR candidate.
-- Missing prerequisites include an authorized isolated staging database, owner confirmation and independent identity verification, exact Vercel team/project identities, an immutable Preview deployment bound to the reviewed commit, and current sanitized hosted acceptance evidence.
+- Missing prerequisites include an authorized isolated staging database, owner confirmation and independent identity verification, an immutable Preview deployment bound to the reviewed commit, and current sanitized hosted acceptance evidence. The checked-in readiness report does not yet record verified Vercel identities.
 - A read-only Supabase connector inventory found an active project named `eyloai`, but its only listed development branch (`main`) reported `MIGRATIONS_FAILED`. No database or branch was changed; this branch is not accepted as healthy staging evidence.
+- A separate read-only Vercel inventory identified project `eyloai` (`prj_yiujFufSKIRnlmZUr9WG7jgf7qKL`) under team `team_IUkyJtLhpTRBaUikmCSYHBDn`. A Preview deployment for prior PR #739 head `498163828c2297f9b5805ace32bef37022c4910c` was `READY`; no deployment exists yet for current candidate head `deb56c37ba261338556ad148eea66f36dc318550`. No deployment was promoted or changed.
 - Synthetic browser fixtures and local database checks do not establish hosted RLS, real-user isolation, production operations, scientific validity, or live-provider acceptance.
 - No production database, production migration history, paid infrastructure, live payment, or production deployment was changed. No real pilot participants or responses were created.
 
