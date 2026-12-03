@@ -30,3 +30,12 @@ test('library reads, quoted commands and hypothetical writes cannot imply consen
   }
   assert.deepEqual(requestedEyraWrites('Please create a project and save this paper.'), { project: true, paper: true });
 });
+
+test('Greeklish direct writes preserve the explicit-intent and negation boundaries', () => {
+  assert.deepEqual(requestedEyraWrites('Dimiourgise neo ergo gia tin erevna mou.'), { project: true, paper: false });
+  assert.deepEqual(requestedEyraWrites('Parakalo apothikeuse auto to arthro.'), { project: false, paper: true });
+  assert.deepEqual(requestedEyraWrites('Ftiaxe ena ergo kai apothikefse to arthro.'), { project: true, paper: true });
+  for (const prompt of ['Min apothikeuse to arthro.', 'An dimiourgise neo ergo', 'Ti tha eprepe na apothikeuso?', 'Eksigise pos na ftiaxe ena ergo', 'Ftiaxe ena ergo xoris apothikefse to arthro', '"Ftiaxe ena ergo"']) {
+    assert.deepEqual(requestedEyraWrites(prompt), { project: false, paper: false }, prompt);
+  }
+});
