@@ -50,10 +50,11 @@ export function compareMigrationHistory(remoteEntries, localFiles) {
  * An output of `verified` describes migration-file history only, never schema
  * equivalence or authorization to mutate a database.
  */
-export function reconcileMigrationFingerprints(remoteEntries, localEntries, schemaEvidence) {
+export function reconcileMigrationFingerprints(remoteEntries, localEntries, schemaEvidence, versionAliases = []) {
   if (!Array.isArray(remoteEntries) || !Array.isArray(localEntries)) {
     throw new TypeError('Migration fingerprint inventories must be arrays.');
   }
+  if (!Array.isArray(versionAliases)) throw new TypeError('Migration version aliases must be an array.');
   const remoteVersions = new Set();
   const localNames = new Set();
   const remote = remoteEntries.map((item) => {
@@ -88,6 +89,40 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
     const candidates = byVersion.get(item.version) || [];
     return candidates.length === 1 ? [candidates[0].filename] : [];
   }));
+  const remoteByVersion = new Map(remote.map((item) => [item.version, item]));
+  const localByFilename = new Map(local.map((item) => [item.filename, item]));
+  const aliasesByRemoteVersion = new Map();
+  const aliasedLocalFiles = new Set();
+  for (const alias of versionAliases) {
+    if (!alias || typeof alias !== 'object'
+      || typeof alias.remote_version !== 'string' || !VERSION.test(alias.remote_version)
+      || typeof alias.remote_name !== 'string' || !/^[a-z0-9_]+$/i.test(alias.remote_name)
+      || typeof alias.local_version !== 'string' || !VERSION.test(alias.local_version)
+      || typeof alias.local_filename !== 'string' || !VERSIONED_SQL.test(alias.local_filename)
+      || typeof alias.sql_md5 !== 'string' || !MD5.test(alias.sql_md5)
+      || aliasesByRemoteVersion.has(alias.remote_version)
+      || aliasedLocalFiles.has(alias.local_filename)) {
+      throw new Error('Invalid, duplicate, or ambiguous migration version alias.');
+    }
+    const remoteItem = remoteByVersion.get(alias.remote_version);
+    const localItem = localByFilename.get(alias.local_filename);
+    if (!remoteItem || !localItem
+      || remoteItem.name !== alias.remote_name
+      || remoteItem.sql_md5 !== alias.sql_md5.toLowerCase()
+      || localItem.version !== alias.local_version
+      || localItem.version === alias.remote_version
+      || localItem.sql_md5 !== alias.sql_md5.toLowerCase()
+      || (byVersion.get(alias.remote_version) || []).length > 0
+      || exactVersionFiles.has(alias.local_filename)) {
+      throw new Error('Migration version alias does not match the remote and local fingerprints.');
+    }
+    aliasesByRemoteVersion.set(alias.remote_version, {
+      ...alias,
+      sql_md5: alias.sql_md5.toLowerCase(),
+      local: localItem,
+    });
+    aliasedLocalFiles.add(alias.local_filename);
+  }
   const unmatchedRemoteDigests = new Map();
   const unmatchedRemoteNames = new Map();
   for (const item of remote) {
@@ -100,6 +135,7 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
   const remoteInventory = remote.map((item) => {
     const versionCandidates = byVersion.get(item.version) || [];
     const digestCandidates = byDigest.get(item.sql_md5) || [];
+    const alias = aliasesByRemoteVersion.get(item.version);
     let status;
     let localMatches = [];
     let reason;
@@ -113,6 +149,16 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
       usedLocal.add(candidate.filename);
       if (candidate.sql_md5 === item.sql_md5) status = 'EXACT_VERSION_AND_CONTENT_MATCH';
       else { status = 'CONTENT_DIVERGENCE'; reason = 'same_version_different_fingerprint'; }
+    } else if (alias) {
+      localMatches = [alias.local];
+      if (usedLocal.has(alias.local.filename)) {
+        status = 'UNKNOWN';
+        reason = 'local_migration_already_matched';
+      } else {
+        usedLocal.add(alias.local.filename);
+        status = 'VERIFIED_SEMANTIC_EQUIVALENCE';
+        reason = 'explicit_version_alias_with_matching_fingerprint';
+      }
     } else if (digestCandidates.length > 1) {
       status = 'UNKNOWN';
       localMatches = digestCandidates;
@@ -192,11 +238,12 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
     remote_inventory: remoteInventory,
     local_inventory: localInventory,
     status_counts: counts,
+    version_aliases_verified: aliasesByRemoteVersion.size,
     remote_history_verified: remote.length > 0 && verified,
     schema_comparison: schemaComparison,
     schema_equivalence_verified: false,
     remote_application_authorized: false,
-    note: 'Read-only content fingerprint comparison. MD5 is used only for historical equality; inspect SQL, dependencies and schema before any history repair. No database mutation is authorized.',
+    note: 'Read-only content fingerprint comparison. Explicit aliases identify byte-identical SQL under different versions; they do not verify synchronized history, full schema equivalence, or authorize database mutations. MD5 is historical equality evidence, not authenticity.',
   };
 }
 

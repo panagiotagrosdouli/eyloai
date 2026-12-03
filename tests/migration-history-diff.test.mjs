@@ -139,6 +139,28 @@ test('a fingerprint alias cannot take a local file already claimed by an exact v
   assert.equal(result.remote_history_verified, false);
 });
 
+test('explicit version aliases require matching remote/local fingerprints and never verify synchronized history', () => {
+  const digest = 'a'.repeat(32);
+  const remote = [{ version: '20261129163112', name: 'renamed', sql_md5: digest }];
+  const local = [{ filename: '20261129163111_original.sql', sql_md5: digest }];
+  const alias = {
+    remote_version: '20261129163112',
+    remote_name: 'renamed',
+    local_version: '20261129163111',
+    local_filename: '20261129163111_original.sql',
+    sql_md5: digest,
+  };
+  const result = reconcileMigrationFingerprints(remote, local, undefined, [alias]);
+  assert.equal(result.remote_inventory[0].status, 'VERIFIED_SEMANTIC_EQUIVALENCE');
+  assert.equal(result.remote_inventory[0].reason, 'explicit_version_alias_with_matching_fingerprint');
+  assert.equal(result.version_aliases_verified, 1);
+  assert.equal(result.remote_history_verified, false);
+  assert.equal(result.remote_application_authorized, false);
+
+  assert.throws(() => reconcileMigrationFingerprints(remote, local, undefined, [{ ...alias, sql_md5: 'b'.repeat(32) }]), /does not match/);
+  assert.throws(() => reconcileMigrationFingerprints(remote, local, undefined, [alias, alias]), /duplicate|ambiguous/);
+});
+
 test('malformed, incomplete and duplicate fingerprint inventories fail closed', () => {
   assert.throws(() => reconcileMigrationFingerprints([], [{ filename: '20261129163111_one.sql' }]), /Invalid/);
   assert.throws(() => reconcileMigrationFingerprints([
@@ -156,19 +178,20 @@ test('malformed, incomplete and duplicate fingerprint inventories fail closed', 
 
 test('captured Supabase inventory reconciles every remote version without claiming schema equivalence', () => {
   const snapshot = JSON.parse(readFileSync(new URL('../docs/release/supabase-migration-history-2026-12-02.json', import.meta.url), 'utf8'));
+  const reconciliation = JSON.parse(readFileSync(new URL('../docs/release/supabase-migration-reconciliation-2026-12-02.json', import.meta.url), 'utf8'));
   const migrationRoot = new URL('../supabase/migrations/', import.meta.url);
   const local = readdirSync(migrationRoot).filter((filename) => filename.endsWith('.sql')).sort().map((filename) => ({
     filename,
     sql_md5: createHash('md5').update(readFileSync(new URL(filename, migrationRoot))).digest('hex'),
   }));
-  const result = reconcileMigrationFingerprints(snapshot.migrations, local);
+  const result = reconcileMigrationFingerprints(snapshot.migrations, local, undefined, reconciliation.version_aliases);
   assert.equal(snapshot.migrations.length, 25);
   assert.match(snapshot.schema_observation.scope, /not a full schema dump/);
   assert.ok(snapshot.schema_observation.facts.some((item) => item.name === 'save_eyra_conversation_snapshot(text,jsonb,uuid)'));
   assert.deepEqual(result.status_counts, {
     EXACT_VERSION_AND_CONTENT_MATCH: 2,
-    CONTENT_MATCH_VERSION_MISMATCH: 19,
-    VERIFIED_SEMANTIC_EQUIVALENCE: 0,
+    CONTENT_MATCH_VERSION_MISMATCH: 0,
+    VERIFIED_SEMANTIC_EQUIVALENCE: 19,
     CONTENT_DIVERGENCE: 1,
     REMOTE_ONLY: 3,
     LOCAL_ONLY: 22,
@@ -176,8 +199,24 @@ test('captured Supabase inventory reconciles every remote version without claimi
     UNKNOWN: 0,
   });
   assert.equal(result.remote_history_verified, false);
+  assert.equal(result.version_aliases_verified, 19);
   assert.equal(result.schema_equivalence_verified, false);
   assert.equal(result.remote_application_authorized, false);
+});
+
+test('CLI consumes the full reconciliation candidate and preserves fail-closed history status', () => {
+  const snapshot = fileURLToPath(new URL('../docs/release/supabase-migration-reconciliation-2026-12-02.json', import.meta.url));
+  const script = fileURLToPath(new URL('../scripts/check-remote-migration-history.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script, snapshot], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.version_aliases_verified, 19);
+  assert.equal(report.status_counts.VERIFIED_SEMANTIC_EQUIVALENCE, 19);
+  assert.equal(report.status_counts.CONTENT_DIVERGENCE, 1);
+  assert.equal(report.status_counts.REMOTE_ONLY, 3);
+  assert.equal(report.remote_history_verified, false);
+  assert.equal(report.remote_application_authorized, false);
+  assert.match(report.source_observation.failure_message, /Remote migration versions not found/);
 });
 
 test('schema evidence detects missing, changed and unexpected catalog values', () => {

@@ -11,7 +11,13 @@ if (!input || process.argv.length !== 3) {
 } else {
   try {
     const remote = JSON.parse(await readFile(input, 'utf8'));
-    const entries = Array.isArray(remote) ? remote : remote?.migrations;
+    const entries = Array.isArray(remote) ? remote : remote?.migrations || (Array.isArray(remote?.remote_inventory)
+      ? remote.remote_inventory.map((item) => ({
+        version: item.remote_version,
+        name: item.remote_name,
+        sql_md5: item.remote_sql_md5,
+      }))
+      : undefined);
     const directory = new URL('../supabase/migrations/', import.meta.url);
     const names = (await readdir(directory)).filter(name => name.endsWith('.sql')).sort();
     const fingerprintFieldCount = Array.isArray(entries)
@@ -29,15 +35,21 @@ if (!input || process.argv.length !== 3) {
       })))
       : names;
     const result = hasFingerprints
-      ? reconcileMigrationFingerprints(entries, local, remote?.schema_evidence)
+      ? reconcileMigrationFingerprints(
+        entries,
+        local,
+        remote?.schema_evidence,
+        remote?.version_aliases,
+      )
       : compareMigrationHistory(entries, local);
     if (hasFingerprints && !Array.isArray(remote)) {
+      const observation = remote?.source_observation || remote;
       result.source_observation = {
-        project_ref: remote.project_ref || null,
-        retrieved_on_utc_date: remote.retrieved_on_utc_date || null,
-        failure_run: remote.failure_run || null,
-        failure_message: remote.failure_message || null,
-        schema_observation: remote.schema_observation || null,
+        project_ref: observation?.project_ref || null,
+        retrieved_on_utc_date: observation?.retrieved_on_utc_date || null,
+        failure_run: observation?.failure_run || null,
+        failure_message: observation?.failure_message || null,
+        schema_observation: observation?.schema_observation || null,
       };
     }
     console.log(JSON.stringify(result, null, 2));
