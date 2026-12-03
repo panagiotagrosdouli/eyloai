@@ -122,6 +122,8 @@ export function compareCitationMetadata(saved, record) {
     updateNotices,
     updatedWorks,
     retractionStatus,
+    evidenceCaution: hasRetraction ? 'retracted' : hasPartialRetraction ? 'partially_retracted'
+      : updateNotices.length || updatedWorks.length ? 'review_updates' : 'not_assessed',
   };
 }
 
@@ -145,4 +147,13 @@ export async function verifyCitation(saved, fetchImpl = fetch) {
     throw new Error('Crossref returned an unreadable metadata response.');
   }
   return compareCitationMetadata(saved, data.message);
+}
+
+// Metadata agreement is independent of scientific reliability.
+export function citationVerificationPresentation(result) {
+  if (!result) return null;
+  if (result.evidenceCaution === 'retracted') return { label: 'Retracted work — do not rely on findings', tone: 'danger' };
+  if (result.evidenceCaution === 'partially_retracted') return { label: 'Partial retraction — review affected findings', tone: 'warning' };
+  if (result.evidenceCaution === 'review_updates') return { label: 'Update notice — review before relying on findings', tone: 'warning' };
+  return { label: result.status === 'Verified' ? 'Metadata match only' : result.status === 'Partially verified' ? 'Partial metadata match' : 'Metadata unverified', tone: result.status === 'Verified' ? 'neutral' : 'warning' };
 }
