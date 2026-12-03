@@ -41,7 +41,7 @@ test('billing rejects attacker Host and constructs Stripe URLs from trusted orig
   const observed=[];
   globalThis.fetch = async (url,options={}) => {
     observed.push({url:String(url),options});
-    if (String(url).endsWith('/auth/v1/user')) return {ok:true,json:async()=>({id:'user-test',email:'researcher@example.com'})};
+    if (String(url).endsWith('/auth/v1/user')) return {ok:true,json:async()=>({id:'123e4567-e89b-42d3-a456-426614174000',email:'researcher@example.com'})};
     if (String(url).includes('/billing_entitlements?')) return {ok:true,json:async()=>([])};
     if (String(url).includes('api.stripe.com')) return {ok:true,json:async()=>({url:'https://checkout.stripe.com/test'})};
     throw Error('Unexpected endpoint');
@@ -53,4 +53,27 @@ test('billing rejects attacker Host and constructs Stripe URLs from trusted orig
   assert.ok(stripe);
   assert.match(stripe.options.body.toString(),/eylo-preview.example/);
   assert.equal(stripe.options.body.toString().includes('attacker.example'),false);
+});
+
+test('billing refuses malformed authenticated identities and foreign entitlement rows before exposing plan data', async () => {
+  const prior = globalThis.fetch;
+  try {
+    for (const [user, rows, expected, callsExpected] of [
+      [{ id: 'invalid' }, [], 401, 1],
+      [{ id: '123e4567-e89b-42d3-a456-426614174000' }, [{ user_id: 'foreign', plan: 'founder' }], 500, 2],
+    ]) {
+      let calls = 0;
+      globalThis.fetch = async (url, options) => {
+        calls++;
+        assert.ok(options.signal instanceof AbortSignal);
+        assert.equal(options.cache, 'no-store');
+        return Response.json(String(url).endsWith('/auth/v1/user') ? user : rows);
+      };
+      const r = res();
+      await handler({ method: 'GET', headers: { authorization: 'Bearer fixture' } }, r);
+      assert.equal(r.statusCode, expected);
+      assert.equal(calls, callsExpected);
+      assert.equal(r.body.plan, undefined);
+    }
+  } finally { globalThis.fetch = prior; }
 });

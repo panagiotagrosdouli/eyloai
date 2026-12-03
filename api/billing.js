@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 const STRIPE_API_VERSION = '2026-06-24.dahlia';
 const CHECKOUT_INTEGRATION_IDENTIFIER = 'eylo_checkout_tkqrmxva';
 
+const USER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PLANS = {
   free: { rank: 0, monthly_ai_actions: 5, project_limit: 1 },
   pro: { rank: 1, monthly_ai_actions: null, project_limit: null },
@@ -25,7 +26,7 @@ function serverHeaders(key) {
 }
 
 async function identity(authorization) {
-  if (!authorization?.startsWith('Bearer ')) return null;
+  if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) return null;
 
   const config = readSupabaseApiConfig();
   if (!config.hasPublicConfig) return null;
@@ -33,22 +34,27 @@ async function identity(authorization) {
 
   const userResponse = await fetch(`${config.url}/auth/v1/user`, {
     headers: { authorization, apikey: publicKey },
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (!userResponse.ok) return null;
   const user = await userResponse.json();
+  if (typeof user?.id !== 'string' || !USER_UUID.test(user.id)) return null;
 
   let entitlement = {};
   const serverKey = supabaseServerKey();
   if (serverKey) {
     const entitlementResponse = await fetch(
       `${config.url}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
-      { headers: serverHeaders(serverKey) },
+      { headers: serverHeaders(serverKey), cache: 'no-store', signal: AbortSignal.timeout(15000) },
     );
     if (!entitlementResponse.ok) {
       throw new Error('Could not load the server-controlled billing entitlement.');
     }
     const rows = await entitlementResponse.json();
-    entitlement = rows?.[0] || {};
+    if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && rows[0]?.user_id !== user.id)) {
+      throw new Error('Billing entitlement ownership could not be verified.');
+    }
+    entitlement = rows[0] || {};
   }
 
   return { user, entitlement };
@@ -75,6 +81,7 @@ async function stripeRequest(path, body, { idempotencyKey } = {}) {
     method: 'POST',
     headers,
     body: new URLSearchParams(body),
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error?.message || 'Stripe request failed.');
@@ -134,10 +141,10 @@ export default async function handler(request, response) {
   }
 
   try {
-    const auth = await identity(request.headers.authorization);
+    const auth = await identity(request.headers?.authorization);
     if (!auth) return response.status(401).json({ error: 'Authentication required.' });
 
-    const plan = PLANS[auth.entitlement.plan] ? auth.entitlement.plan : 'free';
+    const plan = Object.hasOwn(PLANS, auth.entitlement.plan) ? auth.entitlement.plan : 'free';
     if (request.method === 'GET') {
       return response.status(200).json({
         plan,
@@ -156,6 +163,7 @@ export default async function handler(request, response) {
     }
 
     const action = String(request.body?.action || 'checkout');
+    if (!['checkout', 'portal'].includes(action)) return response.status(400).json({ error: 'Unsupported billing action.' });
     const appUrl = applicationUrl();
 
     if (action === 'portal') {
