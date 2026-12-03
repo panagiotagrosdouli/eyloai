@@ -62,7 +62,10 @@ export function classifyEyraResearchIntent(content, mode) {
     && tokens.length >= 5
     && /\b(?:on|about|for|in|among|of)\b|\b(?:gia|se|stin|sto|ston|twn)\b|(?:για|σε|στη|στην|στο|των)/u.test(text);
   const scholarlyTerms = RESEARCH_QUERY_TERMS.test(text) || RESEARCH_QUERY_TERMS.test(expanded);
-  const explicitSearch = searchAction && (scholarlyTerms || clinicalExperimentalQuery);
+  // A comparison inside an experimental design is not itself a literature request.
+  const strongSearch = /(?:\b(?:find|search|retrieve|locate|look\s+for|look\s+up|published|existing|papers?|publications?|literature|evidence|citations?)\b|βρες|αναζητησ\p{L}*|ψαξ\p{L}*|βιβλιογραφ|δημοσιευ|\b(?:vres|psakse|anazetise|arthra|vivliografia)\b)/u;
+  const explicitSearch = searchAction && (scholarlyTerms || clinicalExperimentalQuery)
+    && (!designRequest || strongSearch.test(text) || strongSearch.test(expanded));
   const request_kind = greetingOnly ? 'greeting'
     : personalMedicalRequest && !explicitSearch ? 'medical_information'
       : designRequest && !explicitSearch ? 'experiment_design'
