@@ -71,6 +71,7 @@ jobs:
             set -euo pipefail
             python3 scripts/integration/test-local-postgres.py
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
 
   full-local-supabase-acceptance:
     # GitHub-hosted runners provide disposable Docker; this job never links a hosted project.
@@ -98,7 +99,6 @@ jobs:
           set -o pipefail
           (
             set -euo pipefail
-            set -euo pipefail
             local_project="$RUNNER_TEMP/eyloai-local-supabase"
             mkdir -p "$local_project"
             printf 'LOCAL_SUPABASE_PROJECT_DIR=%s\n' "$local_project" >> "$GITHUB_ENV"
@@ -106,6 +106,7 @@ jobs:
             supabase init
             node "$GITHUB_WORKSPACE/scripts/integration/prepare-local-supabase-project.mjs" "$local_project" --defer-scholarly-coordination
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Start the complete disposable Supabase stack
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: |
@@ -114,6 +115,7 @@ jobs:
             set -euo pipefail
             supabase start
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Reset the disposable database and replay the reviewed migration set
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: |
@@ -122,6 +124,7 @@ jobs:
             set -euo pipefail
             supabase db reset --local --no-seed
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Verify the database recorded the complete reviewed migration order
         run: |
           set -o pipefail
@@ -129,12 +132,12 @@ jobs:
             set -euo pipefail
             node scripts/integration/verify-local-migration-replay.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Exercise backup and restore with synthetic-only data
         shell: bash
         run: |
           set -o pipefail
           (
-            set -euo pipefail
             set -euo pipefail
             backup="$RUNNER_TEMP/eylo-synthetic-backup.dump"
             trap 'rm -f "$backup"' EXIT
@@ -150,6 +153,7 @@ jobs:
               "do \$\$ begin if (select count(*) from release_restore.synthetic_marker where marker = 'ephemeral-beta-backup-check') <> 1 then raise exception 'Synthetic backup restore verification failed'; end if; end \$\$;"
             echo 'PASS: synthetic-only disposable database backup restored and verified.'
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Prepare an earlier migration baseline for the upgrade-path check
         run: |
           set -o pipefail
@@ -157,6 +161,7 @@ jobs:
             set -euo pipefail
             node scripts/integration/prepare-local-migration-upgrade.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Seed one synthetic owner record at the migration baseline
         run: |
           set -o pipefail
@@ -164,6 +169,7 @@ jobs:
             set -euo pipefail
             node scripts/integration/seed-local-migration-upgrade-fixture.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Upgrade the disposable database through remaining local migrations
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: |
@@ -172,6 +178,7 @@ jobs:
             set -euo pipefail
             supabase db push --local --yes
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Verify the full upgrade history and preservation of synthetic owner data
         run: |
           set -o pipefail
@@ -180,12 +187,12 @@ jobs:
             node scripts/integration/verify-local-migration-replay.mjs
             node scripts/integration/verify-local-migration-upgrade-fixture.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Apply and verify Auth cascade grants after Auth role bootstrap
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         run: |
           set -o pipefail
           (
-            set -euo pipefail
             set -euo pipefail
             db_container="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
             test -n "$db_container"
@@ -196,13 +203,11 @@ jobs:
               docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < "$sql_file"
             done
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Export local-only service endpoints without printing generated keys
         run: |
           set -o pipefail
-          (
-            set -euo pipefail
-            node scripts/integration/export-local-supabase-env.mjs
-          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          node scripts/integration/export-local-supabase-env.mjs
       - name: Execute exact scholarly coordination recovery and PostgREST acceptance
         run: |
           set -o pipefail
@@ -210,6 +215,7 @@ jobs:
             set -euo pipefail
             node scripts/integration/test-scholarly-provider-recovery.mjs "$RUNNER_TEMP/eyloai-local-supabase"
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Verify shared scholarly provider coordination and private RPC boundary
         working-directory: ${{ runner.temp }}/eyloai-local-supabase
         shell: bash
@@ -217,12 +223,12 @@ jobs:
           set -o pipefail
           (
             set -euo pipefail
-            set -euo pipefail
             db_container="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
             test -n "$db_container"
             docker exec -i "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - \
               < "$GITHUB_WORKSPACE/tests/integration/scholarly-provider-coordination-postgres.sql"
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Exercise real local Auth, PostgREST, Storage, RLS, export, and deletion
         run: |
           set -o pipefail
@@ -230,15 +236,21 @@ jobs:
             set -euo pipefail
             node scripts/integration/test-local-supabase.mjs
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
       - name: Print sanitized disposable Auth/PostgreSQL failure context
         if: failure()
         shell: bash
         run: |
-          set +e
-          while IFS= read -r container; do
-            [ -n "$container" ] || continue
-            docker logs --since 10m "$container" 2>&1
-          done < <(docker ps -a --format '{{.Names}}' | grep -E 'supabase_(auth|db)_' || true) | node scripts/integration/print-local-auth-failure.mjs
+          set -o pipefail
+          (
+            set -euo pipefail
+            containers="$(docker ps -a --format '{{.Names}}')"
+            while IFS= read -r container; do
+              case "$container" in
+                supabase_auth_*|supabase_db_*) docker logs --since 10m "$container" ;;
+              esac
+            done <<< "$containers"
+          ) 2>&1 | node scripts/integration/print-local-auth-failure.mjs
       - name: Stop and remove the disposable Supabase stack
         if: always()
         shell: bash
@@ -248,7 +260,8 @@ jobs:
             set -euo pipefail
             if [ -d "$RUNNER_TEMP/eyloai-local-supabase/supabase" ]; then
               cd "$RUNNER_TEMP/eyloai-local-supabase"
-              supabase stop --no-backup || true
+              supabase stop --no-backup
             fi
-            
+
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."

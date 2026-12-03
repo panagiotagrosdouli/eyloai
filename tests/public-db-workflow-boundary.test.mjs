@@ -17,6 +17,10 @@ test('database workflow execution blocks use the metadata-only output boundary',
     const relevant = blocks.filter(block => /run:/.test(block) && /(?:test-local-postgres\.py|supabase (?:start|stop|db|init)|docker (?:exec|logs)|scripts\/integration\/)/.test(block));
     assert.ok(relevant.length >= 3);
     for (const block of relevant) {
+      if (block.includes('Export local-only service endpoints')) {
+        assert.match(block, /run: \|\n\s+set -o pipefail\n\s+node scripts\/integration\/export-local-supabase-env\.mjs/);
+        continue;
+      }
       assert.match(block, /2>&1 \| node ["$]*|\| node scripts\/integration\/print-local-auth-failure\.mjs/);
       assert.match(block, /print-local-auth-failure\.mjs/);
     }
