@@ -41,7 +41,8 @@
     "20261130113000_atomic_research_project.sql",
     "20261201193000_billing_webhook_owner_binding.sql",
     "20261202120000_eyra_explicit_memory.sql",
-    "20261203123000_analytics_canonical_profiles.sql"
+    "20261203123000_analytics_canonical_profiles.sql",
+    "20261203220000_eyra_memory_update_consent.sql"
   ],
   "files": [
     {
@@ -313,6 +314,12 @@
       "sha256": "54a490fc7fd7f6c0f889c1100130ff4f5a050943181a6aaeda83f25849d382cb",
       "classification": "canonical-local-replay",
       "reason": "Forward-only canonical analytics and trusted membership authorization; disposable replay only, no hosted application authorization."
+    },
+    {
+      "name": "20261203220000_eyra_memory_update_consent.sql",
+      "sha256": "316556e3642f748dad51f7a333d2aa699a9ecb9ef293f91f5a00e5ef27140c7e",
+      "classification": "canonical-local-replay",
+      "reason": "Enforce active owner consent for memory edits at the database boundary; disposable replay only, no hosted application authorization."
     }
   ]
 }

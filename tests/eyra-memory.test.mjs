@@ -53,3 +53,14 @@ test('curated restoration replay does not claim coverage for post-snapshot EYRA 
   assert.ok(runner.includes("if not bundle_replay:\n        sql((ROOT / 'tests/integration/eyra-memory-postgres.sql').read_text())"));
   assert.ok(runner.includes("restoration_excluded_tables = {'eylo_api_token_events', 'eyra_memory_preferences', 'eyra_memories'}"));
 });
+
+test('forward-only memory update migration requires consent without removing owner deletion', () => {
+  const name = '20261203220000_eyra_memory_update_consent.sql';
+  const sql = readFileSync(new URL('../supabase/migrations/' + name, import.meta.url), 'utf8');
+  assert.match(sql, /before update on public\.eyra_memories[\s\S]*?require_eyra_memory_consent/);
+  assert.match(sql, /alter policy eyra_memories_owner_update[\s\S]*?p\.long_term_memory_enabled/);
+  assert.doesNotMatch(sql, /drop policy|revoke delete/i);
+  assert.ok(plan.canonical_local_order.includes(name));
+  assert.equal(plan.files.find(file => file.name === name)?.sha256, createHash('sha256').update(sql).digest('hex'));
+  assert.equal(plan.remote_application_authorized, false);
+});
