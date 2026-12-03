@@ -60,12 +60,12 @@ select pg_temp.eyra_memory_assert(
   'revoked consent disables multilingual retrieval');
 select pg_temp.eyra_memory_assert((select count(*) = 2 from public.eyra_memories),
   'revocation retains the entry for user review and deletion');
-do $ declare refused boolean := false; begin
+do $$ declare refused boolean := false; begin
   begin
     update public.eyra_memories set content = 'Unauthorized edit after revocation' where user_id = auth.uid();
   exception when insufficient_privilege then refused := true; end;
   perform pg_temp.eyra_memory_assert(refused, 'revoked consent rejects memory updates');
-end $;
+end $$;
 select pg_temp.eyra_memory_assert((select count(*) = 0 from public.eyra_memories where content = 'Unauthorized edit after revocation'),
   'revoked memory content remains unchanged');
 delete from public.eyra_memories where user_id = auth.uid();
