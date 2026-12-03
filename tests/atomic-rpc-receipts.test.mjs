@@ -12,13 +12,16 @@ const owner = 'user-a';
 test('team invitation success requires the joined invitation and matching membership receipt', () => {
   const receipt = {
     invite: { id: 'invite-1', team_id: 'team-1', recipient_id: owner, status: 'joined' },
-    member: { team_id: 'team-1', user_id: owner, role: 'member' },
+    member: { id: '50000000-0000-4000-8000-000000000001', team_id: 'team-1', user_id: owner, role: 'member' },
   };
   assert.equal(requireAcceptedTeamInviteReceipt(receipt, {
     inviteId: 'invite-1', teamId: 'team-1', recipientId: owner,
   }), receipt);
   for (const mutate of [
     data => { data.invite.status = 'accepted'; },
+    data => { delete data.member.id; },
+    data => { data.member.id = 'not-a-uuid'; },
+    data => { data.member.role = 'owner'; },
     data => { data.invite.id = 'other'; },
     data => { data.member.team_id = 'other'; },
     data => { data.member.user_id = 'user-b'; },
@@ -88,4 +91,27 @@ test('atomic RPC callers validate receipts instead of treating transport success
   assert.match(repository, /requireResearchProjectReceipt\(data/);
   assert.match(repository, /requireRecurringTaskReceipt\(data/);
   assert.match(collaboration, /requireAcceptedTeamInviteReceipt\(receipt/);
+});
+
+test('monthly recurring receipts preserve calendar month-end and reject inconsistent children', () => {
+  const taskId = '10000000-0000-4000-8000-000000000001';
+  const receipt = {
+    completed: { id: taskId, user_id: owner, data: { status: 'done', recurrence: 'monthly', due_date: '2027-01-31' } },
+    next: { id: '10000000-0000-4000-8000-000000000002', user_id: owner, data: {
+      status: 'todo', recurrence: 'monthly', recurrence_parent_id: taskId,
+      recurrence_instance_date: '2027-02-28', due_date: '2027-02-28',
+    } },
+  };
+  assert.equal(requireRecurringTaskReceipt(receipt, { taskId, ownerId: owner }), receipt);
+  for (const mutate of [
+    data => { data.next.id = taskId; },
+    data => { data.next.data.status = 'done'; },
+    data => { data.next.data.recurrence_parent_id = data.next.id; },
+    data => { data.next.data.recurrence_instance_date = '2027-03-01'; },
+    data => { data.completed.data.due_date = '2027-02-30'; },
+  ]) {
+    const bad = structuredClone(receipt);
+    mutate(bad);
+    assert.throws(() => requireRecurringTaskReceipt(bad, { taskId, ownerId: owner }), { code: 'RPC_RECEIPT_INVALID' });
+  }
 });

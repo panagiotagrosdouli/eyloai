@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { shouldRetrieve, compactQuery, classifyEyraResearchIntent } from '../src/lib/eyra-retrieval-plan.mjs';
 
 test('research retrieval planner respects explicit modes and Greek/English intent', () => {
@@ -111,4 +112,33 @@ test('ambiguous clinical phrases do not silently initiate provider searches', ()
     assert.equal(result.request_kind, 'ambiguous_scientific', query);
   }
   assert.equal(classifyEyraResearchIntent('Find clinical trials', 'strategy').papers, true);
+});
+
+// Preserve the historical #738 corpus against the newer, more specific request-kind contract.
+const historicalScientificCases = JSON.parse(readFileSync(new URL('./fixtures/eyra-scientific-intents-v1.json', import.meta.url), 'utf8'));
+test('historical scientific intent corpus retains all 28 cases', () => {
+  assert.equal(historicalScientificCases.version, 1);
+  assert.equal(historicalScientificCases.cases.length, 28);
+  assert.deepEqual(new Set(historicalScientificCases.cases.map(item => item.language)), new Set(['en', 'el', 'el-Latn']));
+});
+for (const item of historicalScientificCases.cases) {
+  test('historical scientific intent: ' + item.id, () => {
+    const result = classifyEyraResearchIntent(item.prompt, 'strategy');
+    if (item.action === 'published_evidence_search') {
+      assert.equal(result.request_kind, 'scientific_literature');
+      assert.equal(result.papers, true);
+    } else if (item.action === 'experiment_design') {
+      assert.equal(result.request_kind, 'experiment_design');
+      assert.equal(result.papers, false);
+    } else {
+      assert.ok(!['scientific_literature', 'experiment_design'].includes(result.request_kind));
+      assert.equal(result.papers, false);
+    }
+  });
+}
+
+test('comparison within an experiment plan is distinct from a request for published evidence', () => {
+  assert.equal(classifyEyraResearchIntent('Plan a laboratory experiment to compare the two assays.', 'strategy').request_kind, 'experiment_design');
+  assert.equal(shouldRetrieve('Plan a laboratory experiment to compare the two assays.', 'strategy').papers, false);
+  assert.equal(shouldRetrieve('Find papers on how to design a controlled experiment.', 'strategy').papers, true);
 });
