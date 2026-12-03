@@ -5,6 +5,42 @@ export function scholarlyDoi(value) {
   try { doi = decodeURIComponent(doi); } catch { /* Opaque malformed encodings are not repaired by guessing. */ }
   return /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi.toLowerCase() : '';
 }
+const ARXIV_DOI_PREFIX = '10.48550/arxiv.';
+const ARXIV_RECORD_HOSTS = new Set(['arxiv.org', 'www.arxiv.org', 'export.arxiv.org']);
+
+// arXiv's documented identifier scheme:
+// https://info.arxiv.org/help/arxiv_identifier.html
+function arxivWorkId(identifier, allowRevision = false) {
+  if (identifier.length > 100) return '';
+  const workId = allowRevision ? identifier.replace(/v[1-9]\d*$/, '') : identifier;
+  const modern = /^(\d{2})(0[1-9]|1[0-2])\.(\d{4,5})$/.exec(workId);
+  if (modern) {
+    const [, year, month, sequence] = modern;
+    const date = Number(year + month);
+    return date >= 704 && sequence.length === (date < 1501 ? 4 : 5) && Number(sequence) > 0 ? workId : '';
+  }
+  const legacy = /^[a-z]+(?:-[a-z]+)?(?:\.[a-z]{2})?\/(\d{2})(0[1-9]|1[0-2])(\d{3})$/i.exec(workId);
+  if (!legacy) return '';
+  const [, year, month, sequence] = legacy;
+  const date = Number(year + month);
+  return (date >= 9107 || date <= 703) && Number(sequence) > 0 ? workId.toLowerCase() : '';
+}
+
+function arxivIdFromRecordUrl(value) {
+  if (typeof value !== 'string' || value.length > 256) return '';
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || !ARXIV_RECORD_HOSTS.has(url.hostname)
+      || url.username || url.password || url.port) return '';
+    const match = /^\/(abs|pdf|html)\/(.+)$/.exec(url.pathname);
+    if (!match) return '';
+    const [, section, identifier] = match;
+    return arxivWorkId(section === 'pdf' ? identifier.replace(/\.pdf$/, '') : identifier, true);
+  } catch {
+    return '';
+  }
+}
+
 const hasSummary = value => typeof value === 'string' && Boolean(value.trim());
 function sourceRecord(paper) {
   const provider = String(paper.source_index || paper.source || '').slice(0, 100);
@@ -19,7 +55,14 @@ function sourceRecord(paper) {
 
 function identityFor(paper) {
   const doi = scholarlyDoi(paper.doi) || scholarlyDoi(paper.url);
-  if (doi) return { key: `doi:${doi}`, basis: 'doi', doi };
+  if (doi) {
+    // Match only the unversioned arXiv DOI form. Keep explicit publisher and
+    // version-specific DOI suffixes opaque, even when an arXiv URL is present.
+    const arxivId = doi.startsWith(ARXIV_DOI_PREFIX) ? arxivWorkId(doi.slice(ARXIV_DOI_PREFIX.length)) : '';
+    return { key: arxivId ? `arxiv:${arxivId}` : `doi:${doi}`, basis: 'doi', doi };
+  }
+  const arxivId = arxivIdFromRecordUrl(paper.url);
+  if (arxivId) return { key: `arxiv:${arxivId}`, basis: 'provider_record_id' };
 
   const title = textKey(paper.title);
   const authors = textKey(paper.authors).split(' ').filter(author => author !== 'and').join(' ');
@@ -76,7 +119,8 @@ export function mergeScholarlyRecords(records) {
     if (!sameTitle) existing.metadata_conflict = true;
     // Only fill a missing abstract for matching DOI AND title. Never splice
     // abstracts, overwrite conflicting text, or enrich a title-only identity.
-    if (doi && sameTitle && !hasSummary(existing.summary) && hasSummary(paper.summary)) {
+    if (doi && sameTitle && !hasSummary(existing.summary) && hasSummary(paper.summary)
+      && doi === (scholarlyDoi(existing.doi) || scholarlyDoi(existing.url))) {
       existing.summary = paper.summary;
       existing.summary_source = provenance[0]?.provider || '';
     }

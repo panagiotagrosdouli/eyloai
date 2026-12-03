@@ -39,7 +39,23 @@ Local fixtures, disposable PostgreSQL, hosted staging, real public-provider call
 
 ## Public deployment identity probe
 
-Run `NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 npm run release:probe` in this managed environment (or `npm run release:probe` with direct network access). It only GETs public release, deployment-status and capabilities JSON and expects the current checkout SHA. A feature checkout is intentionally different from deployed main. HTTP200 HTML, missing/mismatched SHAs or disabled AI/contact/billing fail the probe. Even a pass does not prove ownership, hosted acceptance or market readiness. The latest explicit-main comparison matched `efbb07251ffced13ff3fabf6d1ee83eabad3129a` in both JSON endpoints but failed the capability requirements. Earlier SPA HTML failures are historical.
+Use the two-request path, which does not use scholarly discovery quota, to compare the public browser manifest and
+server provenance with any exact reviewed SHA, without checking out that commit:
+
+```sh
+NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 npm run release:probe -- --identity-only --commit <40-character-sha>
+```
+
+Omit `--commit` to use the current checkout. The default `npm run release:probe`
+also checks public capabilities and performs one scholarly smoke query, which
+consumes standard discovery quota. Use `--without-billing` for the non-paying
+pilot smoke scope (adapted from [#597](https://github.com/panagiotagrosdouli/eyloai/pull/597));
+this leaves AI, contact, and discovery checks enabled and does not change any
+billing settings. An identity-only report returns null for unexecuted capability
+and discovery checks. Mismatched SHAs, redirects, or HTML in place of JSON
+never establish deployment identity. Neither mode proves hosted account
+isolation, market readiness, or authorizes a release.
+
 
 ## Hosted discovery503: owner-side configuration checks
 

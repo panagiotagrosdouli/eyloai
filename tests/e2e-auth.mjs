@@ -210,6 +210,41 @@ try {
   await dataLab.getByLabel('Password').fill('Test-password-123');
   await dataLab.getByRole('button', { name: 'Continue with password' }).click();
   await dataLab.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
+  const workspaceHomeLink = dataLab.getByRole('link', { name: 'EYLO workspace home', exact: true });
+  const commandDialog = dataLab.getByRole('dialog', { name: 'EYLO command center', exact: true });
+  const focusedCommandInput = commandDialog.locator('[cmdk-input]:focus');
+  const focusedCloseCommand = commandDialog.locator('button[aria-label="Close command center"]:focus');
+  await workspaceHomeLink.focus();
+  await dataLab.keyboard.press('Control+k');
+  await focusedCommandInput.waitFor();
+  assert.equal(await workspaceHomeLink.count(), 0, 'modal command center must hide workspace controls from assistive technology');
+  await dataLab.keyboard.press('Shift+Tab');
+  await focusedCloseCommand.waitFor();
+  await dataLab.keyboard.press('Tab');
+  await focusedCommandInput.waitFor();
+  await dataLab.keyboard.press('Escape');
+  await commandDialog.waitFor({ state: 'hidden' });
+  await dataLab.locator('a[aria-label="EYLO workspace home"]:focus').waitFor();
+
+  await dataLab.setViewportSize({ width: 390, height: 844 });
+  await dataLab.getByRole('button', { name: 'Open navigation menu', exact: true }).click();
+  const mobilePanel = dataLab.locator('#mobile-navigation-panel');
+  const mobileSearch = mobilePanel.getByRole('button', { name: /Search everything/ });
+  await mobileSearch.focus();
+  await dataLab.keyboard.press('Enter');
+  await focusedCommandInput.waitFor();
+  await dataLab.keyboard.press('Escape');
+  await commandDialog.waitFor({ state: 'hidden' });
+  await mobilePanel.locator('button:focus').filter({ hasText: 'Search everything' }).waitFor();
+  await mobileSearch.press('Enter');
+  await commandDialog.getByRole('option', { name: 'Library', exact: true }).click();
+  await dataLab.waitForURL('**/library');
+  await dataLab.locator('main#main-content:focus').waitFor();
+  await commandDialog.waitFor({ state: 'hidden' });
+  await mobilePanel.waitFor({ state: 'detached' });
+  await dataLab.setViewportSize({ width: 1365, height: 900 });
+  console.log('PASS fixture: command center modal isolation, keyboard focus loop, dismissal focus restoration, and mobile destination focus.');
+
   const canary = 'SENSITIVE_LOCAL_CSV_CANARY_7729';
   const originalCsv = Buffer.from('sample,score\n' + canary + ',1\nB,2\nC,\n');
   const digestOf = content => createHash('sha256').update(content).digest('hex');
@@ -313,6 +348,14 @@ try {
   assert.match(comparisonCsv, /Pearson correlation \(r\)/);
   assert.match(comparisonCsv, /Complete pairs used/);
   assert.equal(comparisonCsv.includes(canary), false, 'comparison export must not include private source values');
+  await dataLab.locator('input[type="file"]').setInputFiles({
+    name: 'high-offset-relationship.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('offset,score\n9007199254740900,0\n9007199254740901,1\n9007199254740902,2\n9007199254740903,3\n'),
+  });
+  await dataLab.getByLabel('Minimum disclosure cell size').selectOption('1');
+  await dataLab.getByRole('img', { name: 'Scatter plot of offset against score using a sample of 4 complete rows' }).waitFor();
+  assert.match(await comparisonStatus.innerText(), /Pearson correlation, r\s+1(?:\s|$)/,
+    'an exact linear relationship keeps r=1 even when values have a large common offset');
   await dataLab.locator('input[type="file"]').setInputFiles({
     name: 'grouped-study.csv', mimeType: 'text/csv',
     buffer: Buffer.from('group,score\ncontrol,1\ncontrol,3\ntreatment,5\ntreatment,7\nrare,987654321\n,9\n'),

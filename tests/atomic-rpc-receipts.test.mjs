@@ -90,7 +90,8 @@ test('atomic RPC callers validate receipts instead of treating transport success
   const collaboration = readFileSync(new URL('../src/pages/CollaborationTools.jsx', import.meta.url), 'utf8');
   assert.match(repository, /requireResearchProjectReceipt\(data/);
   assert.match(repository, /requireRecurringTaskReceipt\(data/);
-  assert.match(collaboration, /requireAcceptedTeamInviteReceipt\(receipt/);
+  assert.match(collaboration, /acceptTeamInvitation\(requireSupabase\(\),\s*\{/);
+  assert.match(collaboration, /requireAcceptedTeamInviteReceipt\(accepted/);
 });
 
 test('monthly recurring receipts preserve calendar month-end and reject inconsistent children', () => {

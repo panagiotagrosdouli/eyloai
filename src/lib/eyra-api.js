@@ -596,7 +596,10 @@ function diversifyPapers(papers, limit) {
       selectedIds.add(paper._dedupeKey);
     }
   });
-  return selected.sort((a, b) => b.discovery_score - a.discovery_score);
+  // Keep the source-balanced prefix in place. Sorting the selected pool again
+  // by score would undo the provider round-robin above and can leave the first
+  // page dominated by a single index.
+  return selected;
 }
 
 function normalizeRankingProfile(query, options = {}) {

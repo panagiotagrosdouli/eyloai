@@ -50,3 +50,25 @@ effects before merging. Do not bulk-delete branches.
   deliberate **NO-GO**. Closed Beta, Public Beta and Commercial Production
   are not approved by green fixture tests or a live URL. Scientific and
   legal/pilot evidence also remains separate from automated checks.
+
+## Third workstream after the Preview build limit
+
+- A two-request identity probe checks the browser manifest and server SHA
+  without sending a query to scholarly providers. It correctly reported
+  `957ed32` still deployed when expecting `72f7c67`. Both files agreed on the
+  older SHA. GitHub's Vercel statuses for #753 and #754 reported the free build
+  limit. This does not establish why a specific production rollout is absent.
+  Do not repeat deployment attempts while the limit applies.
+- Data Lab regressions recovered Pearson `r = 1` for exactly affine
+  high-offset inputs and sample standard deviation `1` for consecutive
+  representable values. The previous code produced approximately `0.9`
+  and `1.2247`, respectively. These are deterministic numeric fixtures, not
+  external scientific or healthcare validation.
+- Chromium reproduced the command palette leaving background navigation
+  exposed as accessible, then verified that the corrected dialog hides it,
+  keeps Tab navigation inside, restores focus on desktop and mobile dismissal,
+  and sends focus to the selected destination. The same browser test runs in
+  the existing Product Quality workflow.
+- Two local multilingual fixtures passed 38 checks for request and language
+  policy. No real model language performance or independent scientific
+  acceptance is claimed by this checkpoint.

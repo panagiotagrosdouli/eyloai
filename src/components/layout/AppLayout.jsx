@@ -186,7 +186,7 @@ export default function AppLayout() {
       if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) setToolsOpen(false);
     };
     const closeWithKeyboard = event => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) {
         setToolsOpen(false);
         setMobileOpen(false);
       }
@@ -197,18 +197,18 @@ export default function AppLayout() {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', closeWithKeyboard);
     };
-  }, []);
+  }, [commandOpen, eyraOpen]);
 
   useEffect(() => {
     const open = event => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!eyraOpen && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandOpen(true);
       }
     };
     window.addEventListener('keydown', open);
     return () => window.removeEventListener('keydown', open);
-  }, [aiAvailable]);
+  }, [eyraOpen]);
 
   useEffect(() => {
     const openEyra = () => {
@@ -340,7 +340,13 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100vh-4.75rem)] pb-24 lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
-      <GlobalCommandCenter open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
+        setCommandOpen(false);
+        if (selectedDestination) {
+          setMobileOpen(false);
+          setToolsOpen(false);
+        }
+      }} />
       <EyraCommandCenter open={eyraOpen} onClose={() => setEyraOpen(false)} resourceContext={eyraResourceContext} />
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Primary mobile navigation">
