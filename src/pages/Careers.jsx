@@ -1,11 +1,15 @@
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib/eyra-api';
-import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
 import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, filterCareerItemsByRegion, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
+
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { createCareerGoalRecord, verifiedCareerGoal } from '@/lib/career-plan.mjs';
 
 const TOPICS = ['PhD climate research', 'postdoctoral AI', 'public health research'];
 const REVIEW_FLAG_LABELS = {
