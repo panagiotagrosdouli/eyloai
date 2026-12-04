@@ -206,3 +206,38 @@ test('default full-platform evidence is intentionally NOT_RUN and the CLI return
   assert.equal(cli.status, 1);
   assert.equal(JSON.parse(cli.stdout).decision, 'NO-GO');
 });
+
+
+test('all hosted full-platform report categories require the exact immutable Preview deployment', () => {
+  const selectors = [
+    input => input.fullEvidence.products['1'],
+    input => input.fullEvidence.schema,
+    input => input.fullEvidence.site,
+    input => input.fullEvidence.workflows.team_to_meeting,
+    input => input.fullEvidence.additional_inventory_review,
+    input => {
+      input.inventory.additional_features = ['Extra feature'];
+      return input.fullEvidence.additional_features['Extra feature'] = pass(PRODUCT_ACCEPTANCE);
+    },
+  ];
+  for (const select of selectors) {
+    for (const wrong of [undefined, 'dpl_different123']) {
+      const input = fixture();
+      select(input).vercel_deployment_id = wrong;
+      const result = evaluate(input);
+      assert.equal(result.underlying_workspace_decision, 'READY_FOR_OWNER_REVIEW');
+      assert.equal(result.decision, 'NO-GO');
+      assert.match(JSON.stringify(result), /exact immutable Vercel Preview deployment ID/);
+    }
+  }
+});
+
+test('UUID letter case cannot represent a second independent acceptance actor', () => {
+  const input = fixture();
+  const actor = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+  input.fullEvidence.products['1'].test_user_ids = [actor, actor.toUpperCase()];
+  const result = evaluate(input);
+  assert.equal(result.underlying_workspace_decision, 'READY_FOR_OWNER_REVIEW');
+  assert.equal(result.decision, 'NO-GO');
+  assert.match(result.products[0].reasons.join(' '), /Two distinct/);
+});
