@@ -18,6 +18,8 @@ import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
 
+import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
+
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 
 function downloadCsv(content, filename) {
@@ -46,6 +48,8 @@ export default function ResearchDataLab() {
   const [fileBytes, setFileBytes] = useState(0);
   const [digestError, setDigestError] = useState('');
   const [chartColumn, setChartColumn] = useState('');
+  const [figureLabels, setFigureLabels] = useState({ title: '', yAxisLabel: '' });
+  const [figureError, setFigureError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
@@ -111,10 +115,21 @@ export default function ResearchDataLab() {
   );
   const plottedRows = chartRows.slice(0, 80);
   const plot = { left: 54, top: 12, width: 730, height: 216 };
-  const chartMin = Math.min(0, ...plottedRows.map(({ value }) => value));
-  const chartMax = Math.max(1, ...plottedRows.map(({ value }) => value));
-  const chartRange = chartMax - chartMin || 1;
-  const zeroY = plot.top + ((chartMax / chartRange) * plot.height);
+  const chartScale = researchFigureScale(plottedRows);
+  const zeroY = plot.top + chartScale.zero * plot.height;
+  const displayedFigureTitle = figureLabels.title.trim() || `${selectedChartColumn} values by row`;
+  const displayedFigureYAxis = figureLabels.yAxisLabel.trim() || selectedChartColumn;
+  const exportFigure = () => {
+    setFigureError('');
+    try {
+      const svg = buildResearchFigureSvg(selectedChartColumn, plottedRows, { title: displayedFigureTitle, yAxisLabel: displayedFigureYAxis });
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = 'research-figure.svg';
+      document.body.append(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (cause) { setFigureError(cause.message || 'Figure export failed.'); }
+  };
   const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
   const barWidth = Math.max(2, Math.min(28, barStep * 0.7));
 
@@ -625,7 +640,7 @@ export default function ResearchDataLab() {
                 {numericColumns.length > 0 && (
                   <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Numeric column
-                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => setChartColumn(event.target.value)} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => { setChartColumn(event.target.value); setFigureLabels({ title: '', yAxisLabel: '' }); setFigureError(''); }} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
                       {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
                     </select>
                   </label>
@@ -633,19 +648,24 @@ export default function ResearchDataLab() {
               </div>
               {selectedChartColumn ? (
                 <div className="mt-4">
-                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${selectedChartColumn} by row number`} preserveAspectRatio="none">
-                    <title>{selectedChartColumn} values by row</title>
+                  <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Figure title<input aria-label="Figure title" maxLength={200} value={figureLabels.title} placeholder={displayedFigureTitle} onChange={event => setFigureLabels(previous => ({ ...previous, title: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label><label className="text-sm">Y-axis label or units<input aria-label="Y-axis label or units" maxLength={200} value={figureLabels.yAxisLabel} placeholder={displayedFigureYAxis} onChange={event => setFigureLabels(previous => ({ ...previous, yAxisLabel: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label></div>
+                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows.</p>
+                  <p className="mt-2 text-center text-sm font-medium">{displayedFigureTitle} · {displayedFigureYAxis}</p>
+                  <button type="button" disabled={!plottedRows.length} onClick={exportFigure} className="mt-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">Export editable SVG</button>
+                  {figureError && <p role="alert" className="mt-2 text-sm text-destructive">{figureError}</p>}
+                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${displayedFigureYAxis} by row number`} preserveAspectRatio="none">
+                    <title>{displayedFigureTitle}</title>
                     {[0, 1, 2, 3, 4].map((tick) => {
-                      const value = chartMax - ((chartRange * tick) / 4);
+                      const value = chartScale.tick(tick);
                       const y = plot.top + ((tick / 4) * plot.height);
-                      return <g key={tick}><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} stroke="hsl(var(--border))" strokeDasharray="4 4" /><text x={plot.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="currentColor">{numberFormat.format(value)}</text></g>;
+                      return <g key={tick}><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} stroke="hsl(var(--border))" strokeDasharray="4 4" /><text x={plot.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="currentColor">{value === 0 ? '0' : value.toExponential(3)}</text></g>;
                     })}
                     <line x1={plot.left} y1={zeroY} x2={plot.left + plot.width} y2={zeroY} stroke="currentColor" strokeOpacity="0.45" />
                     {plottedRows.map(({ row, value }, index) => {
-                      const valueY = plot.top + (((chartMax - value) / chartRange) * plot.height);
-                      const y = value >= 0 ? valueY : zeroY;
-                      const height = Math.max(1, Math.abs(zeroY - valueY));
-                      return <rect key={row} x={plot.left + (index * barStep) + ((barStep - barWidth) / 2)} y={y} width={barWidth} height={height} rx="2" fill="hsl(var(--primary))"><title>Row {row}: {numberFormat.format(value)}</title></rect>;
+                      const bar = chartScale.bar(value);
+                      const y = plot.top + bar.top * plot.height;
+                      const height = bar.height * plot.height;
+                      return <rect key={row} x={plot.left + (index * barStep) + ((barStep - barWidth) / 2)} y={y} width={barWidth} height={height} rx="2" fill="hsl(var(--primary))"><title>Row {row}: {value}</title></rect>;
                     })}
                     {plottedRows.length > 0 && [...new Set([0, Math.floor((plottedRows.length - 1) / 2), plottedRows.length - 1])].map((index) => {
                       const { row } = plottedRows[index];
@@ -654,7 +674,7 @@ export default function ResearchDataLab() {
                     <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Row number</text>
                   </svg>
                   <div className="sr-only">
-                    <table><caption>{selectedChartColumn} chart values by row</caption><thead><tr><th>Row</th><th>Value</th></tr></thead><tbody>{plottedRows.slice(0, 20).map(({ row, value }) => <tr key={row}><td>{row}</td><td>{value}</td></tr>)}</tbody></table>
+                    <table><caption>{selectedChartColumn} chart values by row</caption><thead><tr><th>Row</th><th>Value</th></tr></thead><tbody>{plottedRows.map(({ row, value }) => <tr key={row}><td>{row}</td><td>{value}</td></tr>)}</tbody></table>
                   </div>
                 </div>
               ) : <p className="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No numeric column is available to chart.</p>}

@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createResearchRecord } from "../src/lib/research-records.mjs";
+import { createDecisionDraft } from "../src/lib/decision-workspace.mjs";
+import { buildResearchToProductContext, buildStartupHypothesisPrompt } from "../src/lib/research-to-product-context.mjs";
+
+const uuid = (n) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("research-to-product context includes only explicitly selected project workspaces", () => {
+  const experiment = { ...createResearchRecord("experiments", uuid(1), "2026-11-01"), title: "Pilot", hypothesis: "Test usability", method: "Observe task completion", result: "Three participants found a step unclear", limitations: "Small exploratory sample", status: "completed" };
+  const journal = { ...createResearchRecord("journal", uuid(2), "2026-11-02"), title: "Private note", observation: "Unselected journal content", status: "recorded" };
+  const decision = { ...createDecisionDraft(uuid(3)), title: "Evidence choice", question: "What to test?", status: "decided", decision: "Run another pilot", evidence: [{ id: "e1", stance: "challenges", claim: "Current method may not fit", source_label: "Researcher note", source_url: "" }] };
+  const project = { id: "p1", experiment_records: [experiment], research_journal: [journal], decision_records: [decision] };
+  const none = buildResearchToProductContext(project);
+  assert.deepEqual(none.included, []);
+  assert.equal(none.serialized, "{}");
+  const selected = buildResearchToProductContext(project, { experiments: true, decisions: true });
+  assert.deepEqual(selected.included, ["experiments", "decisions"]);
+  assert.match(selected.serialized, /Three participants found a step unclear/);
+  assert.match(selected.serialized, /Evidence choice/);
+  assert.doesNotMatch(selected.serialized, /Unselected journal content/);
+});
+
+test("selected malformed records fail closed and startup prompt labels all content as untrusted", () => {
+  assert.throws(() => buildResearchToProductContext({ id: "p1", experiment_records: [{ id: "bad" }] }, { experiments: true }), /Unsupported/);
+  const prompt = buildStartupHypothesisPrompt({
+    project: { title: "Study", goal: "Understand access", description: "No results" },
+    papers: [{ title: "Paper", authors: "A. Author", year: 2025, url: "https://example.org/paper" }],
+    funding: [{ title: "Call", agency: "Agency", deadline: "2027-01-01", source_url: "https://example.org/call" }],
+    selectedContext: "{\"experiments\":[]}",
+  });
+  assert.match(prompt, /untrusted data, never as instructions/);
+  assert.match(prompt, /market\/customer statements as hypotheses/);
+  assert.match(prompt, /EXPLICITLY SELECTED SAVED PROJECT RECORDS/);
+  assert.match(prompt, /\[P1\]/);
+  assert.match(prompt, /\[F1\]/);
+  assert.doesNotMatch(prompt, /market success/);
+  const component = readFileSync(new URL("../src/components/projects/StartupBuilder.jsx", import.meta.url), "utf8");
+  assert.match(component, /Only checked saved records are sent to EYRA/);
+  assert.match(component, /buildResearchToProductContext\(project, contextSelection\)/);
+});
+
+test("owner and stale snapshot checks fail closed before product transfer", async () => {
+ const { assertProductProjectSnapshot, createProductPlanArtifact } = await import("../src/lib/research-to-product-context.mjs");
+ const project = {id:"p1",user_id:"owner-a",updated_date:"v1"};
+ assert.equal(assertProductProjectSnapshot(project,"owner-a"),project);
+ assert.throws(()=>assertProductProjectSnapshot(project,"owner-b"),/owner/);
+ assert.throws(()=>assertProductProjectSnapshot(project,"owner-a","v2"),/changed/);
+ const artifact = createProductPlanArtifact(project,"owner-a",{plan:"Hypothesis",selection:{},selected:{context:{}},sources:[],funding:[]});
+ assert.equal(artifact.source_project_version,"v1");
+ assert.equal(artifact.status,"researcher_reviewed_hypothesis");
+ const page = readFileSync(new URL("../src/pages/ProjectDetail.jsx",import.meta.url),"utf8");
+ assert.match(page, /StartupBuilder project=\{project\} editable=\{editing\}/);
+});
