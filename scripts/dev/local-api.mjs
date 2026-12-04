@@ -14,7 +14,7 @@ export function localApiPlugin() {
     async configureServer(server) {
       const files = await readdir(resolve(root, 'api'));
       routes = new Map(files.filter(file => file.endsWith('.js')).map(file => [
-        `/api/${file.slice(0, -3)}`, { file, query: '' },
+        \`/api/\${file.slice(0, -3)}\`, { file, query: '' },
       ]));
       const hosting = JSON.parse(await readFile(resolve(root, 'vercel.json'), 'utf8'));
       for (const rewrite of hosting.rewrites || []) {
@@ -50,14 +50,14 @@ export function localApiPlugin() {
               chunks.push(chunk);
             }
             const body = Buffer.concat(chunks).toString('utf8');
-            if (/^application\\/json\\b/i.test(request.headers['content-type'] || '')) {
+            if (/^application\/json\b/i.test(request.headers['content-type'] || '')) {
               try { request.body = body ? JSON.parse(body) : {}; }
               catch { return response.status(400).json({ error: 'Invalid JSON request body.' }); }
             } else request.body = body;
           }
           await module.default(request, response);
         } catch {
-          server.config.logger.error(`Local API handler failed: ${url.pathname}`);
+          server.config.logger.error(\`Local API handler failed: \${url.pathname}\`);
           if (!response.headersSent) response.status(500).json({ error: 'Local API request failed.' });
           else response.end();
         }
