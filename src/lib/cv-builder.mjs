@@ -44,12 +44,14 @@ export function cvPlainText(cv) {
   const sections = [["Professional summary", value.summary], ["Skills", value.skills], ["Experience", value.experience], ["Education", value.education], ["Selected publications", value.publications], ["Research experience", value.research], ["Languages", value.languages], ["Qualifications", value.qualifications]].filter(([, body]) => body);
   return [value.name, value.headline, [value.email, value.location, value.website].filter(Boolean).join(" · "), ...sections.flatMap(([heading, body]) => [heading, body])].filter(Boolean).join("\n\n");
 }
+/** @param {any} cv @param {{regularFont?: ArrayBuffer, boldFont?: ArrayBuffer}} fonts */
 export function createCvPdf(cv, { regularFont, boldFont } = {}) {
   if (!(regularFont instanceof ArrayBuffer) || !(boldFont instanceof ArrayBuffer)) throw new Error("Unicode fonts are required for CV PDF export.");
   const encode = bytes => { let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); };
   const value = validateCvDraft(cv);
   const pdf = new jsPDF({ unit: "pt", format: "a4", putOnlyUsedFonts: true });
-  for (const [style, font] of [["normal", regularFont], ["bold", boldFont]]) {
+  for (const style of ["normal", "bold"]) {
+    const font = style === "normal" ? regularFont : boldFont;
     const filename = `LiberationSans-${style}.ttf`;
     pdf.addFileToVFS(filename, encode(new Uint8Array(font)));
     pdf.addFont(filename, "LiberationSans", style);
