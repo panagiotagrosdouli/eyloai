@@ -4,6 +4,8 @@ const SOURCE_CONFIG = Object.freeze({
   LifeTask: { label: 'Tasks and study plan', href: item => `/life?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description', 'course', 'syllabus_item'] },
   LifeGoal: { label: 'Goals', href: item => `/life/goals?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description'] },
   FlashcardDeck: { label: 'Flashcards', href: item => `/flashcards?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description', 'course'] },
+  LearningCourse: { label: 'Learning courses', href: item => `/learn?course=${encodeURIComponent(item.id)}`, fields: ['title', 'subject', 'description'] },
+  LearningLesson: { label: 'Learning lessons', href: item => `/learn?course=${encodeURIComponent(item.course_id)}&lesson=${encodeURIComponent(item.id)}`, fields: ['title', 'objective', 'content'] },
   CalendarEvent: { label: 'Calendar', href: item => `/calendar?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description', 'project_title'] },
   SavedPaper: { label: 'Saved research', href: item => `/library?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'abstract', 'authors', 'doi'] },
   Idea: { label: 'Ideas', href: item => `/ideas?focus=${encodeURIComponent(item.id)}`, fields: ['title', 'description', 'content'] },
@@ -34,9 +36,10 @@ export function normalizeSearchPage(payload, source) {
       sourceLabel: SOURCE_CONFIG[source].label,
       title: row.title.slice(0, 240),
       snippet: typeof row.snippet === 'string' ? row.snippet.slice(0, 500) : '',
+      ...(typeof row.course_id === 'string' ? { courseId: row.course_id } : {}),
       updatedDate: typeof row.updated_date === 'string' ? row.updated_date : null,
       score: Number.isFinite(Number(row.score)) ? Number(row.score) : null,
-      href: SOURCE_CONFIG[source].href({ id: row.id, area: row.area }),
+      href: SOURCE_CONFIG[source].href({ id: row.id, area: row.area, course_id: row.course_id }),
     };
   });
   return { items, total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) };
@@ -52,8 +55,13 @@ export async function searchSourcePage({ rpc, source, query, page = 1, pageSize 
   }
   const requestedPage = Math.max(1, Math.min(10000, Math.floor(Number(page) || 1)));
   const requestedSize = Math.max(1, Math.min(50, Math.floor(Number(pageSize) || UNIVERSAL_SEARCH_PAGE_SIZE)));
-  const rpcName = source === 'EyloFile' ? 'search_private_files' : 'search_workspace_records';
+  const rpcName = source === 'EyloFile' ? 'search_private_files' : source === 'LearningCourse' || source === 'LearningLesson' ? 'search_learning_records' : 'search_workspace_records';
   const args = source === 'EyloFile' ? {
+    p_query: term,
+    p_page: requestedPage,
+    p_page_size: requestedSize,
+  } : source === 'LearningCourse' || source === 'LearningLesson' ? {
+    p_source: source,
     p_query: term,
     p_page: requestedPage,
     p_page_size: requestedSize,

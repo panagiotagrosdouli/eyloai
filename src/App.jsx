@@ -8,7 +8,6 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'r
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
 import { WorkspaceNavigationProvider } from '@/components/layout/WorkspaceNavigationProvider';
-import ThemeWelcomeChoice from '@/components/marketing/ThemeWelcomeChoice';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { redactAnalyticsEvent } from '@/lib/product-analytics';
 import Login from '@/pages/Login';
@@ -211,7 +210,6 @@ function App() {
         <Router basename={import.meta.env.BASE_URL === '/eyloai/' ? '/eyloai' : '/'}>
           <WorkspaceNavigationProvider>
           <ScrollToTop />
-          <ThemeWelcomeChoice />
           <RouteErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Routes>

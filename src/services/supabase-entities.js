@@ -36,7 +36,7 @@ function containsSavedEyraOutput(value = {}) {
 
 const PROFILE_FIELDS = [
   'full_name', 'user_type', 'bio', 'research_interests', 'skills',
-  'organization', 'country', 'career_goal', 'startup_interest',
+  'organization', 'country', 'career_goal', 'startup_interest', 'onboarding_completed_at',
 ];
 
 function pickProfileFields(value = {}) {

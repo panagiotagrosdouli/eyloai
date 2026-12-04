@@ -250,8 +250,10 @@ test("remaining foreign-key indexes are additive and precede peer review hardeni
     ]
   ];
   const source = sources[name];
-  assert.equal(plan.canonical_local_order.at(-2), name);
-  assert.equal(plan.canonical_local_order.at(-1), "20261204150000_peer_review_authorization_and_revisions.sql");
+  const foreignKeyIndex = plan.canonical_local_order.indexOf(name);
+  const peerReviewIndex = plan.canonical_local_order.indexOf("20261204150000_peer_review_authorization_and_revisions.sql");
+  assert.ok(foreignKeyIndex < peerReviewIndex);
+  assert.equal(peerReviewIndex + 1, plan.canonical_local_order.indexOf("20261204170000_personalized_onboarding_goals.sql"));
   assert.equal(plan.files.find(row => row.name === name).sha256, createHash("sha256").update(source).digest("hex"));
   const statements = source.replace(/^--.*$/gm, "").split(";").map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean);
   assert.deepEqual(statements, expected.map(([index, table, columns]) =>
