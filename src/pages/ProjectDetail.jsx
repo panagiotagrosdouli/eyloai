@@ -28,6 +28,7 @@ import ResearchRoadmapStudio from '@/components/projects/ResearchRoadmapStudio';
 import ResearchWorkflowNavigation from '@/components/projects/ResearchWorkflowNavigation';
 import ScientificEvaluationPanel from '@/components/projects/ScientificEvaluationPanel';
 import ScientificQualityReview from '@/components/projects/ScientificQualityReview';
+import ProjectKnowledgeTimeline from '@/components/projects/ProjectKnowledgeTimeline';
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 import { searchAllPapers, searchOpenAlexAuthors } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
@@ -823,6 +824,7 @@ Rules:
       {/* Project tasks, notes, and meetings form one timeline. */}
       {activeTab === 'timeline' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+          <ProjectKnowledgeTimeline project={project} />
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-labelledby="project-planner-title">
             <h2 id="project-planner-title" className="text-base font-semibold">Research Project Planner</h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
