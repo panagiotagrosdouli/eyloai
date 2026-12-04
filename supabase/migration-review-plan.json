@@ -42,7 +42,8 @@
     "20261201193000_billing_webhook_owner_binding.sql",
     "20261202120000_eyra_explicit_memory.sql",
     "20261203123000_analytics_canonical_profiles.sql",
-    "20261203220000_eyra_memory_update_consent.sql"
+    "20261203220000_eyra_memory_update_consent.sql",
+    "20261204073400_cover_remaining_foreign_keys.sql"
   ],
   "files": [
     {
@@ -320,6 +321,12 @@
       "sha256": "316556e3642f748dad51f7a333d2aa699a9ecb9ef293f91f5a00e5ef27140c7e",
       "classification": "canonical-local-replay",
       "reason": "Enforce active owner consent for memory edits at the database boundary; disposable replay only, no hosted application authorization."
+    },
+    {
+      "name": "20261204073400_cover_remaining_foreign_keys.sql",
+      "sha256": "44496e71f69e5595cd819ebe72c5ea474a04c06b77ecae2d60717703e7aceb34",
+      "classification": "canonical-local-replay",
+      "reason": "Additive coverage for five remaining foreign keys; disposable PostgreSQL replay only, no remote application approval."
     }
   ]
 }
