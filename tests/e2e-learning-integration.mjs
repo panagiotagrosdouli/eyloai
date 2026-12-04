@@ -1163,7 +1163,7 @@ try {
   assert.equal(await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByLabel('Proposal type').inputValue(), 'grant_proposal');
   assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), 'Researcher-edited work package title');
   assert.equal(await page.getByLabel('Excellence', { exact: true }).inputValue(), 'Researcher-edited Excellence section.');
-  assert.equal(await page.getByRole('button', { name: 'Export Markdown', exact: true }).isDisabled(), false, 'a saved exact-revision researcher approval survives reload');
+  assert.equal(await grantStudio.getByRole('button', { name: 'Export Markdown', exact: true }).isDisabled(), false, 'a saved exact-revision researcher approval survives reload');
   assert.equal(tables.projects[0].data.research_proposal.autonomous_run.output_kind, 'grant_proposal');
   console.log('PASS fixture: grant call quotes + critical confirmation → same autonomous scholarly proposal engine → editable work package → owner-scoped save/reload and approval-gated export; no workplan write.');
 
