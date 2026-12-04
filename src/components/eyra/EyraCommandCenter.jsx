@@ -870,10 +870,10 @@ The saved record was returned by the server. Check the workspace for the final r
           role="dialog"
           aria-modal="true"
           aria-labelledby="eyra-dialog-title"
-          className="relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1060px,calc(100vw-2rem))] sm:rounded-[32px]"
+          className="eyra-command-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-[32px]"
         >
           {/* Calm conversation header: history and tools live below, not above the transcript. */}
-          <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
+          <div className="eyra-command-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="hidden rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-cyan-400/10 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
@@ -903,9 +903,9 @@ The saved record was returned by the server. Check the workspace for the final r
 
           {/* Messages */}
           <div ref={conversationScrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
-            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'justify-center' : ''}`}>
+            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
               {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
-                <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
+                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
                   <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
                   <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
