@@ -220,7 +220,7 @@ test("curated restoration manifest resolves every pinned SQL source before dispo
   }
 });
 
-test("remaining foreign-key indexes are additive and pinned at the end of canonical replay", () => {
+test("remaining foreign-key indexes are additive and precede peer review hardening in canonical replay", () => {
   const name = "20261204073400_cover_remaining_foreign_keys.sql";
   const expected = [
     [
@@ -250,7 +250,8 @@ test("remaining foreign-key indexes are additive and pinned at the end of canoni
     ]
   ];
   const source = sources[name];
-  assert.equal(plan.canonical_local_order.at(-1), name);
+  assert.equal(plan.canonical_local_order.at(-2), name);
+  assert.equal(plan.canonical_local_order.at(-1), "20261204150000_peer_review_authorization_and_revisions.sql");
   assert.equal(plan.files.find(row => row.name === name).sha256, createHash("sha256").update(source).digest("hex"));
   const statements = source.replace(/^--.*$/gm, "").split(";").map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean);
   assert.deepEqual(statements, expected.map(([index, table, columns]) =>
