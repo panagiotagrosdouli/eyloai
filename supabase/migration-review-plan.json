@@ -359,7 +359,7 @@
     },
     {
       "name": "20261204210000_supervision_idempotent_submission.sql",
-      "sha256": "8271f4034c1678dbc2ae4619dec2638d95af4eb0a38a00e5bf4473190eea00c4",
+      "sha256": "bc600505f1b0ac5d973c820b8289c271bf04579ce24e76d2c0a1beb355c6b017",
       "classification": "canonical-local-replay",
       "reason": "Bind supervision submission retries to an owner-scoped UUID and exact immutable snapshot; disposable replay only, no hosted migration authorization."
     }

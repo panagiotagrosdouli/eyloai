@@ -26,7 +26,9 @@ begin
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(owner_id::text || ':' || p_request_id::text, 0));
   select * into saved from public.eylo_peer_submissions
-  where user_id=owner_id and request_id=p_request_id limit 1 for update;
+  -- The owner/request advisory lock already serializes retries. Snapshots are
+  -- immutable: authenticated callers intentionally have no UPDATE privilege.
+  where user_id=owner_id and request_id=p_request_id limit 1;
   if found then
     if saved.reviewer_id is distinct from p_reviewer_id or saved.title is distinct from p_title or saved.content is distinct from p_content then
       raise exception 'The submission retry key belongs to different content' using errcode = '22023';
