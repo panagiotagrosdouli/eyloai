@@ -1,3 +1,4 @@
+import { parseSmartImportCsv, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
 import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
@@ -14,7 +15,6 @@ import ProjectDocumentWorkspace, {
 import {
   createPersonalToken,
   evaluateSheetCell,
-  importSheetCsv,
   readSheet,
   runRecoveryChecks,
   searchCanonicalMemory,
@@ -248,6 +248,12 @@ export function Spreadsheet() {
 }
 function SheetEditor({ project, draft, setDraft, busy, setError }) {
   const [showValues, setShowValues] = useState(false);
+  const [csvPreview, setCsvPreview] = useState(null);
+  const [csvLabels, setCsvLabels] = useState([]);
+  const [csvDelimiter, setCsvDelimiter] = useState('auto');
+  const csvGeneration = useRef(0);
+  useEffect(() => () => { csvGeneration.current += 1; }, []);
+
   return (
     <div className="space-y-4">
       <label className="block text-sm">
@@ -313,30 +319,31 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
           Export saved workbook JSON
         </button>
       </div>
+      <label className="block text-sm">CSV delimiter
+        <select className={input} value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
+          <option value="auto">Detect automatically</option><option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
+        </select>
+      </label>
       <label className="block text-sm">
         Import CSV into draft
-        <input
-          className="mt-2 block w-full min-w-0 max-w-full text-sm"
-          type="file"
-          accept=".csv,text/csv"
-          disabled={busy}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            try {
-              if (file.size > 1048576) throw new Error("CSV exceeds1 MiB.");
-              if (
-                window.confirm(
-                  "Replace this workbook draft with the CSV contents?",
-                )
-              )
-                setDraft(importSheetCsv(await file.text()));
-            } catch (f) {
-              setError(f.message);
-            }
-          }}
-        />
+        <input className="mt-2 block w-full text-sm" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" disabled={busy} onChange={async e => {
+          const file = e.target.files?.[0]; const generation = ++csvGeneration.current; setCsvPreview(null); e.target.value = "";
+          if (!file) return;
+          try {
+            if (file.size > 1048576) throw new Error("CSV exceeds 1 MiB.");
+            const parsed = parseSmartImportCsv(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()), csvDelimiter);
+            if (generation !== csvGeneration.current) return;
+            setCsvPreview(parsed); setCsvLabels([...parsed.headers]);
+          } catch (failure) { if (generation === csvGeneration.current) setError(failure.message); }
+        }} />
       </label>
+      {csvPreview && <section aria-label="CSV import preview" className="space-y-3 rounded-xl border border-border p-3">
+        <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.</p>
+        {csvPreview.headers.map((header,i) => <label key={i} className="block text-sm">Column {i+1}: {header}<input className={input} value={csvLabels[i]} maxLength={100} disabled={busy} onChange={e => setCsvLabels(labels => labels.map((label,j) => i===j ? e.target.value : label))}/></label>)}
+        <div className="overflow-auto"><table><thead><tr>{csvLabels.map((label,i)=><th key={i}>{label}</th>)}</tr></thead><tbody>{csvPreview.rows.slice(0,5).map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
+        <button type="button" className={button} disabled={busy} onClick={() => { try { const next = mapSmartImportWorkbook(csvPreview,csvLabels); sheetPatch(project,next); if (window.confirm("Replace workbook draft with all previewed file observations? Save separately to persist.")) { setDraft(next); setCsvPreview(null); } } catch (failure) { setError(failure.message); } }}>Confirm import into draft</button>
+        <button type="button" className={button} onClick={() => { csvGeneration.current++; setCsvPreview(null); }}>Cancel import</button>
+      </section>}
       <div className="max-h-[32rem] w-full min-w-0 max-w-full overflow-auto rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead>
