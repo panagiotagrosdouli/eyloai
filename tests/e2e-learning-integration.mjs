@@ -1128,6 +1128,7 @@ try {
   await grantStudio.getByRole('button', { name: 'Save critical requirement review', exact: true }).click();
   await grantStudio.getByText(/Critical call requirements saved as researcher-reviewed/).waitFor();
   autonomousProposalMode = 'normal';
+  assert.equal(await grantStudio.getByRole('heading', { name: 'Call coverage and proposed work packages', exact: true }).count(), 0, 'old academic draft cannot masquerade as a completed grant');
   await grantStudio.getByRole('button', { name: 'Generate Complete Proposal', exact: true }).click();
   await grantStudio.getByRole('heading', { name: 'Call coverage and proposed work packages', exact: true }).waitFor();
   assert.equal(tables.projects[0].data.research_proposal.output_kind, 'grant_proposal');

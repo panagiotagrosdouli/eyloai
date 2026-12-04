@@ -87,7 +87,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const linkedById = useMemo(() => new Map(linkedPapers.map(paper => [String(paper.id), paper])), [linkedPapers]);
   const selectedPapers = linkedPapers.filter(paper => selectedIds.includes(String(paper.id)));
   const qualityFindings = useMemo(() => reviewProposalDraft({ sections, methodologyPlan: methodology, papers: linkedPapers }), [sections, methodology, linkedPapers]);
-  const exportApproved = Boolean(!dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
+  const grantDraftReady = proposalMode !== 'grant_proposal' || (hasConfirmedCriticalGrantRequirements(grantContext) && generationRun?.status === 'complete' && generationRun?.output_kind === 'grant_proposal' && generationRun?.grant_call?.review_snapshot === grantContext?.review_snapshot && Array.isArray(aiDraft?.work_packages) && aiDraft.work_packages.length > 0);
+  const exportApproved = Boolean(grantDraftReady && !generating && !dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
   const hasDraft = Boolean(aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
   const citedIds = [...sections, ...Object.values(methodology)].flatMap(section => (section?.claims || []).flatMap(claim => claim.source_ids || []));
   const bibliography = useMemo(() => bibliographyForProposal(linkedPapers, [...selectedIds, ...citedIds]), [linkedPapers, selectedIds.join('|'), citedIds.join('|')]);
@@ -290,15 +291,18 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     } finally { setSaving(false); }
   };
 
-  const toggleGrantRequirement = id => setGrantContext(current => ({
+  const toggleGrantRequirement = id => {
+    markDraftRevision();
+    setGrantContext(current => ({
     ...current, confirmed: false, confirmed_at: null, review_snapshot: null,
     confirmed_requirement_ids: current.confirmed_requirement_ids?.includes(id)
       ? current.confirmed_requirement_ids.filter(value => value !== id)
       : [...(current.confirmed_requirement_ids || []), id],
-  }));
+    }));
+  };
 
   const save = async () => {
-    if (saving || !hasDraft) return;
+    if (saving || generating || !hasDraft || !grantDraftReady) return;
     setSaving(true); setError(''); setMessage('');
     const proposal = {
       ...(projectRef.current.research_proposal || {}),
@@ -351,7 +355,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   };
 
   const approveForExport = async () => {
-    if (!reviewConfirmed || saving || !hasDraft) return;
+    if (!reviewConfirmed || saving || generating || !hasDraft || !grantDraftReady) return;
     setSaving(true); setError(''); setMessage('');
     const currentProject = projectRef.current;
     const proposal = {
@@ -445,7 +449,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       <button type="button" onClick={() => generateCompleteProposal(false)} disabled={generating || question.trim().length < 8} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{generating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}{extractingCall ? 'Extracting official call…' : generating ? 'Generating complete proposal…' : 'Generate Complete Proposal'}</button>
       {generating && controllerRef.current && <button type="button" onClick={() => controllerRef.current?.abort()} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Cancel generation</button>}
       {generationRun && ['failed', 'paused'].includes(generationRun.status) && <button type="button" onClick={() => generateCompleteProposal(true)} disabled={generating || question.trim() !== generationRun.idea || discipline !== generationRun.discipline || researchType !== (generationRun.research_type || 'other') || language !== generationRun.language || (generationRun.output_kind || 'academic_proposal') !== proposalMode || (proposalMode === 'grant_proposal' && !hasConfirmedCriticalGrantRequirements(grantContext))} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">Resume saved run</button>}
-      <button type="button" onClick={save} disabled={saving || !hasDraft} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : 'Save to project'}</button>
+      <button type="button" onClick={save} disabled={saving || generating || !hasDraft || !grantDraftReady} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : 'Save to project'}</button>
       <button type="button" onClick={exportMarkdown} disabled={!hasDraft || !exportApproved} title={exportApproved ? 'Export researcher-approved revision' : 'Save and approve this exact revision before export'} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />Export Markdown</button>
       {researcherEdited && aiDraft && <button type="button" onClick={applyLatest} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Apply latest draft</button>}
       <span role="status" className="self-center text-xs text-muted-foreground">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : stored.updated_at ? 'Saved project version' : 'Not saved yet'}</span>
@@ -457,8 +461,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     </div>}
     <p className="text-xs leading-5 text-muted-foreground">Editable scientific draft requiring researcher evaluation; not peer reviewed. Citation validation checks selected source IDs, not whether each claim is semantically supported. Where full text is unavailable, EYRA can use only metadata and available abstracts.</p>
     {message && <p role="status" className="rounded-lg bg-secondary px-3 py-2 text-sm">{message}</p>}{error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
-    {hasDraft && <section className="rounded-xl border border-border p-4" aria-label="Research quality review"><h4 className="font-semibold">Research quality checks</h4><p className="mt-1 text-xs text-muted-foreground">Automated checks assess structure and source identifiers only. They are not peer review or scientific validation.</p><ul className="mt-3 space-y-2">{qualityFindings.map(finding => <li key={finding.pass} className="text-sm"><span className="font-medium">{finding.label}: {finding.status.replaceAll('_', ' ')}</span><span className="block text-xs text-muted-foreground">{finding.details}</span></li>)}</ul><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={reviewConfirmed} onChange={event => setReviewConfirmed(event.target.checked)} /><span>I reviewed the sources, claims, uncertainties, methods and proposed milestones for this revision. I understand this is not independent scientific validation.</span></label><button type="button" onClick={approveForExport} disabled={!reviewConfirmed || saving || !hasDraft || dirty === false && exportApproved} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Saving review…' : exportApproved ? 'Review approval saved' : 'Save review approval for export'}</button></section>}
-    {proposalMode === 'grant_proposal' && generationRun?.status === 'complete' && <section className="space-y-4 rounded-xl border border-border p-4" aria-label="Grant proposal review">
+    {hasDraft && <section className="rounded-xl border border-border p-4" aria-label="Research quality review"><h4 className="font-semibold">Research quality checks</h4><p className="mt-1 text-xs text-muted-foreground">Automated checks assess structure and source identifiers only. They are not peer review or scientific validation.</p><ul className="mt-3 space-y-2">{qualityFindings.map(finding => <li key={finding.pass} className="text-sm"><span className="font-medium">{finding.label}: {finding.status.replaceAll('_', ' ')}</span><span className="block text-xs text-muted-foreground">{finding.details}</span></li>)}</ul><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={reviewConfirmed} onChange={event => setReviewConfirmed(event.target.checked)} /><span>I reviewed the sources, claims, uncertainties, methods and proposed milestones for this revision. I understand this is not independent scientific validation.</span></label><button type="button" onClick={approveForExport} disabled={!reviewConfirmed || saving || generating || !hasDraft || !grantDraftReady || dirty === false && exportApproved} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Saving review…' : exportApproved ? 'Review approval saved' : 'Save review approval for export'}</button></section>}
+    {proposalMode === 'grant_proposal' && grantDraftReady && !generating && <section className="space-y-4 rounded-xl border border-border p-4" aria-label="Grant proposal review">
       <div><h4 className="font-semibold">Call coverage and proposed work packages</h4><p className="mt-1 text-xs text-muted-foreground">Automated coverage is a checklist, not evidence of eligibility or call compliance. Inspect the source quotes and verify every scientific claim against the original publication.</p></div>
       <div className="space-y-3" aria-label="Call-required proposal sections">{grantCallSections.map((section, index) => <fieldset key={`grant-section-${index}`} className="space-y-2 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">{section.section_name}</legend>
         <label className="text-xs font-medium">Section status<select value={section.status} onChange={event => { grantCallSectionsEditedRef.current = true; markResearcherEdit(); setGrantCallSections(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, status: event.target.value } : row)); }} className="ml-2 min-h-9 rounded-lg border border-border bg-background px-2 text-xs"><option value="drafted">Drafted</option><option value="needs_input">Needs input</option></select></label>
