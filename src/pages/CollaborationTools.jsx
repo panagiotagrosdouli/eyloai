@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
+import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions } from "@/lib/supervision-revisions.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -61,6 +62,7 @@ function Workspace({ tool, ownerId }) {
     [noteId, setNoteId] = useState(""),
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
+  const [supervisionMode, setSupervisionMode] = useState(false);
   const load = useCallback(async () => {
     const epoch = ++loadEpoch.current;
     loadingRef.current = true;
@@ -259,6 +261,7 @@ function Workspace({ tool, ownerId }) {
     accepted = connections
       .filter((c) => c.status === "accepted")
       .map((c) => (c.user_id === user?.id ? c.recipient_id : c.user_id));
+  const supervisionVersion = nextSupervisionRevision(ownSupervisionSubmissions(data.eylo_peer_submissions, ownerId), target, submissionTitle);
   const canManage = (teamId) =>
     (data.eylo_teams || []).some(
       (t) => t.id === teamId && t.user_id === user?.id,
@@ -819,6 +822,8 @@ function Workspace({ tool, ownerId }) {
                 submitted.
               </p>
               {personSelect}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supervisionMode} onChange={event => setSupervisionMode(event.target.checked)} /> Academic supervision revision</label>
+              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbering reflects loaded snapshots, not a server-enforced unique version.</p>}
               <label className="block text-sm">
                 Copy from my Note
                 <select
@@ -830,7 +835,7 @@ function Workspace({ tool, ownerId }) {
                       (n) => n.id === e.target.value,
                     );
                     if (note) {
-                      setSubmissionTitle(note.title);
+                      setSubmissionTitle(supervisionMode ? parseSupervisionRevisionTitle(note.title)?.baseTitle || note.title : note.title);
                       setSubmissionContent(note.content);
                     }
                   }}
@@ -847,7 +852,7 @@ function Workspace({ tool, ownerId }) {
                 Submission title
                 <input
                   className={input}
-                  maxLength={200}
+                  maxLength={supervisionMode ? 160 : 200}
                   value={submissionTitle}
                   onChange={(e) => setSubmissionTitle(e.target.value)}
                 />
@@ -865,25 +870,32 @@ function Workspace({ tool, ownerId }) {
               <button
                 className={button}
                 disabled={
-                  !target ||
+                  busy ||
+                  !accepted.includes(target) ||
                   !submissionTitle.trim() ||
-                  !submissionContent.trim()
+                  !submissionContent.trim() ||
+                  (supervisionMode && (supervisionVersion > 100 || submissionTitle.trim().length > 160))
                 }
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      "Share exactly this title and text with the selected accepted connection?",
-                    )
-                  )
-                    void perform(
-                      () =>
-                        insert("eylo_peer_submissions", {
-                          reviewer_id: target,
-                          title: submissionTitle,
-                          content: submissionContent,
-                        }),
-                      "Review snapshot shared.",
-                    );
+                  if (!accepted.includes(target)) return;
+                  void (async () => {
+                    let title;
+                    try {
+                      title = supervisionMode ? formatSupervisionRevisionTitle(submissionTitle, supervisionVersion) : submissionTitle;
+                    } catch (cause) {
+                      setError(cause.message || "Invalid revision title.");
+                      return;
+                    }
+                    if (!window.confirm("Share this exact title and text with the selected accepted connection?\n" + title)) return;
+                    await perform(async () => {
+                      await insert("eylo_peer_submissions", { reviewer_id: target, title, content: submissionContent });
+                      if (alive.current) {
+                        setSubmissionTitle("");
+                        setSubmissionContent("");
+                        setNoteId("");
+                      }
+                    }, "Review snapshot shared.");
+                  })();
                 }}
               >
                 Share review snapshot
@@ -894,6 +906,15 @@ function Workspace({ tool, ownerId }) {
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <h2 className="font-semibold">{row.title}</h2>
+                  {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy} onClick={() => {
+                    if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;
+                    setTarget(row.reviewer_id);
+                    setSupervisionMode(true);
+                    setNoteId("");
+                    setSubmissionTitle(parseSupervisionRevisionTitle(row.title).baseTitle);
+                    setSubmissionContent(row.content);
+                    setNotice("Revision draft copied. Edit it and explicitly share when ready.");
+                  }}>Start next revision from this snapshot</button>}
                   <details>
                     <summary className="min-h-11 cursor-pointer">
                       Read shared manuscript
