@@ -110,16 +110,16 @@ reset role;
 select exists(select 1 from information_schema.columns where table_schema='public' and table_name='eylo_peer_submissions' and column_name='authorization_connection_id') as peer_hardening_present \gset
 set role authenticated;
 \if :peer_hardening_present
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values
-('a0000000-0000-4000-8000-000000000031',auth.uid(),'00000000-0000-4000-8000-000000000002','EYLO Supervision · v1 · Chapter α','First revision'),
-('a0000000-0000-4000-8000-000000000032',auth.uid(),'00000000-0000-4000-8000-000000000002','EYLO Supervision · v2 · Chapter α','Second revision');
+('a0000000-0000-4000-8000-000000000031',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision · v1 · Chapter α','First revision'),
+('a0000000-0000-4000-8000-000000000032',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision · v2 · Chapter α','Second revision');
 do $$begin
  begin insert into eylo_peer_submissions(user_id,reviewer_id,title,content)
- values(auth.uid(),'00000000-0000-4000-8000-000000000002','EYLO Supervision · v2 · chapter α','Stale competing revision');
+ values(auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision · v2 · chapter α','Stale competing revision');
  raise exception 'Duplicate revision accepted'; exception when serialization_failure then null; end;
 end$$;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_peer_reviews(id,user_id,submission_id,summary) values('a0000000-0000-4000-8000-000000000033',auth.uid(),'a0000000-0000-4000-8000-000000000031','Private draft');
 update eylo_connections set status='disconnected' where id='a0000000-0000-4000-8000-000000000002';
 select pg_temp.verify_products((select count(*)=0 from eylo_peer_submissions),'disconnected reviewer cannot read manuscripts');
@@ -130,11 +130,11 @@ do $$declare n integer;begin
  begin insert into eylo_peer_reviews(user_id,submission_id,summary) values(auth.uid(),'a0000000-0000-4000-8000-000000000032','Unauthorized review');
  raise exception 'Revoked review insert accepted'; exception when insufficient_privilege then null; end;
 end$$;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 select pg_temp.verify_products((select count(*)=3 from eylo_peer_submissions),'author retains manuscript history');
 select pg_temp.verify_products((select count(*)=1 from eylo_peer_reviews),'author retains submitted feedback but not private drafts');
-insert into eylo_connections(id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000034',auth.uid(),'00000000-0000-4000-8000-000000000002');
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+insert into eylo_connections(id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000034',auth.uid(),'00000000-0000-0000-0000-000000000002');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000034';
 select pg_temp.verify_products((select count(*)=0 from eylo_peer_submissions),'reconnection does not resurrect old grants');
 \endif
