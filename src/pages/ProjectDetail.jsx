@@ -659,7 +659,7 @@ Rules:
             />
           </div>
 
-          <StartupBuilder project={editing} />
+          <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
 
           <div className="flex justify-end">
             <button onClick={saveProject} disabled={saving}
