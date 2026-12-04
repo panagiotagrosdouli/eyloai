@@ -219,3 +219,40 @@ test("curated restoration manifest resolves every pinned SQL source before dispo
     assert.ok(plan.canonical_local_order.includes(row.file), "Unreviewed restoration source: " + row.file);
   }
 });
+
+test("remaining foreign-key indexes are additive and pinned at the end of canonical replay", () => {
+  const name = "20261204073400_cover_remaining_foreign_keys.sql";
+  const expected = [
+    [
+      "eyra_agent_actions_run_user_fk_idx",
+      "eyra_agent_actions",
+      "run_id, user_id"
+    ],
+    [
+      "eyra_messages_conversation_user_fk_idx",
+      "eyra_messages",
+      "conversation_id, user_id"
+    ],
+    [
+      "grant_applications_saved_opportunity_user_fk_idx",
+      "grant_applications",
+      "saved_opportunity_id, user_id"
+    ],
+    [
+      "grant_applications_project_user_fk_idx",
+      "grant_applications",
+      "project_id, user_id"
+    ],
+    [
+      "meeting_participants_invited_by_fk_idx",
+      "meeting_participants",
+      "invited_by"
+    ]
+  ];
+  const source = sources[name];
+  assert.equal(plan.canonical_local_order.at(-1), name);
+  assert.equal(plan.files.find(row => row.name === name).sha256, createHash("sha256").update(source).digest("hex"));
+  const statements = source.replace(/^--.*$/gm, "").split(";").map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean);
+  assert.deepEqual(statements, expected.map(([index, table, columns]) =>
+    `create index if not exists ${index} on public.${table} (${columns})`));
+});

@@ -190,6 +190,10 @@ try:
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
                 sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
                 print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
+        sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
+        sql((ROOT / 'supabase/migrations/20261204073400_cover_remaining_foreign_keys.sql').read_text())
+        sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
+        print('PASS: five valid foreign-key covering indexes with exact ordered keys, including idempotent replay.', flush=True)
         sql("alter table storage.objects alter column owner_id type uuid using nullif(owner_id, '')::uuid; alter table storage.objects add constraint storage_objects_owner_auth_user_fk foreign key (owner_id) references auth.users(id) on delete set null;")
         sql((ROOT / 'supabase/migrations/20261128152000_auth_account_cascade_privileges.sql').read_text())
         sql((ROOT / 'supabase/migrations/20261128170000_auth_account_cascade_key_reads.sql').read_text())
