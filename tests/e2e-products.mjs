@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { WORKBENCH_TOOLS } from "../src/lib/product-workbench.mjs";
 import { WORKSPACE_EXPORT_TABLES } from "../src/lib/workspace-export.mjs";
 import { PRODUCT_TOOLS } from "../src/lib/product-registry.mjs";
+import { createSupervisionSnapshotRpcFixture } from "./fixtures/supervision-snapshot-rpc.mjs";
 const probe = createServer();
 await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
 const port = probe.address().port;
@@ -26,6 +27,7 @@ const user = {
   user_metadata: {},
 };
 const ownerB = "00000000-0000-4000-8000-000000000002";
+const ownerC = "00000000-0000-4000-8000-000000000003";
 const now = () => new Date().toISOString();
 const tables = {
   projects: [
@@ -96,6 +98,20 @@ const json = (route, value, status = 200) =>
 let rpcResults = {},
   aiCalls = 0,
   recoveryCalls = 0;
+const supervisionTokens = new Map([
+  ["product-fixture-access-token", user.id],
+  ["reviewer-fixture-access-token", ownerB],
+  ["outsider-fixture-access-token", ownerC],
+]);
+const submitSupervisionSnapshot = createSupervisionSnapshotRpcFixture({
+  submissions: tables.eylo_peer_submissions,
+  connections: tables.eylo_connections,
+  tokens: supervisionTokens,
+  makeId: randomUUID,
+  now,
+});
+const supervisionRpcCalls = [];
+let loseNextSupervisionResponse = false;
 let browser, server, page;
 async function capture(name) {
   if (!process.env.EYLO_E2E_ARTIFACT_DIR) return;
@@ -254,6 +270,21 @@ try {
             updated_date: now(),
           });
         return json(route, body.p_id);
+      }
+      if (rpc === "submit_supervision_snapshot") {
+        supervisionRpcCalls.push(body);
+        const result = await submitSupervisionSnapshot({
+          body,
+          authorization: req.headers().authorization,
+        });
+        if (loseNextSupervisionResponse && result.status === 200) {
+          loseNextSupervisionResponse = false;
+          return json(route, {
+            code: "fixture_response_lost_after_commit",
+            message: "The response was lost after the server committed the snapshot.",
+          }, 503);
+        }
+        return json(route, result.body, result.status);
       }
       throw new Error("Unknown fixture RPC " + rpc);
     }
@@ -673,6 +704,7 @@ try {
   await page.getByRole("button", { name: "Request connection" }).click();
   await page.getByText("Connection request saved.", { exact: true }).waitFor();
   tables.eylo_connections[0].status = "accepted";
+  tables.eylo_connections[0].id ??= randomUUID();
   console.log(
     "PASS fixture: Connect opt-in directory and explicit connection request persistence.",
   );
@@ -729,6 +761,76 @@ try {
     .waitFor();
   assert.equal(tables.eylo_feedback[0].status, "submitted");
   console.log("PASS fixture: Feedback saved receipt and status tracking.");
+  await page.goto(host + "/collaboration/peer-review");
+  await page.getByLabel("Academic supervision revision").check();
+  await page.getByLabel("Member", { exact: true }).selectOption(ownerB);
+  const supervisionTitle = "Greek and English researcher supervision draft";
+  const supervisionContent = "A deliberately supplied draft used to verify durable retry behavior.";
+  await page.getByLabel("Submission title").fill(supervisionTitle);
+  await page.getByLabel("Shared manuscript snapshot").fill(supervisionContent);
+  loseNextSupervisionResponse = true;
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Share review snapshot", exact: true }).click();
+  await page.getByRole("alert").getByText(/response was lost/i).waitFor();
+  assert.equal(await page.getByLabel("Submission title").inputValue(), supervisionTitle,
+    "failed submission preserves title draft");
+  assert.equal(await page.getByLabel("Shared manuscript snapshot").inputValue(), supervisionContent,
+    "failed submission preserves content draft");
+  const failedRequestId = supervisionRpcCalls.at(-1)?.p_request_id;
+  assert.match(failedRequestId ?? "", /^[0-9a-f-]{36}$/i, "submission assigned an idempotency key");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Share review snapshot", exact: true }).click();
+  await page.getByText("Review snapshot shared.", { exact: true }).waitFor();
+  const retryPayload = supervisionRpcCalls.at(-1);
+  assert.equal(retryPayload.p_request_id, failedRequestId,
+    "retry after lost response reuses the same request identity");
+  const savedSnapshot = tables.eylo_peer_submissions.find((row) => row.request_id === failedRequestId);
+  assert.ok(savedSnapshot, "snapshot persisted after retry");
+  assert.equal(savedSnapshot.user_id, user.id, "snapshot ownership comes from authenticated identity");
+  assert.equal(savedSnapshot.reviewer_id, ownerB, "snapshot targets selected reviewer");
+  assert.equal(savedSnapshot.title, "EYLO Supervision · v1 · " + supervisionTitle);
+  assert.equal(savedSnapshot.content, supervisionContent);
+  assert.equal(savedSnapshot.authorization_connection_id, tables.eylo_connections[0].id,
+    "accepted collaboration relationship is bound to the snapshot");
+  assert.equal(await page.getByLabel("Submission title").inputValue(), "",
+    "confirmed success clears the title draft");
+  assert.equal(await page.getByLabel("Shared manuscript snapshot").inputValue(), "",
+    "confirmed success clears the content draft");
+  assert.equal(tables.eylo_peer_submissions.filter((row) => row.request_id === failedRequestId).length, 1,
+    "lost response retry does not create duplicates");
+  await page.reload();
+  await page.getByText("Read shared manuscript", { exact: true }).first().click();
+  await page.getByText(supervisionContent, { exact: true }).waitFor();
+  const duplicate = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer product-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(duplicate.body.id, savedSnapshot.id, "same exact request returns canonical persisted snapshot");
+  const conflict = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer product-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, p_content: payload.p_content + " changed" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(conflict.body.code, "22023", "conflicting payload is rejected");
+  const unauthorized = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer outsider-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, p_request_id: crypto.randomUUID(), p_reviewer_id: "00000000-0000-4000-8000-000000000001" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(unauthorized.body.code, "42501", "unauthorized requester cannot submit as another owner");
+  assert.equal(tables.eylo_peer_submissions.filter((row) => row.request_id === failedRequestId).length, 1,
+    "conflict and unauthorized calls do not add records");
+  console.log("PASS fixture: Supervision snapshots preserve failed drafts, bind accepted reviewer authorization, and enforce idempotent retry/conflict/ownership behavior.");
   await page.goto(host + "/collaboration/peer-review");
   await page.getByLabel("Member", { exact: true }).selectOption(ownerB);
   await page.getByLabel("Submission title").fill("Shared fixture manuscript");
