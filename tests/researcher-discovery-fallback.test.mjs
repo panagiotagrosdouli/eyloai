@@ -71,7 +71,7 @@ test('cleans doctoral search terms and keeps later publication pages on the conf
   globalThis.fetch = async url => {
     const parsed = new URL(String(url));
     requests.push(parsed);
-    return new Response(JSON.stringify({ results: [{
+    return new Response(JSON.stringify({ meta: { count: 51 }, results: [{
       authorships: [{
         author: { id: 'https://openalex.org/A5033953081', display_name: 'Nelly M. Cruz' },
         institutions: [],
@@ -86,6 +86,7 @@ test('cleans doctoral search terms and keeps later publication pages on the conf
   });
 
   assert.equal(people.length, 1);
+  assert.equal(people.hasMore, true);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].origin, 'https://gateway.example.test');
   assert.equal(requests[0].pathname, '/api/discovery');
