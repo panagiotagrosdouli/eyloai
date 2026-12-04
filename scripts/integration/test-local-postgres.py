@@ -232,16 +232,41 @@ try:
     if not bundle_replay:
         # Separate psql processes race against the same committed revision counter.
         # The accepted connection was created by complete-products-postgres.sql.
-        def concurrent_supervision_revision(title):
+        def concurrent_supervision_revision(title, leader):
+            # Leader observes the follower actually blocked on its transaction
+            # before committing. A scheduling delay cannot satisfy this test.
+            app = 'eylo-supervision-' + ('leader-' if leader else 'follower-') + title.split()[-1]
+            peer = 'eylo-supervision-follower-' + title.split()[-1]
+            overlap = f"""
+            reset role;
+            do $overlap$
+            declare deadline timestamptz := clock_timestamp() + interval '10 seconds';
+            begin
+              loop
+                perform pg_stat_clear_snapshot();
+                if exists(select 1 from pg_stat_activity
+                  where application_name='{peer}'
+                    and pg_backend_pid()=any(pg_blocking_pids(pid))) then
+                  exit;
+                end if;
+                if clock_timestamp() >= deadline then
+                  raise exception 'Follower did not block on leader transaction';
+                end if;
+                perform pg_sleep(0.05);
+              end loop;
+            end $overlap$;
+            select 'OVERLAP_CONFIRMED';
+            """ if leader else ''
             statement = f"""
+            set application_name = '{app}';
             begin;
             set local role authenticated;
             set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-            set local lock_timeout = '10s';
+            set local lock_timeout = '15s';
             insert into public.eylo_peer_submissions(user_id,reviewer_id,title,content)
             values(auth.uid(),'00000000-0000-0000-0000-000000000002',
                    'EYLO Supervision · v1 · {title}','Concurrent disposable revision');
-            select pg_sleep(0.5);
+            {overlap}
             commit;
             """
             return subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
@@ -249,8 +274,24 @@ try:
                 env=ENV, input=statement, text=True, capture_output=True, timeout=30)
         for race_round in range(3):
             title = 'Disposable supervision race ' + uuid.uuid4().hex
+            leader_name = 'eylo-supervision-leader-' + title.split()[-1]
             with ThreadPoolExecutor(max_workers=2) as pool:
-                results = list(pool.map(concurrent_supervision_revision, [title, title]))
+                leader = pool.submit(concurrent_supervision_revision, title, True)
+                deadline = time.monotonic() + 8
+                while True:
+                    observed = subprocess.check_output([*DOCKER, 'exec', NAME, 'psql', '-X', '-U', 'postgres',
+                        '-qAt', '-v', 'ON_ERROR_STOP=1', '-c',
+                        f"select count(*) from pg_stat_activity where application_name='{leader_name}' and wait_event='PgSleep'"],
+                        env=ENV, text=True, timeout=5).strip()
+                    if observed == '1':
+                        break
+                    if leader.done() or time.monotonic() >= deadline:
+                        raise AssertionError('Supervision leader did not reach transaction synchronization')
+                    time.sleep(0.05)
+                follower = pool.submit(concurrent_supervision_revision, title, False)
+                results = [leader.result(), follower.result()]
+            if 'OVERLAP_CONFIRMED' not in results[0].stdout.splitlines():
+                raise AssertionError('PostgreSQL blocking relationship was not observed')
             winners = [result for result in results if result.returncode == 0]
             stale = [result for result in results if result.returncode != 0 and '40001:' in result.stderr]
             if len(winners) != 1 or len(stale) != 1:

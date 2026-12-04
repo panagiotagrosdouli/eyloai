@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Download, RefreshCw, Save } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { findLiteratureDuplicateCandidates } from '@/lib/literature-duplicates.mjs';
 import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
 import { loadReviewScreeningPapers } from '@/lib/literature-review-sources.mjs';
@@ -240,6 +241,7 @@ export default function LiteratureReview() {
   const screening = Array.isArray(protocol.screening) ? protocol.screening : [];
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
+  const duplicateCandidates = findLiteratureDuplicateCandidates(papers);
   const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: 100 });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
   // always use the full screening log rather than the visible subset.
@@ -367,6 +369,17 @@ export default function LiteratureReview() {
               </label>
             </div>
             <p role="status" className="mt-3 text-xs text-muted-foreground">Showing {visiblePapers.length} of {papers.length} loaded publications, including saved screening sources. Filters change only this list, not your recorded screening decisions.</p>
+            {duplicateCandidates.length > 0 && <aside aria-label="Possible duplicate publications" className="mt-4 rounded-lg border border-amber-500/30 p-3">
+              <h3 className="text-sm font-semibold">Possible duplicate publications · {duplicateCandidates.length} DOI groups</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Inspect each record yourself; EYLO does not merge or exclude papers automatically. Only loaded records with matching recorded DOIs are grouped.</p>
+              <ul className="mt-3 space-y-3">{duplicateCandidates.map(group => <li key={group.doi}>
+                <p className="break-all text-xs font-medium">{group.doi}</p>
+                <ul className="mt-1 space-y-1">{group.papers.map(paper => <li key={paper.id} className="text-sm">
+                  {paper.title || 'Untitled publication'} · {screening.find(record => record.paper_id === paper.id)?.decision || 'Not screened'}
+                  {isSafeLiteratureSourceUrl(paper.url) && <> · <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Inspect source</a></>}
+                </li>)}</ul>
+              </li>)}</ul>
+            </aside>}
             {unavailableScreening.length > 0 && <div role="status" className="mt-4 rounded-lg border border-amber-500/30 p-3 text-sm">
               <p>Some screened publications are unavailable in your Library. Your decisions remain in this protocol. Retry loading, or explicitly remove these entries before saving or exporting.</p>
               <ul className="mt-2 space-y-2">
