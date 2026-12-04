@@ -1,3 +1,4 @@
+import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
 import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
@@ -248,6 +249,17 @@ export function Spreadsheet() {
 }
 function SheetEditor({ project, draft, setDraft, busy, setError }) {
   const [showValues, setShowValues] = useState(false);
+  const exportWorkbook = (evaluated) => {
+    try {
+      const sheet = readSheet(project);
+      const bytes = createWorkbookXlsx(sheet, evaluated);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = evaluated ? "eylo-workbook-values.xlsx" : "eylo-workbook.xlsx";
+      anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (failure) { setError(failure.message || "Workbook export failed."); }
+  };
+
   return (
     <div className="space-y-4">
       <label className="block text-sm">
@@ -312,6 +324,9 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         >
           Export saved workbook JSON
         </button>
+        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
+        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
+
       </div>
       <label className="block text-sm">
         Import CSV into draft
