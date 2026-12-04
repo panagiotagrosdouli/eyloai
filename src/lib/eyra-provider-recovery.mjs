@@ -19,9 +19,12 @@ export function eyraProviderRecoveryNotice(error) {
     };
   }
   if (code === 'OPENAI_RATE_LIMITED' || (status === 429 && code !== 'PLAN_LIMIT_REACHED')) {
+    // Normalize an unclassified 429 through the known rate-limit guidance. This
+    // preserves only the bounded retry hint and ignores provider-supplied text.
+    const safeLimit = code === 'OPENAI_RATE_LIMITED' ? error : { retryAfterSeconds: error?.retryAfterSeconds, code: 'OPENAI_RATE_LIMITED' };
     return {
       title: 'EYRA is temporarily rate-limited',
-      message: describeEyraFailure(error),
+      message: describeEyraFailure(safeLimit),
     };
   }
   if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
