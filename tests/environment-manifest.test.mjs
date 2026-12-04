@@ -63,3 +63,14 @@ test('environment manifest rejects invalid scopes, duplicate names, and public s
   broken.variables.push({ ...broken.variables[0] });
   assert.ok(validateEnvironmentManifest(broken).some(error => /Duplicate manifest variable/.test(error)));
 });
+
+test('manifest documents the mandatory hosted server Supabase identity', async () => {
+  const manifest = await loadEnvironmentManifest();
+  const entry = manifest.variables.find(item => item.name === 'SUPABASE_URL');
+  assert.equal(entry.required, true);
+  assert.equal(entry.class, 'Server-only configuration');
+  assert.ok(entry.environments.includes('production'));
+  assert.ok(entry.environments.includes('preview'));
+  assert.match(entry.description, /Vercel production and preview builds/);
+  assert.match(entry.description, /Local builds do not require hosted credentials/);
+});

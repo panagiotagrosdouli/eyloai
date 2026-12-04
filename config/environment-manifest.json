@@ -458,8 +458,8 @@
         "production",
         "staging"
       ],
-      "required": false,
-      "description": "Supabase Edge Function project URL supplied by its runtime."
+      "required": true,
+      "description": "Required server-side Supabase project URL for Vercel production and preview builds; must match the authorized browser project identity. Supabase Edge Functions receive it from their runtime. Local builds do not require hosted credentials."
     },
     {
       "name": "VERCEL",
