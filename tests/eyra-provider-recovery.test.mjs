@@ -18,6 +18,9 @@ test('rate limits honor bounded retry hints and require an explicit next action'
   assert.equal(eyraProviderRecoveryNotice({ code: 'EYRA_UNSUPPORTED_CITATION' }), null);
   assert.equal(eyraProviderRecoveryNotice({ code: 'PLAN_LIMIT_REACHED', status: 429 }).title, 'EYRA plan limit reached');
   assert.match(eyraProviderRecoveryNotice({ code: 'OPENAI_NOT_CONFIGURED' }).message, /administrator/);
+  const unclassified = eyraProviderRecoveryNotice({ status: 429, retryAfterSeconds: 14, message: 'secret key_123' });
+  assert.match(unclassified.message, /temporarily rate-limited.*14 seconds/);
+  assert.doesNotMatch(unclassified.message, /secret|key_123/);
 });
 
 test('EYRA provider recovery is account-scoped, accessible and never silently resends a paid request', () => {
