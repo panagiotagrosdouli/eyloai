@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Shapes } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
@@ -99,6 +100,23 @@ function matchesIntent(item, rawQuery) {
 const DIRECTORY = [...DIRECT_TOOLS, ...PRODUCT_TOOLS.map(item => ({ ...item, category: toolCategory(item) }))];
 const CATEGORIES = ['All', 'Research', 'Workspace', 'Learning', 'Funding', 'Collaboration', 'Specialized tools'];
 
+const CATEGORY_VISUALS = {
+  Research: { Icon: BookOpen, tone: 'research' },
+  Workspace: { Icon: FolderKanban, tone: 'workspace' },
+  Learning: { Icon: GraduationCap, tone: 'learning' },
+  Funding: { Icon: BriefcaseBusiness, tone: 'funding' },
+  Collaboration: { Icon: Handshake, tone: 'collaboration' },
+  'Specialized tools': { Icon: FlaskConical, tone: 'specialized' },
+};
+const CATEGORY_COPY = {
+  Research: 'Discover evidence, explore research landscapes and develop your questions.',
+  Workspace: 'Keep projects, records and the practical details of your work connected.',
+  Learning: 'Build study plans, practice recall and continue learning at your own pace.',
+  Funding: 'Explore opportunities and prepare the work that helps you pursue them.',
+  Collaboration: 'Find colleagues, coordinate teams and move shared work forward.',
+  'Specialized tools': 'Focused workflows for specific planning, analysis and review tasks.',
+};
+
 function ToolDirectory() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -106,33 +124,58 @@ function ToolDirectory() {
     (category === 'All' || item.category === category)
     && matchesIntent(item, query)
   ), [query, category]);
+  const groupedMatches = useMemo(() => CATEGORIES.slice(1).map(name => ({
+    name,
+    ...CATEGORY_VISUALS[name],
+    description: CATEGORY_COPY[name],
+    items: matches.filter(item => item.category === name),
+  })).filter(group => group.items.length), [matches]);
 
   return (
-    <div className="eylo-page mx-auto max-w-7xl">
-      <div className="relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-8 shadow-sm sm:px-9 sm:py-10">
-        <p className="mb-3 inline-flex rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-primary">Tool directory</p>
+    <div className="eylo-page eylo-tools-page mx-auto max-w-[1440px]">
+      <div className="eylo-tools-hero relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-7 shadow-sm sm:px-9 sm:py-9">
+        <p className="eylo-tools-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-primary"><Shapes size={13} aria-hidden="true" /> Tool directory</p>
         <h1 className="eylo-page-heading">What would you like to do?</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">Find the right workflow for your goal. Existing project and research tools remain available here.</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">A connected set of tools for research, learning and the work around it. Find a workflow by name or explore a category.</p>
       </div>
-      <section aria-label="Browse EYLO tools" className="mt-8">
-      <div>
+      <section aria-label="Browse EYLO tools" className="eylo-tools-browser mt-7">
+      <div className="eylo-tools-search-wrap">
         <label htmlFor="tool-directory-search" className="mb-3 block text-sm font-semibold text-foreground">Find a tool or task</label>
-        <input id="tool-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
-          placeholder="Try literature review, study plan, funding…" className="min-h-14 w-full rounded-2xl border border-border bg-card px-5 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10" />
+        <div className="eylo-tools-search relative">
+          <BookOpen size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input id="tool-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
+            placeholder="Try literature review, study plan, funding…" className="min-h-14 w-full rounded-2xl border border-border bg-card pl-12 pr-5 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10" />
+        </div>
       </div>
-      <div role="group" aria-label="Tool category" className="mt-5 flex flex-wrap gap-2">
+      <div role="group" aria-label="Tool category" className="eylo-tools-categories mt-5 flex flex-wrap gap-2">
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
           className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}</button>)}
       </div>
-      <p role="status" className="mt-7 text-xs font-medium text-muted-foreground">{matches.length} {matches.length === 1 ? 'tool' : 'tools'} available</p>
-      {matches.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {matches.map(item => <Link key={item.slug + ':' + item.category} to={toolHref(item)} aria-label={item.title + ': ' + item.description}
-          className="group flex min-h-44 flex-col rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-          <span aria-hidden="true" className="text-[10px] font-bold uppercase tracking-[0.12em] text-primary">{item.category}</span>
-          <h2 className="mt-3 text-base font-bold text-foreground group-hover:text-primary">{item.title}</h2>
-          <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p>
-          <span className="mt-5 text-sm font-semibold text-primary">Open tool <span aria-hidden="true">→</span></span>
-        </Link>)}
+      <div className="eylo-tools-results-heading mt-7 flex flex-wrap items-end justify-between gap-2 border-b border-border/70 pb-3">
+        <div><h2 className="text-lg font-semibold tracking-tight text-foreground">Explore the EYLO ecosystem</h2><p className="mt-1 text-sm text-muted-foreground">Choose a category, or search across every available workflow.</p></div>
+        <p role="status" className="text-sm font-medium text-muted-foreground">{matches.length} {matches.length === 1 ? 'tool' : 'tools'} available</p>
+      </div>
+      {matches.length ? <div className="mt-3 space-y-8">
+        {groupedMatches.map(({ name, Icon, tone, description, items }) => <section key={name} className="eylo-tool-group" aria-labelledby={`tool-group-${tone}`}>
+          <div className="mb-3 flex items-center gap-3">
+            <span className="eylo-tool-group-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl" data-tool-category={tone} aria-hidden="true"><Icon size={17} /></span>
+            <div className="min-w-0"><h3 id={`tool-group-${tone}`} className="text-[15px] font-bold text-foreground">{name}</h3><p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p></div>
+            <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{items.length}</span>
+          </div>
+          <div className="eylo-tools-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {items.map(item => <Link key={item.slug + ':' + item.category} to={toolHref(item)} aria-label={item.title + ': ' + item.description}
+              data-tool-category={tone}
+              className="eylo-tool-card group flex min-h-[206px] flex-col rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="eylo-tool-card-top flex items-center justify-between gap-3">
+                <span className="eylo-tool-icon grid h-11 w-11 shrink-0 place-items-center rounded-[14px]" aria-hidden="true"><Icon size={20} strokeWidth={1.8} /></span>
+                <span className="eylo-tool-category rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]">{item.category}</span>
+              </span>
+              <h4 className="mt-5 text-[16px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h4>
+              <p className="mt-2 flex-1 text-[13px] leading-[1.65] text-muted-foreground">{item.description}</p>
+              <span className="eylo-tool-open mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary">Open tool <ArrowRight size={14} aria-hidden="true" /></span>
+            </Link>)}
+          </div>
+        </section>)}
       </div> : <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
         <h2 className="text-base font-semibold">No tools found</h2>
         <p className="mt-2 text-sm text-muted-foreground">Try another term or clear the category filter.</p>

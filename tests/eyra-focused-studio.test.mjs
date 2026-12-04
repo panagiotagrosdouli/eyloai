@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
 
-test('EYRA studio centers the starting state without obscuring subsequent conversation', () => {
+test('EYRA studio gives the welcome view deliberate space without excessive vertical centering', () => {
   const ui = read('components/eyra/EyraCommandCenter.jsx');
-  assert.match(ui, /messages\.length === 1 \? 'justify-center' : ''/);
+  assert.match(ui, /messages\.length === 1 \? 'eyra-welcome-flow' : ''/);
+  assert.match(ui, /className="eyra-welcome relative/);
+  assert.doesNotMatch(ui, /messages\.length === 1 \? 'justify-center' : ''/);
   assert.match(ui, /aria-label="EYRA conversation"/);
   assert.match(ui, /Where should we begin\?/);
-  assert.match(ui, /sm:w-\[min\(1060px,calc\(100vw-2rem\)\)\]/);
+  assert.match(ui, /sm:w-\[min\(1100px,calc\(100vw-2rem\)\)\]/);
   assert.match(ui, /h-\[100dvh\]/);
   assert.match(ui, /safe-area-inset-bottom/);
   assert.match(ui, /<EyraQuickCommands activeMode=\{activeMode\}/);
