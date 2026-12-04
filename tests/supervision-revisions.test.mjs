@@ -40,3 +40,30 @@ test('incoming reviewer snapshots cannot advance the author revision sequence', 
   assert.deepEqual(ownSupervisionSubmissions(own, ''), []);
   assert.throws(() => formatSupervisionRevisionTitle('Chapter\nTwo', 1), /title/);
 });
+
+test('database rejects skipped first revisions and never recycles a deleted revision number', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/20261204200000_supervision_first_revision_validation.sql', import.meta.url), 'utf8');
+  const integration = readFileSync(new URL('../tests/integration/complete-products-postgres.sql', import.meta.url), 'utf8');
+  assert.match(migration, /if requested = 1 then[\s\S]*do nothing[\s\S]*else[\s\S]*last_version\+1=requested/i);
+  assert.match(integration, /First supervision revision accepted a number greater than one/);
+  assert.match(integration, /delete from eylo_peer_submissions where id='a0000000-0000-4000-8000-000000000032'/);
+  assert.match(integration, /deleted revision number is not reused/);
+});
+
+test('supervision retries reuse a request ID and return the exact committed snapshot', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/20261204210000_supervision_idempotent_submission.sql', import.meta.url), 'utf8');
+  const service = readFileSync(new URL('../src/services/supervision-submissions.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/pages/CollaborationTools.jsx', import.meta.url), 'utf8');
+  const postgresRunner = readFileSync(new URL('../scripts/integration/test-local-postgres.py', import.meta.url), 'utf8');
+  assert.match(migration, /unique index if not exists eylo_peer_submissions_request_identity_idx/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /where user_id=owner_id and request_id=p_request_id/);
+  assert.match(migration, /return pg_catalog\.to_jsonb\(saved\)/);
+  assert.match(migration, /grant execute on function public\.submit_supervision_snapshot\(uuid, uuid, text, text\) to authenticated/i);
+  assert.match(service, /row\.request_id !== requestId/);
+  assert.match(ui, /submissionRequestId\.current \|\| crypto\.randomUUID\(\)/);
+  assert.match(ui, /submissionRequestId\.current = null;[\s\S]*setSubmissionTitle\(""\)/);
+  assert.match(postgresRunner, /concurrent_supervision_submission/);
+  assert.match(postgresRunner, /submission_ids\[0\] != submission_ids\[1\]/);
+  assert.match(postgresRunner, /Concurrent supervision retries did not return one snapshot identity/);
+});

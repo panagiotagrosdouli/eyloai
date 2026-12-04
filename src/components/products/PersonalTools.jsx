@@ -1,5 +1,5 @@
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
-import { parseSmartImportCsv, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
+import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
 import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
@@ -342,20 +342,26 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         </select>
       </label>
       <label className="block text-sm">
-        Import CSV into draft
-        <input className="mt-2 block w-full text-sm" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" disabled={busy} onChange={async e => {
+        Import CSV or Excel workbook into draft
+        <input className="mt-2 block w-full text-sm" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={async e => {
           const file = e.target.files?.[0]; const generation = ++csvGeneration.current; setCsvPreview(null); e.target.value = "";
           if (!file) return;
           try {
-            if (file.size > 1048576) throw new Error("CSV exceeds 1 MiB.");
-            const parsed = parseSmartImportCsv(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()), csvDelimiter);
+            if (file.size > 1048576) throw new Error("Import file exceeds 1 MiB.");
+            const bytes = await file.arrayBuffer();
+            const isXlsx = /\.xlsx$/i.test(file.name);
+            const isCsv = /\.(?:csv|tsv)$/i.test(file.name) || /^(?:text\/csv|text\/tab-separated-values)$/i.test(file.type);
+            if (!isXlsx && !isCsv) throw new Error("Choose a .csv, .tsv or .xlsx file.");
+            const parsed = isXlsx
+              ? parseSmartImportXlsx(bytes)
+              : parseSmartImportCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes), csvDelimiter);
             if (generation !== csvGeneration.current) return;
             setCsvPreview(parsed); setCsvLabels([...parsed.headers]);
           } catch (failure) { if (generation === csvGeneration.current) setError(failure.message); }
         }} />
       </label>
-      {csvPreview && <section aria-label="CSV import preview" className="space-y-3 rounded-xl border border-border p-3">
-        <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.</p>
+      {csvPreview && <section aria-label="Workbook import preview" className="space-y-3 rounded-xl border border-border p-3">
+        <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.{csvPreview.formulaCells > 0 ? ` ${csvPreview.formulaCells} formula cells use only their last saved value; formulas are never recalculated.` : ''}</p>
         {csvPreview.headers.map((header,i) => <label key={i} className="block text-sm">Column {i+1}: {header}<input className={input} value={csvLabels[i]} maxLength={100} disabled={busy} onChange={e => setCsvLabels(labels => labels.map((label,j) => i===j ? e.target.value : label))}/></label>)}
         <div className="overflow-auto"><table><thead><tr>{csvLabels.map((label,i)=><th key={i}>{label}</th>)}</tr></thead><tbody>{csvPreview.rows.slice(0,5).map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
         <button type="button" className={button} disabled={busy} onClick={() => { try { const next = mapSmartImportWorkbook(csvPreview,csvLabels); sheetPatch(project,next); if (window.confirm("Replace workbook draft with all previewed file observations? Save separately to persist.")) { setDraft(next); setCsvPreview(null); } } catch (failure) { setError(failure.message); } }}>Confirm import into draft</button>

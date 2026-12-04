@@ -9,6 +9,7 @@ import DiscoveryResults from '@/components/discovery/DiscoveryResults';
 import LoadingState from '@/components/discovery/LoadingState';
 import EyraHome from '@/components/dashboard/EyraHome';
 import PersonalizedDashboard from '@/components/dashboard/PersonalizedDashboard';
+import PersonalizedOnboarding from '@/components/dashboard/PersonalizedOnboarding';
 
 export default function Home({ searchOnly = false }) {
   const [state, setState] = useState(searchOnly ? 'search' : 'dashboard'); // dashboard | search | loading | results
@@ -138,5 +139,5 @@ export default function Home({ searchOnly = false }) {
     );
   }
 
-  return <><EyraHome onSearch={handleSearch} /><details className="eylo-page mx-auto max-w-7xl pb-12"><summary className="min-h-11 cursor-pointer rounded-xl border border-border bg-card px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">More from your workspace — tasks, calendar and saved work</summary><div className="pt-6"><PersonalizedDashboard /></div></details></>;
+  return <><PersonalizedOnboarding /><EyraHome onSearch={handleSearch} /><details className="eylo-page mx-auto max-w-7xl pb-12"><summary className="min-h-11 cursor-pointer rounded-xl border border-border bg-card px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">More from your workspace — tasks, calendar and saved work</summary><div className="pt-6"><PersonalizedDashboard /></div></details></>;
 }

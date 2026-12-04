@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
@@ -25,6 +25,9 @@ export default function Learn() {
 }
 
 function PrivateLearn({ ownerId }) {
+  const [searchParams] = useSearchParams();
+  const requestedCourseId = searchParams.get('course') || '';
+  const requestedLessonId = searchParams.get('lesson') || '';
   const alive = useRef(true);
   const operationRef = useRef(false);
   const courseRef = useRef('');
@@ -78,12 +81,16 @@ function PrivateLearn({ ownerId }) {
     } catch (loadError) { if (alive.current && epoch === loadEpoch.current) setError(loadError?.message || 'Courses could not be loaded.'); }
     finally { if (alive.current && epoch === loadEpoch.current) setLoading(false); }
   }, [ownerId]);
-  useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; loadEpoch.current += 1; }; }, [load]);
+  useEffect(() => { alive.current = true; void load(requestedCourseId); return () => { alive.current = false; loadEpoch.current += 1; }; }, [load, requestedCourseId]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const selectedCourse = courses.find(course => course.id === selectedCourseId) || null;
   const courseProgress = useMemo(() => summarizeLearningProgress(lessons, progress), [lessons, progress]);
   const activeLesson = lessons.find(lesson => lesson.id === activeLessonId) || null;
+
+  useEffect(() => {
+    if (requestedLessonId && lessons.some(lesson => lesson.id === requestedLessonId)) setActiveLessonId(requestedLessonId);
+  }, [lessons, requestedLessonId]);
 
   useEffect(() => {
     if (!selectedCourseId) { setLessons([]); setProgress([]); setAssessmentAttempts([]); setActiveLessonId(''); return undefined; }

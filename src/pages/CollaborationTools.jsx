@@ -6,6 +6,7 @@ import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions } from "@/lib/supervision-revisions.mjs";
+import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -51,6 +52,7 @@ function Workspace({ tool, ownerId }) {
   const loadingRef = useRef(false);
   const pagingRef = useRef(false);
   const loadEpoch = useRef(0);
+  const submissionRequestId = useRef(null);
   const [body, setBody] = useState(""),
     [name, setName] = useState(""),
     [about, setAbout] = useState(""),
@@ -287,7 +289,7 @@ function Workspace({ tool, ownerId }) {
         aria-label="Member"
         className={input}
         value={target}
-        onChange={(e) => setTarget(e.target.value)}
+        onChange={(e) => { submissionRequestId.current = null; setTarget(e.target.value); }}
       >
         <option value="">Choose a consenting directory member</option>
         {people.map((p) => (
@@ -854,7 +856,7 @@ function Workspace({ tool, ownerId }) {
                   className={input}
                   maxLength={supervisionMode ? 160 : 200}
                   value={submissionTitle}
-                  onChange={(e) => setSubmissionTitle(e.target.value)}
+                  onChange={(e) => { submissionRequestId.current = null; setSubmissionTitle(e.target.value); }}
                 />
               </label>
               <label className="block text-sm">
@@ -864,7 +866,7 @@ function Workspace({ tool, ownerId }) {
                   maxLength={50000}
                   rows={8}
                   value={submissionContent}
-                  onChange={(e) => setSubmissionContent(e.target.value)}
+                  onChange={(e) => { submissionRequestId.current = null; setSubmissionContent(e.target.value); }}
                 />
               </label>
               <button
@@ -888,7 +890,10 @@ function Workspace({ tool, ownerId }) {
                     }
                     if (!window.confirm("Share this exact title and text with the selected accepted connection?\n" + title)) return;
                     await perform(async () => {
-                      await insert("eylo_peer_submissions", { reviewer_id: target, title, content: submissionContent });
+                      const requestId = submissionRequestId.current || crypto.randomUUID();
+                      submissionRequestId.current = requestId;
+                      await submitSupervisionSnapshot({ requestId, reviewerId: target, title, content: submissionContent }, ownerId);
+                      submissionRequestId.current = null;
                       if (alive.current) {
                         setSubmissionTitle("");
                         setSubmissionContent("");
@@ -910,6 +915,7 @@ function Workspace({ tool, ownerId }) {
                   {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy} onClick={() => {
                     if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;
                     setTarget(row.reviewer_id);
+                    submissionRequestId.current = null;
                     setSupervisionMode(true);
                     setNoteId("");
                     setSubmissionTitle(parseSupervisionRevisionTitle(row.title).baseTitle);
