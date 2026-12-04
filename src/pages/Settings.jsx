@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
 import {
@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
+import { MAX_DEVICE_PREFERENCES_BYTES, parseDevicePreferencesImport, selectDevicePreferences } from '@/lib/device-preferences-import.mjs';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
@@ -82,6 +83,29 @@ export default function Settings() {
   const [prefs, setPrefs] = useState(loadPreferences);
   const [user, setUser] = useState(null);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importKeys, setImportKeys] = useState([]);
+  const [importError, setImportError] = useState('');
+  const importEpoch = useRef(0);
+  useEffect(() => () => { importEpoch.current += 1; }, []);
+  const readPreferenceFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const epoch = ++importEpoch.current;
+    setImportPreview(null);
+    setImportKeys([]);
+    setImportError('');
+    if (!file) return;
+    try {
+      if (file.size > MAX_DEVICE_PREFERENCES_BYTES) throw new Error('Choose a JSON file no larger than 256 KB.');
+      const preview = parseDevicePreferencesImport(await file.text());
+      if (epoch !== importEpoch.current) return;
+      setImportPreview(preview);
+      setImportKeys(Object.keys(preview));
+    } catch (error) {
+      if (epoch === importEpoch.current) setImportError(error.message);
+    }
+  };
   const { toast } = useToast();
 
   useEffect(() => {
@@ -434,6 +458,24 @@ export default function Settings() {
                   className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
                   <Download size={14} aria-hidden="true" /> Export device preferences
                 </button>
+                <label className="mt-4 block text-sm font-medium">Import device preferences
+                  <input type="file" accept=".json,application/json" onChange={readPreferenceFile} className="mt-2 block w-full text-sm" />
+                </label>
+                <p className="mt-2 text-xs text-muted-foreground">Applies only to this browser. Does not change account data, memory consent, personalization consent or notification permissions.</p>
+                {importError && <p role="alert" className="mt-2 text-sm text-destructive">{importError}</p>}
+                {importPreview && <fieldset className="mt-3 space-y-2 rounded-lg border border-border p-3">
+                  <legend className="text-sm font-semibold">Review imported settings</legend>
+                  {Object.entries(importPreview).map(([key, value]) => <label key={key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={importKeys.includes(key)} onChange={event => setImportKeys(keys => event.target.checked ? [...keys,key] : keys.filter(item => item !== key))} />
+                    {key.replaceAll('_',' ')}: {Array.isArray(value) ? value.join(', ') || 'None' : value}
+                  </label>)}
+                  <button type="button" disabled={!importKeys.length} onClick={() => {
+                    savePrefs(selectDevicePreferences(importPreview, importKeys));
+                    setImportPreview(null);
+                    setImportKeys([]);
+                  }} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">Apply these preferences</button>
+                  <button type="button" onClick={() => { setImportPreview(null); setImportKeys([]); }} className="ml-2 px-3 py-2 text-sm">Cancel</button>
+                </fieldset>}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">Download saved research workspace</h3>
