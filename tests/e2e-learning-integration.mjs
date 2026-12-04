@@ -157,7 +157,6 @@ try {
   await page.route('**/api/eyra', async route => {
     const body = route.request().postDataJSON();
     if (body.prompt?.includes('Extract funding-call requirements from the supplied official document text')) {
-      const text = 'Programme: Urban Research Call\nFunding body: Example Research Agency\nCall identifier: URC-2027-A\nEligibility: Public universities may apply.\nDeadline: 1 December 2027.\nScientific scope: Urban heat adaptation.\nEvaluation criteria: Excellence and impact.\nRequired sections: Excellence; Impact; Implementation.\nPage limits: 10 pages.\nFormatting: 11 point font.\nBudget constraints: Personnel and travel costs are eligible.\nRequired attachments: Applicant CVs.';
       const item = (value, evidence_quote) => ({ value, classification: 'direct', evidence_quote, section_or_page: '' });
       const list = (value, evidence_quote) => [item(value, evidence_quote)];
       return json(route, { data: {
@@ -1116,7 +1115,7 @@ try {
   // Grant call intake must quote the supplied notice, require review, and reuse the same autonomous engine.
   await page.reload();
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
-  const grantCallText = 'Programme: Urban Research Call\nFunding body: Example Research Agency\nCall identifier: URC-2027-A\nEligibility: Public universities may apply.\nDeadline: 1 December 2027.\nScientific scope: Urban heat adaptation.\nEvaluation criteria: Excellence and impact.\nRequired sections: Excellence; Impact; Implementation.\nPage limit: 10 pages.\nFormatting: 11 point font.\nBudget constraints: Personnel and travel costs are eligible.\nRequired attachments: Applicant CVs.';
+  const grantCallText = 'Programme: Urban Research Call\nFunding body: Example Research Agency\nCall identifier: URC-2027-A\nEligibility: Public universities may apply.\nDeadline: 1 December 2027.\nScientific scope: Urban heat adaptation.\nEvaluation criteria: Excellence and impact.\nRequired sections: Excellence; Impact; Implementation.\nPage limits: 10 pages.\nFormatting: 11 point font.\nBudget constraints: Personnel and travel costs are eligible.\nRequired attachments: Applicant CVs.';
   const grantStudio = page.locator('section[aria-labelledby="research-proposal-builder-title"]');
   await grantStudio.getByLabel('Proposal type').selectOption('grant_proposal');
   await grantStudio.getByLabel('Official call text').fill(grantCallText);
@@ -1153,11 +1152,11 @@ try {
   const grantDownloadEvent = page.waitForEvent('download');
   await grantStudio.getByRole('button', { name: 'Export Markdown', exact: true }).click();
   const grantDownload = await grantDownloadEvent;
-  const grantMarkdown = await readFile(await grantDownload.path(), 'utf8');
-  assert.match(grantMarkdown, /Eligibility: Public universities may apply/);
-  assert.match(grantMarkdown, /Researcher-edited work package title/);
-  assert.match(grantMarkdown, /Researcher-edited Excellence section/);
-  assert.match(grantMarkdown, /Requirement coverage/);
+  const callGroundedGrantMarkdown = await readFile(await grantDownload.path(), 'utf8');
+  assert.match(callGroundedGrantMarkdown, /Eligibility: Public universities may apply/);
+  assert.match(callGroundedGrantMarkdown, /Researcher-edited work package title/);
+  assert.match(callGroundedGrantMarkdown, /Researcher-edited Excellence section/);
+  assert.match(callGroundedGrantMarkdown, /Requirement coverage/);
   await page.reload();
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   assert.equal(await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByLabel('Proposal type').inputValue(), 'grant_proposal');

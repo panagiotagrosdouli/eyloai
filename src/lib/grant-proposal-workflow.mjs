@@ -80,7 +80,9 @@ export function grantCriticalRequirementIds(requirements) {
 }
 
 export function grantReviewSnapshot(context) {
-  return JSON.stringify([context?.source_name, context?.source_text, context?.applicant_information, GRANT_REQUIREMENT_FIELDS.map(({ id }) => context?.requirements?.[id])]);
+  const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  return JSON.stringify(canonical([context?.source_name, context?.source_text, context?.applicant_information, GRANT_REQUIREMENT_FIELDS.map(({ id }) => context?.requirements?.[id])]));
 }
 
 export function hasConfirmedCriticalGrantRequirements(context) {

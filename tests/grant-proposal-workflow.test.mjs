@@ -144,3 +144,11 @@ test('single autonomous engine produces resumable grant draft and never writes m
     const context = confirmedContext(); change(context); assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
   }
 });
+
+test('review survives JSONB key reordering but not changed values', () => {
+  const context = confirmedContext();
+  context.requirements.deadline = Object.fromEntries(Object.entries(context.requirements.deadline).reverse());
+  assert.equal(hasConfirmedCriticalGrantRequirements(context), true);
+  context.requirements.deadline.value = '2099';
+  assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
+});
