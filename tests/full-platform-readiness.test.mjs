@@ -12,6 +12,7 @@ import {
 const commit = 'a'.repeat(40);
 const ref = 'abcdefghijklmnopqrst';
 const project = 'prj_fixture';
+const deployment = 'dpl_fixture123';
 const now = Date.parse('2026-11-16T17:00:00Z');
 const actors = [
   '00000000-0000-4000-8000-000000000001',
@@ -20,7 +21,7 @@ const actors = [
 const evidence = 'https://github.com/example/fixture/actions/runs/123';
 const pass = assertions => ({
   status: 'PASS', scope: 'hosted-staging', commit, deployment_sha: commit,
-  supabase_ref: ref, vercel_project_id: project,
+  supabase_ref: ref, vercel_project_id: project, vercel_deployment_id: deployment,
   executed_at: '2026-11-16T16:59:00Z',
   evidence, reviewed_by: 'Synthetic unit test only, not independent acceptance',
   test_user_ids: [...actors],
@@ -31,12 +32,16 @@ function fixture() {
     environment: 'staging', supabase_ref: ref, owner_confirmed: true,
     connector_verified: true, vercel_team_id: 'team_fixture', vercel_project_id: project,
     deployment_environment: 'preview', deployment_sha: commit, manifest_sha: commit,
+    vercel_deployment_id: deployment,
   };
   const workspaceEvidence = {
     schema_version: 1, scope: 'research-workspace-v1', commit, target,
     checks: Object.fromEntries(RELEASE_CHECKS.map(([id, scope, checks]) => [id, {
       ...pass(checks), scope,
-      metrics: { queries: 5, covered_queries: 5, human_reviewed_queries: 5 },
+      metrics: { queries: 5, covered_queries: 5, human_reviewed_queries: 5,
+        factual_claims: 5, independently_reviewed_claims: 5, abstract_only_distinguished: true },
+      expert_reviewer_ids: ['synthetic_expert_a', 'synthetic_expert_b'],
+      expert_adjudication_complete: true,
       test_mode: true, livemode: false,
     }])),
   };
@@ -174,6 +179,15 @@ test('research workspace must itself pass scientific, security and billing gates
   const result = evaluate(input);
   assert.equal(result.decision, 'NO-GO');
   assert.equal(result.underlying_workspace_decision, 'NO-GO');
+});
+
+test('underlying workspace still requires immutable deployment identity and independent scientific evidence', () => {
+  const input = fixture();
+  delete input.workspaceEvidence.target.vercel_deployment_id;
+  assert.equal(evaluate(input).decision, 'NO-GO');
+  input.workspaceEvidence.target.vercel_deployment_id = deployment;
+  input.workspaceEvidence.checks.scientific_quality.expert_reviewer_ids = ['synthetic_expert_a'];
+  assert.equal(evaluate(input).decision, 'NO-GO');
 });
 
 test('malformed inventory and evidence fail closed instead of throwing', () => {
