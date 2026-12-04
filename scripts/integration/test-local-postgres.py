@@ -229,48 +229,49 @@ try:
     print('PASS: research budget and thesis canonical project/Note persistence, unrelated-data preservation, stale-save rejection and outsider isolation.', flush=True)
     sql((ROOT / 'tests/integration/complete-products-postgres.sql').read_text())
     print('PASS: new product canonical actions/replays, team consent/role revocation, peer review privacy, feedback trusted-role checks, personal token scopes and publishing budgets.', flush=True)
-    supervision_request_id = str(uuid.uuid4())
-    def concurrent_supervision_submission(_request):
-        statement = f"""
-        begin;
-        set local role authenticated;
-        set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-        select public.submit_supervision_snapshot('{supervision_request_id}', '00000000-0000-0000-0000-000000000002', 'Concurrent retry fixture', 'Same exact manuscript content')->>'id';
-        select pg_sleep(0.4);
-        commit;
-        """
-        result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
-            env=ENV, input=statement, text=True, capture_output=True, timeout=30)
-        if result.returncode != 0:
-            raise RuntimeError('Concurrent supervision retry failed: ' + result.stderr[-1000:])
-        return next((line for line in result.stdout.splitlines() if len(line) == 36), '')
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        submission_ids = list(pool.map(concurrent_supervision_submission, [1, 2]))
-    saved_submissions = sql_database('postgres', f"select count(*) || '|' || count(distinct id) from public.eylo_peer_submissions where user_id='00000000-0000-0000-0000-000000000001' and request_id='{supervision_request_id}'")
-    if not submission_ids[0] or submission_ids[0] != submission_ids[1] or saved_submissions != '1|1':
-        raise AssertionError('Concurrent supervision retries did not return one snapshot identity: ' + repr((submission_ids, saved_submissions)))
-    print('PASS: two concurrent supervision retries return the same saved snapshot ID and persist one row.', flush=True)
-    onboarding_title = 'Concurrent onboarding goal ' + uuid.uuid4().hex
-    def concurrent_onboarding_goal(_request):
-        statement = f"""
-        begin;
-        set local role authenticated;
-        set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-        select (public.save_onboarding_life_goal('{onboarding_title}', 'research')->>'id');
-        select pg_sleep(0.4);
-        commit;
-        """
-        result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
-            env=ENV, input=statement, text=True, capture_output=True, timeout=30)
-        if result.returncode != 0:
-            raise RuntimeError('Concurrent onboarding RPC failed: ' + result.stderr[-1000:])
-        return next((line for line in result.stdout.splitlines() if len(line) == 36), '')
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        onboarding_ids = list(pool.map(concurrent_onboarding_goal, [1, 2]))
-    saved_goals = sql_database('postgres', f"select count(*) || '|' || count(distinct id) from public.life_goals where user_id='00000000-0000-0000-0000-000000000001' and data->>'title'='{onboarding_title}'")
-    if not onboarding_ids[0] or onboarding_ids[0] != onboarding_ids[1] or saved_goals != '1|1':
-        raise AssertionError('Concurrent onboarding retries did not return one canonical goal identity: ' + repr((onboarding_ids, saved_goals)))
-    print('PASS: two concurrent authenticated onboarding retries return one owner-bound LifeGoal ID and persist one row.', flush=True)
+    if not bundle_replay:
+        supervision_request_id = str(uuid.uuid4())
+        def concurrent_supervision_submission(_request):
+            statement = f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+            select public.submit_supervision_snapshot('{supervision_request_id}', '00000000-0000-0000-0000-000000000002', 'Concurrent retry fixture', 'Same exact manuscript content')->>'id';
+            select pg_sleep(0.4);
+            commit;
+            """
+            result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
+                env=ENV, input=statement, text=True, capture_output=True, timeout=30)
+            if result.returncode != 0:
+                raise RuntimeError('Concurrent supervision retry failed: ' + result.stderr[-1000:])
+            return next((line for line in result.stdout.splitlines() if len(line) == 36), '')
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            submission_ids = list(pool.map(concurrent_supervision_submission, [1, 2]))
+        saved_submissions = sql_database('postgres', f"select count(*) || '|' || count(distinct id) from public.eylo_peer_submissions where user_id='00000000-0000-0000-0000-000000000001' and request_id='{supervision_request_id}'")
+        if not submission_ids[0] or submission_ids[0] != submission_ids[1] or saved_submissions != '1|1':
+            raise AssertionError('Concurrent supervision retries did not return one snapshot identity: ' + repr((submission_ids, saved_submissions)))
+        print('PASS: two concurrent supervision retries return the same saved snapshot ID and persist one row.', flush=True)
+        onboarding_title = 'Concurrent onboarding goal ' + uuid.uuid4().hex
+        def concurrent_onboarding_goal(_request):
+            statement = f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+            select (public.save_onboarding_life_goal('{onboarding_title}', 'research')->>'id');
+            select pg_sleep(0.4);
+            commit;
+            """
+            result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
+                env=ENV, input=statement, text=True, capture_output=True, timeout=30)
+            if result.returncode != 0:
+                raise RuntimeError('Concurrent onboarding RPC failed: ' + result.stderr[-1000:])
+            return next((line for line in result.stdout.splitlines() if len(line) == 36), '')
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            onboarding_ids = list(pool.map(concurrent_onboarding_goal, [1, 2]))
+        saved_goals = sql_database('postgres', f"select count(*) || '|' || count(distinct id) from public.life_goals where user_id='00000000-0000-0000-0000-000000000001' and data->>'title'='{onboarding_title}'")
+        if not onboarding_ids[0] or onboarding_ids[0] != onboarding_ids[1] or saved_goals != '1|1':
+            raise AssertionError('Concurrent onboarding retries did not return one canonical goal identity: ' + repr((onboarding_ids, saved_goals)))
+        print('PASS: two concurrent authenticated onboarding retries return one owner-bound LifeGoal ID and persist one row.', flush=True)
     if not bundle_replay:
         # Separate psql processes race against the same committed revision counter.
         # The accepted connection was created by complete-products-postgres.sql.

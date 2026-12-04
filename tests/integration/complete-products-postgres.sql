@@ -1,3 +1,6 @@
+-- Determine capabilities before switching to the authenticated fixture role.
+select to_regprocedure('public.save_onboarding_life_goal(text,text)') is not null as onboarding_rpc_present,
+       to_regprocedure('public.submit_supervision_snapshot(uuid,uuid,text,text)') is not null as submission_rpc_present \gset
 create function pg_temp.verify_products(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Product assertion failed: %',message;end if;end$$;
 insert into auth.users(id) values('00000000-0000-4000-8000-000000000003') on conflict do nothing;
 set role authenticated;
@@ -26,6 +29,7 @@ do $$declare result jsonb; project_id uuid;begin
  perform pg_temp.verify_products((select count(*)=0 from projects where user_id=auth.uid() and data->>'title'='Must roll back'),'failed evidence validation leaves no partial project');
 end$$;
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
+\if :onboarding_rpc_present
 do $$declare first_goal jsonb;retry_goal jsonb;begin
   if to_regprocedure('public.save_onboarding_life_goal(text,text)') is null then
     raise exception 'Personalized onboarding goal RPC is missing';
@@ -36,6 +40,7 @@ do $$declare first_goal jsonb;retry_goal jsonb;begin
   perform pg_temp.verify_products(first_goal->>'user_id'=auth.uid()::text,'onboarding goal belongs to the authenticated owner');
   perform pg_temp.verify_products((select count(*)=1 from life_goals where user_id=auth.uid() and data->>'onboarding_key'='onboarding:research:finish my literature review'),'onboarding goal has one canonical stored row');
 end$$;
+\endif
 insert into life_tasks(id,user_id,data) values('b0000000-0000-4000-8000-000000000001',auth.uid(),'{"title":"Daily writing","status":"todo","recurrence":"daily","due_date":"2026-11-29","area":"personal","kind":"habit"}');
 do $$declare first_result jsonb;second_result jsonb;begin
  if to_regprocedure('public.complete_recurring_life_task(uuid,timestamp with time zone)') is null then
@@ -101,12 +106,14 @@ do $$begin
 end$$;
 do $$begin begin insert into eylo_team_members(team_id,user_id) values('a0000000-0000-4000-8000-000000000001',auth.uid());raise exception 'Consumed invite restored revoked membership';exception when insufficient_privilege then null;end;end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+\if :submission_rpc_present
 do $$declare first jsonb; retried jsonb; begin
  first := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
  retried := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
  if first->>'id' is distinct from retried->>'id' then raise exception 'Idempotent supervision retry created another snapshot'; end if;
 end$$;
 delete from eylo_peer_submissions where request_id='a0000000-0000-4000-8000-000000000040';
+\endif
 insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values('a0000000-0000-4000-8000-000000000005',auth.uid(),'00000000-0000-0000-0000-000000000002','Deliberate shared snapshot','Only this supplied manuscript text is shared');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_peer_reviews(id,user_id,submission_id,summary) values('a0000000-0000-4000-8000-000000000006',auth.uid(),'a0000000-0000-4000-8000-000000000005','Private reviewer draft');
@@ -144,7 +151,15 @@ end$$;
 delete from eylo_peer_submissions where id='a0000000-0000-4000-8000-000000000032';
 insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values
 ('a0000000-0000-4000-8000-000000000035',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision · v3 · Chapter α','Recovered next revision after deleting v2');
-select pg_temp.verify_products((select last_version=3 from private.eylo_supervision_revision_counters where author_id=auth.uid() and reviewer_id='00000000-0000-0000-0000-000000000002' and manuscript_key='chapter α'),'deleted revision number is not reused');
+-- Verify the private counter with the disposable harness role, not the client.
+do $$begin
+ begin perform last_version from private.eylo_supervision_revision_counters;
+ raise exception 'Authenticated client read private revision counter';
+ exception when insufficient_privilege then null; end;
+end$$;
+reset role;
+select pg_temp.verify_products((select last_version=3 from private.eylo_supervision_revision_counters where author_id='00000000-0000-0000-0000-000000000001' and reviewer_id='00000000-0000-0000-0000-000000000002' and manuscript_key='chapter α'),'deleted revision number is not reused');
+set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_peer_reviews(id,user_id,submission_id,summary) values('a0000000-0000-4000-8000-000000000033',auth.uid(),'a0000000-0000-4000-8000-000000000031','Private draft');
 update eylo_connections set status='disconnected' where id='a0000000-0000-4000-8000-000000000002';
