@@ -47,6 +47,7 @@ const SHA = /^[0-9a-f]{40}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EVIDENCE = /^(?:docs\/release\/evidence\/[A-Za-z0-9_.-]+\.(?:json|md|txt)|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+)$/;
 const REF = /^[a-z]{20}$/;
+const VERCEL_DEPLOYMENT_ID = /^dpl_[A-Za-z0-9]+$/;
 const FORBIDDEN = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw', 'eqgukmgmmbpxjstleipe']);
 
 function recent(value, now) {
@@ -54,16 +55,21 @@ function recent(value, now) {
   return Number.isFinite(time) && time <= now + 300000 && time >= now - 7 * 86400000;
 }
 function actorsValid(value) {
-  return Array.isArray(value) && value.length === 2 && value[0] !== value[1]
-    && value.every(id => typeof id === 'string' && UUID.test(id));
+  return Array.isArray(value) && value.length === 2
+    && value.every(id => typeof id === 'string' && UUID.test(id))
+    && value[0].toLowerCase() !== value[1].toLowerCase();
 }
 
-function verifyReport(report, assertions, { commit, ref, project, now, requireActors = true }) {
+function verifyReport(report, assertions, { commit, ref, project, deploymentId, now, requireActors = true }) {
   const reasons = [];
   if (report?.status !== 'PASS') reasons.push('A passing hosted acceptance report is missing.');
   if (report?.scope !== 'hosted-staging') reasons.push('Acceptance must run against authorized hosted staging.');
   if (report?.commit !== commit || report?.deployment_sha !== commit) reasons.push('Report and deployment must match exact source SHA.');
   if (report?.supabase_ref !== ref || report?.vercel_project_id !== project) reasons.push('Report targets the wrong environment.');
+  if (typeof deploymentId !== 'string' || !VERCEL_DEPLOYMENT_ID.test(deploymentId)
+    || report?.vercel_deployment_id !== deploymentId) {
+    reasons.push('Hosted report must match the exact immutable Vercel Preview deployment ID.');
+  }
   if (!recent(report?.executed_at, now)) reasons.push('Report is stale, absent or in the future.');
   if (!EVIDENCE.test(report?.evidence || '')) reasons.push('Sanitized evidence artifact or GitHub run is required.');
   if (typeof report?.reviewed_by !== 'string' || !report.reviewed_by.trim()) reasons.push('Accountable reviewer is required.');
@@ -114,7 +120,7 @@ export function evaluateFullPlatformReadiness({
   const staging = workspaceEvidence?.target || {};
   const context = {
     commit: expectedCommit, ref: staging.supabase_ref,
-    project: staging.vercel_project_id, now,
+    project: staging.vercel_project_id, deploymentId: staging.vercel_deployment_id, now,
   };
   if (!SHA.test(expectedCommit || '') || fullEvidence?.commit !== expectedCommit) {
     issues.push('Full-platform evidence must match exact source SHA.');
