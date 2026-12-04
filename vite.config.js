@@ -1,5 +1,6 @@
 import { inspectVercelSupabaseEnvironment } from './server/vercel-supabase-environment.mjs'
 import react from '@vitejs/plugin-react'
+import { localApiPlugin } from './scripts/dev/local-api.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import {
@@ -23,8 +24,17 @@ function guardGeneratedFrontendBundles() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+export default defineConfig(({ mode, command }) => {
+  const fileEnv = loadEnv(mode, process.cwd(), '')
+  // Keep server credentials in the Node process for local API handlers. Vite
+  // exposes only VITE_ values, which are separately checked below.
+  // Load only explicit local development credentials into the server process.
+  if (command === 'serve' && !process.env.VERCEL_ENV && mode === 'development') {
+    for (const [key, value] of Object.entries(fileEnv)) {
+      if (!key.startsWith('VITE_') && process.env[key] === undefined && !['VERCEL_ENV', 'VERCEL', 'EYLO_ENVIRONMENT'].includes(key)) process.env[key] = value
+    }
+  }
+  const env = { ...fileEnv, ...process.env }
   const deployment = inspectVercelSupabaseEnvironment(process.env)
   if (!deployment.safe) throw new Error('Unsafe Vercel Supabase deployment identity; configure the authorized tenant explicitly.')
   const unsafe = unsafePublicEnvironmentVariables(env)
@@ -45,6 +55,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      localApiPlugin(),
       guardGeneratedFrontendBundles(),
       ...(process.env.EYLO_GITHUB_PAGES === 'true' ? [{
         name: 'eylo-github-pages-canonical',

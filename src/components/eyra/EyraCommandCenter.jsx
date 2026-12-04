@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
@@ -11,8 +12,9 @@ import { getLocalGreeting } from '@/lib/local-greeting';
 import { checkEyraCitationIds } from '@/lib/eyra-citation-ids.mjs';
 import { buildEyraCommandEvidence, buildEyraCommandPrompt } from '@/lib/eyra-command-evidence.mjs';
 import { buildEvidenceOnlyFallback } from '@/lib/eyra-evidence-fallback.mjs';
+import { eyraProviderRecoveryNotice } from '@/lib/eyra-provider-recovery.mjs';
 import {
-  X, Volume2, VolumeX, Trash2, History, FileDown
+  X, Volume2, VolumeX, Trash2, History, FileDown, ExternalLink
 } from 'lucide-react';
 import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
 import { TypingIndicator, Message } from '@/components/eyra/EyraConversationTimeline';
@@ -178,6 +180,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [savingMessageId, setSavingMessageId] = useState(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [providerNotice, setProviderNotice] = useState(null);
   const messagesEndRef = useRef(null);
   const conversationScrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -194,7 +197,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     setPendingWriteReview(null); setWritePreview(null);
     historyRestoreRef.current?.abort(); historyRestoreRef.current = null;
     historyEpochRef.current += 1; snapshotRequestRef.current = null; historyWriteLockRef.current = false; setHistoryBusy(false);
-    setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError('');
+    setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError(''); setProviderNotice(null);
     setCloudHistoryState({ ownerId: user?.id ?? null, status: 'checking' });
     setShowAgentRuns(false); setAgentRuns([]); setSelectedAgentRun(null);
     setAgentRunsBusy(false); setAgentRunsError('');
@@ -386,6 +389,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     activeRequestRef.current = controller;
     setInput('');
     setActionError('');
+    setProviderNotice(null);
     setLiveDraft('');
 
     const userMsg = { role: 'user', content, timestamp: Date.now() };
@@ -464,6 +468,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       speak(eyraMsg.content);
     } catch (error) {
       if (controller.signal.aborted) return;
+      setProviderNotice(eyraProviderRecoveryNotice(error));
       const fallbackContent = buildEvidenceOnlyFallback(evidence, error);
       const toolActions = formatEyraToolActions(error?.actions);
       const runReference = typeof error?.runId === 'string'
@@ -833,6 +838,7 @@ The saved record was returned by the server. Check the workspace for the final r
       setMessages([{ ...createWelcomeMessage(userName), mode: activeMode }]);
       setTranscriptRevision(version => version + 1);
       setInput('');
+      setProviderNotice(null); setActionError('');
     });
     window.speechSynthesis?.cancel();
   };
@@ -1024,6 +1030,15 @@ The saved record was returned by the server. Check the workspace for the final r
             />
             {actionError && (
               <p role="alert" className="mt-2 text-center text-[10px] text-amber-300">{actionError}</p>
+            )}
+            {providerNotice && (
+              <section role="status" aria-label="EYRA provider recovery" className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4">
+                <p className="text-sm font-semibold text-foreground">{providerNotice.title}</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">{providerNotice.message}</p>
+                <Link to="/search" onClick={onClose} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-primary hover:bg-secondary">
+                  Browse publications without AI <ExternalLink size={15} aria-hidden="true" />
+                </Link>
+              </section>
             )}
             <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground/80">
               Check original sources before relying on research claims · Enter to send · Shift+Enter for a new line

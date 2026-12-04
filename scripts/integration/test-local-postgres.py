@@ -55,11 +55,11 @@ def run(*args, **kwargs):
     return subprocess.run([*DOCKER, *args], env=ENV, check=True, **kwargs)
 
 def sql(text):
-    run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', input=text, text=True)
+    run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q', input=text, text=True)
 
 def sql_database(database, text):
     result = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-d', database,
-        '-v', 'ON_ERROR_STOP=1', '-q', '-A', '-t', '-F', '|'], env=ENV, check=True,
+        '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q', '-A', '-t', '-F', '|'], env=ENV, check=True,
         input=text, text=True, capture_output=True)
     return result.stdout.strip()
 
@@ -99,7 +99,7 @@ def verify_scholarly_recovery_atomicity_and_restore():
     commit;
     """
     failed = subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres', '-d', atomicity_db,
-        '-v', 'ON_ERROR_STOP=1', '-q'], env=ENV, input=interrupted, text=True, capture_output=True)
+        '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q'], env=ENV, input=interrupted, text=True, capture_output=True)
     if failed.returncode == 0 or 'division by zero' not in failed.stderr.lower():
         raise AssertionError('The injected migration interruption did not fail at the expected point.')
     after_interruption = sql_database(atomicity_db, """
