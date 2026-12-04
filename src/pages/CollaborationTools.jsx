@@ -819,11 +819,11 @@ function Workspace({ tool, ownerId }) {
                 Share a deliberate manuscript snapshot with an accepted
                 connection. Your private Notes and projects stay private.
                 Reviewer drafts are visible only to the reviewer until
-                submitted.
+                submitted. Disconnecting revokes access to shared manuscripts after the authorization migration is deployed; reconnecting does not renew old grants.
               </p>
               {personSelect}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supervisionMode} onChange={event => setSupervisionMode(event.target.checked)} /> Academic supervision revision</label>
-              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbering reflects loaded snapshots, not a server-enforced unique version.</p>}
+              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbers are proposed from loaded snapshots and checked by the database when shared. Reload if another revision was submitted first.</p>}
               <label className="block text-sm">
                 Copy from my Note
                 <select
@@ -906,6 +906,7 @@ function Workspace({ tool, ownerId }) {
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <h2 className="font-semibold">{row.title}</h2>
+                  {row.user_id === ownerId && !accepted.includes(row.reviewer_id) && <p className="text-sm text-muted-foreground">Connection inactive. Reviewer authorization is revoked by the database after the authorization migration is deployed. Your snapshot and submitted feedback are retained.</p>}
                   {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy} onClick={() => {
                     if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;
                     setTarget(row.reviewer_id);

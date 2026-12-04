@@ -43,7 +43,8 @@
     "20261202120000_eyra_explicit_memory.sql",
     "20261203123000_analytics_canonical_profiles.sql",
     "20261203220000_eyra_memory_update_consent.sql",
-    "20261204073400_cover_remaining_foreign_keys.sql"
+    "20261204073400_cover_remaining_foreign_keys.sql",
+    "20261204150000_peer_review_authorization_and_revisions.sql"
   ],
   "files": [
     {
@@ -327,6 +328,12 @@
       "sha256": "44496e71f69e5595cd819ebe72c5ea474a04c06b77ecae2d60717703e7aceb34",
       "classification": "canonical-local-replay",
       "reason": "Additive coverage for five remaining foreign keys; disposable PostgreSQL replay only, no remote application approval."
+    },
+    {
+      "name": "20261204150000_peer_review_authorization_and_revisions.sql",
+      "sha256": "de854a59155c234fdc08cde74ef663dba55ecaa71c6df0cfaf78bd0fc4d609be",
+      "classification": "canonical-local-replay",
+      "reason": "Bind manuscript access to a specific accepted connection and atomically reserve supervision revisions. Disposable replay only; no remote application approval."
     }
   ]
 }
