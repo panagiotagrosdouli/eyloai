@@ -230,6 +230,49 @@ try:
     sql((ROOT / 'tests/integration/complete-products-postgres.sql').read_text())
     print('PASS: new product canonical actions/replays, team consent/role revocation, peer review privacy, feedback trusted-role checks, personal token scopes and publishing budgets.', flush=True)
     if not bundle_replay:
+        # Separate psql processes race against the same committed revision counter.
+        # The accepted connection was created by complete-products-postgres.sql.
+        def concurrent_supervision_revision(title):
+            statement = f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+            set local lock_timeout = '10s';
+            insert into public.eylo_peer_submissions(user_id,reviewer_id,title,content)
+            values(auth.uid(),'00000000-0000-0000-0000-000000000002',
+                   'EYLO Supervision · v1 · {title}','Concurrent disposable revision');
+            select pg_sleep(0.5);
+            commit;
+            """
+            return subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'],
+                env=ENV, input=statement, text=True, capture_output=True, timeout=30)
+        for race_round in range(3):
+            title = 'Disposable supervision race ' + uuid.uuid4().hex
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(concurrent_supervision_revision, [title, title]))
+            winners = [result for result in results if result.returncode == 0]
+            stale = [result for result in results if result.returncode != 0 and '40001:' in result.stderr]
+            if len(winners) != 1 or len(stale) != 1:
+                raise AssertionError('Expected exactly one successful supervision revision and one SQLSTATE 40001 rejection')
+            sql(f"""
+            do $race$ begin
+              if (select count(*) from public.eylo_peer_submissions
+                where user_id='00000000-0000-0000-0000-000000000001'
+                  and reviewer_id='00000000-0000-0000-0000-000000000002'
+                  and title='EYLO Supervision · v1 · {title}') <> 1
+              or (select last_version from private.eylo_supervision_revision_counters
+                where author_id='00000000-0000-0000-0000-000000000001'
+                  and reviewer_id='00000000-0000-0000-0000-000000000002'
+                  and manuscript_key=lower('{title}')) is distinct from 1 then
+                raise exception 'Concurrent supervision reservation persisted incorrect rows';
+              end if;
+            end $race$;
+            delete from public.eylo_peer_submissions where title='EYLO Supervision · v1 · {title}';
+            delete from private.eylo_supervision_revision_counters where manuscript_key=lower('{title}');
+            """)
+        print('PASS: independent supervision revision sessions commit exactly one revision and reject one stale request in three rounds.', flush=True)
+    if not bundle_replay:
         sql((ROOT / 'tests/integration/billing-entitlements-postgres.sql').read_text())
         print('PASS: Stripe entitlement owner binding, duplicate/stale events, checkout replacement, service-role RPC access, and out-of-order cancellation replay.', flush=True)
         sql((ROOT / 'tests/integration/api-token-events-postgres.sql').read_text())
