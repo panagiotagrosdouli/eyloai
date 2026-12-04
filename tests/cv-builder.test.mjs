@@ -21,7 +21,7 @@ test("CV PDF and DOCX exporters produce actual files with authored sections", as
   const font = name => { const bytes = readFileSync(new URL("../node_modules/pdfjs-dist/standard_fonts/" + name, import.meta.url)); return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); };
   const greek = { ...cv, name: "Μαρία Παπαδοπούλου", languages: "Ελληνικά English" };
   const pdf = createCvPdf(greek, { regularFont: font("LiberationSans-Regular.ttf"), boldFont: font("LiberationSans-Bold.ttf") }).output("arraybuffer");
-  const task = getDocument({ data: new Uint8Array(pdf), disableFontFace: true, useSystemFonts: false });
+  const task = getDocument({ data: new Uint8Array(pdf.slice(0)), disableFontFace: true, useSystemFonts: false });
   try { const document = await task.promise; const text = (await (await document.getPage(1)).getTextContent()).items.map(item => item.str || "").join(" "); assert.match(text, /Μαρία Παπαδοπούλου/); assert.match(text, /Ελληνικά English/); } finally { await task.destroy(); }
   assert.throws(() => createCvPdf(cv), /Unicode fonts/);
   assert.match(Buffer.from(pdf).toString("latin1", 0, 8), /^%PDF-/);
