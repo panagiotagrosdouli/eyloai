@@ -59,8 +59,8 @@ test('a different authenticated account cannot join without accepted membership'
   globalThis.fetch = async input => {
     const url = String(input);
     calls.push(url);
-    if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'attacker-id', email: 'attacker@example.test', email_confirmed_at: '2026-01-01T00:00:00Z' }), { status: 200 });
-    if (url.includes('/rest/v1/meetings?')) return new Response(JSON.stringify([{ id: '123e4567-e89b-12d3-a456-426614174000', user_id: 'owner-id', data: { native_status: 'live' } }]), { status: 200 });
+    if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: '123e4567-e89b-12d3-a456-426614174002', email: 'attacker@example.test', email_confirmed_at: '2026-01-01T00:00:00Z' }), { status: 200 });
+    if (url.includes('/rest/v1/meetings?')) return new Response(JSON.stringify([{ id: '123e4567-e89b-12d3-a456-426614174000', user_id: '123e4567-e89b-12d3-a456-426614174003', data: { native_status: 'live' } }]), { status: 200 });
     if (url.includes('/rest/v1/meeting_participants?')) return new Response('[]', { status: 200 });
     throw new Error(`Unexpected request: ${url}`);
   };
@@ -134,3 +134,26 @@ test('invite acceptance uses compare-and-set so a stale token cannot accept a re
 function cryptoHash(value) {
   return createHash('sha256').update(value).digest('hex');
 }
+
+test('host join derives its own room even when stored JSON names a different room', async () => {
+  setMeetingEnv();
+  const originalFetch = globalThis.fetch;
+  const meetingId = '123e4567-e89b-12d3-a456-426614174000';
+  const owner = '123e4567-e89b-12d3-a456-426614174003';
+  const foreignRoom = 'eylo-' + 'a'.repeat(36);
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner, email: 'host@example.test' });
+    if (url.includes('/rest/v1/meetings?')) return Response.json([{ id: meetingId, user_id: owner, data: { native_status: 'live', livekit_room_name: foreignRoom } }]);
+    throw Error('Unexpected request');
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { action: 'join', meetingId } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.notEqual(response.body.roomName, foreignRoom);
+    const claims = JSON.parse(Buffer.from(response.body.token.split('.')[1], 'base64url').toString('utf8'));
+    assert.equal(claims.video.room, response.body.roomName);
+    assert.equal(claims.video.roomAdmin, true);
+  } finally { globalThis.fetch = originalFetch; }
+});

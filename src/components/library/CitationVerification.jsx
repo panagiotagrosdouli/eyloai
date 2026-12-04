@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { BadgeCheck, CircleAlert, Loader2, SearchCheck } from 'lucide-react';
-import { verifyCitation } from '@/lib/citation-verification.mjs';
+import { CircleAlert, Loader2, SearchCheck } from 'lucide-react';
+import { verifyCitation, citationVerificationPresentation } from '@/lib/citation-verification.mjs';
 
-function statusStyle(status) {
-  if (status === 'Verified') return 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300';
-  if (status === 'Partially verified') return 'border-amber-500/20 bg-amber-500/5 text-amber-800 dark:text-amber-200';
+function statusStyle(tone) {
+  if (tone === 'danger') return 'border-destructive/30 bg-destructive/5 text-destructive';
+  if (tone === 'warning') return 'border-amber-500/20 bg-amber-500/5 text-amber-800 dark:text-amber-200';
   return 'border-border bg-muted/40 text-muted-foreground';
 }
 
@@ -32,15 +32,17 @@ export default function CitationVerification({ paper }) {
     }
   };
 
-  const Icon = result?.status === 'Verified' ? BadgeCheck : result ? CircleAlert : SearchCheck;
+  const presentation = citationVerificationPresentation(result);
+  const Icon = presentation?.tone === 'neutral' ? SearchCheck : CircleAlert;
   return <div className="mt-2">
     <button type="button" onClick={verify} disabled={loading} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[11px] font-medium text-foreground hover:bg-muted disabled:opacity-60">
       {loading ? <Loader2 size={12} className="animate-spin" /> : <SearchCheck size={12} />}
       {loading ? 'Checking Crossref…' : result ? 'Check citation again' : 'Verify citation metadata'}
     </button>
     {error && <div role="alert" className="mt-2 flex items-start justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive"><span>{error}</span><button type="button" onClick={verify} className="shrink-0 font-semibold underline">Retry</button></div>}
-    {result && <div role="status" aria-live="polite" className={`mt-2 rounded-lg border p-3 ${statusStyle(result.status)}`}>
-      <div className="flex items-center gap-1.5 text-xs font-semibold"><Icon size={14} />{result.status}</div>
+    {result && <div role="status" aria-live="polite" className={`mt-2 rounded-lg border p-3 ${statusStyle(presentation?.tone)}`}>
+      <div className="flex items-center gap-1.5 text-xs font-semibold"><Icon size={14} />{presentation?.label}</div>
+      <p className="mt-1 text-[10px]">Bibliographic metadata: {result.status}. Scientific validity is not assessed.</p>
       <p className="mt-1 text-[11px] leading-5">{result.note}</p>
       {result.fields.length > 0 && <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[30rem] border-collapse text-left text-[10px]">

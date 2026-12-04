@@ -5,6 +5,7 @@ import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 
 const TOKEN_TTL_SECONDS = 600;
 const MAX_PARTICIPANTS = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function jsonHeaders(key) {
   const headers = { apikey: key, 'content-type': 'application/json', accept: 'application/json' };
@@ -23,12 +24,13 @@ function readMediaConfig() {
 }
 
 async function identify(request, config) {
-  const bearer = request.headers.authorization;
-  if (!bearer?.startsWith('Bearer ')) return null;
+  const bearer = request.headers?.authorization;
+  if (typeof bearer !== 'string' || !/^Bearer \S+$/.test(bearer)) return null;
   const response = await fetch(`${config.url}/auth/v1/user`, { headers: { authorization: bearer, apikey: config.publicKey }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
   const user = await response.json();
-  return user?.id && user?.email ? user : null;
+  return typeof user?.id === 'string' && UUID.test(user.id)
+    && typeof user.email === 'string' && user.email.trim() ? user : null;
 }
 
 async function db(config, path, options = {}) {
@@ -43,7 +45,10 @@ async function db(config, path, options = {}) {
 
 async function meetingFor(config, id) {
   const rows = await db(config, `meetings?id=eq.${encodeURIComponent(id)}&select=id,user_id,data&limit=1`);
-  return rows?.[0] || null;
+  if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid meeting lookup.');
+  if (!rows.length) return null;
+  if (rows[0]?.id !== id || !UUID.test(rows[0]?.user_id || '')) throw new Error('Meeting identity could not be verified.');
+  return rows[0];
 }
 
 function roomClient(media) {
@@ -110,7 +115,7 @@ export default async function handler(request, response) {
     if (!user) return send(response, 401, { error: 'Sign in with a verified EYLO account to access this meeting.' });
     const action = String(request.body?.action || '');
     const meetingId = String(request.body?.meetingId || '');
-    if (!/^[0-9a-f-]{36}$/i.test(meetingId)) return send(response, 400, { error: 'A valid meeting is required.' });
+    if (!UUID.test(meetingId)) return send(response, 400, { error: 'A valid meeting is required.' });
     const meeting = await meetingFor(supabase, meetingId);
     if (!meeting) return send(response, 404, { error: 'Meeting not found.' });
     const host = meeting.user_id === user.id;
@@ -191,10 +196,9 @@ export default async function handler(request, response) {
     if (action === 'end' && !host) return send(response, 403, { error: 'Only the meeting host can end this room.' });
 
     const data = meeting.data || {};
-    const storedRoomName = String(data.livekit_room_name || '');
-    const roomName = /^eylo-[a-f0-9]{36}$/.test(storedRoomName)
-      ? storedRoomName
-      : privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
+    // Meeting JSON is not a trusted media authorization boundary. Derive the
+    // room from its verified identity, never from a client-editable room name.
+    const roomName = privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
     if (action === 'start') {
       const service = roomClient(media);
       await ensureRoom(service, roomName);
@@ -221,7 +225,7 @@ export default async function handler(request, response) {
     const displayName = String(request.body?.displayName || user.user_metadata?.full_name || user.email).slice(0, 80);
     return send(response, 200, { token: await issueToken(media, roomName, user, role, displayName), serverUrl: media.clientUrl, roomName, role, expiresInSeconds: TOKEN_TTL_SECONDS });
   } catch (error) {
-    console.error('Native meeting request failed:', error?.message || 'unknown error');
-    return send(response, error.status === 404 ? 404 : 503, { error: 'The meeting service could not complete this request. Please retry.' });
+    console.error('Native meeting request failed', { error_class: ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name) ? error.name : 'Error' });
+    return send(response, error?.status === 404 ? 404 : 503, { error: 'The meeting service could not complete this request. Please retry.' });
   }
 }

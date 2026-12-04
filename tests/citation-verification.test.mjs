@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareCitationMetadata,
+  citationVerificationPresentation,
   normalizeDoi,
   verifyCitation,
 } from '../src/lib/citation-verification.mjs';
@@ -155,4 +156,17 @@ test('verification with no DOI performs no network request', async () => {
   });
   assert.equal(result.status, 'Unverified');
   assert.equal(called, false);
+});
+
+test('presentation never portrays matching bibliographic metadata as scientific validation', () => {
+  assert.deepEqual(citationVerificationPresentation(compareCitationMetadata(saved, crossref)), { label: 'Metadata match only', tone: 'neutral' });
+  for (const [type, tone, caution] of [['retraction', 'danger', 'retracted'], ['partial_retraction', 'warning', 'partially_retracted'], ['correction', 'warning', 'review_updates']]) {
+    const result = compareCitationMetadata(saved, { ...crossref, 'updated-by': [{ type }] });
+    assert.equal(result.status, 'Verified');
+    assert.equal(result.evidenceCaution, caution);
+    assert.equal(citationVerificationPresentation(result).tone, tone);
+  }
+  const notice = compareCitationMetadata(saved, { ...crossref, 'update-to': [{ type: 'retraction' }] });
+  assert.equal(citationVerificationPresentation(notice).tone, 'warning');
+  assert.equal(citationVerificationPresentation(compareCitationMetadata({}, crossref)).label, 'Metadata unverified');
 });
