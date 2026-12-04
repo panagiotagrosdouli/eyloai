@@ -111,8 +111,18 @@ do $$declare first jsonb; retried jsonb; begin
  first := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
  retried := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
  if first->>'id' is distinct from retried->>'id' then raise exception 'Idempotent supervision retry created another snapshot'; end if;
+ if first->>'user_id' is distinct from auth.uid()::text or first->>'request_id' is distinct from 'a0000000-0000-4000-8000-000000000040' then raise exception 'Supervision snapshot did not persist authenticated ownership and request identity'; end if;
+ begin
+   perform public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Conflicting shared content');
+   raise exception 'Conflicting supervision retry unexpectedly succeeded';
+ exception when invalid_parameter_value then null; end;
+ begin
+   perform public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000041','00000000-0000-0000-0000-000000000003','Unauthorized reviewer fixture','Must not be persisted');
+   raise exception 'Unconnected supervision reviewer unexpectedly succeeded';
+ exception when insufficient_privilege then null; end;
+ if (select count(*) from eylo_peer_submissions where user_id=auth.uid() and request_id='a0000000-0000-4000-8000-000000000040') <> 1 then raise exception 'Supervision retry/conflict handling produced duplicate request rows'; end if;
 end$$;
-delete from eylo_peer_submissions where request_id='a0000000-0000-4000-8000-000000000040';
+delete from eylo_peer_submissions where request_id in ('a0000000-0000-4000-8000-000000000040','a0000000-0000-4000-8000-000000000041');
 \endif
 insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values('a0000000-0000-4000-8000-000000000005',auth.uid(),'00000000-0000-0000-0000-000000000002','Deliberate shared snapshot','Only this supplied manuscript text is shared');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
