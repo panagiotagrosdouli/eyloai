@@ -79,3 +79,10 @@ The landing overview does not enumerate every route. The public directory has ta
 - No authenticated live account was used, no customer records were read, no auth form was submitted, and no RLS or two-account acceptance is implied by this audit.
 - The signed-in directory retains security- or account-scoped tools. The public allowlist excludes internal, administrative, experimental and role-gated workflows; account-only items shown publicly reveal no private records and route to registration.
 - Accessibility and performance claims remain limited to repository checks and the existing design evidence. This change is not a WCAG 2.2 AA certification or a Core Web Vitals measurement.
+
+## Phase 2 follow-up — 5 December 2026
+
+- Screenshot review of the available Chromium artifact found that the first-visit appearance chooser covered part of the Workspace preview and funding card. The landing no longer opens that chooser automatically; the existing header theme toggle remains available. The authenticated Home preference panel remains skippable.
+- Updated the landing browser assertion to expect the rendered “Explore the EYLO ecosystem.” heading and to ensure no forced appearance chooser obscures first visit. `node --check` and targeted ESLint passed after this test change. The full `npm run check` passed after the landing change, including 1,863 Node tests and the production build/chunk budget.
+- The inspected Chromium artifact (run `47521877297`, artifact `15933068295`) predates this follow-up and was captured from synthetic data. Its visual review found clear Home hierarchy, a usable EYRA mobile layout, and a dense but readable Literature Review mobile form. These are review observations, not current-head acceptance.
+- The new PR head has no GitHub Actions run recorded yet. Local Chromium remains unavailable, and the Vercel check remains blocked by the build-rate limit. Current-head browser screenshots and hosted authentication/provider/RLS acceptance are therefore still pending; no deployment or production change was made.
