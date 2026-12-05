@@ -2,9 +2,31 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-04T05:56:12.694Z",
+  "retrieved_at": "2026-12-05T14:20:22.629Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-1749306",
+      "title": "Freelance Copywriter",
+      "organization": "Coalition Technologies",
+      "country": "Worldwide",
+      "description": "CT Marketing Agency is seeking skilled Freelance Copywriters to write high-quality, SEO-driven content for eCommerce and lead generation websites. This is a freelance, project-based writing role. The ideal candidate has excellent English writing skills, strong research ability, and experience writing content that follows detailed, client-specific guidelines. Projects commonly include category pages, product descriptions, blog posts, SEO landing pages, and website copy. About the Role Our client base is constantly evolving, and writers may create content across a wide range of industries, including: Fashion, including mass-market and luxury brands Skincare and beauty Tech and software Finance and investing Law, including family law, divorce, and product liability Education Home improvement Automobiles and motorcycles Health and wellness Medical and clinical fields Digital marketing SEO, PR, advertising, and marketing Writers with experience in highly specialized industries such as tech, finance, law, health, medical, SEO, PR, advertising, or marketing are strongly encouraged to apply. Responsibilities Write clear, engaging, SEO-friendly content for eCommerce and lead generation webs",
+      "salary": "$20k -$35k",
+      "category": "Writing",
+      "job_type": "freelance",
+      "published_at": "2026-12-02T20:02:27",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/writing/freelance-copywriter-1749306",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
+    },
     {
       "id": "remotive-2091165",
       "title": "Full-Stack Developer",
@@ -280,30 +302,6 @@
       "location_scope": "restricted",
       "eligible_regions": [
         "usa"
-      ]
-    },
-    {
-      "id": "remotive-1185979",
-      "title": "Freelance Writer",
-      "organization": "IAPWE",
-      "country": "Worldwide",
-      "description": "Our organization is seeking content writers to create articles and blog posts on a variety of topics. The rate of pay is $20 per 100 words (this comes out to approximately $100 per article or $50 per hour). Some topics you may be asked to write about include the following (you can always turn down a topic if you do not feel comfortable writing about it, however if you have experience or expertise in a specific area, please let us know): Health & beauty Fitness Home Decor Fashion Sports Do it yourself Finance Legal Medical Family/Parenting Relationships Real Estate Restaurants Contracting (plumbing, pool building, remodeling, etc.) These are just some of the more general industries and topics that we cover. Requirements : We ask that all work be completed using a word processor such as Microsoft Word or Open Office A reliable internet connection and the ability to meet deadlines Good communication skills and respond in a timely manner to editorial staff when they ask for updates on tasks, etc Work well as a team member with the rest of our content management and editorial staff Note : Applicants to this job signaled that accessing some writing tasks may require payment.",
-      "salary": "$50-$75 /hour",
-      "category": "Writing",
-      "job_type": "freelance",
-      "published_at": "2026-11-04T16:53:35",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/writing/freelance-writer-1185979",
-      "work_arrangement": "Remote",
-      "review_flags": [
-        "salary_description_mismatch"
-      ],
-      "location_scope": "worldwide",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
       ]
     },
     {
