@@ -35,7 +35,7 @@ export default function IdeaVault() {
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({ title: '', description: '', category: 'research', tags: '' });
   const [searchParams, setSearchParams] = useSearchParams();
-  const focusedIdeaRef = useRef(false);
+  const focusedIdeaRef = useRef('');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -57,10 +57,18 @@ export default function IdeaVault() {
   }, [loadAttempt]);
 
   useEffect(() => {
-    if (searchParams.get('new') !== '1') return;
-    setShowNew(true);
-    setSearchParams({}, { replace: true });
-  }, [searchParams, setSearchParams]);
+    if (searchParams.get('new') !== '1' || saving) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    next.delete('focus');
+    if (!showNew || window.confirm('Discard the open idea draft and start a new one?')) {
+      setEditingId(null);
+      setForm({ title: '', description: '', category: 'research', tags: '' });
+      setFormError('');
+      setShowNew(true);
+    }
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, saving, showNew]);
 
   const loadIdeas = () => setLoadAttempt(attempt => attempt + 1);
 
@@ -86,9 +94,14 @@ export default function IdeaVault() {
   startEditingRef.current = startEditing;
   useEffect(() => {
     const focusId = searchParams.get('focus');
-    const match = focusId && !focusedIdeaRef.current ? ideas.find(idea => String(idea.id) === focusId) : null;
-    if (match) { focusedIdeaRef.current = true; startEditingRef.current(match); }
-  }, [ideas, searchParams]);
+    if (!focusId) { focusedIdeaRef.current = ''; return; }
+    if (searchParams.get('new') === '1' || saving || focusedIdeaRef.current === focusId) return;
+    const match = ideas.find(idea => String(idea.id) === focusId);
+    if (match) {
+      focusedIdeaRef.current = focusId;
+      if (!showNew || window.confirm('Discard the open idea draft and open the requested idea?')) startEditingRef.current(match);
+    }
+  }, [ideas, searchParams, saving, showNew]);
 
   const createIdea = async () => {
     const title = form.title.trim();
@@ -228,7 +241,9 @@ Never invent papers, programs, deadlines, statistics, or URLs.`,
           <h1 className="eylo-page-heading">Ideas</h1>
         </div>
         <button
+          disabled={saving}
           onClick={() => {
+            if (showNew && !window.confirm('Discard the open idea draft and start a new one?')) return;
             setEditingId(null);
             setForm({ title: '', description: '', category: 'research', tags: '' });
             setFormError('');
