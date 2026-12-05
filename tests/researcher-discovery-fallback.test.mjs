@@ -95,6 +95,29 @@ test('cleans doctoral search terms and keeps later publication pages on the conf
   assert.equal(requests[0].searchParams.get('page'), '2');
 });
 
+test('all-authors mode retains every individual author on the bounded works page', async (t) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ results: [{
+    authorships: Array.from({ length: 32 }, (_, index) => ({
+      author: {
+        id: `https://openalex.org/A${1000 + index}`,
+        display_name: `Researcher Person ${index + 1}`,
+      },
+      institutions: [],
+    })),
+  }] });
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const people = await searchResearchPeopleByPublications('robotics', 5, {
+    includeAllAuthors: true,
+    proxyBaseUrl: 'https://gateway.example.test',
+  });
+
+  assert.equal(people.length, 32, 'the per-author cap is disabled only for the explicit all-authors request');
+  assert.equal(people[0].name, 'Researcher Person 1');
+  assert.equal(people.at(-1).name, 'Researcher Person 32');
+});
+
 test('doctoral abbreviations and case-insensitive country filters preserve matching second affiliations', async (t) => {
   const originalFetch = globalThis.fetch;
   const requests = [];

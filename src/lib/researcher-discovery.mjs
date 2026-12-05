@@ -1,6 +1,6 @@
 const OPENALEX_AUTHOR_ID = /^https:\/\/openalex\.org\/A\d+$/i;
 
-/** @typedef {{ searchPeople: (topic: string, limit: number, options: { throwOnError: boolean, page: number, country: string, signal?: AbortSignal }) => Promise<(Array<object> & { hasMore?: boolean })>, page?: number, country?: string, signal?: AbortSignal, perQuery?: number }} ResearcherDiscoveryOptions */
+/** @typedef {{ searchPeople: (topic: string, limit: number, options: { throwOnError: boolean, page: number, country: string, includeAllAuthors?: boolean, signal?: AbortSignal }) => Promise<(Array<object> & { hasMore?: boolean })>, page?: number, country?: string, signal?: AbortSignal, perQuery?: number, includeAllAuthors?: boolean }} ResearcherDiscoveryOptions */
 
 /**
  * Discover people from the actual publications matching a topic. Author-name
@@ -11,7 +11,7 @@ const OPENALEX_AUTHOR_ID = /^https:\/\/openalex\.org\/A\d+$/i;
  * @param {ResearcherDiscoveryOptions} options
  */
 export async function searchResearcherCandidates(searches, options) {
-  const { searchPeople, page = 1, country = '', signal, perQuery = 18 } = options;
+  const { searchPeople, page = 1, country = '', signal, perQuery = 18, includeAllAuthors = false } = options;
   if (typeof searchPeople !== 'function') throw new TypeError('A publication researcher search function is required.');
 
   const topics = [...new Set((Array.isArray(searches) ? searches : [])
@@ -34,6 +34,7 @@ export async function searchResearcherCandidates(searches, options) {
           throwOnError: true,
           page,
           country,
+          includeAllAuthors,
           signal,
         }),
       });
@@ -58,7 +59,7 @@ export async function searchResearcherCandidates(searches, options) {
   }
 
   return {
-    results: results.slice(0, 25),
+    results: includeAllAuthors ? results : results.slice(0, 25),
     hasMore: successful.some(outcome => outcome.value?.hasMore === true),
     partial: successful.length !== outcomes.length,
   };
