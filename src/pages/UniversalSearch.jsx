@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { UNIVERSAL_SEARCH_PAGE_SIZE, UNIVERSAL_SEARCH_SOURCES } from '@/lib/universal-search-domain.mjs';
@@ -11,7 +11,10 @@ export default function UniversalSearch() {
   const { user } = useAuth();
   const generation = useRef(0);
   const [sourcePages, setSourcePages] = useState({});
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const incomingQuery = searchParams.get('q') || '';
+  const [query, setQuery] = useState(incomingQuery);
+  useEffect(() => { setQuery(incomingQuery); setPages({}); }, [incomingQuery]);
   const [source, setSource] = useState('all');
   const [pages, setPages] = useState({});
   const [loading, setLoading] = useState(false);
@@ -45,9 +48,9 @@ export default function UniversalSearch() {
   const availableTotal = Object.values(sourcePages).reduce((sum, result) => sum + result.total, 0);
 
   return <div className="eylo-page max-w-5xl">
-    <header className="mb-6"><p className="eylo-eyebrow">Private workspace</p><h1 className="eylo-page-heading">Search your workspace</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Find saved notes, projects, tasks, courses, lessons, events, flashcards, ideas, research, and EYLO Files by file name or note. Search uses your signed-in account's saved records; file contents are not indexed.</p></header>
+    <header className="mb-6"><p className="eylo-eyebrow">Private workspace</p><h1 className="eylo-page-heading">Search your workspace</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Find your saved projects, notes, tasks and research. Files are searched by name or note, not content.</p></header>
     <div className="mb-4 flex flex-wrap gap-3 rounded-xl border border-border bg-card p-4">
-      <label className="flex min-w-56 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3"><Search size={16} className="text-muted-foreground"/><span className="sr-only">Search your records</span><input autoFocus type="search" value={query} onChange={event => { setQuery(event.target.value); setPages({}); }} placeholder="Search at least 2 characters" className="min-h-11 w-full bg-transparent text-sm outline-none"/></label>
+      <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-lg border border-border bg-background px-3"><Search size={16} className="text-muted-foreground"/><span className="sr-only">Search your records</span><input autoFocus type="search" value={query} onChange={event => { setQuery(event.target.value); setPages({}); }} placeholder="Search at least 2 characters" className="min-h-11 w-full bg-transparent text-sm outline-none"/></label>
       <label className="sr-only" htmlFor="universal-source">Filter by source</label><select id="universal-source" value={source} onChange={event => { setSource(event.target.value); setPages({}); }} className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm"><option value="all">All sources</option>{UNIVERSAL_SEARCH_SOURCES.map(name => <option key={name} value={name}>{LABELS[name]}</option>)}</select>
     </div>
     {failed.length > 0 && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive">Partial results: {failed.map(name => LABELS[name]).join(', ')} could not be searched. The result count excludes these sources. <button type="button" onClick={() => { setPages(current => ({ ...current })); }} className="ml-2 underline">Retry</button></div>}
