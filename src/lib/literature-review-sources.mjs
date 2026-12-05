@@ -1,3 +1,5 @@
+import { REVIEW_SCREENING_LIMIT } from './literature-review-protocol.mjs';
+
 export const REVIEW_LIBRARY_PAGE_SIZE = 100;
 
 /** Append a bounded Library page without duplicating stable saved-paper IDs. */
@@ -20,7 +22,7 @@ export function mergeReviewPaperPage(existing, incoming) {
 export async function loadReviewScreeningPapers({ recentPapers, protocol, ownerId, getPaper }) {
   if (!ownerId) throw new Error('A signed-in owner is required to load review sources.');
   const records = Array.isArray(protocol?.screening) ? protocol.screening : [];
-  if (records.length > 100) throw new Error('The saved protocol exceeds the 100-source screening limit.');
+  if (records.length > REVIEW_SCREENING_LIMIT) throw new Error(`The saved protocol exceeds the ${REVIEW_SCREENING_LIMIT}-source screening limit.`);
   const ids = new Set();
   for (const record of records) {
     const id = record?.paper_id;
