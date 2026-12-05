@@ -433,7 +433,7 @@ export default function ResearchDataLab() {
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[1480px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Median absolute deviation', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Raw median absolute deviation', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (

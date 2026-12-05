@@ -529,7 +529,7 @@ function csvCell(value) {
 }
 
 export function exportResearchDataSummaryCsv(summaries) {
-  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Mode(s)', 'Minimum', 'Maximum', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1 (type 7)', 'Q3 (type 7)', 'IQR (type 7)', 'Median absolute deviation', 'Mean CI level', 'Mean CI lower', 'Mean CI upper', 'Mean CI method'];
+  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Mode(s)', 'Minimum', 'Maximum', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1 (type 7)', 'Q3 (type 7)', 'IQR (type 7)', 'Raw median absolute deviation', 'Mean CI level', 'Mean CI lower', 'Mean CI upper', 'Mean CI method'];
   const rows = (Array.isArray(summaries) ? summaries : []).map((item) => [
     item.column,
     item.type,
