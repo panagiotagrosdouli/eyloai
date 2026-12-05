@@ -50,8 +50,9 @@ test('Public research discovery remains discipline-neutral', () => {
   }
   assert.match(landing, /Your research,/);
   assert.match(landing, /all in one place/);
-  assert.match(landing, /source-linked research/i);
-  assert.match(landing, /Explore research/);
+  assert.match(landing, /Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing, /Find researchers/);
+  assert.match(landing, /Find opportunities/);
   assert.match(landing, /to="\/discover"/);
   // The landing form delegates to the canonical discovery route; it must not
   // implement a separate search backend or introduce a discipline-specific default.

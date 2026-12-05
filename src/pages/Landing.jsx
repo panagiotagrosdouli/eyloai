@@ -120,10 +120,8 @@ export default function Landing() {
           </Link>
           <nav
             aria-label="Company navigation"
-            className="hidden items-center gap-5 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
+            className="hidden items-center gap-6 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
           >
-            <Link to="/start">Start here</Link>
-            <a href="#how-it-works">How it works</a>
             <a href="#ecosystem">Products</a>
             <Link to="/discover">Research</Link>
             <Link to="/careers">Opportunities</Link>
@@ -167,62 +165,14 @@ export default function Landing() {
           hidden={!menuOpen}
           className={`${menuOpen ? "grid" : "hidden"} gap-1 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-5 py-4 text-sm font-medium xl:hidden`}
         >
-          {[
-            { href: "#how-it-works", label: "What EYLO does" },
-            { href: "#ecosystem", label: "Products" },
-
-          ].map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={() => setMenuOpen(false)}
-              className="rounded-lg p-3"
-            >
-              {item.label}
-            </a>
-          ))}
-          <Link
-            to="/start"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-lg p-3"
-          >Start here</Link>
-          <Link to="/academics" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Researchers</Link>
+          <a href="#ecosystem" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Products</a>
+          <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Research</Link>
           <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Opportunities</Link>
-          <Link
-            to="/company"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-lg p-3"
-          >
-            About EYLO
-          </Link>
-          <Link
-            to="/contact"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-lg p-3"
-          >
-            Contact
-          </Link>
-          <Link
-            to="/login"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-lg p-3"
-          >
-            Log in
-          </Link>
-          <Link
-            to="/plans"
-            onClick={() => setMenuOpen(false)}
-            className="rounded-lg p-3"
-          >
-            Plans
-          </Link>
-          <Link
-            to="/discover"
-            className="rounded-lg p-3"
-            onClick={() => setMenuOpen(false)}
-          >
-            Explore research
-          </Link>
+          <Link to="/company" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Company</Link>
+          <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Pricing</Link>
+          <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Log in</Link>
+          <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Get started</Link>
+          <Link to="/register?from=%2Fhome%3Feyra%3Dopen" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
@@ -239,7 +189,7 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
-                Find papers, think through questions with EYRA, and keep your research organized.
+                Find papers. Connect ideas. Move research forward.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
@@ -248,10 +198,12 @@ export default function Landing() {
                   <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/discover" className={primary}>Explore research <ArrowRight size={16} aria-hidden="true" /></Link>
-                <Link to="/academics" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
-                <Link to="/careers" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
+                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
+                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
+                <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Create a workspace</Link>
+                <Link to="/register?from=%2Fhome%3Feyra%3Dopen" className={primary}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
                 {audiences.map(({ label, icon: Icon }) => (

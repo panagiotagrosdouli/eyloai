@@ -219,6 +219,14 @@ export default function AppLayout() {
   }, [aiAvailable]);
 
   useEffect(() => {
+    if (new URLSearchParams(location.search).get('eyra') !== 'open' || capabilitiesLoading) return;
+    if (aiAvailable) setEyraOpen(true);
+    const params = new URLSearchParams(location.search);
+    params.delete('eyra');
+    navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
+  }, [aiAvailable, capabilitiesLoading, location.pathname, location.search, navigate]);
+
+  useEffect(() => {
     setToolsOpen(false);
     setMobileOpen(false);
     setToolQuery('');

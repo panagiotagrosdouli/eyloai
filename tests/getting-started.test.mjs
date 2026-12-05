@@ -14,12 +14,14 @@ test('getting started is public and independent of AI and sign-in',()=>{
  assert.match(start,/What if EYRA AI is unavailable/);
  assert.match(start,/aria-labelledby="start-title"/);
 });
-test('every visitor can find the guide in the homepage, menu and 404',()=>{
+test('every visitor can find public discovery and key routes from the homepage and 404',()=>{
  const landing=source('pages/Landing.jsx'),notFound=source('lib/PageNotFound.jsx');
- assert.match(landing,/<Link to="\/start">Start here<\/Link>/);
+ assert.match(landing,/aria-label="Company navigation"/);
+ for(const label of ['Products','Research','Opportunities','Company','Pricing','Log in','Get started']) assert.ok(landing.includes(label),label);
  assert.match(landing,/Start here — simple guide/);
- assert.match(landing,/How it works/);
+ assert.match(landing,/aria-label="Mobile navigation"/);
  assert.match(landing,/to="\/discover"/);
+ assert.match(landing,/role="search"/);
  assert.match(notFound,/to="\/start"/);
 });
 
@@ -33,7 +35,8 @@ test('page crashes offer a safe public guide rather than trapping a beginner',()
 test('public entry does not promise AI before its provider succeeds',()=>{
  const landing=source('pages/Landing.jsx');
  assert.doesNotMatch(landing,/Enter EYLO AI/);
- assert.match(landing,/Explore research <ArrowRight/);
+ assert.match(landing,/Open EYRA/);
+ assert.match(landing,/from=%2Fhome%3Feyra%3Dopen/);
  assert.match(landing,/role="search"/);
  assert.match(landing,/navigate\("\/discover\?q=" \+ encodeURIComponent\(q\)\)/);
  assert.match(landing,/EYRA availability depends on the current\s+service configuration/);
