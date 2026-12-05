@@ -198,6 +198,11 @@ export default function ProductEcosystem() {
                         <p className="mt-1.5 flex-1 text-[13px] leading-[1.65] text-[var(--company-muted)]">{item.description}</p>
                         <Link
                           to={publicPath || "/register"}
+                          aria-label={
+                            publicPath
+                              ? `Explore ${item.title}`
+                              : `Create a workspace to use ${item.title}`
+                          }
                           className="mt-3 inline-flex min-h-10 items-center gap-1.5 self-start text-[13px] font-semibold text-[var(--company-ink)] underline decoration-[var(--company-border)] underline-offset-4 hover:decoration-current"
                         >
                           {publicPath ? "Explore" : "Create a workspace"}

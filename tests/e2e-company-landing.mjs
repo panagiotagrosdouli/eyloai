@@ -420,6 +420,20 @@ try {
         .getAttribute("src")
     ).startsWith("/eyloai/brand/"),
   );
+  await page.goto(`${base}#ecosystem`);
+  await page
+    .getByRole("link", {
+      name: "Create a workspace to use Research journey",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("heading", {
+      name: "Create your private workspace",
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/register");
   await page.goto(base);
   await page
     .getByRole("navigation", { name: "The platform", exact: true })
