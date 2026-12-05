@@ -1075,3 +1075,72 @@ export function exportResearchAnovaCsv(result) {
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
+
+/** Exact two-sided Mann–Whitney U for small independent samples without ties.
+ * Larger or tied samples return descriptive U only, never an approximate p-value.
+ */
+export function researchMannWhitney(dataset, outcome, group, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose distinct numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+  }
+  if (groups.size !== 2) return { available: false, reason: 'Exactly two groups with complete observations are required.' };
+  const [[firstLabel, first], [secondLabel, second]] = [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const n = first.length;
+  const m = second.length;
+  if (Math.min(n, m) < minimumCellSize) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  const values = [...first, ...second];
+  const ranks = averageResearchRanks(values);
+  const statistic = ranks.slice(0, n).reduce((sum, rank) => sum + rank, 0) - n * (n + 1) / 2;
+  const hasTies = new Set(values).size !== values.length;
+  let pValue = null;
+  // Enumerate rank-sum counts by dynamic programming. N <= 20 keeps both
+  // computation and integer counts bounded; each subset is equally likely.
+  if (!hasTies && n + m <= 20) {
+    const maxSum = n * (2 * (n + m) - n + 1) / 2;
+    const counts = Array.from({ length: n + 1 }, () => new Float64Array(maxSum + 1));
+    counts[0][0] = 1;
+    for (let rank = 1; rank <= n + m; rank += 1) {
+      for (let k = Math.min(n, rank); k >= 1; k -= 1) {
+        for (let sum = maxSum; sum >= rank; sum -= 1) counts[k][sum] += counts[k - 1][sum - rank];
+      }
+    }
+    const lowerU = Math.min(statistic, n * m - statistic);
+    let tail = 0;
+    let total = 0;
+    for (let sum = 0; sum <= maxSum; sum += 1) {
+      total += counts[n][sum];
+      if (sum - n * (n + 1) / 2 <= lowerU) tail += counts[n][sum];
+    }
+    pValue = Math.min(1, 2 * tail / total);
+  }
+  return { available: true, kind: 'mann-whitney-u', outcome, group, firstLabel, secondLabel, n, m, skipped, minimumCellSize,
+    statistic, secondU: n * m - statistic, rankBiserial: 2 * statistic / (n * m) - 1, hasTies, pValue,
+    method: pValue === null ? 'descriptive-only' : 'exact-two-sided',
+    assumptions: ['Independent observations within and across groups.', 'Exact inference assumes exchangeability under the null and no ties.', 'A location interpretation requires similarly shaped distributions.'],
+  };
+}
+
+export function exportResearchMannWhitneyCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'mann-whitney-u') {
+    rows.push(['Method', 'Mann–Whitney U'], ['Outcome', result.outcome], ['Grouping variable', result.group],
+      ['First group', result.firstLabel], ['Second group', result.secondLabel], ['First n', result.n], ['Second n', result.m],
+      ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize], ['First U', result.statistic],
+      ['Second U', result.secondU], ['Rank-biserial (first minus second)', result.rankBiserial],
+      ['Ties', result.hasTies ? 'Yes' : 'No'], ['Inference', result.method], ['Exact two-sided p-value', result.pValue],
+      ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}

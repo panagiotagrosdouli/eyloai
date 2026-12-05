@@ -68,3 +68,11 @@ test('one-way ANOVA exposes classical and Welch methods with method-specific out
   assert.match(source, /Welch ANOVA results/);
   assert.match(source, /exportResearchAnovaCsv\(result\)/);
 });
+
+test('Mann–Whitney UI exposes bounded inference and aggregate export', () => {
+  const source = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('researchMannWhitney(dataset, a, b, { minimumCellSize })'));
+  assert.ok(source.includes('exportResearchMannWhitneyCsv(result)'));
+  assert.ok(source.includes('Descriptive only: ties or a total sample size above 20'));
+  assert.ok(source.includes('<MannWhitneyTest dataset={dataset}'));
+});
