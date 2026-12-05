@@ -428,7 +428,7 @@ export default function ResearchDataLab() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="summary-title" className="text-lg font-semibold">Column summary</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Numeric statistics use finite decimals; variance and SD use n−1, quartiles use type 7, and all tied modes are listed.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Variance and SD use n−1; quartiles use type 7. Adjusted skewness needs n≥3 and unbiased excess kurtosis n≥4; both are undefined for constant data.</p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -444,9 +444,9 @@ export default function ResearchDataLab() {
             </div>
             <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. The Student’s t interval estimates a population mean under independent, representative sampling and a roughly normal sampling distribution; these assumptions are not tested here. An interval is not a significance or causal claim. An aggregate-only export is not guaranteed to be anonymous.</p>
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[1480px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1680px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Raw median absolute deviation', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Raw median absolute deviation', 'Adjusted skewness', 'Unbiased excess kurtosis', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (
@@ -469,6 +469,8 @@ export default function ResearchDataLab() {
                       <td className="p-3">{displayNumber(summary.statistics?.thirdQuartile)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.interquartileRange)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.medianAbsoluteDeviation)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.skewness)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.excessKurtosis)}</td>
                       <td className="p-3 tabular-nums" title={summary.statistics?.meanConfidenceInterval?.available ? summary.statistics.meanConfidenceInterval.method : summary.statistics?.meanConfidenceInterval?.reason}>
                         {summary.statistics?.meanConfidenceInterval?.available
                           ? `${displayNumber(summary.statistics.meanConfidenceInterval.lower)} to ${displayNumber(summary.statistics.meanConfidenceInterval.upper)}`
@@ -729,7 +731,7 @@ export default function ResearchDataLab() {
                 <li>Use comma delimiters and standard double-quote escaping.</li>
                 <li>Trim whitespace; blank cells are missing.</li>
                 <li>Treat a column as numeric only when every present cell is a finite decimal or exponent value.</li>
-                <li>Compute mean, median, all tied modes, range, sample variance and standard deviation (n−1 denominator), standard error, quartiles and IQR (type 7 interpolation), median absolute deviation, and selectable Student’s t mean intervals.</li>
+                <li>Compute mean, median, all tied modes, range, sample variance and standard deviation (n−1 denominator), standard error, type 7 quartiles/IQR, raw median absolute deviation, adjusted Fisher–Pearson skewness (n≥3), unbiased excess kurtosis (n≥4), and selectable Student’s t mean intervals.</li>
               </ol>
               <p className="mt-4 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">These calculations describe the uploaded rows. They do not test a hypothesis or establish scientific significance.</p>
             </aside>

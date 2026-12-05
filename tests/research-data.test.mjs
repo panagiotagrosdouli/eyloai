@@ -51,6 +51,8 @@ test('summaries count blank cells and calculate reproducible sample statistics',
     sampleStandardDeviation: 1,
     standardError: 1 / Math.sqrt(3),
     medianAbsoluteDeviation: 1,
+    skewness: 0,
+    excessKurtosis: null,
     meanConfidenceInterval: {
       available: true,
       level: 0.95,
@@ -160,11 +162,18 @@ test('expanded descriptive statistics match an independent SciPy reference and l
   assert.ok(Math.abs(statistics.sampleVariance - 19 / 12) < 1e-14);
   assert.ok(Math.abs(statistics.standardError - Math.sqrt(19 / 12) / 2) < 1e-14);
   assert.equal(statistics.medianAbsoluteDeviation, 0.5);
+  assert.ok(Math.abs(statistics.skewness - 1.1293381149712478) < 1e-12);
+  assert.ok(Math.abs(statistics.excessKurtosis - 2.2271468144044313) < 1e-12);
 
   const tied = summarizeResearchData(parseResearchCsv('value\n1\n1\n2\n2\n3'), { minimumCellSize: 1 })[0];
   assert.deepEqual(tied.statistics.modes, [1, 2]);
   const noMode = summarizeResearchData(parseResearchCsv('value\n1\n2\n3'), { minimumCellSize: 1 })[0];
   assert.deepEqual(noMode.statistics.modes, []);
+  assert.equal(noMode.statistics.skewness, 0);
+  assert.equal(noMode.statistics.excessKurtosis, null);
+  const singleton = summarizeResearchData(parseResearchCsv('value\n1\n2'), { minimumCellSize: 1 })[0];
+  assert.equal(singleton.statistics.skewness, null);
+  assert.equal(singleton.statistics.excessKurtosis, null);
 });
 
 test('expanded descriptive statistics respect small-cell suppression and numeric overflow', () => {

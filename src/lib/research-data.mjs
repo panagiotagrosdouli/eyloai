@@ -156,6 +156,44 @@ function numericMoments(values) {
   };
 }
 
+/** Adjusted Fisher–Pearson sample skewness and unbiased Fisher excess kurtosis. */
+function numericShapeStatistics(values) {
+  const count = values.length;
+  const result = { skewness: null, excessKurtosis: null };
+  if (count < 3) return result;
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const position = positionWithinRange(minimum, maximum);
+  const normalized = values.map(position);
+  const center = normalized.reduce((sum, value) => sum + value, 0) / count;
+  let second = 0;
+  let third = 0;
+  let fourth = 0;
+  for (const value of normalized) {
+    const delta = value - center;
+    const square = delta * delta;
+    second += square;
+    third += square * delta;
+    fourth += square * square;
+  }
+  if (!second) return result;
+  const populationSecond = second / count;
+  if (count >= 3) {
+    const populationThird = third / count;
+    const rawSkewness = populationThird / populationSecond ** 1.5;
+    const correctedSkewness = Math.sqrt(count * (count - 1)) / (count - 2) * rawSkewness;
+    result.skewness = Number.isFinite(correctedSkewness) ? correctedSkewness : null;
+  }
+  if (count >= 4) {
+    const populationFourth = fourth / count;
+    const rawExcessKurtosis = populationFourth / (populationSecond * populationSecond) - 3;
+    const correctedExcessKurtosis = (count - 1) / ((count - 2) * (count - 3))
+      * ((count + 1) * rawExcessKurtosis + 6);
+    result.excessKurtosis = Number.isFinite(correctedExcessKurtosis) ? correctedExcessKurtosis : null;
+  }
+  return result;
+}
+
 function positionWithinRange(minimum, maximum) {
   const span = maximum - minimum;
   if (span === 0) return () => 0;
@@ -229,6 +267,7 @@ export function summarizeResearchData(dataset, options = {}) {
       summary.statisticsSuppressed = numeric.length < minimumCellSize;
       summary.minimumCellSize = minimumCellSize;
       const moments = numericMoments(numeric);
+      const shape = numericShapeStatistics(numeric);
       const firstQuartile = quantile(sorted, 0.25);
       const thirdQuartile = quantile(sorted, 0.75);
       const frequencies = new Map();
@@ -267,6 +306,8 @@ export function summarizeResearchData(dataset, options = {}) {
         sampleStandardDeviation: moments.sampleStandardDeviation,
         standardError: Number.isFinite(standardError) ? standardError : null,
         medianAbsoluteDeviation: absoluteMedian,
+        skewness: shape.skewness,
+        excessKurtosis: shape.excessKurtosis,
         meanConfidenceInterval: meanConfidenceInterval(
           moments.mean,
           moments.sampleStandardDeviation,
@@ -529,7 +570,7 @@ function csvCell(value) {
 }
 
 export function exportResearchDataSummaryCsv(summaries) {
-  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Mode(s)', 'Minimum', 'Maximum', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1 (type 7)', 'Q3 (type 7)', 'IQR (type 7)', 'Raw median absolute deviation', 'Mean CI level', 'Mean CI lower', 'Mean CI upper', 'Mean CI method'];
+  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Mode(s)', 'Minimum', 'Maximum', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1 (type 7)', 'Q3 (type 7)', 'IQR (type 7)', 'Raw median absolute deviation', 'Adjusted Fisher-Pearson skewness', 'Unbiased excess kurtosis', 'Mean CI level', 'Mean CI lower', 'Mean CI upper', 'Mean CI method'];
   const rows = (Array.isArray(summaries) ? summaries : []).map((item) => [
     item.column,
     item.type,
@@ -552,6 +593,8 @@ export function exportResearchDataSummaryCsv(summaries) {
     item.statistics?.thirdQuartile,
     item.statistics?.interquartileRange,
     item.statistics?.medianAbsoluteDeviation,
+    item.statistics?.skewness,
+    item.statistics?.excessKurtosis,
     item.statistics?.meanConfidenceInterval?.level,
     item.statistics?.meanConfidenceInterval?.available ? item.statistics.meanConfidenceInterval.lower : '',
     item.statistics?.meanConfidenceInterval?.available ? item.statistics.meanConfidenceInterval.upper : '',
