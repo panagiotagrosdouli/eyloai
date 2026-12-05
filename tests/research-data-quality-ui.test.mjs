@@ -59,11 +59,15 @@ test('descriptive correlation UI reports tie-corrected Kendall tau-b without inf
   assert.match(source, /all three correlations use all pairs/);
 });
 
-test('one-way ANOVA exposes classical and Welch methods with method-specific output', () => {
-  assert.match(source, /aria-label="ANOVA method"/);
+test('group comparison exposes classical, Welch and Kruskal–Wallis methods with method-specific output', () => {
+  assert.match(source, /aria-label="Group comparison method"/);
   assert.match(source, /Classical \(equal variances\)/);
   assert.match(source, /Welch \(unequal variances\)/);
+  assert.match(source, /Kruskal–Wallis \(rank-based\)/);
   assert.match(source, /researchWelchAnova/);
+  assert.match(source, /researchKruskalWallis/);
+  assert.match(source, /exportResearchKruskalWallisCsv/);
+  assert.match(source, /H statistic \(tie corrected\)/);
   assert.match(source, /result\.kind === 'one-way-anova' \? <div/);
   assert.match(source, /Welch ANOVA results/);
   assert.match(source, /exportResearchAnovaCsv\(result\)/);
