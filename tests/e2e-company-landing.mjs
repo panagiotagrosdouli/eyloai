@@ -314,6 +314,15 @@ try {
   await page
     .getByRole("button", { name: "Switch to day mode", exact: true })
     .click();
+  for (const width of [1920, 1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      "no root overflow at " + width,
+    );
+  }
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -383,6 +392,13 @@ try {
         .click();
       await page.evaluate(() => window.scrollTo(0, 0));
       await screenshot(page, "company-landing-mobile");
+      if (process.env.EYLO_E2E_ARTIFACT_DIR)
+        await page.locator("#ecosystem").screenshot({
+          path: path.join(
+            process.env.EYLO_E2E_ARTIFACT_DIR,
+            "product-ecosystem-mobile.png",
+          ),
+        });
     }
   }
   await page.goto(base);
