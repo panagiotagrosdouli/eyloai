@@ -3,7 +3,7 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `35785bc74a7914258e4d62213ae4d05bdaba9d84`
+Verified main at checkpoint: `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b`
 
 ## Active handover — resume here first
 
@@ -11,10 +11,11 @@ Verified main at checkpoint: `35785bc74a7914258e4d62213ae4d05bdaba9d84`
 
 - #845 merged successfully at `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae` after exact-head Build, Quality Gate and Product Quality passed.
 - #846 merged successfully at `35785bc74a7914258e4d62213ae4d05bdaba9d84` after all three exact-head CI workflows passed; adds Welch one-way ANOVA. Local full-check report: 1,923 tests. No overlapping files with #845.
-- On merged main `35785bc74a7914258e4d62213ae4d05bdaba9d84`, Build and GitHub Pages deployment passed. EYLO Quality Gate and Product Quality are still running; Vercel reports the free daily `build-rate-limit`. No upgrade or database change was made. Verify final main workflows and authenticated acceptance before any production-readiness claim.
-- #847 EYRA citation identifier integrity and #848 Greeklish continuation guidance are open draft PRs with regression coverage; fresh CI required.
+- #847 merged successfully at `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b` after exact-head Build, Quality Gate and Product Quality passed. The separate GitHub process initiated the merge while this execution was checking CI; I did not call a merge action.
+- On merged main `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b`, Build, Quality Gate and GitHub Pages deployment passed. Product Quality run `47570173691` is still running; Vercel reports the free daily `build-rate-limit`. No upgrade or database change was made. Verify final main workflows and authenticated acceptance before any production-readiness claim.
+- #848 Greeklish continuation guidance is open as a draft. After the merge-base review showed no file conflicts, its branch was preserved at a backup ref and integrated with current main `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b`; the diff remains two intended files. Local full `npm run check` passed on the combined tree. Updated-head Build, Quality Gate, Product Quality and disposable PostgreSQL preflight are running. Vercel Preview is at the free daily limit.
 - User explicitly authorized GitHub merges; production database mutations and paid upgrades remain separately gated. Hosted authenticated acceptance is not established by a merge alone.
-- Next: rebase or otherwise verify #847/#848 against current main (their recorded base is the pre-Welch #845 merge `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae`), finish their exact-head CI, then continue source-backed product audit and scientific/UX improvements. All 77 products still require fresh acceptance evidence.
+- Next: confirm main Product Quality and the updated-head checks on #848, then continue source-backed audit and implementation across all 77 products, EYRA AI, Research Data Lab, security, Supabase/RLS, accessibility and responsive UX. All 77 products still require fresh hosted acceptance evidence.
 
 
 This checkpoint supersedes the earlier snapshot reproduced below. Historical PR statuses are not current. Always fetch current main and inspect exact-head CI before merging. Work is authorized in GitHub; production DB changes and paid upgrades remain separately gated. Main merges may trigger production publishing; verify post-merge deployment rather than claiming success from the merge alone.
