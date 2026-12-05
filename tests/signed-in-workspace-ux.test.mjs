@@ -40,4 +40,8 @@ test('signed-in tool directory has goal search, categories and distinct empty st
   assert.match(tools, /Show all tools/);
   assert.match(tools, /focus-visible:outline/);
   assert.match(tools, /matchesIntent\(item, query\)/);
+  assert.match(tools, /Recently opened/);
+  assert.match(tools, /Favorites/);
+  assert.match(tools, /Suggested from the category of your most recent or favorite tool/);
+  assert.match(tools, /aria-pressed=\{favorite\}/);
 });

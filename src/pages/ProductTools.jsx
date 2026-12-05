@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes } from "lucide-react";
+import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
 import { CATEGORIES, DIRECTORY, matchesIntent, toolHref } from "@/lib/product-directory.mjs";
+import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import {
   workspaceInput as input,
@@ -40,8 +41,33 @@ const CATEGORY_COPY = {
 };
 
 function ToolDirectory() {
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
+  const [preferences, setPreferences] = useState(EMPTY_DIRECTORY_STATE);
+  const [preferenceOwner, setPreferenceOwner] = useState(null);
+  useEffect(() => {
+    if (!user?.id) {
+      setPreferences(EMPTY_DIRECTORY_STATE);
+      setPreferenceOwner(null);
+      return;
+    }
+    setPreferences(readDirectoryState(user.id, DIRECTORY));
+    setPreferenceOwner(user.id);
+  }, [user?.id]);
+  const ownPreferences = preferenceOwner === user?.id ? preferences : EMPTY_DIRECTORY_STATE;
+  const savePreferences = next => {
+    if (!user?.id) return;
+    setPreferences(next);
+    setPreferenceOwner(user.id);
+    writeDirectoryState(user.id, next, DIRECTORY);
+  };
+  const toggleFavorite = (event, item) => {
+    event.preventDefault();
+    event.stopPropagation();
+    savePreferences(toggleFavoriteTool(ownPreferences, item.slug));
+  };
+  const openTool = item => savePreferences(recordRecentTool(ownPreferences, item.slug));
   const matches = useMemo(() => DIRECTORY.filter(item =>
     (category === 'All' || item.category === category)
     && matchesIntent(item, query)
@@ -52,6 +78,10 @@ function ToolDirectory() {
     description: CATEGORY_COPY[name],
     items: matches.filter(item => item.category === name),
   })).filter(group => group.items.length), [matches]);
+  const favoriteItems = ownPreferences.favorites.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean);
+  const recentItems = ownPreferences.recent.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean);
+  const relatedItems = recommendRelatedTools(DIRECTORY, ownPreferences, 4);
+  const showPersonalSections = !query.trim() && category === 'All';
 
   return (
     <div className="eylo-page eylo-tools-page mx-auto max-w-[1440px]">
@@ -73,6 +103,20 @@ function ToolDirectory() {
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
           className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}</button>)}
       </div>
+      {showPersonalSections && <div className="mt-5 space-y-5">
+        {recentItems.length > 0 && <section aria-labelledby="recent-tools-heading">
+          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="recent-tools-heading" className="text-lg font-semibold">Recently opened</h2><p className="text-xs text-muted-foreground">Saved on this device for your account</p></div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{recentItems.slice(0, 4).map(item => <ToolCard key={`recent:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
+        </section>}
+        {favoriteItems.length > 0 && <section aria-labelledby="favorite-tools-heading">
+          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="favorite-tools-heading" className="text-lg font-semibold">Favorites</h2><p className="text-xs text-muted-foreground">Private to your account on this device</p></div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{favoriteItems.map(item => <ToolCard key={`favorite:${item.slug}`} item={item} onOpen={openTool} favorite onFavorite={toggleFavorite} />)}</div>
+        </section>}
+        {relatedItems.length > 0 && <section aria-labelledby="related-tools-heading" className="rounded-2xl border border-primary/15 bg-primary/[0.03] p-4">
+          <div className="mb-3"><h2 id="related-tools-heading" className="text-lg font-semibold">More in {recentItems[0]?.category || favoriteItems[0]?.category}</h2><p className="mt-1 text-xs text-muted-foreground">Suggested from the category of your most recent or favorite tool.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{relatedItems.map(item => <ToolCard key={`related:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
+        </section>}
+      </div>}
       <div className="eylo-tools-results-heading mt-5 flex flex-wrap items-end justify-between gap-2 border-b border-border/70 pb-3">
         <div><h2 className="text-lg font-semibold tracking-tight text-foreground">Explore the EYLO ecosystem</h2></div>
         <p role="status" className="text-sm font-medium text-muted-foreground">{matches.length} {matches.length === 1 ? 'tool' : 'tools'} available</p>
@@ -85,17 +129,7 @@ function ToolDirectory() {
             <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{items.length}</span>
           </div>
           <div className="eylo-tools-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {items.map(item => <Link key={item.slug + ':' + item.category} to={toolHref(item)} aria-label={item.title + ': ' + item.description}
-              data-tool-category={tone}
-              className="eylo-tool-card group flex min-h-[148px] flex-col rounded-xl border border-border/80 bg-card p-4 shadow-sm transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-              <span className="eylo-tool-card-top flex items-center justify-between gap-3">
-                <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><Icon size={20} strokeWidth={1.8} /></span>
-                <span className="eylo-tool-category rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]">{item.category}</span>
-              </span>
-              <h4 className="mt-3 text-[15px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h4>
-              <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
-              <span className="eylo-tool-open mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary">Open tool <ArrowRight size={14} aria-hidden="true" /></span>
-            </Link>)}
+            {items.map(item => <ToolCard key={item.slug + ':' + item.category} item={item} tone={tone} Icon={Icon} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}
           </div>
         </section>)}
       </div> : <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
@@ -105,6 +139,27 @@ function ToolDirectory() {
       </div>}
       </section>
     </div>
+  );
+}
+
+function ToolCard({ item, tone = 'specialized', Icon = Shapes, onOpen, favorite, onFavorite }) {
+  return (
+    <article data-tool-category={tone} className="eylo-tool-card group flex min-h-[148px] flex-col rounded-xl border border-border/80 bg-card p-4 shadow-sm transition-all">
+      <div className="eylo-tool-card-top flex items-center justify-between gap-3">
+        <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><Icon size={20} strokeWidth={1.8} /></span>
+        <div className="flex items-center gap-2">
+          <span className="eylo-tool-category rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]">{item.category}</span>
+          <button type="button" aria-label={`${favorite ? 'Remove' : 'Add'} ${item.title} ${favorite ? 'from' : 'to'} favorites`} aria-pressed={favorite} onClick={event => onFavorite(event, item)} className="grid min-h-10 min-w-10 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <Star size={16} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      </div>
+      <Link to={toolHref(item)} onClick={() => onOpen(item)} aria-label={`${item.title}: ${item.description}`} className="mt-3 flex flex-1 flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <h3 className="text-[15px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h3>
+        <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
+        <span className="eylo-tool-open mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary">Open tool <ArrowRight size={14} aria-hidden="true" /></span>
+      </Link>
+    </article>
   );
 }
 
