@@ -143,6 +143,7 @@ export default function AppLayout() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [eyraOpen, setEyraOpen] = useState(false);
+  const [eyraEntryUnavailable, setEyraEntryUnavailable] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -219,6 +220,19 @@ export default function AppLayout() {
   }, [aiAvailable]);
 
   useEffect(() => {
+    if (new URLSearchParams(location.search).get('eyra') !== 'open' || capabilitiesLoading) return;
+    if (aiAvailable) {
+      setEyraEntryUnavailable(false);
+      setEyraOpen(true);
+    } else {
+      setEyraEntryUnavailable(true);
+    }
+    const params = new URLSearchParams(location.search);
+    params.delete('eyra');
+    navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '', hash: location.hash }, { replace: true });
+  }, [aiAvailable, capabilitiesLoading, location.pathname, location.search, location.hash, navigate]);
+
+  useEffect(() => {
     setToolsOpen(false);
     setMobileOpen(false);
     setToolQuery('');
@@ -281,6 +295,7 @@ export default function AppLayout() {
           </nav>
 
           <div className="ml-auto hidden items-center gap-2 md:flex">
+            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
@@ -339,6 +354,7 @@ export default function AppLayout() {
       </header>
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
+      {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA is unavailable right now. You can still search research and use your workspace.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-9 rounded-lg border border-border px-3">Dismiss</button></div>}
       <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100vh-4.75rem)] pb-24 lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);

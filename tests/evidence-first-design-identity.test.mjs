@@ -8,8 +8,11 @@ test('EYLO has a recognisable research trail rather than an AI-only promise', ()
   assert.match(landing,/RESEARCH · AI · PROJECTS/);
   assert.match(landing,/Your research,/);
   assert.match(landing,/all in one place/);
-  assert.match(landing,/Find papers, think through questions with EYRA/);
-  assert.match(landing,/Explore research <ArrowRight/);
+  assert.match(landing,/Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing,/Find researchers/);
+  assert.match(landing,/Find opportunities/);
+  assert.match(landing,/Open EYRA/);
+  assert.match(landing,/Create a workspace/);
   assert.doesNotMatch(landing,/A better way to\s*\n\s*<br \/>/);
 });
 

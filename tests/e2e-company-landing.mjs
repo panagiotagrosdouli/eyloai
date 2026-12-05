@@ -363,7 +363,7 @@ try {
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Mobile navigation", exact: true })
-      .getByRole("link", { name: "What EYLO does", exact: true })
+      .getByRole("link", { name: "Products", exact: true })
       .click();
     assert.equal(
       await page
@@ -371,7 +371,7 @@ try {
         .getAttribute("aria-expanded"),
       "false",
     );
-    assert.equal(new URL(page.url()).hash, "#how-it-works");
+    assert.equal(new URL(page.url()).hash, "#ecosystem");
     for (const tab of ["Workspace", "EYRA", "Discover"]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       assert.ok(
@@ -479,6 +479,13 @@ try {
     .first()
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
+  await page.goto(base);
+  const eyraEntry = page.getByRole("link", { name: "Open EYRA", exact: true }).filter({ visible: true });
+  assert.equal(await eyraEntry.count(), 1);
+  await eyraEntry.click();
+  await page.getByRole("heading", { name: "Create your private workspace", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/register");
+  assert.equal(new URL(page.url()).searchParams.get("from"), "/home?eyra=open");
   await page.goto(base);
   const researchInput = page.getByRole("searchbox", { name: "What are you researching?" });
   await researchInput.fill("climate & health");
