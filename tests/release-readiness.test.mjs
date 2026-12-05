@@ -137,3 +137,22 @@ test('CLI fails closed on syntactically valid falsy JSON instead of exiting succ
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('case variants of one scientific reviewer cannot count as independent reviewers', () => {
+  const input = reviewedFixture();
+  input.checks.scientific_quality.expert_reviewer_ids = ['expert-fixture-one', 'EXPERT-FIXTURE-ONE'];
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.match(result.checks.find(check => check.id === 'scientific_quality').reasons.join(' '), /two distinct/);
+});
+
+test('infrastructure identifiers must be strings rather than coercible arrays', () => {
+  for (const key of ['supabase_ref', 'vercel_team_id', 'vercel_project_id']) {
+    const input = reviewedFixture();
+    input.target[key] = [input.target[key]];
+    for (const report of Object.values(input.checks)) {
+      if (key in report) report[key] = input.target[key];
+    }
+    assert.equal(evaluate(input).decision, 'NO-GO');
+  }
+});
