@@ -459,7 +459,39 @@ function deterministicScatterSample(pairs, limit) {
     .sort((left, right) => left.row - right.row);
 }
 
-/** Compare two numeric columns using complete pairs and descriptive Pearson r. */
+
+/** Average ranks for ties, using exact numeric comparisons. */
+function averageResearchRanks(values) {
+  const order = values.map((value, index) => ({ value, index })).sort((a, b) => a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+  const ranks = new Array(values.length);
+  for (let start = 0; start < order.length;) {
+    let end = start + 1;
+    while (end < order.length && order[end].value === order[start].value) end += 1;
+    const rank = (start + 1 + end) / 2;
+    for (let i = start; i < end; i += 1) ranks[order[i].index] = rank;
+    start = end;
+  }
+  return ranks;
+}
+
+function researchSpearmanRho(pairs) {
+  const x = averageResearchRanks(pairs.map(pair => pair.first));
+  const y = averageResearchRanks(pairs.map(pair => pair.second));
+  const center = (pairs.length + 1) / 2;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (let i = 0; i < pairs.length; i += 1) {
+    const dx = x[i] - center;
+    const dy = y[i] - center;
+    xx += dx * dx;
+    yy += dy * dy;
+    xy += dx * dy;
+  }
+  return xx > 0 && yy > 0 ? Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy))) : null;
+}
+
+/** Compare two numeric columns using complete pairs and descriptive Pearson r and Spearman rho. */
 export function compareResearchNumericColumns(dataset, firstColumn, secondColumn, options = {}) {
   const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
   const headers = Array.isArray(dataset?.headers) ? dataset.headers : [];
@@ -558,6 +590,7 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
     secondMax,
     scatterSample,
     pearsonR: Number.isFinite(pearsonR) ? pearsonR : null,
+    spearmanRho: researchSpearmanRho(pairs),
   };
 }
 
@@ -636,12 +669,13 @@ export function exportResearchDataComparisonCsv(comparison) {
       ['Variable 1', comparison.firstColumn],
       ['Variable 2', comparison.secondColumn],
       ['Pearson correlation (r)', comparison.pearsonR],
+      ['Spearman rank correlation (rho)', comparison.spearmanRho],
       ['Complete pairs used', comparison.pairs],
       ['Rows skipped', comparison.incomplete],
       ['Minimum complete pairs (k)', comparison.minimumCellSize],
       ['Scatter observations displayed', comparison.scatterSampleSize],
       ['Scatter sampling method', comparison.samplingMethod],
-      ['Scope', 'Descriptive within-file linear association; no p-value, population inference, or causal claim'],
+      ['Scope', 'Descriptive within-file linear and monotonic association; Spearman uses average ranks for ties; no p-value, population inference, or causal claim'],
     );
   } else if (comparison?.available && comparison.kind === 'numeric-by-category') {
     rows = [['Statistic', 'Value', '', '', '', '', '']];
