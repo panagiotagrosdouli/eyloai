@@ -30,3 +30,12 @@ test('both provider requests reuse the same current-turn instructions', () => {
   assert.ok(source.includes('instructions: previewWrites ? turnInstructions'));
   assert.ok(source.includes('instructions: turnInstructions,'));
 });
+
+test('short Greeklish continuation requests retain Greek response guidance', () => {
+  for (const prompt of ['pame', 'PAME!', 'synexise', 'sunexise', 'proxora', 'prochora', 'pame kanta ola', 'deikse mou ta results']) {
+    assert.match(guidance(prompt), /modern Greek using Greek script/, prompt);
+  }
+  assert.match(guidance('pame. Reply in English'), /Respond in English/);
+  assert.match(guidance('Explain "pame" in English'), /Respond in English/);
+  assert.equal(guidance('kanta'), '');
+});
