@@ -410,3 +410,28 @@ test("unrecognized prototype names cannot select a workbench product", () => {
   for (const tool of ["__proto__", "constructor", "toString"])
     assert.throws(() => readWorkbench({}, tool), /Unknown product/);
 });
+
+
+test("spreadsheet formulas support scientific notation and chained small values", () => {
+  const sheet = {
+    ...blankSheet(),
+    rows: [
+      ["1e-8", "2e-8", "=SUM(A1:B1)"],
+      ["=AVERAGE(C1:C1)", "=MIN(A1:B1)", "=MAX(A1:B1)"],
+      ["1e309", "=SUM(A3:A3)", ""],
+    ],
+  };
+  assert.ok(Math.abs(Number(evaluateSheetCell(sheet, 0, 2)) - 3e-8) < 1e-20);
+  assert.equal(evaluateSheetCell(sheet, 1, 0), evaluateSheetCell(sheet, 0, 2));
+  assert.equal(evaluateSheetCell(sheet, 1, 1), "1e-8");
+  assert.equal(evaluateSheetCell(sheet, 1, 2), "2e-8");
+  assert.equal(evaluateSheetCell(sheet, 2, 1), "#VALUE!");
+});
+
+test("CSV export neutralizes leading line feed spreadsheet injection", () => {
+  const sheet = { ...blankSheet(), rows: [["\nunsafe", "\n=SUM(A1:A1)", "ordinary"]] };
+  const csv = sheetCsv(sheet);
+  assert.ok(csv.includes("\"'\nunsafe\""));
+  assert.ok(csv.includes("\"'\n=SUM(A1:A1)\""));
+  assert.ok(csv.includes('"ordinary"'));
+});

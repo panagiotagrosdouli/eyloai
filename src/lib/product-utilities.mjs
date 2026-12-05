@@ -98,7 +98,7 @@ export function evaluateSheetCell(sheet, row, column) {
         }
         if (!value) continue;
         if (
-          !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) ||
+          !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
           !Number.isFinite(Number(value))
         ) {
           failure = "#VALUE!";
@@ -131,7 +131,7 @@ export function sheetCsv(sheet, evaluated = false) {
   validateSheet(sheet);
   const cell = (value) => {
     let text = String(value);
-    if (/^[\s\uFEFF]*[=+@\t\r-]/u.test(text)) text = "'" + text;
+    if (/^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   };
   return (
