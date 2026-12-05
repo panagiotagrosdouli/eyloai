@@ -3,24 +3,24 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `a5b927b2bed64804f06230cffcb97d85bda6cb23`
+Verified main at checkpoint: `3cfd95a4b3d672b9613d343f982ef8475f608423`
 
 ## Active handover — resume here first
 
 ### Latest verified checkpoint (supersedes earlier status statements)
 
 - PR #840's master handover is now in main as `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`; that docs-only merge is based on #849 (`013d8fa188baa5d0404196e73c4b7b5a5fa93ed3`). The separate GitHub process merged #840; no merge action was taken here.
-- Main advanced after that handover to `a5b927b2bed64804f06230cffcb97d85bda6cb23` with #851 (bounded exact Mann–Whitney U). Data Lab candidate [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) is a draft based directly on this exact main and preserves #851's method while adding tie-corrected Kruskal–Wallis. #850 was superseded and closed; its prior head is preserved at `backup/data-lab-pre-851-rebase-20261205`.
-- Main now includes #848 Greeklish continuation guidance and #849 volatile EYRA cache clearing, plus all earlier #845–#847 work. On current main `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`, Build `47572346334`, EYLO Quality Gate `47572346371`, Product Quality `47572346359` and GitHub Pages deploy `47572346353` all passed. Vercel preview reports `api-deployments-free-per-day` (more than 100 deployments); no upgrade was purchased.
-- Candidate #853 is exactly one commit ahead of current main and mergeable. It changes eight intended files and its exact-head Build `47573951930`, EYLO Quality Gate `47573951885`, disposable PostgreSQL preflight `47573951892`, and Product Quality `47573951962` are running. The combined local check passed on the same tree: all 1,935 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget. It does not change Supabase or production data.
-- The full-platform readiness validator on the same candidate code tree returns `NO-GO`, `production_authorized: false`, and all 77 products `BLOCKED`. An owner-verified nonproduction Supabase project, two disposable user identities, exact-preview evidence, and hosted product acceptance remain missing. This is a release gate, not evidence that local implementation stopped.
-- No production database mutation, production deployment, or paid Vercel upgrade was performed.
+- Main advanced to `3cfd95a4b3d672b9613d343f982ef8475f608423` with #852's Wilcoxon signed-rank numerical core, following #851's bounded exact Mann–Whitney U. A separate repository process merged #852; Build `47574227728`, EYLO Quality Gate `47574227732`, Product Quality `47574227736` and GitHub Pages deploy `47574227717` all passed. No merge or deployment action was taken here.
+- Current Data Lab candidate [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) is a draft, mergeable, five commits ahead of current main and changes eight intended files. It preserves #851 and #852 while adding Kruskal–Wallis. Exact-head Build `47574631326`, EYLO Quality Gate `47574631298`, disposable PostgreSQL preflight/full local Supabase acceptance `47574631366`, and Product Quality `47574631309` all passed. The local full check passed on the same code tree: all 1,945 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget.
+- The exact-SHA full-platform readiness validator on `e9fb2b594d71083f12d705abf966c1a6fad0246b` returns `NO-GO`, `production_authorized: false`, and all 77 products `BLOCKED`. It reports missing independently verified nonproduction Supabase identity, two authorized test accounts, route/backend inventory and exact immutable-preview acceptance evidence. The authenticated hosted browser workflow passed; that does not supply the separate owner/staging and preview evidence required by this gate.
+- Earlier Vercel attempts reported `api-deployments-free-per-day` (over 100 deployments); no upgrade was purchased. The latest candidate commit's Vercel status is `Canceled by Ignored Build Step`, so no preview was produced for that head.
+- No production database mutation or paid Vercel upgrade was performed. The #852 Pages deployment was triggered by its separate merge process; this execution did not initiate a merge or deployment.
 - #845 merged successfully at `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae` after exact-head Build, Quality Gate and Product Quality passed.
 - #846 merged successfully at `35785bc74a7914258e4d62213ae4d05bdaba9d84` after all three exact-head CI workflows passed; adds Welch one-way ANOVA. Local full-check report: 1,923 tests. No overlapping files with #845.
 - #847 merged successfully at `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b` after exact-head Build, Quality Gate and Product Quality passed. The separate GitHub process initiated the merge while this execution was checking CI; I did not call a merge action.
 - On merged main `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b`, Build, Quality Gate, Product Quality run `47570173691` and GitHub Pages deployment passed. Vercel reports the free daily `build-rate-limit`. No upgrade or database change was made. Authenticated post-deployment acceptance is still unverified.
 - #848 Greeklish continuation guidance is ready for review, not merged. After the merge-base review showed no file conflicts, its branch was preserved at a backup ref and integrated with current main `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b`; the diff remains two intended files. Local full `npm run check` and updated-head Build, Quality Gate, disposable PostgreSQL preflight and Product Quality run `47570455620` passed. Vercel Preview is at the free daily limit.
-- User explicitly authorized GitHub merges; production database mutations and paid upgrades remain separately gated. Hosted authenticated acceptance is not established by a merge alone.
+- Production database mutations and paid upgrades remain separately gated. Hosted acceptance is not established by a merge alone.
 - Next: continue source-backed audit and implementation across all 77 products, EYRA AI, Research Data Lab, security, Supabase/RLS, accessibility and responsive UX. The readiness validator remains `NO-GO` for all 77 until fresh exact-SHA hosted acceptance evidence and an owner-verified nonproduction Supabase project with two disposable test identities are available. No production DB or deployment authorization is implied by these merges.
 
 
@@ -42,7 +42,7 @@ Snapshot taken 2026-12-05 from official product documentation; this begins the a
 
 | Product | Verified competitor capabilities | Current EYLO gap and product implication |
 | --- | --- | --- |
-| jamovi | Built-in one-sample, independent and paired t-tests; one-way ANOVA supports Welch and classical variants, diagnostics and post-hoc options; nonparametric one-way analysis supports Kruskal–Wallis and pairwise comparisons. Analyses and results can be saved together. [Features](https://www.jamovi.org/features.html) · [Kruskal–Wallis reference](https://docs.jamovi.org/jmv/jmv_anovaNP.html) · [One-way ANOVA reference](https://docs.jamovi.org/jmv/jmv_anovaOneW.html) | Main has browser-local classical/Welch ANOVA and bounded exact Mann–Whitney U (#851). Draft [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) adds tie-corrected Kruskal–Wallis with a five-per-group approximation guard. Pairwise follow-up tests, diagnostics and assumption tests remain absent. Validate multiplicity handling and small-cell disclosure before adding post-hoc methods. |
+| jamovi | Built-in one-sample, independent and paired t-tests; one-way ANOVA supports Welch and classical variants, diagnostics and post-hoc options; nonparametric one-way analysis supports Kruskal–Wallis and pairwise comparisons. Analyses and results can be saved together. [Features](https://www.jamovi.org/features.html) · [Kruskal–Wallis reference](https://docs.jamovi.org/jmv/jmv_anovaNP.html) · [One-way ANOVA reference](https://docs.jamovi.org/jmv/jmv_anovaOneW.html) | Main has browser-local classical/Welch ANOVA, bounded exact Mann–Whitney U (#851), and the Wilcoxon signed-rank numerical core (#852). Draft [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) adds tie-corrected Kruskal–Wallis with a five-per-group approximation guard. Pairwise follow-up tests, diagnostics and assumption tests remain absent. Validate multiplicity handling and small-cell disclosure before adding post-hoc methods. |
 | JASP | Offers frequentist and Bayesian analyses. Its current student guide documents Kruskal–Wallis and Dunn post-hoc comparisons; analyses and interpretations are stored with the data in a JASP file. [Features](https://jasp-stats.org/features/) · [2025 Kruskal–Wallis guide](https://jasp-stats.org/wp-content/uploads/2025/07/Statistical-Analysis-in-JASP-A-guide-for-students-2025.pdf#page=104) · [Overview](https://jasp-stats.org/) | Bayesian analyses, Dunn comparisons and connected reproducible reports are not in the current EYLO Data Lab scope. Evaluate demand and scientific review requirements before adding them. |
 
 This comparison is feature-level only; no hands-on usability, pricing, privacy-policy or performance test was performed. Continue the same source-backed comparison for each of the 77 registered products and record which gaps are verified, prioritized, implemented and accepted.
@@ -211,7 +211,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Next executable tasks
 
-1. Finish exact-head checks on #853, inspect its final eight-file diff and refresh its base if `main` advances again; do not merge until the repository's production-publication requirement is satisfied.
+1. Review exact-head checks and the eight-file diff on #853; refresh its base if `main` advances again. Do not merge until the repository's production-publication requirement is satisfied.
 2. Continue the 77-product audit from product 1, recording implementation, route, workflow, security, accessibility, performance, tests, staging and production evidence separately.
 3. Run the current-source competitor analysis by category and implement verified high-value gaps with focused acceptance criteria.
 4. Continue P0 route/security work across authorization, storage, Supabase/RLS, and account deletion; use disposable nonproduction identities for hosted acceptance.
@@ -219,7 +219,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Handover
 
-- Current `main`: `a5b927b2bed64804f06230cffcb97d85bda6cb23`, including #851 bounded exact Mann–Whitney U.
-- Current candidate: draft [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853), head `d011eb6e6ace6e87cc7df91c77c40ea10b3a9fce`, one commit ahead of main, eight files. Local full `npm run check` passed with 1,935 Node tests; exact-head GitHub Actions run IDs are listed in the latest checkpoint above.
+- Current `main`: `3cfd95a4b3d672b9613d343f982ef8475f608423`, including #851 Mann–Whitney U and #852 Wilcoxon signed-rank core.
+- Current candidate: draft [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853), head `e9fb2b594d71083f12d705abf966c1a6fad0246b`, five commits ahead of main, eight changed files. Local full `npm run check` passed with 1,945 Node tests; all four exact-head hosted workflows passed (IDs in the latest checkpoint above).
 - Data Lab dependency chain #822 → #824 → #825 → #826 was reconstructed and merged through #839; independent #829 personalization was reconstructed and merged through #844. No regression or replacement of those improvements is proposed by #853.
 - The 77-product mission remains in progress. Readiness remains NO-GO because a confirmed nonproduction project and two disposable test identities plus fresh hosted product acceptance remain outstanding. No production database write or paid Vercel upgrade was made.
