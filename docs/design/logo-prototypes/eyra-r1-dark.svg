@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="220" viewBox="0 0 760 220" role="img" aria-labelledby="title desc">
+  <title id="title">EYRA R1 Orbital Wordmark — dark variant</title>
+  <desc id="desc">A restrained vector orbital symbol and EYRA wordmark in the original violet-to-cyan palette, without a glow effect.</desc>
+  <defs>
+    <linearGradient id="orbitA" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#8d4bea"/><stop offset="1" stop-color="#22c5ea"/></linearGradient>
+    <linearGradient id="orbitB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7044df"/><stop offset="1" stop-color="#19b9e8"/></linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8250df"/><stop offset=".58" stop-color="#5389e6"/><stop offset="1" stop-color="#16bddd"/></linearGradient>
+  </defs>
+  <g transform="translate(116 105)" fill="none" stroke-linecap="round">
+    <ellipse rx="67" ry="51" transform="rotate(-34)" stroke="url(#orbitA)" stroke-width="8"/>
+    <ellipse rx="67" ry="51" transform="rotate(34)" stroke="url(#orbitB)" stroke-width="8"/>
+    <ellipse rx="51" ry="67" transform="rotate(2)" stroke="url(#orbitA)" stroke-width="8"/>
+    <circle r="8" fill="#dcefff" stroke="none"/>
+  </g>
+  <g fill="none" stroke="url(#word)" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M234 58H286M234 58V119M234 88H278M234 119H286"/>
+    <path d="M326 58 354 88 382 58M354 88V119"/>
+    <path d="M420 119V58H447C461 58 469 65 469 77S461 96 447 96H420M447 96 470 119"/>
+    <path d="M505 119 531 58 557 119M515 96H547"/>
+  </g>
+  <text x="233" y="161" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="400" letter-spacing="3.2" fill="#d2deed">THE INTELLIGENCE BEHIND EYLO</text>
+</svg>

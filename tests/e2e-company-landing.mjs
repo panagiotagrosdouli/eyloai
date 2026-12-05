@@ -140,7 +140,7 @@ try {
   );
   for (const heading of [
     "Find it. Think it through. Move it forward.",
-    "Explore the EYLO ecosystem.",
+    "One question. A clearer next step.",
     "Your research keeps its thread.",
     "Students. Academics. Researchers.",
     "Start exploring. Keep moving.",
@@ -149,6 +149,13 @@ try {
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
         0,
     );
+  assert.ok(await page.getByRole("link", { name: "Browse products" }).count());
+  assert.equal(await page.getByRole("searchbox", { name: "Find a product or task" }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Admin Operations", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "API & Developer Hub", exact: true }).count(), 0);
+  await page.getByRole("link", { name: "Browse products" }).click();
+  await page.getByRole("heading", { name: "Tools for the work around research." }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/products");
   const productSearch = page.getByRole("searchbox", { name: "Find a product or task" });
   await productSearch.fill("literature review");
   await page.getByRole("heading", { name: "Literature review protocol" }).waitFor();
@@ -164,10 +171,10 @@ try {
   );
   await page.getByRole("region", { name: "Learning", exact: true }).waitFor();
   assert.equal(await page.getByRole("status").innerText(), "5 workflows");
-  await screenshot(page, "company-landing-learning-filter");
+  await screenshot(page, "public-products-learning-filter");
   await page.getByRole("heading", { name: "Study planner", exact: true }).waitFor();
   await page.getByRole("button", { name: "All", exact: true }).click();
-  await page.getByRole("button", { name: /Show all .* workflows/ }).waitFor();
+  assert.equal(await page.getByRole("status").innerText(), "46 workflows");
   for (const link of await page.locator('a[href^="#"]').all()) {
     const href = await link.getAttribute("href");
     assert.equal(
@@ -256,6 +263,7 @@ try {
     "company",
     "contact",
     "plans",
+    "products",
     "discover",
     "find-researchers",
     "login",
@@ -275,7 +283,9 @@ try {
         .locator(".eylo-company")
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor),
-      "rgb(16, 29, 44)",
+      ["login", "register", "forgot-password"].includes(route)
+        ? "rgb(21, 38, 56)"
+        : "rgb(16, 29, 44)",
     );
     if (route === "contact") {
       await page.getByText("Message delivery is not enabled right now.").waitFor();
@@ -298,6 +308,7 @@ try {
       );
       await screenshot(page, "company-plans-night");
     }
+    if (route === "products") await screenshot(page, "company-products-directory-night");
     if (route === "login") {
       assert.equal(
         await page
@@ -308,6 +319,7 @@ try {
       );
       await screenshot(page, "company-login-night");
     }
+    if (route === "register") await screenshot(page, "company-register-night");
     await page.setViewportSize({ width: 320, height: 900 });
     await page.waitForFunction(
       () =>
@@ -335,6 +347,18 @@ try {
       "no root overflow at " + width,
     );
   }
+  await page.goto(base + "products");
+  await page.getByRole("heading", { name: "Tools for the work around research." }).waitFor();
+  for (const width of [1920, 1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "public product directory has no root overflow at " + width,
+    );
+    if (width === 1440) await screenshot(page, "public-products-desktop-light");
+    if (width === 390) await screenshot(page, "public-products-mobile-light");
+  }
+  await page.goto(base);
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -448,7 +472,7 @@ try {
         .getAttribute("src")
     ).startsWith("/eyloai/brand/"),
   );
-  await page.goto(`${base}#ecosystem`);
+  await page.goto(`${base}products`);
   await page
     .getByRole("link", {
       name: "Research journey",

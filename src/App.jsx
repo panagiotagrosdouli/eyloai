@@ -60,6 +60,7 @@ const ProjectResearchRecords = lazy(() => import('@/pages/ProjectResearchRecords
 const ProjectDecisions = lazy(() => import('@/pages/ProjectDecisions'));
 const Researchers = lazy(() => import('@/pages/Researchers'));
 const PublicCareers = lazy(() => import('@/pages/PublicCareers'));
+const PublicProductDirectory = lazy(() => import('@/pages/PublicProductDirectory'));
 const Careers = lazy(() => import('@/pages/Careers'));
 const CvBuilder = lazy(() => import('@/pages/CvBuilder'));
 const Opportunities = lazy(() => import('@/pages/Opportunities'));
@@ -219,6 +220,7 @@ function App() {
               <Route path="/contact" element={<Contact />} />
               <Route path="/company" element={<CompanyPage />} />
               <Route path="/company/:section" element={<CompanyPage />} />
+              <Route path="/products" element={<PublicEntry><PublicProductDirectory /></PublicEntry>} />
               {/* EYLO's three public academic entry points work without an AI login. */}
               <Route path="/search" element={<PublicDiscovery />} />
               <Route path="/discover" element={<PublicEntry workspacePath="/search"><PublicDiscovery /></PublicEntry>} />

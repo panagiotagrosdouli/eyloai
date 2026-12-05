@@ -354,6 +354,33 @@ try {
   // Wait for the actual authenticated navigation; click completion does not
   // wait for asynchronous Supabase sign-in/session persistence.
   await page.waitForURL(url => url.pathname !== "/login");
+  await page.goto(host + "/home");
+  await page.getByRole("heading", { name: "What would you like to work on?" }).waitFor();
+  await capture("workspace-home-mobile-light");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await capture("workspace-home-desktop-light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Switch to night mode" }).click();
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
+  await capture("workspace-home-mobile-night");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await capture("workspace-home-desktop-night");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Ask EYRA", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Your research copilot" }).waitFor();
+  await capture("eyra-command-center-mobile-night");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await capture("eyra-command-center-desktop-night");
+  await page.getByRole("button", { name: "Close Ask EYRA" }).click();
+  await page.getByRole("button", { name: "Switch to day mode" }).click();
+  await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Ask EYRA", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Your research copilot" }).waitFor();
+  await capture("eyra-command-center-mobile-light");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await capture("eyra-command-center-desktop-light");
+  await page.getByRole("button", { name: "Close Ask EYRA" }).click();
   await page.goto(host + "/tools");
   // Regression: outside-click handling must not dismiss the mobile directory
   // while a keyboard or touch user focuses and types into its search.

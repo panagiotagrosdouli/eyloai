@@ -858,7 +858,7 @@ The saved record was returned by the server. Check the workspace for the final r
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4"
-        style={{ background: 'rgba(15, 23, 42, 0.48)', backdropFilter: 'blur(10px)' }}
+        style={{ background: 'rgba(15, 23, 42, 0.48)' }}
         onClick={(e) => e.target === e.currentTarget && onClose()}
       >
         <motion.div
@@ -870,12 +870,12 @@ The saved record was returned by the server. Check the workspace for the final r
           role="dialog"
           aria-modal="true"
           aria-labelledby="eyra-dialog-title"
-          className="eyra-command-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-[32px]"
+          className="eyra-command-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_20px_56px_-30px_rgba(16,31,66,0.45)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-2xl"
         >
           {/* Calm conversation header: history and tools live below, not above the transcript. */}
-          <div className="eyra-command-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
+          <div className="eyra-command-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/70 bg-card px-4 py-3.5 sm:px-8 sm:py-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
-              <span className="hidden rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-cyan-400/10 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
+              <span className="hidden rounded-xl border border-border/70 bg-background px-2 py-1 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
               <div className="min-w-0">
                 <h2 id="eyra-dialog-title" className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-lg">Your research copilot</h2>
@@ -931,7 +931,7 @@ The saved record was returned by the server. Check the workspace for the final r
           </div>
 
           {/* Composer stays visible; optional controls are accessible on demand. */}
-          <div className="relative z-10 shrink-0 border-t border-border/50 bg-card/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:px-8 sm:py-4">
+          <div className="relative z-10 shrink-0 border-t border-border/70 bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8 sm:py-4">
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <details className="group min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">

@@ -13,13 +13,8 @@ export default function AuthLayout({
   children,
 }) {
   return (
-    <main className="eylo-company eylo-company-auth relative min-h-screen overflow-hidden bg-[var(--company-surface)] text-[var(--company-ink)]">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(50,112,173,0.06),transparent_58%)]"
-        aria-hidden="true"
-      />
-
-      <section className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6 sm:px-8 sm:py-8">
+    <main className="eylo-company eylo-company-auth min-h-screen bg-[var(--company-soft)] text-[var(--company-ink)]">
+      <section className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6 sm:px-8 sm:py-8">
         <div className="flex items-center justify-between">
           <Link to="/" className="flex items-center" aria-label="EYLO home">
             <BrandLogo brand="eylo" size="nav" priority />
@@ -54,7 +49,7 @@ export default function AuthLayout({
               )}
             </div>
 
-            <div className="rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.30)] sm:p-8">
+            <div className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 shadow-[0_14px_42px_-32px_rgba(15,23,42,0.28)] sm:p-8">
               {children}
             </div>
 
