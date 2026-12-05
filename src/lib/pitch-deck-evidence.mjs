@@ -33,3 +33,11 @@ export function assertPitchDeckEvidenceReferences(deck, papers = [], funding = [
   }
   return deck;
 }
+
+/** Preserve the exact IDs given to the drafting model in exported source manifests. */
+export function pitchDeckSourceRecords(papers = [], funding = []) {
+  return [
+    ...papers.slice(0, 10).map((paper, index) => ({ ...paper, source_id: 'P' + (index + 1) })),
+    ...funding.slice(0, 8).map((item, index) => ({ ...item, source_id: 'F' + (index + 1) })),
+  ];
+}
