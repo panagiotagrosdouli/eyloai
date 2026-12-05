@@ -40,11 +40,19 @@ test('summaries count blank cells and calculate reproducible sample statistics',
     count: 3,
     mean: 2,
     median: 2,
+    modes: [],
     firstQuartile: 1.5,
     thirdQuartile: 2.5,
+    interquartileRange: 1,
     min: 1,
     max: 3,
+    range: 2,
+    sampleVariance: 1,
     sampleStandardDeviation: 1,
+    standardError: 1 / Math.sqrt(3),
+    medianAbsoluteDeviation: 1,
+    skewness: 0,
+    excessKurtosis: null,
     meanConfidenceInterval: {
       available: true,
       level: 0.95,
@@ -142,4 +150,40 @@ test('quartiles remain finite across extreme opposite signs', () => {
   const [summary] = summarizeResearchData(parseResearchCsv('x\n-1e308\n1e308'), { minimumCellSize: 1 });
   assert.equal(summary.statistics.firstQuartile, -5e307);
   assert.equal(summary.statistics.thirdQuartile, 5e307);
+});
+
+test('expanded descriptive statistics match an independent SciPy reference and list tied modes', () => {
+  const [summary] = summarizeResearchData(parseResearchCsv('value\n1\n2\n2\n4'), { minimumCellSize: 1 });
+  const { statistics } = summary;
+  // Reference values use SciPy 1.17.0: sample variance (ddof=1), SEM, and raw MAD.
+  assert.deepEqual(statistics.modes, [2]);
+  assert.equal(statistics.range, 3);
+  assert.equal(statistics.interquartileRange, 0.75);
+  assert.ok(Math.abs(statistics.sampleVariance - 19 / 12) < 1e-14);
+  assert.ok(Math.abs(statistics.standardError - Math.sqrt(19 / 12) / 2) < 1e-14);
+  assert.equal(statistics.medianAbsoluteDeviation, 0.5);
+  assert.ok(Math.abs(statistics.skewness - 1.1293381149712478) < 1e-12);
+  assert.ok(Math.abs(statistics.excessKurtosis - 2.2271468144044313) < 1e-12);
+
+  const tied = summarizeResearchData(parseResearchCsv('value\n1\n1\n2\n2\n3'), { minimumCellSize: 1 })[0];
+  assert.deepEqual(tied.statistics.modes, [1, 2]);
+  const noMode = summarizeResearchData(parseResearchCsv('value\n1\n2\n3'), { minimumCellSize: 1 })[0];
+  assert.deepEqual(noMode.statistics.modes, []);
+  assert.equal(noMode.statistics.skewness, 0);
+  assert.equal(noMode.statistics.excessKurtosis, null);
+  const singleton = summarizeResearchData(parseResearchCsv('value\n1\n2'), { minimumCellSize: 1 })[0];
+  assert.equal(singleton.statistics.skewness, null);
+  assert.equal(singleton.statistics.excessKurtosis, null);
+});
+
+test('expanded descriptive statistics respect small-cell suppression and numeric overflow', () => {
+  const [hidden] = summarizeResearchData(parseResearchCsv('value\n1\n2\n2\n4'), { minimumCellSize: 5 });
+  assert.equal(hidden.statistics, null);
+  assert.equal(hidden.statisticsSuppressed, true);
+
+  const [extreme] = summarizeResearchData(parseResearchCsv('value\n-1e308\n1e308'), { minimumCellSize: 1 });
+  assert.equal(extreme.statistics.range, null);
+  assert.equal(extreme.statistics.sampleVariance, null);
+  assert.equal(extreme.statistics.interquartileRange, 1e308);
+  assert.equal(Number.isFinite(extreme.statistics.standardError), true);
 });
