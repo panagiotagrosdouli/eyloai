@@ -107,7 +107,7 @@ export default function Landing() {
         Skip to content
       </a>
       <header className="sticky top-0 z-50 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
-        <div className="mx-auto flex h-[74px] max-w-[1480px] items-center justify-between gap-3 px-5 sm:px-9 lg:px-16">
+        <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-3 px-5 sm:px-9 lg:px-16">
           <Link to="/" aria-label="EYLO home" className="inline-flex shrink-0">
             <img
               src={import.meta.env.BASE_URL + "brand/eylo-light.svg"}
@@ -120,14 +120,15 @@ export default function Landing() {
           </Link>
           <nav
             aria-label="Company navigation"
-            className="hidden items-center gap-7 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
+            className="hidden items-center gap-5 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
           >
             <Link to="/start">Start here</Link>
             <a href="#how-it-works">How it works</a>
-            <a href="#ecosystem">Explore products</a>
-            <Link to="/academics">Researchers</Link>
+            <a href="#ecosystem">Products</a>
+            <Link to="/discover">Research</Link>
             <Link to="/careers">Opportunities</Link>
-            <Link to="/company">About EYLO</Link>
+            <Link to="/company">Company</Link>
+            <Link to="/plans">Pricing</Link>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
@@ -138,10 +139,10 @@ export default function Landing() {
               Log in
             </Link>
             <Link
-              to="/discover"
+              to="/register"
               className="hidden min-h-10 items-center gap-2 rounded-xl company-primary px-3 text-xs font-semibold text-white transition sm:inline-flex sm:px-5 sm:text-[13px]"
             >
-              Explore research <ArrowUpRight size={15} aria-hidden="true" />
+              Get started <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
             <button
               type="button"
@@ -168,7 +169,7 @@ export default function Landing() {
         >
           {[
             { href: "#how-it-works", label: "What EYLO does" },
-            { href: "#ecosystem", label: "Explore products" },
+            { href: "#ecosystem", label: "Products" },
 
           ].map((item) => (
             <a
@@ -185,6 +186,8 @@ export default function Landing() {
             onClick={() => setMenuOpen(false)}
             className="rounded-lg p-3"
           >Start here</Link>
+          <Link to="/academics" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Researchers</Link>
+          <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Opportunities</Link>
           <Link
             to="/company"
             onClick={() => setMenuOpen(false)}
@@ -235,7 +238,7 @@ export default function Landing() {
                 all in one place
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
-              <p className="mt-7 max-w-[540px] text-lg leading-[1.7] text-[var(--company-muted)] sm:text-xl">
+              <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
                 Find papers, think through questions with EYRA, and keep your research organized.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
