@@ -9,20 +9,25 @@ test('EYLO has a recognisable research trail rather than an AI-only promise', ()
   assert.match(landing,/Your research,/);
   assert.match(landing,/all in one place/);
   assert.match(landing,/Find papers, think through questions with EYRA/);
-  assert.match(landing,/Explore research <ArrowRight/);
+  assert.match(landing,/Create a workspace <ArrowRight/);
+  assert.match(landing,/to="\/register"/);
   assert.doesNotMatch(landing,/A better way to\s*\n\s*<br \/>/);
 });
 
 test('marketing walkthrough presents EYLO features without unnecessary labels',()=>{
   const preview=read('components/marketing/LandingPreview.jsx');
-  assert.match(preview,/aria-label="EYLO interactive walkthrough"/);
+  assert.match(preview,/aria-label="EYLO product walkthrough"/);
   assert.doesNotMatch(preview,/EXAMPLE · RESEARCH TRAIL/);
   assert.doesNotMatch(preview,/Example screens and sample content — not live research results or an AI answer/);
-  assert.doesNotMatch(preview,/<figcaption/);
+  assert.match(preview,/<figcaption/);
+  assert.match(preview,/product-previews\/research-discovery-example\.png/);
+  assert.match(preview,/product-previews\/eylo-workspace-example\.png/);
+  assert.match(preview,/product-previews\/eyra-research-start-example\.png/);
+  assert.match(preview,/illustrative screens · sample data/i);
   assert.match(preview,/label: "Discover"/);
   assert.match(preview,/label: "Workspace"/);
   assert.match(preview,/label: "EYRA"/);
-  assert.match(preview,/bg-\[var\(--company-surface\)\] text-\[var\(--company-ink\)\] shadow-sm/);
+  assert.match(preview,/role="tablist" aria-label="Explore EYLO product previews"/);
 });
 
 test('getting started keeps the same public brand palette in both themes',()=>{

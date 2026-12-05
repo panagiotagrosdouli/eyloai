@@ -83,12 +83,12 @@ export default function EyraHome({ onSearch }) {
   return (
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
-        <section aria-labelledby="home-title" className="eylo-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-5 shadow-sm sm:p-6 lg:p-7">
+        <section aria-labelledby="home-title" className="eylo-home-hero relative isolate overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-8 lg:p-10">
           <p className="eylo-home-eyebrow mb-4 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
           <p className="text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
           <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">What would you like to work on?</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Explore source-linked academic records. EYRA can help with follow-up questions when available.</p>
-          <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-background p-2 sm:flex-row sm:items-center">
+          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Explore source-linked academic records, check the original sources, and save useful work for later. EYRA can help with follow-up questions when available.</p>
+          <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-6 flex flex-col gap-2 rounded-xl border border-border bg-background p-2 sm:flex-row sm:items-center">
             <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
             <input id="home-research-query" type="search" value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
               placeholder="Search a topic or question…" className="min-h-12 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-4 text-base text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />

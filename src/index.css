@@ -573,27 +573,19 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   content: '';
 }
 .eylo-home {
-  background:
-    radial-gradient(ellipse 60rem 38rem at 105% -4%, hsl(212 60% 83% / 0.18), transparent 68%),
-    linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background)) 78%, hsl(var(--primary) / 0.025) 100%);
+  background: hsl(var(--background));
 }
 :root.dark .eylo-home {
-  background:
-    radial-gradient(ellipse 55rem 36rem at 102% 0%, hsl(var(--primary) / 0.09), transparent 70%),
-    hsl(var(--background));
+  background: hsl(var(--background));
 }
 .eylo-home-content { max-width: 1320px; }
 .eylo-home-hero {
-  background:
-    radial-gradient(ellipse 34rem 18rem at 100% 0%, hsl(210 65% 90% / 0.48), transparent 72%),
-    hsl(var(--card));
-  box-shadow: 0 22px 60px -45px hsl(213 48% 27% / 0.38), inset 0 1px 0 hsl(0 0% 100% / 0.8);
+  background: hsl(var(--card));
+  box-shadow: 0 14px 36px -30px hsl(213 48% 27% / 0.34), inset 0 1px 0 hsl(0 0% 100% / 0.72);
 }
 :root.dark .eylo-home-hero {
-  background:
-    radial-gradient(ellipse 34rem 18rem at 100% 0%, hsl(var(--primary) / 0.09), transparent 72%),
-    hsl(var(--card));
-  box-shadow: 0 22px 60px -45px hsl(220 80% 2% / 0.85), inset 0 1px 0 hsl(0 0% 100% / 0.035);
+  background: hsl(var(--card));
+  box-shadow: 0 14px 30px -26px hsl(220 80% 2% / 0.65), inset 0 1px 0 hsl(0 0% 100% / 0.035);
 }
 .eylo-home-eyebrow::before {
   width: 0.42rem;
@@ -704,7 +696,6 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 
 @media (max-width: 639px) {
   .eylo-home-content { padding-top: 1rem; }
-  .eylo-home-hero { border-radius: 1.25rem; }
   .eylo-home-search button { width: 100%; }
   .eylo-tools-page { padding-top: 1.25rem; }
   .eylo-tools-hero { border-radius: 1.25rem; }

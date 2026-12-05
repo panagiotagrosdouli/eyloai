@@ -2,9 +2,9 @@
 
 ## Baseline reviewed
 
-- Repository `main`: `5949157848efbf672d60a50765b8bbbb93dcfd5a` (4 December 2026).
+- Latest repository `main` integrated for this continuation: `4ded05465c88e8c401de204c6c113e3bf7f8b0de` (5 December 2026; includes the compact product entry section, encoded research-query handoff, global command search handoff, document/pitch-deck save safeguards, and separate new-document creation/version acceptance).
 - Public deployment: `https://eyloai.vercel.app/`, observed on 5 December 2026. The current landing is light-first, uses the navy/blue EYLO palette, and presents the existing three-tab Discover / Workspace / EYRA walkthrough. The captured 1440 × 768 browser view is in the review thread.
-- The new branch is based directly on that `main` commit. No production service, database, authentication setting, or production alias was changed.
+- The Phase 2 candidate is rebased directly on that `main` commit. No production service, database, authentication setting, or production alias was changed.
 - Open PR metadata was checked. No open PR title matched landing, ecosystem, product-directory, brand, or theme work. The currently visible PR set includes recent researcher discovery and release-ledger work; this change stays in marketing/catalog code and reuses the established product directory.
 
 ## Identity and existing work to preserve
@@ -17,11 +17,11 @@
 
 ## Public route inventory
 
-The current router includes the landing (`/`), guide (`/start`), plans (`/plans`), contact (`/contact`), company pages (`/company` and `/company/:section`), public discovery (`/discover` and `/search`), public researchers (`/academics` and `/find-researchers`), careers (`/careers`), and the login, registration, recovery and auth-callback routes. Protected product routes remain behind the existing `ProtectedRoute` and workspace shell.
+The current router includes the landing (`/`), curated product directory (`/products`), guide (`/start`), plans (`/plans`), contact (`/contact`), company pages (`/company` and `/company/:section`), public discovery (`/discover` and `/search`), public researchers (`/academics` and `/find-researchers`), careers (`/careers`), and the login, registration, recovery and auth-callback routes. Protected product routes remain behind the existing `ProtectedRoute` and workspace shell.
 
 ## Product inventory
 
-The signed-in tool directory is the source for this inventory. It combines its direct workflows and registered product tools into 71 catalog entries. The public ecosystem section reuses this same data and category search instead of maintaining a second marketing catalog. Some entries are access-controlled or need account context; the public view labels those as workspace apps and routes visitors to registration. Public research discovery, researchers and careers link to their already-public entry points.
+The signed-in tool directory is the source for this inventory. It combines its direct workflows and registered product tools into 71 catalog entries. The public marketing view is a deliberately curated filter over that shared catalog: nine experiences appear in the landing overview, and an established-workflow subset is available through the searchable `/products` route. The signed-in `/tools` directory retains all 71 entries. Labs, internal, administrative and role-gated items are not promoted publicly. Public discovery, researcher and career experiences link to their public entry points where supported; account-scoped workflows invite visitors to register.
 
 | Existing directory category | Products |
 | --- | --- |
@@ -36,7 +36,7 @@ EYRA also has a first-class public preview tab, a signed-in command-center exper
 
 ## Brand assets and refinement concepts
 
-Original assets remain unchanged in `public/brand/`. EYLO has light, dark, stacked and alternate SVG lockups plus PNG artwork. EYRA’s current hero artwork is a 1024 × 683 raster showing the orbital symbol and gradient wordmark on a dark field. No logo asset has been replaced or generated in this pass.
+Original assets remain unchanged in `public/brand/`. EYLO has light, dark, stacked and alternate SVG lockups plus PNG artwork. EYRA’s current hero artwork is a 1024 × 683 raster showing the orbital symbol and gradient wordmark on a dark field. The first reviewable vector alternatives are in `docs/design/logo-prototypes/`; neither they nor any other logo changes have been applied to the application or master assets.
 
 These are review concepts only; they are not replacement artwork:
 
@@ -51,17 +51,31 @@ These are review concepts only; they are not replacement artwork:
 
 Recommended direction for later owner review: E1 for EYLO and R1 for EYRA. First confirm those directions before changing master assets or favicons.
 
-## This implementation pass
+## Execution ledger
 
-- Extract the authenticated catalog data and intent matcher into `src/lib/product-directory.mjs`; the existing `/tools` directory uses the same shared data and keeps its current UI.
-- Add a public, searchable category browser to the landing with a compact initial view, honest public/workspace labels, and category and empty states.
-- Add the product section to public navigation and the platform footer. The existing public research, registration and protected workspace routes remain the destination contracts.
-- Extend the landing browser regression to cover search, category filtering, the empty state and the full-directory control.
+| Work | Status | Evidence / boundary |
+| --- | --- | --- |
+| Audit existing identity, routes, catalogs, and current controls | Complete | Repository audit above; original production assets preserved |
+| Extract one canonical 71-entry catalog | Complete | `src/lib/product-directory.mjs`; `/tools` retains the full catalog |
+| Curated landing overview and public searchable directory | Implemented; browser review pending | Landing features six routes sourced from the shared 71-entry catalog; `/products` filters that same catalog to 46 public-facing entries; restricted and `/labs/` items excluded |
+| Product walkthrough with real screens | Implemented; screenshot review pending | Discover, Workspace and EYRA tabs use repository screenshots from synthetic fixtures; sample-data disclosure is visible, no private workspace data is embedded |
+| EYLO E1 and EYRA R1 review vectors | Complete for review | `docs/design/logo-prototypes/`; no production logo asset replaced |
+| Authentication journey | Implemented; browser review pending | Login, registration and recovery share a responsive Explore → Organize → Continue panel; existing Supabase handlers and onboarding preferences remain unchanged |
+| Authenticated Home and shared workspace styling | Implemented; browser review pending | Reduced background effects and card shadows, retained day/night tokens and existing Home data/actions |
+| EYRA presentation | Implemented; browser review pending | Dialog surfaces are calmer; existing composer, citation rendering, source cautions and action authorization remain unchanged |
+| Other authenticated application routes | Existing shared visual layer retained; not individually restyled in this continuation | Main branch already applies shared page typography, navigation, focus and surface tokens; route contracts remain unchanged |
+| Chromium screenshot execution | Earlier artifact available; latest-main rerun pending | Prior Playwright Chromium run captured 21 synthetic-fixture screenshots. An earlier exact-head browser-auth run exposed a stale new-document button expectation; latest `main` now verifies “Create document” separately from immutable version saves. Current-base screenshots and full browser acceptance remain pending |
+| Visual review of screenshots | Partial; current-head acceptance pending | Reviewed Home desktop light, EYRA mobile light and Literature Review mobile from artifact 15932026445. Home hierarchy is clear; EYRA is usable at phone width, and the dense review protocol remains readable but compact. These screenshots predate the latest-main rebase and do not constitute visual acceptance |
+| Vercel Preview and hosted responsive review | Blocked by configured staging safety gate | No isolated verified Supabase staging identity/branch variables; gate not bypassed |
+| Merge or production promotion | Not authorized | Explicitly out of scope |
+
+The landing overview does not enumerate every route. The public directory has task search, category filters, workflow counts, and honest public/account labels; authentication and protected route contracts are unchanged.
 
 ## Review boundaries and remaining verification
 
-- The live public landing was observed in a browser before implementation. A post-change hosted preview must be visually reviewed before merging; production must not be promoted from this branch.
-- The local landing browser suite could not launch because `/usr/bin/chromium` points to a missing `/usr/lib/chromium/chromium` executable. The suite itself did not reach the page. A Vercel preview browser pass is therefore required for visual confirmation and responsive checks.
+- `npm run check` passed after rebasing and consolidating the product overview: local-import validation, both TypeScript projects, ESLint, all Node tests, the production build and chunk-budget check. Vite reports dependency-annotation and mixed-import warnings while staying within the configured chunk regression ceiling.
+- The live public landing was observed before implementation. The available screenshot artifact is from an earlier candidate; its mobile viewport test correction is on this branch. Current-head browser evidence is still required before visual acceptance; production must not be promoted from this branch.
+- The local `npm run test:e2e:landing` did not reach the page because Playwright’s headless-shell binary is missing. `/usr/bin/chromium` resolves to an unavailable `/usr/lib/chromium/chromium`, and installing the pinned Playwright Chromium returned HTTP 403 from its CDN. GitHub Actions has Chromium available; current-base acceptance is rerunning with synthetic fixtures, not a live authenticated account or Vercel Preview.
 - No authenticated live account was used, no customer records were read, no auth form was submitted, and no RLS or two-account acceptance is implied by this audit.
-- The registered catalog includes security- or account-scoped tools by name only, as the existing signed-in directory already does; the public cards reveal no private records and route these entries to account registration.
+- The signed-in directory retains security- or account-scoped tools. The public allowlist excludes internal, administrative, experimental and role-gated workflows; account-only items shown publicly reveal no private records and route to registration.
 - Accessibility and performance claims remain limited to repository checks and the existing design evidence. This change is not a WCAG 2.2 AA certification or a Core Web Vitals measurement.
