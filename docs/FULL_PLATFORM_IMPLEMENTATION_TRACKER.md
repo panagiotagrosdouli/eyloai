@@ -6,7 +6,7 @@ Audit increment: 2026-11-15 (Europe/Athens). This inventory preserves the existi
 
 The header notification bell now validates persisted source links with the same HTTPS-only `safeMonitoringSourceUrl` policy as the Notifications page. Unsafe or legacy values fall back to the in-app `/notifications` route. Regression coverage verifies both the validated destination and unsafe-link fallback.
 
-Evidence: after rebasing onto #839-integrated main, `TMPDIR=.tmp npm run check` passed (1,916 tests, import checks, both TypeScript projects, ESLint, production build and chunk budget). Previous candidate exact-head Build, Quality Gate and Product Quality passed; fresh checks on the rebased candidate are required. Vercel Preview is blocked by its free daily deployment limit. Local browser E2E remains unavailable because the Chromium download endpoint returned HTTP 403. No production deployment or database change. Status remains PARTIALLY FUNCTIONAL pending hosted authenticated acceptance.
+Evidence: after rebasing onto current main (including #839 and #844), `TMPDIR=.tmp npm run check` passed (1,920 tests, import checks, both TypeScript projects, ESLint, production build and chunk budget). GitHub Build, Quality Gate and Product Quality are rerunning on this rebased head. Vercel Preview is blocked by its free daily deployment limit. Local browser E2E remains unavailable because the Chromium download endpoint returned HTTP 403. No production database change; authenticated production acceptance remains unverified.
 
 ## Current increment — Research Data Lab independent and Welch t tests (2026-12-05)
 
