@@ -357,6 +357,8 @@ try {
   await comparisonStatus.waitFor();
   const comparisonText = await comparisonStatus.innerText();
   assert.match(comparisonText, /Pearson correlation, r\s+1/);
+  assert.match(comparisonText, /Spearman rank correlation, ρ\s+1/);
+  assert.match(comparisonText, /Kendall rank correlation, τ-b\s+1/);
   assert.match(comparisonText, /Complete pairs used\s+3/);
   assert.match(comparisonText, /Rows skipped for blanks or non-numeric cells\s+1/);
   await dataLab.getByRole('img', { name: 'Scatter plot of hours against score using a sample of 3 complete rows' }).waitFor();
@@ -366,6 +368,8 @@ try {
   assert.equal(comparisonDownload.suggestedFilename(), 'research-variable-comparison.csv');
   const comparisonCsv = await readDataLabDownload(await comparisonDownload.path(), 'utf8');
   assert.match(comparisonCsv, /Pearson correlation \(r\)/);
+  assert.match(comparisonCsv, /Spearman rank correlation \(rho\)/);
+  assert.match(comparisonCsv, /Kendall rank correlation \(tau-b\)/);
   assert.match(comparisonCsv, /Complete pairs used/);
   assert.equal(comparisonCsv.includes(canary), false, 'comparison export must not include private source values');
   await dataLab.locator('input[type="file"]').setInputFiles({

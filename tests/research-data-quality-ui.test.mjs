@@ -52,3 +52,9 @@ test('independent test defaults to Welch and exposes a pooled Student option', (
   assert.match(source, /independentResearchTTest/);
   assert.match(source, /exportIndependentResearchTTestCsv/);
 });
+
+test('descriptive correlation UI reports tie-corrected Kendall tau-b without inference claims', () => {
+  assert.match(source, /Kendall rank correlation, τ-b/);
+  assert.match(source, /Kendall τ-b measures ordinal association with correction for ties/);
+  assert.match(source, /all three correlations use all pairs/);
+});

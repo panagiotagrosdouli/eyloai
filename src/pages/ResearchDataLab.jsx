@@ -15,6 +15,8 @@ import {
   oneSampleTTest,
   pairedResearchTTest,
   independentResearchTTest,
+  researchOneWayAnova,
+  exportResearchAnovaCsv,
   exportIndependentResearchTTestCsv,
   exportPairedResearchTTestCsv,
   parseResearchCsv,
@@ -131,6 +133,56 @@ function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceL
             ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
           <p className="text-xs text-muted-foreground">H₀: group population means are equal. H₁: they differ. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+
+function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => researchOneWayAnova(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="anova-title">
+      <h2 id="anova-title" className="text-lg font-semibold">One-way ANOVA</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare population means across independent groups using classical equal-variance ANOVA.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="ANOVA outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="ANOVA group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchAnovaCsv(result), 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export ANOVA CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['F statistic', displayNumber(result.statistic)], ['p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+              ['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">ANOVA table</caption>
+              <thead><tr>{['Source', 'SS', 'df', 'MS', 'F'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
+              <tbody>{[
+                ['Between groups', result.ssBetween, result.dfBetween, result.msBetween, result.statistic],
+                ['Within groups', result.ssWithin, result.dfWithin, result.msWithin, null],
+                ['Total', result.ssTotal, result.n - 1, null, null],
+              ].map(([label, ...values]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th>{values.map((value, index) => <td key={index} className="p-3 tabular-nums">{displayNumber(value)}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. H₀: all population means are equal. H₁: at least one differs. Assumptions are not tested: {result.assumptions.join(' ')} This omnibus test does not identify which groups differ. Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. Aggregate exports do not guarantee anonymity.</p>
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
     </section>
@@ -691,6 +743,7 @@ export default function ResearchDataLab() {
 
           <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -735,10 +788,18 @@ export default function ResearchDataLab() {
               <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">At least two non-empty columns are needed for comparison.</p>
             ) : comparison?.available && comparison.kind === 'pearson-correlation' ? (
               <>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3" role="status" aria-live="polite">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-live="polite">
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Pearson correlation, r</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.pearsonR)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Spearman rank correlation, ρ</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.spearmanRho)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Kendall rank correlation, τ-b</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.kendallTauB)}</p>
                 </div>
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Complete pairs used</p>
@@ -748,7 +809,7 @@ export default function ResearchDataLab() {
                   <p className="text-xs text-muted-foreground">Rows skipped for blanks or non-numeric cells</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.incomplete)}</p>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground sm:col-span-3">Pearson r is a descriptive measure of linear association for complete pairs in this file. It is not an inferential test or causal estimate. The deterministic value-hash sample can omit rare patterns and outliers; r is calculated from all complete pairs.</p>
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-5">Pearson r measures linear association; Spearman ρ measures monotonic association using average ranks for ties; Kendall τ-b measures ordinal association with correction for ties. All three use every complete pair, not just plotted points. They are descriptive, not inferential tests or causal estimates. The deterministic value-hash sample can omit rare patterns and outliers.</p>
                 <div className="sm:col-span-3">
                   {comparisonExportControl}
                 </div>
@@ -758,7 +819,7 @@ export default function ResearchDataLab() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-semibold">Pairwise pattern</h3>
                     <p className="text-xs text-muted-foreground">
-                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; r uses all pairs.
+                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; all three correlations use all pairs.
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">

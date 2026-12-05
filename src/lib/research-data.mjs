@@ -1,3 +1,4 @@
+import betaInc from '@stdlib/math-base-special-betainc';
 import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
 import studentTCdf from '@stdlib/stats-base-dists-t-cdf';
 
@@ -482,7 +483,102 @@ function deterministicScatterSample(pairs, limit) {
     .sort((left, right) => left.row - right.row);
 }
 
-/** Compare two numeric columns using complete pairs and descriptive Pearson r. */
+
+/** Average ranks for ties, using exact numeric comparisons. */
+function averageResearchRanks(values) {
+  const order = values.map((value, index) => ({ value, index })).sort((a, b) => a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+  const ranks = new Array(values.length);
+  for (let start = 0; start < order.length;) {
+    let end = start + 1;
+    while (end < order.length && order[end].value === order[start].value) end += 1;
+    const rank = (start + 1 + end) / 2;
+    for (let i = start; i < end; i += 1) ranks[order[i].index] = rank;
+    start = end;
+  }
+  return ranks;
+}
+
+function researchSpearmanRho(pairs) {
+  const x = averageResearchRanks(pairs.map(pair => pair.first));
+  const y = averageResearchRanks(pairs.map(pair => pair.second));
+  const center = (pairs.length + 1) / 2;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (let i = 0; i < pairs.length; i += 1) {
+    const dx = x[i] - center;
+    const dy = y[i] - center;
+    xx += dx * dx;
+    yy += dy * dy;
+    xy += dx * dy;
+  }
+  return xx > 0 && yy > 0 ? Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy))) : null;
+}
+
+function tiedPairCount(values) {
+  const sorted = values.slice().sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  let ties = 0;
+  for (let start = 0; start < sorted.length;) {
+    let end = start + 1;
+    while (end < sorted.length && sorted[end] === sorted[start]) end += 1;
+    const count = end - start;
+    ties += count * (count - 1) / 2;
+    start = end;
+  }
+  return ties;
+}
+
+/** Kendall's tau-b with exact tie correction and O(n log n) discordance counting. */
+function researchKendallTauB(pairs) {
+  const pairCount = pairs.length * (pairs.length - 1) / 2;
+  if (!Number.isFinite(pairCount) || pairCount === 0) return null;
+  const tiedFirst = tiedPairCount(pairs.map(pair => pair.first));
+  const tiedSecond = tiedPairCount(pairs.map(pair => pair.second));
+  const ordered = pairs.slice().sort((a, b) => a.first < b.first ? -1 : a.first > b.first ? 1
+    : a.second < b.second ? -1 : a.second > b.second ? 1 : 0);
+  let tiedBoth = 0;
+  for (let start = 0; start < ordered.length;) {
+    let end = start + 1;
+    while (end < ordered.length && ordered[end].first === ordered[start].first
+      && ordered[end].second === ordered[start].second) end += 1;
+    const count = end - start;
+    tiedBoth += count * (count - 1) / 2;
+    start = end;
+  }
+
+  const yValues = [...new Set(pairs.map(pair => pair.second))].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const yRank = new Map(yValues.map((value, index) => [value, index + 1]));
+  const tree = new Array(yValues.length + 1).fill(0);
+  const prefixCount = (rank) => {
+    let count = 0;
+    for (let index = rank; index > 0; index -= index & -index) count += tree[index];
+    return count;
+  };
+  const addRank = (rank) => {
+    for (let index = rank; index < tree.length; index += index & -index) tree[index] += 1;
+  };
+  let previous = 0;
+  let discordant = 0;
+  for (let start = 0; start < ordered.length;) {
+    let end = start + 1;
+    while (end < ordered.length && ordered[end].first === ordered[start].first) end += 1;
+    for (let index = start; index < end; index += 1) {
+      const rank = yRank.get(ordered[index].second);
+      discordant += previous - prefixCount(rank);
+    }
+    for (let index = start; index < end; index += 1) addRank(yRank.get(ordered[index].second));
+    previous += end - start;
+    start = end;
+  }
+
+  const comparablePairs = pairCount - tiedFirst - tiedSecond + tiedBoth;
+  const denominator = Math.sqrt((pairCount - tiedFirst) * (pairCount - tiedSecond));
+  if (!Number.isFinite(denominator) || denominator === 0 || !Number.isFinite(comparablePairs)) return null;
+  const tau = (comparablePairs - 2 * discordant) / denominator;
+  return Number.isFinite(tau) ? Math.max(-1, Math.min(1, tau)) : null;
+}
+
+/** Compare two numeric columns using complete pairs and descriptive Pearson r, Spearman rho and Kendall tau-b. */
 export function compareResearchNumericColumns(dataset, firstColumn, secondColumn, options = {}) {
   const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
   const headers = Array.isArray(dataset?.headers) ? dataset.headers : [];
@@ -581,6 +677,8 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
     secondMax,
     scatterSample,
     pearsonR: Number.isFinite(pearsonR) ? pearsonR : null,
+    spearmanRho: researchSpearmanRho(pairs),
+    kendallTauB: researchKendallTauB(pairs),
   };
 }
 
@@ -659,12 +757,14 @@ export function exportResearchDataComparisonCsv(comparison) {
       ['Variable 1', comparison.firstColumn],
       ['Variable 2', comparison.secondColumn],
       ['Pearson correlation (r)', comparison.pearsonR],
+      ['Spearman rank correlation (rho)', comparison.spearmanRho],
+      ['Kendall rank correlation (tau-b)', comparison.kendallTauB],
       ['Complete pairs used', comparison.pairs],
       ['Rows skipped', comparison.incomplete],
       ['Minimum complete pairs (k)', comparison.minimumCellSize],
       ['Scatter observations displayed', comparison.scatterSampleSize],
       ['Scatter sampling method', comparison.samplingMethod],
-      ['Scope', 'Descriptive within-file linear association; no p-value, population inference, or causal claim'],
+      ['Scope', 'Descriptive within-file linear and rank association; Spearman uses average ranks and Kendall tau-b uses tie correction; no p-value, population inference, or causal claim'],
     );
   } else if (comparison?.available && comparison.kind === 'numeric-by-category') {
     rows = [['Statistic', 'Value', '', '', '', '', '']];
@@ -840,6 +940,84 @@ export function exportIndependentResearchTTestCsv(result) {
       ['Standard error', result.standardError], ['t', result.statistic], ['df', result.df], ['Two-sided p-value', result.pValue], ["Cohen's d (pooled SD)", result.cohensD],
       ['Confidence level', result.confidenceInterval.level], ['CI lower', result.confidenceInterval.lower], ['CI upper', result.confidenceInterval.upper],
       ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}
+
+
+/** Classical fixed-effects one-way ANOVA for independent groups. */
+export function researchOneWayAnova(dataset, outcome, group, options = {}) {
+  const k = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose distinct numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  let scale = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+    scale = Math.max(scale, Math.abs(value));
+  }
+  if (groups.size < 2) return { available: false, reason: 'At least two groups with complete observations are required.' };
+  if ([...groups.values()].some(values => values.length < k)) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  if ([...groups.values()].some(values => values.length < 2)) return { available: false, reason: 'Every group must contain at least two observations.' };
+  if (!(scale > 0)) return { available: false, reason: 'All observations have zero variation.' };
+  const all = [...groups.values()].flat();
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  const span = max - min;
+  if (!(span > 0)) return { available: false, reason: 'All observations have zero variation.' };
+  const normalize = positionWithinRange(min, max);
+  const stats = [...groups.entries()].map(([label, values]) => {
+    const normalized = values.map(normalize);
+    const mean = normalized.reduce((s, v) => s + v, 0) / normalized.length;
+    return { label, count: values.length, mean, within: normalized.reduce((s, v) => s + (v - mean) ** 2, 0), originalMean: numericMoments(values).mean };
+  });
+  const n = all.length;
+  const grand = stats.reduce((s, g) => s + g.mean * g.count, 0) / n;
+  const between = stats.reduce((s, g) => s + g.count * (g.mean - grand) ** 2, 0);
+  const within = stats.reduce((s, g) => s + g.within, 0);
+  const dfBetween = stats.length - 1;
+  const dfWithin = n - stats.length;
+  const msBetween = between / dfBetween;
+  const msWithin = within / dfWithin;
+  if (!(msWithin > 0)) return { available: false, reason: 'Within-group variance is zero; classical finite F inference is unavailable.' };
+  const statistic = msBetween / msWithin;
+  // F survival probability via the regularized incomplete beta function.
+  const pValue = betaInc(1 / (1 + statistic * dfBetween / dfWithin), dfWithin / 2, dfBetween / 2);
+  const etaSquared = between / (between + within);
+  const omegaSquared = (between - dfBetween * msWithin) / (between + within + msWithin);
+  if (![statistic, pValue, etaSquared, omegaSquared].every(Number.isFinite) || pValue < 0 || pValue > 1) return { available: false, reason: 'ANOVA results exceed the supported numerical range.' };
+  const unitFactor = Number.isFinite(span) ? span : Infinity;
+  const restore = value => {
+    const original = value === 0 ? 0 : (Math.sqrt(value) * unitFactor) ** 2;
+    return Number.isFinite(original) ? original : null;
+  };
+  return { available: true, kind: 'one-way-anova', outcome, group, n, skipped, minimumCellSize: k,
+    statistic, pValue, dfBetween, dfWithin, etaSquared, omegaSquared,
+    ssBetween: restore(between), ssWithin: restore(within), ssTotal: restore(between + within),
+    msBetween: restore(msBetween), msWithin: restore(msWithin),
+    groups: stats.map(g => ({ label: g.label, count: g.count, mean: g.originalMean })),
+    assumptions: ['Independent observations.', 'Approximately normal residuals within groups.', 'Equal population variances across groups.'],
+  };
+}
+
+export function exportResearchAnovaCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'one-way-anova') {
+    rows.push(['Method', 'Classical one-way ANOVA'], ['Outcome', result.outcome], ['Grouping variable', result.group],
+      ['Complete observations', result.n], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
+      ['F statistic', result.statistic], ['Between df', result.dfBetween], ['Within df', result.dfWithin], ['p-value', result.pValue],
+      ['Between SS', result.ssBetween], ['Within SS', result.ssWithin], ['Total SS', result.ssTotal], ['Between MS', result.msBetween], ['Within MS', result.msWithin],
+      ['Eta squared', result.etaSquared], ['Omega squared (untruncated)', result.omegaSquared], ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ['Scope', 'Omnibus test only; no pairwise conclusions or causation'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+    for (const g of result.groups) rows.push(['Group', g.label], ['Group n', g.count], ['Group mean', g.mean]);
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
