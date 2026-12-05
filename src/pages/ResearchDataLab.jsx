@@ -16,6 +16,7 @@ import {
   pairedResearchTTest,
   independentResearchTTest,
   researchOneWayAnova,
+  researchWelchAnova,
   exportResearchAnovaCsv,
   exportIndependentResearchTTestCsv,
   exportPairedResearchTTestCsv,
@@ -143,14 +144,17 @@ function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceL
 function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
   const [outcome, setOutcome] = useState('');
   const [group, setGroup] = useState('');
+  const [method, setMethod] = useState('classical');
   const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
   const groups = (dataset?.headers || []).filter(column => column !== a);
   const b = groups.includes(group) ? group : groups[0] || '';
-  const result = useMemo(() => researchOneWayAnova(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  const result = useMemo(() => method === 'welch'
+    ? researchWelchAnova(dataset, a, b, { minimumCellSize })
+    : researchOneWayAnova(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize, method]);
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="anova-title">
       <h2 id="anova-title" className="text-lg font-semibold">One-way ANOVA</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Compare population means across independent groups using classical equal-variance ANOVA.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Compare population means across independent groups. Choose the variance assumption that matches the analysis plan.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
           <select aria-label="ANOVA outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
@@ -162,6 +166,12 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
             {groups.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
+          <select aria-label="ANOVA method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            <option value="classical">Classical (equal variances)</option>
+            <option value="welch">Welch (unequal variances)</option>
+          </select>
+        </label>
         <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchAnovaCsv(result), 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export ANOVA CSV</button>
       </div>
       {result.available ? (
@@ -169,10 +179,10 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
           <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               ['F statistic', displayNumber(result.statistic)], ['p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
-              ['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)],
+              ...(result.kind === 'one-way-anova' ? [['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)]] : [['Numerator df', displayNumber(result.dfBetween)], ['Denominator df', displayNumber(result.dfWithin)]]),
             ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
-          <div className="overflow-x-auto rounded-lg border border-border">
+          {result.kind === 'one-way-anova' ? <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">ANOVA table</caption>
               <thead><tr>{['Source', 'SS', 'df', 'MS', 'F'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
               <tbody>{[
@@ -181,8 +191,8 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
                 ['Total', result.ssTotal, result.n - 1, null, null],
               ].map(([label, ...values]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th>{values.map((value, index) => <td key={index} className="p-3 tabular-nums">{displayNumber(value)}</td>)}</tr>)}</tbody>
             </table>
-          </div>
-          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. H₀: all population means are equal. H₁: at least one differs. Assumptions are not tested: {result.assumptions.join(' ')} This omnibus test does not identify which groups differ. Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. Aggregate exports do not guarantee anonymity.</p>
+          </div> : <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Welch ANOVA results</caption><thead><tr><th scope="col" className="p-3">Statistic</th><th scope="col" className="p-3">Value</th></tr></thead><tbody>{[['F', result.statistic], ['Numerator degrees of freedom', result.dfBetween], ['Denominator degrees of freedom', result.dfWithin], ['p-value', result.pValue]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th><td className="p-3 tabular-nums">{displayNumber(value)}</td></tr>)}</tbody></table></div>}
+          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. H₀: all population means are equal. H₁: at least one differs. Assumptions are not tested: {result.assumptions.join(' ')} This omnibus test does not identify which groups differ. {result.kind === 'one-way-anova' && <>Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. </>}Aggregate exports do not guarantee anonymity.</p>
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
     </section>

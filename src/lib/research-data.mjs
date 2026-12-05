@@ -1008,14 +1008,68 @@ export function researchOneWayAnova(dataset, outcome, group, options = {}) {
   };
 }
 
+/** Welch's heteroscedastic one-way ANOVA for independent groups. */
+export function researchWelchAnova(dataset, outcome, group, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose distinct numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+  }
+  if (groups.size < 2) return { available: false, reason: 'At least two groups with complete observations are required.' };
+  if ([...groups.values()].some(values => values.length < minimumCellSize)) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  if ([...groups.values()].some(values => values.length < 2)) return { available: false, reason: 'Every group must contain at least two observations.' };
+  const all = [...groups.values()].flat();
+  const minimum = Math.min(...all);
+  const maximum = Math.max(...all);
+  if (minimum === maximum) return { available: false, reason: 'All observations have zero variation.' };
+  const normalize = positionWithinRange(minimum, maximum);
+  const stats = [...groups.entries()].map(([label, values]) => {
+    const normalized = values.map(normalize);
+    const mean = normalized.reduce((sum, value) => sum + value, 0) / normalized.length;
+    const within = normalized.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+    return { label, count: values.length, mean, variance: within / (values.length - 1), originalMean: numericMoments(values).mean };
+  });
+  if (stats.some(item => !(item.variance > 0) || !Number.isFinite(item.variance))) {
+    return { available: false, reason: 'Welch ANOVA requires nonzero within-group variation in every group.' };
+  }
+  const weights = stats.map(item => item.count / item.variance);
+  const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+  const weightedMean = stats.reduce((sum, item, index) => sum + weights[index] * item.mean, 0) / weightTotal;
+  const dfBetween = stats.length - 1;
+  const correctionTerm = stats.reduce((sum, item, index) => sum + (1 - weights[index] / weightTotal) ** 2 / (item.count - 1), 0);
+  const correction = 1 + (2 * (stats.length - 2) / (stats.length ** 2 - 1)) * correctionTerm;
+  const numerator = stats.reduce((sum, item, index) => sum + weights[index] * (item.mean - weightedMean) ** 2, 0) / dfBetween;
+  const statistic = numerator / correction;
+  const dfWithin = (stats.length ** 2 - 1) / (3 * correctionTerm);
+  const pValue = betaInc(1 / (1 + statistic * dfBetween / dfWithin), dfWithin / 2, dfBetween / 2);
+  if (!(weightTotal > 0) || !(correctionTerm > 0) || !(correction > 0) || ![statistic, dfWithin, pValue].every(Number.isFinite) || statistic < 0 || pValue < 0 || pValue > 1) {
+    return { available: false, reason: 'Welch ANOVA results exceed the supported numerical range.' };
+  }
+  return { available: true, kind: 'welch-one-way-anova', method: 'welch', outcome, group, n: all.length, skipped, minimumCellSize,
+    statistic, pValue, dfBetween, dfWithin,
+    groups: stats.map(item => ({ label: item.label, count: item.count, mean: item.originalMean })),
+    assumptions: ['Observations are independent within and across groups.', 'Outcome distributions are approximately normal within each group, especially with small samples.', 'Population variances may differ across groups.'],
+  };
+}
+
 export function exportResearchAnovaCsv(result) {
   const rows = [['Statistic', 'Value']];
-  if (result?.available && result.kind === 'one-way-anova') {
-    rows.push(['Method', 'Classical one-way ANOVA'], ['Outcome', result.outcome], ['Grouping variable', result.group],
+  if (result?.available && ['one-way-anova', 'welch-one-way-anova'].includes(result.kind)) {
+    rows.push(['Method', result.kind === 'welch-one-way-anova' ? 'Welch one-way ANOVA' : 'Classical one-way ANOVA'], ['Outcome', result.outcome], ['Grouping variable', result.group],
       ['Complete observations', result.n], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
       ['F statistic', result.statistic], ['Between df', result.dfBetween], ['Within df', result.dfWithin], ['p-value', result.pValue],
-      ['Between SS', result.ssBetween], ['Within SS', result.ssWithin], ['Total SS', result.ssTotal], ['Between MS', result.msBetween], ['Within MS', result.msWithin],
-      ['Eta squared', result.etaSquared], ['Omega squared (untruncated)', result.omegaSquared], ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ...(result.kind === 'one-way-anova' ? [['Between SS', result.ssBetween], ['Within SS', result.ssWithin], ['Total SS', result.ssTotal], ['Between MS', result.msBetween], ['Within MS', result.msWithin], ['Eta squared', result.etaSquared], ['Omega squared (untruncated)', result.omegaSquared]] : []),
+      ['Assumptions (not tested)', result.assumptions.join('; ')],
       ['Scope', 'Omnibus test only; no pairwise conclusions or causation'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
     for (const g of result.groups) rows.push(['Group', g.label], ['Group n', g.count], ['Group mean', g.mean]);
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
