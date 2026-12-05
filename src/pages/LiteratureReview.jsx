@@ -14,6 +14,7 @@ import {
   screeningLogCsv,
   screeningCounts,
   REVIEW_TYPES,
+  REVIEW_SCREENING_LIMIT,
   isSafeLiteratureSourceUrl,
   hasUnsavedReviewChanges,
 } from '@/lib/literature-review-protocol.mjs';
@@ -407,7 +408,7 @@ export default function LiteratureReview() {
               <div>
                 <h2 className="text-base font-semibold"><BookOpen size={16} className="mr-2 inline text-primary" />Title and abstract screening</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {counts.considered} considered · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided.
+                  {counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided.
                   These are workspace counts, not a completed PRISMA flow.
                 </p>
               </div>
@@ -467,7 +468,7 @@ export default function LiteratureReview() {
                     <p className="mt-1 text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</p>
                     {isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline">View recorded source</a>}
                     {!record ? (
-                      <button type="button" onClick={() => updateScreening(String(paper.id), {})} className="mt-2 block min-h-11 rounded-lg border border-border px-3 text-sm font-semibold">
+                      <button type="button" disabled={screening.length >= REVIEW_SCREENING_LIMIT} onClick={() => updateScreening(String(paper.id), {})} className="mt-2 block min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
                         Add to screening log
                       </button>
                     ) : (
