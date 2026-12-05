@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { findLiteratureDuplicateCandidates } from '@/lib/literature-duplicates.mjs';
 import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
-import { loadReviewScreeningPapers } from '@/lib/literature-review-sources.mjs';
+import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
 import {
   emptyReviewProtocol,
   validateReviewProtocol,
@@ -36,8 +36,15 @@ export default function LiteratureReview() {
   const loadEpochRef = useRef(0);
   const activeProjectRef = useRef('');
   const [projects, setProjects] = useState([]);
+  const [hasMoreProjects, setHasMoreProjects] = useState(false);
+  const [projectOffset, setProjectOffset] = useState(0);
+  const [loadingMoreProjects, setLoadingMoreProjects] = useState(false);
   const [loadedForUserId, setLoadedForUserId] = useState('');
   const [papers, setPapers] = useState([]);
+  const [hasMorePapers, setHasMorePapers] = useState(false);
+  const [paperOffset, setPaperOffset] = useState(0);
+  const [loadingMorePapers, setLoadingMorePapers] = useState(false);
+  const [pageError, setPageError] = useState('');
   const [unavailablePaperIds, setUnavailablePaperIds] = useState([]);
   const [projectId, setProjectId] = useState('');
   const [protocol, setProtocol] = useState(emptyReviewProtocol);
@@ -57,13 +64,17 @@ export default function LiteratureReview() {
     setLoadedForUserId('');
     setProjects([]);
     setPapers([]);
+    setHasMoreProjects(false); setProjectOffset(0); setLoadingMoreProjects(false);
+    setHasMorePapers(false); setPaperOffset(0); setLoadingMorePapers(false); setPageError('');
     setUnavailablePaperIds([]);
     setError('');
     Promise.all([
-      base44.entities.Project.list('-updated_date', 100, user?.id),
-      base44.entities.SavedPaper.list('-created_date', 100, user?.id),
-    ]).then(async ([projectRows, paperRows]) => {
+      base44.entities.Project.listPage('-updated_date', REVIEW_LIBRARY_PAGE_SIZE, 0, user?.id),
+      base44.entities.SavedPaper.listPage('-created_date', REVIEW_LIBRARY_PAGE_SIZE, 0, user?.id),
+    ]).then(async ([projectPage, paperPage]) => {
       if (!active || loadEpochRef.current !== epoch) return;
+      const projectRows = projectPage.items;
+      const paperRows = paperPage.items;
       let authorizedProjects = projectRows;
       if (preferredProjectId && !projectRows.some(project => project.id === preferredProjectId)) {
         // The recent list is a navigation cap, never authority to substitute a
@@ -84,7 +95,11 @@ export default function LiteratureReview() {
       });
       if (!active || loadEpochRef.current !== epoch) return;
       setProjects(authorizedProjects);
+      setHasMoreProjects(projectPage.hasMore);
+      setProjectOffset(projectRows.length);
       setPapers(sourceSet.papers);
+      setHasMorePapers(paperPage.hasMore);
+      setPaperOffset(paperRows.length);
       setUnavailablePaperIds(sourceSet.unavailableIds);
       setLoadedForUserId(user?.id || '');
       setProjectId(nextProjectId);
@@ -96,6 +111,45 @@ export default function LiteratureReview() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; loadEpochRef.current += 1; selectionEpochRef.current += 1; };
   }, [attempt, preferredProjectId, user?.id]);
+
+  const loadMorePapers = async () => {
+    if (!user?.id || !hasMorePapers || loadingMorePapers) return;
+    const epoch = loadEpochRef.current;
+    const offset = paperOffset;
+    setLoadingMorePapers(true); setPageError('');
+    try {
+      const page = await base44.entities.SavedPaper.listPage('-created_date', REVIEW_LIBRARY_PAGE_SIZE, offset, user.id);
+      if (epoch !== loadEpochRef.current || user?.id !== loadedForUserId) return;
+      setPapers(current => mergeReviewPaperPage(current, page.items));
+      setPaperOffset(offset + page.items.length);
+      setHasMorePapers(page.hasMore);
+    } catch (failure) {
+      if (epoch === loadEpochRef.current) setPageError(failure?.message || 'Older saved publications could not be loaded.');
+    } finally {
+      if (epoch === loadEpochRef.current) setLoadingMorePapers(false);
+    }
+  };
+
+  const loadMoreProjects = async () => {
+    if (!user?.id || !hasMoreProjects || loadingMoreProjects) return;
+    const epoch = loadEpochRef.current;
+    const offset = projectOffset;
+    setLoadingMoreProjects(true); setPageError('');
+    try {
+      const page = await base44.entities.Project.listPage('-updated_date', REVIEW_LIBRARY_PAGE_SIZE, offset, user.id);
+      if (epoch !== loadEpochRef.current || user?.id !== loadedForUserId) return;
+      setProjects(current => {
+        const known = new Set(current.map(project => String(project.id)));
+        return [...current, ...page.items.filter(project => !known.has(String(project.id)))];
+      });
+      setProjectOffset(offset + page.items.length);
+      setHasMoreProjects(page.hasMore);
+    } catch (failure) {
+      if (epoch === loadEpochRef.current) setPageError(failure?.message || 'Older research projects could not be loaded.');
+    } finally {
+      if (epoch === loadEpochRef.current) setLoadingMoreProjects(false);
+    }
+  };
 
   activeProjectRef.current = projectId;
   const selectedProject = projects.find(project => project.id === projectId);
@@ -242,7 +296,7 @@ export default function LiteratureReview() {
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
   const duplicateCandidates = findLiteratureDuplicateCandidates(papers);
-  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: 100 });
+  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
   // always use the full screening log rather than the visible subset.
   const visiblePapers = papers.filter(paper => {
@@ -269,6 +323,7 @@ export default function LiteratureReview() {
 
       {loading && <p role="status" className="py-8 text-sm text-muted-foreground">Loading your private research workspaces…</p>}
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error} {loading ? null : <button type="button" onClick={() => { if (confirmDiscard()) setAttempt(value => value + 1); }} className="ml-2 underline">Retry load</button>}</p>}
+      {pageError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{pageError} Retry the relevant “Load older” control.</p>}
       {hasUnsavedChanges && !loading && <p role="status" className="mb-3 text-xs font-medium text-amber-600 dark:text-amber-400">Unsaved protocol changes — save before leaving this page.</p>}
       {message && <p role="status" className="mb-4 rounded-xl border border-border bg-secondary/40 p-3 text-sm">{message}</p>}
 
@@ -292,6 +347,12 @@ export default function LiteratureReview() {
               {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
           </label>
+          {hasMoreProjects && <div className="-mt-3 mb-5">
+            <button type="button" onClick={loadMoreProjects} disabled={loadingMoreProjects || loading}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">
+              {loadingMoreProjects ? 'Loading older projects…' : 'Load older projects'}
+            </button>
+          </div>}
 
           <section className="mb-6 grid gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-2">
             <label className="text-sm font-medium">Review type
@@ -368,7 +429,7 @@ export default function LiteratureReview() {
                 </select>
               </label>
             </div>
-            <p role="status" className="mt-3 text-xs text-muted-foreground">Showing {visiblePapers.length} of {papers.length} loaded publications, including saved screening sources. Filters change only this list, not your recorded screening decisions.</p>
+            <p role="status" className="mt-3 text-xs text-muted-foreground">Showing {visiblePapers.length} of {papers.length} loaded publications, including saved screening sources. Filters change only this list, not your recorded screening decisions. {hasMorePapers ? 'Older Library records are available below.' : 'All saved Library pages have been loaded.'}</p>
             {duplicateCandidates.length > 0 && <aside aria-label="Possible duplicate publications" className="mt-4 rounded-lg border border-amber-500/30 p-3">
               <h3 className="text-sm font-semibold">Possible duplicate publications · {duplicateCandidates.length} DOI groups</h3>
               <p className="mt-1 text-xs text-muted-foreground">Inspect each record yourself; EYLO does not merge or exclude papers automatically. Only loaded records with matching recorded DOIs are grouped.</p>
@@ -431,6 +492,12 @@ export default function LiteratureReview() {
                 );
               })}
             </div>
+            {hasMorePapers && <div className="mt-4">
+              <button type="button" onClick={loadMorePapers} disabled={loadingMorePapers || loading}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-50">
+                {loadingMorePapers ? 'Loading older publications…' : 'Load older publications'}
+              </button>
+            </div>}
           </section>
 
           <div className="mb-8 flex flex-wrap gap-3">
