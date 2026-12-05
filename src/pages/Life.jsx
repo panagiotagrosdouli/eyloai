@@ -35,6 +35,11 @@ export default function Life() {
   const focusGeneration = useRef(0);
   const [loadingTarget, setLoadingTarget] = useState(false);
   const [tasks, setTasks] = useState([]);
+  const [today, setToday] = useState(localDateString);
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDateString()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const [projects, setProjects] = useState([]);
   const [selected, setSelected] = useState(null);
   const [editor, setEditor] = useState(EMPTY_TASK);
@@ -89,17 +94,17 @@ export default function Life() {
 
   const counts = useMemo(() => ({
     open: tasks.filter(task => task.status !== 'done').length,
-    dueToday: tasks.filter(task => task.status !== 'done' && task.due_date === localDateString()).length,
-    overdue: tasks.filter(task => isOverdueLifeTask(task)).length,
+    dueToday: tasks.filter(task => task.status !== 'done' && task.due_date === today).length,
+    overdue: tasks.filter(task => isOverdueLifeTask(task, today)).length,
     done: tasks.filter(task => task.status === 'done').length,
-  }), [tasks]);
+  }), [tasks, today]);
 
   const visibleTasks = useMemo(() => tasks.filter(task => {
     if (filter === 'open') return task.status !== 'done';
     if (filter === 'done') return task.status === 'done';
-    if (filter === 'overdue') return isOverdueLifeTask(task);
+    if (filter === 'overdue') return isOverdueLifeTask(task, today);
     return true;
-  }), [tasks, filter]);
+  }), [tasks, filter, today]);
 
   const resetEditor = () => {
     if (operationRef.current) return;

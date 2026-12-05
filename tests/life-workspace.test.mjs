@@ -155,3 +155,18 @@ test('habit history distinguishes scheduled, overdue and recorded occurrences wi
   assert.equal(habit.currentStreak, 2);
   assert.equal(summarizeHabits(tasks, '2026-11-16')[0].completedCount, 3);
 });
+
+
+test('Life due-today and overdue counts use the same local date and refresh after midnight', () => {
+  assert.match(page, /useState\(localDateString\)/);
+  assert.match(page, /setInterval\(\(\) => setToday\(localDateString\(\)\), 30_000\)/);
+  assert.match(page, /task\.due_date === today/);
+  assert.match(page, /isOverdueLifeTask\(task, today\)/);
+  assert.match(page, /\[tasks, filter, today\]/);
+});
+
+test('Habits blocks destructive series deletion when loaded history may be truncated', () => {
+  assert.match(habitsPage, /if \(tasks\.length >= 1000\) \{\s*setError\([^;]+;\s*return;/);
+  assert.match(habitsPage, /disabled=\{saving \|\| loading \|\| tasks\.length >= 1000\}/);
+  assert.match(habitsPage, /Habit deletion is disabled until complete history can be loaded/);
+});
