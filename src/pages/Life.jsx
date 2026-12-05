@@ -28,8 +28,9 @@ export default function Life() {
   const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
   const operationRef = useRef(null);
-  const [params] = useSearchParams();
-  const focusId = params.get('focus') || '';
+  const [params, setParams] = useSearchParams();
+  const newDraftRequested = params.get('new') === '1';
+  const focusId = newDraftRequested ? '' : params.get('focus') || '';
   const focusedTaskRef = useRef('');
   const focusGeneration = useRef(0);
   const [loadingTarget, setLoadingTarget] = useState(false);
@@ -111,6 +112,17 @@ export default function Life() {
     setError('');
     setNotice('New task. Save it to add it to your Life workspace.');
   };
+
+  const resetEditorRef = useRef(resetEditor);
+  resetEditorRef.current = resetEditor;
+  useEffect(() => {
+    if (!newDraftRequested || loading || saving || operationRef.current || !user?.id) return;
+    resetEditorRef.current();
+    const next = new URLSearchParams(params);
+    next.delete('new');
+    next.delete('focus');
+    setParams(next, { replace: true });
+  }, [newDraftRequested, loading, saving, user?.id, params, setParams]);
 
   const chooseTask = task => {
     if (operationRef.current) return;

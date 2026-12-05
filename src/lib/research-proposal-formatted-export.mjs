@@ -33,11 +33,10 @@ export async function createResearchProposalPdf(markdown, fonts = {}) {
   const { regularFont, boldFont } = fonts;
   if (!(regularFont instanceof ArrayBuffer) || !(boldFont instanceof ArrayBuffer)) throw new Error('Unicode fonts are required.');
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true, putOnlyUsedFonts: true });
-  for (const [style, font] of [['normal', regularFont], ['bold', boldFont]]) {
-    const name = 'Proposal-' + style + '.ttf';
-    pdf.addFileToVFS(name, encodeFont(font));
-    pdf.addFont(name, 'Proposal', style);
-  }
+  pdf.addFileToVFS('Proposal-normal.ttf', encodeFont(regularFont));
+  pdf.addFont('Proposal-normal.ttf', 'Proposal', 'normal');
+  pdf.addFileToVFS('Proposal-bold.ttf', encodeFont(boldFont));
+  pdf.addFont('Proposal-bold.ttf', 'Proposal', 'bold');
   const width = pdf.internal.pageSize.getWidth(), height = pdf.internal.pageSize.getHeight(), margin = 52;
   let y = margin;
   for (const line of proposalExportLines(markdown)) {
