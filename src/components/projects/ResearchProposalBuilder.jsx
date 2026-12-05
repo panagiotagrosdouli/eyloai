@@ -88,7 +88,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const selectedPapers = linkedPapers.filter(paper => selectedIds.includes(String(paper.id)));
   const qualityFindings = useMemo(() => reviewProposalDraft({ sections, methodologyPlan: methodology, papers: linkedPapers, requirements: proposalMode === 'grant_proposal' ? grantContext?.requirements || null : null }), [sections, methodology, linkedPapers, proposalMode, grantContext]);
   const grantDraftReady = proposalMode !== 'grant_proposal' || (hasConfirmedCriticalGrantRequirements(grantContext) && generationRun?.status === 'complete' && generationRun?.output_kind === 'grant_proposal' && generationRun?.grant_call?.review_snapshot === grantContext?.review_snapshot && Array.isArray(aiDraft?.work_packages) && aiDraft.work_packages.length > 0);
-  const exportApproved = Boolean(grantDraftReady && !generating && !dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
+  const exportApproved = Boolean(grantDraftReady && !generating && !saving && !dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
   const [manualDraft, setManualDraft] = useState(false);
   const hasDraft = Boolean(manualDraft || aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
   const citedIds = [...sections, ...Object.values(methodology)].flatMap(section => (section?.claims || []).flatMap(claim => claim.source_ids || []));
@@ -305,6 +305,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
 
   const save = async () => {
     if (saving || generating || !hasDraft || !grantDraftReady) return;
+    const revisionAtSave = localEditRevisionRef.current;
     setSaving(true); setError(''); setMessage('');
     const proposal = {
       ...(projectRef.current.research_proposal || {}),
@@ -325,7 +326,12 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       const currentProject = projectRef.current;
       const saved = await base44.entities.Project.updateIfUnchanged(currentProject.id, { research_proposal: proposal }, currentProject.updated_date);
       if (!hasProposalSaveReceipt(saved, project.id, proposal)) throw new Error('unverified');
-      projectRef.current = saved; onProjectSaved(saved); setDirty(false); setMessage('Proposal saved to this private research project.');
+      projectRef.current = saved; onProjectSaved(saved);
+      if (revisionAtSave === localEditRevisionRef.current) {
+        setDirty(false); setMessage('Proposal saved to this private research project.');
+      } else {
+        setDirty(true); setMessage('An earlier revision was saved. Your newer edits are still unsaved.');
+      }
     } catch (failure) {
       setError(failure?.code === 'ENTITY_CONFLICT'
         ? 'This project changed in another session. Your proposal edits remain here; reload the project before saving.'
@@ -387,6 +393,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
 
   const approveForExport = async () => {
     if (!reviewConfirmed || saving || generating || !hasDraft || !grantDraftReady) return;
+    const revisionAtSave = localEditRevisionRef.current;
     setSaving(true); setError(''); setMessage('');
     const currentProject = projectRef.current;
     const proposal = {
@@ -407,8 +414,14 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     try {
       const saved = await base44.entities.Project.updateIfUnchanged(currentProject.id, { research_proposal: proposal }, currentProject.updated_date);
       if (!hasProposalSaveReceipt(saved, currentProject.id, proposal)) throw new Error('unverified');
-      projectRef.current = saved; onProjectSaved(saved); setResearcherReview(proposal.researcher_review); setDirty(false);
-      setMessage('Your review approval is saved for this proposal revision. It does not represent peer review or scientific validation.');
+      projectRef.current = saved; onProjectSaved(saved);
+      if (revisionAtSave === localEditRevisionRef.current) {
+        setResearcherReview(proposal.researcher_review); setDirty(false);
+        setMessage('Your review approval is saved for this proposal revision. It does not represent peer review or scientific validation.');
+      } else {
+        setResearcherReview(null); setReviewConfirmed(false); setDirty(true);
+        setMessage('The earlier revision was approved. Review and save your newer edits before exporting.');
+      }
     } catch (failure) {
       setError(failure?.code === 'ENTITY_CONFLICT' ? 'This project changed in another session. Reload and review the latest version before approving export.' : 'Your review approval could not be verified as saved. Export remains disabled.');
     } finally { setSaving(false); }
@@ -427,7 +440,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     }).join('\n\n')}\n\n### Required call sections\n\n${grantCallSections.map(section => `#### ${section.section_name} (${section.status})\n\n${(section.claims || []).map(claim => `**${claim.heading || section.section_name}**\n\n${claim.text}${claim.source_ids?.length ? `\n\nSources: ${claim.source_ids.join(', ')}` : ''}`).join('\n\n') || 'Requires researcher input.'}`).join('\n\n')}\n\n### Requirement coverage\n\n${(aiDraft?.requirement_coverage || []).map(item => `- ${item.requirement_id}: **${item.status}** — ${item.note}`).join('\n')}\n\n### Work packages\n\n${grantWorkPackages.map((item, index) => `#### ${index + 1}. ${item.title}\n\n${item.objective || ''}\n\n${(item.activities || []).map(value => `- Activity: ${value}`).join('\n')}\n${(item.deliverables || []).map(value => `- Deliverable: ${value}`).join('\n')}`).join('\n\n')}\n\n### Budget notes\n\n${grantBudgetNotes.map(value => `- ${value}`).join('\n')}\n\nAutomated checks do not establish scientific correctness, eligibility, or compliance with the call.` : '';
     const url = URL.createObjectURL(new Blob([markdown + grantAppendix], { type: 'text/markdown;charset=utf-8' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = proposalMode === 'grant_proposal' ? 'grant-proposal-draft.md' : 'research-proposal-draft.md';
-    document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+    document.body.append(anchor);
+    try { anchor.click(); } finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
   };
 
   const sourceMap = new Map(bibliography.map(source => [source.id, source]));
