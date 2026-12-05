@@ -121,6 +121,11 @@ try {
   });
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  assert.equal(
+    await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(),
+    0,
+    "appearance preferences remain optional and do not obscure the first visit",
+  );
   const workspacePreview = page.locator("#preview-panel-workspace img");
   await workspacePreview.waitFor();
   await page.waitForFunction(() => {
@@ -147,7 +152,7 @@ try {
   );
   for (const heading of [
     "Find it. Think it through. Move it forward.",
-    "One question. A clearer next step.",
+    "Explore the EYLO ecosystem.",
     "Your research keeps its thread.",
     "Students. Academics. Researchers.",
     "Start exploring. Keep moving.",
