@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import {
   ArrowRight,
   BookOpen,
@@ -15,6 +16,7 @@ import {
   CATEGORIES,
   DIRECTORY,
   matchesIntent,
+  toolHref,
 } from "@/lib/product-directory.mjs";
 
 const CATEGORY_ICONS = {
@@ -33,6 +35,8 @@ const PUBLIC_PATHS = new Map([
 const FIRST_VIEW_COUNT = 9;
 
 export default function ProductEcosystem() {
+  const { status } = useAuth();
+  const signedIn = status === "authenticated";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [showAll, setShowAll] = useState(false);
@@ -81,10 +85,10 @@ export default function ProductEcosystem() {
 
           </div>
           <Link
-            to="/register"
+            to={signedIn ? "/home" : "/register"}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold transition hover:bg-[var(--company-soft)] md:self-auto"
           >
-            Create a workspace <ArrowRight size={15} aria-hidden="true" />
+            {signedIn ? "Open workspace" : "Create a workspace"} <ArrowRight size={15} aria-hidden="true" />
           </Link>
         </div>
 
@@ -165,23 +169,24 @@ export default function ProductEcosystem() {
                 <div className="grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
                   {items.map((item) => {
                     const publicPath = PUBLIC_PATHS.get(String(item.slug));
+                    const destination = publicPath || (signedIn ? toolHref(item) : "/register?from=" + encodeURIComponent(toolHref(item)));
                     return (
                       <article
                         key={`${item.slug}:${item.category}`}
                         className="flex min-h-[100px] flex-col border-t border-[var(--company-border)] px-2 py-3 transition-colors hover:bg-[var(--company-soft)]/70 sm:px-3 sm:py-3"
                       >
                         <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
-                          {publicPath ? "Public" : "Account required"}
+                          {publicPath ? "Public" : signedIn ? "Workspace" : "Account required"}
                         </p>
                         <h5 className="mt-2 text-[15px] font-bold leading-6 tracking-[-.02em]">
                           <Link
-                            to={publicPath || "/register"}
+                            to={destination}
                             className="rounded-sm text-[var(--company-ink)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#237eb5]"
                           >
                             {item.title}
                           </Link>
                         </h5>
-                        <Link to={publicPath || "/register"} aria-label={(publicPath ? "Open " : "Sign up for ") + item.title} className="mt-2 inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--company-ink)]">{publicPath ? "Open tool" : "Get started"} <ArrowRight size={14} aria-hidden="true" /></Link>
+                        <Link to={destination} aria-label={(publicPath || signedIn ? "Open " : "Sign up for ") + item.title} className="mt-2 inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--company-ink)]">{publicPath || signedIn ? "Open tool" : "Get started"} <ArrowRight size={14} aria-hidden="true" /></Link>
                       </article>
                     );
                   })}
