@@ -34,7 +34,7 @@ const COMMANDS = [
 // Keep the curated quick actions first; discover the full canonical directory when searching.
 const existingPaths = new Set(COMMANDS.map(item => item.path).filter(Boolean));
 const directoryCommands = DIRECTORY.filter(item => !existingPaths.has(toolHref(item))).map(item => ({
-  group: 'Tools', label: item.title, path: toolHref(item), icon: BookOpen,
+  group: 'Tools', label: String(item.title), path: toolHref(item), action: undefined, icon: BookOpen,
   keywords: [item.category, item.description, item.slug].join(' '),
 }));
 const uniqueDirectoryCommands = directoryCommands.filter((item, index, list) =>
