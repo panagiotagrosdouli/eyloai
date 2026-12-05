@@ -735,10 +735,14 @@ export default function ResearchDataLab() {
               <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">At least two non-empty columns are needed for comparison.</p>
             ) : comparison?.available && comparison.kind === 'pearson-correlation' ? (
               <>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3" role="status" aria-live="polite">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-live="polite">
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Pearson correlation, r</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.pearsonR)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Spearman rank correlation, ρ</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.spearmanRho)}</p>
                 </div>
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Complete pairs used</p>
@@ -748,7 +752,7 @@ export default function ResearchDataLab() {
                   <p className="text-xs text-muted-foreground">Rows skipped for blanks or non-numeric cells</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.incomplete)}</p>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground sm:col-span-3">Pearson r is a descriptive measure of linear association for complete pairs in this file. It is not an inferential test or causal estimate. The deterministic value-hash sample can omit rare patterns and outliers; r is calculated from all complete pairs.</p>
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-4">Pearson r measures linear association; Spearman ρ measures monotonic association using average ranks for ties. Both use all complete pairs in this file, not just plotted points. Neither is an inferential test or causal estimate. The deterministic value-hash sample can omit rare patterns and outliers.</p>
                 <div className="sm:col-span-3">
                   {comparisonExportControl}
                 </div>
@@ -758,7 +762,7 @@ export default function ResearchDataLab() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-semibold">Pairwise pattern</h3>
                     <p className="text-xs text-muted-foreground">
-                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; r uses all pairs.
+                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; both correlations use all pairs.
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
