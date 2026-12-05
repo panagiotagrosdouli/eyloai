@@ -704,3 +704,49 @@ export function exportResearchDataSummaryCsv(summaries) {
   ]);
   return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
+
+
+/** Paired Student t test on within-row differences (first minus second). */
+export function pairedResearchTTest(dataset, firstColumn, secondColumn, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const confidenceLevel = options.confidenceLevel ?? 0.95;
+  if (!DATA_LAB_CONFIDENCE_LEVELS.includes(confidenceLevel)) throw new Error('Choose a supported confidence level: 90%, 95%, or 99%.');
+  const first = dataset?.headers?.indexOf(firstColumn) ?? -1;
+  const second = dataset?.headers?.indexOf(secondColumn) ?? -1;
+  if (first < 0 || second < 0 || first === second || !Array.isArray(dataset?.rows)) {
+    return { available: false, reason: 'Choose two different numeric columns.' };
+  }
+  const differences = [];
+  for (const row of dataset.rows) {
+    const rawA = String(row?.[first] ?? '').trim();
+    const rawB = String(row?.[second] ?? '').trim();
+    const a = numericValue(rawA);
+    const b = numericValue(rawB);
+    if ((rawA && a === null) || (rawB && b === null)) return { available: false, reason: 'Both columns must contain numeric values or blanks.' };
+    if (a === null || b === null) continue;
+    differences.push(a - b);
+  }
+  if (differences.length < minimumCellSize) return { available: false, suppressed: true, reason: 'Complete pairs are below the selected minimum cell size.' };
+  if (differences.some(value => !Number.isFinite(value))) return { available: false, reason: 'A paired difference is outside the representable numeric range.' };
+  const result = oneSampleTTest({ headers: ['Difference'], rows: differences.map(value => [String(value)]) }, 'Difference', 0, { minimumCellSize, confidenceLevel });
+  if (!result.available) return result;
+  return { ...result, kind: 'paired-student-t', firstColumn, secondColumn, skipped: dataset.rows.length - differences.length,
+    nullHypothesis: 'The population mean paired difference is zero.',
+    alternativeHypothesis: 'The population mean paired difference is nonzero.',
+    assumptions: ['Rows represent correctly matched observations; pairs are independent of one another.', 'Within-pair differences are approximately normally distributed, especially for small samples.'],
+    scope: 'Two-sided paired Student t test; effect size is Cohen’s dz; assumptions are not tested.' };
+}
+
+export function exportPairedResearchTTestCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'paired-student-t') {
+    rows.push(['Method', 'Two-sided paired Student t test'], ['First variable', result.firstColumn], ['Second variable', result.secondColumn],
+      ['Complete pairs', result.count], ['Rows skipped', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
+      ['Mean difference (first minus second)', result.meanDifference], ['Standard error', result.standardError],
+      ['t statistic', result.statistic], ['Degrees of freedom', result.degreesOfFreedom], ['Two-sided p-value', result.pValue],
+      ["Cohen's dz", result.cohensD], ['Confidence level', result.confidenceInterval.level],
+      ['CI lower', result.confidenceInterval.lower], ['CI upper', result.confidenceInterval.upper],
+      ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}
