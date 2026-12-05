@@ -75,6 +75,8 @@ jobs:
         run: npm run test:e2e:products
 
       - name: Verify the public company landing on the GitHub Pages base path
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
         run: npm run test:e2e:landing
 
       - name: Verify hosted discovery gateway error attribution
