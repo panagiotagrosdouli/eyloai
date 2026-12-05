@@ -264,6 +264,9 @@ try {
   assert.match(await dataLab.locator('[role="note"]').first().innerText(), /aggregate-only export is not guaranteed to be anonymous/i);
   await dataLab.getByLabel('Minimum disclosure cell size').selectOption('1');
   await dataLab.getByRole('row', { name: /score numeric 3 1 2 1.5/ }).waitFor();
+  await dataLab.getByRole('columnheader', { name: '95% mean CI', exact: true }).waitFor();
+  await dataLab.getByLabel('Mean interval confidence level').selectOption('0.9');
+  await dataLab.getByRole('columnheader', { name: '90% mean CI', exact: true }).waitFor();
   await dataLab.getByRole('img', { name: 'Bar chart of score by row number' }).waitFor();
   const summaryDownload = dataLab.waitForEvent('download');
   await dataLab.getByRole('button', { name: 'Export summary CSV' }).click();
@@ -273,6 +276,9 @@ try {
   const parsedSummary = parseResearchCsv(summaryCsv);
   assert.equal(parsedSummary.headers.includes('Disclosure'), true);
   assert.ok(parsedSummary.rows.every(row => row.length === parsedSummary.headers.length));
+  const scoreSummary = parsedSummary.rows.find(row => row[0] === 'score');
+  assert.equal(scoreSummary[parsedSummary.headers.indexOf('Mean CI level')], '0.9');
+  assert.equal(scoreSummary[parsedSummary.headers.indexOf('Mean CI method')], "Two-sided Student's t interval");
   assert.equal(summaryCsv.includes(canary), false, 'summary export must not contain raw source text');
   await dataLab.getByText('Local file identity (SHA-256)').waitFor();
   await dataLab.getByText(digestOf(originalCsv), { exact: true }).waitFor();

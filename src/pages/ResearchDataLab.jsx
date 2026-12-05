@@ -6,6 +6,7 @@ import {
   DATA_LAB_LIMITS,
   DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE,
   DATA_LAB_DISCLOSURE_THRESHOLDS,
+  DATA_LAB_CONFIDENCE_LEVELS,
   compareResearchNumericColumns,
   exportResearchDataComparisonCsv,
   exportResearchDataSummaryCsv,
@@ -54,6 +55,7 @@ export default function ResearchDataLab() {
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
   const [minimumCellSize, setMinimumCellSize] = useState(DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const [confidenceLevel, setConfidenceLevel] = useState(0.95);
   const [catalogEntries, setCatalogEntries] = useState([]);
   const [catalogError, setCatalogError] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
@@ -79,7 +81,7 @@ export default function ResearchDataLab() {
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
   }, [catalogOwner]);
-  const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize }), [dataset, minimumCellSize]);
+  const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize, confidenceLevel }), [dataset, minimumCellSize, confidenceLevel]);
   const quality = useMemo(() => dataset ? auditResearchDataQuality(dataset) : null, [dataset]);
   const numericColumns = summaries.filter((summary) => summary.type === 'numeric').map((summary) => summary.column);
   const comparableColumns = summaries.filter((summary) => summary.type === 'numeric' || summary.type === 'text').map((summary) => summary.column);
@@ -410,20 +412,28 @@ export default function ResearchDataLab() {
       {dataset && (
         <>
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="summary-title">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="summary-title" className="text-lg font-semibold">Column summary</h2>
                 <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Numeric statistics use finite decimal values only.</p>
               </div>
-              <button type="button" onClick={handleExport} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
-                <Download size={15} aria-hidden="true" /> Export summary CSV
-              </button>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Mean interval level
+                  <select value={confidenceLevel} onChange={(event) => setConfidenceLevel(Number(event.target.value))} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" aria-label="Mean interval confidence level">
+                    {DATA_LAB_CONFIDENCE_LEVELS.map((level) => <option key={level} value={level}>{Math.round(level * 100)}%</option>)}
+                  </select>
+                </label>
+                <button type="button" onClick={handleExport} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                  <Download size={15} aria-hidden="true" /> Export summary CSV
+                </button>
+              </div>
             </div>
-            <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. An aggregate-only export is not guaranteed to be anonymous.</p>
+            <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. The Student’s t interval estimates a population mean under independent, representative sampling and a roughly normal sampling distribution; these assumptions are not tested here. An interval is not a significance or causal claim, and aggregate exports are not guaranteed to be anonymous.</p>
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[880px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD', 'Q1', 'Q3'].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD', 'Q1', 'Q3', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (
@@ -440,6 +450,11 @@ export default function ResearchDataLab() {
                       <td className="p-3">{displayNumber(summary.statistics?.sampleStandardDeviation)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.firstQuartile)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.thirdQuartile)}</td>
+                      <td className="p-3 tabular-nums" title={summary.statistics?.meanConfidenceInterval?.available ? summary.statistics.meanConfidenceInterval.method : summary.statistics?.meanConfidenceInterval?.reason}>
+                        {summary.statistics?.meanConfidenceInterval?.available
+                          ? `${displayNumber(summary.statistics.meanConfidenceInterval.lower)} to ${displayNumber(summary.statistics.meanConfidenceInterval.upper)}`
+                          : summary.type === 'numeric' && !summary.statisticsSuppressed ? 'Not estimable' : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
