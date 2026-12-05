@@ -2,58 +2,59 @@
 
 Last updated: **2026-12-05 (Europe/Athens)**
 Repository: `panagiotagrosdouli/eyloai`
-Current remote `main`: `5b77886ff119160395e15f262158dd6fd4e80d9e`
+Current remote `main`: `6510c7394f0fdd202d45a8d072bfbe9db313100d`
 Status vocabulary: `PARTIAL` means implementation exists but complete product acceptance is not established. `NOT RUN` is not a pass. No product below is represented as production-ready.
 
 ## Resume here
 
 This is the current cross-session handover. The older [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md) is the original detailed 77-product audit (dated 2026-11-14); [FULL_PLATFORM_IMPLEMENTATION_TRACKER.md](FULL_PLATFORM_IMPLEMENTATION_TRACKER.md) contains the incremental product evidence. Their historical results are not fresh acceptance. The machine-readable [product matrix](integration/product-matrix.json) records an earlier audited main commit (`efbb072…`), so it is inventory and inherited evidence, not proof that every route or product was re-audited on current main.
 
-Current work is concentrated on five reviewable changes: Research Data Lab statistics PRs #822 → #824 → #825 → #826, plus independent tools-directory PR #829. Exact-head status and boundaries are below. No code from these open PRs is in `main` yet.
+PR #822 was merged into main at `6510c7394f0fdd202d45a8d072bfbe9db313100d` during this execution. The remaining Research Data Lab stack is #824 → #825 → #826 → #831; #829 is independent on main and currently draft while exact-head checks rerun. #830 is this tracker PR. Exact-head status and boundaries are below.
 
 ## Current execution increment
 
 ### Research Data Lab
 
-The candidate stack adds one-sample and paired Student t-tests, independent Student/Welch tests (Welch default), descriptive Spearman correlation, and classical one-way ANOVA with effect sizes. Calculations are browser-local. The UI discloses assumptions and interpretive limits; aggregate exports omit source rows and apply formula protection and minimum-cell suppression. SciPy 1.17 reference checks cover the implemented t-tests and ANOVA; Spearman remains descriptive and does not report inferential p-values. The ANOVA increment does not include post-hoc comparisons or assumption tests.
+The candidate adds independent Student/Welch tests (Welch default), descriptive Spearman and Kendall tau-b, and classical one-way ANOVA with effect sizes on top of the one-sample and paired Student tests now merged in #822. Calculations are browser-local. The UI discloses assumptions and interpretive limits; aggregate exports omit source rows and apply formula protection and minimum-cell suppression. SciPy 1.17 references cover the t-tests, ANOVA and tie-corrected Kendall tau-b. Spearman and Kendall are descriptive and report no inferential p-values. ANOVA has no post-hoc comparisons or assumption tests.
 
-**Local evidence:** `npm run check` passed on the exact candidate tree `574c0dc37441e0573cf9ba5fdbda5edad1787c61`, which matches remote #826 head `0de205759349b29a670fdb171a60a11eee5d7733`. This runs import checks, both TypeScript projects, ESLint, all Node tests, production build and the configured chunk budget. The focused current-stack suite passed 17/17 tests. This is local evidence, not staging or production acceptance.
+**Local evidence:** `npm run check` passed on the exact Kendall candidate tree `84a9defc935c076f7f5f552f03287658e6b08cc0`, matching remote #831 head `9f13fecc2717d70750d0251cde343690f49d8713`. It runs import checks, both TypeScript projects, ESLint, all Node tests, production build and the configured chunk budget. The focused correlation, Spearman/Kendall and UI suite passed 34/34 tests. This is local evidence, not staging or production acceptance.
 
 ### Tools directory
 
-PR #829 adds account-keyed, current-device favorites and recent tools (capped at eight), category-based recommendations with an explanation, stale-slug filtering, deletion cleanup, and a route-integrity regression test for every directory link. The user journey is covered by hosted Product Quality. Local Playwright could not run because Chromium is absent in this workspace; hosted browser evidence is available for the exact PR head.
+PR #829 adds account-keyed, current-device favorites and recent tools (capped at eight), category-based recommendations with an explanation, stale-slug filtering, deletion cleanup, and a route-integrity regression test for every directory link. Hosted Product Quality passed on the preceding head; the branch has since been rebased onto current main and fresh exact-head checks are running. Local Playwright could not run because Chromium is absent in this workspace.
 
-## Active PR stack
+## Current PR and deployment state
 
-All five PRs below are open, mergeable and ready for review as of this update. “Product Quality” is the repository's hosted broad browser/product workflow. Vercel's failure is a daily build-rate limit, not a reported source build failure; no paid upgrade was attempted.
+The exact PR #822 checks (Build, EYLO Quality Gate, Product Quality and schema preflight) passed before merge. The merge produced main commit `6510c7394f0fdd202d45a8d072bfbe9db313100d`; its Build, Quality Gate and public GitHub Pages deployment passed, and Vercel reports success. Main's Product Quality browser workflow was still in progress at the last check. PR #822 was merged externally, not by this execution.
 
-| Order | PR / exact head | Base | Exact-head verification | Preview / boundary |
+| Order | PR / exact head | Base | Current exact-head checks | Preview / boundary |
 | --- | --- | --- | --- | --- |
-| 1 | [#822](https://github.com/panagiotagrosdouli/eyloai/pull/822) `37417a561defc29cf583efafac92363adb25eff9` | `main` `5b77886` | Build, EYLO Quality Gate, Product Quality, disposable PostgreSQL schema preflight passed. | Vercel Preview blocked by free daily deployment limit. |
-| 2 | [#824](https://github.com/panagiotagrosdouli/eyloai/pull/824) `3d1e9b6587457b01dd345a3cc12b7287b3081354` | #822 head | Product Quality passed. The exact diff is six Data Lab files. | Vercel Preview successful at last check. |
-| 3 | [#825](https://github.com/panagiotagrosdouli/eyloai/pull/825) `89229327334923f8b52ea605b5d9f903568f243d` | #824 head | Product Quality passed. The exact diff is three Spearman files. | Vercel Preview blocked by free daily deployment limit. |
-| 4 | [#826](https://github.com/panagiotagrosdouli/eyloai/pull/826) `0de205759349b29a670fdb171a60a11eee5d7733` | #825 head | Product Quality and disposable PostgreSQL schema preflight passed. Exact diff is five ANOVA files. | Vercel Preview blocked by free daily deployment limit. |
-| Independent | [#829](https://github.com/panagiotagrosdouli/eyloai/pull/829) `dce91d03c11dac8ee7c59a847a19e9d01c2b087d` | `main` `5b77886` | Product Quality passed; includes authenticated directory browser coverage. | Vercel Preview blocked by free daily deployment limit. |
+| Merged | [#822](https://github.com/panagiotagrosdouli/eyloai/pull/822) `37417a561defc29cf583efafac92363adb25eff9` | `main` `5b77886` | Merged. Pre-merge Build, Quality Gate, Product Quality and schema preflight passed. Main deploy workflow passed. | Vercel on main successful. Signed-in production researcher acceptance remains unverified. |
+| 1 | [#824](https://github.com/panagiotagrosdouli/eyloai/pull/824) `400fc54627b61e7a58bcc19d6bf020d13caa14e0` | `main` `6510c73` | Build and EYLO Quality Gate passed; Product Quality is running. Exact diff: six files. | Vercel Preview blocked by free daily deployment limit. |
+| 2 | [#825](https://github.com/panagiotagrosdouli/eyloai/pull/825) `5ac416046fdef92146f16f413241c5ced1b71fd4` | #824 `400fc54` | Product Quality is running. Exact diff: three Spearman files. | Vercel Preview blocked by free daily deployment limit. |
+| 3 | [#826](https://github.com/panagiotagrosdouli/eyloai/pull/826) `23b8c8ebd9b30b31ccbdda6f79714c0010d8d7e4` | #825 `5ac4160` | Product Quality is running; disposable PostgreSQL schema preflight passed. Exact diff: five ANOVA files. | Vercel Preview blocked by free daily deployment limit. |
+| 4 | [#831](https://github.com/panagiotagrosdouli/eyloai/pull/831) `9f13fecc2717d70750d0251cde343690f49d8713` | #826 `23b8c8e` | Product Quality is running. Exact diff: five Kendall tau-b files. | Vercel Preview blocked by free daily deployment limit. |
+| Independent | [#829](https://github.com/panagiotagrosdouli/eyloai/pull/829) `bd97a3e0176a95454ec096e91baff223fb7764ad` | `main` `6510c73` | Draft pending exact-head Product Quality and Quality Gate; Build passed. Exact diff: nine files. | Vercel Preview blocked by free daily deployment limit. |
 
-Merged prerequisites on current main: #821 (expanded descriptive statistics) and #828 (owner-isolated, paginated project chooser). #821 and #828 were already merged before this handover update. The five feature PRs remain unmerged. This tracker is proposed separately in documentation-only [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830).
+Merged prerequisites on current main: #821 (expanded descriptive statistics), #828 (owner-isolated, paginated project chooser), and #822 (one-sample and paired Student tests). The active code PRs remain unmerged. The persistent tracker is proposed in documentation-only [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830).
 
 ## Open PR recovery
 
-The inventory was captured immediately before opening documentation PR #830. At that snapshot GitHub reported **45 open PRs**: **19 ready**, **26 draft**, **38 not mergeable**. PR #830 is the additional documentation-only tracker PR. The all-PR inventory and paginated changed-file lists were retrieved. This is a metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
+Latest GitHub inventory: **46 open PRs**, **18 ready**, **28 draft**, **38 not mergeable**. Changed-file scopes were retrieved for the full list; this is metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
 
 High-risk stale candidates need isolated rebase and code review before any integration:
 
 | PR | Current state relative to `main` | Next action |
 | --- | --- | --- |
-| #814 | Draft, conflicts; 56 main commits behind; 26 changed files; no pull-request run on exact head. | Keep draft; rebase/review design assets, landing/auth/layout changes and final browser evidence. |
-| #660 | Not mergeable; 514 main commits behind; 108 files. | Do not merge as a bundle. Inventory feature value and split/rebase only still-needed changes. |
-| #627 | Not mergeable; 664 commits behind; 39 files. | Preserve scientific evaluation/grant work for review; do not use the stale branch as an integration base. |
-| #619 | Not mergeable; 828 commits behind; one changed data file. | Verify provenance and whether this feed data is still needed before replacing or closing. |
-| #597 | Not mergeable; 829 commits behind; 13 files; historical checks passed only on its old head. | Revalidate storage acceptance scripts and release probes against current safety policy before reuse. |
+| #814 | Draft, conflicts; 57 main commits behind; 26 changed files; no pull-request run on exact head. | Keep draft; rebase/review design assets, landing/auth/layout changes and final browser evidence. |
+| #660 | Not mergeable; 515 main commits behind; 108 files. | Do not merge as a bundle. Inventory feature value and split/rebase only still-needed changes. |
+| #627 | Not mergeable; 665 commits behind; 39 files in the original PR scope. | Preserve scientific evaluation/grant work for review; do not use the stale branch as an integration base. |
+| #619 | Not mergeable; 829 commits behind; one changed data file. | Verify provenance and whether this feed data is still needed before replacing or closing. |
+| #597 | Not mergeable; 830 commits behind; 13 files; historical checks passed only on its old head. | Revalidate storage acceptance scripts and release probes against current safety policy before reuse. |
 | #621, #93 | GitHub says mergeable, but each targets another non-main branch. | Review their full dependency chain separately; not part of the current ready stack. |
 | Legacy release/security clusters (#197–#210 and others) | Many overlaps across `package.json`, app/layout, APIs, auth, discovery and tests; most are not mergeable. | Do not bulk-merge. Group by still-needed outcome, inspect current main for already-integrated behavior, then prepare narrow replacements. |
 
-The 45-PR file inventory exposed substantial overlap; mergeability alone is not evidence that a patch is still needed or safe.
+The 46-PR file inventory exposed substantial overlap; mergeability alone is not evidence that a patch is still needed or safe.
 
 ## All 77 registered products
 
@@ -141,7 +142,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Production, security and external blockers
 
-- The deployed `/tools` route was observed redirecting to sign-in; no signed-in production journey was verified. Do not mark the directory, Data Lab or any product `PRODUCTION VERIFIED`.
+- PR #822's merge deployed commit `6510c7394f0fdd202d45a8d072bfbe9db313100d` to GitHub Pages successfully; the Vercel status on main is successful. This confirms deployment completion, not authenticated product acceptance. The deployed `/tools` route was observed redirecting to sign-in; no signed-in production journey was verified. Do not mark the directory, Data Lab or any product `PRODUCTION VERIFIED`.
 - The latest repository-recorded service-access note (2026-11-15) did not establish an independent EYLO staging project or authorized test identities. Reconfirm exact project ownership and access before staging writes; do not use the unrelated project described in the historical note.
 - Merging to `main` triggers the repository's production GitHub Pages deployment workflow. The active PRs are ready for review but were not merged in this execution. Obtain separate deployment approval before a merge that triggers production publication.
 - Vercel reports `build-rate-limit` on #822, #825, #826 and #829. Do not buy an upgrade or bypass the limit. #824's Preview was successful at the last status check.
@@ -159,9 +160,9 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Handover
 
-- Current `main`: `5b77886ff119160395e15f262158dd6fd4e80d9e`.
-- Current candidate statistics tree: `574c0dc37441e0573cf9ba5fdbda5edad1787c61`, exact PR #826 head `0de205759349b29a670fdb171a60a11eee5d7733`.
+- Current `main`: `6510c7394f0fdd202d45a8d072bfbe9db313100d` (#822 merged).
+- Current candidate statistics tree: `84a9defc935c076f7f5f552f03287658e6b08cc0`, exact PR #831 head `9f13fecc2717d70750d0251cde343690f49d8713`.
 - This tracker is proposed in [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830), based on current `main`; the documentation-only diff is one file.
-- Active product branches: #822 → #824 → #825 → #826; #829 is independent on `main`.
-- Working-tree test command already completed successfully on the exact #826 tree: `npm run check`; focused statistical suite: 17/17 passing.
+- Active product branches: merged #822 → #824 → #825 → #826 → #831; #829 is independent on current `main`.
+- `npm run check` passed on the exact #831 Kendall tree; the focused correlation/Kendall/UI suite passed 34/34. `npm run test:e2e:products` is blocked because Chromium is missing locally; hosted Product Quality is still running on #831.
 - Documentation is the only change in this tracker branch. No tests were run for the documentation-only edit; run `git diff --check` before publishing.
