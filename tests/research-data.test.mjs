@@ -189,7 +189,6 @@ test('expanded descriptive statistics respect small-cell suppression and numeric
   assert.equal(extreme.statistics.interquartileRange, 1e308);
   assert.equal(Number.isFinite(extreme.statistics.standardError), true);
 });
-
 test('one-sample Student t test matches SciPy references for zero and nonzero null means', () => {
   const data = parseResearchCsv('value\n1\n2\n3');
   const zero = oneSampleTTest(data, 'value', 0, { minimumCellSize: 1 });
