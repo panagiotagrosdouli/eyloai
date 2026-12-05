@@ -492,7 +492,70 @@ function researchSpearmanRho(pairs) {
   return xx > 0 && yy > 0 ? Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy))) : null;
 }
 
-/** Compare two numeric columns using complete pairs and descriptive Pearson r and Spearman rho. */
+function tiedPairCount(values) {
+  const sorted = values.slice().sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  let ties = 0;
+  for (let start = 0; start < sorted.length;) {
+    let end = start + 1;
+    while (end < sorted.length && sorted[end] === sorted[start]) end += 1;
+    const count = end - start;
+    ties += count * (count - 1) / 2;
+    start = end;
+  }
+  return ties;
+}
+
+/** Kendall's tau-b with exact tie correction and O(n log n) discordance counting. */
+function researchKendallTauB(pairs) {
+  const pairCount = pairs.length * (pairs.length - 1) / 2;
+  if (!Number.isFinite(pairCount) || pairCount === 0) return null;
+  const tiedFirst = tiedPairCount(pairs.map(pair => pair.first));
+  const tiedSecond = tiedPairCount(pairs.map(pair => pair.second));
+  const ordered = pairs.slice().sort((a, b) => a.first < b.first ? -1 : a.first > b.first ? 1
+    : a.second < b.second ? -1 : a.second > b.second ? 1 : 0);
+  let tiedBoth = 0;
+  for (let start = 0; start < ordered.length;) {
+    let end = start + 1;
+    while (end < ordered.length && ordered[end].first === ordered[start].first
+      && ordered[end].second === ordered[start].second) end += 1;
+    const count = end - start;
+    tiedBoth += count * (count - 1) / 2;
+    start = end;
+  }
+
+  const yValues = [...new Set(pairs.map(pair => pair.second))].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const yRank = new Map(yValues.map((value, index) => [value, index + 1]));
+  const tree = new Array(yValues.length + 1).fill(0);
+  const prefixCount = (rank) => {
+    let count = 0;
+    for (let index = rank; index > 0; index -= index & -index) count += tree[index];
+    return count;
+  };
+  const addRank = (rank) => {
+    for (let index = rank; index < tree.length; index += index & -index) tree[index] += 1;
+  };
+  let previous = 0;
+  let discordant = 0;
+  for (let start = 0; start < ordered.length;) {
+    let end = start + 1;
+    while (end < ordered.length && ordered[end].first === ordered[start].first) end += 1;
+    for (let index = start; index < end; index += 1) {
+      const rank = yRank.get(ordered[index].second);
+      discordant += previous - prefixCount(rank);
+    }
+    for (let index = start; index < end; index += 1) addRank(yRank.get(ordered[index].second));
+    previous += end - start;
+    start = end;
+  }
+
+  const comparablePairs = pairCount - tiedFirst - tiedSecond + tiedBoth;
+  const denominator = Math.sqrt((pairCount - tiedFirst) * (pairCount - tiedSecond));
+  if (!Number.isFinite(denominator) || denominator === 0 || !Number.isFinite(comparablePairs)) return null;
+  const tau = (comparablePairs - 2 * discordant) / denominator;
+  return Number.isFinite(tau) ? Math.max(-1, Math.min(1, tau)) : null;
+}
+
+/** Compare two numeric columns using complete pairs and descriptive Pearson r, Spearman rho and Kendall tau-b. */
 export function compareResearchNumericColumns(dataset, firstColumn, secondColumn, options = {}) {
   const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
   const headers = Array.isArray(dataset?.headers) ? dataset.headers : [];
@@ -592,6 +655,7 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
     scatterSample,
     pearsonR: Number.isFinite(pearsonR) ? pearsonR : null,
     spearmanRho: researchSpearmanRho(pairs),
+    kendallTauB: researchKendallTauB(pairs),
   };
 }
 
@@ -671,12 +735,13 @@ export function exportResearchDataComparisonCsv(comparison) {
       ['Variable 2', comparison.secondColumn],
       ['Pearson correlation (r)', comparison.pearsonR],
       ['Spearman rank correlation (rho)', comparison.spearmanRho],
+      ['Kendall rank correlation (tau-b)', comparison.kendallTauB],
       ['Complete pairs used', comparison.pairs],
       ['Rows skipped', comparison.incomplete],
       ['Minimum complete pairs (k)', comparison.minimumCellSize],
       ['Scatter observations displayed', comparison.scatterSampleSize],
       ['Scatter sampling method', comparison.samplingMethod],
-      ['Scope', 'Descriptive within-file linear and monotonic association; Spearman uses average ranks for ties; no p-value, population inference, or causal claim'],
+      ['Scope', 'Descriptive within-file linear and rank association; Spearman uses average ranks and Kendall tau-b uses tie correction; no p-value, population inference, or causal claim'],
     );
   } else if (comparison?.available && comparison.kind === 'numeric-by-category') {
     rows = [['Statistic', 'Value', '', '', '', '', '']];

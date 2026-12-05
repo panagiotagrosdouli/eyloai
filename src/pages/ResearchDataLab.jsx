@@ -798,6 +798,10 @@ export default function ResearchDataLab() {
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.spearmanRho)}</p>
                 </div>
                 <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Kendall rank correlation, τ-b</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.kendallTauB)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Complete pairs used</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.pairs)}</p>
                 </div>
@@ -805,7 +809,7 @@ export default function ResearchDataLab() {
                   <p className="text-xs text-muted-foreground">Rows skipped for blanks or non-numeric cells</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.incomplete)}</p>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-4">Pearson r measures linear association; Spearman ρ measures monotonic association using average ranks for ties. Both use all complete pairs in this file, not just plotted points. Neither is an inferential test or causal estimate. The deterministic value-hash sample can omit rare patterns and outliers.</p>
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-5">Pearson r measures linear association; Spearman ρ measures monotonic association using average ranks for ties; Kendall τ-b measures ordinal association with correction for ties. All three use every complete pair, not just plotted points. They are descriptive, not inferential tests or causal estimates. The deterministic value-hash sample can omit rare patterns and outliers.</p>
                 <div className="sm:col-span-3">
                   {comparisonExportControl}
                 </div>
@@ -815,7 +819,7 @@ export default function ResearchDataLab() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-semibold">Pairwise pattern</h3>
                     <p className="text-xs text-muted-foreground">
-                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; both correlations use all pairs.
+                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; all three correlations use all pairs.
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
