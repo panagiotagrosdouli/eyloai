@@ -393,10 +393,10 @@ try {
       );
       await screenshot(page, "company-landing-mobile-night");
       if (process.env.EYLO_E2E_ARTIFACT_DIR)
-        await page.locator("#premium").screenshot({
+        await page.locator("#ecosystem").screenshot({
           path: path.join(
             process.env.EYLO_E2E_ARTIFACT_DIR,
-            "premium-mobile-night.png",
+            "product-ecosystem-mobile-night.png",
           ),
         });
       await page
