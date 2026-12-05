@@ -10,6 +10,8 @@ import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs'
 import { buildResearchGapCoverage } from '@/lib/research-gap-coverage.mjs';
 import { researchPaperIdentity, saveDiscoveredGapPaper } from '@/lib/research-gap-literature-save.mjs';
 import { normalizeDoi } from '@/lib/citation-verification.mjs';
+import { useAuth } from '@/lib/AuthContext';
+import { mergeResearchGapPaperPages, RESEARCH_GAP_PAPER_PAGE_SIZE } from '@/lib/research-gap-pagination.mjs';
 
 const gapSchema = { type: 'object', properties: { gaps: { type: 'array', items: { type: 'object', properties: {
   question: { type: 'string' }, explanation: { type: 'string' }, supporting_papers: { type: 'array', items: { type: 'string' } }, counterevidence_papers: { type: 'array', items: { type: 'string' } }, counterevidence: { type: 'string' }, limitations: { type: 'string' }, uncertainty: { type: 'string' }, proposed_question: { type: 'string' }, methodology: { type: 'string' },
@@ -19,6 +21,12 @@ const comparisonSchema = { type: 'object', properties: {
 }, required: ['research_objectives', 'methods_and_samples', 'findings', 'disagreements', 'limitations', 'synthesis'] };
 
 export default function ResearchGaps() {
+  const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to view your saved research.</main>;
+  return <ResearchGapsWorkspace key={user.id} ownerId={user.id} />;
+}
+
+function ResearchGapsWorkspace({ ownerId }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedProjectId = searchParams.get('project_id') || '';
   const loadEpoch = useRef(0);
@@ -28,6 +36,9 @@ export default function ResearchGaps() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMorePapers, setLoadingMorePapers] = useState(false);
+  const [hasMorePapers, setHasMorePapers] = useState(false);
+  const [paperOffset, setPaperOffset] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [comparison, setComparison] = useState(null);
@@ -51,16 +62,17 @@ export default function ResearchGaps() {
   const load = async () => {
     const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
+    setLoadingMorePapers(false); setPaperOffset(0); setHasMorePapers(false);
     const [paperResult, projectResult] = await Promise.allSettled([
       requestedProjectId
-        ? base44.entities.SavedPaper.filter({ project_id: requestedProjectId }, '-created_date', 100)
-        : base44.entities.SavedPaper.list('-created_date', 100),
-      base44.entities.Project.list('-updated_date', 100),
+        ? base44.entities.SavedPaper.filterPage({ project_id: requestedProjectId }, '-created_date', RESEARCH_GAP_PAPER_PAGE_SIZE, 0, ownerId)
+        : base44.entities.SavedPaper.listPage('-created_date', RESEARCH_GAP_PAPER_PAGE_SIZE, 0, ownerId),
+      base44.entities.Project.listPage('-updated_date', 100, 0, ownerId),
     ]);
     let linkedProject = null;
     if (epoch !== loadEpoch.current) return;
     if (projectResult.status === 'fulfilled') {
-      let authorizedProjects = projectResult.value;
+      let authorizedProjects = projectResult.value.items;
       linkedProject = requestedProjectId ? authorizedProjects.find(item => String(item.id) === requestedProjectId) || null : null;
       if (requestedProjectId && !authorizedProjects.some(item => String(item.id) === requestedProjectId)) {
         try {
@@ -84,9 +96,11 @@ export default function ResearchGaps() {
       const evidenceSnapshots = Array.isArray(linkedProject?.evidence_papers)
         ? linkedProject.evidence_papers.map(item => ({ ...(item?.data || {}), id: item?.id, project_id: requestedProjectId, project_title: linkedProject.title }))
         : [];
-      const merged = new Map((paperResult.value || []).map(item => [String(item.id), item]));
+      const merged = new Map((paperResult.value.items || []).map(item => [String(item.id), item]));
       for (const item of evidenceSnapshots) if (!merged.has(String(item.id))) merged.set(String(item.id), item);
       setPapers([...merged.values()]);
+      setPaperOffset(paperResult.value.items.length);
+      setHasMorePapers(paperResult.value.hasMore);
     }
     if (paperResult.status === 'rejected' || projectResult.status === 'rejected') setError('Some saved research could not be loaded. Retry after your connection recovers.');
     setLoading(false);
@@ -94,7 +108,28 @@ export default function ResearchGaps() {
   useEffect(() => {
     void load();
     return () => { loadEpoch.current += 1; };
-  }, [requestedProjectId]);
+  }, [requestedProjectId, ownerId]);
+
+  const loadMorePapers = async () => {
+    if (loadingMorePapers || !hasMorePapers) return;
+    const epoch = loadEpoch.current;
+    const offset = paperOffset;
+    setLoadingMorePapers(true);
+    setError('');
+    try {
+      const page = requestedProjectId
+        ? await base44.entities.SavedPaper.filterPage({ project_id: requestedProjectId }, '-created_date', RESEARCH_GAP_PAPER_PAGE_SIZE, offset, ownerId)
+        : await base44.entities.SavedPaper.listPage('-created_date', RESEARCH_GAP_PAPER_PAGE_SIZE, offset, ownerId);
+      if (epoch !== loadEpoch.current) return;
+      setPapers(current => mergeResearchGapPaperPages(current, page.items));
+      setPaperOffset(offset + page.items.length);
+      setHasMorePapers(page.hasMore);
+    } catch (failure) {
+      if (epoch === loadEpoch.current) setError(failure?.message || 'Older saved papers could not be loaded. Retry.');
+    } finally {
+      if (epoch === loadEpoch.current) setLoadingMorePapers(false);
+    }
+  };
   useEffect(() => () => {
     literatureRequest.current.sequence += 1;
     literatureRequest.current.controller?.abort();
@@ -167,6 +202,7 @@ export default function ResearchGaps() {
   };
 
   const changeProject = (value) => {
+    loadEpoch.current += 1;
     literatureRequest.current.controller?.abort();
     literatureRequest.current.sequence += 1;
     literatureRequest.current.controller = null;
@@ -186,7 +222,7 @@ export default function ResearchGaps() {
     try {
       const project = projects.find((item) => item.id === projectId) || null;
       const saved = await saveDiscoveredGapPaper({ entities: base44.entities, paper, project });
-      setPapers((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      setPapers((current) => mergeResearchGapPaperPages([saved], current.filter((item) => item.id !== saved.id)));
       setSelected((current) => current.includes(saved.id) ? current : [...current, saved.id]);
       invalidateAnalysis();
       toast({
@@ -389,7 +425,8 @@ export default function ResearchGaps() {
       {!loading && sourcePapers.length > 0 && visibleSourcePapers.length === 0 &&
         <p className="mt-3 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No saved papers match these filters. Your selected evidence is preserved.</p>}
     </section>
-    {loading ? <div role="status" className="py-16 text-center text-sm text-muted-foreground">Loading your research library…</div> : sourcePapers.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><p className="text-sm font-medium text-foreground">No saved papers in this view yet.</p><p className="mt-2 text-sm text-muted-foreground">Search above and save at least two relevant studies, or return to your Library.</p><div className="mt-4 flex flex-wrap justify-center gap-3"><Link to="/search" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Find publications</Link><Link to="/library" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-foreground">Open Library</Link></div></div> : <section className="mb-8 space-y-2">{visibleSourcePapers.map((paper) => <label key={paper.id} className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4"><input type="checkbox" checked={selected.includes(paper.id)} onChange={() => toggle(paper.id)} className="mt-1"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{paper.title}</span><span className="mt-1 block text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</span>{paper.summary && <span className="mt-2 block line-clamp-2 text-xs leading-5 text-muted-foreground">{paper.summary}</span>}</span>{isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" aria-label={`Open source for ${paper.title || 'saved publication'}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary" onClick={(event) => event.stopPropagation()}><ExternalLink size={15}/></a>}</label>)}</section>}
+    {loading ? <div role="status" className="py-16 text-center text-sm text-muted-foreground">Loading your research library…</div> : sourcePapers.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><p className="text-sm font-medium text-foreground">No saved papers in this view yet.</p><p className="mt-2 text-sm text-muted-foreground">Search above and save at least two relevant studies, or return to your Library.</p><div className="mt-4 flex flex-wrap justify-center gap-3"><Link to="/search" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Find publications</Link><Link to="/library" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-foreground">Open Library</Link></div></div> : <section className="mb-3 space-y-2">{visibleSourcePapers.map((paper) => <label key={paper.id} className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4"><input type="checkbox" checked={selected.includes(paper.id)} onChange={() => toggle(paper.id)} className="mt-1"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{paper.title}</span><span className="mt-1 block text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</span>{paper.summary && <span className="mt-2 block line-clamp-2 text-xs leading-5 text-muted-foreground">{paper.summary}</span>}</span>{isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" aria-label={`Open source for ${paper.title || 'saved publication'}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary" onClick={(event) => event.stopPropagation()}><ExternalLink size={15}/></a>}</label>)}</section>}
+    {!loading && hasMorePapers && <div className="mb-8 text-center"><button type="button" onClick={loadMorePapers} disabled={loadingMorePapers} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground disabled:opacity-50">{loadingMorePapers && <Loader2 size={15} className="animate-spin"/>}{loadingMorePapers ? 'Loading older saved papers…' : 'Load older saved papers'}</button></div>}
     {analyzing && <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground"><Sparkles size={15} className="text-primary"/>EYRA is comparing the supplied evidence and limitations…</p>}
     {comparing && <p role="status" className="mb-4 text-sm text-muted-foreground">EYRA is comparing objectives, methods, findings and reported limitations…</p>}
     {hasCurrentAnalysis && comparison && comparison.contextKey === currentEvidenceContextKey && <article className="mb-5 rounded-2xl border border-primary/20 bg-card p-5"><p className="text-[10px] font-semibold uppercase tracking-wide text-primary">Paper comparison · abstract and metadata based</p><ol className="mt-2 list-inside list-decimal text-xs text-muted-foreground">{comparison.papers.map((paper) => <li key={paper.id}>{paper.title}{paper.url && <> · <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">source</a></>}</li>)}</ol><div className="mt-4 grid gap-3 sm:grid-cols-2">{[['Research objectives', comparison.report.research_objectives], ['Methods and samples', comparison.report.methods_and_samples], ['Findings', comparison.report.findings], ['Disagreements', comparison.report.disagreements], ['Reported limitations', comparison.report.limitations], ['Synthesis', comparison.report.synthesis]].map(([label, value]) => <div key={label}><h3 className="text-xs font-semibold">{label}</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">{value}</p></div>)}</div></article>}

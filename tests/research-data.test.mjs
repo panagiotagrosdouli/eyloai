@@ -45,11 +45,51 @@ test('summaries count blank cells and calculate reproducible sample statistics',
     min: 1,
     max: 3,
     sampleStandardDeviation: 1,
+    meanConfidenceInterval: {
+      available: true,
+      level: 0.95,
+      lower: -0.48413771175033027,
+      upper: 4.48413771175033,
+      standardError: 1 / Math.sqrt(3),
+      degreesOfFreedom: 2,
+      method: "Two-sided Student's t interval",
+    },
   });
   assert.equal(label.type, 'text');
   assert.equal(label.missing, 1);
   assert.equal(label.distinct, 2);
   assert.equal(label.statistics, undefined);
+});
+
+test('mean confidence intervals match SciPy Student t reference values at selectable levels', () => {
+  const { statistics } = summarizeResearchData(parseResearchCsv('value\n1\n2\n3'), { minimumCellSize: 1 })[0];
+  // Reference values were computed with scipy.stats.t.ppf (SciPy 1.17.0).
+  assert.ok(Math.abs(statistics.meanConfidenceInterval.lower - (-0.48413771175033027)) < 1e-12);
+  assert.ok(Math.abs(statistics.meanConfidenceInterval.upper - 4.48413771175033) < 1e-12);
+
+  const ninety = summarizeResearchData(parseResearchCsv('value\n1\n2\n3'), { minimumCellSize: 1, confidenceLevel: 0.90 })[0].statistics.meanConfidenceInterval;
+  assert.ok(Math.abs(ninety.lower - 0.3141455391529515) < 1e-12);
+  assert.ok(Math.abs(ninety.upper - 3.6858544608470485) < 1e-12);
+
+  const ninetyNine = summarizeResearchData(parseResearchCsv('value\n1\n2\n3'), { minimumCellSize: 1, confidenceLevel: 0.99 })[0].statistics.meanConfidenceInterval;
+  assert.ok(Math.abs(ninetyNine.lower - (-3.7301108937150005)) < 1e-12);
+  assert.ok(Math.abs(ninetyNine.upper - 7.7301108937150005) < 1e-12);
+});
+
+test('mean confidence intervals fail closed for insufficient, constant, or unsupported inputs', () => {
+  const singleton = summarizeResearchData(parseResearchCsv('value\n4'), { minimumCellSize: 1 })[0];
+  assert.equal(singleton.statistics.meanConfidenceInterval.available, false);
+  assert.match(singleton.statistics.meanConfidenceInterval.reason, /At least two/);
+
+  const constant = summarizeResearchData(parseResearchCsv('value\n4\n4\n4'), { minimumCellSize: 1 })[0];
+  assert.equal(constant.statistics.meanConfidenceInterval.available, false);
+  assert.match(constant.statistics.meanConfidenceInterval.reason, /constant column/);
+
+  assert.throws(() => summarizeResearchData(parseResearchCsv('value\n1\n2'), { minimumCellSize: 1, confidenceLevel: 0.92 }), /90%, 95%, or 99%/);
+
+  const outsideRange = summarizeResearchData(parseResearchCsv('value\n1e308\n-1e308'), { minimumCellSize: 1 })[0];
+  assert.equal(outsideRange.statistics.meanConfidenceInterval.available, false);
+  assert.match(outsideRange.statistics.meanConfidenceInterval.reason, /representable numeric range/);
 });
 
 test('all-missing columns are identified without inventing a text or numeric type', () => {
@@ -71,6 +111,10 @@ test('summary CSV quotes cells, protects formulas and retains negative numeric r
   assert.match(csv, /"A ""quote"""/);
   assert.match(csv, /,"-4"/);
   assert.match(csv, /,"-2"/);
+  const parsed = parseResearchCsv(csv);
+  assert.equal(parsed.headers.includes('Mean CI lower'), true);
+  assert.ok(parsed.rows.every(row => row.length === parsed.headers.length));
+  assert.equal(csv.includes("Two-sided Student's t interval"), true);
 });
 
 test('CSV preserves explicitly empty observations while ignoring blank physical lines', () => {
