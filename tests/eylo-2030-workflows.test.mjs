@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../src/components/dashboard/EyraHome.jsx');
 const tools = read('../src/pages/ProductTools.jsx');
+const directory = read('../src/lib/product-directory.mjs');
 const crumbs = read('../src/components/layout/WorkspaceBreadcrumbs.jsx');
 const app = read('../src/App.jsx');
 
@@ -21,13 +22,13 @@ test('home uses real research and EYRA entry points without simulated completion
 
 test('directory contains major research and workspace workflows and a keyboard-accessible search field', () => {
   for (const path of ['/search', '/projects', '/library', '/study-planner', '/opportunities', '/research-gaps', '/literature-review', '/labs/data', '/knowledge-graph', '/grant-builder', '/meetings', '/notes', '/files', '/labs/voice']) {
-    assert.ok(tools.includes("href: '" + path + "'"), 'missing directory destination: ' + path);
-    assert.ok(app.includes('path="' + path + '"'), 'directory destination does not have a protected route: ' + path);
+    assert.ok(directory.includes("href: '" + path + "'"), 'missing directory destination: ' + path);
+    assert.ok(app.includes('path="' + path + '"'), 'directory destination does not have an application route: ' + path);
   }
   assert.match(tools, /type="search"/);
   assert.match(tools, /aria-pressed=\{category === name\}/);
   assert.match(tools, /No tools found/);
-  assert.match(tools, /PRODUCT_TOOLS\.map/);
+  assert.match(directory, /PRODUCT_TOOLS\.map/);
 });
 
 test('breadcrumb navigation has a current-page indication and a Home return link', () => {

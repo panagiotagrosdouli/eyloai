@@ -121,6 +121,14 @@ try {
   });
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  await screenshot(page, "company-landing-desktop");
+  if (process.env.EYLO_E2E_ARTIFACT_DIR)
+    await page.locator("#ecosystem").screenshot({
+      path: path.join(
+        process.env.EYLO_E2E_ARTIFACT_DIR,
+        "product-ecosystem-desktop.png",
+      ),
+    });
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.match(
     await page.getByRole("heading", { level: 1 }).innerText(),
@@ -132,6 +140,7 @@ try {
   );
   for (const heading of [
     "Find it. Think it through. Move it forward.",
+    "Explore the EYLO ecosystem.",
     "Your research keeps its thread.",
     "Students. Academics. Researchers.",
     "Start exploring. Keep moving.",
@@ -140,6 +149,25 @@ try {
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
         0,
     );
+  const productSearch = page.getByRole("searchbox", { name: "Find a product or task" });
+  await productSearch.fill("literature review");
+  await page.getByRole("heading", { name: "Literature review protocol" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Projects", exact: true }).count(), 0);
+  await productSearch.fill("zz-no-such-eylo-workflow-zz");
+  await page.getByRole("heading", { name: "No matching workflows" }).waitFor();
+  await page.getByRole("button", { name: "Show all workflows" }).click();
+  assert.equal(await productSearch.inputValue(), "");
+  await page.getByRole("button", { name: "Learning", exact: true }).click();
+  assert.equal(
+    await page.getByRole("button", { name: "Learning", exact: true }).getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.getByRole("region", { name: "Learning", exact: true }).waitFor();
+  assert.equal(await page.getByRole("status").innerText(), "5 workflows");
+  await screenshot(page, "company-landing-learning-filter");
+  await page.getByRole("heading", { name: "Study planner", exact: true }).waitFor();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: /Show all .* workflows/ }).waitFor();
   for (const link of await page.locator('a[href^="#"]').all()) {
     const href = await link.getAttribute("href");
     assert.equal(
@@ -298,6 +326,15 @@ try {
   await page
     .getByRole("button", { name: "Switch to day mode", exact: true })
     .click();
+  for (const width of [1920, 1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      "no root overflow at " + width,
+    );
+  }
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -356,10 +393,10 @@ try {
       );
       await screenshot(page, "company-landing-mobile-night");
       if (process.env.EYLO_E2E_ARTIFACT_DIR)
-        await page.locator("#premium").screenshot({
+        await page.locator("#ecosystem").screenshot({
           path: path.join(
             process.env.EYLO_E2E_ARTIFACT_DIR,
-            "premium-mobile-night.png",
+            "product-ecosystem-mobile-night.png",
           ),
         });
       await page
@@ -367,6 +404,13 @@ try {
         .click();
       await page.evaluate(() => window.scrollTo(0, 0));
       await screenshot(page, "company-landing-mobile");
+      if (process.env.EYLO_E2E_ARTIFACT_DIR)
+        await page.locator("#ecosystem").screenshot({
+          path: path.join(
+            process.env.EYLO_E2E_ARTIFACT_DIR,
+            "product-ecosystem-mobile.png",
+          ),
+        });
     }
   }
   await page.goto(base);
@@ -404,8 +448,23 @@ try {
         .getAttribute("src")
     ).startsWith("/eyloai/brand/"),
   );
+  await page.goto(`${base}#ecosystem`);
+  await page
+    .getByRole("link", {
+      name: "Research journey",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("heading", {
+      name: "Create your private workspace",
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/register");
   await page.goto(base);
   await page
+    .getByRole("navigation", { name: "The platform", exact: true })
     .getByRole("link", { name: "Create a workspace", exact: true })
     .click();
   await page

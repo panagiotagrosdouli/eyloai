@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import LandingPreview from "@/components/marketing/LandingPreview";
+import ProductEcosystem from "@/components/marketing/ProductEcosystem";
 import AppearanceChoice from "@/components/marketing/AppearanceChoice";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import "./landing.css";
@@ -121,6 +122,7 @@ export default function Landing() {
           >
             <Link to="/start">Start here</Link>
             <a href="#how-it-works">How it works</a>
+            <a href="#ecosystem">Explore products</a>
             <a href="#why-eylo">Why EYLO</a>
             <a href="#who-its-for">Who it’s for</a>
             <Link to="/company">About EYLO</Link>
@@ -164,6 +166,7 @@ export default function Landing() {
         >
           {[
             { href: "#how-it-works", label: "What EYLO does" },
+            { href: "#ecosystem", label: "Explore products" },
             { href: "#why-eylo", label: "Why EYLO" },
             { href: "#who-its-for", label: "Who it’s for" },
           ].map((item) => (
@@ -298,6 +301,7 @@ export default function Landing() {
             </div>
           </div>
         </section>
+        <ProductEcosystem />
         <section
           id="why-eylo"
           tabIndex={-1}
@@ -383,6 +387,7 @@ export default function Landing() {
             <FooterGroup title="The platform">
               <Link to="/start">Start here — simple guide</Link>
               <Link to="/discover">Discover research</Link>
+              <a href="#ecosystem">Explore products</a>
               <a href="#how-it-works">How it works</a>
               <Link to="/register">Create a workspace</Link>
               <Link to="/plans">Plans & Premium</Link>
