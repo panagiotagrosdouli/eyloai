@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { normalizeNote, noteMatchesTag, noteToMarkdown } from '@/lib/notes-domain.mjs';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
@@ -56,7 +56,10 @@ function readSessionDraft(ownerId, noteId) {
 
 export default function Notes() {
   const { user } = useAuth();
-  const { search: locationSearch } = useLocation();
+  const location = useLocation();
+  const { search: locationSearch } = location;
+  const navigate = useNavigate();
+  const newDraftRequested = new URLSearchParams(locationSearch).get('new') === '1';
   const focusId = new URLSearchParams(locationSearch).get('focus') || '';
   const ownerRef = useRef(user?.id || null);
   const saveNoteRef = useRef(null);
@@ -180,7 +183,7 @@ export default function Notes() {
   chooseNoteRef.current = chooseNote;
 
   useEffect(() => {
-    if (!focusId || loading || !user?.id || focusedNoteRef.current === focusId) return;
+    if (newDraftRequested || !focusId || loading || !user?.id || focusedNoteRef.current === focusId) return;
     focusedNoteRef.current = focusId;
     const match = notes.find(note => String(note.id) === focusId);
     if (match) { void chooseNoteRef.current(match); return; }
@@ -201,7 +204,7 @@ export default function Notes() {
     return () => { cancelled = true; if (focusedNoteRef.current === focusId) focusedNoteRef.current = ''; };
     // Owner, exact target and workspace reload drive requests; typing cannot cancel retrieval.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, loading, user?.id]);
+  }, [focusId, loading, user?.id, newDraftRequested]);
 
   const createDraft = () => {
     if (savingRef.current) return;
@@ -222,6 +225,18 @@ export default function Notes() {
     setError('');
     setNotice('New note draft. Save it to keep it in your workspace.');
   };
+
+  const createDraftRef = useRef(createDraft);
+  createDraftRef.current = createDraft;
+  useEffect(() => {
+    if (!newDraftRequested || loading || saving || savingRef.current || !user?.id) return;
+    // The existing draft action owns confirmation and browser recovery cleanup.
+    createDraftRef.current();
+    const next = new URLSearchParams(locationSearch);
+    next.delete('new');
+    next.delete('focus');
+    navigate({ pathname: location.pathname, search: next.toString() ? '?' + next.toString() : '', hash: location.hash }, { replace: true });
+  }, [newDraftRequested, loading, saving, user?.id, locationSearch, location.pathname, location.hash, navigate]);
 
   const runSearch = async (event) => {
     event.preventDefault();
