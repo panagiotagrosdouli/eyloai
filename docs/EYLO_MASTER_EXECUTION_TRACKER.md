@@ -14,7 +14,7 @@ Verified main at checkpoint: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`
 - Main now includes #848 Greeklish continuation guidance and #849 volatile EYRA cache clearing, plus all earlier #845–#847 work. On current main `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`, Build `47572346334`, EYLO Quality Gate `47572346371`, Product Quality `47572346359` and GitHub Pages deploy `47572346353` all passed. Vercel preview reports `api-deployments-free-per-day` (more than 100 deployments); no upgrade was purchased.
 - Merged #853 changed eight intended files. On exact PR head `e9fb2b594d71083f12d705abf966c1a6fad0246b`, Build `47574631326`, EYLO Quality Gate `47574631298`, disposable PostgreSQL/full local Supabase acceptance `47574631366`, and Product Quality `47574631309` passed. Full local `npm run check` passed on the same source tree: 1,945 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget.
 - The full-platform readiness validator on the same candidate code tree returns `NO-GO`, `production_authorized: false`, and all 77 products `BLOCKED`. An owner-verified nonproduction Supabase project, two disposable user identities, exact-preview evidence, and hosted product acceptance remain missing. This is a release gate, not evidence that local implementation stopped.
-- Main Build `47575499374`, EYLO Quality Gate `47575499406`, and GitHub Pages deploy `47575499309` passed on `27944d9`; main Product Quality `47575499394` is still running. The Pages deploy followed the separate #853 merge process; this execution did not initiate a merge or deployment.
+- Main Build `47575499374`, EYLO Quality Gate `47575499406`, Product Quality `47575499394`, and GitHub Pages deploy `47575499309` passed on `27944d9`. The Pages deploy followed the separate #853 merge process; this execution did not initiate a merge or deployment.
 - Vercel reports `api-deployments-free-per-day` (more than 100 deployments); no upgrade was purchased. No preview was produced for #853. No production database mutation was performed.
 - #845 merged successfully at `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae` after exact-head Build, Quality Gate and Product Quality passed.
 - #846 merged successfully at `35785bc74a7914258e4d62213ae4d05bdaba9d84` after all three exact-head CI workflows passed; adds Welch one-way ANOVA. Local full-check report: 1,923 tests. No overlapping files with #845.
@@ -212,7 +212,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Next executable tasks
 
-1. Finish exact-head checks on #853, inspect its final eight-file diff and refresh its base if `main` advances again; do not merge until the repository's production-publication requirement is satisfied.
+1. Re-run the full-platform readiness validator on each exact source SHA and keep the release gate closed until its staging and preview evidence requirements pass.
 2. Continue the 77-product audit from product 1, recording implementation, route, workflow, security, accessibility, performance, tests, staging and production evidence separately.
 3. Run the current-source competitor analysis by category and implement verified high-value gaps with focused acceptance criteria.
 4. Continue P0 route/security work across authorization, storage, Supabase/RLS, and account deletion; use disposable nonproduction identities for hosted acceptance.
@@ -221,6 +221,6 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 ## Handover
 
 - Current `main`: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`; it includes #851, #852 and merged #853.
-- #853's exact head `e9fb2b594d71083f12d705abf966c1a6fad0246b` changed eight files. Local full `npm run check` passed with 1,945 Node tests; Build, Quality Gate, disposable PostgreSQL/full local Supabase acceptance and Product Quality passed on that exact head. Main Product Quality is still running; the main Pages deploy passed.
+- #853's exact head `e9fb2b594d71083f12d705abf966c1a6fad0246b` changed eight files. Local full `npm run check` passed with 1,945 Node tests; Build, Quality Gate, disposable PostgreSQL/full local Supabase acceptance and Product Quality passed on that exact head. Main Pages deploy and main Product Quality passed.
 - Data Lab dependency chain #822 → #824 → #825 → #826 was reconstructed and merged through #839; independent #829 personalization was reconstructed and merged through #844. No regression or replacement of those improvements is proposed by #853.
 - The 77-product mission remains in progress. Readiness remains NO-GO because a confirmed nonproduction project and two disposable test identities plus fresh hosted product acceptance remain outstanding. No production database write or paid Vercel upgrade was made.
