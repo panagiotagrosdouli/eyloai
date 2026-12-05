@@ -1,3 +1,4 @@
+import betaInc from '@stdlib/math-base-special-betainc';
 import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
 import studentTCdf from '@stdlib/stats-base-dists-t-cdf';
 
@@ -874,6 +875,84 @@ export function exportIndependentResearchTTestCsv(result) {
       ['Standard error', result.standardError], ['t', result.statistic], ['df', result.df], ['Two-sided p-value', result.pValue], ["Cohen's d (pooled SD)", result.cohensD],
       ['Confidence level', result.confidenceInterval.level], ['CI lower', result.confidenceInterval.lower], ['CI upper', result.confidenceInterval.upper],
       ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}
+
+
+/** Classical fixed-effects one-way ANOVA for independent groups. */
+export function researchOneWayAnova(dataset, outcome, group, options = {}) {
+  const k = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose distinct numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  let scale = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+    scale = Math.max(scale, Math.abs(value));
+  }
+  if (groups.size < 2) return { available: false, reason: 'At least two groups with complete observations are required.' };
+  if ([...groups.values()].some(values => values.length < k)) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  if ([...groups.values()].some(values => values.length < 2)) return { available: false, reason: 'Every group must contain at least two observations.' };
+  if (!(scale > 0)) return { available: false, reason: 'All observations have zero variation.' };
+  const all = [...groups.values()].flat();
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  const span = max - min;
+  if (!(span > 0)) return { available: false, reason: 'All observations have zero variation.' };
+  const normalize = positionWithinRange(min, max);
+  const stats = [...groups.entries()].map(([label, values]) => {
+    const normalized = values.map(normalize);
+    const mean = normalized.reduce((s, v) => s + v, 0) / normalized.length;
+    return { label, count: values.length, mean, within: normalized.reduce((s, v) => s + (v - mean) ** 2, 0), originalMean: numericMoments(values).mean };
+  });
+  const n = all.length;
+  const grand = stats.reduce((s, g) => s + g.mean * g.count, 0) / n;
+  const between = stats.reduce((s, g) => s + g.count * (g.mean - grand) ** 2, 0);
+  const within = stats.reduce((s, g) => s + g.within, 0);
+  const dfBetween = stats.length - 1;
+  const dfWithin = n - stats.length;
+  const msBetween = between / dfBetween;
+  const msWithin = within / dfWithin;
+  if (!(msWithin > 0)) return { available: false, reason: 'Within-group variance is zero; classical finite F inference is unavailable.' };
+  const statistic = msBetween / msWithin;
+  // F survival probability via the regularized incomplete beta function.
+  const pValue = betaInc(1 / (1 + statistic * dfBetween / dfWithin), dfWithin / 2, dfBetween / 2);
+  const etaSquared = between / (between + within);
+  const omegaSquared = (between - dfBetween * msWithin) / (between + within + msWithin);
+  if (![statistic, pValue, etaSquared, omegaSquared].every(Number.isFinite) || pValue < 0 || pValue > 1) return { available: false, reason: 'ANOVA results exceed the supported numerical range.' };
+  const unitFactor = Number.isFinite(span) ? span : Infinity;
+  const restore = value => {
+    const original = value === 0 ? 0 : (Math.sqrt(value) * unitFactor) ** 2;
+    return Number.isFinite(original) ? original : null;
+  };
+  return { available: true, kind: 'one-way-anova', outcome, group, n, skipped, minimumCellSize: k,
+    statistic, pValue, dfBetween, dfWithin, etaSquared, omegaSquared,
+    ssBetween: restore(between), ssWithin: restore(within), ssTotal: restore(between + within),
+    msBetween: restore(msBetween), msWithin: restore(msWithin),
+    groups: stats.map(g => ({ label: g.label, count: g.count, mean: g.originalMean })),
+    assumptions: ['Independent observations.', 'Approximately normal residuals within groups.', 'Equal population variances across groups.'],
+  };
+}
+
+export function exportResearchAnovaCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'one-way-anova') {
+    rows.push(['Method', 'Classical one-way ANOVA'], ['Outcome', result.outcome], ['Grouping variable', result.group],
+      ['Complete observations', result.n], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
+      ['F statistic', result.statistic], ['Between df', result.dfBetween], ['Within df', result.dfWithin], ['p-value', result.pValue],
+      ['Between SS', result.ssBetween], ['Within SS', result.ssWithin], ['Total SS', result.ssTotal], ['Between MS', result.msBetween], ['Within MS', result.msWithin],
+      ['Eta squared', result.etaSquared], ['Omega squared (untruncated)', result.omegaSquared], ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ['Scope', 'Omnibus test only; no pairwise conclusions or causation'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+    for (const g of result.groups) rows.push(['Group', g.label], ['Group n', g.count], ['Group mean', g.mean]);
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
