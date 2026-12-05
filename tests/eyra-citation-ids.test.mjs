@@ -37,3 +37,22 @@ test('external citations reject unsafe link schemes and embedded credentials', (
   assert.equal(isSafeEyraSourceUrl('https://doi.org/10.1000/example'), true);
   assert.equal(isSafeEyraSourceUrl('https://openalex.org/W100'), true);
 });
+
+test('ambiguous duplicate citation IDs fail closed without attaching either record', () => {
+  const result = checkEyraCitationIds('Compare [P1] and [P2].', [
+    ...sources, { id: 'P1', title: 'Conflicting publication' },
+  ]);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.invalidIds, ['P1']);
+  assert.deepEqual(result.citedSources.map(source => source.id), ['P2']);
+});
+
+test('malformed retrieval records cannot crash or validate invented citations', () => {
+  const result = checkEyraCitationIds('Evidence [P1] and [F8].', [
+    null, undefined, {}, { id: 1 }, { id: 'P1' },
+  ]);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.invalidIds, ['F8']);
+  assert.deepEqual(result.citedSources.map(source => source.id), ['P1']);
+  assert.equal(checkEyraCitationIds('[P1]', { id: 'P1' }).valid, false);
+});
