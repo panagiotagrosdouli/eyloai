@@ -58,3 +58,13 @@ test('descriptive correlation UI reports tie-corrected Kendall tau-b without inf
   assert.match(source, /Kendall τ-b measures ordinal association with correction for ties/);
   assert.match(source, /all three correlations use all pairs/);
 });
+
+test('one-way ANOVA exposes classical and Welch methods with method-specific output', () => {
+  assert.match(source, /aria-label="ANOVA method"/);
+  assert.match(source, /Classical \(equal variances\)/);
+  assert.match(source, /Welch \(unequal variances\)/);
+  assert.match(source, /researchWelchAnova/);
+  assert.match(source, /result\.kind === 'one-way-anova' \? <div/);
+  assert.match(source, /Welch ANOVA results/);
+  assert.match(source, /exportResearchAnovaCsv\(result\)/);
+});
