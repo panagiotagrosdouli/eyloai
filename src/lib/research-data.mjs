@@ -13,7 +13,7 @@ export const DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE = 5;
 export const DATA_LAB_CONFIDENCE_LEVELS = Object.freeze([0.90, 0.95, 0.99]);
 const DATA_LAB_SCATTER_LIMIT = 500;
 
-function parseRows(text) {
+function parseRows(text, limits) {
   const rows = [];
   let row = [];
   let field = '';
@@ -21,17 +21,40 @@ function parseRows(text) {
   let quoteClosed = false;
   let recordHasQuotes = false;
 
+  function appendCharacter(character) {
+    // Headers have their own length limit after trimming. Bound raw fields
+    // during parsing to avoid retaining oversized data cells.
+    if (rows.length > 0 && field.length + character.length > limits.fieldCharacters) {
+      throw new Error(`A cell in row ${rows.length + 1} is too long.`);
+    }
+    field += character;
+  }
+
+  function appendField() {
+    if (row.length >= limits.columns) {
+      if (rows.length === 0) throw new Error('The CSV exceeds the 50-column limit.');
+      throw new Error(`Row ${rows.length + 1} has a different number of columns.`);
+    }
+    row.push(field);
+  }
+
+  function appendRecord() {
+    if (!(row.length > 1 || row.some(cell => cell !== '') || recordHasQuotes)) return;
+    if (rows.length >= limits.rows + 1) throw new Error('The CSV exceeds the 10,000 data-row limit.');
+    rows.push(row);
+  }
+
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
     if (quoted) {
       if (character === '"' && text[index + 1] === '"') {
-        field += '"';
+        appendCharacter('"');
         index += 1;
       } else if (character === '"') {
         quoted = false;
         quoteClosed = true;
       } else {
-        field += character;
+        appendCharacter(character);
       }
       continue;
     }
@@ -44,25 +67,25 @@ function parseRows(text) {
       quoted = true;
       recordHasQuotes = true;
     } else if (character === ',') {
-      row.push(field);
+      appendField();
       field = '';
       quoteClosed = false;
     } else if (character === '\n' || character === '\r') {
       if (character === '\r' && text[index + 1] === '\n') index += 1;
-      row.push(field);
+      appendField();
       field = '';
       quoteClosed = false;
-      if (row.length > 1 || row.some((cell) => cell !== '') || recordHasQuotes) rows.push(row);
+      appendRecord();
       row = [];
       recordHasQuotes = false;
     } else {
-      field += character;
+      appendCharacter(character);
     }
   }
 
   if (quoted) throw new Error('A quoted CSV field is not closed.');
-  row.push(field);
-  if (row.length > 1 || row.some((cell) => cell !== '') || recordHasQuotes) rows.push(row);
+  appendField();
+  appendRecord();
   return rows;
 }
 
@@ -74,7 +97,7 @@ export function parseResearchCsv(input, limits = DATA_LAB_LIMITS) {
   if (typeof input !== 'string' || !input.trim()) throw new Error('Choose a non-empty CSV file.');
   if (new TextEncoder().encode(input).byteLength > limits.bytes) throw new Error('The CSV exceeds the 5 MB limit.');
 
-  const rows = parseRows(input.replace(/^\uFEFF/, ''));
+  const rows = parseRows(input.replace(/^\uFEFF/, ''), limits);
   if (rows.length < 2) throw new Error('The CSV needs a header row and at least one data row.');
   if (rows.length - 1 > limits.rows) throw new Error('The CSV exceeds the 10,000 data-row limit.');
 
