@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import LandingPreview from "@/components/marketing/LandingPreview";
 import ProductEcosystem from "@/components/marketing/ProductEcosystem";
-import AppearanceChoice from "@/components/marketing/AppearanceChoice";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import "./landing.css";
 
@@ -99,7 +98,6 @@ export default function Landing() {
   }, [menuOpen]);
   return (
     <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
-      <AppearanceChoice />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
