@@ -89,7 +89,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const qualityFindings = useMemo(() => reviewProposalDraft({ sections, methodologyPlan: methodology, papers: linkedPapers, requirements: proposalMode === 'grant_proposal' ? grantContext?.requirements || null : null }), [sections, methodology, linkedPapers, proposalMode, grantContext]);
   const grantDraftReady = proposalMode !== 'grant_proposal' || (hasConfirmedCriticalGrantRequirements(grantContext) && generationRun?.status === 'complete' && generationRun?.output_kind === 'grant_proposal' && generationRun?.grant_call?.review_snapshot === grantContext?.review_snapshot && Array.isArray(aiDraft?.work_packages) && aiDraft.work_packages.length > 0);
   const exportApproved = Boolean(grantDraftReady && !generating && !dirty && researcherReview?.approved === true && researcherReview.draft_revision === draftRevision);
-  const hasDraft = Boolean(aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
+  const [manualDraft, setManualDraft] = useState(false);
+  const hasDraft = Boolean(manualDraft || aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
   const citedIds = [...sections, ...Object.values(methodology)].flatMap(section => (section?.claims || []).flatMap(claim => claim.source_ids || []));
   const bibliography = useMemo(() => bibliographyForProposal(linkedPapers, [...selectedIds, ...citedIds]), [linkedPapers, selectedIds.join('|'), citedIds.join('|')]);
 
@@ -138,6 +139,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   };
 
   const generateCompleteProposal = async (resume = false) => {
+    if (generating || saving || extractingCall || controllerRef.current) return;
     setError(''); setMessage('');
     const idea = question.trim();
     if (idea.length < 8) { setError('Describe the research idea in at least 8 characters.'); return; }
@@ -331,17 +333,46 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     } finally { setSaving(false); }
   };
 
-  const updateClaim = (sectionId, index, value, methodTopic = null) => {
+  const editClaimList = (sectionId, methodTopic, transform) => {
+    if (saving || generating) return;
     markResearcherEdit();
-    if (methodTopic) setMethodology(current => ({ ...current, [methodTopic]: { ...current[methodTopic], claims: current[methodTopic].claims.map((claim, item) => item === index ? { ...claim, text: value, origin: 'researcher' } : claim) } }));
-    else setSections(current => current.map(section => section.section_id !== sectionId ? section : ({ ...section, claims: section.claims.map((claim, item) => item === index ? { ...claim, text: value, origin: 'researcher' } : claim) })));
+    if (methodTopic) {
+      setMethodology(current => {
+        const field = current[methodTopic] || { status: 'needs_input', claims: [] };
+        return { ...current, [methodTopic]: transform(field) };
+      });
+    } else {
+      setSections(current => {
+        const field = current.find(section => section.section_id === sectionId);
+        return field
+          ? current.map(section => section.section_id === sectionId ? transform(section) : section)
+          : [...current, transform({ section_id: sectionId, status: 'needs_input', claims: [] })];
+      });
+    }
   };
 
-  const updateStatus = (sectionId, status, methodTopic = null) => {
-    markResearcherEdit();
-    if (methodTopic) setMethodology(current => ({ ...current, [methodTopic]: { ...current[methodTopic], status } }));
-    else setSections(current => current.map(section => section.section_id === sectionId ? { ...section, status } : section));
+  const addClaim = (sectionId, methodTopic = null) => editClaimList(sectionId, methodTopic, field => ({
+    ...field, status: field.status === 'not_applicable' ? 'needs_input' : field.status,
+    claims: field.claims.length >= 10 ? field.claims : [...field.claims, { heading: '', text: '', kind: 'proposal', source_ids: [], origin: 'researcher' }],
+  }));
+
+  const removeClaim = (sectionId, index, methodTopic = null) => {
+    if (!window.confirm('Remove this statement from your proposal?')) return;
+    editClaimList(sectionId, methodTopic, field => ({ ...field, claims: field.claims.filter((_, item) => item !== index) }));
   };
+
+  const changeClaim = (sectionId, index, patch, methodTopic = null) => editClaimList(sectionId, methodTopic, field => ({
+    ...field, claims: field.claims.map((claim, item) => item === index ? { ...claim, ...patch, origin: 'researcher' } : claim),
+  }));
+
+  const updateClaim = (sectionId, index, value, methodTopic = null) =>
+    changeClaim(sectionId, index, { text: value }, methodTopic);
+
+  const updateStatus = (sectionId, status, methodTopic = null) =>
+    editClaimList(sectionId, methodTopic, field => ({ ...field, status }));
+
+  const updateRationale = (sectionId, rationale, methodTopic = null) =>
+    editClaimList(sectionId, methodTopic, field => ({ ...field, rationale }));
 
   const applyLatest = () => {
     markResearcherEdit(); researcherEditedRef.current = false;
@@ -400,12 +431,14 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   };
 
   const sourceMap = new Map(bibliography.map(source => [source.id, source]));
-  const renderClaims = (claims, sectionId, methodTopic = null) => claims.length ? <div className="mt-3 space-y-4">{claims.map((claim, index) => <div key={`${sectionId}-${index}`} className="rounded-lg bg-secondary/30 p-3">
-    {claim.heading && <p className="text-sm font-semibold">{claim.heading}</p>}
-    <textarea aria-label={`${methodTopic ? METHODOLOGY_TOPICS.find(topic => topic.id === methodTopic)?.label : PROPOSAL_SECTIONS.find(section => section.id === sectionId)?.label} statement ${index + 1}`} value={claim.text} onChange={event => updateClaim(sectionId, index, event.target.value, methodTopic)} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6" />
+  const renderClaims = (claims, sectionId, methodTopic = null) => <div><div className="mt-3 space-y-4">{claims.map((claim, index) => <div key={`${sectionId}-${index}`} className="rounded-lg bg-secondary/30 p-3">
+    <div className="flex items-center justify-between gap-2"><input aria-label={`Statement ${index + 1} heading`} value={claim.heading || ''} maxLength={180} disabled={saving || generating} onChange={event => changeClaim(sectionId, index, { heading: event.target.value }, methodTopic)} placeholder="Optional statement heading" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium" /><button type="button" disabled={saving || generating} onClick={() => removeClaim(sectionId, index, methodTopic)} className="min-h-10 rounded-lg px-3 text-xs text-destructive">Remove</button></div>
+    <textarea aria-label={`${methodTopic ? METHODOLOGY_TOPICS.find(topic => topic.id === methodTopic)?.label : PROPOSAL_SECTIONS.find(section => section.id === sectionId)?.label} statement ${index + 1}`} value={claim.text} maxLength={8000} disabled={saving || generating} onChange={event => updateClaim(sectionId, index, event.target.value, methodTopic)} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6" />
+    <div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="text-xs font-medium">Statement type<select disabled={saving || generating} value={claim.kind} onChange={event => changeClaim(sectionId, index, { kind: event.target.value }, methodTopic)} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2"><option value="proposal">Proposed plan</option><option value="open_question">Open question</option><option value="source_fact">Source fact</option><option value="interpretation">Interpretation</option></select></label><label className="text-xs font-medium">Attach a project source<select disabled={saving || generating} value="" onChange={event => { if (linkedById.has(event.target.value)) changeClaim(sectionId, index, { source_ids: [...new Set([...(claim.source_ids || []), event.target.value])] }, methodTopic); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2"><option value="">Choose a source</option>{linkedPapers.filter(paper => !(claim.source_ids || []).map(String).includes(String(paper.id))).map(paper => <option key={paper.id} value={String(paper.id)}>{paper.title || 'Untitled source'}</option>)}</select></label></div>
+    {!!claim.source_ids?.length && <div className="mt-2 flex flex-wrap gap-1">{claim.source_ids.map(id => <button key={id} type="button" disabled={saving || generating} onClick={() => changeClaim(sectionId, index, { source_ids: claim.source_ids.filter(sourceId => sourceId !== id) }, methodTopic)} className="rounded border border-border px-2 py-1 text-xs">Remove citation: {linkedById.get(String(id))?.title || 'Unavailable record'}</button>)}</div>}
     <p className="mt-2 text-xs text-muted-foreground">{claim.kind === 'source_fact' ? 'Source fact' : claim.kind === 'interpretation' ? 'EYRA interpretation' : claim.kind === 'proposal' ? 'Proposed plan' : 'Open question'} · {claim.origin === 'researcher' ? 'Researcher edited' : 'EYRA draft'}</p>
     {claim.source_ids?.length ? <ul className="mt-2 space-y-1">{claim.source_ids.map(id => { const source = sourceMap.get(String(id)); const href = source && safeResearchSourceUrl(source); return <li key={id} className="text-xs">{source ? <a href={href || undefined} target={href ? '_blank' : undefined} rel={href ? 'noopener noreferrer' : undefined} className="inline-flex min-h-8 items-center gap-1 text-primary underline-offset-2 hover:underline">{source.authors} ({source.year}) — {source.title}{href && <ExternalLink size={12} aria-hidden="true" />}</a> : <span className="text-destructive">Linked project source unavailable</span>}</li>; })}</ul> : <p className="mt-2 text-xs text-muted-foreground">{claim.kind === 'source_fact' || claim.kind === 'interpretation' ? 'Missing source citation. Check the original evidence or rewrite this statement as a proposed idea.' : 'No source citation. This is a proposal or open question, not a validated finding.'}</p>}
-  </div>)}</div> : <p className="mt-2 text-sm italic text-muted-foreground">No draft content. Use “Needs researcher input” or add content after generation.</p>;
+  </div>)}</div>{!claims.length && <p className="mt-2 text-sm italic text-muted-foreground">No draft content yet. Add a statement or keep this section marked as needing input.</p>}<button type="button" disabled={saving || generating || claims.length >= 10} onClick={() => addClaim(sectionId, methodTopic)} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">Add statement</button></div>;
 
   return <section className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="research-proposal-builder-title">
     <header>
@@ -502,11 +535,12 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       })}</ul></section>}
       {generationRun.planning?.open_questions?.length > 0 && <section className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4" aria-label="Unresolved scientific questions"><h4 className="font-semibold">Open scientific questions</h4><p className="mt-1 text-xs text-muted-foreground">These questions were not answered by the planning step and require researcher judgment or further evidence.</p><ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{generationRun.planning.open_questions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></section>}
     </>}
-    {hasDraft && sections.length > 0 && <div className="space-y-3" aria-label="Editable research proposal draft">{PROPOSAL_SECTIONS.map(definition => {
+    {!hasDraft && proposalMode === "academic_proposal" && <button type="button" disabled={generating || saving} onClick={() => { setManualDraft(true); markResearcherEdit(); }} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Start an editable blank proposal</button>}
+    {hasDraft && <div className="space-y-3" aria-label="Editable research proposal draft">{PROPOSAL_SECTIONS.map(definition => {
       const section = sections.find(item => item.section_id === definition.id) || { section_id: definition.id, status: 'needs_input', claims: [] };
       return <section key={definition.id} className="rounded-xl border border-border p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-base font-semibold">{definition.label}</h4><label className="text-xs text-muted-foreground">Section status<select aria-label={`${definition.label} status`} value={section.status} onChange={event => updateStatus(definition.id, event.target.value)} className="ml-2 min-h-9 rounded-lg border border-border bg-background px-2 text-xs">{PROPOSAL_STATUSES.map(status => <option key={status} value={status}>{status === 'drafted' ? 'Drafted' : status === 'not_applicable' ? 'Not applicable' : 'Needs input'}</option>)}</select></label></div>
-        {definition.id === 'bibliography' ? <ol className="mt-3 space-y-3 pl-5 text-sm leading-6">{bibliography.map(source => <li key={source.id}><textarea aria-label={`Bibliography entry for ${source.title}`} value={bibliographyEntries[source.id] ?? defaultBibliographyEntry(source)} onChange={event => { markResearcherEdit(); setBibliographyEntries(current => ({ ...current, [source.id]: event.target.value })); }} rows={2} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6" />{source.doi && <p className="text-xs text-muted-foreground">DOI: {source.doi}</p>}{safeResearchSourceUrl(source) && <a className="inline-flex min-h-8 items-center gap-1 text-xs text-primary" href={safeResearchSourceUrl(source)} target="_blank" rel="noopener noreferrer">Open verified project record <ExternalLink size={12} aria-hidden="true" /></a>}</li>)}{!bibliography.length && <li className="list-none italic text-muted-foreground">No selected scholarly records.</li>}</ol> : section.status === 'not_applicable' ? <p className="mt-2 text-sm italic text-muted-foreground">Marked not applicable. Existing draft text is preserved in case you change this status.</p> : renderClaims(section.claims, definition.id)}
-        {definition.id === 'research_methodology' && <div className="mt-4 space-y-3 rounded-lg bg-secondary/20 p-3"><h5 className="text-sm font-semibold">Proposed methodology plan</h5>{METHODOLOGY_TOPICS.map(topic => { const field = methodology[topic.id] || { status: 'needs_input', claims: [] }; return <div key={topic.id} className="border-t border-border/70 pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h6 className="text-sm font-medium">{topic.label}</h6><label className="text-xs text-muted-foreground">Status<select aria-label={`${topic.label} status`} value={field.status} onChange={event => updateStatus('', event.target.value, topic.id)} className="ml-2 min-h-9 rounded-lg border border-border bg-background px-2">{PROPOSAL_STATUSES.map(status => <option key={status} value={status}>{status === 'drafted' ? 'Proposed' : status === 'not_applicable' ? 'Not applicable' : 'Needs input'}</option>)}</select></label></div>{field.status === 'not_applicable' ? <p className="mt-2 text-sm italic text-muted-foreground">Marked not applicable. Existing draft text is preserved.</p> : renderClaims(field.claims, '', topic.id)}</div>; })}</div>}
+        {definition.id === 'bibliography' ? <ol className="mt-3 space-y-3 pl-5 text-sm leading-6">{bibliography.map(source => <li key={source.id}><textarea aria-label={`Bibliography entry for ${source.title}`} value={bibliographyEntries[source.id] ?? defaultBibliographyEntry(source)} onChange={event => { markResearcherEdit(); setBibliographyEntries(current => ({ ...current, [source.id]: event.target.value })); }} rows={2} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6" />{source.doi && <p className="text-xs text-muted-foreground">DOI: {source.doi}</p>}{safeResearchSourceUrl(source) && <a className="inline-flex min-h-8 items-center gap-1 text-xs text-primary" href={safeResearchSourceUrl(source)} target="_blank" rel="noopener noreferrer">Open project source record <ExternalLink size={12} aria-hidden="true" /></a>}</li>)}{!bibliography.length && <li className="list-none italic text-muted-foreground">No selected scholarly records.</li>}</ol> : section.status === 'not_applicable' ? <label className="mt-3 block text-sm">Why is this section not applicable?<textarea disabled={saving || generating} value={section.rationale || ''} maxLength={2000} onChange={event => updateRationale(definition.id, event.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background p-2" /><span className="block text-xs text-muted-foreground">Existing statements are preserved but excluded from export.</span></label> : renderClaims(section.claims, definition.id)}
+        {definition.id === 'research_methodology' && <div className="mt-4 space-y-3 rounded-lg bg-secondary/20 p-3"><h5 className="text-sm font-semibold">Proposed methodology plan</h5>{METHODOLOGY_TOPICS.map(topic => { const field = methodology[topic.id] || { status: 'needs_input', claims: [] }; return <div key={topic.id} className="border-t border-border/70 pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h6 className="text-sm font-medium">{topic.label}</h6><label className="text-xs text-muted-foreground">Status<select aria-label={`${topic.label} status`} value={field.status} onChange={event => updateStatus('', event.target.value, topic.id)} className="ml-2 min-h-9 rounded-lg border border-border bg-background px-2">{PROPOSAL_STATUSES.map(status => <option key={status} value={status}>{status === 'drafted' ? 'Proposed' : status === 'not_applicable' ? 'Not applicable' : 'Needs input'}</option>)}</select></label></div>{field.status === 'not_applicable' ? <label className="mt-2 block text-sm">Why is this topic not applicable?<textarea disabled={saving || generating} value={field.rationale || ''} maxLength={2000} rows={2} onChange={event => updateRationale('', event.target.value, topic.id)} className="mt-1 w-full rounded-lg border border-border bg-background p-2" /></label> : renderClaims(field.claims, '', topic.id)}</div>; })}</div>}
         {definition.id !== 'bibliography' && <label className="mt-3 block text-xs font-medium text-muted-foreground">Researcher-authored addition<textarea value={sectionNotes[definition.id] || ''} onChange={event => { markResearcherEdit(); setSectionNotes(current => ({ ...current, [definition.id]: event.target.value })); }} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal leading-6" placeholder="Add your own notes without replacing the generated draft" /></label>}
       </section>;
     })}</div>}

@@ -376,10 +376,11 @@ export function exportResearchProposalMarkdown({ question, researchType, discipl
         lines.push(`### ${topic.label}`, '');
         if (field.status !== 'drafted') lines.push(`_${field.status === 'not_applicable' ? 'Not applicable for this proposal type.' : 'Requires researcher input.'}_`, '');
         if (field.status !== 'not_applicable') lines.push(...claimsMarkdown(field.claims, sourceMap, bibliographyEntries), '');
+        else lines.push(`**Rationale:** ${field.rationale?.trim() || 'Requires researcher input.'}`, '');
       }
     }
     const section = byId.get(definition.id);
-    if (section?.status === 'not_applicable') lines.push('_Marked not applicable for this research type._', '');
+    if (section?.status === 'not_applicable') lines.push('_Marked not applicable for this research type._', '', `**Rationale:** ${section.rationale?.trim() || 'Requires researcher input.'}`, '');
     else if (section?.status === 'needs_input') lines.push('_Requires researcher input._', '');
     if (section?.status !== 'not_applicable') lines.push(...claimsMarkdown(section?.claims, sourceMap, bibliographyEntries));
     if (sectionNotes[definition.id]?.trim()) lines.push(`\n**Researcher-authored addition:** ${sectionNotes[definition.id].trim()}`);

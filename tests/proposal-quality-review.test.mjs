@@ -58,3 +58,19 @@ test('Greek objectives and questions participate in lexical screening', () => {
   assert.match(finding.details, /[1-9]\d* shared substantive term/);
   assert.equal(finding.status, 'human_review_required');
 });
+
+
+test('bibliography derives from actual project sources rather than generated claims', () => {
+  const sections = structuredClone(completeSections);
+  sections.find(s => s.section_id === 'bibliography').claims = [];
+  assert.equal(reviewProposalDraft({ sections, methodologyPlan: methods, papers: [paper] })[0].status, 'passed');
+  assert.match(reviewProposalDraft({ sections, methodologyPlan: methods })[0].details, /Bibliography/);
+});
+test('not-applicable rationale is distinct from hidden draft content', () => {
+  const sections = structuredClone(completeSections);
+  const field = sections.find(s => s.section_id === 'hypotheses');
+  field.status = 'not_applicable';
+  assert.match(reviewProposalDraft({ sections, methodologyPlan: methods, papers: [paper] })[0].details, /Testable Hypotheses/);
+  field.rationale = 'Exploratory qualitative design does not test a prespecified hypothesis.';
+  assert.equal(reviewProposalDraft({ sections, methodologyPlan: methods, papers: [paper] })[0].status, 'passed');
+});

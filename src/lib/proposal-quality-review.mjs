@@ -6,13 +6,13 @@ export function reviewProposalDraft({ sections = [], methodologyPlan = {}, paper
   const sectionsById = new Map(sections.map(section => [section.section_id, section]));
   const sourceById = new Map(papers.filter(paper => paper?.id).map(paper => [String(paper.id), paper]));
   const claims = [
-    ...sections.flatMap(section => (section.claims || []).map(claim => ({ ...claim, section_id: section.section_id }))),
-    ...Object.entries(methodologyPlan).flatMap(([topic, field]) => (field?.claims || []).map(claim => ({ ...claim, section_id: topic }))),
+    ...sections.filter(section => section.status !== 'not_applicable').flatMap(section => (section.claims || []).map(claim => ({ ...claim, section_id: section.section_id }))),
+    ...Object.entries(methodologyPlan).filter(([, field]) => field?.status !== 'not_applicable').flatMap(([topic, field]) => (field?.claims || []).map(claim => ({ ...claim, section_id: topic }))),
   ];
   const add = (pass, label, status, details, action) => findings.push({ pass, label, status, details, action });
   const hasContent = field => Array.isArray(field?.claims) && field.claims.some(claim => typeof claim?.text === 'string' && claim.text.trim().length > 0);
-  const isIncomplete = field => !field || !['drafted', 'not_applicable'].includes(field.status) || !hasContent(field);
-  const missingSections = PROPOSAL_SECTIONS.filter(({ id }) => isIncomplete(sectionsById.get(id))).map(({ label }) => label);
+  const isIncomplete = field => !field || (field.status === 'not_applicable' ? !String(field.rationale || '').trim() : field.status !== 'drafted' || !hasContent(field));
+  const missingSections = PROPOSAL_SECTIONS.filter(({ id }) => id === 'bibliography' ? !sourceById.size : isIncomplete(sectionsById.get(id))).map(({ label }) => label);
   const duplicateSections = sections.length - sectionsById.size;
   add('A', 'Required-section completeness', missingSections.length || duplicateSections ? 'needs_review' : 'passed', missingSections.length || duplicateSections ? [missingSections.length ? `Sections requiring researcher input: ${missingSections.join(', ')}.` : '', duplicateSections ? `${duplicateSections} duplicate section(s) need reconciliation.` : ''].filter(Boolean).join(' ') : 'Every required section has content or a recorded not-applicable explanation. Scientific adequacy still requires review.', 'Complete, remove or mark each section not applicable with a rationale.');
 
@@ -32,7 +32,7 @@ export function reviewProposalDraft({ sections = [], methodologyPlan = {}, paper
 
   const evidenceClaims = claims.filter(claim => ['source_fact', 'interpretation', 'finding', 'conclusion'].includes(String(claim.kind || '').toLowerCase()));
   const unsupportedEvidenceLabels = evidenceClaims.filter(claim => !(claim.source_ids || []).length);
-  add('E', 'Evidence and source support', 'human_review_required', `${evidenceClaims.length} source-sensitive claim(s) were classified; ${unsupportedEvidenceLabels.length} have no linked source ID. A linked citation does not show that it supports a claim.`, 'Check each original source for the claim, context, population, result and limitation; link evidence or rewrite unsupported statements.');
+  add('E', 'Evidence and source support', unsupportedEvidenceLabels.length ? 'needs_review' : 'human_review_required', `${evidenceClaims.length} source-sensitive claim(s) were classified; ${unsupportedEvidenceLabels.length} have no linked source ID. A linked citation does not show that it supports a claim.`, 'Check each original source for the claim, context, population, result and limitation; link evidence or rewrite unsupported statements.');
 
   const timeline = sectionsById.get('research_timeline')?.claims || [];
   const dateTokens = timeline.flatMap(claim => String(claim.text || '').match(/\b(?:20\d{2}|\d{1,2}\s+months?|Q[1-4])\b/gi) || []);
