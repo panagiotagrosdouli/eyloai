@@ -40,3 +40,15 @@ test('one-sample t test is local, disclosure-aware, and reports assumptions and 
   assert.match(source, /<0\.001/);
   assert.doesNotMatch(source, /fetch\(.*oneSample/);
 });
+
+test('independent test defaults to Welch and exposes a pooled Student option', () => {
+  assert.match(source, /const \[method, setMethod\] = useState\('welch'\)/);
+  assert.match(source, /aria-label="Independent test outcome"/);
+  assert.match(source, /aria-label="Independent test group"/);
+  assert.match(source, /aria-label="Independent test method"/);
+  assert.match(source, /Welch is the default/);
+  assert.match(source, /equal population variances are justified/);
+  assert.match(source, /Cohen’s d \(pooled SD\)/);
+  assert.match(source, /independentResearchTTest/);
+  assert.match(source, /exportIndependentResearchTTestCsv/);
+});

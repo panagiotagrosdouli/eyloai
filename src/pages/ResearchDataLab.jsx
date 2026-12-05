@@ -14,6 +14,8 @@ import {
   getResearchDataChartRows,
   oneSampleTTest,
   pairedResearchTTest,
+  independentResearchTTest,
+  exportIndependentResearchTTestCsv,
   exportPairedResearchTTestCsv,
   parseResearchCsv,
   summarizeResearchData,
@@ -80,6 +82,55 @@ function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel 
             ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
           <p className="text-xs text-muted-foreground">H₀: mean paired difference = 0. H₁: mean paired difference ≠ 0. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+
+function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const [method, setMethod] = useState('welch');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => independentResearchTTest(dataset, a, b, { minimumCellSize, confidenceLevel, method }), [dataset, a, b, minimumCellSize, confidenceLevel, method]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="independent-test-title">
+      <h2 id="independent-test-title" className="text-lg font-semibold">Independent-samples mean test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare exactly two independent groups. Welch is the default; choose pooled Student only when equal population variances are justified.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="Independent test outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="Independent test group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
+          <select aria-label="Independent test method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            <option value="welch">Welch (unequal variances)</option><option value="student">Student (equal variances)</option>
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportIndependentResearchTTestCsv(result), 'research-independent-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export independent test CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <p className="text-sm break-words">First group: {result.firstLabel} (n={result.n}); second group: {result.secondLabel} (n={result.m}). Difference is first minus second. Excluded rows: {result.skipped}.</p>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['First mean', displayNumber(result.firstMean)], ['Second mean', displayNumber(result.secondMean)], ['Mean difference', displayNumber(result.difference)],
+              ['t statistic (df)', displayNumber(result.statistic) + ' (' + displayNumber(result.df) + ')'],
+              ['Two-sided p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)], ['Cohen’s d (pooled SD)', displayNumber(result.cohensD)],
+              [Math.round(confidenceLevel * 100) + '% CI', displayNumber(result.confidenceInterval.lower) + ' to ' + displayNumber(result.confidenceInterval.upper)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted-foreground">H₀: group population means are equal. H₁: they differ. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
     </section>
@@ -639,6 +690,7 @@ export default function ResearchDataLab() {
           </section>
 
           <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">

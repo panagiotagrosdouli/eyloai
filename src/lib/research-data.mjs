@@ -750,3 +750,73 @@ export function exportPairedResearchTTestCsv(result) {
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
+
+
+/** Two-sided Welch or pooled-variance Student t test for independent groups. */
+export function independentResearchTTest(dataset, outcome, group, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const confidenceLevel = options.confidenceLevel ?? 0.95;
+  const method = options.method ?? 'welch';
+  if (!DATA_LAB_CONFIDENCE_LEVELS.includes(confidenceLevel)) throw new Error('Unsupported confidence level.');
+  if (!['welch', 'student'].includes(method)) throw new Error('Unsupported independent test method.');
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose different numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+  }
+  if (groups.size !== 2) return { available: false, reason: 'Exactly two groups with complete observations are required.' };
+  const entries = [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const [[firstLabel, first], [secondLabel, second]] = entries;
+  if (first.length < minimumCellSize || second.length < minimumCellSize) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  if (first.length < 2 || second.length < 2) return { available: false, reason: 'Each group needs at least two observations.' };
+  const a = numericMoments(first);
+  const b = numericMoments(second);
+  const n = first.length;
+  const m = second.length;
+  if (![a.mean, b.mean, a.sampleStandardDeviation, b.sampleStandardDeviation].every(Number.isFinite)) return { available: false, reason: 'Group statistics exceed numeric range.' };
+  const scale = Math.max(a.sampleStandardDeviation, b.sampleStandardDeviation);
+  if (!(scale > 0)) return { available: false, reason: 'Both groups have zero variation.' };
+  const va = (a.sampleStandardDeviation / scale) ** 2;
+  const vb = (b.sampleStandardDeviation / scale) ** 2;
+  const pooled = Math.sqrt(((n - 1) * va + (m - 1) * vb) / (n + m - 2));
+  const wa = va / n;
+  const wb = vb / m;
+  const df = method === 'student' ? n + m - 2 : (wa + wb) ** 2 / (wa ** 2 / (n - 1) + wb ** 2 / (m - 1));
+  const standardError = scale * (method === 'student' ? pooled * Math.sqrt(1 / n + 1 / m) : Math.sqrt(wa + wb));
+  const difference = a.mean - b.mean;
+  const statistic = difference / standardError;
+  const pValue = Math.max(0, Math.min(1, 2 * studentTCdf(-Math.abs(statistic), df)));
+  const critical = studentTQuantile(1 - (1 - confidenceLevel) / 2, df);
+  const lower = difference - critical * standardError;
+  const upper = difference + critical * standardError;
+  const cohensD = (difference / scale) / pooled;
+  if (!(standardError > 0) || ![df, statistic, pValue, lower, upper, cohensD].every(Number.isFinite)) return { available: false, reason: 'Test results exceed numeric range.' };
+  return { available: true, kind: 'independent-t', method, outcome, group, firstLabel, secondLabel, n, m, skipped, minimumCellSize,
+    firstMean: a.mean, secondMean: b.mean, difference, standardError, statistic, df, pValue, cohensD,
+    confidenceInterval: { level: confidenceLevel, lower, upper },
+    assumptions: ['Observations are independent within and across groups.', 'Outcome distributions are approximately normal, especially with small samples.', ...(method === 'student' ? ['Population variances are equal.'] : [])],
+  };
+}
+
+export function exportIndependentResearchTTestCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'independent-t') {
+    rows.push(['Method', result.method === 'welch' ? 'Welch two-sided t test' : 'Pooled Student two-sided t test'],
+      ['Outcome', result.outcome], ['Grouping variable', result.group], ['First group', result.firstLabel], ['Second group', result.secondLabel],
+      ['First n', result.n], ['Second n', result.m], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
+      ['First mean', result.firstMean], ['Second mean', result.secondMean], ['Difference (first minus second)', result.difference],
+      ['Standard error', result.standardError], ['t', result.statistic], ['df', result.df], ['Two-sided p-value', result.pValue], ["Cohen's d (pooled SD)", result.cohensD],
+      ['Confidence level', result.confidenceInterval.level], ['CI lower', result.confidenceInterval.lower], ['CI upper', result.confidenceInterval.upper],
+      ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}
