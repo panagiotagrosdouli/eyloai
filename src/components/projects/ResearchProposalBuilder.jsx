@@ -1,3 +1,5 @@
+import proposalRegularFont from 'pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url';
+import proposalBoldFont from 'pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf?url';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, Loader2, Save, Sparkles } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -69,6 +71,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const [generating, setGenerating] = useState(false);
   const [extractingCall, setExtractingCall] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -427,8 +430,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     } finally { setSaving(false); }
   };
 
-  const exportMarkdown = () => {
-    if (!exportApproved) return;
+  const proposalExportText = () => {
     const markdown = exportResearchProposalMarkdown({
       question, researchType, discipline: PROPOSAL_DISCIPLINES.find(item => item.id === discipline)?.label || 'Interdisciplinary',
       language, sections, methodologyPlan: methodology, bibliography, bibliographyEntries, sectionNotes,
@@ -438,10 +440,41 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       const raw = grantContext.requirements?.[id]; const items = Array.isArray(raw) ? raw : [raw].filter(Boolean);
       return `### ${label}\n\n${items.map(item => `- **${item.classification}**: ${item.value || 'Missing'}${item.section_or_page ? ` — ${item.section_or_page}` : ''}${item.evidence_quote ? `\n  > ${item.evidence_quote}` : ''}`).join('\n')}`;
     }).join('\n\n')}\n\n### Required call sections\n\n${grantCallSections.map(section => `#### ${section.section_name} (${section.status})\n\n${(section.claims || []).map(claim => `**${claim.heading || section.section_name}**\n\n${claim.text}${claim.source_ids?.length ? `\n\nSources: ${claim.source_ids.join(', ')}` : ''}`).join('\n\n') || 'Requires researcher input.'}`).join('\n\n')}\n\n### Requirement coverage\n\n${(aiDraft?.requirement_coverage || []).map(item => `- ${item.requirement_id}: **${item.status}** — ${item.note}`).join('\n')}\n\n### Work packages\n\n${grantWorkPackages.map((item, index) => `#### ${index + 1}. ${item.title}\n\n${item.objective || ''}\n\n${(item.activities || []).map(value => `- Activity: ${value}`).join('\n')}\n${(item.deliverables || []).map(value => `- Deliverable: ${value}`).join('\n')}`).join('\n\n')}\n\n### Budget notes\n\n${grantBudgetNotes.map(value => `- ${value}`).join('\n')}\n\nAutomated checks do not establish scientific correctness, eligibility, or compliance with the call.` : '';
-    const url = URL.createObjectURL(new Blob([markdown + grantAppendix], { type: 'text/markdown;charset=utf-8' }));
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = proposalMode === 'grant_proposal' ? 'grant-proposal-draft.md' : 'research-proposal-draft.md';
+    return markdown + grantAppendix;
+  };
+  const downloadProposal = (blob, extension) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${proposalMode === 'grant_proposal' ? 'grant' : 'research'}-proposal-draft.${extension}`;
     document.body.append(anchor);
     try { anchor.click(); } finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  };
+
+  const exportMarkdown = () => {
+    if (!exportApproved || exporting) return;
+    downloadProposal(new Blob([proposalExportText()], { type: 'text/markdown;charset=utf-8' }), 'md');
+  };
+
+  const exportFormatted = async format => {
+    if (!exportApproved || exporting) return;
+    const revision = localEditRevisionRef.current;
+    const account = userRef.current?.id;
+    const markdown = proposalExportText();
+    setExporting(true); setError('');
+    try {
+      const { createResearchProposalDocx, createResearchProposalPdf } = await import('@/lib/research-proposal-formatted-export.mjs');
+      let blob;
+      if (format === 'docx') blob = await createResearchProposalDocx(markdown);
+      else {
+        const responses = await Promise.all([fetch(proposalRegularFont), fetch(proposalBoldFont)]);
+        if (responses.some(response => !response.ok)) throw new Error('Font assets unavailable');
+        const [regularFont, boldFont] = await Promise.all(responses.map(response => response.arrayBuffer()));
+        blob = await createResearchProposalPdf(markdown, { regularFont, boldFont });
+      }
+      if (revision !== localEditRevisionRef.current || account !== userRef.current?.id) throw new Error('Proposal changed during export');
+      downloadProposal(blob, format);
+      setMessage('Researcher-reviewed draft exported.');
+    } catch { setError('The formatted file could not be exported, or the proposal changed. Your editable draft remains available. Review and retry.'); }
+    finally { setExporting(false); }
   };
 
   const sourceMap = new Map(bibliography.map(source => [source.id, source]));
@@ -508,7 +541,8 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       {generating && controllerRef.current && <button type="button" onClick={() => controllerRef.current?.abort()} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Cancel generation</button>}
       {generationRun && ['failed', 'paused'].includes(generationRun.status) && <button type="button" onClick={() => generateCompleteProposal(true)} disabled={generating || question.trim() !== generationRun.idea || discipline !== generationRun.discipline || researchType !== (generationRun.research_type || 'other') || language !== generationRun.language || (generationRun.output_kind || 'academic_proposal') !== proposalMode || (proposalMode === 'grant_proposal' && !hasConfirmedCriticalGrantRequirements(grantContext))} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">Resume saved run</button>}
       <button type="button" onClick={save} disabled={saving || generating || !hasDraft || !grantDraftReady} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : 'Save to project'}</button>
-      <button type="button" onClick={exportMarkdown} disabled={!hasDraft || !exportApproved} title={exportApproved ? 'Export researcher-approved revision' : 'Save and approve this exact revision before export'} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />Export Markdown</button>
+      <button type="button" onClick={exportMarkdown} disabled={!hasDraft || !exportApproved || exporting} title={exportApproved ? 'Export researcher-approved revision' : 'Save and approve this exact revision before export'} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />Export Markdown</button>
+      {['docx', 'pdf'].map(format => <button key={format} type="button" disabled={!hasDraft || !exportApproved || exporting} onClick={() => exportFormatted(format)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />{exporting ? 'Preparing export…' : `Export ${format.toUpperCase()}`}</button>)}
       {researcherEdited && aiDraft && <button type="button" onClick={applyLatest} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Apply latest draft</button>}
       <span role="status" className="self-center text-xs text-muted-foreground">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : stored.updated_at ? 'Saved project version' : 'Not saved yet'}</span>
     </div>
