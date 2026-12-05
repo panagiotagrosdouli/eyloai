@@ -118,7 +118,7 @@ The integrated automated test/build suite covers auth and session boundaries, ac
 
 - The repository's default branch is `main`. Its observed head is `5949157848efbf672d60a50765b8bbbb93dcfd5a` (merge PR #809, “Fix Supervision snapshot RPC product fixture”), committed 2026-12-04 19:25 UTC. The main head advanced beyond the 2026-12-03 integrated-candidate checkpoint; this entry does not claim that candidate was pushed or merged.
 - GitHub reports the main commit's combined status as `success`; its Vercel status check says “Deployment has completed.” The check API does not establish whether that deployment is production or a reviewed acceptance deployment, so no production release claim is made.
-- Exact-head GitHub checks observed on main: `deploy`, `build` (two runs), `build-and-benchmark`, `verify`, and `imports` completed successfully on 2026-12-04. `Supabase Preview` completed with failure. A passing build or deploy check does not override the failed Supabase Preview or prove hosted migration/auth acceptance.
+- Exact-head GitHub checks observed on main: `deploy`, `build` (two runs), `build-and-benchmark`, `verify`, and `imports` completed successfully on 2026-12-04. The Supabase Preview check was skipped because the branch is not associated with a Supabase Branch. The skipped preview does not indicate a code failure, and it also does not prove hosted migration/auth acceptance.
 - No local repository checkout is present in the execution workspace. Consequently, this checkpoint did not run `npm ci`, `npm run check`, browser tests, or database tests and makes no local test claim.
 
 ### Open PR and release-issue inventory
