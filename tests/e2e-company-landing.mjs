@@ -439,7 +439,7 @@ try {
   await page.goto(`${base}#ecosystem`);
   await page
     .getByRole("link", {
-      name: "Create a workspace to use Research journey",
+      name: "Research journey",
       exact: true,
     })
     .click();
