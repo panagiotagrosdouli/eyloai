@@ -61,7 +61,11 @@ test('research journey is protected and discoverable across existing workflows',
   assert.ok(home.includes("href: '/research-journey'"));
   assert.ok(tools.includes("href: '/research-journey'"));
   assert.ok(projectPage.includes("'/research-journey?project_id='"));
-  assert.ok(gaps.includes("base44.entities.SavedPaper.filter({ project_id: requestedProjectId }"));
+  assert.ok(gaps.includes("base44.entities.SavedPaper.filterPage({ project_id: requestedProjectId }"));
+  assert.ok(gaps.includes("base44.entities.SavedPaper.listPage('-created_date', RESEARCH_GAP_PAPER_PAGE_SIZE, 0, ownerId)"));
+  assert.ok(gaps.includes('base44.entities.Project.listPage'));
+  assert.ok(gaps.includes('Load older saved papers'));
+  assert.ok(gaps.includes('<ResearchGapsWorkspace key={user.id} ownerId={user.id} />'));
   assert.ok(gaps.includes('Project.get(requestedProjectId)'));
 });
 
