@@ -17,6 +17,17 @@ This checkpoint supersedes the earlier snapshot reproduced below. Historical PR 
 - Tools personalization #829 was closed without merge. Current-main implementation candidate [#844](https://github.com/panagiotagrosdouli/eyloai/pull/844) adds owner-keyed favorites/recents and deletion cleanup. Exact local `TMPDIR=.tmp npm run check` passed with 1,912 tests; Build and Quality Gate passed, Product Quality was running. Vercel failed on its free daily quota.
 - #830 earlier tracker conflicts with current main metadata; this handover preserves its historical inventory, not its obsolete current-status claims.
 
+## Competitive audit — first product slice: Research Data Lab
+
+Snapshot taken 2026-12-05 from official product documentation; this begins the audit and does not represent a 77-product comparison.
+
+| Product | Verified competitor capabilities | Current EYLO gap and product implication |
+| --- | --- | --- |
+| jamovi | Built-in one-sample, independent and paired t-tests; one-way ANOVA supports Welch and classical variants, diagnostics and post-hoc options; analyses and results can be saved together. [Features](https://www.jamovi.org/features.html) · [One-way ANOVA reference](https://docs.jamovi.org/jmv/jmv_anovaOneW.html) | The EYLO candidate offers a browser-local classical one-way ANOVA and carefully bounded aggregate exports, but has no Welch ANOVA, post-hoc comparisons or assumption tests. Prioritize a validated unequal-variance method and clear limitations before expanding inference. |
+| JASP | Offers frequentist and Bayesian variants for t-tests, ANOVA and correlation, with annotated outputs and OSF integration. [Features](https://jasp-stats.org/features/) · [Overview](https://jasp-stats.org/) | Bayesian analyses and connected reproducible reports are not in the current EYLO Data Lab scope. Evaluate demand and scientific review requirements before adding either. |
+
+This comparison is feature-level only; no hands-on usability, pricing, privacy-policy or performance test was performed. Continue the same source-backed comparison for each of the 77 registered products and record which gaps are verified, prioritized, implemented and accepted.
+
 ## Next executable tasks
 
 1. Finish exact-head Product Quality on #839, #844 and #845; review every final diff and reconcile any main movement before merge. Vercel Preview is quota-blocked (free daily limit); do not buy an upgrade.
