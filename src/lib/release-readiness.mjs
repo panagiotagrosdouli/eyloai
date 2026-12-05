@@ -40,9 +40,9 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
   if (input?.schema_version !== 1) issues.push('Unsupported or missing evidence schema.');
   if (!SHA.test(expectedCommit || '') || input?.commit !== expectedCommit) issues.push('Evidence must identify the exact reviewed source commit.');
   if (input?.scope !== 'research-workspace-v1') issues.push('The first release scope must be explicit.');
-  if (target.environment !== 'staging' || !REF.test(target.supabase_ref || '') || FORBIDDEN_REFS.has(target.supabase_ref)) issues.push('A separate authorized staging database is required; live and unrelated refs are forbidden.');
+  if (target.environment !== 'staging' || typeof target.supabase_ref !== 'string' || !REF.test(target.supabase_ref) || FORBIDDEN_REFS.has(target.supabase_ref)) issues.push('A separate authorized staging database is required; live and unrelated refs are forbidden.');
   if (target.owner_confirmed !== true || target.connector_verified !== true) issues.push('Owner confirmation and independent connector identity verification are required.');
-  if (!/^team_[\w]+$/.test(target.vercel_team_id || '') || !/^prj_[\w]+$/.test(target.vercel_project_id || '')) issues.push('Exact Vercel team and project identities are missing.');
+  if (typeof target.vercel_team_id !== 'string' || !/^team_[\w]+$/.test(target.vercel_team_id) || typeof target.vercel_project_id !== 'string' || !/^prj_[\w]+$/.test(target.vercel_project_id)) issues.push('Exact Vercel team and project identities are missing.');
   if (target.deployment_environment !== 'preview' || target.deployment_sha !== expectedCommit || target.manifest_sha !== expectedCommit) issues.push('Preview deployment, server provenance and browser manifest must match the reviewed commit.');
   const hasPreviewId = typeof target.vercel_deployment_id === 'string' && VERCEL_DEPLOYMENT_ID.test(target.vercel_deployment_id);
   if (!hasPreviewId) issues.push('The exact immutable Vercel Preview deployment ID is required.');
@@ -74,7 +74,7 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
       const reviewers = report?.expert_reviewer_ids;
       if (!Array.isArray(reviewers) || reviewers.length < 2
         || reviewers.some(value => typeof value !== 'string' || !/^[a-z0-9_-]{3,64}$/i.test(value))
-        || new Set(reviewers).size < 2) {
+        || new Set(reviewers.map(value => String(value).toLowerCase())).size < 2) {
         reasons.push('At least two distinct pseudonymous domain expert reviewers must independently evaluate the science.');
       }
       const metrics = report?.metrics;
