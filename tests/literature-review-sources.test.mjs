@@ -26,6 +26,8 @@ test('Literature Review exposes owner-scoped pagination for both papers and proj
   assert.ok(page.includes('base44.entities.Project.listPage'));
   assert.ok(page.includes('Load older publications'));
   assert.ok(page.includes('Load older projects'));
+  assert.ok(page.includes('of {REVIEW_SCREENING_LIMIT} screening records'));
+  assert.ok(page.includes('disabled={screening.length >= REVIEW_SCREENING_LIMIT}'));
 });
 
 test('a retained paper beyond the first 100 remains authorized for save and reproducible export', async () => {
