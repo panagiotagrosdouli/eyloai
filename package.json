@@ -74,6 +74,7 @@
     "@radix-ui/react-toggle": "^1.2.1",
     "@radix-ui/react-toggle-group": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
+    "@stdlib/stats-base-dists-t-quantile": "0.2.3",
     "@stripe/react-stripe-js": "^7.1.0",
     "@stripe/stripe-js": "^10.2.0",
     "@supabase/supabase-js": "^2.120.0",

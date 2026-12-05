@@ -120,6 +120,26 @@ test('grouped comparison CSV exports bounded aggregates without source rows', ()
   assert.match(csv, /no group test, population inference, or causal claim/);
 });
 
+test('Data Lab comparison CSV neutralizes formulas after Unicode whitespace and control prefixes', () => {
+  const csv = exportResearchDataComparisonCsv({
+    available: true,
+    kind: 'numeric-by-category',
+    numericColumn: 'value',
+    categoryColumn: 'group',
+    pairs: 4,
+    incomplete: 0,
+    minimumGroupSize: 1,
+    hasSuppressedGroups: false,
+    totalGroups: 4,
+    groups: ['\t=1+1', '\u00a0+1+1', '\uFEFF@SUM(1,1)', '\n-1+1'].map(category => ({ category })),
+  });
+
+  assert.ok(csv.includes("\"'\t=1+1\""));
+  assert.ok(csv.includes("\"'\u00a0+1+1\""));
+  assert.ok(csv.includes("\"'\uFEFF@SUM(1,1)\""));
+  assert.ok(csv.includes("\"'\n-1+1\""));
+});
+
 test('correlation handles zero linear association in a nonlinear U-shaped relationship', () => {
   const result = compareResearchNumericColumns(parseResearchCsv('x,y\n-1,1\n0,0\n1,1'), 'x', 'y', { minimumCellSize: 1 });
   assert.equal(result.available, true);

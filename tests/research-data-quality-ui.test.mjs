@@ -18,3 +18,12 @@ test('quality JSON export omits the raw dataset and stays on device', () => {
   assert.match(source, /no raw dataset rows/);
   assert.doesNotMatch(source, /fetch\(.*quality/);
 });
+
+test('mean interval control documents its assumptions and uses the selected level', () => {
+  assert.match(source, /Mean interval level/);
+  assert.match(source, /aria-label="Mean interval confidence level"/);
+  assert.match(source, /summarizeResearchData\(dataset, \{ minimumCellSize, confidenceLevel \}\), \[dataset, minimumCellSize, confidenceLevel\]/);
+  assert.match(source, /independent, representative sampling/);
+  assert.match(source, /not a significance or causal claim/);
+  assert.match(source, /meanConfidenceInterval/);
+});

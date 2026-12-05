@@ -1,3 +1,5 @@
+import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
+
 export const DATA_LAB_LIMITS = Object.freeze({
   bytes: 5 * 1024 * 1024,
   rows: 10_000,
@@ -7,6 +9,7 @@ export const DATA_LAB_LIMITS = Object.freeze({
 
 export const DATA_LAB_DISCLOSURE_THRESHOLDS = Object.freeze([1, 3, 5, 10]);
 export const DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE = 5;
+export const DATA_LAB_CONFIDENCE_LEVELS = Object.freeze([0.90, 0.95, 0.99]);
 const DATA_LAB_SCATTER_LIMIT = 500;
 
 function parseRows(text) {
@@ -103,6 +106,19 @@ function median(sortedValues) {
     : midpoint(sortedValues[middle - 1], sortedValues[middle]);
 }
 
+// Linear interpolation (Hyndman–Fan type 7), with overflow-safe endpoints.
+function quantile(sorted, probability) {
+  const position = (sorted.length - 1) * probability;
+  const lower = Math.floor(position);
+  const fraction = position - lower;
+  const first = sorted[lower];
+  if (fraction === 0) return first;
+  const second = sorted[lower + 1];
+  return (first < 0) !== (second < 0)
+    ? first * (1 - fraction) + second * fraction
+    : first + (second - first) * fraction;
+}
+
 function midpoint(first, second) {
   if ((first < 0) !== (second < 0)) return (first + second) / 2;
   return first + ((second - first) / 2);
@@ -159,6 +175,37 @@ function disclosureThreshold(value = 1) {
   return threshold;
 }
 
+function meanConfidenceInterval(mean, sampleStandardDeviation, count, confidenceLevel) {
+  if (!DATA_LAB_CONFIDENCE_LEVELS.includes(confidenceLevel)) {
+    throw new Error('Choose a supported confidence level: 90%, 95%, or 99%.');
+  }
+  if (count < 2) return { available: false, level: confidenceLevel, reason: 'At least two numeric observations are needed.' };
+  if (!Number.isFinite(mean) || !Number.isFinite(sampleStandardDeviation)) {
+    return { available: false, level: confidenceLevel, reason: 'The mean or variation is outside the representable numeric range.' };
+  }
+  if (sampleStandardDeviation === 0) {
+    return { available: false, level: confidenceLevel, reason: 'A mean interval cannot be estimated from a constant column.' };
+  }
+  const degreesOfFreedom = count - 1;
+  const criticalValue = studentTQuantile(1 - ((1 - confidenceLevel) / 2), degreesOfFreedom);
+  const standardError = sampleStandardDeviation / Math.sqrt(count);
+  const margin = criticalValue * standardError;
+  const lower = mean - margin;
+  const upper = mean + margin;
+  if (![criticalValue, standardError, lower, upper].every(Number.isFinite)) {
+    return { available: false, level: confidenceLevel, reason: 'The interval is outside the representable numeric range.' };
+  }
+  return {
+    available: true,
+    level: confidenceLevel,
+    lower,
+    upper,
+    standardError,
+    degreesOfFreedom,
+    method: "Two-sided Student's t interval",
+  };
+}
+
 /** Calculate deterministic per-column summaries without modifying the source rows. */
 export function summarizeResearchData(dataset, options = {}) {
   if (!dataset || !Array.isArray(dataset.headers) || !Array.isArray(dataset.rows)) return [];
@@ -186,9 +233,17 @@ export function summarizeResearchData(dataset, options = {}) {
         count: numeric.length,
         mean: moments.mean,
         median: median(sorted),
+        firstQuartile: quantile(sorted, 0.25),
+        thirdQuartile: quantile(sorted, 0.75),
         min: sorted[0],
         max: sorted[sorted.length - 1],
         sampleStandardDeviation: moments.sampleStandardDeviation,
+        meanConfidenceInterval: meanConfidenceInterval(
+          moments.mean,
+          moments.sampleStandardDeviation,
+          numeric.length,
+          options.confidenceLevel ?? 0.95,
+        ),
       };
     }
     return summary;
@@ -440,12 +495,12 @@ export function exportResearchDataComparisonCsv(comparison) {
 
 function csvCell(value) {
   const text = value == null ? '' : String(value);
-  const safe = typeof value !== 'number' && /^[\t ]*[=+@-]/.test(text) ? `'${text}` : text;
+  const safe = typeof value !== 'number' && /^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
 export function exportResearchDataSummaryCsv(summaries) {
-  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Minimum', 'Maximum', 'Sample SD'];
+  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Minimum', 'Maximum', 'Sample SD', 'Q1 (type 7)', 'Q3 (type 7)', 'Mean CI level', 'Mean CI lower', 'Mean CI upper', 'Mean CI method'];
   const rows = (Array.isArray(summaries) ? summaries : []).map((item) => [
     item.column,
     item.type,
@@ -460,6 +515,12 @@ export function exportResearchDataSummaryCsv(summaries) {
     item.statistics?.min,
     item.statistics?.max,
     item.statistics?.sampleStandardDeviation,
+    item.statistics?.firstQuartile,
+    item.statistics?.thirdQuartile,
+    item.statistics?.meanConfidenceInterval?.level,
+    item.statistics?.meanConfidenceInterval?.available ? item.statistics.meanConfidenceInterval.lower : '',
+    item.statistics?.meanConfidenceInterval?.available ? item.statistics.meanConfidenceInterval.upper : '',
+    item.statistics?.meanConfidenceInterval?.available ? item.statistics.meanConfidenceInterval.method : '',
   ]);
   return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
