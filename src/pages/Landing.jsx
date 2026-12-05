@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -57,8 +57,8 @@ const capabilities = [
     subtitle: "Keep both sides of the evidence.",
     body: "Tag sources as supporting, challenging or contextual. Record the alternatives, criteria and rationale beside the project decision.",
     icon: Layers3,
-    anchor: "#decision-trail",
-    cta: "See the decision trail",
+    link: "/register",
+    cta: "Start a project",
   },
   {
     number: "03",
@@ -82,6 +82,8 @@ const tag =
   "text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--company-muted)]";
 
 export default function Landing() {
+  const navigate = useNavigate();
+  const [researchQuery, setResearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false),
     menuButton = useRef(null);
   useEffect(() => {
@@ -123,8 +125,8 @@ export default function Landing() {
             <Link to="/start">Start here</Link>
             <a href="#how-it-works">How it works</a>
             <a href="#ecosystem">Explore products</a>
-            <a href="#why-eylo">Why EYLO</a>
-            <a href="#who-its-for">Who it’s for</a>
+            <Link to="/academics">Researchers</Link>
+            <Link to="/careers">Opportunities</Link>
             <Link to="/company">About EYLO</Link>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -167,8 +169,7 @@ export default function Landing() {
           {[
             { href: "#how-it-works", label: "What EYLO does" },
             { href: "#ecosystem", label: "Explore products" },
-            { href: "#why-eylo", label: "Why EYLO" },
-            { href: "#who-its-for", label: "Who it’s for" },
+
           ].map((item) => (
             <a
               key={item.href}
@@ -223,32 +224,33 @@ export default function Landing() {
       </header>
       <main id="main-content" tabIndex={-1}>
         <section id="about" className="overflow-hidden">
-          <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-16 pt-12 sm:px-9 sm:pt-20 lg:min-h-[700px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-20 lg:pt-20">
+          <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
                 RESEARCH · AI · PROJECTS
               </p>
-              <h1 className="max-w-[660px] text-[clamp(2.8rem,5.25vw,5.7rem)] font-bold leading-[1.04] tracking-[-.068em]">
+              <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 Your research,
                 <br />
                 all in one place
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-7 max-w-[540px] text-lg leading-[1.7] text-[var(--company-muted)] sm:text-xl">
-                Find papers, think through questions with EYRA, and keep your sources, notes and project decisions together—so the next step is clear.
+                Find papers. Connect ideas. Move research forward.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link to="/discover" className={primary}>
-                  Explore research <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-                <a
-                  href="#how-it-works"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[var(--company-border)] px-5 text-sm font-semibold transition hover:bg-[var(--company-soft)]"
-                >
-                  How it works <span aria-hidden="true">↓</span>
-                </a>
+              <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
+                <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
+                <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
+                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers, topics, questions…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
+                  <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
+                </div>
+              </form>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to="/discover" className={primary}>Explore EYLO <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to="/academics" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
+                <Link to="/careers" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
               </div>
-              <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
                 {audiences.map(({ label, icon: Icon }) => (
                   <span key={label} className="inline-flex items-center gap-2">
                     <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
@@ -263,7 +265,7 @@ export default function Landing() {
         <section
           id="how-it-works"
           tabIndex={-1}
-          className="scroll-mt-24 bg-[var(--company-soft)] px-5 py-16 sm:px-9 sm:py-20 lg:px-16"
+          className="scroll-mt-24 bg-[var(--company-soft)] px-5 py-9 sm:px-9 sm:py-12 lg:px-16"
         >
           <div id="features" className="mx-auto max-w-[1350px]">
             <p className={tag}>One connected workspace</p>
@@ -272,11 +274,11 @@ export default function Landing() {
                 Find it. Think it through. Move it forward.
               </h2>
               <p className="max-w-md text-sm leading-7 text-[var(--company-muted)]">
-                Start with a question. Keep the useful work together as it becomes a project.
+                Choose your next step.
               </p>
             </div>
-            <div className="mt-9 grid gap-4 md:grid-cols-3">
-              {capabilities.map(({ number, title, subtitle, body, icon: Icon }) => (
+            <div className="mt-5 grid gap-3 md:grid-cols-3">
+              {capabilities.map(({ number, title, subtitle, icon: Icon, link: destination, anchor, cta }) => (
                 <article
                   key={title}
                   className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-7"
@@ -294,7 +296,7 @@ export default function Landing() {
                     {subtitle}
                   </h3>
                   <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
-                    {body}
+                    {destination ? <Link to={destination} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></Link> : <a href={anchor} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></a>}
                   </p>
                 </article>
               ))}
@@ -314,7 +316,7 @@ export default function Landing() {
                 Your research keeps its thread.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--company-muted)]">
-                Sources, ideas, project decisions and next steps stay connected—so the work doesn’t get lost between searching, thinking and doing.
+                Keep sources, notes and decisions together.
               </p>
             </div>
             <div id="who-its-for" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-8">
@@ -325,7 +327,7 @@ export default function Landing() {
                 Students. Academics. Researchers.
               </h3>
               <p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">
-                Across disciplines, from the first question to the next clear step.
+                <Link to="/start" className="font-semibold underline underline-offset-4">Choose your workflow →</Link>
               </p>
             </div>
           </div>
@@ -356,7 +358,7 @@ export default function Landing() {
                 Start exploring. Keep moving.
               </h2>
               <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--company-muted)]">
-                Search public research first. Create a workspace when you’re ready.
+                Explore without an account.
               </p>
             </div>
             <Link to="/discover" className={primary}>
@@ -380,8 +382,7 @@ export default function Landing() {
                 />
               </Link>
               <p className="mt-5 max-w-xs text-sm leading-7 text-[var(--company-muted)]">
-                Connecting evidence, intelligence and the people moving research
-                forward.
+                Research, learning and collaboration.
               </p>
             </div>
             <FooterGroup title="The platform">
