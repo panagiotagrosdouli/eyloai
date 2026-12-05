@@ -13,6 +13,8 @@ import {
   exportOneSampleTTestCsv,
   getResearchDataChartRows,
   oneSampleTTest,
+  pairedResearchTTest,
+  exportPairedResearchTTestCsv,
   parseResearchCsv,
   summarizeResearchData,
   summarizeResearchNumericByCategory,
@@ -38,6 +40,50 @@ function downloadCsv(content, filename) {
 
 function displayNumber(value) {
   return value == null ? '—' : numberFormat.format(value);
+}
+
+
+function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const a = numericColumns.includes(first) ? first : numericColumns[0] || '';
+  const b = numericColumns.includes(second) && second !== a ? second : numericColumns.find(column => column !== a) || '';
+  const result = useMemo(() => pairedResearchTTest(dataset, a, b, { minimumCellSize, confidenceLevel }), [dataset, a, b, minimumCellSize, confidenceLevel]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="paired-test-title">
+      <h2 id="paired-test-title" className="text-lg font-semibold">Paired-samples mean test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements in the same row, using first minus second. Do not use this test for independent groups.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
+          <select aria-label="Paired test first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
+          <select aria-label="Paired test second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportPairedResearchTTestCsv(result), 'research-paired-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+          <Download size={15} aria-hidden="true" /> Export paired test CSV
+        </button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['Complete pairs', result.count], ['Rows skipped', result.skipped], ['Mean difference', displayNumber(result.meanDifference)],
+              ['t statistic (df)', displayNumber(result.statistic) + ' (' + result.degreesOfFreedom + ')'],
+              ['Two-sided p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+              ['Cohen’s dz', displayNumber(result.cohensD)],
+              [Math.round(confidenceLevel * 100) + '% CI', displayNumber(result.confidenceInterval.lower) + ' to ' + displayNumber(result.confidenceInterval.upper)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted-foreground">H₀: mean paired difference = 0. H₁: mean paired difference ≠ 0. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
 }
 
 export default function ResearchDataLab() {
@@ -591,6 +637,8 @@ export default function ResearchDataLab() {
               </div>
             ) : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{oneSampleTest.reason}</p>}
           </section>
+
+          <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
