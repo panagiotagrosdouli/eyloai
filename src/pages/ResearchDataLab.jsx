@@ -415,7 +415,7 @@ export default function ResearchDataLab() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="summary-title" className="text-lg font-semibold">Column summary</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Numeric statistics use finite decimal values only.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Numeric statistics use finite decimals; variance and SD use n−1, quartiles use type 7, and all tied modes are listed.</p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -431,9 +431,9 @@ export default function ResearchDataLab() {
             </div>
             <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. The Student’s t interval estimates a population mean under independent, representative sampling and a roughly normal sampling distribution; these assumptions are not tested here. An interval is not a significance or causal claim. An aggregate-only export is not guaranteed to be anonymous.</p>
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1480px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD', 'Q1', 'Q3', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Median absolute deviation', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (
@@ -445,11 +445,17 @@ export default function ResearchDataLab() {
                       <td className="p-3">{summary.statisticsSuppressed ? '—' : summary.distinct}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.mean)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.median)}</td>
+                      <td className="p-3">{summary.statistics?.modes?.length ? summary.statistics.modes.map(displayNumber).join(', ') : '—'}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.min)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.max)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.range)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.sampleVariance)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.sampleStandardDeviation)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.standardError)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.firstQuartile)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.thirdQuartile)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.interquartileRange)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.medianAbsoluteDeviation)}</td>
                       <td className="p-3 tabular-nums" title={summary.statistics?.meanConfidenceInterval?.available ? summary.statistics.meanConfidenceInterval.method : summary.statistics?.meanConfidenceInterval?.reason}>
                         {summary.statistics?.meanConfidenceInterval?.available
                           ? `${displayNumber(summary.statistics.meanConfidenceInterval.lower)} to ${displayNumber(summary.statistics.meanConfidenceInterval.upper)}`
@@ -710,7 +716,7 @@ export default function ResearchDataLab() {
                 <li>Use comma delimiters and standard double-quote escaping.</li>
                 <li>Trim whitespace; blank cells are missing.</li>
                 <li>Treat a column as numeric only when every present cell is a finite decimal or exponent value.</li>
-                <li>Compute arithmetic mean, median, minimum, maximum, sample standard deviation (n−1 denominator), and quartiles Q1 and Q3 (type 7 linear interpolation).</li>
+                <li>Compute mean, median, all tied modes, range, sample variance and standard deviation (n−1 denominator), standard error, quartiles and IQR (type 7 interpolation), median absolute deviation, and selectable Student’s t mean intervals.</li>
               </ol>
               <p className="mt-4 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">These calculations describe the uploaded rows. They do not test a hypothesis or establish scientific significance.</p>
             </aside>
