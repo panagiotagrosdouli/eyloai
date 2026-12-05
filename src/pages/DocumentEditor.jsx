@@ -64,7 +64,8 @@ export default function DocumentEditor() {
   const outlineProjectId = typeof reviewOutline?.projectId === 'string' ? reviewOutline.projectId.slice(0, 100) : '';
   const key = useMemo(() => draftStorageKey(user?.id || 'unknown',
     isNew ? (outlineProjectId ? `review-${outlineProjectId}` : null) : id), [user?.id, isNew, id, outlineProjectId]);
-  const dirty = !savedSnapshot || name !== savedSnapshot.name || body !== savedSnapshot.body;
+  const documentReady = !loading && loadedKey === key;
+  const dirty = isNew || !savedSnapshot || name !== savedSnapshot.name || body !== savedSnapshot.body;
 
   const loadDocument = useCallback(async () => {
     const generation = ++loadGeneration.current;
@@ -145,7 +146,7 @@ export default function DocumentEditor() {
   }, [body, dirty, key, loading, loadedKey, name]);
 
   async function save() {
-    if (saving || loading || !dirty) return;
+    if (saving || !documentReady || !dirty) return;
     const generation = loadGeneration.current;
     setSaving(true);
     setError('');
@@ -183,7 +184,7 @@ export default function DocumentEditor() {
   async function loadSelectedVersion() {
     const generation = loadGeneration.current;
     const version = file?.versions.find(item => item.id === selectedVersion);
-    if (!version) return;
+    if (!documentReady || saving || !version) return;
     try {
       const text = await (await files.download(version)).text();
       if (generation !== loadGeneration.current) return;
@@ -198,6 +199,7 @@ export default function DocumentEditor() {
   }
 
   function exportDocument() {
+    if (!documentReady) return;
     try { saveDownload(body, ensureMarkdownFilename(name)); }
     catch (cause) { setError(cause?.message || 'The document could not be exported.'); }
   }
@@ -210,15 +212,15 @@ export default function DocumentEditor() {
           <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="text-xl font-semibold">Document Editor</h1></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={exportDocument} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
-          <button type="button" onClick={() => void save()} disabled={loading || saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : 'Save version'}</button>
+          <button type="button" onClick={exportDocument} disabled={!documentReady} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
+          <button type="button" onClick={() => void save()} disabled={!documentReady || saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : isNew ? 'Create document' : 'Save version'}</button>
         </div>
       </header>
       <p role="note" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
       {recoveredDraft && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Unsaved changes were recovered for this account and document. Save to keep them in EYLO Files.</p>}
       {isNew && reviewOutline && !loading && !recoveredDraft && dirty && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Your source-linked review outline is ready to edit. It has not been saved to EYLO Files. Select Save version when you choose to keep it.</p>}
-      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Document editing surface">
           <label className="block text-xs font-semibold text-muted-foreground">Document title
             <input disabled={saving} value={name} onChange={event => setName(event.target.value)} maxLength={240} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" />
@@ -237,7 +239,7 @@ export default function DocumentEditor() {
                 {file.versions.map(version => <option key={version.id} value={version.id}>Version {version.version_number} · {new Date(version.created_at).toLocaleString()}</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => void loadSelectedVersion()} disabled={!selectedVersion} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><RotateCcw size={14} aria-hidden="true" />Load selected version</button>
+            <button type="button" onClick={() => void loadSelectedVersion()} disabled={!documentReady || saving || !selectedVersion} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><RotateCcw size={14} aria-hidden="true" />Load selected version</button>
             <p className="mt-3 text-xs leading-5 text-muted-foreground">Loading an older version changes the editor draft only. Save it to create a new version; existing history is not overwritten.</p>
           </>}
           <Link to="/files" className="mt-4 inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-primary hover:underline"><FilePlus2 size={14} aria-hidden="true" />Open EYLO Files</Link>
