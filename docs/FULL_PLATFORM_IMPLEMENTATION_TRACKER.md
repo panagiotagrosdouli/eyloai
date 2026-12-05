@@ -2,6 +2,12 @@
 
 Audit increment: 2026-11-15 (Europe/Athens). This inventory preserves the existing 77-product baseline from [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md). Existing implementation descriptions and historical tests are inherited evidence, not fresh acceptance. No module is promoted to VERIFIED IN STAGING or PRODUCTION READY.
 
+## Current increment — notification source-link validation (2026-12-05)
+
+The header notification bell now validates persisted source links with the same HTTPS-only `safeMonitoringSourceUrl` policy as the Notifications page. Unsafe or legacy values fall back to the in-app `/notifications` route. Regression coverage verifies both the validated destination and unsafe-link fallback.
+
+Evidence: after rebasing onto #839-integrated main, `TMPDIR=.tmp npm run check` passed (1,916 tests, import checks, both TypeScript projects, ESLint, production build and chunk budget). Previous candidate exact-head Build, Quality Gate and Product Quality passed; fresh checks on the rebased candidate are required. Vercel Preview is blocked by its free daily deployment limit. Local browser E2E remains unavailable because the Chromium download endpoint returned HTTP 403. No production deployment or database change. Status remains PARTIALLY FUNCTIONAL pending hosted authenticated acceptance.
+
 ## Current increment — Research Data Lab independent and Welch t tests (2026-12-05)
 
 Added two-sided independent-samples t tests with Welch as the default and pooled Student available when equal variances are justified. The method reports two group means and sample sizes, difference, t statistic, degrees of freedom (Welch–Satterthwaite for Welch), two-sided p-value, pooled Cohen's d and a configurable confidence interval. Blank outcomes/groups are excluded; exactly two complete groups with at least two observations each are required. The selected minimum cell size masks both group labels, sizes and results if either group is below k. Assumptions are displayed but not tested; results are not causal claims. Aggregate CSVs contain estimates only, with formula protection and an explicit anonymity limitation.
