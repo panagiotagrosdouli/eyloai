@@ -110,3 +110,24 @@ The integrated automated test/build suite covers auth and session boundaries, ac
 2. **Auth setting:** decide whether to enable leaked-password protection for `kbzjngpzxpniaumlupaa` after reviewing user impact. This is a dashboard configuration change; no code or database write has been made.
 3. **Billing and meetings:** provide the existing authorized Stripe test-mode and LiveKit staging configuration through the approved secret store, or designate isolated test projects. Tests will verify checkout/lifecycle/webhooks and two-user meeting authorization without live charges.
 4. **Scientific and legal review:** assign two independent domain experts (identities supplied through the organization's review process, not this chat) for claim-level evaluations, and a responsible human reviewer for privacy/pilot consent and retention materials. No legal approval, reviewer identity, or participant result has been fabricated.
+
+
+## Main checkpoint — 2026-12-05 (Europe/Athens)
+
+### Current repository and CI evidence
+
+- The repository's default branch is `main`. Its observed head is `5949157848efbf672d60a50765b8bbbb93dcfd5a` (merge PR #809, “Fix Supervision snapshot RPC product fixture”), committed 2026-12-04 19:25 UTC. The main head advanced beyond the 2026-12-03 integrated-candidate checkpoint; this entry does not claim that candidate was pushed or merged.
+- GitHub reports the main commit's combined status as `success`; its Vercel status check says “Deployment has completed.” The check API does not establish whether that deployment is production or a reviewed acceptance deployment, so no production release claim is made.
+- Exact-head GitHub checks observed on main: `deploy`, `build` (two runs), `build-and-benchmark`, `verify`, and `imports` completed successfully on 2026-12-04. `Supabase Preview` completed with failure. A passing build or deploy check does not override the failed Supabase Preview or prove hosted migration/auth acceptance.
+- No local repository checkout is present in the execution workspace. Consequently, this checkpoint did not run `npm ci`, `npm run check`, browser tests, or database tests and makes no local test claim.
+
+### Open PR and release-issue inventory
+
+- Read-only GitHub inventory returned 51 open pull requests. The recently updated candidate PRs are #810 (Researchers author display), #805 (literature duplicate review and deterministic supervision tests), #803 (PostgreSQL transaction-overlap proof), and #802 (conservative DOI identity). They remain open; no PR was merged or modified in this checkpoint. Their feature correctness and exact-head test evidence were not reviewed here.
+- The release/blocker issues referenced by the master execution request remain open in GitHub as of this inventory: #309, #573, #295, #291, #507, #506, #462, #599, #159, #81, #82, #83, and #84. This is a status inventory, not evidence that every issue description remains current.
+- The prior 2026-12-03 ledger's Supabase and Vercel observations are historical. The current Supabase target, staging availability, migration state, production configuration, and live user journeys were not re-read in this checkpoint. Do not treat prior observations as newly verified.
+
+### Disposition
+
+- This update records a verified GitHub checkpoint only. It does not mark product acceptance, migration completion, scientific evaluation, hosted isolation, Stripe readiness, or production status as `TESTED` or `LIVE_VERIFIED`.
+- Release recommendation remains **NO-GO** pending a current exact-head release evaluation and resolution of hosted staging/auth/data-isolation, provider, privacy/legal, payment, and independent scientific-review gates. No production deployment promotion, database mutation, billing change, merge, or account operation occurred.
