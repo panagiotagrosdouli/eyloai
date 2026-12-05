@@ -4,14 +4,21 @@
  * This checks identifier integrity, not whether an abstract supports a claim.
  */
 export function checkEyraCitationIds(answer, sources = []) {
-  const allowed = new Set((sources || []).map(source => source.id).filter(id => /^(?:P|R|I|F)\d+$/.test(id)));
+  // Malformed retrieval entries must not crash answer validation. Duplicate
+  // identifiers are ambiguous: never attach either record to that citation.
+  const records = Array.isArray(sources) ? sources.filter(source =>
+    source && typeof source.id === 'string' && /^(?:P|R|I|F)\d+$/.test(source.id)
+  ) : [];
+  const counts = new Map();
+  for (const source of records) counts.set(source.id, (counts.get(source.id) || 0) + 1);
+  const allowed = new Set(records.filter(source => counts.get(source.id) === 1).map(source => source.id));
   const citedIds = [...new Set(String(answer || '').match(/\[(?:P|R|I|F)\d+\]/g) || [])].map(id => id.slice(1, -1));
   const invalidIds = citedIds.filter(id => !allowed.has(id));
   return {
     valid: invalidIds.length === 0,
     invalidIds,
     citedIds,
-    citedSources: (sources || []).filter(source => citedIds.includes(source.id)),
+    citedSources: records.filter(source => allowed.has(source.id) && citedIds.includes(source.id)),
   };
 }
 
