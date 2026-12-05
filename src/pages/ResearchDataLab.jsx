@@ -16,7 +16,7 @@ import {
 } from '@/lib/research-data.mjs';
 import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
-import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
 
 import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
 
@@ -54,15 +54,15 @@ export default function ResearchDataLab() {
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
   const [minimumCellSize, setMinimumCellSize] = useState(DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
-  const [catalogEntries, setCatalogEntries] = useState([]);
+  const [catalogSnapshot, setCatalogSnapshot] = useState({ owner: '', entries: [] });
   const [catalogError, setCatalogError] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
   const [confirmCatalogClear, setConfirmCatalogClear] = useState(false);
   const catalogOwner = user?.id || '';
+  const catalogEntries = getResearchCatalogEntriesForOwner(catalogSnapshot, catalogOwner);
   const [catalogLoading, setCatalogLoading] = useState(false);
   useEffect(() => {
     let active = true;
-    setCatalogEntries([]);
     setCatalogStatus('');
     setCatalogError('');
     setConfirmCatalogClear(false);
@@ -73,7 +73,10 @@ export default function ResearchDataLab() {
     setCatalogLoading(true);
     base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner)
       .then((rows) => {
-        if (active) setCatalogEntries(rows.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })));
+        if (active) setCatalogSnapshot({
+          owner: catalogOwner,
+          entries: rows.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })),
+        });
       })
       .catch((cause) => { if (active) setCatalogError(cause.message || 'The cloud catalog could not be loaded.'); })
       .finally(() => { if (active) setCatalogLoading(false); });
@@ -243,14 +246,20 @@ export default function ResearchDataLab() {
     try {
       const saved = await base44.entities.ResearchDataset.create(entry, catalogOwner);
       const savedEntry = normalizeResearchCatalogEntry({ ...saved, addedAt: saved.addedAt || saved.created_date });
-      setCatalogEntries((previous) => [savedEntry, ...previous].slice(0, 100));
+      setCatalogSnapshot((current) => ({
+        owner: catalogOwner,
+        entries: [ ...(current.owner === catalogOwner ? current.entries : []), savedEntry ].slice(0, 100),
+      }));
       setCatalogError('');
       setCatalogStatus('Dataset metadata saved to your EYLO workspace.');
     } catch (cause) {
       if (cause?.code === '23505' && entry.sha256) {
         try {
           const current = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
-          setCatalogEntries(current.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })));
+          setCatalogSnapshot({
+            owner: catalogOwner,
+            entries: current.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })),
+          });
         } catch { /* Preserve the verified unique-conflict result when refresh is unavailable. */ }
         setCatalogStatus('This exact file fingerprint is already in your catalog.');
         return;
@@ -262,7 +271,9 @@ export default function ResearchDataLab() {
   const deleteCatalogEntry = async (id) => {
     try {
       await base44.entities.ResearchDataset.delete(id, catalogOwner);
-      setCatalogEntries((previous) => previous.filter((item) => item.id !== id));
+      setCatalogSnapshot((current) => current.owner === catalogOwner
+        ? { owner: catalogOwner, entries: current.entries.filter((item) => item.id !== id) }
+        : current);
       setCatalogError('');
       setCatalogStatus('Catalog entry removed from your EYLO workspace.');
     } catch (cause) { setCatalogError(cause.message || 'The catalog entry could not be removed.'); }
@@ -271,7 +282,9 @@ export default function ResearchDataLab() {
   const deleteCatalog = async () => {
     try {
       for (const entry of catalogEntries) await base44.entities.ResearchDataset.delete(entry.id, catalogOwner);
-      setCatalogEntries([]);
+      setCatalogSnapshot((current) => current.owner === catalogOwner
+        ? { owner: catalogOwner, entries: [] }
+        : current);
       setCatalogError('');
       setCatalogStatus('Cloud catalog cleared.');
       setConfirmCatalogClear(false);
