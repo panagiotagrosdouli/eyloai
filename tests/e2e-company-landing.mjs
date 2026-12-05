@@ -422,6 +422,7 @@ try {
   );
   await page.goto(base);
   await page
+    .getByRole("navigation", { name: "The platform", exact: true })
     .getByRole("link", { name: "Create a workspace", exact: true })
     .click();
   await page
