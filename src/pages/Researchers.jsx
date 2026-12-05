@@ -2,7 +2,8 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib/eyra-api';
+import { searchResearchPeopleByPublications } from '@/lib/eyra-api';
+import { searchResearcherCandidates } from '@/lib/researcher-discovery.mjs';
 import { Bookmark, ExternalLink, BookOpen, Search, Users, Loader2, CalendarDays, Mail, Copy, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
@@ -150,34 +151,20 @@ Do not invent people, affiliations, academic ranks, availability, open positions
         setSearchPlan(plan);
       }
       const searches = plan.searches.slice(0, 3);
-      const outcomes = await Promise.allSettled(searches.flatMap(term => [
-        searchOpenAlexAuthors(term, 12, { throwOnError: true, page: nextPage, country: countryFilter, signal: controller.signal }),
-        searchResearchPeopleByPublications(term, 18, { throwOnError: true, page: nextPage, country: countryFilter, signal: controller.signal }),
-      ]));
-      if (outcomes.every(outcome => outcome.status === 'rejected')) {
-        throw new Error('OpenAlex discovery queries failed');
-      }
-      // Keep publication-attributed researchers visible alongside direct author
-      // matches. Both paths return source-indexed OpenAlex author identifiers.
-      const directAuthors = outcomes.flatMap((outcome, index) =>
-        index % 2 === 0 && outcome.status === 'fulfilled' ? outcome.value : []);
-      const publicationAuthors = outcomes.flatMap((outcome, index) =>
-        index % 2 === 1 && outcome.status === 'fulfilled' ? outcome.value : []);
-      const seen = new Set();
-      const data = [...directAuthors, ...publicationAuthors]
-        .filter(person => {
-          const id = String(person.id || person.openalex_id || '');
-          if (!/^https:\/\/openalex\.org\/A\d+$/i.test(id) || seen.has(id)) return false;
-          seen.add(id);
-          return true;
-        }).slice(0, 25);
+      const { results: data, hasMore: nextPageAvailable, partial } = await searchResearcherCandidates(searches, {
+        searchPeople: searchResearchPeopleByPublications,
+        page: nextPage,
+        country: countryFilter,
+        signal: controller.signal,
+      });
       if (requestId === searchSequence.current) {
+        setSearchError(partial ? 'Some topic searches could not be completed. Showing the available OpenAlex matches.' : '');
         setResults(previous => nextPage === 1 ? data : [
           ...previous,
           ...data.filter(author => !previous.some(existing => existing.id === author.id)),
         ]);
         setPage(nextPage);
-        setHasMore(data.length === 25);
+        setHasMore(nextPageAvailable);
         const fetchedAt = Date.now();
         lastFetchAt.current = fetchedAt;
         setLastRefreshed(new Date(fetchedAt));

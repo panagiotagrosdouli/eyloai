@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('personalized onboarding is connected to Home and offers an explicit optional goal and skip', () => {
+  const home = read('../src/pages/Home.jsx');
+  const onboarding = read('../src/components/dashboard/PersonalizedOnboarding.jsx');
+  assert.match(home, /<PersonalizedOnboarding \/>/);
+  assert.match(onboarding, /First goal/);
+  assert.match(onboarding, /Skip for now/);
+  assert.match(onboarding, /user_type: userType/);
+  assert.match(onboarding, /onboarding_completed_at/);
+  assert.match(onboarding, /saveOnboardingGoal\(\{ title, area: goalArea \}, requestOwner\)/);
+  assert.match(onboarding, /eylo:onboarding-skipped:/);
+});
+
+test('onboarding goals use an authenticated canonical RPC with an owner-bound receipt', () => {
+  const service = read('../src/services/onboarding-goals.js');
+  const migration = read('../supabase/migrations/20261204170000_personalized_onboarding_goals.sql');
+  const profile = read('../src/services/supabase-entities.js');
+  assert.match(service, /getUsableSession\(\{ required: true, validate: true \}\)/);
+  assert.match(service, /rpc\('save_onboarding_life_goal'/);
+  assert.match(service, /row\.user_id !== expectedOwnerId/);
+  assert.match(migration, /create unique index if not exists life_goals_onboarding_identity_idx/i);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /grant execute on function public\.save_onboarding_life_goal\(text, text\) to authenticated/i);
+  assert.doesNotMatch(migration, /to service_role/i);
+  assert.match(profile, /'onboarding_completed_at'/);
+});
+
+test('disposable PostgreSQL acceptance checks onboarding retry identity and owner', () => {
+  const sql = read('../tests/integration/complete-products-postgres.sql');
+  assert.match(sql, /onboarding goal retry returns the canonical goal/);
+  assert.match(sql, /onboarding goal belongs to the authenticated owner/);
+  assert.match(sql, /onboarding goal has one canonical stored row/);
+});

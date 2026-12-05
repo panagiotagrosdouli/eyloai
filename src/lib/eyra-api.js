@@ -40,6 +40,11 @@ function isIndividualResearcherName(value) {
   return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
 }
 
+function normalizeOrcid(value) {
+  const identifier = String(value || '').trim().replace(/^https?:\/\/orcid\.org\//i, '');
+  return /^\d{4}-\d{4}-\d{4}-[\dX]{4}$/i.test(identifier) ? identifier.toUpperCase() : '';
+}
+
 function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '', cursor = '') {
   const params = new URLSearchParams({
     provider,
@@ -205,7 +210,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
           ? [{ id, name: String(topic.display_name || '').slice(0, 180) }]
           : [];
       }),
-      orcid: String(a.ids?.orcid || '').replace(/^https?:\/\/orcid\.org\//i, ''),
+      orcid: normalizeOrcid(a.ids?.orcid),
       biography: [
         a.works_count ? `OpenAlex indexes ${a.works_count} works for this author.` : '',
         a.last_known_institutions?.[0]?.display_name ? `Indexed affiliation: ${a.last_known_institutions[0].display_name}.` : '',
@@ -265,7 +270,7 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
           profile_photo_url: null, photo_status: 'unavailable',
           data_source: 'OpenAlex publication authorship',
           country, research_areas: topic,
-          orcid: String(author.orcid || '').replace(/^https?:\/\/orcid\.org\//i, ''),
+          orcid: normalizeOrcid(author.orcid || author.ids?.orcid || author.observed_orcids?.[0]),
           biography: 'This person is listed as an author on scholarly records matching the search. The matched query is not a verified specialty or biography.',
           research_topics_source: 'Matched publication search query (not a verified author specialty)',
           works_count: null, citation_count: null,
@@ -275,7 +280,17 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
       }
       if (people.size >= limit) break;
     }
-    return [...people.values()];
+    const results = [...people.values()];
+    // OpenAlex author searches are frequently empty for topical queries, while
+    // the works response exposes the matching publication count. Keep that
+    // source pagination signal alongside the array without changing the array
+    // contract used by existing consumers.
+    const totalWorks = Number(payload.meta?.count);
+    Object.defineProperty(results, 'hasMore', {
+      value: Number.isFinite(totalWorks) && page * 25 < totalWorks,
+      enumerable: false,
+    });
+    return results;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
   }

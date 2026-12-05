@@ -4,6 +4,7 @@ import { paginateSearchResults, searchSourcePage, searchWorkspaceRecords } from 
 import { readFileSync } from 'node:fs';
 
 const privateFileSearchMigration = readFileSync(new URL('../supabase/migrations/20261112200000_private_file_search.sql', import.meta.url), 'utf8');
+const learningSearchMigration = readFileSync(new URL('../supabase/migrations/20261204190000_universal_learning_search.sql', import.meta.url), 'utf8');
 
 const collections = {
   Project: [{ id: 'p1', title: 'Climate adaptation', description: 'Coastal resilience' }],
@@ -77,6 +78,27 @@ test('private file search uses its bounded metadata RPC and opens the exact file
   assert.equal(result.items[0].sourceLabel, 'EYLO Files');
   assert.equal(result.items[0].href, '/files?focus=file%2F1');
   assert.equal(result.total, 1);
+});
+
+test('learning courses and lessons use owner-scoped search with course deep links', async () => {
+  let call;
+  const result = await searchSourcePage({
+    rpc: async (...args) => {
+      call = args;
+      return { data: { total: 1, page: 1, page_size: 20, items: [{ id: 'lesson/1', course_id: 'course/1', title: 'Field methods', snippet: 'Observation protocol', score: 0.6 }] }, error: null };
+    },
+    source: 'LearningLesson', query: 'field methods',
+  });
+  assert.equal(call[0], 'search_learning_records');
+  assert.deepEqual(call[1], { p_source: 'LearningLesson', p_query: 'field methods', p_page: 1, p_page_size: 20 });
+  assert.equal(result.items[0].href, '/learn?course=course%2F1&lesson=lesson%2F1');
+  assert.equal(result.items[0].courseId, 'course/1');
+  assert.match(learningSearchMigration, /security invoker/i);
+  assert.match(learningSearchMigration, /c\.user_id = owner_id/);
+  assert.match(learningSearchMigration, /l\.user_id = owner_id/);
+  assert.match(learningSearchMigration, /p_page_size > 50/);
+  assert.match(learningSearchMigration, /grant execute on function public\.search_learning_records\(text, text, integer, integer\) to authenticated/i);
+  assert.match(learningSearchMigration, /revoke all on function public\.search_learning_records\(text, text, integer, integer\) from public, anon/i);
 });
 
 test('private file search migration enforces authenticated owner scope, bounded pages and metadata-only indexing', () => {
