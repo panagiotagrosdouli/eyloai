@@ -142,7 +142,7 @@ export default function Landing() {
               to="/register"
               className="hidden min-h-10 items-center gap-2 rounded-xl company-primary px-3 text-xs font-semibold text-white transition sm:inline-flex sm:px-5 sm:text-[13px]"
             >
-              Get started <ArrowUpRight size={15} aria-hidden="true" />
+              Create workspace <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
             <button
               type="button"
@@ -210,6 +210,13 @@ export default function Landing() {
             Log in
           </Link>
           <Link
+            to="/register"
+            onClick={() => setMenuOpen(false)}
+            className="rounded-lg bg-[var(--company-action)] p-3 font-semibold text-[var(--company-on-action)]"
+          >
+            Create a workspace
+          </Link>
+          <Link
             to="/plans"
             onClick={() => setMenuOpen(false)}
             className="rounded-lg p-3"
@@ -249,11 +256,13 @@ export default function Landing() {
                 </div>
               </form>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/discover" className={primary}>Explore research <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to="/register" className={primary}>Create a workspace <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to="/discover" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore public research</Link>
                 <Link to="/academics" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
                 <Link to="/careers" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
               </div>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
+              <p className="mt-3 text-xs leading-5 text-[var(--company-muted)]">Browse public research first. Create an account when you’re ready to save and organize your work.</p>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
                 {audiences.map(({ label, icon: Icon }) => (
                   <span key={label} className="inline-flex items-center gap-2">
                     <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
@@ -364,8 +373,8 @@ export default function Landing() {
                 Explore without an account.
               </p>
             </div>
-            <Link to="/discover" className={primary}>
-              Explore EYLO <ArrowRight size={17} aria-hidden="true" />
+            <Link to="/register" className={primary}>
+              Create a workspace <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </div>
         </section>

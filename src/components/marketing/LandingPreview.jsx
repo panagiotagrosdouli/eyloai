@@ -1,37 +1,43 @@
 import { useRef, useState } from "react";
-import {
-  BookOpen,
-  Bookmark,
-  BriefcaseBusiness,
-  Check,
-  FileText,
-  FolderOpen,
-  Layers3,
-  Search,
-  Sparkles,
-  UsersRound,
-} from "lucide-react";
+import { ArrowUpRight, FolderOpen, Search, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const tabs = [
-  { id: "discover", label: "Discover", icon: Search },
-  { id: "workspace", label: "Workspace", icon: FolderOpen },
-  { id: "eyra", label: "EYRA", icon: Sparkles },
-];
-const discoveries = [
   {
-    title: "Scholarly publications",
-    description: "Follow the evidence to its source",
-    icon: FileText,
+    id: "discover",
+    label: "Discover",
+    icon: Search,
+    title: "Follow the evidence to its source.",
+    description: "Explore a public research result and see how EYLO presents source coverage and provenance.",
+    image: "product-previews/research-discovery-example.png",
+    alt: "EYLO research discovery screen with a clearly labelled fixture result and source coverage notes.",
+    action: "Explore research",
+    to: "/discover",
+    imageClass: "eylo-preview-discovery-image",
   },
   {
-    title: "Researchers & institutions",
-    description: "Explore the people behind the work",
-    icon: UsersRound,
+    id: "workspace",
+    label: "Workspace",
+    icon: FolderOpen,
+    title: "Keep the thread.",
+    description: "A workspace brings projects, notes, tasks and saved research into one considered view.",
+    image: "product-previews/eylo-workspace-example.png",
+    alt: "Illustrative EYLO Home workspace showing task, calendar, project and note sections with synthetic example records.",
+    action: "Create a workspace",
+    to: "/register",
+    imageClass: "eylo-preview-product-image",
   },
   {
-    title: "Research opportunities",
-    description: "Find a direction worth exploring",
-    icon: BriefcaseBusiness,
+    id: "eyra",
+    label: "EYRA",
+    icon: Sparkles,
+    title: "Think it through.",
+    description: "Use EYRA to work through a question, then review the sources and decide what to do next.",
+    image: "product-previews/eyra-research-start-example.png",
+    alt: "Illustrative EYRA research start screen showing research and strategy prompts with source-check guidance.",
+    action: "Create an account to continue",
+    to: "/register",
+    imageClass: "eylo-preview-product-image",
   },
 ];
 
@@ -41,8 +47,7 @@ export default function LandingPreview() {
   function navigateTabs(event, index) {
     let next;
     if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft")
-      next = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = tabs.length - 1;
     else return;
@@ -50,247 +55,76 @@ export default function LandingPreview() {
     setActive(tabs[next].id);
     buttons.current[next]?.focus();
   }
+
   return (
-    <figure aria-label="EYLO interactive walkthrough" className="relative min-w-0 py-5 lg:py-12">
-      <div
-        className="pointer-events-none absolute -right-[8%] top-0 h-[60%] w-[72%] rounded-[70px] bg-[var(--company-tint)]"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-2 -left-[6%] h-[45%] w-[65%] rounded-[70px] bg-[var(--company-soft)]"
-        aria-hidden="true"
-      />
-      <div className="relative overflow-hidden rounded-[20px] border border-[var(--company-border)] bg-[var(--company-surface)] shadow-[0_24px_75px_-25px_rgba(23,42,64,.25)]">
-        <div className="flex h-10 items-center border-b border-[var(--company-border)] bg-[var(--company-soft)] px-4">
-          <div className="flex gap-1.5" aria-hidden="true">
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                className="h-2 w-2 rounded-full bg-[var(--company-soft)]"
-              />
-            ))}
-          </div>
+    <figure aria-label="EYLO product walkthrough" className="relative min-w-0 py-5 lg:py-12">
+      <div className="eylo-preview-light eylo-preview-light--top" aria-hidden="true" />
+      <div className="eylo-preview-light eylo-preview-light--bottom" aria-hidden="true" />
+      <div className="eylo-preview-frame relative overflow-hidden rounded-[22px] border border-[var(--company-border)] bg-[var(--company-surface)] shadow-[0_24px_75px_-25px_rgba(23,42,64,.25)]">
+        <div className="flex h-11 items-center justify-between border-b border-[var(--company-border)] bg-[var(--company-soft)] px-4 sm:px-5">
+          <span className="text-[11px] font-semibold tracking-[.02em] text-[var(--company-muted)]">A closer look at EYLO</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--company-muted)]">
+            Illustrative screens · sample data
+          </span>
         </div>
-        <div className="grid sm:grid-cols-[126px_minmax(0,1fr)]">
-          <aside
-            className="hidden border-r border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-6 sm:block"
-            aria-hidden="true"
-          >
-            <img
-              src={import.meta.env.BASE_URL + "brand/eylo-light.svg"}
-              alt=""
-              width="103"
-              height="31"
-              className="company-brand mb-7 h-8 w-full object-contain object-left"
-            />
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <div
+        <div className="p-4 sm:p-6">
+          <div role="tablist" aria-label="Explore EYLO product previews" className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-[var(--company-soft)] p-1">
+            {tabs.map(({ id, label, icon: Icon }, index) => (
+              <button
                 key={id}
-                className={`mb-2 flex items-center gap-2 rounded-lg px-2 py-2.5 text-[11px] ${active === id ? "bg-[var(--company-tint)] font-semibold text-[var(--company-muted)]" : "text-[var(--company-muted)]"}`}
+                ref={(element) => { buttons.current[index] = element; }}
+                id={`preview-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={active === id}
+                aria-controls={`preview-panel-${id}`}
+                tabIndex={active === id ? 0 : -1}
+                onClick={() => setActive(id)}
+                onKeyDown={(event) => navigateTabs(event, index)}
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-[11px] font-semibold transition sm:text-xs ${active === id ? "bg-[var(--company-surface)] text-[var(--company-ink)] shadow-sm" : "text-[var(--company-muted)] hover:text-[var(--company-ink)]"}`}
               >
-                <Icon size={14} />
-                {label}
-              </div>
+                <Icon size={14} aria-hidden="true" />{label}
+              </button>
             ))}
-            <div className="mt-7 border-t border-[var(--company-border)] pt-4 text-[10px] text-[var(--company-muted)]">
-              <span className="flex items-center gap-2">
-                <Bookmark size={13} /> Your library
-              </span>
-            </div>
-          </aside>
-          <div className="min-w-0 px-4 pb-6 pt-4 sm:px-6">
-            <div
-              role="tablist"
-              aria-label="Explore the EYLO preview"
-              className="mb-6 grid grid-cols-3 gap-1 rounded-lg bg-[var(--company-soft)] p-1"
-            >
-              {tabs.map(({ id, label }, index) => (
-                <button
-                  key={id}
-                  ref={(element) => {
-                    buttons.current[index] = element;
-                  }}
-                  id={`preview-tab-${id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={active === id}
-                  aria-controls={`preview-panel-${id}`}
-                  tabIndex={active === id ? 0 : -1}
-                  onClick={() => setActive(id)}
-                  onKeyDown={(event) => navigateTabs(event, index)}
-                  className={`min-h-9 rounded-md px-2 text-[11px] font-semibold transition sm:text-xs ${active === id ? "bg-[var(--company-surface)] text-[var(--company-ink)] shadow-sm" : "text-[var(--company-muted)] hover:text-[var(--company-ink)]"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {tabs.map(({ id }) => (
-              <div
-                key={id}
-                id={`preview-panel-${id}`}
-                role="tabpanel"
-                aria-labelledby={`preview-tab-${id}`}
-                hidden={active !== id}
-                tabIndex={0}
-                className="min-h-[340px] outline-offset-4"
-              >
-                {id === "discover" && (
-                  <>
-                    <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[var(--company-muted)]">
-                      Find your starting point
-                    </p>
-                    <h2 className="mt-2 text-[25px] font-bold leading-tight tracking-[-.05em]">
-                      Discover research
-                    </h2>
-                    <div className="my-5 flex items-center gap-2 rounded-lg border border-[var(--company-border)] px-3 py-3 text-[11px] text-[var(--company-muted)]">
-                      <Search size={15} aria-hidden="true" /> Start with a
-                      question or a topic
-                    </div>
-                    <div className="mb-5 flex flex-wrap gap-1.5">
-                      {["Health", "Climate", "Education"].map((topic) => (
-                        <span
-                          key={topic}
-                          className="rounded-full bg-[var(--company-soft)] px-2.5 py-1.5 text-[10px] text-[var(--company-muted)]"
-                        >
-                          {topic}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="overflow-hidden rounded-xl border border-[var(--company-border)]">
-                      {discoveries.map(({ title, description, icon: Icon }) => (
-                        <div
-                          key={title}
-                          className="flex items-center gap-3 border-b border-[var(--company-border)] p-3 last:border-0"
-                        >
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--company-tint)] text-[var(--company-muted)]">
-                            <Icon size={16} aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-semibold">{title}</p>
-                            <p className="mt-0.5 text-[10px] leading-4 text-[var(--company-muted)]">
-                              {description}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {id === "workspace" && (
-                  <>
-                    <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[var(--company-muted)]">
-                      Your private workspace
-                    </p>
-                    <h2 className="mt-2 text-[25px] font-bold leading-tight tracking-[-.05em]">
-                      Keep the thread.
-                    </h2>
-                    <p className="mt-3 text-xs leading-5 text-[var(--company-muted)]">
-                      Keep the sources, the choice and the next review together in your project.
-                    </p>
-                    <div className="mt-5 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4">
-                      <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
-                        Example project
-                      </span>
-                      <p className="mt-2 text-sm font-semibold">
-                        My literature review
-                      </p>
-                      <div className="mt-4 space-y-3">
-                        {[
-                          {
-                            icon: BookOpen,
-                            label: "Sources saved to the project",
-                          },
-                          {
-                            icon: FileText,
-                            label: "Notes and rationale kept together",
-                          },
-                          {
-                            icon: Check,
-                            label: "A review date and follow-up",
-                          },
-                        ].map(({ icon: Icon, label }) => (
-                          <div
-                            key={label}
-                            className="flex items-center gap-2.5 rounded-lg bg-[var(--company-surface)] p-2.5 text-[11px] text-[var(--company-muted)]"
-                          >
-                            <Icon size={15} aria-hidden="true" />
-                            {label}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
-                            Example decision
-                          </span>
-                          <span className="rounded-full bg-[var(--company-tint)] px-2 py-1 text-[9px] font-semibold text-[var(--company-muted)]">
-                            Planning
-                          </span>
-                        </div>
-                        <p className="mt-2 text-xs font-semibold">
-                          Which pilot should we run first?
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {[
-                            ["Supports", "2"],
-                            ["Challenges", "1"],
-                            ["Context", "1"],
-                          ].map(([label, count]) => (
-                            <span
-                              key={label}
-                              className="rounded-full border border-[var(--company-border)] px-2 py-1 text-[9px] text-[var(--company-muted)]"
-                            >
-                              {label} {count}
-                            </span>
-                          ))}
-                        </div>
-                        <p className="mt-3 text-[9px] leading-4 text-[var(--company-muted)]">
-                          Illustrative only. Sources are user-recorded, not AI-verified.
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                )}
-                {id === "eyra" && (
-                  <>
-                    <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[var(--company-muted)]">
-                      The intelligence behind EYLO
-                    </p>
-                    <h2 className="mt-2 text-[25px] font-bold leading-tight tracking-[-.05em]">
-                      Think it through.
-                    </h2>
-                    <div className="mt-4 overflow-hidden rounded-xl bg-[#050712]">
-                      <img
-                        src={import.meta.env.BASE_URL + "brand/eyra.png"}
-                        alt="EYRA"
-                        width="1024"
-                        height="683"
-                        loading="lazy"
-                        decoding="async"
-                        className="h-28 w-full object-cover"
-                      />
-                    </div>
-                    <p className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
-                      A question you could ask
-                    </p>
-                    <blockquote className="mt-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 text-xs leading-6">
-                      “Help me turn my research question into a reading plan.”
-                    </blockquote>
-                    <p className="mt-3 text-[11px] leading-5 text-[var(--company-muted)]">
-                      Work with context. Review the sources. Choose your next
-                      step.
-                    </p>
-                  </>
-                )}
-              </div>
-            ))}
-            <div className="mt-3 flex items-center gap-2 border-t border-[var(--company-border)] pt-3 text-[10px] text-[var(--company-muted)]">
-              <Layers3 size={13} aria-hidden="true" /> Evidence, decisions and review.
-              Connected.
-            </div>
           </div>
+          {tabs.map((tab) => (
+            <div
+              key={tab.id}
+              id={`preview-panel-${tab.id}`}
+              role="tabpanel"
+              aria-labelledby={`preview-tab-${tab.id}`}
+              hidden={active !== tab.id}
+              tabIndex={0}
+              className="outline-offset-4"
+            >
+              {active === tab.id && (
+                <>
+                  <div className={`eylo-preview-image-wrap ${tab.imageClass}`}>
+                    <img
+                      src={import.meta.env.BASE_URL + tab.image}
+                      alt={tab.alt}
+                      width={tab.id === "discover" ? "390" : "1440"}
+                      height={tab.id === "discover" ? "1649" : "1000"}
+                      loading={tab.id === "workspace" ? "eager" : "lazy"}
+                      decoding="async"
+                    />
+                  </div>
+                  <div className="mt-5 flex flex-col gap-4 border-t border-[var(--company-border)] pt-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="max-w-[31rem]">
+                      <h2 className="text-lg font-semibold tracking-[-.03em] sm:text-xl">{tab.title}</h2>
+                      <p className="mt-1.5 text-xs leading-5 text-[var(--company-muted)] sm:text-sm sm:leading-6">{tab.description}</p>
+                    </div>
+                    <Link to={tab.to} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--company-action)] px-4 text-xs font-semibold text-[var(--company-on-action)] transition-colors hover:bg-[var(--company-action-hover)] sm:text-sm">
+                      {tab.action}<ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       </div>
+      <figcaption className="sr-only">Product screenshots use illustrative records. Public research results link to their available sources; workspace screenshots contain synthetic example data.</figcaption>
     </figure>
   );
 }
