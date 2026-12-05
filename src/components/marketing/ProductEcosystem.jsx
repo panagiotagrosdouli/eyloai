@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import {
   CATEGORIES,
-  DIRECTORY,
+  FEATURED_PRODUCT_SLUGS,
+  PUBLIC_DIRECTORY,
   matchesIntent,
 } from "@/lib/product-directory.mjs";
 
@@ -38,22 +39,19 @@ const PUBLIC_PATHS = new Map([
   ["researchers", "/academics"],
   ["careers", "/careers"],
 ]);
-const FIRST_VIEW_COUNT = 12;
 
-export default function ProductEcosystem() {
+export default function ProductEcosystem({ mode = "overview" }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
-  const [showAll, setShowAll] = useState(false);
   const matches = useMemo(
     () =>
-      DIRECTORY.filter(
+      PUBLIC_DIRECTORY.filter(
         (item) =>
           (category === "All" || item.category === category) &&
           matchesIntent(item, query),
       ),
     [category, query],
   );
-  const visibleItems = showAll || query.trim() ? matches : matches.slice(0, FIRST_VIEW_COUNT);
   const groupedMatches = useMemo(
     () =>
       CATEGORIES.slice(1)
@@ -61,15 +59,86 @@ export default function ProductEcosystem() {
           name,
           Icon: CATEGORY_ICONS[name] || Shapes,
           description: CATEGORY_COPY[name],
-          items: visibleItems.filter((item) => item.category === name),
+          items: matches.filter((item) => item.category === name),
         }))
         .filter((group) => group.items.length),
-    [visibleItems],
+    [matches],
   );
+  const featuredItems = FEATURED_PRODUCT_SLUGS
+    .map((slug) => PUBLIC_DIRECTORY.find((item) => item.slug === slug))
+    .filter(Boolean);
+  const featuredGroups = CATEGORIES.slice(1)
+    .map((name) => ({
+      name,
+      Icon: CATEGORY_ICONS[name] || Shapes,
+      description: CATEGORY_COPY[name],
+      items: featuredItems.filter((item) => item.category === name),
+    }))
+    .filter((group) => group.items.length);
 
-  function updateCategory(name) {
-    setCategory(name);
-    setShowAll(name !== "All");
+  function updateCategory(name) { setCategory(name); }
+
+  if (mode === "overview") {
+    return (
+      <section
+        id="ecosystem"
+        aria-labelledby="ecosystem-heading"
+        className="scroll-mt-24 px-5 py-16 sm:px-9 sm:py-20 lg:px-16"
+      >
+        <div className="mx-auto max-w-[1350px]">
+          <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--company-muted)]">
+            A connected set of tools for curious minds
+          </p>
+          <div className="mt-4 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+            <div>
+              <h2 id="ecosystem-heading" className="max-w-3xl text-[clamp(2rem,4vw,3.35rem)] font-bold leading-[1.1] tracking-[-.055em]">
+                One question. A clearer next step.
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--company-muted)] sm:text-base">
+                Discover research, bring useful work together and make room for what comes next.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <Link to="/products" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold transition-colors hover:bg-[var(--company-soft)]">
+                Browse products <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl bg-[var(--company-action)] px-4 text-sm font-semibold text-[var(--company-on-action)] transition-colors hover:opacity-90">
+                Create a workspace
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-9 grid gap-x-8 gap-y-10 border-y border-[var(--company-border)] py-2 sm:grid-cols-2 lg:grid-cols-4">
+            {featuredGroups.map(({ name, Icon, description, items }) => (
+              <section key={name} aria-label={`${name} products`} className="py-4">
+                <div className="flex items-start gap-3">
+                  <Icon size={17} strokeWidth={1.7} className="mt-0.5 shrink-0 text-[var(--company-muted)]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold">{name}</h3>
+                    <p className="mt-1 text-xs leading-5 text-[var(--company-muted)]">{description}</p>
+                  </div>
+                </div>
+                <ul className="mt-4 space-y-2 border-t border-[var(--company-border)] pt-3">
+                  {items.map((item) => {
+                    const publicPath = PUBLIC_PATHS.get(String(item.slug)) || "/products";
+                    return (
+                      <li key={item.slug}>
+                        <Link to={publicPath || "/products"} className="group inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-[var(--company-ink)] underline decoration-[var(--company-border)] underline-offset-4 transition-colors hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#237eb5]">
+                          {item.title}<ArrowRight size={12} aria-hidden="true" className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <p className="mt-4 max-w-3xl text-xs leading-5 text-[var(--company-muted)]">
+            Public discovery is open to explore. Workspace products require an account; additional tools are available from the signed-in directory.
+          </p>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -103,7 +172,7 @@ export default function ProductEcosystem() {
           </Link>
         </div>
 
-        <div className="mt-8 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 sm:p-5">
+        <div className="mt-8 border-y border-[var(--company-border)] bg-[var(--company-soft)]/70 px-4 py-4 sm:px-5">
           <label
             htmlFor="public-product-search"
             className="mb-2 block text-sm font-semibold"
@@ -122,7 +191,7 @@ export default function ProductEcosystem() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Try literature review, study plan or funding…"
-              className="min-h-12 w-full rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] pl-11 pr-4 text-sm text-[var(--company-ink)] placeholder:text-[var(--company-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#237eb5]"
+              className="min-h-12 w-full rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] pl-11 pr-4 text-sm text-[var(--company-ink)] placeholder:text-[var(--company-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#237eb5]"
             />
           </div>
           <div
@@ -136,7 +205,7 @@ export default function ProductEcosystem() {
                 type="button"
                 aria-pressed={category === name}
                 onClick={() => updateCategory(name)}
-                className={`min-h-10 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition ${
+                className={`min-h-10 shrink-0 rounded-md border px-3.5 text-xs font-semibold transition ${
                   category === name
                     ? "border-[var(--company-action)] bg-[var(--company-action)] text-[var(--company-on-action)]"
                     : "border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)] hover:text-[var(--company-ink)]"
@@ -206,7 +275,7 @@ export default function ProductEcosystem() {
             ))}
           </div>
         ) : (
-          <div className="mt-5 rounded-2xl border border-dashed border-[var(--company-border)] bg-[var(--company-soft)] p-8 text-center">
+          <div className="mt-5 border-y border-dashed border-[var(--company-border)] bg-[var(--company-soft)] p-8 text-center">
             <h4 className="font-semibold">No matching workflows</h4>
             <p className="mt-2 text-sm text-[var(--company-muted)]">
               Try a different phrase or browse all categories.
@@ -224,15 +293,6 @@ export default function ProductEcosystem() {
           </div>
         )}
 
-        {!showAll && !query.trim() && category === "All" && matches.length > FIRST_VIEW_COUNT && (
-          <button
-            type="button"
-            onClick={() => setShowAll(true)}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold transition hover:bg-[var(--company-soft)]"
-          >
-            Show all {matches.length} workflows <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        )}
       </div>
     </section>
   );

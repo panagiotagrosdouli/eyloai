@@ -80,3 +80,33 @@ export function matchesIntent(item, rawQuery) {
 export const DIRECTORY = [...DIRECT_TOOLS, ...PRODUCT_TOOLS.map(item => ({ ...item, category: toolCategory(item) }))];
 export const CATEGORIES = ['All', 'Research', 'Workspace', 'Learning', 'Funding', 'Collaboration', 'Specialized tools'];
 
+// The signed-in directory keeps every registered workflow. Public marketing
+// exposes only established, customer-facing tools; Labs and plan/role-gated
+// routes stay out of the public catalogue until they are explicitly reviewed.
+export const PUBLIC_CATALOG_EXCLUSIONS = new Set([
+  'activity', 'admin', 'business', 'data-lab', 'developer', 'executive-briefing',
+  'feedback', 'grant-builder', 'history', 'impact-review', 'institution',
+  'memory', 'notifications', 'offline', 'opportunity-radar', 'pitch-deck',
+  'plans', 'professional-path', 'profile', 'research-landscape',
+  'scenario-planner', 'self-healing', 'settings', 'team-planner',
+  'voice-workspace',
+]);
+
+export const PUBLIC_DIRECTORY = DIRECTORY.filter((item) => {
+  const href = "href" in item ? item.href : toolHref(item);
+  return !PUBLIC_CATALOG_EXCLUSIONS.has(String(item.slug)) &&
+    !String(href || '').startsWith('/labs/');
+});
+
+export const FEATURED_PRODUCT_SLUGS = [
+  'research-discovery',
+  'researchers',
+  'literature-review',
+  'projects',
+  'library',
+  'notes',
+  'study-planner',
+  'learn',
+  'funding',
+];
+

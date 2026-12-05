@@ -123,6 +123,7 @@ export default function Landing() {
             <Link to="/start">Start here</Link>
             <a href="#how-it-works">How it works</a>
             <a href="#ecosystem">Explore products</a>
+            <Link to="/products">Product directory</Link>
             <a href="#why-eylo">Why EYLO</a>
             <a href="#who-its-for">Who it’s for</a>
             <Link to="/company">About EYLO</Link>
@@ -167,17 +168,19 @@ export default function Landing() {
           {[
             { href: "#how-it-works", label: "What EYLO does" },
             { href: "#ecosystem", label: "Explore products" },
+            { href: "/products", label: "Product directory" },
             { href: "#why-eylo", label: "Why EYLO" },
             { href: "#who-its-for", label: "Who it’s for" },
           ].map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={() => setMenuOpen(false)}
-              className="rounded-lg p-3"
-            >
-              {item.label}
-            </a>
+            item.href.startsWith("/") ? (
+              <Link key={item.href} to={item.href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3">
+                {item.label}
+              </Link>
+            ) : (
+              <a key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3">
+                {item.label}
+              </a>
+            )
           ))}
           <Link
             to="/start"
@@ -387,7 +390,7 @@ export default function Landing() {
             <FooterGroup title="The platform">
               <Link to="/start">Start here — simple guide</Link>
               <Link to="/discover">Discover research</Link>
-              <a href="#ecosystem">Explore products</a>
+              <Link to="/products">Explore all products</Link>
               <a href="#how-it-works">How it works</a>
               <Link to="/register">Create a workspace</Link>
               <Link to="/plans">Plans & Premium</Link>
