@@ -35,11 +35,11 @@ All five PRs below are open, mergeable and ready for review as of this update. �
 | 4 | [#826](https://github.com/panagiotagrosdouli/eyloai/pull/826) `0de205759349b29a670fdb171a60a11eee5d7733` | #825 head | Product Quality and disposable PostgreSQL schema preflight passed. Exact diff is five ANOVA files. | Vercel Preview blocked by free daily deployment limit. |
 | Independent | [#829](https://github.com/panagiotagrosdouli/eyloai/pull/829) `dce91d03c11dac8ee7c59a847a19e9d01c2b087d` | `main` `5b77886` | Product Quality passed; includes authenticated directory browser coverage. | Vercel Preview blocked by free daily deployment limit. |
 
-Merged prerequisites on current main: #821 (expanded descriptive statistics) and #828 (owner-isolated, paginated project chooser). #821 and #828 were already merged before this handover update. The five active PRs remain unmerged.
+Merged prerequisites on current main: #821 (expanded descriptive statistics) and #828 (owner-isolated, paginated project chooser). #821 and #828 were already merged before this handover update. The five feature PRs remain unmerged. This tracker is proposed separately in documentation-only [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830).
 
 ## Open PR recovery
 
-GitHub currently reports **45 open PRs**: **19 ready**, **26 draft**, **38 not mergeable**. The all-PR inventory and paginated changed-file lists were retrieved. This is a metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
+The inventory was captured immediately before opening documentation PR #830. At that snapshot GitHub reported **45 open PRs**: **19 ready**, **26 draft**, **38 not mergeable**. PR #830 is the additional documentation-only tracker PR. The all-PR inventory and paginated changed-file lists were retrieved. This is a metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
 
 High-risk stale candidates need isolated rebase and code review before any integration:
 
@@ -161,6 +161,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 - Current `main`: `5b77886ff119160395e15f262158dd6fd4e80d9e`.
 - Current candidate statistics tree: `574c0dc37441e0573cf9ba5fdbda5edad1787c61`, exact PR #826 head `0de205759349b29a670fdb171a60a11eee5d7733`.
+- This tracker is proposed in [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830), based on current `main`; the documentation-only diff is one file.
 - Active product branches: #822 → #824 → #825 → #826; #829 is independent on `main`.
 - Working-tree test command already completed successfully on the exact #826 tree: `npm run check`; focused statistical suite: 17/17 passing.
 - Documentation is the only change in this tracker branch. No tests were run for the documentation-only edit; run `git diff --check` before publishing.
