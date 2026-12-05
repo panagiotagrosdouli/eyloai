@@ -17,14 +17,6 @@ import {
   matchesIntent,
 } from "@/lib/product-directory.mjs";
 
-const CATEGORY_COPY = {
-  Research: "Discover evidence, explore research landscapes and develop your questions.",
-  Workspace: "Keep projects, records and the practical details of your work connected.",
-  Learning: "Build study plans, practice recall and continue learning at your own pace.",
-  Funding: "Explore opportunities and prepare the work that helps you pursue them.",
-  Collaboration: "Find colleagues, coordinate teams and move shared work forward.",
-  "Specialized tools": "Focused workflows for specific planning, analysis and review tasks.",
-};
 const CATEGORY_ICONS = {
   Research: BookOpen,
   Workspace: FolderKanban,
@@ -38,7 +30,7 @@ const PUBLIC_PATHS = new Map([
   ["researchers", "/academics"],
   ["careers", "/careers"],
 ]);
-const FIRST_VIEW_COUNT = 12;
+const FIRST_VIEW_COUNT = 9;
 
 export default function ProductEcosystem() {
   const [query, setQuery] = useState("");
@@ -60,7 +52,6 @@ export default function ProductEcosystem() {
         .map((name) => ({
           name,
           Icon: CATEGORY_ICONS[name] || Shapes,
-          description: CATEGORY_COPY[name],
           items: visibleItems.filter((item) => item.category === name),
         }))
         .filter((group) => group.items.length),
@@ -76,13 +67,10 @@ export default function ProductEcosystem() {
     <section
       id="ecosystem"
       aria-labelledby="ecosystem-heading"
-      className="scroll-mt-24 px-5 py-16 sm:px-9 sm:py-20 lg:px-16"
+      className="scroll-mt-24 px-5 py-9 sm:px-9 sm:py-12 lg:px-16"
     >
       <div className="mx-auto max-w-[1350px]">
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--company-muted)]">
-          One platform, many ways to move forward
-        </p>
-        <div className="mt-4 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
             <h2
               id="ecosystem-heading"
@@ -90,10 +78,7 @@ export default function ProductEcosystem() {
             >
               Explore the EYLO ecosystem.
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--company-muted)] sm:text-base">
-              Find a place for the work around your research: discovery, projects,
-              writing, learning and the day-to-day details.
-            </p>
+
           </div>
           <Link
             to="/register"
@@ -103,7 +88,7 @@ export default function ProductEcosystem() {
           </Link>
         </div>
 
-        <div className="mt-8 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 sm:p-5">
+        <div className="mt-5 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 sm:p-5">
           <label
             htmlFor="public-product-search"
             className="mb-2 block text-sm font-semibold"
@@ -148,13 +133,13 @@ export default function ProductEcosystem() {
           </div>
         </div>
 
-        <div className="mt-7 flex flex-wrap items-end justify-between gap-2 border-b border-[var(--company-border)] pb-3">
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-2 border-b border-[var(--company-border)] pb-3">
           <div>
             <h3 className="text-lg font-semibold tracking-tight">
               Products and workflows
             </h3>
             <p className="mt-1 text-sm text-[var(--company-muted)]">
-              Public discovery is open to explore. Most workspace tools need an account.
+              Public tools · Workspace tools require an account.
             </p>
           </div>
           <p role="status" aria-live="polite" className="text-sm font-medium text-[var(--company-muted)]">
@@ -163,8 +148,8 @@ export default function ProductEcosystem() {
         </div>
 
         {groupedMatches.length ? (
-          <div className="mt-5 space-y-8">
-            {groupedMatches.map(({ name, Icon, description, items }) => (
+          <div className="mt-4 space-y-5">
+            {groupedMatches.map(({ name, Icon, items }) => (
               <section key={name} aria-label={name}>
                 <div className="mb-3 flex items-center gap-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--company-tint)] text-[var(--company-ink)]" aria-hidden="true">
@@ -172,7 +157,6 @@ export default function ProductEcosystem() {
                   </span>
                   <div className="min-w-0">
                     <h4 className="text-sm font-bold">{name}</h4>
-                    <p className="mt-0.5 text-xs leading-5 text-[var(--company-muted)]">{description}</p>
                   </div>
                   <span className="ml-auto shrink-0 text-xs font-medium text-[var(--company-muted)]">
                     {items.length}
@@ -184,10 +168,10 @@ export default function ProductEcosystem() {
                     return (
                       <article
                         key={`${item.slug}:${item.category}`}
-                        className="flex min-h-[156px] flex-col border-t border-[var(--company-border)] px-1 py-4 transition-colors hover:bg-[var(--company-soft)]/70 sm:px-3 sm:py-5"
+                        className="flex min-h-[100px] flex-col border-t border-[var(--company-border)] px-2 py-3 transition-colors hover:bg-[var(--company-soft)]/70 sm:px-3 sm:py-3"
                       >
                         <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
-                          {publicPath ? "Explore publicly" : "In your workspace"}
+                          {publicPath ? "Public" : "Account required"}
                         </p>
                         <h5 className="mt-2 text-[15px] font-bold leading-6 tracking-[-.02em]">
                           <Link
@@ -197,7 +181,7 @@ export default function ProductEcosystem() {
                             {item.title}
                           </Link>
                         </h5>
-                        <p className="mt-1.5 text-[13px] leading-[1.65] text-[var(--company-muted)]">{item.description}</p>
+                        <Link to={publicPath || "/register"} aria-label={(publicPath ? "Open " : "Sign up for ") + item.title} className="mt-2 inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--company-ink)]">{publicPath ? "Open tool" : "Get started"} <ArrowRight size={14} aria-hidden="true" /></Link>
                       </article>
                     );
                   })}
