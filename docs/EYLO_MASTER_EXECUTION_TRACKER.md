@@ -3,18 +3,19 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `a5b927b2bed64804f06230cffcb97d85bda6cb23`
+Verified main at checkpoint: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`
 
 ## Active handover — resume here first
 
 ### Latest verified checkpoint (supersedes earlier status statements)
 
 - PR #840's master handover is now in main as `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`; that docs-only merge is based on #849 (`013d8fa188baa5d0404196e73c4b7b5a5fa93ed3`). The separate GitHub process merged #840; no merge action was taken here.
-- Main advanced after that handover to `a5b927b2bed64804f06230cffcb97d85bda6cb23` with #851 (bounded exact Mann–Whitney U). Data Lab candidate [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) is a draft based directly on this exact main and preserves #851's method while adding tie-corrected Kruskal–Wallis. #850 was superseded and closed; its prior head is preserved at `backup/data-lab-pre-851-rebase-20261205`.
+- Main now includes #851's bounded exact Mann–Whitney U, #852's Wilcoxon signed-rank numerical core, and merged #853's tie-corrected Kruskal–Wallis. PR #853 merged as `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7` through a separate repository process. #850 was superseded and closed; its prior head is preserved at `backup/data-lab-pre-851-rebase-20261205`.
 - Main now includes #848 Greeklish continuation guidance and #849 volatile EYRA cache clearing, plus all earlier #845–#847 work. On current main `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`, Build `47572346334`, EYLO Quality Gate `47572346371`, Product Quality `47572346359` and GitHub Pages deploy `47572346353` all passed. Vercel preview reports `api-deployments-free-per-day` (more than 100 deployments); no upgrade was purchased.
-- Candidate #853 is exactly one commit ahead of current main and mergeable. It changes eight intended files and its exact-head Build `47573951930`, EYLO Quality Gate `47573951885`, disposable PostgreSQL preflight `47573951892`, and Product Quality `47573951962` are running. The combined local check passed on the same tree: all 1,935 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget. It does not change Supabase or production data.
+- Merged #853 changed eight intended files. On exact PR head `e9fb2b594d71083f12d705abf966c1a6fad0246b`, Build `47574631326`, EYLO Quality Gate `47574631298`, disposable PostgreSQL/full local Supabase acceptance `47574631366`, and Product Quality `47574631309` passed. Full local `npm run check` passed on the same source tree: 1,945 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget.
 - The full-platform readiness validator on the same candidate code tree returns `NO-GO`, `production_authorized: false`, and all 77 products `BLOCKED`. An owner-verified nonproduction Supabase project, two disposable user identities, exact-preview evidence, and hosted product acceptance remain missing. This is a release gate, not evidence that local implementation stopped.
-- No production database mutation, production deployment, or paid Vercel upgrade was performed.
+- Main Build `47575499374`, EYLO Quality Gate `47575499406`, and GitHub Pages deploy `47575499309` passed on `27944d9`; main Product Quality `47575499394` is still running. The Pages deploy followed the separate #853 merge process; this execution did not initiate a merge or deployment.
+- Vercel reports `api-deployments-free-per-day` (more than 100 deployments); no upgrade was purchased. No preview was produced for #853. No production database mutation was performed.
 - #845 merged successfully at `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae` after exact-head Build, Quality Gate and Product Quality passed.
 - #846 merged successfully at `35785bc74a7914258e4d62213ae4d05bdaba9d84` after all three exact-head CI workflows passed; adds Welch one-way ANOVA. Local full-check report: 1,923 tests. No overlapping files with #845.
 - #847 merged successfully at `81590f2e5fb31840ad33c4cff56f9b3ec6cbe41b` after exact-head Build, Quality Gate and Product Quality passed. The separate GitHub process initiated the merge while this execution was checking CI; I did not call a merge action.
@@ -219,7 +220,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Handover
 
-- Current `main`: `a5b927b2bed64804f06230cffcb97d85bda6cb23`, including #851 bounded exact Mann–Whitney U.
-- Current candidate: draft [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853), head `d011eb6e6ace6e87cc7df91c77c40ea10b3a9fce`, one commit ahead of main, eight files. Local full `npm run check` passed with 1,935 Node tests; exact-head GitHub Actions run IDs are listed in the latest checkpoint above.
+- Current `main`: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`; it includes #851, #852 and merged #853.
+- #853's exact head `e9fb2b594d71083f12d705abf966c1a6fad0246b` changed eight files. Local full `npm run check` passed with 1,945 Node tests; Build, Quality Gate, disposable PostgreSQL/full local Supabase acceptance and Product Quality passed on that exact head. Main Product Quality is still running; the main Pages deploy passed.
 - Data Lab dependency chain #822 → #824 → #825 → #826 was reconstructed and merged through #839; independent #829 personalization was reconstructed and merged through #844. No regression or replacement of those improvements is proposed by #853.
 - The 77-product mission remains in progress. Readiness remains NO-GO because a confirmed nonproduction project and two disposable test identities plus fresh hosted product acceptance remain outstanding. No production database write or paid Vercel upgrade was made.
