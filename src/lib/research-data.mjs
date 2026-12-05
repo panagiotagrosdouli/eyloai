@@ -103,6 +103,19 @@ function median(sortedValues) {
     : midpoint(sortedValues[middle - 1], sortedValues[middle]);
 }
 
+// Linear interpolation (Hyndman–Fan type 7), with overflow-safe endpoints.
+function quantile(sorted, probability) {
+  const position = (sorted.length - 1) * probability;
+  const lower = Math.floor(position);
+  const fraction = position - lower;
+  const first = sorted[lower];
+  if (fraction === 0) return first;
+  const second = sorted[lower + 1];
+  return (first < 0) !== (second < 0)
+    ? first * (1 - fraction) + second * fraction
+    : first + (second - first) * fraction;
+}
+
 function midpoint(first, second) {
   if ((first < 0) !== (second < 0)) return (first + second) / 2;
   return first + ((second - first) / 2);
@@ -186,6 +199,8 @@ export function summarizeResearchData(dataset, options = {}) {
         count: numeric.length,
         mean: moments.mean,
         median: median(sorted),
+        firstQuartile: quantile(sorted, 0.25),
+        thirdQuartile: quantile(sorted, 0.75),
         min: sorted[0],
         max: sorted[sorted.length - 1],
         sampleStandardDeviation: moments.sampleStandardDeviation,
@@ -440,12 +455,12 @@ export function exportResearchDataComparisonCsv(comparison) {
 
 function csvCell(value) {
   const text = value == null ? '' : String(value);
-  const safe = typeof value !== 'number' && /^[\t ]*[=+@-]/.test(text) ? `'${text}` : text;
+  const safe = typeof value !== 'number' && /^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
 export function exportResearchDataSummaryCsv(summaries) {
-  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Minimum', 'Maximum', 'Sample SD'];
+  const headers = ['Column', 'Type', 'Minimum cell size (k)', 'Disclosure', 'Rows', 'Missing', 'Distinct', 'Count', 'Mean', 'Median', 'Minimum', 'Maximum', 'Sample SD', 'Q1 (type 7)', 'Q3 (type 7)'];
   const rows = (Array.isArray(summaries) ? summaries : []).map((item) => [
     item.column,
     item.type,
@@ -460,6 +475,8 @@ export function exportResearchDataSummaryCsv(summaries) {
     item.statistics?.min,
     item.statistics?.max,
     item.statistics?.sampleStandardDeviation,
+    item.statistics?.firstQuartile,
+    item.statistics?.thirdQuartile,
   ]);
   return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

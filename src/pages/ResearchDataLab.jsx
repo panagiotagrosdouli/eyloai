@@ -423,7 +423,7 @@ export default function ResearchDataLab() {
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[880px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD'].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD', 'Q1', 'Q3'].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (
@@ -438,6 +438,8 @@ export default function ResearchDataLab() {
                       <td className="p-3">{displayNumber(summary.statistics?.min)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.max)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.sampleStandardDeviation)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.firstQuartile)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.thirdQuartile)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -693,7 +695,7 @@ export default function ResearchDataLab() {
                 <li>Use comma delimiters and standard double-quote escaping.</li>
                 <li>Trim whitespace; blank cells are missing.</li>
                 <li>Treat a column as numeric only when every present cell is a finite decimal or exponent value.</li>
-                <li>Compute arithmetic mean, median, minimum, maximum, and sample standard deviation (n−1 denominator).</li>
+                <li>Compute arithmetic mean, median, minimum, maximum, sample standard deviation (n−1 denominator), and quartiles Q1 and Q3 (type 7 linear interpolation).</li>
               </ol>
               <p className="mt-4 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">These calculations describe the uploaded rows. They do not test a hypothesis or establish scientific significance.</p>
             </aside>
