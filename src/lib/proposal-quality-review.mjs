@@ -1,28 +1,30 @@
-import { PROPOSAL_SECTIONS } from './research-proposal-studio.mjs';
+import { PROPOSAL_SECTIONS, METHODOLOGY_TOPICS } from './research-proposal-studio.mjs';
 
 /** Deterministic structural and citation-ID checks; semantic claim support remains human review. */
 export function reviewProposalDraft({ sections = [], methodologyPlan = {}, papers = [], requirements = null } = {}) {
   const findings = [];
   const sectionsById = new Map(sections.map(section => [section.section_id, section]));
-  const allowedSourceIds = new Set(papers.map(paper => String(paper.id)));
   const sourceById = new Map(papers.filter(paper => paper?.id).map(paper => [String(paper.id), paper]));
   const claims = [
     ...sections.flatMap(section => (section.claims || []).map(claim => ({ ...claim, section_id: section.section_id }))),
     ...Object.entries(methodologyPlan).flatMap(([topic, field]) => (field?.claims || []).map(claim => ({ ...claim, section_id: topic }))),
   ];
   const add = (pass, label, status, details, action) => findings.push({ pass, label, status, details, action });
-  const missingSections = PROPOSAL_SECTIONS.filter(({ id }) => !sectionsById.has(id) || sectionsById.get(id)?.status === 'needs_input').map(({ id }) => id);
-  add('A', 'Required-section completeness', missingSections.length ? 'needs_review' : 'passed', missingSections.length ? `Sections requiring researcher input: ${missingSections.join(', ')}.` : 'All proposal sections have a recorded state.', 'Complete, remove or mark each section not applicable with a rationale.');
+  const hasContent = field => Array.isArray(field?.claims) && field.claims.some(claim => typeof claim?.text === 'string' && claim.text.trim().length > 0);
+  const isIncomplete = field => !field || !['drafted', 'not_applicable'].includes(field.status) || !hasContent(field);
+  const missingSections = PROPOSAL_SECTIONS.filter(({ id }) => isIncomplete(sectionsById.get(id))).map(({ label }) => label);
+  const duplicateSections = sections.length - sectionsById.size;
+  add('A', 'Required-section completeness', missingSections.length || duplicateSections ? 'needs_review' : 'passed', missingSections.length || duplicateSections ? [missingSections.length ? `Sections requiring researcher input: ${missingSections.join(', ')}.` : '', duplicateSections ? `${duplicateSections} duplicate section(s) need reconciliation.` : ''].filter(Boolean).join(' ') : 'Every required section has content or a recorded not-applicable explanation. Scientific adequacy still requires review.', 'Complete, remove or mark each section not applicable with a rationale.');
 
   const objectiveText = (sectionsById.get('research_objectives')?.claims || []).map(claim => claim.text || '').join(' ');
   const questionText = (sectionsById.get('research_questions')?.claims || []).map(claim => claim.text || '').join(' ');
   const stopWords = new Set(['about','after','also','among','and','are','does','for','from','how','into','is','its','more','not','of','on','or','our','the','their','this','through','to','using','what','when','which','with']);
-  const terms = value => new Set(String(value).toLowerCase().match(/[a-z][a-z0-9-]{2,}/g)?.filter(word => !stopWords.has(word)) || []);
+  const terms = value => new Set(String(value).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/\p{L}[\p{L}\p{N}-]{2,}/gu)?.filter(word => !stopWords.has(word)) || []);
   const objectiveOverlap = [...terms(objectiveText)].filter(word => terms(questionText).has(word));
   add('B', 'Question and objective alignment', 'human_review_required', objectiveText && questionText ? `A lexical screen found ${objectiveOverlap.length} shared substantive term(s); this cannot establish conceptual alignment.` : 'A research question or objective needs researcher input.', 'Map each objective to one or more research questions and planned outcomes.');
 
-  const methodGaps = Object.entries(methodologyPlan).filter(([, field]) => field?.status === 'needs_input').map(([id]) => id);
-  add('C', 'Methodological coherence', 'human_review_required', methodGaps.length ? `Methodology topics requiring input: ${methodGaps.join(', ')}.` : 'Automated checks cannot establish whether the design, sampling, measures and analysis answer the questions.', 'Trace every question and objective through design, sampling, measures, analysis and planned interpretation.');
+  const methodGaps = METHODOLOGY_TOPICS.filter(({ id }) => isIncomplete(methodologyPlan[id])).map(({ label }) => label);
+  add('C', 'Methodological coherence', methodGaps.length ? 'needs_review' : 'human_review_required', methodGaps.length ? `Methodology topics requiring input: ${methodGaps.join(', ')}.` : 'Automated checks cannot establish whether the design, sampling, measures and analysis answer the questions.', 'Trace every question and objective through design, sampling, measures, analysis and planned interpretation.');
 
   const unresolvedCitations = claims.flatMap(claim => (claim.source_ids || []).filter(id => !sourceById.has(String(id))));
   const weakIdentityRecords = [...sourceById.values()].filter(paper => !String(paper.source_id || paper.doi || paper.url || '').trim());
@@ -33,7 +35,7 @@ export function reviewProposalDraft({ sections = [], methodologyPlan = {}, paper
   add('E', 'Evidence and source support', 'human_review_required', `${evidenceClaims.length} source-sensitive claim(s) were classified; ${unsupportedEvidenceLabels.length} have no linked source ID. A linked citation does not show that it supports a claim.`, 'Check each original source for the claim, context, population, result and limitation; link evidence or rewrite unsupported statements.');
 
   const timeline = sectionsById.get('research_timeline')?.claims || [];
-  const dateTokens = timeline.flatMap(claim => claim.text.match(/\b(?:20\d{2}|\d{1,2}\s+months?|Q[1-4])\b/gi) || []);
+  const dateTokens = timeline.flatMap(claim => String(claim.text || '').match(/\b(?:20\d{2}|\d{1,2}\s+months?|Q[1-4])\b/gi) || []);
   const negationPattern = /\b(no|not|never|without|increase|decrease|improve|worsen|effective|ineffective|significant|non-significant)\b/i;
   const potentialContradiction = claims.some((left, index) => claims.slice(index + 1).some(right => {
     const shared = [...terms(left.text)].filter(word => terms(right.text).has(word));
@@ -42,8 +44,8 @@ export function reviewProposalDraft({ sections = [], methodologyPlan = {}, paper
   }));
   add('F', 'Internal consistency', potentialContradiction || dateTokens.length ? 'needs_review' : 'human_review_required', potentialContradiction ? 'A lexical screen found overlapping claims with opposing polarity markers.' : dateTokens.length ? 'Timeline dates or durations need comparison with the full plan and any funding call.' : 'No simple contradiction rule fired; this does not show the proposal is internally consistent.', 'Compare claims, populations, outcomes, quantities, dates and assumptions across sections.');
 
-  const ethicsMissing = !sectionsById.has('ethical_considerations') || sectionsById.get('ethical_considerations')?.status === 'needs_input';
-  const reproducibilityMissing = !sectionsById.has('data_management_reproducibility') || sectionsById.get('data_management_reproducibility')?.status === 'needs_input';
+  const ethicsMissing = isIncomplete(sectionsById.get('ethical_considerations'));
+  const reproducibilityMissing = isIncomplete(sectionsById.get('data_management_reproducibility'));
   add('G', 'Ethics and reproducibility', ethicsMissing || reproducibilityMissing ? 'needs_review' : 'human_review_required', `Ethics section ${ethicsMissing ? 'needs input' : 'is present'}; data management and reproducibility section ${reproducibilityMissing ? 'needs input' : 'is present'}. Presence does not establish adequacy or approval.`, 'Review consent, risk, inclusion, privacy, data access, preregistration, materials, analysis code and retention as applicable.');
   add('H', 'Conclusions and uncertainty', 'human_review_required', 'Automated classification cannot establish whether conclusions exceed the evidence, design or available source text.', 'Check each conclusion against cited results, uncertainty, study design and limitations.');
   add('I', 'Language and presentation', 'human_review_required', 'Review clarity, academic style, discipline terminology, factual meaning and accessibility.', 'Edit for the target audience while preserving uncertainty and limitations.');
