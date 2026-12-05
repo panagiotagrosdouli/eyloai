@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
 import { CATEGORIES, DIRECTORY, matchesIntent, toolHref } from "@/lib/product-directory.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
@@ -108,53 +109,86 @@ function ToolDirectory() {
 }
 
 function ProjectChooser({ config }) {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const preferredProjectId = searchParams.get("project_id");
+  if (!user?.id) return <main className="eylo-page">Sign in to open a private project.</main>;
+  return <OwnedProjectChooser key={JSON.stringify([user.id, preferredProjectId])} config={config} ownerId={user.id} preferredProjectId={preferredProjectId} />;
+}
+
+function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
   const [projectSearch, setProjectSearch] = useState("");
   const [projects, setProjects] = useState([]),
     [selected, setSelected] = useState(""),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   useEffect(() => {
     let active = true;
-    void base44.entities.Project.list("-updated_date", 1000)
-      .then((rows) => {
-        if (active) {
-          setProjects(rows);
-          const requested = rows.find(project => project.id === preferredProjectId);
-          if (requested) setSelected(requested.id);
-          else if (rows.length === 1) setSelected(rows[0].id);
+    setLoading(true); setError(""); setSelected(""); setProjects([]);
+    setHasMore(false); setOffset(0); setLoadingMore(false);
+    void (async () => {
+      try {
+        const page = await base44.entities.Project.listPage("-updated_date", 100, 0, ownerId);
+        let rows = page.items;
+        if (preferredProjectId && !rows.some(project => project.id === preferredProjectId)) {
+          const exact = await base44.entities.Project.get(preferredProjectId, ownerId);
+          if (!exact || exact.id !== preferredProjectId) throw new Error("Requested project unavailable.");
+          rows = [exact, ...rows];
         }
-      })
-      .catch(() => {
-        if (active) setError("Private projects could not be loaded.");
-      })
-      .finally(() => {
+        if (!active) return;
+        setProjects(rows);
+        setHasMore(page.hasMore);
+        setOffset(page.items.length);
+        if (preferredProjectId) setSelected(preferredProjectId);
+        else if (rows.length === 1 && !page.hasMore) setSelected(rows[0].id);
+      } catch {
+        if (active) setError("Private projects could not be loaded. Check access and retry.");
+      } finally {
         if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [ownerId, preferredProjectId, retry]);
+
+  async function loadMore() {
+    if (!hasMore || loadingMore) return;
+    setLoadingMore(true); setError("");
+    try {
+      const page = await base44.entities.Project.listPage("-updated_date", 100, offset, ownerId);
+      setProjects(current => {
+        const seen = new Set(current.map(project => project.id));
+        return [...current, ...page.items.filter(project => !seen.has(project.id))];
       });
-    return () => {
-      active = false;
-    };
-  }, [preferredProjectId]);
+      setOffset(offset + page.items.length);
+      setHasMore(page.hasMore);
+    } catch {
+      setError("More projects could not be loaded. Retry to continue.");
+    } finally { setLoadingMore(false); }
+  }
   const filteredProjects = projects.filter(project => project.id === selected || String(project.title || "").toLowerCase().includes(projectSearch.toLowerCase()));
   return (
     <main className="eylo-page mx-auto max-w-3xl space-y-5">
       <Link to="/tools">All tools</Link>
       <h1 className="text-2xl font-bold">{config.title}</h1>
       <p>{config.description}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <div role="alert" className="space-y-2"><p>{error}</p><button type="button" className={button} disabled={loading || loadingMore} onClick={() => setRetry(value => value + 1)}>Retry project list</button></div>}
       {loading && <p role="status">Loading private projects…</p>}
-      {projects.length > 10 && (
+      {(projects.length > 10 || hasMore) && (
         <label className="block text-sm">
           Find a project
           <input type="search" value={projectSearch} onChange={event => setProjectSearch(event.target.value)}
-            placeholder="Search projects by name" className={input} />
+            placeholder="Search loaded projects by name" className={input} />
         </label>
       )}
       <label className="block text-sm">
         Private project
         <select
           className={input}
+          disabled={loading || !projects.length}
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
         >
@@ -166,8 +200,9 @@ function ProjectChooser({ config }) {
           ))}
         </select>
       </label>
-      {!loading && !projects.length && <p className="text-sm text-muted-foreground">No projects yet. Create one to begin using this tool.</p>}
-      {selected && (
+      {hasMore && <button type="button" className={button} disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading more projects…" : "Load more projects"}</button>}
+      {!loading && !error && !projects.length && <p className="text-sm text-muted-foreground">No projects yet. Create one to begin using this tool.</p>}
+      {!loading && selected && projects.some(project => project.id === selected) && (
         <Link
           className={button}
           to={
