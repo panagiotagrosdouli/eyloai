@@ -1,4 +1,5 @@
 import betaInc from '@stdlib/math-base-special-betainc';
+import gammaInc from '@stdlib/math-base-special-gammainc';
 import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
 import studentTCdf from '@stdlib/stats-base-dists-t-cdf';
 
@@ -1062,6 +1063,58 @@ export function researchWelchAnova(dataset, outcome, group, options = {}) {
   };
 }
 
+/** Tie-corrected Kruskal–Wallis H test with a chi-square approximation. */
+export function researchKruskalWallis(dataset, outcome, group, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const i = dataset?.headers?.indexOf(outcome) ?? -1;
+  const j = dataset?.headers?.indexOf(group) ?? -1;
+  if (i < 0 || j < 0 || i === j || !Array.isArray(dataset?.rows)) return { available: false, reason: 'Choose distinct numeric outcome and grouping columns.' };
+  const groups = new Map();
+  let skipped = 0;
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (raw && value === null) return { available: false, reason: 'Outcome must contain numeric values or blanks.' };
+    if (value === null || !label) { skipped += 1; continue; }
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(value);
+  }
+  if (groups.size < 2) return { available: false, reason: 'At least two groups with complete observations are required.' };
+  if ([...groups.values()].some(values => values.length < minimumCellSize)) return { available: false, suppressed: true, reason: 'At least one group is below the selected minimum cell size.' };
+  if ([...groups.values()].some(values => values.length < 5)) return { available: false, reason: 'The chi-square approximation requires at least five observations in every group.' };
+  const observations = [...groups.entries()].flatMap(([label, values]) => values.map(value => ({ label, value })));
+  observations.sort((a, b) => a.value - b.value);
+  const rankSums = new Map([...groups.keys()].map(label => [label, 0]));
+  let tieCorrectionNumerator = 0;
+  for (let start = 0; start < observations.length;) {
+    let end = start + 1;
+    while (end < observations.length && observations[end].value === observations[start].value) end += 1;
+    const tieSize = end - start;
+    const averageRank = ((start + 1) + end) / 2;
+    for (let index = start; index < end; index += 1) {
+      rankSums.set(observations[index].label, rankSums.get(observations[index].label) + averageRank);
+    }
+    tieCorrectionNumerator += tieSize ** 3 - tieSize;
+    start = end;
+  }
+  const n = observations.length;
+  const tieCorrection = 1 - tieCorrectionNumerator / (n ** 3 - n);
+  if (!(tieCorrection > 0) || !Number.isFinite(tieCorrection)) return { available: false, reason: 'All observations are tied; a rank test cannot be estimated.' };
+  let uncorrected = 0;
+  for (const [label, values] of groups) uncorrected += rankSums.get(label) ** 2 / values.length;
+  const statistic = Math.max(0, (12 / (n * (n + 1)) * uncorrected - 3 * (n + 1)) / tieCorrection);
+  const degreesOfFreedom = groups.size - 1;
+  const pValue = gammaInc(statistic / 2, degreesOfFreedom / 2, true, true);
+  if (![statistic, degreesOfFreedom, pValue].every(Number.isFinite) || pValue < 0 || pValue > 1) return { available: false, reason: 'Kruskal–Wallis results exceed the supported numerical range.' };
+  const orderedGroups = [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return { available: true, kind: 'kruskal-wallis', outcome, group, n, skipped, minimumCellSize,
+    statistic, degreesOfFreedom, pValue, tieCorrection,
+    groups: orderedGroups.map(([label, values]) => ({ label, count: values.length, median: median([...values].sort((a, b) => a - b)) })),
+    assumptions: ['Observations are independent within and across groups.', 'The outcome is ordinal or continuous.', 'For a location/median interpretation, group distributions have similar shapes.', 'The chi-square p-value is an approximation and each group needs at least five observations.'],
+  };
+}
+
 export function exportResearchAnovaCsv(result) {
   const rows = [['Statistic', 'Value']];
   if (result?.available && ['one-way-anova', 'welch-one-way-anova'].includes(result.kind)) {
@@ -1141,6 +1194,19 @@ export function exportResearchMannWhitneyCsv(result) {
       ['Second U', result.secondU], ['Rank-biserial (first minus second)', result.rankBiserial],
       ['Ties', result.hasTies ? 'Yes' : 'No'], ['Inference', result.method], ['Exact two-sided p-value', result.pValue],
       ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+}
+
+export function exportResearchKruskalWallisCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'kruskal-wallis') {
+    rows.push(['Method', 'Kruskal–Wallis rank-sum test'], ['Outcome', result.outcome], ['Grouping variable', result.group],
+      ['Complete observations', result.n], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
+      ['H statistic (tie corrected)', result.statistic], ['Degrees of freedom', result.degreesOfFreedom], ['Asymptotic p-value', result.pValue],
+      ['Tie correction factor', result.tieCorrection], ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ['Scope', 'Omnibus test only; a significant result does not identify differing groups'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+    for (const group of result.groups) rows.push(['Group', group.label], ['Group n', group.count], ['Group median', group.median]);
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
