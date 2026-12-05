@@ -192,11 +192,6 @@ export default function ProductEcosystem() {
                         <h5 className="mt-2 text-[15px] font-bold leading-6 tracking-[-.02em]">
                           <Link
                             to={publicPath || "/register"}
-                            aria-label={
-                              publicPath
-                                ? `Explore ${item.title}`
-                                : `Create a workspace to use ${item.title}`
-                            }
                             className="rounded-sm underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#237eb5]"
                           >
                             {item.title}
