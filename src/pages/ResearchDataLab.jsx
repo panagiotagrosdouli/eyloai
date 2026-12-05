@@ -10,7 +10,9 @@ import {
   compareResearchNumericColumns,
   exportResearchDataComparisonCsv,
   exportResearchDataSummaryCsv,
+  exportOneSampleTTestCsv,
   getResearchDataChartRows,
+  oneSampleTTest,
   parseResearchCsv,
   summarizeResearchData,
   summarizeResearchNumericByCategory,
@@ -57,6 +59,8 @@ export default function ResearchDataLab() {
   const [minimumCellSize, setMinimumCellSize] = useState(DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
   const [catalogSnapshot, setCatalogSnapshot] = useState({ owner: '', entries: [] });
   const [confidenceLevel, setConfidenceLevel] = useState(0.95);
+  const [testColumn, setTestColumn] = useState('');
+  const [testNullMean, setTestNullMean] = useState('0');
   const [catalogError, setCatalogError] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
   const [confirmCatalogClear, setConfirmCatalogClear] = useState(false);
@@ -87,6 +91,13 @@ export default function ResearchDataLab() {
   const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize, confidenceLevel }), [dataset, minimumCellSize, confidenceLevel]);
   const quality = useMemo(() => dataset ? auditResearchDataQuality(dataset) : null, [dataset]);
   const numericColumns = summaries.filter((summary) => summary.type === 'numeric').map((summary) => summary.column);
+  const selectedTestColumn = numericColumns.includes(testColumn) ? testColumn : numericColumns[0] || '';
+  const oneSampleTest = useMemo(
+    () => selectedTestColumn
+      ? oneSampleTTest(dataset, selectedTestColumn, testNullMean, { minimumCellSize, confidenceLevel })
+      : { available: false, reason: 'Choose a dataset with a numeric column.' },
+    [dataset, selectedTestColumn, testNullMean, minimumCellSize, confidenceLevel],
+  );
   const comparableColumns = summaries.filter((summary) => summary.type === 'numeric' || summary.type === 'text').map((summary) => summary.column);
   const summaryByColumn = new Map(summaries.map((summary) => [summary.column, summary]));
   const selectedComparisonColumns = [
@@ -204,6 +215,10 @@ export default function ResearchDataLab() {
   const exportComparison = () => {
     if (!comparison?.available) return;
     downloadCsv(exportResearchDataComparisonCsv(comparison), 'research-variable-comparison.csv');
+  };
+
+  const exportOneSampleTest = () => {
+    downloadCsv(exportOneSampleTTestCsv(oneSampleTest), 'research-one-sample-t-test.csv');
   };
 
   const exportQualityReport = () => {
@@ -536,6 +551,46 @@ export default function ResearchDataLab() {
               <p className="mt-3 text-xs text-muted-foreground">{quality.disclaimer} The JSON export includes column names and aggregates but no raw dataset rows.</p>
             </section>
           )}
+
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="one-sample-test-title">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="one-sample-test-title" className="text-lg font-semibold">One-sample mean test</h2>
+                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Compare one numeric sample mean with a specified null value using a two-sided Student’s t test.</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Numeric column
+                  <select aria-label="One-sample test numeric column" value={selectedTestColumn} onChange={(event) => setTestColumn(event.target.value)} disabled={!numericColumns.length} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Null mean (H₀)
+                  <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+                </label>
+                <button type="button" onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                  <Download size={15} aria-hidden="true" /> Export test CSV
+                </button>
+              </div>
+            </div>
+            {oneSampleTest.available ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-live="polite">
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Complete observations used</p><p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(oneSampleTest.count)}</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">t statistic (df)</p><p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(oneSampleTest.statistic)} ({oneSampleTest.degreesOfFreedom})</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Two-sided p-value</p><p className="mt-1 text-2xl font-semibold tabular-nums">{oneSampleTest.pValue < 0.001 ? '<0.001' : displayNumber(oneSampleTest.pValue)}</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Cohen’s d</p><p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(oneSampleTest.cohensD)}</p></div>
+                <div className="rounded-lg border border-border p-4 sm:col-span-2"><p className="text-xs text-muted-foreground">Mean difference (sample − null)</p><p className="mt-1 text-lg font-semibold tabular-nums">{displayNumber(oneSampleTest.meanDifference)}</p></div>
+                <div className="rounded-lg border border-border p-4 sm:col-span-2"><p className="text-xs text-muted-foreground">{Math.round(confidenceLevel * 100)}% CI for mean difference</p><p className="mt-1 text-lg font-semibold tabular-nums">{displayNumber(oneSampleTest.confidenceInterval.lower)} to {displayNumber(oneSampleTest.confidenceInterval.upper)}</p></div>
+                <div className="space-y-1 text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-4">
+                  <p><strong className="font-semibold text-foreground">H₀:</strong> {oneSampleTest.nullHypothesis} <strong className="font-semibold text-foreground">H₁:</strong> {oneSampleTest.alternativeHypothesis}</p>
+                  <p>Assumptions are not tested: observations should be independent and representative, with an approximately normal population distribution especially for small samples. A p-value does not measure effect importance; evaluate the confidence interval and Cohen’s d in context. This test does not establish causation.</p>
+                  {oneSampleTest.skipped > 0 && <p>{numberFormat.format(oneSampleTest.skipped)} blank or non-numeric rows were excluded.</p>}
+                  <p>Aggregate-only export is not guaranteed to be anonymous.</p>
+                </div>
+              </div>
+            ) : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{oneSampleTest.reason}</p>}
+          </section>
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">

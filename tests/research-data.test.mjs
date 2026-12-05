@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DATA_LAB_LIMITS,
+  exportOneSampleTTestCsv,
   exportResearchDataSummaryCsv,
   getResearchDataChartRows,
+  oneSampleTTest,
   parseResearchCsv,
   summarizeResearchData,
 } from '../src/lib/research-data.mjs';
@@ -186,4 +188,70 @@ test('expanded descriptive statistics respect small-cell suppression and numeric
   assert.equal(extreme.statistics.sampleVariance, null);
   assert.equal(extreme.statistics.interquartileRange, 1e308);
   assert.equal(Number.isFinite(extreme.statistics.standardError), true);
+});
+
+test('one-sample Student t test matches SciPy references for zero and nonzero null means', () => {
+  const data = parseResearchCsv('value\n1\n2\n3');
+  const zero = oneSampleTTest(data, 'value', 0, { minimumCellSize: 1 });
+  // scipy.stats.ttest_1samp([1, 2, 3], 0), SciPy 1.17.0.
+  assert.equal(zero.available, true);
+  assert.ok(Math.abs(zero.statistic - 3.464101615137755) < 1e-12);
+  assert.ok(Math.abs(zero.pValue - 0.07417990022744854) < 1e-12);
+  assert.equal(zero.degreesOfFreedom, 2);
+  assert.equal(zero.cohensD, 2);
+  assert.ok(Math.abs(zero.confidenceInterval.lower - (-0.48413771175033027)) < 1e-12);
+  assert.ok(Math.abs(zero.confidenceInterval.upper - 4.48413771175033) < 1e-12);
+
+  const centered = oneSampleTTest(data, 'value', 2, { minimumCellSize: 1 });
+  assert.equal(centered.statistic, 0);
+  assert.equal(centered.pValue, 1);
+  assert.equal(centered.meanDifference, 0);
+
+  const other = oneSampleTTest(parseResearchCsv('v\n2\n4\n6\n8\n10'), 'v', 4, { minimumCellSize: 1 });
+  // scipy.stats.ttest_1samp([2, 4, 6, 8, 10], 4), SciPy 1.17.0.
+  assert.ok(Math.abs(other.statistic - 1.414213562373095) < 1e-12);
+  assert.ok(Math.abs(other.pValue - 0.2301996410804989) < 1e-12);
+});
+
+test('one-sample test excludes missing rows and masks all results below k without exposing n', () => {
+  const data = parseResearchCsv('v\n1\n""\n2\n3');
+  const result = oneSampleTTest(data, 'v', 0, { minimumCellSize: 1, confidenceLevel: 0.90 });
+  assert.equal(result.available, true);
+  assert.equal(result.count, 3);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.confidenceInterval.level, 0.90);
+
+  const hidden = oneSampleTTest(data, 'v', 0, { minimumCellSize: 4 });
+  assert.equal(hidden.available, false);
+  assert.equal(hidden.suppressed, true);
+  assert.equal('count' in hidden, false);
+  assert.doesNotMatch(exportOneSampleTTestCsv(hidden), /"count"/i);
+});
+
+test('one-sample test fails closed for too few, constant, invalid, and unrepresentable inputs', () => {
+  const singleton = oneSampleTTest(parseResearchCsv('v\n4'), 'v', 0, { minimumCellSize: 1 });
+  assert.equal(singleton.available, false);
+  assert.match(singleton.reason, /At least two/);
+
+  const constant = oneSampleTTest(parseResearchCsv('v\n4\n4\n4'), 'v', 0, { minimumCellSize: 1 });
+  assert.equal(constant.available, false);
+  assert.match(constant.reason, /constant sample/);
+
+  assert.match(oneSampleTTest(parseResearchCsv('v\nx\ny'), 'v', 0).reason, /numeric values/);
+  assert.match(oneSampleTTest(parseResearchCsv('v\n1\n2'), 'missing', 0).reason, /existing numeric column/);
+  assert.match(oneSampleTTest(parseResearchCsv('v\n1\n2'), 'v', 'Infinity').reason, /finite numeric/);
+  assert.match(oneSampleTTest(parseResearchCsv('v\n-1e308\n1e308'), 'v', 0, { minimumCellSize: 1 }).reason, /representable numeric range/);
+});
+
+test('one-sample result CSV is rectangular, aggregate-only, quoted, and formula-safe', () => {
+  const data = parseResearchCsv('=metric\n1\n2\n3');
+  const result = oneSampleTTest(data, '=metric', 0, { minimumCellSize: 1 });
+  const csv = exportOneSampleTTestCsv(result);
+  const parsed = parseResearchCsv(csv);
+  assert.ok(parsed.rows.every(row => row.length === parsed.headers.length));
+  assert.match(csv, /"'=metric"/);
+  assert.match(csv, /"Cohen's d"/);
+  assert.match(csv, /Aggregate-only output does not guarantee anonymity/);
+  assert.equal(csv.includes('\r\n"1"\r\n'), false, 'source observations are not exported as rows');
+  assert.equal(parsed.rows.find(row => row[0] === 'Two-sided p-value')[1], String(result.pValue));
 });

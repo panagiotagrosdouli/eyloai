@@ -27,3 +27,16 @@ test('mean interval control documents its assumptions and uses the selected leve
   assert.match(source, /not a significance or causal claim/);
   assert.match(source, /meanConfidenceInterval/);
 });
+
+test('one-sample t test is local, disclosure-aware, and reports assumptions and practical significance', () => {
+  assert.match(source, /oneSampleTTest\(dataset, selectedTestColumn, testNullMean, \{ minimumCellSize, confidenceLevel \}\)/);
+  assert.match(source, /aria-label="One-sample test numeric column"/);
+  assert.match(source, /aria-label="Null mean"/);
+  assert.match(source, /Two-sided p-value/);
+  assert.match(source, /Cohen’s d/);
+  assert.match(source, /Assumptions are not tested/);
+  assert.match(source, /does not establish causation/);
+  assert.match(source, /exportOneSampleTTestCsv/);
+  assert.match(source, /<0\.001/);
+  assert.doesNotMatch(source, /fetch\(.*oneSample/);
+});

@@ -1,4 +1,5 @@
 import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
+import studentTCdf from '@stdlib/stats-base-dists-t-cdf';
 
 export const DATA_LAB_LIMITS = Object.freeze({
   bytes: 5 * 1024 * 1024,
@@ -242,6 +243,107 @@ function meanConfidenceInterval(mean, sampleStandardDeviation, count, confidence
     degreesOfFreedom,
     method: "Two-sided Student's t interval",
   };
+}
+
+/** One-sample, two-sided Student's t test against a specified population mean. */
+export function oneSampleTTest(dataset, column, nullMean, options = {}) {
+  const minimumCellSize = disclosureThreshold(options.minimumCellSize ?? DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
+  const confidenceLevel = options.confidenceLevel ?? 0.95;
+  if (!DATA_LAB_CONFIDENCE_LEVELS.includes(confidenceLevel)) {
+    throw new Error('Choose a supported confidence level: 90%, 95%, or 99%.');
+  }
+  const headers = Array.isArray(dataset?.headers) ? dataset.headers : [];
+  const rows = Array.isArray(dataset?.rows) ? dataset.rows : [];
+  const columnIndex = headers.indexOf(column);
+  if (!column || columnIndex < 0) return { available: false, reason: 'Choose an existing numeric column.' };
+  const summary = summarizeResearchData(dataset, { minimumCellSize: 1 }).find((item) => item.column === column);
+  if (summary?.type !== 'numeric') return { available: false, reason: 'The selected column must contain numeric values only.' };
+  const parsedNullMean = typeof nullMean === 'number' ? nullMean : numericValue(nullMean);
+  if (!Number.isFinite(parsedNullMean)) return { available: false, reason: 'Enter a finite numeric null mean.' };
+
+  const values = rows.map((row) => numericValue(row?.[columnIndex])).filter((value) => value !== null);
+  if (values.length < minimumCellSize) {
+    return { available: false, suppressed: true, reason: `Results are suppressed because the sample is below the selected minimum cell size (k=${minimumCellSize}).` };
+  }
+  if (values.length < 2) {
+    return { available: false, reason: 'At least two complete numeric observations are needed.' };
+  }
+  const moments = numericMoments(values);
+  if (!Number.isFinite(moments.mean) || !Number.isFinite(moments.sampleStandardDeviation)) {
+    return { available: false, reason: 'The sample mean or variation is outside the representable numeric range.', count: values.length };
+  }
+  if (moments.sampleStandardDeviation === 0) {
+    return { available: false, reason: 'The test is undefined for a constant sample.', count: values.length };
+  }
+  const difference = moments.mean - parsedNullMean;
+  const standardError = moments.sampleStandardDeviation / Math.sqrt(values.length);
+  const statistic = difference / standardError;
+  const degreesOfFreedom = values.length - 1;
+  const lowerTail = studentTCdf(-Math.abs(statistic), degreesOfFreedom);
+  const pValue = Math.max(0, Math.min(1, 2 * lowerTail));
+  const effectSize = difference / moments.sampleStandardDeviation;
+  const confidenceInterval = meanConfidenceInterval(difference, moments.sampleStandardDeviation, values.length, confidenceLevel);
+  if (![difference, standardError, statistic, lowerTail, pValue, effectSize].every(Number.isFinite)
+    || !confidenceInterval.available) {
+    return { available: false, reason: 'The test result is outside the representable numeric range.', count: values.length };
+  }
+  return {
+    available: true,
+    kind: 'one-sample-student-t',
+    column,
+    nullMean: parsedNullMean,
+    alternative: 'two-sided',
+    nullHypothesis: `The population mean of ${column} equals ${parsedNullMean}.`,
+    alternativeHypothesis: `The population mean of ${column} differs from ${parsedNullMean}.`,
+    count: values.length,
+    skipped: rows.length - values.length,
+    minimumCellSize,
+    mean: moments.mean,
+    meanDifference: difference,
+    standardError,
+    statistic,
+    degreesOfFreedom,
+    pValue,
+    cohensD: effectSize,
+    confidenceInterval: { ...confidenceInterval, lower: confidenceInterval.lower, upper: confidenceInterval.upper },
+    assumptions: ['Observations are independent and representative of the target population.', 'The population distribution is approximately normal, especially for small samples.'],
+    scope: 'One-sample, two-sided Student t test; assumptions are not tested; statistical significance does not establish practical importance or causation.',
+  };
+}
+
+/** Export only test metadata and aggregate estimates; never export source observations. */
+export function exportOneSampleTTestCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'one-sample-student-t') {
+    rows.push(
+      ['Method', "One-sample, two-sided Student's t test"],
+      ['Variable', result.column],
+      ['Null hypothesis', result.nullHypothesis],
+      ['Alternative hypothesis', result.alternativeHypothesis],
+      ['Null mean', result.nullMean],
+      ['Complete observations used', result.count],
+      ['Rows skipped', result.skipped],
+      ['Minimum cell size (k)', result.minimumCellSize],
+      ['Sample mean', result.mean],
+      ['Mean difference (sample minus null)', result.meanDifference],
+      ['Standard error', result.standardError],
+      ['t statistic', result.statistic],
+      ['Degrees of freedom', result.degreesOfFreedom],
+      ['Two-sided p-value', result.pValue],
+      ["Cohen's d", result.cohensD],
+      ['Confidence level', result.confidenceInterval.level],
+      ['Mean difference CI lower', result.confidenceInterval.lower],
+      ['Mean difference CI upper', result.confidenceInterval.upper],
+      ['Confidence interval method', result.confidenceInterval.method],
+      ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ['Scope and assumptions', result.scope],
+      ['Anonymity', 'Aggregate-only output does not guarantee anonymity'],
+    );
+  } else {
+    rows.push(['Status', 'Unavailable or suppressed; no sample statistics exported']);
+    rows.push(['Reason', result?.reason || 'No test result is available.']);
+  }
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
 
 /** Calculate deterministic per-column summaries without modifying the source rows. */
