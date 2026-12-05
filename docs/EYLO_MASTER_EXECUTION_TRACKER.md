@@ -1,3 +1,4 @@
+fc5edb992a2759adb30b46dda2a62c970e82b962
 # EYLO Master Execution Tracker
 
 Last updated: 2026-12-05 (Europe/Athens)
@@ -10,9 +11,10 @@ Verified main at checkpoint: `35785bc74a7914258e4d62213ae4d05bdaba9d84`
 
 - #845 merged successfully at `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae` after exact-head Build, Quality Gate and Product Quality passed.
 - #846 merged successfully at `35785bc74a7914258e4d62213ae4d05bdaba9d84` after all three exact-head CI workflows passed; adds Welch one-way ANOVA. Local full-check report: 1,923 tests. No overlapping files with #845.
+- On merged main `35785bc74a7914258e4d62213ae4d05bdaba9d84`, Build and GitHub Pages deployment passed. EYLO Quality Gate and Product Quality are still running; Vercel reports the free daily `build-rate-limit`. No upgrade or database change was made. Verify final main workflows and authenticated acceptance before any production-readiness claim.
 - #847 EYRA citation identifier integrity and #848 Greeklish continuation guidance are open draft PRs with regression coverage; fresh CI required.
 - User explicitly authorized GitHub merges; production database mutations and paid upgrades remain separately gated. Hosted authenticated acceptance is not established by a merge alone.
-- Next: verify #847/#848, merge safe candidates, continue source-backed product audit and scientific/UX improvements. All 77 products still require fresh acceptance evidence.
+- Next: rebase or otherwise verify #847/#848 against current main (their recorded base is the pre-Welch #845 merge `8dd093ba5ccaf08e0352dad51c043bf1e86b7fae`), finish their exact-head CI, then continue source-backed product audit and scientific/UX improvements. All 77 products still require fresh acceptance evidence.
 
 
 This checkpoint supersedes the earlier snapshot reproduced below. Historical PR statuses are not current. Always fetch current main and inspect exact-head CI before merging. Work is authorized in GitHub; production DB changes and paid upgrades remain separately gated. Main merges may trigger production publishing; verify post-merge deployment rather than claiming success from the merge alone.
