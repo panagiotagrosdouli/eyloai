@@ -54,7 +54,7 @@ test('all project deep links encode identifiers rather than allowing route trave
 test('research journey is protected and discoverable across existing workflows', () => {
   const app = read('App.jsx');
   const home = read('components/dashboard/EyraHome.jsx');
-  const tools = read('pages/ProductTools.jsx');
+  const tools = read('lib/product-directory.mjs');
   const projectPage = read('pages/ProjectDetail.jsx');
   const gaps = read('pages/ResearchGaps.jsx');
   assert.ok(app.includes('path="/research-journey" element={<ResearchJourney />}'));

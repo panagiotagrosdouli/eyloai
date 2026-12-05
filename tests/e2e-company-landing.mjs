@@ -132,6 +132,7 @@ try {
   );
   for (const heading of [
     "Find it. Think it through. Move it forward.",
+    "Explore the EYLO ecosystem.",
     "Your research keeps its thread.",
     "Students. Academics. Researchers.",
     "Start exploring. Keep moving.",
@@ -140,6 +141,21 @@ try {
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
         0,
     );
+  const productSearch = page.getByRole("searchbox", { name: "Find a product or task" });
+  await productSearch.fill("literature review");
+  await page.getByRole("heading", { name: "Literature review protocol" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Projects", exact: true }).count(), 0);
+  await productSearch.fill("zz-no-such-eylo-workflow-zz");
+  await page.getByRole("heading", { name: "No matching workflows" }).waitFor();
+  await page.getByRole("button", { name: "Show all workflows" }).click();
+  await page.getByRole("button", { name: "Learning", exact: true }).click();
+  assert.equal(
+    await page.getByRole("button", { name: "Learning", exact: true }).getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.getByRole("heading", { name: "Study planner", exact: true }).waitFor();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: /Show all .* workflows/ }).waitFor();
   for (const link of await page.locator('a[href^="#"]').all()) {
     const href = await link.getAttribute("href");
     assert.equal(
