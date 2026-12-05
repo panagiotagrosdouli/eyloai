@@ -1,3 +1,18 @@
+export const REVIEW_LIBRARY_PAGE_SIZE = 100;
+
+/** Append a bounded Library page without duplicating stable saved-paper IDs. */
+export function mergeReviewPaperPage(existing, incoming) {
+  const merged = [];
+  const seen = new Set();
+  for (const paper of [...(Array.isArray(existing) ? existing : []), ...(Array.isArray(incoming) ? incoming : [])]) {
+    const id = String(paper?.id || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    merged.push(paper);
+  }
+  return merged;
+}
+
 /** Recover retained screening sources beyond the recent Library window.
  * getPaper must be the authenticated repository's owner-checking get(id, ownerId).
  * An absent source stays explicit; transport/authorization errors never become absence.
