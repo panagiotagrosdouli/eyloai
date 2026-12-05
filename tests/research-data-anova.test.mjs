@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseResearchCsv, researchOneWayAnova, researchWelchAnova, researchKruskalWallis, exportResearchAnovaCsv, exportResearchKruskalWallisCsv } from '../src/lib/research-data.mjs';
+import { parseResearchCsv, researchOneWayAnova, researchWelchAnova, researchKruskalWallis, researchDunnPostHoc, exportResearchAnovaCsv, exportResearchKruskalWallisCsv } from '../src/lib/research-data.mjs';
 test('one-way ANOVA matches analytical three-group reference', () => {
   const data = parseResearchCsv('v,g\n1,A\n2,A\n3,A\n4,B\n5,B\n6,B\n7,C\n8,C\n9,C\n,C');
   const r = researchOneWayAnova(data, 'v', 'g', { minimumCellSize: 1 });
@@ -77,4 +77,38 @@ test('Kruskal–Wallis fails closed for suppressed, undersized, invalid, or all-
   assert.equal(researchKruskalWallis(parseResearchCsv('v,g\n1,A\n1,A\n1,A\n1,A\n1,A\n1,B\n1,B\n1,B\n1,B\n1,B'), 'v', 'g', { minimumCellSize: 1 }).available, false);
   assert.equal(researchKruskalWallis(data, 'g', 'v').available, false);
   assert.equal(researchKruskalWallis(parseResearchCsv('v,g\nnope,A\n2,A\n3,A\n4,A\n5,A\n6,B\n7,B\n8,B\n9,B\n10,B'), 'v', 'g', { minimumCellSize: 1 }).available, false);
+});
+
+test('Dunn pairwise follow-up matches SciPy 1.17 rank, tie, normal-tail and Holm references', () => {
+  // Independent reference calculation: SciPy 1.17.0 rankdata and normal survival;
+  // tied pooled ranks use the standard Dunn tie correction and Holm step-down adjustment.
+  const tied = parseResearchCsv('v,g\n1,A\n1,A\n1,A\n2,A\n2,A\n2,A\n2,B\n2,B\n3,B\n3,B\n3,B\n4,B\n4,C\n4,C\n4,C\n5,C\n5,C\n5,C');
+  const result = researchDunnPostHoc(tied, 'v', 'g', { minimumCellSize: 1 });
+  assert.equal(result.available, true);
+  assert.equal(result.kind, 'dunn-holm');
+  assert.equal(result.comparisons.length, 3);
+  const [ab, ac, bc] = result.comparisons;
+  assert.ok(Math.abs(ab.meanRankDifference - -5.25) < 1e-12);
+  assert.ok(Math.abs(ab.z - -1.7414841343782788) < 1e-12);
+  assert.ok(Math.abs(ab.pValue - 0.08159875191922145) < 1e-13);
+  assert.ok(Math.abs(ac.pValue - 0.00019015287182855644) < 1e-14);
+  assert.ok(Math.abs(ac.adjustedPValue - 0.0005704586154856693) < 1e-14);
+  assert.ok(Math.abs(bc.adjustedPValue - 0.09312293417081717) < 1e-13);
+  const omnibus = researchKruskalWallis(tied, 'v', 'g', { minimumCellSize: 1 });
+  const csv = exportResearchKruskalWallisCsv({ ...omnibus, postHoc: result });
+  assert.match(csv, /Dunn's two-sided pooled-rank z approximation/);
+  assert.match(csv, /Holm-adjusted p-value/);
+});
+
+test('Dunn follow-up requires a significant omnibus, respects disclosure and validates alpha', () => {
+  const nonsignificant = parseResearchCsv('v,g\n1,A\n4,A\n7,A\n10,A\n13,A\n2,B\n5,B\n8,B\n11,B\n14,B');
+  assert.match(researchDunnPostHoc(nonsignificant, 'v', 'g', { minimumCellSize: 1 }).reason, /only when the Kruskal–Wallis result/);
+  const suppressed = parseResearchCsv('v,g\n1,A\n2,A\n3,A\n4,A\n5,A\n6,B\n7,B\n8,B\n9,B\n10,B');
+  const hidden = researchDunnPostHoc(suppressed, 'v', 'g', { minimumCellSize: 6 });
+  assert.equal(hidden.suppressed, true);
+  assert.equal('comparisons' in hidden, false);
+  const tied = parseResearchCsv('v,g\n1,A\n1,A\n1,A\n2,A\n2,A\n2,A\n2,B\n2,B\n3,B\n3,B\n3,B\n4,B\n4,C\n4,C\n4,C\n5,C\n5,C\n5,C');
+  assert.equal(researchDunnPostHoc(tied, 'v', 'g', { alpha: 1 }).available, false);
+  const manyGroups = parseResearchCsv(`v,g\n${Array.from({ length: 21 }, (_, group) => Array.from({ length: 5 }, (_, row) => `${group * 10 + row},G${group}`).join('\n')).join('\n')}`);
+  assert.match(researchDunnPostHoc(manyGroups, 'v', 'g', { minimumCellSize: 1 }).reason, /at most 20 groups/);
 });

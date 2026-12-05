@@ -3,9 +3,16 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`
+Verified main at checkpoint: `6822d42a4060b62ca9b85011233866f693df0610`
 
 ## Active handover — resume here first
+
+### Current continuation — 2026-12-05
+
+- Main is now `6822d42a4060b62ca9b85011233866f693df0610`. #858's account-bound personal-tools fix merged through a separate repository process. Its Build `47579139726`, Quality Gate `47579139764`, and GitHub Pages deploy `47579139743` passed. Product Quality `47579139712` failed at the public company landing responsive check: root overflow at 320 px. The other 22 product workflows passed before that later step failed. This is tracked separately as a UI/UX defect.
+- Dunn candidate [#859](https://github.com/panagiotagrosdouli/eyloai/pull/859) was preserved at `backup/dunn-before-858-rebase-20261205`, then rebuilt on the latest main. Prior head `1832aab0ea3609b5aa34d6cd4be99284457df615` passed exact-head Build `47579139851`, Quality Gate `47579139843`, and Product Quality `47579139854`; new latest-main CI is pending.
+- Vercel reports `build-rate-limit` for current main and the Dunn candidate; no deployment exists for these SHAs. The `eyloai.vercel.app` alias still resolves to Ready production deployment `f826f0a18abd41b5ad3beef2f86fcde646b7071a`. No upgrade, project setting change, or deployment was made.
+- The full-platform validator returns `NO-GO`, `production_authorized: false`, and `BLOCKED` for all 77 products. An owner-verified nonproduction Supabase project, two disposable identities, route/backend inventories and exact-preview hosted acceptance are missing. No production database write was performed.
 
 ### Latest verified checkpoint (supersedes earlier status statements)
 
