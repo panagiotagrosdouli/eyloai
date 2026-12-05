@@ -196,6 +196,8 @@ test('topic searches can show named OpenAlex paper authors without inventing pro
   assert.match(api, /academic_role_verified: false/);
   assert.match(ui, /searchResearcherCandidates\(searches/);
   assert.match(ui, /searchPeople: searchResearchPeopleByPublications/);
+  assert.match(ui, /includeAllAuthors: true/);
+  assert.match(ui, /All named individual authors on the returned publication pages are included/);
   assert.doesNotMatch(ui, /searchOpenAlexAuthors/);
   assert.match(ui, /Professor rank and PhD supervision require university verification/);
 });

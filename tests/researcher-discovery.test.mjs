@@ -51,6 +51,25 @@ test('topic discovery preserves successful topic results when another source req
   assert.equal(partial, true);
 });
 
+test('all-authors mode returns every named researcher across topic pages without the legacy result caps', async () => {
+  const { results, hasMore } = await searchResearcherCandidates(['robotics', 'rehabilitation'], {
+    includeAllAuthors: true,
+    searchPeople: async topic => {
+      const start = topic === 'robotics' ? 1 : 16;
+      const people = Array.from({ length: 30 }, (_, index) => {
+        const id = start + index;
+        return person(`A${id}`, `Researcher ${id}`);
+      });
+      Object.defineProperty(people, 'hasMore', { value: topic === 'robotics' });
+      return people;
+    },
+  });
+
+  assert.equal(results.length, 45, 'all unique authors from both bounded publication pages are retained');
+  assert.equal(new Set(results.map(researcher => researcher.id)).size, 45);
+  assert.equal(hasMore, true);
+});
+
 test('topic discovery reports an error when every OpenAlex request fails', async () => {
   await assert.rejects(() => searchResearcherCandidates(['climate adaptation'], {
     searchPeople: async () => { throw new Error('Provider unavailable'); },

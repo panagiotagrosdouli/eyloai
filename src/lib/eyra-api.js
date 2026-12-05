@@ -237,6 +237,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
 // Publication authorship is not proof of professor rank or supervisor availability.
 export async function searchResearchPeopleByPublications(query, limit = 25, strictOptions = {}) {
   try {
+    const includeAllAuthors = strictOptions.includeAllAuthors === true;
     const topic = String(query || '').replace(/\bph\.?d\.?(?=\W|$)|\bdoctorate\b|\bdoctoral\b|\bin\b/gi, ' ').replace(/\s+/g, ' ').trim() || String(query || '').trim();
     const requestedCountry = String(strictOptions.country || '').trim().toUpperCase();
     const countryFilter = /^[A-Z]{2}$/.test(requestedCountry) ? requestedCountry : '';
@@ -276,9 +277,9 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
           works_count: null, citation_count: null,
           profile_url: `https://openalex.org/authors/${id.split('/').pop()}`,
         });
-        if (people.size >= limit) break;
+        if (!includeAllAuthors && people.size >= limit) break;
       }
-      if (people.size >= limit) break;
+      if (!includeAllAuthors && people.size >= limit) break;
     }
     const results = [...people.values()];
     // OpenAlex author searches are frequently empty for topical queries, while

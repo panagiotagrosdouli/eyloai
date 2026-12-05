@@ -155,6 +155,7 @@ Do not invent people, affiliations, academic ranks, availability, open positions
         searchPeople: searchResearchPeopleByPublications,
         page: nextPage,
         country: countryFilter,
+        includeAllAuthors: true,
         signal: controller.signal,
       });
       if (requestId === searchSequence.current) {
@@ -381,6 +382,7 @@ Kind regards,
           EYRA-assisted research discovery from real OpenAlex records · refreshed on search and every 6 hours while open
           {lastRefreshed ? ` · Last fetched ${lastRefreshed.toLocaleString()}` : ''}
           . Not a complete directory of every professor.
+          {' '}All named individual authors on the returned publication pages are included; use “Load more researchers worldwide” to search the next page.
         </p>
       )}
 
