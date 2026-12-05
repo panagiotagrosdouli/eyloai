@@ -26,6 +26,7 @@ import {
   summarizeResearchData,
   summarizeResearchNumericByCategory,
 } from '@/lib/research-data.mjs';
+import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data-wilcoxon.mjs';
 import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
@@ -93,6 +94,52 @@ function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel 
   );
 }
 
+
+
+function WilcoxonTest({ dataset, numericColumns, minimumCellSize }) {
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const a = numericColumns.includes(first) ? first : numericColumns[0] || '';
+  const b = numericColumns.includes(second) && second !== a ? second : numericColumns.find(column => column !== a) || '';
+  const result = useMemo(() => researchWilcoxon(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="wilcoxon-title">
+      <h2 id="wilcoxon-title" className="text-lg font-semibold">Wilcoxon signed-rank test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements within each row (first minus second). Zero differences are excluded. Exact inference is limited to 20 complete pairs without zeros or tied absolute differences.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
+          <select aria-label="Wilcoxon first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
+          <select aria-label="Wilcoxon second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchWilcoxonCsv(result), 'research-wilcoxon.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+          <Download size={15} aria-hidden="true" /> Export Wilcoxon CSV
+        </button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Complete pairs', result.completePairs], ['Nonzero pairs', result.nonzeroPairs],
+              ['Zero differences', result.zeroCount], ['Excluded rows', result.skipped],
+              ['Signed-rank statistic (smaller rank sum)', displayNumber(result.statistic)],
+              ['Positive rank sum', displayNumber(result.positiveRankSum)], ['Negative rank sum', displayNumber(result.negativeRankSum)],
+              ['Signed rank-biserial (first minus second)', displayNumber(result.rankBiserial)],
+              ['Exact two-sided p-value', result.pValue === null ? 'Not calculated' : result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          {result.pValue === null && <p className="text-sm text-muted-foreground">Descriptive only: zeros, tied absolute differences or more than 20 pairs prevent exact inference in this implementation.</p>}
+          <p className="text-xs text-muted-foreground">Assumptions are not tested: {result.assumptions.join(' ')} Floating-point subtraction can affect ties; check the precision of measurements before interpreting results. Statistical significance does not establish causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
 
 function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
   const [outcome, setOutcome] = useState('');
@@ -796,6 +843,7 @@ export default function ResearchDataLab() {
           </section>
 
           <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <WilcoxonTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
