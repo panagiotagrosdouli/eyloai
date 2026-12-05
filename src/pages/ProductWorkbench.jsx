@@ -39,16 +39,17 @@ const adapters = Object.fromEntries(
           .join("\n\n"),
       loadExtras:
         tool === "spaces"
-          ? async () => ({
+          ? async (_project, _doc, ownerId) => ({
               projects: await base44.entities.Project.list(
                 "-updated_date",
                 1000,
+                ownerId,
               ),
             })
           : null,
       beforeSave:
         tool === "spaces"
-          ? async (_project, doc, extras) => {
+          ? async (_project, doc, extras, ownerId) => {
               const ids = [
                 ...new Set(doc.records.flatMap((row) => row.project_ids)),
               ];
@@ -57,6 +58,7 @@ const adapters = Object.fromEntries(
                 required: true,
                 validate: true,
               });
+              if (session.user.id !== ownerId) throw new Error('The signed-in account changed.');
               const { data, error } = await requireSupabase()
                 .from("projects")
                 .select("id,user_id")
