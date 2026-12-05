@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { monitoringStore } from '@/lib/monitoring-service';
+import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
 
 export default function NotificationsBell() {
   const [items, setItems] = useState([]);
@@ -51,6 +52,7 @@ export default function NotificationsBell() {
           </div>
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {activeItems.slice(0, 6).map(item => {
+              const sourceUrl = safeMonitoringSourceUrl(item.sourceUrl);
               const content = (
                 <>
                   <p className="line-clamp-2 text-xs font-semibold">{item.title}</p>
@@ -58,8 +60,8 @@ export default function NotificationsBell() {
                 </>
               );
               const className = `block rounded-xl p-3 hover:bg-secondary/60 ${item.read ? 'opacity-60' : 'bg-primary/5'}`;
-              return item.sourceUrl ? (
-                <a key={item.id} href={item.sourceUrl} target="_blank" rel="noopener noreferrer" onClick={() => monitoringStore.markNotification(item.id, { read: true })} className={className}>{content}</a>
+              return sourceUrl ? (
+                <a key={item.id} href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={() => monitoringStore.markNotification(item.id, { read: true })} className={className}>{content}</a>
               ) : (
                 <Link key={item.id} to="/notifications" onClick={() => { monitoringStore.markNotification(item.id, { read: true }); setOpen(false); }} className={className}>{content}</Link>
               );

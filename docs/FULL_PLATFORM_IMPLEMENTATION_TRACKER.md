@@ -2,6 +2,13 @@
 
 Audit increment: 2026-11-15 (Europe/Athens). This inventory preserves the existing 77-product baseline from [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md). Existing implementation descriptions and historical tests are inherited evidence, not fresh acceptance. No module is promoted to VERIFIED IN STAGING or PRODUCTION READY.
 
+
+## Current execution checkpoint — integration and notification security (2026-12-05)
+
+PR #822 is merged on `main` as `6510c7394f0fdd202d45a8d072bfbe9db313100d`. Clean dependent reconstruction candidates are open: [#832 independent/Welch tests](https://github.com/panagiotagrosdouli/eyloai/pull/832), [#833 Spearman](https://github.com/panagiotagrosdouli/eyloai/pull/833) based on #832, [#834 ANOVA](https://github.com/panagiotagrosdouli/eyloai/pull/834) based on #833, and [#835 tools directory](https://github.com/panagiotagrosdouli/eyloai/pull/835). The original branch heads remain preserved; #824–#826 and #829 originals have not been rewritten. Local `npm run check` passed on the full ANOVA stack (1,908 tests) and the separate tools stack (1,902 tests). Product Quality is still pending on the rebuilt PR heads; Vercel Preview hits its free daily quota on three of four candidates. No paid upgrade or quota bypass was attempted. Playwright Chromium installation is blocked by CDN HTTP 403, so local browser E2E is unverified.
+
+A separate notifications security fix now validates stored source URLs in the header bell using the same HTTPS-only validator as the full Notifications page. Unsafe or legacy URLs fall back to the in-app notifications route. Its full local `npm run check` passed (1,898 tests). The full 77-product platform remains PARTIALLY FUNCTIONAL; hosted/staging/product acceptance is still required. Next work continues on independent incomplete products after the new PR checks finish.
+
 ## Current increment — Research Data Lab Student's t tests (2026-12-05)
 
 Added a local, two-sided one-sample Student's t test against a user-entered null mean and a paired-samples Student's t test over matched complete rows. They report test statistics, degrees of freedom, two-sided p-values, mean differences, Cohen's d / dz, and configurable 90%, 95%, or 99% confidence intervals. Both use the stdlib Student-t CDF and quantile packages. Missing pairs are excluded; invalid, constant, too-small and unrepresentable results fail closed. The selected minimum cell size masks results and sample size when required. Aggregate-only CSV exports include method, hypotheses, assumptions and an anonymity limitation, never source rows. The UI distinguishes p-values from effect sizes and does not imply causation.
