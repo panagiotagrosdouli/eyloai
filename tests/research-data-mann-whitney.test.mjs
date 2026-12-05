@@ -33,3 +33,22 @@ test('Mann–Whitney larger samples retain descriptive results only', () => {
   assert.equal(r.statistic, 0);
   assert.equal(r.pValue, null);
 });
+
+test('exact Mann–Whitney matches SciPy 1.17.0 unequal-size and nonextreme references', () => {
+  const cases = [
+    [[1, 2, 7], [3, 4, 5, 6], 4, 0.6285714285714286],
+    [[3, 5, 6, 9], [1, 2, 4, 7, 8], 13, 0.5555555555555556],
+    [[1, 4, 7], [2, 3, 5, 6], 6, 1],
+    [Array.from({ length: 10 }, (_, i) => i + 1), Array.from({ length: 10 }, (_, i) => i + 11), 0, 0.00001082508822446903],
+  ];
+  for (const [first, second, u, pValue] of cases) {
+    const data = { headers: ['v', 'g'], rows: [...first.map(v => [String(v), 'A']), ...second.map(v => [String(v), 'B'])] };
+    const r = researchMannWhitney(data, 'v', 'g', { minimumCellSize: 1 });
+    assert.equal(r.statistic, u);
+    assert.ok(Math.abs(r.pValue - pValue) < 1e-14);
+    const swapped = { ...data, rows: data.rows.map(([v, g]) => [v, g === 'A' ? 'B' : 'A']) };
+    const reverse = researchMannWhitney(swapped, 'v', 'g', { minimumCellSize: 1 });
+    assert.equal(reverse.statistic, first.length * second.length - u);
+    assert.ok(Math.abs(reverse.pValue - pValue) < 1e-14);
+  }
+});
