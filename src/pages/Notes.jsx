@@ -65,6 +65,8 @@ export default function Notes() {
   const saveNoteRef = useRef(null);
   const savingRef = useRef(/** @type {object | false} */ (false));
   const selectionEpochRef = useRef(0);
+  const listEpochRef = useRef(0);
+  const queryRef = useRef('');
   const focusedNoteRef = useRef('');
   const [notes, setNotes] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -103,14 +105,16 @@ export default function Notes() {
 
   const loadWorkspace = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current) return;
+    const epoch = ++listEpochRef.current;
+    const query = queryRef.current;
     setLoading(true);
     setError('');
     const [noteResult, projectResult] = await Promise.allSettled([
-      base44.entities.Note.list('-updated_date', 1000, ownerId),
+      query ? base44.entities.Note.search(query, 100, ownerId) : base44.entities.Note.list('-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
-    if (ownerId !== ownerRef.current) return;
-    if (noteResult.status === 'fulfilled') setNotes(noteResult.value);
+    if (ownerId !== ownerRef.current || epoch !== listEpochRef.current) return;
+    if (noteResult.status === 'fulfilled') { setNotes(noteResult.value); setActiveSearch(query); }
     else setError('Your notes could not be loaded. Check your connection and retry.');
     if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
     else setNotice('Projects could not be loaded. You can still create and edit notes without a project link.');
@@ -119,6 +123,8 @@ export default function Notes() {
 
   useEffect(() => {
     selectionEpochRef.current += 1;
+    listEpochRef.current += 1;
+    queryRef.current = '';
     savingRef.current = false;
     setSaving(false);
     ownerRef.current = user?.id || null;
@@ -243,24 +249,27 @@ export default function Notes() {
     const ownerId = ownerRef.current;
     if (!ownerId) return;
     const query = searchInput.trim();
+    const epoch = ++listEpochRef.current;
+    queryRef.current = query;
     setError('');
     setLoading(true);
     try {
       const results = query
         ? await base44.entities.Note.search(query, 100, ownerId)
         : await base44.entities.Note.list('-updated_date', 1000, ownerId);
-      if (ownerId !== ownerRef.current) return;
+      if (ownerId !== ownerRef.current || epoch !== listEpochRef.current) return;
       setNotes(results);
       setActiveSearch(query);
       setActiveTag('');
     } catch (searchError) {
-      if (ownerId === ownerRef.current) setError(searchError?.message || 'Search could not be completed. Retry in a moment.');
+      if (ownerId === ownerRef.current && epoch === listEpochRef.current) setError(searchError?.message || 'Search could not be completed. Retry in a moment.');
     } finally {
-      if (ownerId === ownerRef.current) setLoading(false);
+      if (ownerId === ownerRef.current && epoch === listEpochRef.current) setLoading(false);
     }
   };
 
   const clearSearch = () => {
+    queryRef.current = '';
     setSearchInput('');
     setActiveSearch('');
     setActiveTag('');
@@ -285,7 +294,7 @@ export default function Notes() {
       const project = payload.project_id ? projectById.get(payload.project_id) : null;
       const projectTitle = project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '';
       const savePayload = { ...payload, project_title: projectTitle };
-      const hadFilter = Boolean(activeSearch || activeTag);
+      const hadFilter = Boolean(activeSearch || activeTag || queryRef.current);
       const saved = targetId
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
@@ -306,6 +315,7 @@ export default function Notes() {
           setEditor(editorValue(saved));
           setTagInput((saved.tags || []).join(', '));
         }
+        queryRef.current = '';
         setSearchInput('');
         setActiveSearch('');
         setActiveTag('');

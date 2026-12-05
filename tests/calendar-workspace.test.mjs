@@ -89,3 +89,12 @@ test('Calendar rejects impossible dates instead of silently moving deadlines to 
   }
   assert.equal(normalizeCalendarEvent(event({all_day:true,start_at:'2028-02-29T00:00:00Z',end_at:'2028-03-01T00:00:00Z'})).start_at,'2028-02-29T00:00:00.000Z');
 });
+
+
+test('calendar ignores superseded loads and discloses capped event coverage', async () => {
+  const page = await readFile(new URL('../src/pages/Calendar.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const epoch = \+\+loadEpoch\.current/);
+  assert.match(page, /ownerId !== owner\.current \|\| epoch !== loadEpoch\.current/);
+  assert.match(page, /events\.length >= 1000/);
+  assert.match(page, /Calendar coverage may be incomplete/);
+});
