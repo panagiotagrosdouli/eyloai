@@ -121,6 +121,14 @@ try {
   });
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  await screenshot(page, "company-landing-desktop");
+  if (process.env.EYLO_E2E_ARTIFACT_DIR)
+    await page.locator("#ecosystem").screenshot({
+      path: path.join(
+        process.env.EYLO_E2E_ARTIFACT_DIR,
+        "product-ecosystem-desktop.png",
+      ),
+    });
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.match(
     await page.getByRole("heading", { level: 1 }).innerText(),
@@ -148,11 +156,15 @@ try {
   await productSearch.fill("zz-no-such-eylo-workflow-zz");
   await page.getByRole("heading", { name: "No matching workflows" }).waitFor();
   await page.getByRole("button", { name: "Show all workflows" }).click();
+  assert.equal(await productSearch.inputValue(), "");
   await page.getByRole("button", { name: "Learning", exact: true }).click();
   assert.equal(
     await page.getByRole("button", { name: "Learning", exact: true }).getAttribute("aria-pressed"),
     "true",
   );
+  await page.getByRole("region", { name: "Learning", exact: true }).waitFor();
+  assert.equal(await page.getByRole("status").innerText(), "5 workflows");
+  await screenshot(page, "company-landing-learning-filter");
   await page.getByRole("heading", { name: "Study planner", exact: true }).waitFor();
   await page.getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("button", { name: /Show all .* workflows/ }).waitFor();
