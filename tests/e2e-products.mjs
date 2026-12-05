@@ -392,6 +392,16 @@ try {
       1,
       product.title + " discoverable",
     );
+  const researchJourneyCard = page.locator(".eylo-tool-card").filter({ hasText: "Research journey" }).first();
+  await researchJourneyCard.getByRole("button", { name: "Add Research journey to favorites" }).click();
+  await page.getByRole("heading", { name: "Favorites", exact: true }).waitFor();
+  await researchJourneyCard.getByRole("button", { name: "Remove Research journey from favorites" }).waitFor();
+  await researchJourneyCard.getByRole("link", { name: /Research journey:/ }).click();
+  await page.waitForURL(url => url.pathname === "/research-journey");
+  await page.goto(host + "/tools");
+  await page.getByRole("heading", { name: "Recently opened", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "More in Research", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Favorites", exact: true }).waitFor();
   await capture("tools-hub-mobile");
   await page.setViewportSize({ width: 1280, height: 900 });
   await capture("tools-hub-desktop");
