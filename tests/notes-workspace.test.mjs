@@ -73,3 +73,13 @@ test('Notes page exposes saved CRUD, project links, full-text search, history an
   assert.match(page, /Recovered this note’s unsynced browser-tab draft/);
   assert.match(app, /path="\/notes" element=\{<Notes \/>\}/);
 });
+
+
+test('notes search and workspace refresh share latest-request protection', () => {
+  assert.equal((page.match(/const epoch = \+\+listEpochRef\.current/g) || []).length, 2);
+  assert.match(page, /const query = queryRef\.current/);
+  assert.match(page, /query \? base44\.entities\.Note\.search\(query, 100, ownerId\)/);
+  assert.match(page, /ownerId !== ownerRef\.current \|\| epoch !== listEpochRef\.current/);
+  assert.match(page, /epoch === listEpochRef\.current\) setLoading\(false\)/);
+  assert.match(page, /const clearSearch = \(\) => \{\s*queryRef\.current = ''/);
+});

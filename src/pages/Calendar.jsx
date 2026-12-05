@@ -28,6 +28,7 @@ export default function Calendar() {
   const { user } = useAuth();
   const owner = useRef(user?.id || null);
   const operationRef = useRef(null);
+  const loadEpoch = useRef(0);
   const focusedEventRef = useRef(false);
   const [events, setEvents] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -51,19 +52,22 @@ export default function Calendar() {
 
   const load = async (ownerId = owner.current) => {
     if (!ownerId || ownerId !== owner.current) return;
+    const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
     const [eventResult, projectResult] = await Promise.allSettled([
       base44.entities.CalendarEvent.list('-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
-    if (ownerId !== owner.current) return;
+    if (ownerId !== owner.current || epoch !== loadEpoch.current) return;
     if (eventResult.status === 'fulfilled') setEvents(eventResult.value.sort((a, b) => a.start_at.localeCompare(b.start_at)));
     else setError('Calendar could not be loaded. Check your connection and retry.');
     if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
+    else setNotice('Projects could not be loaded. Existing events remain available.');
     setLoading(false);
   };
 
   useEffect(() => {
+    loadEpoch.current += 1;
     owner.current = user?.id || null;
     focusedEventRef.current = false;
     operationRef.current = null;
@@ -139,6 +143,7 @@ export default function Calendar() {
   return <div className="eylo-page max-w-7xl">
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Personal workspace</p><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Create private events, connect them to projects, and keep deadlines visible. Reminders are saved with each event; external calendar sync is not connected.</p></div><button type="button" onClick={create} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16}/>New event</button></header>
     {error && <div role="alert" className="mb-4 flex justify-between gap-3 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => void load()} className="underline">Reload</button></div>}
+    {events.length >= 1000 && <p role="status" className="mb-4 text-xs text-muted-foreground">Showing up to 1,000 recently updated events. Calendar coverage may be incomplete.</p>}
     {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
       <section className="rounded-xl border border-border bg-card p-4" aria-label="Monthly calendar">
