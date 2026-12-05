@@ -149,25 +149,25 @@ try {
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
         0,
     );
-  const productSearch = page.getByRole("searchbox", { name: "Find a product or task" });
-  await productSearch.fill("literature review");
-  await page.getByRole("heading", { name: "Literature review protocol" }).waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Projects", exact: true }).count(), 0);
-  await productSearch.fill("zz-no-such-eylo-workflow-zz");
-  await page.getByRole("heading", { name: "No matching workflows" }).waitFor();
-  await page.getByRole("button", { name: "Show all workflows" }).click();
-  assert.equal(await productSearch.inputValue(), "");
-  await page.getByRole("button", { name: "Learning", exact: true }).click();
-  assert.equal(
-    await page.getByRole("button", { name: "Learning", exact: true }).getAttribute("aria-pressed"),
-    "true",
-  );
-  await page.getByRole("region", { name: "Learning", exact: true }).waitFor();
-  assert.equal(await page.getByRole("status").innerText(), "5 workflows");
-  await screenshot(page, "company-landing-learning-filter");
-  await page.getByRole("heading", { name: "Study planner", exact: true }).waitFor();
-  await page.getByRole("button", { name: "All", exact: true }).click();
-  await page.getByRole("button", { name: /Show all .* workflows/ }).waitFor();
+  const ecosystem = page.locator("#ecosystem");
+  const productLinks = [
+    ["Research", "/discover"],
+    ["Researchers", "/academics"],
+    ["Opportunities", "/careers"],
+    ["Workspace", "/register?from=%2Fprojects"],
+    ["Library", "/register?from=%2Flibrary"],
+    ["Learning", "/register?from=%2Flearn"],
+  ];
+  for (const [title, destination] of productLinks) {
+    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " ") });
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
+  }
+  assert.equal(await ecosystem.getByRole("link").count(), 8);
+  assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
+  assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
+  assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);
+  await screenshot(page, "company-landing-product-entry");
   for (const link of await page.locator('a[href^="#"]').all()) {
     const href = await link.getAttribute("href");
     assert.equal(
@@ -450,10 +450,8 @@ try {
   );
   await page.goto(`${base}#ecosystem`);
   await page
-    .getByRole("link", {
-      name: "Research journey",
-      exact: true,
-    })
+    .locator("#ecosystem")
+    .getByRole("link", { name: /^Workspace / })
     .click();
   await page
     .getByRole("heading", {
@@ -462,6 +460,7 @@ try {
     })
     .waitFor();
   assert.equal(new URL(page.url()).pathname, "/eyloai/register");
+  assert.equal(new URL(page.url()).searchParams.get("from"), "/projects");
   await page.goto(base);
   await page
     .getByRole("navigation", { name: "The platform", exact: true })
@@ -480,6 +479,11 @@ try {
     .first()
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
+  await page.goto(base);
+  const researchInput = page.getByRole("searchbox", { name: "What are you researching?" });
+  await researchInput.fill("climate & health");
+  await researchInput.press("Enter");
+  await page.waitForURL(url => url.pathname === "/eyloai/discover" && url.searchParams.get("q") === "climate & health");
   await page.evaluate(() =>
     localStorage.setItem(
       "eylo_prefs",
