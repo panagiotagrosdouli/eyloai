@@ -178,36 +178,31 @@ export default function ProductEcosystem() {
                     {items.length}
                   </span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
                   {items.map((item) => {
                     const publicPath = PUBLIC_PATHS.get(String(item.slug));
                     return (
                       <article
                         key={`${item.slug}:${item.category}`}
-                        className="flex min-h-[188px] flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 shadow-[0_8px_24px_-22px_rgba(23,42,64,.55)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-24px_rgba(23,42,64,.42)] motion-reduce:transform-none"
+                        className="flex min-h-[156px] flex-col border-t border-[var(--company-border)] px-1 py-4 transition-colors hover:bg-[var(--company-soft)]/70 sm:px-3 sm:py-5"
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--company-soft)] text-[var(--company-ink)]" aria-hidden="true">
-                            <Icon size={18} strokeWidth={1.7} />
-                          </span>
-                          <span className="rounded-full border border-[var(--company-border)] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.1em] text-[var(--company-muted)]">
-                            {publicPath ? "Public to explore" : "Workspace app"}
-                          </span>
-                        </div>
-                        <h5 className="mt-4 text-[15px] font-bold leading-6 tracking-[-.02em]">{item.title}</h5>
-                        <p className="mt-1.5 flex-1 text-[13px] leading-[1.65] text-[var(--company-muted)]">{item.description}</p>
-                        <Link
-                          to={publicPath || "/register"}
-                          aria-label={
-                            publicPath
-                              ? `Explore ${item.title}`
-                              : `Create a workspace to use ${item.title}`
-                          }
-                          className="mt-3 inline-flex min-h-10 items-center gap-1.5 self-start text-[13px] font-semibold text-[var(--company-ink)] underline decoration-[var(--company-border)] underline-offset-4 hover:decoration-current"
-                        >
-                          {publicPath ? "Explore" : "Create a workspace"}
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
+                        <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
+                          {publicPath ? "Explore publicly" : "In your workspace"}
+                        </p>
+                        <h5 className="mt-2 text-[15px] font-bold leading-6 tracking-[-.02em]">
+                          <Link
+                            to={publicPath || "/register"}
+                            aria-label={
+                              publicPath
+                                ? `Explore ${item.title}`
+                                : `Create a workspace to use ${item.title}`
+                            }
+                            className="rounded-sm underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#237eb5]"
+                          >
+                            {item.title}
+                          </Link>
+                        </h5>
+                        <p className="mt-1.5 text-[13px] leading-[1.65] text-[var(--company-muted)]">{item.description}</p>
                       </article>
                     );
                   })}
