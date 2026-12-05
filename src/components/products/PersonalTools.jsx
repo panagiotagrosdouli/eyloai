@@ -38,6 +38,11 @@ const TITLES = {
   developer: "API & Developer Hub",
 };
 export default function PersonalTools({ tool }) {
+  const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open private tools.</main>;
+  return <OwnedPersonalTools key={JSON.stringify([user.id, tool])} tool={tool} />;
+}
+function OwnedPersonalTools({ tool }) {
   const Component = {
     memory: Memory,
     translate: Translate,
@@ -56,6 +61,7 @@ export default function PersonalTools({ tool }) {
 }
 function useOperation() {
   const alive = useRef(true),
+    operation = useRef(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -66,7 +72,8 @@ function useOperation() {
     };
   }, []);
   const act = async (fn) => {
-    if (busy) return;
+    if (!alive.current || operation.current) return;
+    operation.current = true;
     setBusy(true);
     setError("");
     try {
@@ -74,6 +81,7 @@ function useOperation() {
     } catch (f) {
       if (alive.current) setError(f.message || "Operation failed.");
     } finally {
+      operation.current = false;
       if (alive.current) setBusy(false);
     }
   };
@@ -758,7 +766,7 @@ function Business() {
         validate: true,
       });
       const [projects, time] = await Promise.all([
-        base44.entities.Project.list("-updated_date", 100),
+        base44.entities.Project.list("-updated_date", 100, session.user.id),
         requireSupabase()
           .from("time_entries")
           .select("*")
@@ -888,7 +896,7 @@ function Developer() {
         validate: true,
       });
       const [projectRows, result] = await Promise.all([
-        base44.entities.Project.list("-updated_date", 1000),
+        base44.entities.Project.list("-updated_date", 1000, session.user.id),
         requireSupabase()
           .from("eylo_api_tokens")
           .select("id,name,project_ids,expires_at,revoked_at,updated_date")
