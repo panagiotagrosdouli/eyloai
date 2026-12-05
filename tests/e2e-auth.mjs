@@ -410,6 +410,26 @@ try {
   assert.ok(parsedGrouped.rows.every(row => row.length === parsedGrouped.headers.length));
   assert.equal(groupedCsv.includes(canary), false, 'grouped export must not contain the unrelated raw source text');
   await dataLab.setViewportSize({ width: 1365, height: 900 });
+  await dataLab.locator('input[type="file"]').setInputFiles({
+    name: 'independent-groups.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('value,group\n1,A\n2,A\n4,B\n5,B\n'),
+  });
+  await dataLab.getByLabel('Minimum disclosure cell size').selectOption('1');
+  await dataLab.getByLabel('Independent test outcome').selectOption('value');
+  await dataLab.getByLabel('Independent test group').selectOption('group');
+  await dataLab.getByLabel('Independent test method').selectOption('welch');
+  await dataLab.getByText('First group: A (n=2); second group: B (n=2). Difference is first minus second. Excluded rows: 0.').waitFor();
+  await dataLab.getByText('H₀: group population means are equal. H₁: they differ.').waitFor();
+  const independentExportPromise = dataLab.waitForEvent('download');
+  await dataLab.getByRole('button', { name: 'Export independent test CSV' }).click();
+  const independentExport = await independentExportPromise;
+  assert.equal(independentExport.suggestedFilename(), 'research-independent-t-test.csv');
+  const independentCsv = await readDataLabDownload(await independentExport.path(), 'utf8');
+  const parsedIndependent = parseResearchCsv(independentCsv);
+  assert.ok(parsedIndependent.rows.every(row => row.length === parsedIndependent.headers.length));
+  assert.equal(parsedIndependent.rows.find(row => row[0] === 'Method')[1], 'Welch two-sided t test');
+  assert.equal(parsedIndependent.rows.find(row => row[0] === 'First n')[1], '2');
+  assert.equal(parsedIndependent.rows.find(row => row[0] === 'Second n')[1], '2');
   await dataLab.getByRole('button', { name: 'Clear data' }).click();
 
   await dataLab.locator('input[type="file"]').setInputFiles({
