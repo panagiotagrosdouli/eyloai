@@ -33,7 +33,10 @@ test('page crashes offer a safe public guide rather than trapping a beginner',()
 test('public entry does not promise AI before its provider succeeds',()=>{
  const landing=source('pages/Landing.jsx');
  assert.doesNotMatch(landing,/Enter EYLO AI/);
- assert.match(landing,/Explore research <ArrowUpRight/);
+ assert.match(landing,/Explore research <ArrowRight/);
+ assert.match(landing,/role="search"/);
+ assert.match(landing,/navigate\("\/discover\?q=" \+ encodeURIComponent\(q\)\)/);
+ assert.match(landing,/EYRA availability depends on the current\s+service configuration/);
  assert.match(landing,/to="\/discover"/);
 });
 
