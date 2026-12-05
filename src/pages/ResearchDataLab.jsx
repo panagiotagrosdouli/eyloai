@@ -17,6 +17,8 @@ import {
   independentResearchTTest,
   researchOneWayAnova,
   researchWelchAnova,
+  researchMannWhitney,
+  exportResearchMannWhitneyCsv,
   exportResearchAnovaCsv,
   exportIndependentResearchTTestCsv,
   exportPairedResearchTTestCsv,
@@ -140,6 +142,48 @@ function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceL
   );
 }
 
+
+function MannWhitneyTest({ dataset, numericColumns, minimumCellSize }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => researchMannWhitney(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="mann-whitney-title">
+      <h2 id="mann-whitney-title" className="text-lg font-semibold">Mann–Whitney U test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare ranks in two independent groups. Exact two-sided inference is limited to 20 total observations without ties; otherwise results are descriptive.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="Mann–Whitney outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="Mann–Whitney group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchMannWhitneyCsv(result), 'research-mann-whitney.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export Mann–Whitney CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['First group U', displayNumber(result.statistic)], ['Second group U', displayNumber(result.secondU)],
+              ['Rank-biserial (first minus second)', displayNumber(result.rankBiserial)],
+              ['Exact two-sided p-value', result.pValue === null ? 'Not calculated' : result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="break-words text-sm">{result.firstLabel}: n={result.n}; {result.secondLabel}: n={result.m}. Excluded rows: {result.skipped}.</p>
+          {result.pValue === null && <p className="text-sm text-muted-foreground">Descriptive only: ties or a total sample size above 20 prevent exact inference in this implementation.</p>}
+          <p className="text-xs text-muted-foreground">Assumptions are not tested: {result.assumptions.join(' ')} The null concerns equal distributions, not necessarily equal medians. Statistical significance does not establish causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
 
 function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
   const [outcome, setOutcome] = useState('');
@@ -754,6 +798,7 @@ export default function ResearchDataLab() {
           <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
+          <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
