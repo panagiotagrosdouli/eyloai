@@ -481,6 +481,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
   await page.goto(base);
   const eyraEntry = page.getByRole("link", { name: "Open EYRA", exact: true }).filter({ visible: true });
+  await eyraEntry.waitFor({ state: "visible" });
   assert.equal(await eyraEntry.count(), 1);
   await eyraEntry.click();
   await page.getByRole("heading", { name: "Create your private workspace", exact: true }).waitFor();
