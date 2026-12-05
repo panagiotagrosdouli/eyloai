@@ -3,11 +3,20 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `a5b927b2bed64804f06230cffcb97d85bda6cb23`
+Verified main at checkpoint: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`
 
 ## Active handover — resume here first
 
-### Latest verified checkpoint (supersedes earlier status statements)
+### Superseding continuation status — 2026-12-05
+
+- The recovered #824/#825/#826 Data Lab chain and independent #829 personalization work are integrated on `main`. The current verified main is `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`; #853's Kruskal–Wallis increment is merged. Main Build `47575499374`, Quality Gate `47575499406`, Product Quality `47575499394`, and GitHub Pages deploy `47575499309` passed. This does not certify hosted researcher acceptance.
+- Tracker correction is in [#854](https://github.com/panagiotagrosdouli/eyloai/pull/854), head `56c01e990ff22f4232787913db0fc10a9e5a3b50`. Its Build `47576980711`, Quality Gate `47576980742`, and Product Quality `47576980733` passed. The GitHub connection returned FORBIDDEN when asked to mark this draft ready for review; the PR remains a draft pending an account with that permission.
+- Next independent Research Data Lab implementation is Dunn pairwise follow-up after significant Kruskal–Wallis, with pooled tied ranks and Holm adjustment. Focused numerical and UI tests pass (16/16); full `TMPDIR="$PWD/.tmp" npm run check` passed including imports, both TypeScript projects, ESLint, all Node tests, production build and chunk budget. Exact commit/CI status is recorded after the candidate is committed and pushed.
+- Vercel's free daily deployment quota was exceeded (`api-deployments-free-per-day`, over 100 deployments). No upgrade was purchased. The latest main Vercel status was “Canceled by Ignored Build Step” and produced no preview; GitHub Pages passing is not Vercel Preview evidence.
+- `npm run release:full-platform` remains the gate for the full program. Existing exact-tree evidence is `NO-GO`: all 77 products are `BLOCKED` pending owner-verified nonproduction Supabase access, two disposable identities, route/backend inventories, and exact-preview hosted acceptance. No production database write or deployment was authorized or performed.
+- Resume with the Dunn candidate's full diff and CI, then continue the 77-product source-backed audit and implementation across EYRA AI, Research Data Lab, security, Supabase/RLS, accessibility, responsive UX, and production readiness. Preserve the no-paid-upgrade and no-production-DB constraints.
+
+### Earlier handover snapshot (historical; superseded by the continuation status above)
 
 - PR #840's master handover is now in main as `fd6fdceb2b9aa7fd4d4923d0d9337d8bb9aaeb0a`; that docs-only merge is based on #849 (`013d8fa188baa5d0404196e73c4b7b5a5fa93ed3`). The separate GitHub process merged #840; no merge action was taken here.
 - Main advanced after that handover to `a5b927b2bed64804f06230cffcb97d85bda6cb23` with #851 (bounded exact Mann–Whitney U). Data Lab candidate [#853](https://github.com/panagiotagrosdouli/eyloai/pull/853) is a draft based directly on this exact main and preserves #851's method while adding tie-corrected Kruskal–Wallis. #850 was superseded and closed; its prior head is preserved at `backup/data-lab-pre-851-rebase-20261205`.
