@@ -236,7 +236,7 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-7 max-w-[540px] text-lg leading-[1.7] text-[var(--company-muted)] sm:text-xl">
-                Find papers. Connect ideas. Move research forward.
+                Find papers, think through questions with EYRA, and keep your research organized.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
@@ -246,7 +246,7 @@ export default function Landing() {
                 </div>
               </form>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/discover" className={primary}>Explore EYLO <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to="/discover" className={primary}>Explore research <ArrowRight size={16} aria-hidden="true" /></Link>
                 <Link to="/academics" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
                 <Link to="/careers" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
               </div>
@@ -262,6 +262,7 @@ export default function Landing() {
             <LandingPreview />
           </div>
         </section>
+        <ProductEcosystem />
         <section
           id="how-it-works"
           tabIndex={-1}
@@ -303,7 +304,6 @@ export default function Landing() {
             </div>
           </div>
         </section>
-        <ProductEcosystem />
         <section
           id="why-eylo"
           tabIndex={-1}
