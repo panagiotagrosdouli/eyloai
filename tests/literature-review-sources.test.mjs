@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadReviewScreeningPapers } from '../src/lib/literature-review-sources.mjs';
+import { readFileSync } from 'node:fs';
+import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '../src/lib/literature-review-sources.mjs';
 import { validateReviewProtocol, reviewProtocolSnapshot } from '../src/lib/literature-review-protocol.mjs';
 
 const protocol = {
@@ -9,6 +10,25 @@ const protocol = {
   screening: [{ paper_id: 'older-paper', decision: 'include', reason: 'Human decision' }],
 };
 const recentPapers = Array.from({ length: 100 }, (_, index) => ({ id: `recent-${index}`, title: `Recent ${index}` }));
+
+test('Review Library page merging preserves order and removes duplicate or unidentifiable records', () => {
+  assert.equal(REVIEW_LIBRARY_PAGE_SIZE, 100);
+  assert.deepEqual(mergeReviewPaperPage([{ id: 'a', title: 'First' }], [
+    { id: 'a', title: 'Duplicate' }, { id: 'b', title: 'Second' }, { title: 'No ID' },
+  ]), [{ id: 'a', title: 'First' }, { id: 'b', title: 'Second' }]);
+});
+
+test('Literature Review exposes owner-scoped pagination for both papers and projects', () => {
+  const page = readFileSync(new URL('../src/pages/LiteratureReview.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes("SavedPaper.listPage('-created_date', REVIEW_LIBRARY_PAGE_SIZE, 0, user?.id)"));
+  assert.ok(page.includes("Project.listPage('-updated_date', REVIEW_LIBRARY_PAGE_SIZE, 0, user?.id)"));
+  assert.ok(page.includes('base44.entities.SavedPaper.listPage'));
+  assert.ok(page.includes('base44.entities.Project.listPage'));
+  assert.ok(page.includes('Load older publications'));
+  assert.ok(page.includes('Load older projects'));
+  assert.ok(page.includes('of {REVIEW_SCREENING_LIMIT} screening records'));
+  assert.ok(page.includes('disabled={screening.length >= REVIEW_SCREENING_LIMIT}'));
+});
 
 test('a retained paper beyond the first 100 remains authorized for save and reproducible export', async () => {
   const calls = [];

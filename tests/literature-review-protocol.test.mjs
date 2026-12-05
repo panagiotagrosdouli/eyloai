@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   emptyReviewProtocol,
   validateReviewProtocol,
+  REVIEW_SCREENING_LIMIT,
   screeningCounts,
   reviewProtocolSnapshot,
   isSafeLiteratureSourceUrl,
@@ -65,6 +66,7 @@ test('duplicate decisions and exclusion without human explanation fail validatio
 });
 
 test('invalid calendar dates and oversized screening sets are rejected', () => {
+  assert.equal(REVIEW_SCREENING_LIMIT, 100);
   const invalid = validateReviewProtocol({ ...full, search_date: '2026-02-30' }, ['paper-a', 'paper-b']);
   assert.equal(invalid.ok, false);
   const oversizedIds = Array.from({ length: 101 }, (_, i) => 'paper-' + i);

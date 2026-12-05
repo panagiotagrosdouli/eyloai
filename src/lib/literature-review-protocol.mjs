@@ -3,6 +3,7 @@
 export const REVIEW_PROTOCOL_VERSION = 1;
 export const REVIEW_TYPES = Object.freeze(['scoping', 'systematic', 'narrative']);
 export const SCREENING_DECISIONS = Object.freeze(['undecided', 'include', 'exclude']);
+export const REVIEW_SCREENING_LIMIT = 100;
 
 function clean(value, limit = 6000) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -61,8 +62,8 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
 
   const seen = new Set();
   const records = Array.isArray(input.screening) ? input.screening : [];
-  if (records.length > 100) errors.push('Screen a maximum of 100 saved papers per protocol.');
-  for (const item of records.slice(0, 100)) {
+  if (records.length > REVIEW_SCREENING_LIMIT) errors.push(`Screen a maximum of ${REVIEW_SCREENING_LIMIT} saved papers per protocol.`);
+  for (const item of records.slice(0, REVIEW_SCREENING_LIMIT)) {
     const paperId = clean(item?.paper_id, 150);
     if (!paperId || !validIds.has(paperId)) {
       errors.push('One screening record is not in your authorized saved Library.');
