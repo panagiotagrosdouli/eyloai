@@ -40,6 +40,8 @@ test('summaries count blank cells and calculate reproducible sample statistics',
     count: 3,
     mean: 2,
     median: 2,
+    firstQuartile: 1.5,
+    thirdQuartile: 2.5,
     min: 1,
     max: 3,
     sampleStandardDeviation: 1,
@@ -80,4 +82,20 @@ test('CSV preserves explicitly empty observations while ignoring blank physical 
   assert.equal(b.missing, 2);
   assert.deepEqual(parseResearchCsv('value\n1\n""\n\n2').rows, [['1'], [''], ['2']]);
   assert.throws(() => parseResearchCsv('a,b\n1,2\n,', { ...DATA_LAB_LIMITS, rows: 1 }), /data-row limit/);
+});
+
+test('quartiles use type 7 interpolation and respect disclosure threshold', () => {
+  const data = parseResearchCsv('value\n1\n2\n3\n4');
+  const [visible] = summarizeResearchData(data, { minimumCellSize: 1 });
+  assert.equal(visible.statistics.firstQuartile, 1.75);
+  assert.equal(visible.statistics.thirdQuartile, 3.25);
+  const [hidden] = summarizeResearchData(data, { minimumCellSize: 5 });
+  assert.equal(hidden.statistics, null);
+  assert.match(exportResearchDataSummaryCsv([visible]), /"Q1 \(type 7\)"/);
+  assert.match(exportResearchDataSummaryCsv([visible]), /"1.75","3.25"/);
+});
+test('quartiles remain finite across extreme opposite signs', () => {
+  const [summary] = summarizeResearchData(parseResearchCsv('x\n-1e308\n1e308'), { minimumCellSize: 1 });
+  assert.equal(summary.statistics.firstQuartile, -5e307);
+  assert.equal(summary.statistics.thirdQuartile, 5e307);
 });
