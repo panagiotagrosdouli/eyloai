@@ -30,7 +30,7 @@ function downloadCsv(content, filename) {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function displayNumber(value) {
@@ -127,7 +127,7 @@ export default function ResearchDataLab() {
       const anchor = document.createElement('a');
       anchor.href = url; anchor.download = 'research-figure.svg';
       document.body.append(anchor); anchor.click(); anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) { setFigureError(cause.message || 'Figure export failed.'); }
   };
   const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
@@ -139,34 +139,36 @@ export default function ResearchDataLab() {
     const generation = ++loadGenerationRef.current;
     setError('');
     setLoading(true);
-    setDataset(null);
-    setFilename('');
-    setFileDigest(null);
-    setFileBytes(0);
-    setDigestError('');
-    setComparisonColumns([]);
+    // Keep the last successfully parsed dataset until the replacement is ready.
     try {
       if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Choose a .csv file.');
       if (file.size > DATA_LAB_LIMITS.bytes) throw new Error('The CSV exceeds the 5 MB limit.');
       const rawBytes = await file.arrayBuffer();
       if (generation !== loadGenerationRef.current) return;
-      const result = parseResearchCsv(new TextDecoder('utf-8').decode(rawBytes));
+      const result = parseResearchCsv(new TextDecoder('utf-8', { fatal: true }).decode(rawBytes));
+      let digest = null;
+      let fingerprintError = '';
+      try {
+        digest = await sha256ResearchFile(rawBytes);
+        if (generation !== loadGenerationRef.current) return;
+      } catch {
+        if (generation !== loadGenerationRef.current) return;
+        fingerprintError = 'File fingerprint unavailable in this browser. Data analysis remains local.';
+      }
+      if (generation !== loadGenerationRef.current) return;
+      const firstNumeric = summarizeResearchData(result).find(item => item.type === 'numeric')?.column || '';
       setDataset(result);
       setFilename(file.name);
       setFileBytes(rawBytes.byteLength);
-      try {
-        const digest = await sha256ResearchFile(rawBytes);
-        if (generation !== loadGenerationRef.current) return;
-        setFileDigest(digest);
-      } catch {
-        if (generation !== loadGenerationRef.current) return;
-        setDigestError('File fingerprint unavailable in this browser. Data analysis remains local.');
-      }
-      if (generation !== loadGenerationRef.current) return;
-      setChartColumn(result.headers.find((header) => summarizeResearchData(result).find((item) => item.column === header && item.type === 'numeric')) || '');
+      setFileDigest(digest);
+      setDigestError(fingerprintError);
+      setComparisonColumns([]);
+      setFigureLabels({ title: '', yAxisLabel: '' });
+      setFigureError('');
+      setChartColumn(firstNumeric);
     } catch (cause) {
       if (generation === loadGenerationRef.current) {
-        setError(cause instanceof Error ? cause.message : 'The CSV could not be read. Check its format and try again.');
+        setError(cause instanceof Error ? cause.message : 'The CSV could not be read. Check its format and UTF-8 encoding, then try again.');
       }
     } finally {
       if (generation === loadGenerationRef.current) setLoading(false);
@@ -183,6 +185,8 @@ export default function ResearchDataLab() {
     setFileBytes(0);
     setDigestError('');
     setChartColumn('');
+    setFigureLabels({ title: '', yAxisLabel: '' });
+    setFigureError('');
     setComparisonColumns([]);
     setError('');
     if (inputRef.current) inputRef.current.value = '';
@@ -224,12 +228,12 @@ export default function ResearchDataLab() {
       link.click();
       link.remove();
     } finally {
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   };
 
   const saveToCatalog = async () => {
-    if (!dataset) return;
+    if (!dataset || loading) return;
     if (!catalogOwner) { setCatalogError('Sign in before saving dataset metadata.'); return; }
     const entry = normalizeResearchCatalogEntry({
       id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
@@ -284,7 +288,7 @@ export default function ResearchDataLab() {
       document.body.append(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) { setCatalogError(cause.message || 'The catalog export could not be created.'); }
   };
 
@@ -347,7 +351,7 @@ export default function ResearchDataLab() {
               It is not a scientific validation or a digital signature. Private, predictable datasets may be identifiable from their hash. Aggregate exports are not guaranteed to be anonymous.
               The optional fingerprint is included in the aggregate JSON report.
             </p>
-            <button type="button" onClick={saveToCatalog} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+            <button type="button" onClick={saveToCatalog} disabled={loading} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
               <Database size={15} aria-hidden="true" /> Save metadata to Data Catalog
             </button>
           </div>
