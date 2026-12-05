@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '../src/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '../src/lib/research-catalog.mjs';
 
 const entry = (overrides = {}) => ({
   id: '20000000-0000-4000-8000-000000000001', fileName: 'study.csv', sha256: 'a'.repeat(64),
@@ -17,6 +17,15 @@ test('cloud catalog metadata rejects invalid names, sizes, dimensions, timestamp
   assert.throws(() => normalizeResearchCatalogEntry(entry({ sha256: 'not-a-hash' })), /SHA-256/);
   assert.throws(() => normalizeResearchCatalogEntry(entry({ id: 'not-a-uuid' })), /identifier/);
   assert.throws(() => normalizeResearchCatalogEntry(entry({ addedAt: 'invalid' })), /saved date/);
+});
+
+test('a catalog snapshot is visible only to the account that loaded it', () => {
+  const entries = [entry()];
+  const snapshot = { owner: 'account-a', entries };
+  assert.equal(getResearchCatalogEntriesForOwner(snapshot, 'account-a'), entries);
+  assert.deepEqual(getResearchCatalogEntriesForOwner(snapshot, 'account-b'), []);
+  assert.deepEqual(getResearchCatalogEntriesForOwner(snapshot, ''), []);
+  assert.deepEqual(getResearchCatalogEntriesForOwner({ owner: 'account-a', entries: 'invalid' }, 'account-a'), []);
 });
 
 test('catalog export contains only validated metadata and does not claim anonymity', () => {

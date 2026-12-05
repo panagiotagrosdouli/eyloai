@@ -7,6 +7,12 @@ export function researchCatalogStorageKey(userId) {
   return `${LEGACY_RESEARCH_CATALOG_KEY}:${encodeURIComponent(userId.trim())}`;
 }
 
+/** Do not expose a previously loaded account's metadata while another owner loads. */
+export function getResearchCatalogEntriesForOwner(snapshot, owner) {
+  if (typeof owner !== 'string' || !owner || snapshot?.owner !== owner || !Array.isArray(snapshot.entries)) return [];
+  return snapshot.entries;
+}
+
 /** Validate the metadata accepted by both the client and the database. */
 export function normalizeResearchCatalogEntry(entry) {
   const fileName = String(entry?.fileName || '').trim();
