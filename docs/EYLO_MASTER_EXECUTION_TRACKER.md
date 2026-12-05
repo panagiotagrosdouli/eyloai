@@ -9,7 +9,7 @@ Status vocabulary: `PARTIAL` means implementation exists but complete product ac
 
 This is the current cross-session handover. The older [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md) is the original detailed 77-product audit (dated 2026-11-14); [FULL_PLATFORM_IMPLEMENTATION_TRACKER.md](FULL_PLATFORM_IMPLEMENTATION_TRACKER.md) contains the incremental product evidence. Their historical results are not fresh acceptance. The machine-readable [product matrix](integration/product-matrix.json) records an earlier audited main commit (`efbb072…`), so it is inventory and inherited evidence, not proof that every route or product was re-audited on current main.
 
-PR #822 was merged into main at `6510c7394f0fdd202d45a8d072bfbe9db313100d` during this execution. The remaining Research Data Lab stack is #824 → #825 → #826 → #831; #829 is independent on main and currently draft while exact-head checks rerun. #830 is this tracker PR. Exact-head status and boundaries are below.
+PR #822 was merged into main at `6510c7394f0fdd202d45a8d072bfbe9db313100d` during this execution. The remaining Research Data Lab stack is #824 → #825 → #826 → #831; #829 is independent on main; Build, EYLO Quality Gate and authenticated Product Quality passed on exact head. #830 is this tracker PR. Exact-head status and boundaries are below.
 
 ## Current execution increment
 
@@ -21,7 +21,7 @@ The candidate adds independent Student/Welch tests (Welch default), descriptive 
 
 ### Tools directory
 
-PR #829 adds account-keyed, current-device favorites and recent tools (capped at eight), category-based recommendations with an explanation, stale-slug filtering, deletion cleanup, and a route-integrity regression test for every directory link. Hosted Product Quality passed on the preceding head; the branch has since been rebased onto current main and fresh exact-head checks are running. Local Playwright could not run because Chromium is absent in this workspace.
+PR #829 adds account-keyed, current-device favorites and recent tools (capped at eight), category-based recommendations with an explanation, stale-slug filtering, deletion cleanup, and a route-integrity regression test for every directory link. Exact-head Build, EYLO Quality Gate and Product Quality passed, including authenticated browser coverage. Local Playwright was unavailable because Chromium is absent; the reconstructed duplicate recorded a browser CDN HTTP 403 while attempting installation. Local Playwright could not run because Chromium is absent in this workspace.
 
 ## Current PR and deployment state
 
@@ -34,13 +34,13 @@ The exact PR #822 checks (Build, EYLO Quality Gate, Product Quality and schema p
 | 2 | [#825](https://github.com/panagiotagrosdouli/eyloai/pull/825) `5ac416046fdef92146f16f413241c5ced1b71fd4` | #824 `400fc54` | Product Quality passed. Exact diff: three Spearman files. | Vercel Preview blocked by free daily deployment limit. |
 | 3 | [#826](https://github.com/panagiotagrosdouli/eyloai/pull/826) `23b8c8ebd9b30b31ccbdda6f79714c0010d8d7e4` | #825 `5ac4160` | Product Quality and disposable PostgreSQL schema preflight passed. Exact diff: five ANOVA files. | Vercel Preview blocked by free daily deployment limit. |
 | 4 | [#831](https://github.com/panagiotagrosdouli/eyloai/pull/831) `9f13fecc2717d70750d0251cde343690f49d8713` | #826 `23b8c8e` | Product Quality passed; ready for review. Exact diff: five Kendall tau-b files. | Vercel Preview blocked by free daily deployment limit. |
-| Independent | [#829](https://github.com/panagiotagrosdouli/eyloai/pull/829) `bd97a3e0176a95454ec096e91baff223fb7764ad` | `main` `6510c73` | Draft; Build and EYLO Quality Gate passed, exact-head Product Quality is running. Exact diff: nine files. | Vercel Preview blocked by free daily deployment limit. |
+| Independent | [#829](https://github.com/panagiotagrosdouli/eyloai/pull/829) `bd97a3e0176a95454ec096e91baff223fb7764ad` | `main` `6510c73` | Ready; Build, EYLO Quality Gate and authenticated Product Quality passed. Exact diff: nine files. | Vercel Preview blocked by free daily deployment limit. |
 
-Merged prerequisites on current main: #821 (expanded descriptive statistics), #828 (owner-isolated, paginated project chooser), and #822 (one-sample and paired Student tests). The active code PRs remain unmerged. The persistent tracker is proposed in documentation-only [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830).
+Merged prerequisites on current main: #821 (expanded descriptive statistics), #828 (owner-isolated, paginated project chooser), and #822 (one-sample and paired Student tests). The active code PRs remain unmerged. PR #829's exact-head hosted checks passed. The persistent tracker is proposed in documentation-only [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830).
 
 ## Open PR recovery
 
-Latest GitHub inventory: **46 open PRs**, **19 ready**, **27 draft**, **38 not mergeable**. Changed-file scopes were retrieved for the full list; this is metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
+Latest GitHub inventory: **46 open PRs**, **20 ready**, **26 draft**, **38 not mergeable**. Changed-file scopes were retrieved for the full list; this is metadata/scope triage, not a full line-by-line code/security review of every legacy patch.
 
 High-risk stale candidates need isolated rebase and code review before any integration:
 
@@ -54,7 +54,7 @@ High-risk stale candidates need isolated rebase and code review before any integ
 | #621, #93 | GitHub says mergeable, but each targets another non-main branch. | Review their full dependency chain separately; not part of the current ready stack. |
 | Legacy release/security clusters (#197–#210 and others) | Many overlaps across `package.json`, app/layout, APIs, auth, discovery and tests; most are not mergeable. | Do not bulk-merge. Group by still-needed outcome, inspect current main for already-integrated behavior, then prepare narrow replacements. |
 
-The 46-PR file inventory exposed substantial overlap; mergeability alone is not evidence that a patch is still needed or safe. PR #832 was closed after review: it duplicated #824's six-file independent-test scope, deleted 1,469 lines from `tests/e2e-auth.mjs`, and failed the Quality Gate and Product Quality. The original branch is preserved; #824 remains canonical.
+The 46-PR file inventory exposed substantial overlap; mergeability alone is not evidence that a patch is still needed or safe. PR #832 was closed after review: it duplicated #824's six-file independent-test scope, deleted 1,469 lines from `tests/e2e-auth.mjs`, and failed the Quality Gate and Product Quality. PR #833 was closed as a duplicate of #825; its Product Quality failed on the reconstructed branch, which also removed 1,469 lines from `tests/e2e-auth.mjs`. PR #834 was closed as a duplicate of #826 and depended on #833. PR #835 was closed after all eight implementation/test file patches were confirmed byte-for-byte identical to #829; its additional local verification checkpoint is captured here. The original branches are preserved; #824/#825/#826/#829 remain canonical.
 
 ## All 77 registered products
 
@@ -151,7 +151,7 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 
 ## Next executable tasks
 
-1. Recheck #829 and #830 exact-head workflows; #824–#826 and #831 pass current hosted Product Quality, with #831 ready for review.
+1. Confirm the final Product Quality result on #830's current exact head; #829 Build, EYLO Quality Gate and authenticated Product Quality passed. #824–#826 and #831 pass hosted Product Quality, with #831 ready for review.
 2. Keep the remaining feature PRs separate and verify exact diffs and current-main bases before any merge. Stop at any further production publication until separately authorized.
 3. Run a focused route/security review of the highest-risk legacy authorization, storage and account-deletion candidates; create narrow replacements on current main rather than rebasing old integration bundles blindly.
 4. Obtain an explicitly confirmed EYLO staging project and two authorized test accounts before hosted RLS, Storage, migration or account-switch acceptance.
@@ -163,6 +163,6 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 - Current `main`: `6510c7394f0fdd202d45a8d072bfbe9db313100d` (#822 merged).
 - Current candidate statistics tree: `84a9defc935c076f7f5f552f03287658e6b08cc0`, exact PR #831 head `9f13fecc2717d70750d0251cde343690f49d8713`.
 - This tracker is proposed in [PR #830](https://github.com/panagiotagrosdouli/eyloai/pull/830), based on current `main`; the documentation-only diff is one file.
-- Active product branches: merged #822 → #824 → #825 → #826 → #831; #829 is independent on current `main`.
+- Active product branches: merged #822 → #824 → #825 → #826 → #831; #829 is independent on current `main` and its exact-head hosted checks passed.
 - `npm run check` passed on the exact #831 Kendall tree; the focused correlation/Kendall/UI suite passed 34/34. `npm run test:e2e:products` is blocked because Chromium is missing locally; hosted Product Quality passed on #831.
 - Documentation is the only change in this tracker branch. No tests were run for the documentation-only edit; run `git diff --check` before publishing.
