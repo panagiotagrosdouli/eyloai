@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { useNavigate } from 'react-router-dom';
+import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
 import {
   BookOpen, FolderOpen, History, Lightbulb, Plus, Search,
   Settings, Sparkles, Users, Video, X, Award,
@@ -30,6 +31,15 @@ const COMMANDS = [
   { group: 'Intelligence', label: 'Ask EYRA', action: 'eyra', icon: Sparkles, keywords: 'ai assistant reason' },
 ];
 
+// Keep the curated quick actions first; discover the full canonical directory when searching.
+const existingPaths = new Set(COMMANDS.map(item => item.path).filter(Boolean));
+const directoryCommands = DIRECTORY.filter(item => !existingPaths.has(toolHref(item))).map(item => ({
+  group: 'Tools', label: item.title, path: toolHref(item), icon: BookOpen,
+  keywords: [item.category, item.description, item.slug].join(' '),
+}));
+const uniqueDirectoryCommands = directoryCommands.filter((item, index, list) =>
+  list.findIndex(other => other.path === item.path) === index);
+
 export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
@@ -52,6 +62,8 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   };
   const searchActions = query.trim().length >= 2
     ? [
+      { group: 'Search this', label: 'Search research', path: `/search?q=${encodeURIComponent(query.trim())}`, icon: Search },
+      { group: 'Search this', label: 'Search my workspace', path: `/workspace/search?q=${encodeURIComponent(query.trim())}`, icon: Search },
       { group: 'Search this', label: 'Search projects', path: `/projects?q=${encodeURIComponent(query.trim())}`, icon: FolderOpen },
       { group: 'Search this', label: 'Search Library', path: `/library?q=${encodeURIComponent(query.trim())}`, icon: BookOpen },
       { group: 'Search this', label: 'Find researchers', path: `/researchers?q=${encodeURIComponent(query.trim())}`, icon: Users },
@@ -61,6 +73,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
     ]
     : [];
 
+  const availableCommands = query.trim() ? [...COMMANDS, ...uniqueDirectoryCommands] : COMMANDS;
   return (
     <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <Dialog.Portal>
@@ -103,15 +116,15 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
                 })}
               </Command.Group>
             )}
-            {['Navigate', 'Actions', 'Intelligence'].map(group => (
+            {['Navigate', 'Actions', 'Intelligence', ...(query.trim() ? ['Tools'] : [])].map(group => (
               <Command.Group key={group} heading={group} className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
-                {COMMANDS.filter(item => item.group === group).map(item => {
+                {availableCommands.filter(item => item.group === group).map(item => {
                   const Icon = item.icon;
                   return (
                     <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${item.keywords}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
                       <Icon size={15} className="text-muted-foreground" aria-hidden="true" />
                       <span className="flex-1">{item.label}</span>
-                      {item.label === 'Ask EYRA' && <span className="font-mono text-xs text-muted-foreground">⌘K</span>}
+                      {item.action === 'eyra' && !aiAvailable && <span className="text-xs text-muted-foreground">Unavailable</span>}
                     </Command.Item>
                   );
                 })}
