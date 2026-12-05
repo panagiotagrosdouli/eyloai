@@ -3,9 +3,16 @@ fc5edb992a2759adb30b46dda2a62c970e82b962
 
 Last updated: 2026-12-05 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `27944d9ae3cc3897a09bd5070d56f2a21bb94ad7`
+Verified main at checkpoint: `cb8a9a076f088ef9c6fb7c9ca8ccc6a53507e66d`
 
 ## Active handover — resume here first
+
+### Current implementation handover — Research Data Lab Dunn pairwise follow-up (2026-12-05)
+
+- Main advanced to `cb8a9a076f088ef9c6fb7c9ca8ccc6a53507e66d` when tracker PR #854 merged through a separate repository process. PR #854's Build, Quality Gate and Product Quality all passed. Its merge did not produce Vercel Preview evidence; the free daily deployment quota remains exceeded, and no upgrade was purchased.
+- Candidate [#859](https://github.com/panagiotagrosdouli/eyloai/pull/859) implements Dunn pairwise follow-up after significant Kruskal–Wallis with pooled tie correction, two-sided normal-tail inference, Holm adjustment, minimum-cell suppression, and a 20-group execution bound. It also updates this tracker and the full-platform tracker.
+- Local commit `cc316e761516080a0bdbd7c50aa8b08292596ee6` passed `TMPDIR="$PWD/.tmp" npm run check`: imports, both TypeScript projects, ESLint, all 1,947 Node tests, production build and chunk budget; focused numerical/UI tests pass 16/16 and `git diff --check` passes. The branch was rebased onto the latest main after #854 merged; exact-head CI is pending for the refreshed branch.
+- The full-platform validator returns `NO-GO`, `production_authorized: false`, and `BLOCKED` for all 77 products. An owner-verified nonproduction Supabase project, two disposable identities, route/backend inventories and exact-preview hosted acceptance are still missing. No production database write or deployment was performed.
 
 ### Latest verified checkpoint (supersedes earlier status statements)
 

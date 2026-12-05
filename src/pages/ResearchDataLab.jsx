@@ -20,6 +20,7 @@ import {
   researchMannWhitney,
   exportResearchMannWhitneyCsv,
   researchKruskalWallis,
+  researchDunnPostHoc,
   exportResearchAnovaCsv,
   exportResearchKruskalWallisCsv,
   exportIndependentResearchTTestCsv,
@@ -246,6 +247,10 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
       ? researchKruskalWallis(dataset, a, b, { minimumCellSize })
       : researchOneWayAnova(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize, method]);
   const kruskal = result.kind === 'kruskal-wallis';
+  const postHoc = useMemo(() => kruskal && result.available
+    ? researchDunnPostHoc(dataset, a, b, { minimumCellSize })
+    : { available: false, reason: 'Dunn follow-up is available only for Kruskal–Wallis.' }, [dataset, a, b, minimumCellSize, kruskal, result.available]);
+  const csvResult = kruskal ? { ...result, postHoc } : result;
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="anova-title">
       <h2 id="anova-title" className="text-lg font-semibold">Compare groups</h2>
@@ -268,7 +273,7 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
             <option value="kruskal">Kruskal–Wallis (rank-based)</option>
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(kruskal ? exportResearchKruskalWallisCsv(result) : exportResearchAnovaCsv(result), kruskal ? 'research-kruskal-wallis.csv' : 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export results CSV</button>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(kruskal ? exportResearchKruskalWallisCsv(csvResult) : exportResearchAnovaCsv(result), kruskal ? 'research-kruskal-wallis.csv' : 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export results CSV</button>
       </div>
       {result.available ? (
         <div className="mt-4 space-y-3" role="status" aria-live="polite">
@@ -278,7 +283,9 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
               ...(kruskal ? [['Degrees of freedom', displayNumber(result.degreesOfFreedom)], ['Tie correction', displayNumber(result.tieCorrection)]] : result.kind === 'one-way-anova' ? [['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)]] : [['Numerator df', displayNumber(result.dfBetween)], ['Denominator df', displayNumber(result.dfWithin)]]),
             ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
-          {kruskal ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Group medians</caption><thead><tr>{['Group', 'n', 'Median'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{result.groups.map(item => <tr key={item.label} className="border-t border-border"><th scope="row" className="p-3">{item.label}</th><td className="p-3 tabular-nums">{item.count}</td><td className="p-3 tabular-nums">{displayNumber(item.median)}</td></tr>)}</tbody></table></div> : result.kind === 'one-way-anova' ? <div className="overflow-x-auto rounded-lg border border-border">
+          {kruskal ? <><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Group medians</caption><thead><tr>{['Group', 'n', 'Median'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{result.groups.map(item => <tr key={item.label} className="border-t border-border"><th scope="row" className="p-3">{item.label}</th><td className="p-3 tabular-nums">{item.count}</td><td className="p-3 tabular-nums">{displayNumber(item.median)}</td></tr>)}</tbody></table></div>
+            {postHoc.available ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Dunn pairwise comparisons (Holm adjusted)</caption><thead><tr>{['Groups', 'Mean rank difference', 'z', 'Raw p', 'Holm-adjusted p'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{postHoc.comparisons.map(item => <tr key={`${item.firstLabel}:${item.secondLabel}`} className="border-t border-border"><th scope="row" className="p-3">{item.firstLabel} vs {item.secondLabel}</th><td className="p-3 tabular-nums">{displayNumber(item.meanRankDifference)}</td><td className="p-3 tabular-nums">{displayNumber(item.z)}</td><td className="p-3 tabular-nums">{displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.adjustedPValue)}{item.significant ? ' *' : ''}</td></tr>)}</tbody></table><p className="p-3 text-xs text-muted-foreground">Two-sided pooled-rank z approximations; Holm controls family-wise error across all pairs. * Adjusted p &lt; α={postHoc.alpha}.</p></div> : result.pValue < 0.05 ? <p role="status" className="text-sm text-muted-foreground">{postHoc.reason}</p> : null}
+          </> : result.kind === 'one-way-anova' ? <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">ANOVA table</caption>
               <thead><tr>{['Source', 'SS', 'df', 'MS', 'F'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
               <tbody>{[
@@ -288,7 +295,7 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
               ].map(([label, ...values]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th>{values.map((value, index) => <td key={index} className="p-3 tabular-nums">{displayNumber(value)}</td>)}</tr>)}</tbody>
             </table>
           </div> : <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Welch ANOVA results</caption><thead><tr><th scope="col" className="p-3">Statistic</th><th scope="col" className="p-3">Value</th></tr></thead><tbody>{[['F', result.statistic], ['Numerator degrees of freedom', result.dfBetween], ['Denominator degrees of freedom', result.dfWithin], ['p-value', result.pValue]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th><td className="p-3 tabular-nums">{displayNumber(value)}</td></tr>)}</tbody></table></div>}
-          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. {kruskal ? <>H₀: group distributions are equal. A median/location interpretation also requires similarly shaped distributions. </> : <>H₀: all population means are equal. H₁: at least one differs. </>}Assumptions are not tested: {result.assumptions.join(' ')} This omnibus test does not identify which groups differ. {result.kind === 'one-way-anova' && <>Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. </>}Aggregate exports do not guarantee anonymity.</p>
+          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. {kruskal ? <>H₀: group distributions are equal. A median/location interpretation also requires similarly shaped distributions. {postHoc.available ? 'Dunn follow-up compares pooled mean ranks; its normal-tail p-values are approximate.' : 'The omnibus result alone does not identify which groups differ.'} </> : <>H₀: all population means are equal. H₁: at least one differs. </>}Assumptions are not tested: {result.assumptions.join(' ')} {result.kind === 'one-way-anova' && <>Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. </>}Aggregate exports do not guarantee anonymity.</p>
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
     </section>

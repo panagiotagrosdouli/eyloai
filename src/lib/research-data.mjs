@@ -1115,6 +1115,70 @@ export function researchKruskalWallis(dataset, outcome, group, options = {}) {
   };
 }
 
+/** Dunn pairwise comparisons after a significant Kruskal–Wallis test, with Holm FWER adjustment. */
+export function researchDunnPostHoc(dataset, outcome, group, options = {}) {
+  const alpha = options.alpha ?? 0.05;
+  const omnibus = researchKruskalWallis(dataset, outcome, group, options);
+  if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) return { available: false, reason: 'Alpha must be a number greater than zero and less than one.' };
+  if (!omnibus.available) return { available: false, reason: omnibus.reason, suppressed: omnibus.suppressed };
+  if (omnibus.pValue >= alpha) return { available: false, reason: `Dunn follow-up is shown only when the Kruskal–Wallis result is below α=${alpha}.` };
+  const i = dataset.headers.indexOf(outcome);
+  const j = dataset.headers.indexOf(group);
+  const groups = new Map();
+  for (const row of dataset.rows) {
+    const raw = String(row?.[i] ?? '').trim();
+    const label = String(row?.[j] ?? '').trim();
+    const value = numericValue(raw);
+    if (value !== null && label) {
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(value);
+    }
+  }
+  if (groups.size > 20) return { available: false, reason: 'Dunn follow-up supports at most 20 groups to keep pairwise comparisons bounded.' };
+  const observations = [...groups.entries()].flatMap(([label, values]) => values.map(value => ({ label, value })));
+  observations.sort((a, b) => a.value - b.value);
+  const rankSums = new Map([...groups.keys()].map(label => [label, 0]));
+  let tieCorrectionNumerator = 0;
+  for (let start = 0; start < observations.length;) {
+    let end = start + 1;
+    while (end < observations.length && observations[end].value === observations[start].value) end += 1;
+    const tieSize = end - start;
+    const averageRank = ((start + 1) + end) / 2;
+    for (let index = start; index < end; index += 1) {
+      const label = observations[index].label;
+      rankSums.set(label, rankSums.get(label) + averageRank);
+    }
+    tieCorrectionNumerator += tieSize ** 3 - tieSize;
+    start = end;
+  }
+  const n = observations.length;
+  const tieCorrection = 1 - tieCorrectionNumerator / (n ** 3 - n);
+  const ordered = [...groups.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const rawComparisons = [];
+  for (let first = 0; first < ordered.length; first += 1) {
+    for (let second = first + 1; second < ordered.length; second += 1) {
+      const [firstLabel, firstValues] = ordered[first];
+      const [secondLabel, secondValues] = ordered[second];
+      const meanRankDifference = rankSums.get(firstLabel) / firstValues.length - rankSums.get(secondLabel) / secondValues.length;
+      const standardError = Math.sqrt((n * (n + 1) / 12) * tieCorrection * (1 / firstValues.length + 1 / secondValues.length));
+      const z = meanRankDifference / standardError;
+      const pValue = gammaInc((z * z) / 2, 0.5, true, true);
+      if (!Number.isFinite(z) || !Number.isFinite(pValue) || pValue < 0 || pValue > 1) return { available: false, reason: 'Dunn results exceed the supported numerical range.' };
+      rawComparisons.push({ firstLabel, secondLabel, nFirst: firstValues.length, nSecond: secondValues.length, meanRankDifference, z, pValue });
+    }
+  }
+  const sorted = rawComparisons.map((item, index) => ({ ...item, index })).sort((a, b) => a.pValue - b.pValue || a.index - b.index);
+  let runningAdjusted = 0;
+  const adjusted = new Array(rawComparisons.length);
+  for (let rank = 0; rank < sorted.length; rank += 1) {
+    runningAdjusted = Math.max(runningAdjusted, Math.min(1, (sorted.length - rank) * sorted[rank].pValue));
+    adjusted[sorted[rank].index] = runningAdjusted;
+  }
+  return { available: true, kind: 'dunn-holm', alpha, adjustment: 'Holm family-wise error rate', tieCorrection,
+    omnibusPValue: omnibus.pValue,
+    comparisons: rawComparisons.map((item, index) => ({ ...item, adjustedPValue: adjusted[index], significant: adjusted[index] < alpha })) };
+}
+
 export function exportResearchAnovaCsv(result) {
   const rows = [['Statistic', 'Value']];
   if (result?.available && ['one-way-anova', 'welch-one-way-anova'].includes(result.kind)) {
@@ -1205,8 +1269,12 @@ export function exportResearchKruskalWallisCsv(result) {
       ['Complete observations', result.n], ['Skipped rows', result.skipped], ['Minimum cell size (k)', result.minimumCellSize],
       ['H statistic (tie corrected)', result.statistic], ['Degrees of freedom', result.degreesOfFreedom], ['Asymptotic p-value', result.pValue],
       ['Tie correction factor', result.tieCorrection], ['Assumptions (not tested)', result.assumptions.join('; ')],
-      ['Scope', 'Omnibus test only; a significant result does not identify differing groups'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+      ['Scope', result.postHoc?.available ? 'Omnibus plus Dunn pairwise follow-up; results are approximate and do not establish causation' : 'Omnibus test only; a significant result does not identify differing groups'], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
     for (const group of result.groups) rows.push(['Group', group.label], ['Group n', group.count], ['Group median', group.median]);
+    if (result.postHoc?.available) {
+      rows.push(['Post-hoc method', "Dunn's two-sided pooled-rank z approximation"], ['Multiple-comparison adjustment', 'Holm family-wise error rate'], ['Alpha', result.postHoc.alpha]);
+      for (const comparison of result.postHoc.comparisons) rows.push(['Pairwise comparison', `${comparison.firstLabel} vs ${comparison.secondLabel}`], ['Mean rank difference', comparison.meanRankDifference], ['Dunn z', comparison.z], ['Unadjusted p-value', comparison.pValue], ['Holm-adjusted p-value', comparison.adjustedPValue]);
+    }
   } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
   return rows.map(row => row.map(csvCell).join(',')).join('\r\n');
 }

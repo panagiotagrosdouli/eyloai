@@ -67,6 +67,9 @@ test('group comparison exposes classical, Welch and Kruskal–Wallis methods wit
   assert.match(source, /researchWelchAnova/);
   assert.match(source, /researchKruskalWallis/);
   assert.match(source, /exportResearchKruskalWallisCsv/);
+  assert.match(source, /Dunn pairwise comparisons \(Holm adjusted\)/);
+  assert.match(source, /researchDunnPostHoc/);
+  assert.match(source, /Holm-adjusted p/);
   assert.match(source, /H statistic \(tie corrected\)/);
   assert.match(source, /result\.kind === 'one-way-anova' \? <div/);
   assert.match(source, /Welch ANOVA results/);
