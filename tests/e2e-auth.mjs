@@ -1030,8 +1030,11 @@ try {
   await filesPage.getByRole('link', { name: 'Create a document' }).first().click();
   await filesPage.getByRole('heading', { name: 'Document Editor' }).waitFor();
   const editor = filesPage.getByLabel('Document text (Markdown)');
+  await filesPage.getByText('Unsaved changes', { exact: true }).waitFor();
+  assert.equal(await filesPage.getByRole('button', { name: 'Create document', exact: true }).isEnabled(), true);
+  assert.equal(fileRows.length, 1, 'opening a new draft does not create a stored document');
   await editor.fill('# Proposal\n\nA source-linked research plan.');
-  await filesPage.getByRole('button', { name: 'Save version' }).click();
+  await filesPage.getByRole('button', { name: 'Create document', exact: true }).click();
   await filesPage.getByRole('heading', { name: 'Document Editor' }).waitFor();
   await filesPage.getByText('All changes saved').waitFor();
   const markdownPath = new URL(filesPage.url()).pathname;
