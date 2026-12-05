@@ -121,6 +121,14 @@ The integrated automated test/build suite covers auth and session boundaries, ac
 - Exact-head GitHub checks observed on main: `deploy`, `build` (two runs), `build-and-benchmark`, `verify`, and `imports` completed successfully on 2026-12-04. The Supabase Preview check was skipped because the branch is not associated with a Supabase Branch. The skipped preview does not indicate a code failure, and it also does not prove hosted migration/auth acceptance.
 - No local repository checkout is present in the execution workspace. Consequently, this checkpoint did not run `npm ci`, `npm run check`, browser tests, or database tests and makes no local test claim.
 
+### Local baseline and readiness gates
+
+- Cloned the public repository and confirmed the local checkout was exactly `main` SHA `5949157848efbf672d60a50765b8bbbb93dcfd5a`. `npm ci` completed successfully (619 packages installed).
+- `npm run check` passed on that exact SHA: local import resolution, both TypeScript projects, ESLint, **1,856/1,856 unit tests**, Vite production build, and the 683.6 KiB configured per-JavaScript-chunk ceiling. The build emitted existing Rollup annotation and mixed dynamic/static import warnings; no command failed. Release stamping reported no release commit and correctly left the local manifest unstamped.
+- `npm run release:readiness` returned **NO-GO**. It requires an exact-source acceptance artifact and accountable reviewer; CI evidence is not yet recorded in the validator's acceptance-artifact format, and staging identity, exact Vercel Preview identity, browser manifest, and hosted evidence are absent.
+- `npm run release:full-platform` returned **NO-GO**. The validator reports product acceptance incomplete across the 77-product inventory and requires additional source/route, advertised-feature, backend/integration inventory, and exact-SHA hosted evidence.
+- These local checks establish a clean baseline only. They do not prove staging migrations, two-account isolation, authenticated email, provider availability, hosted persistence, mobile/browser acceptance, scientific reviewer judgments, Stripe lifecycle, backup restore, or production readiness.
+
 ### Open PR and release-issue inventory
 
 - Read-only GitHub inventory returned 51 open pull requests. The recently updated candidate PRs are #810 (Researchers author display), #805 (literature duplicate review and deterministic supervision tests), #803 (PostgreSQL transaction-overlap proof), and #802 (conservative DOI identity). They remain open; no PR was merged or modified in this checkpoint. Their feature correctness and exact-head test evidence were not reviewed here.
