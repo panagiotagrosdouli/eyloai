@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wilcoxonSignedRank } from '../src/lib/research-data-wilcoxon.mjs';
+import { wilcoxonSignedRank, researchWilcoxon, exportResearchWilcoxonCsv } from '../src/lib/research-data-wilcoxon.mjs';
 
 test('Wilcoxon exact two-sided values agree with SciPy 1.17.0 references', () => {
   const cases = [
@@ -52,4 +52,44 @@ test('Wilcoxon rejects invalid differences and unsupported disclosure thresholds
     assert.equal(wilcoxonSignedRank(differences).available, false);
   }
   assert.throws(() => wilcoxonSignedRank([1], { minimumCellSize: 2 }), /minimum cell size/);
+});
+
+
+test('Wilcoxon dataset adapter preserves row pairing and skips incomplete pairs', () => {
+  const dataset = { headers: ['before', 'after'], rows: [['2','1'], ['','900'], ['5','3'], ['100',''], ['7','4']] };
+  const result = researchWilcoxon(dataset, 'before', 'after', { minimumCellSize: 1 });
+  assert.equal(result.completePairs, 3);
+  assert.equal(result.skipped, 2);
+  assert.equal(result.statistic, 0);
+  assert.equal(result.pValue, 0.25);
+  assert.equal(result.rankBiserial, 1);
+  assert.equal(researchWilcoxon(dataset, 'after', 'before', { minimumCellSize: 1 }).rankBiserial, -1);
+});
+
+test('Wilcoxon adapter rejects nonnumeric values, duplicate columns and overflow', () => {
+  for (const rows of [[['oops','1']], [['0x10','1']], [['1e309','1']], [['1e308','-1e308']]]) {
+    assert.equal(researchWilcoxon({ headers: ['a','b'], rows }, 'a', 'b', { minimumCellSize: 1 }).available, false);
+  }
+  assert.equal(researchWilcoxon({ headers: ['a'], rows: [['1']] }, 'a', 'a').available, false);
+});
+
+test('Wilcoxon aggregate export neutralizes formula headers and omits raw rows', () => {
+  const result = researchWilcoxon({ headers: ['=1+1','@after'], rows: [['12345','12344'], ['23456','23454']] }, '=1+1', '@after', { minimumCellSize: 1 });
+  const csv = exportResearchWilcoxonCsv(result);
+  assert.ok(csv.includes("\"'=1+1\""));
+  assert.ok(csv.includes("\"'@after\""));
+  assert.ok(csv.includes('Exact two-sided p-value'));
+  assert.doesNotMatch(csv, /12345|12344|23456|23454/);
+});
+
+test('Wilcoxon suppressed export omits column names and statistics', () => {
+  const result = researchWilcoxon({ headers: ['privateA','privateB'], rows: [['2','1']] }, 'privateA', 'privateB');
+  assert.equal(result.suppressed, true);
+  assert.doesNotMatch(exportResearchWilcoxonCsv(result), /privateA|privateB|Positive rank sum/);
+});
+
+test('Wilcoxon descriptive output never substitutes a numerical p-value', () => {
+  const result = researchWilcoxon({ headers: ['a','b'], rows: [['2','1'], ['3','2']] }, 'a','b', { minimumCellSize: 1 });
+  assert.equal(result.pValue, null);
+  assert.ok(exportResearchWilcoxonCsv(result).includes('"Exact two-sided p-value",""'));
 });
