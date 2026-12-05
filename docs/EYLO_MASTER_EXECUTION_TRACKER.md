@@ -11,20 +11,19 @@ This checkpoint supersedes the earlier snapshot reproduced below. Historical PR 
 - #822 merged one-sample and paired t-tests.
 - Current main contains independent Student/Welch tests (verified by source exports and blob comparison against canonical #824).
 - [#837](https://github.com/panagiotagrosdouli/eyloai/pull/837) merged CSV parser allocation hardening at `dc15d9ed159c221fb0e5b9aa86433dabece0fe42`. Exact-head Build, EYLO Quality Gate and Product Quality passed. Vercel Preview reported free deployment rate-limit failure; post-merge production acceptance not verified.
-- [#838](https://github.com/panagiotagrosdouli/eyloai/pull/838) reconstructs notification link validation from #836 on current main, retaining the two code/test files without obsolete tracker conflicts. Head 7fa3fe7dbf97a92611db6c77151eb5320a707c79. Build and Quality Gate passed; Product Quality was running at observation.
-- [#839](https://github.com/panagiotagrosdouli/eyloai/pull/839) integrates canonical Spearman, ANOVA and Kendall on the CSV-hardened main. Head 5430c6bade66719744521a949562638991f752a0. Eight changed files; current main matched canonical independent-test base blobs except parser, preserved verbatim. Fresh integrated checks required.
-- Do not merge duplicate reconstructions #833/#834 blindly. Canonical implementations #825/#826/#831 are preserved by #839. Verify equivalence and successful integration before closing superseded PRs.
-- Tools personalization (#829): closed without a merge according to PR metadata; verify actual current main implementation and reconstruct only missing changes.
+- #838 notification reconstruction was superseded and closed in favor of [#845](https://github.com/panagiotagrosdouli/eyloai/pull/845), which carries current tracker evidence. On head 5e5504ec576b32e24e491b5b75e8b9c020a3389b, Build and Quality Gate passed; Product Quality was running. Local current-main `TMPDIR=.tmp npm run check` passed with 1,908 tests. Vercel failed on the free daily deployment limit.
+- [#839](https://github.com/panagiotagrosdouli/eyloai/pull/839) integrates the intended Spearman, ANOVA and Kendall stack on hardened current main. Head 5430c6bade66719744521a949562638991f752a0; eight changed files and no CSV-parser regression. Local full `npm run check` passed with 1,916 tests. Build, Quality Gate and disposable PostgreSQL preflight passed; Product Quality was running. Vercel failed on its free daily quota.
+- Superseded #833/#834 and the narrower duplicate #841/#843 are closed. Their statistical changes are carried by #839; the original #825/#826/#831 PRs are closed. #824 is already in current main via merged #832.
+- Tools personalization #829 was closed without merge. Current-main implementation candidate [#844](https://github.com/panagiotagrosdouli/eyloai/pull/844) adds owner-keyed favorites/recents and deletion cleanup. Exact local `TMPDIR=.tmp npm run check` passed with 1,912 tests; Build and Quality Gate passed, Product Quality was running. Vercel failed on its free daily quota.
 - #830 earlier tracker conflicts with current main metadata; this handover preserves its historical inventory, not its obsolete current-status claims.
 
 ## Next executable tasks
 
-1. Inspect #838/#839 exact-head checks and current diffs. Merge only verified safe candidates; verify main and hosted checks afterwards.
-2. Recover tools directory personalization and validate owner-scoped state, deletion cleanup and route integrity.
-3. Reconcile stale and duplicate PRs by actual content, preserving branches and useful tests.
-4. Continue P0 security/authentication/data boundaries and P1 scientific correctness before expanding features.
-5. Audit all 77 products against the existing detailed trackers; use evidence-based acceptance and competitor research. No product is newly certified production-ready.
-6. Maintain this file with new commit links, exact CI outcomes and blockers. Do not claim background execution, local tests or production acceptance without evidence.
+1. Finish exact-head Product Quality on #839, #844 and #845; review every final diff and reconcile any main movement before merge. Vercel Preview is quota-blocked (free daily limit); do not buy an upgrade.
+2. Keep the candidates unmerged until the existing production-publication approval requirement is satisfied; no production DB migration or write is authorized by this handover.
+3. Continue the 77-product audit from product 1, including EYRA AI, Research Data Lab, security, Supabase/RLS, accessibility, responsive UX and production-readiness evidence. The inventory below remains inherited PARTIAL status.
+4. Build a current-source competitor matrix by category and implement only verified high-value gaps with focused scientific and security acceptance.
+5. Maintain this file with commit links, exact CI outcomes and blockers. Do not claim background execution, local tests or production acceptance without evidence.
 
 ## Historical checkpoint (preserved from #830; superseded by active handover)
 
