@@ -65,10 +65,14 @@ test('watchlist and notification screens apply the shared safety rules', async (
   const { readFile } = await import('node:fs/promises');
   const monitor = await readFile(new URL('../src/lib/monitoring-service.js', import.meta.url), 'utf8');
   const notifications = await readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8');
+  const bell = await readFile(new URL('../src/components/monitoring/NotificationsBell.jsx', import.meta.url), 'utf8');
   assert.match(monitor, /selectNewMonitoringDiscoveries\(candidates, existing\)/);
   assert.match(monitor, /item\.notificationId = id\(\)/);
   assert.match(monitor, /selectMissingHighPriorityNotifications\(/);
   assert.match(monitor, /pendingMonitoringWrites\(localStorage, ownerId\)/);
   assert.match(monitor, /sourceUrl: safeMonitoringSourceUrl\(/);
   assert.match(notifications, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
+  assert.match(bell, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
+  assert.match(bell, /href=\{sourceUrl\}/);
+  assert.doesNotMatch(bell, /href=\{item\.sourceUrl\}/);
 });
