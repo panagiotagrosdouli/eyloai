@@ -10,6 +10,8 @@ export function makeEyraCacheKey(namespace, userId, scope, today = new Date()) {
 export function resetEyraCacheForOwner(cache, currentOwnerId, nextOwnerId) {
   if (!(cache instanceof Map)) throw new TypeError('EYRA cache must be a Map.');
   if (typeof nextOwnerId !== 'string' || !nextOwnerId.trim()) {
+    // An invalid or expired identity must not leave the previous owner's data resident.
+    cache.clear();
     throw new TypeError('Authenticated user ID is required.');
   }
   if (currentOwnerId !== nextOwnerId) cache.clear();
