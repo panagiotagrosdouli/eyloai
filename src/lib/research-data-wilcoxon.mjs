@@ -56,3 +56,46 @@ export function wilcoxonSignedRank(differences, { minimumCellSize = DATA_LAB_DEF
     assumptions: ['Correctly matched pairs; differences are independent across pairs.', 'The null distribution of differences is symmetric about zero.', 'Exact inference here requires distinct absolute nonzero differences and no zeros.'],
   };
 }
+
+
+/** Match two numeric CSV columns by row, never by independently filtered arrays. */
+export function researchWilcoxon(dataset, firstColumn, secondColumn, options = {}) {
+  const first = dataset?.headers?.indexOf(firstColumn) ?? -1;
+  const second = dataset?.headers?.indexOf(secondColumn) ?? -1;
+  if (first < 0 || second < 0 || first === second || !Array.isArray(dataset?.rows)
+      || dataset.rows.length > DATA_LAB_LIMITS.rows) {
+    return { available: false, reason: 'Choose two different numeric columns in a bounded dataset.' };
+  }
+  const parse = raw => /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) && Number.isFinite(Number(raw)) ? Number(raw) : null;
+  const differences = [];
+  for (const row of dataset.rows) {
+    const rawA = String(row?.[first] ?? '').trim();
+    const rawB = String(row?.[second] ?? '').trim();
+    const a = parse(rawA);
+    const b = parse(rawB);
+    if ((rawA && a === null) || (rawB && b === null)) return { available: false, reason: 'Both columns must contain numeric values or blanks.' };
+    if (a === null || b === null) continue;
+    const difference = a - b;
+    if (!Number.isFinite(difference)) return { available: false, reason: 'A paired difference is outside the representable numeric range.' };
+    differences.push(difference);
+  }
+  const result = wilcoxonSignedRank(differences, options);
+  return result.available ? { ...result, firstColumn, secondColumn, skipped: dataset.rows.length - differences.length } : result;
+}
+
+export function exportResearchWilcoxonCsv(result) {
+  const rows = [['Statistic', 'Value']];
+  if (result?.available && result.kind === 'wilcoxon-signed-rank') {
+    rows.push(['Method', 'Wilcoxon signed-rank (first minus second)'], ['First variable', result.firstColumn], ['Second variable', result.secondColumn],
+      ['Complete pairs', result.completePairs], ['Nonzero pairs', result.nonzeroPairs], ['Excluded rows', result.skipped],
+      ['Minimum cell size (k)', result.minimumCellSize], ['Zero differences', result.zeroCount], ['Tied magnitudes', result.hasTies ? 'Yes' : 'No'],
+      ['Statistic', result.statistic], ['Positive rank sum', result.positiveRankSum], ['Negative rank sum', result.negativeRankSum],
+      ['Signed rank-biserial', result.rankBiserial], ['Inference', result.method], ['Exact two-sided p-value', result.pValue],
+      ['Assumptions (not tested)', result.assumptions.join('; ')], ['Anonymity', 'Aggregate-only output does not guarantee anonymity']);
+  } else rows.push(['Status', 'Unavailable or suppressed'], ['Reason', result?.reason || 'No result available.']);
+  return rows.map(row => row.map(value => {
+    const text = value == null ? '' : String(value);
+    const safe = typeof value !== 'number' && /^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text) ? "'" + text : text;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }).join(',')).join('\r\n');
+}
