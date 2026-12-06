@@ -328,11 +328,42 @@ try {
     .click();
   for (const width of [1920, 1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const horizontalLayout = await page.evaluate(() => ({
+      innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      overflowingElements: [...document.querySelectorAll("body *")]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            id: element.id || undefined,
+            className:
+              typeof element.className === "string"
+                ? element.className.slice(0, 120)
+                : undefined,
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          };
+        })
+        .filter(
+          (element) =>
+            element.right > innerWidth + 1 ||
+            element.left < -1 ||
+            element.scrollWidth > element.clientWidth + 1,
+        )
+        .slice(0, 12),
+    }));
     assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-      "no root overflow at " + width,
+      horizontalLayout.documentWidth <= horizontalLayout.innerWidth + 1,
+      "no root overflow at " + width + ": " + JSON.stringify(horizontalLayout),
     );
   }
   for (const width of [1024, 768, 390, 320]) {
