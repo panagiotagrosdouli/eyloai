@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
-import { suggestAgentTasks, buildAgentTask, buildAgentWorkflow } from '@/lib/eyra-agent-tasks.mjs';
+import { suggestAgentTasks, buildAgentTask, buildAgentWorkflow, buildAgentMilestone } from '@/lib/eyra-agent-tasks.mjs';
 
 export default function EyraAgentTaskDraft({ answer, kind, query, ownerId, operationLock }) {
   const [rows, setRows] = useState(() => suggestAgentTasks(answer).map(title => ({title, priority:'normal', due_date:'', status:'draft'})));
@@ -44,6 +44,27 @@ export default function EyraAgentTaskDraft({ answer, kind, query, ownerId, opera
     } catch { if (alive.current) patch(index,{status:'uncertain'}); }
     finally { operationLock.current = false; if (alive.current) setBusy(false); }
   };
+  const saveMilestone = async index => {
+    const row = rows[index];
+    if (operationLock.current || row?.status !== 'draft' || row.milestoneState) return;
+    try { buildAgentMilestone({...row,kind,query}); }
+    catch (failure) { setError(failure.message); return; }
+    if (!window.confirm('Create an all-day Calendar milestone on '+row.due_date+'? This is separate from task creation.')) return;
+    operationLock.current=true; setBusy(true); setError(''); patch(index,{milestoneState:'saving'});
+    try {
+      await getUsableSession({required:true,validate:true,expectedUserId:ownerId});
+      if (!alive.current) return;
+      const project=projectId ? await base44.entities.Project.get(projectId,ownerId) : null;
+      if (projectId && project?.id !== projectId) throw new Error('Project unavailable');
+      const payload=buildAgentMilestone({...row,kind,query},project);
+      if (!alive.current) return;
+      const saved=await base44.entities.CalendarEvent.create(payload,ownerId);
+      await getUsableSession({required:true,validate:true,expectedUserId:ownerId});
+      if (!saved?.id) throw new Error('Missing receipt');
+      if (alive.current) patch(index,{milestoneState:'saved'});
+    } catch { if (alive.current) patch(index,{milestoneState:'uncertain'}); }
+    finally { operationLock.current=false; if (alive.current) setBusy(false); }
+  };
   const saveWorkflow = async () => {
     if (!projectId || operationLock.current || workflowState !== 'idle') return;
     const titles = rows.filter(row=>row.status === 'draft').map(row=>row.title.trim());
@@ -75,10 +96,13 @@ export default function EyraAgentTaskDraft({ answer, kind, query, ownerId, opera
     {projectState === 'failed' && <p role="status">Projects could not be loaded. Unlinked tasks remain available.</p>}
     {projectState === 'ready' && projects.length >= 1000 && <p>Showing at most 1,000 recent projects.</p>}
     {rows.map((row,i) => <div key={i} className="space-y-2 rounded-lg border border-border p-3">
-      <label className="block text-xs">Task {i+1}<input className="w-full rounded border border-border bg-background p-2" value={row.title} maxLength={160} disabled={busy || row.status !== 'draft'} onChange={e=>patch(i,{title:e.target.value})}/></label>
+      <label className="block text-xs">Task {i+1}<input className="w-full rounded border border-border bg-background p-2" value={row.title} maxLength={160} disabled={busy || row.status !== 'draft' || Boolean(row.milestoneState)} onChange={e=>patch(i,{title:e.target.value})}/></label>
       <label className="block text-xs">Priority<select className="w-full rounded border border-border bg-background p-2" value={row.priority} disabled={busy || row.status !== 'draft'} onChange={e=>patch(i,{priority:e.target.value})}>{['low','normal','high','urgent'].map(p=><option key={p}>{p}</option>)}</select></label>
       <label className="block text-xs">Due date<input type="date" className="w-full rounded border border-border bg-background p-2" value={row.due_date} disabled={busy || row.status !== 'draft'} onChange={e=>patch(i,{due_date:e.target.value})}/></label>
       <button type="button" className="min-h-11 rounded border border-border px-3 text-xs" disabled={busy || row.status !== 'draft' || !row.title.trim()} onClick={()=>void save(i)}>Create task</button>
+      <button type="button" className="min-h-11 rounded border border-border px-3 text-xs" disabled={busy || row.status !== 'draft' || Boolean(row.milestoneState) || !row.title.trim() || !row.due_date} onClick={()=>void saveMilestone(i)}>Create Calendar milestone</button>
+      {row.milestoneState === 'saved' && <p role="status">Calendar milestone saved. The task can be created separately.</p>}
+      {row.milestoneState === 'uncertain' && <p role="alert">Calendar save not confirmed. Check Calendar before creating another copy.</p>}
       {row.status === 'saved' && <p role="status">Saved to Life.</p>}
       {row.status === 'uncertain' && <p role="alert">Save not confirmed. Check Life before creating another copy.</p>}
     </div>)}

@@ -1,3 +1,4 @@
+import { normalizeCalendarEvent } from './calendar-domain.mjs';
 import { readWorkbench, validateWorkbenchRecord, workbenchPatch } from './product-workbench.mjs';
 import { normalizeLifeTask } from './life-domain.mjs';
 
@@ -34,4 +35,18 @@ export function buildAgentWorkflow(project, titles, title, id) {
   const current = readWorkbench(project, 'workflows');
   const record = validateWorkbenchRecord('workflows', {version:1,id,title,steps:titles.map(item=>item.trim()).join('\n')});
   return workbenchPatch(project,'workflows',{...current,records:[...current.records,record]});
+}
+
+/** An explicit floating calendar date, not a model-inferred deadline. */
+export function buildAgentMilestone({title, due_date, kind, query}, project = null) {
+  const task = buildAgentTask({title, due_date, kind, query});
+  if (!task.due_date) throw new Error('Choose a milestone date.');
+  const start = new Date(task.due_date + 'T00:00:00Z');
+  const end = new Date(start.getTime() + 86400000);
+  return normalizeCalendarEvent({
+    title: task.title, description: task.description,
+    all_day: true, start_at: start.toISOString(), end_at: end.toISOString(),
+    reminder_at: null, recurrence: 'none',
+    project_id: project?.id || null, project_title: project?.title || '',
+  });
 }
