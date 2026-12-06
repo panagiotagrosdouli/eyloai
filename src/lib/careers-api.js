@@ -181,7 +181,8 @@ export async function loadGeneralCareerListings(signal) {
   const apiItems = general?.items || [];
   const remoteApiItems = apiItems.filter(item => item.source === 'Remotive');
   const apiSnapshotAt = general?.remotive_snapshot_retrieved_at || '';
-  const useBrowserSnapshot = snapshot && (!apiSnapshotAt
+  // A timestamp without usable listings is not a successful source response.
+  const useBrowserSnapshot = snapshot && (!remoteApiItems.length || !apiSnapshotAt
     || (Date.parse(snapshot.retrieved_at) || 0) > (Date.parse(apiSnapshotAt) || 0));
   const remoteItems = useBrowserSnapshot ? snapshot.items : remoteApiItems;
   if (!general && !snapshot) {
