@@ -1,4 +1,5 @@
 import { applyTheme } from './theme.js';
+import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, normalizeMonitoringNotificationPreferences } from './notification-preferences.mjs';
 
 export const DEFAULT_PREFERENCES = {
   language: 'en',
@@ -8,6 +9,7 @@ export const DEFAULT_PREFERENCES = {
   accessibility: [],
   ai_response_style: 'balanced',
   notifications_browser: false,
+  notifications_by_type: DEFAULT_MONITORING_NOTIFICATION_PREFERENCES,
   data_personalization: true,
 };
 
@@ -47,6 +49,7 @@ function normalize(raw = {}) {
     ...DEFAULT_PREFERENCES,
     ...raw,
     accessibility,
+    notifications_by_type: normalizeMonitoringNotificationPreferences(raw.notifications_by_type),
   };
 }
 

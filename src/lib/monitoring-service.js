@@ -1,10 +1,11 @@
 import { searchAllPapers, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
 import { supabaseEntities } from '@/services/supabase-entities';
 import { searchFundingOpportunities } from '@/lib/funding-api';
-import { loadPreferences } from '@/lib/preferences';
+import { loadPreferences, savePreferences } from '@/lib/preferences';
+import { readAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
-import { safeMonitoringSourceUrl, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import { safeMonitoringSourceUrl, selectHighPriorityNotificationSuppressions, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
 import {
   enqueueMonitoringWrite, flushMonitoringWrites, nextMonitoringRetryAt, pendingMonitoringWrites,
   overlayPendingMonitoringWrites, monitoringOutboxStatus,
@@ -238,14 +239,37 @@ export async function runWatchlist(watchlist) {
   }
   const existing = read(KEYS.discoveries);
   const fresh = selectNewMonitoringDiscoveries(candidates, existing);
-  fresh.forEach(item => {
-    if (item.priority === 'HIGH' && !item.notificationId) item.notificationId = id();
-  });
-  write(KEYS.discoveries, [...fresh, ...existing].slice(0, 300));
-  fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
+  let notificationPreferences = loadPreferences().notifications_by_type;
+  try {
+    const accountPreferences = await readAccountMonitoringNotificationPreferences();
+    if (accountPreferences.userId === ownerId && accountPreferences.hasPreferences) {
+      notificationPreferences = accountPreferences.preferences;
+      savePreferences({ notifications_by_type: notificationPreferences });
+    }
+  } catch {
+    // Keep device preferences available for offline scans; account sync is handled in Settings.
+  }
+  const disabledTypes = Object.entries(notificationPreferences || {})
+    .filter(([, enabled]) => enabled === false).map(([type]) => type);
   const currentNotifications = read(KEYS.notifications);
+  const pendingWrites = pendingMonitoringWrites(localStorage, ownerId);
+  const suppressedIds = new Set(selectHighPriorityNotificationSuppressions(
+    [...fresh, ...existing], currentNotifications, pendingWrites, disabledTypes,
+  ));
+  fresh.forEach(item => {
+    if (suppressedIds.has(item.id)) item.notificationSuppressed = true;
+    else if (item.priority === 'HIGH' && !item.notificationId) item.notificationId = id();
+  });
+  const discoveries = [...fresh, ...existing].map(item => (
+    suppressedIds.has(item.id) ? { ...item, notificationSuppressed: true } : item
+  ));
+  write(KEYS.discoveries, discoveries.slice(0, 300));
+  fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
+  existing.filter(item => suppressedIds.has(item.id)).forEach(item => {
+    monitoringStore.updateDiscovery(item.id, { notificationSuppressed: true });
+  });
   const notifications = selectMissingHighPriorityNotifications(
-    [...fresh, ...existing], currentNotifications, pendingMonitoringWrites(localStorage, ownerId),
+    discoveries, currentNotifications, pendingWrites,
   );
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);

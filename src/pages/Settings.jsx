@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
+import { MONITORING_NOTIFICATION_TYPES } from '@/lib/notification-preferences.mjs';
+import { readAccountMonitoringNotificationPreferences, saveAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
 import { MAX_DEVICE_PREFERENCES_BYTES, parseDevicePreferencesImport, selectDevicePreferences } from '@/lib/device-preferences-import.mjs';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
@@ -81,6 +83,11 @@ function SectionHeader({ title, desc = '' }) {
 export default function Settings() {
   const [active, setActive] = useState('profile');
   const [prefs, setPrefs] = useState(loadPreferences);
+  const [notificationPreferencesLoading, setNotificationPreferencesLoading] = useState(true);
+  const notificationPreferencesOwner = useRef(null);
+  const notificationPreferencesTouched = useRef(false);
+  const notificationPreferencesDraft = useRef(loadPreferences().notifications_by_type);
+  const notificationPreferencesWrite = useRef(Promise.resolve());
   const [user, setUser] = useState(null);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
@@ -88,6 +95,39 @@ export default function Settings() {
   const [importError, setImportError] = useState('');
   const importEpoch = useRef(0);
   useEffect(() => () => { importEpoch.current += 1; }, []);
+  useEffect(() => {
+    let active = true;
+    readAccountMonitoringNotificationPreferences().then(({ userId, hasPreferences, preferences }) => {
+      if (!active) return;
+      notificationPreferencesOwner.current = userId;
+      if (notificationPreferencesTouched.current) {
+        return saveAccountMonitoringNotificationPreferences(
+          notificationPreferencesDraft.current, userId,
+        ).catch(() => toast({
+          title: 'Account sync could not be confirmed',
+          description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
+          variant: 'destructive',
+        }));
+      }
+      if (!hasPreferences) {
+        return saveAccountMonitoringNotificationPreferences(
+          notificationPreferencesDraft.current, userId,
+        ).catch(() => toast({
+          title: 'Account sync could not be confirmed',
+          description: 'Your choices are saved in this browser. Check your connection and try again to sync them to your account.',
+          variant: 'destructive',
+        }));
+      }
+      notificationPreferencesDraft.current = preferences;
+      const updated = savePreferences({ notifications_by_type: preferences });
+      setPrefs(updated);
+    }).catch(() => {
+      // Anonymous and temporarily offline sessions continue with device preferences.
+    }).finally(() => {
+      if (active) setNotificationPreferencesLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
   const readPreferenceFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -222,6 +262,31 @@ export default function Settings() {
       savePrefs({ notifications_browser: false });
       toast({ title: 'Permission was not granted', description: 'You can still see every alert inside EYLO.' });
     }
+  };
+
+  const toggleMonitoringNotificationType = (type) => {
+    notificationPreferencesTouched.current = true;
+    const notifications_by_type = {
+      ...notificationPreferencesDraft.current,
+      [type]: !notificationPreferencesDraft.current?.[type],
+    };
+    notificationPreferencesDraft.current = notifications_by_type;
+    savePrefs({ notifications_by_type });
+    notificationPreferencesWrite.current = notificationPreferencesWrite.current.catch(() => {}).then(async () => {
+      try {
+        const ownerId = notificationPreferencesOwner.current
+          || (await getUsableSession({ required: false, validate: true }))?.user?.id;
+        if (!ownerId) return;
+        notificationPreferencesOwner.current = ownerId;
+        await saveAccountMonitoringNotificationPreferences(notifications_by_type, ownerId);
+      } catch {
+        toast({
+          title: 'Account sync could not be confirmed',
+          description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
+          variant: 'destructive',
+        });
+      }
+    });
   };
 
   const toggleAccessibility = (mode) => {
@@ -378,6 +443,33 @@ export default function Settings() {
           <div>
             <SectionHeader title="Notifications" desc="Control verified in-app and browser alerts from your watchlists." />
             <div className="space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <h3 className="text-sm font-semibold text-foreground">Watchlist alert categories</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Choose which high-priority findings can create alerts. These choices are saved in this browser and sync to your account when signed in. Discoveries remain available; changing a category does not create alerts for earlier findings.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {MONITORING_NOTIFICATION_TYPES.map(({ id, label }) => {
+                    const checked = prefs.notifications_by_type?.[id] !== false;
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-4 rounded-lg border border-border/70 px-3 py-2.5">
+                        <span className="text-sm text-foreground">{label}</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label={`${label} alerts`}
+                          aria-checked={checked}
+                          disabled={notificationPreferencesLoading}
+                          onClick={() => toggleMonitoringNotificationType(id)}
+                          className={`w-10 h-6 rounded-full transition-all flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${checked ? 'bg-primary' : 'bg-border'}`}
+                        >
+                          <span className={`block w-4 h-4 rounded-full bg-white mx-1 transition-transform ${checked ? 'translate-x-4' : 'translate-x-0'}`} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-border bg-card">
                 <div>
                   <p className="text-sm font-semibold text-foreground">Browser Notifications</p>
