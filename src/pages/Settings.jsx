@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
-import { MONITORING_NOTIFICATION_TYPES } from '@/lib/notification-preferences.mjs';
+import { clearPendingMonitoringNotificationPreferences, MONITORING_NOTIFICATION_TYPES, readPendingMonitoringNotificationPreferences, savePendingMonitoringNotificationPreferences } from '@/lib/notification-preferences.mjs';
 import { readAccountMonitoringNotificationPreferences, saveAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
 import { MAX_DEVICE_PREFERENCES_BYTES, parseDevicePreferencesImport, selectDevicePreferences } from '@/lib/device-preferences-import.mjs';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
@@ -97,26 +97,53 @@ export default function Settings() {
   useEffect(() => () => { importEpoch.current += 1; }, []);
   useEffect(() => {
     let active = true;
-    readAccountMonitoringNotificationPreferences().then(({ userId, hasPreferences, preferences }) => {
+    readAccountMonitoringNotificationPreferences().then(async ({ userId, hasPreferences, preferences }) => {
       if (!active) return;
       notificationPreferencesOwner.current = userId;
+      const pendingPreferences = readPendingMonitoringNotificationPreferences(localStorage, userId);
+      if (pendingPreferences) {
+        notificationPreferencesDraft.current = pendingPreferences;
+        const updated = savePreferences({ notifications_by_type: pendingPreferences });
+        setPrefs(updated);
+        try {
+          await saveAccountMonitoringNotificationPreferences(pendingPreferences, userId);
+          clearPendingMonitoringNotificationPreferences(localStorage, userId, pendingPreferences);
+        } catch {
+          toast({
+            title: 'Account sync could not be confirmed',
+            description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
+            variant: 'destructive',
+          });
+        }
+        return;
+      }
       if (notificationPreferencesTouched.current) {
-        return saveAccountMonitoringNotificationPreferences(
-          notificationPreferencesDraft.current, userId,
-        ).catch(() => toast({
-          title: 'Account sync could not be confirmed',
-          description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
-          variant: 'destructive',
-        }));
+        try {
+          await saveAccountMonitoringNotificationPreferences(
+            notificationPreferencesDraft.current, userId,
+          );
+        } catch {
+          toast({
+            title: 'Account sync could not be confirmed',
+            description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
+            variant: 'destructive',
+          });
+        }
+        return;
       }
       if (!hasPreferences) {
-        return saveAccountMonitoringNotificationPreferences(
-          notificationPreferencesDraft.current, userId,
-        ).catch(() => toast({
-          title: 'Account sync could not be confirmed',
-          description: 'Your choices are saved in this browser. Check your connection and try again to sync them to your account.',
-          variant: 'destructive',
-        }));
+        try {
+          await saveAccountMonitoringNotificationPreferences(
+            notificationPreferencesDraft.current, userId,
+          );
+        } catch {
+          toast({
+            title: 'Account sync could not be confirmed',
+            description: 'Your choices are saved in this browser. Check your connection and try again to sync them to your account.',
+            variant: 'destructive',
+          });
+        }
+        return;
       }
       notificationPreferencesDraft.current = preferences;
       const updated = savePreferences({ notifications_by_type: preferences });
@@ -272,13 +299,18 @@ export default function Settings() {
     };
     notificationPreferencesDraft.current = notifications_by_type;
     savePrefs({ notifications_by_type });
+    if (notificationPreferencesOwner.current) {
+      savePendingMonitoringNotificationPreferences(localStorage, notificationPreferencesOwner.current, notifications_by_type);
+    }
     notificationPreferencesWrite.current = notificationPreferencesWrite.current.catch(() => {}).then(async () => {
       try {
         const ownerId = notificationPreferencesOwner.current
           || (await getUsableSession({ required: false, validate: true }))?.user?.id;
         if (!ownerId) return;
         notificationPreferencesOwner.current = ownerId;
+        savePendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
         await saveAccountMonitoringNotificationPreferences(notifications_by_type, ownerId);
+        clearPendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
       } catch {
         toast({
           title: 'Account sync could not be confirmed',

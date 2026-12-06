@@ -3,6 +3,7 @@ import { supabaseEntities } from '@/services/supabase-entities';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
 import { readAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
+import { readPendingMonitoringNotificationPreferences } from '@/lib/notification-preferences.mjs';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
 import { safeMonitoringSourceUrl, selectHighPriorityNotificationSuppressions, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
@@ -240,6 +241,8 @@ export async function runWatchlist(watchlist) {
   const existing = read(KEYS.discoveries);
   const fresh = selectNewMonitoringDiscoveries(candidates, existing);
   let notificationPreferences = loadPreferences().notifications_by_type;
+  const pendingNotificationPreferences = readPendingMonitoringNotificationPreferences(localStorage, ownerId);
+  if (pendingNotificationPreferences) notificationPreferences = pendingNotificationPreferences;
   let preferencesOwnerVerified = false;
   try {
     const accountPreferences = await readAccountMonitoringNotificationPreferences();
@@ -247,7 +250,7 @@ export async function runWatchlist(watchlist) {
       throw Object.assign(new Error('The signed-in account changed during the watchlist check.'), { code: 'ENTITY_OWNER_CHANGED' });
     }
     preferencesOwnerVerified = true;
-    if (accountPreferences.hasPreferences) {
+    if (!pendingNotificationPreferences && accountPreferences.hasPreferences) {
       notificationPreferences = accountPreferences.preferences;
       savePreferences({ notifications_by_type: notificationPreferences });
     }
@@ -291,4 +294,18 @@ export async function runWatchlist(watchlist) {
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);
   notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
-  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedA
+  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
+  return { discovered: fresh.length, notifications: notifications.length, failedSources };
+}
+
+export async function runAllWatchlists() {
+  const active = monitoringStore.watchlists().filter(item => item.active);
+  const settled = await Promise.allSettled(active.map(runWatchlist));
+  const successful = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  const summary = successful.reduce((total, result) => ({
+    discovered: total.discovered + result.discovered,
+    notifications: total.notifications + result.notifications,
+    failedSources: total.failedSources + result.failedSources,
+  }), { discovered: 0, notifications: 0, failedSources: 0 });
+  return { ...summary, failedWatchlists: settled.length - successful.length };
+}

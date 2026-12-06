@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectHighPriorityNotificationSuppressions, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries, safeMonitoringSourceUrl } from '../src/lib/monitoring-records.mjs';
-import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, isMonitoringAlertEnabled, normalizeMonitoringNotificationPreferences } from '../src/lib/notification-preferences.mjs';
+import { clearPendingMonitoringNotificationPreferences, DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, isMonitoringAlertEnabled, normalizeMonitoringNotificationPreferences, readPendingMonitoringNotificationPreferences, savePendingMonitoringNotificationPreferences } from '../src/lib/notification-preferences.mjs';
 
 test('notification category preferences default on and accept only explicit booleans for known types', () => {
   assert.deepEqual(normalizeMonitoringNotificationPreferences(), DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
@@ -12,6 +12,27 @@ test('notification category preferences default on and accept only explicit bool
   assert.equal(isMonitoringAlertEnabled({ paper: false }, 'paper'), false);
   assert.equal(isMonitoringAlertEnabled({}, 'opportunity'), true);
   assert.equal(isMonitoringAlertEnabled({ paper: false }, 'unknown'), true);
+});
+
+test('pending category choices win over stale account reads and stay owner scoped until the matching save succeeds', () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const accountA = 'account-a';
+  const accountB = 'account-b';
+  const muted = { ...DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, paper: false };
+  const other = { ...DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, opportunity: false };
+  assert.equal(savePendingMonitoringNotificationPreferences(storage, accountA, muted), true);
+  assert.equal(savePendingMonitoringNotificationPreferences(storage, accountB, other), true);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA).paper, false);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountB).opportunity, false);
+  assert.equal(clearPendingMonitoringNotificationPreferences(storage, accountA, DEFAULT_MONITORING_NOTIFICATION_PREFERENCES), false);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA).paper, false);
+  assert.equal(clearPendingMonitoringNotificationPreferences(storage, accountA, muted), true);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA), null);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountB).opportunity, false);
 });
 
 test('removes provider duplicates within the same batch and against saved discoveries', () => {
@@ -99,6 +120,7 @@ test('watchlist and notification screens apply the shared safety rules', async (
   assert.match(monitor, /selectMissingHighPriorityNotifications\(/);
   assert.match(monitor, /selectHighPriorityNotificationSuppressions\(/);
   assert.match(monitor, /notificationSuppressed: true/);
+  assert.match(monitor, /readPendingMonitoringNotificationPreferences\(localStorage, ownerId\)/);
   assert.match(monitor, /accountPreferences\.userId !== ownerId[\s\S]*?ENTITY_OWNER_CHANGED/);
   assert.match(monitor, /if \(!isRadarCacheOwner\(localStorage, ownerId\)\)/);
   const preferenceService = await readFile(new URL('../src/lib/notification-preferences.js', import.meta.url), 'utf8');
@@ -120,3 +142,5 @@ test('notification settings expose accessible per-category switches and explain 
   assert.match(settings, /MONITORING_NOTIFICATION_TYPES\.map/);
   assert.match(settings, /role="switch"[\s\S]*?aria-label=\{`\$\{label\} alerts`\}[\s\S]*?aria-checked=\{checked\}/);
   assert.match(settings, /saved in this browser/);
+  assert.match(settings, /does not create alerts for earlier findings/);
+});

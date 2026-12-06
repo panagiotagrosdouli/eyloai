@@ -340,6 +340,7 @@
         "src/lib/notification-preferences.js",
         "src/lib/monitoring-records.mjs",
         "src/lib/monitoring-service.js",
+        "src/services/supabase-entities.js",
         "supabase/functions/_shared/notification-preferences.mjs",
         "supabase/functions/scheduled-monitoring/index.ts"
       ],
@@ -373,9 +374,10 @@
         "tests/monitoring-records.test.mjs",
         "tests/notification-sync-status.test.mjs",
         "tests/scheduled-monitoring.test.mjs",
+        "tests/entity-ownership.test.mjs",
         "tests/e2e-learning-integration.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "PARTIAL: category preference behavior passes local unit coverage and all 1,981 repository tests/build checks. An authenticated browser fixture now exercises profile persistence, but its browser execution is unavailable in this workspace; exact-head CI, live RLS, scheduled production behavior and hosted acceptance remain unverified.",
+      "user_workflow_and_remaining_acceptance": "PARTIAL: category preference behavior passes local unit coverage and all 1,983 repository tests/build checks. Pending local changes win over stale account reads; later profile edits preserve notification settings. An authenticated browser fixture exercises profile persistence, but its browser execution is unavailable in this workspace; exact-head CI, live RLS, scheduled production behavior and hosted acceptance remain unverified.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
       "workflow_acceptance": "Not established; tracker statement describes remaining work",

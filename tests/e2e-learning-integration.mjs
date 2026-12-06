@@ -1639,6 +1639,11 @@ try {
   assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'false');
   assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'category choices sync to the authenticated owner profile');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('eylo_prefs')).notifications_by_type.paper), false);
+  await page.evaluate(async () => {
+    const { supabaseProfile } = await import('/src/services/supabase-entities.js');
+    await supabaseProfile.updateMe({ full_name: 'Updated fixture profile' });
+  });
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'later profile edits preserve custom notification preferences');
   console.log('PASS fixture: notification category switches persist to the signed-in owner profile and local preferences.');
   await page.goto(`${origin}/settings`);
   await page.getByLabel('Settings section').selectOption('privacy');
