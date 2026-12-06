@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '@/lib/quiz-data.mjs';
@@ -20,6 +21,10 @@ const questionSchema = {
 const errorMessage = error => error?.message || 'Quiz action failed. Please retry.';
 
 export default function QuizGenerator() {
+  const { user } = useAuth();
+  return user?.id ? <PrivateQuizGenerator key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to view quizzes.</main>;
+}
+function PrivateQuizGenerator({ ownerId }) {
   const [linkedLessonId, setLinkedLessonId] = useState(() => new URLSearchParams(window.location.search).get('lesson'));
   const [routeQuizId, setRouteQuizId] = useState(() => new URLSearchParams(window.location.search).get('quiz'));
   const [quizzes, setQuizzes] = useState([]);
@@ -45,26 +50,37 @@ export default function QuizGenerator() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const abortRef = useRef(null);
+  const alive = useRef(true);
+  const loadEpoch = useRef(0);
+  const operationRef = useRef(false);
+  const ownerSession = useCallback(async () => {
+    const session = await getUsableSession({ required: true, validate: true });
+    if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+    return session;
+  }, [ownerId]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; loadEpoch.current += 1; abortRef.current?.abort(); }; }, []);
 
   const load = useCallback(async (preferredId = '') => {
+    const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await ownerSession();
       const client = requireSupabase();
       const [quizResult, noteResult] = await Promise.all([
         client.from('quizzes').select('id,user_id,title,subject,source_note_id,created_at,revision').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1000),
-        base44.entities.Note.list('-updated_date', 1000).then(data => ({ data, error: null })),
+        base44.entities.Note.list('-updated_date', 1000, ownerId).then(data => ({ data, error: null })),
       ]);
       if (quizResult.error) throw quizResult.error;
       if (noteResult.error) throw noteResult.error;
       const ownedQuizzes = quizResult.data || [];
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await ownerSession();
       if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
+      if (!alive.current || epoch !== loadEpoch.current) return;
       setQuizzes(ownedQuizzes); setNotes(noteResult.data || []);
       setSelectedQuizId(id => ownedQuizzes.some(quiz => quiz.id === preferredId) ? preferredId : ownedQuizzes.some(quiz => quiz.id === id) ? id : ownedQuizzes[0]?.id || '');
-    } catch (loadError) { setError(errorMessage(loadError)); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (loadError) { if (alive.current && epoch === loadEpoch.current) setError(errorMessage(loadError)); }
+    finally { if (alive.current && epoch === loadEpoch.current) setLoading(false); }
+  }, [ownerId, ownerSession]);
   useEffect(() => { void load(routeQuizId || ''); }, [load, routeQuizId]);
 
   const selectedQuiz = quizzes.find(quiz => quiz.id === selectedQuizId) || null;
@@ -77,7 +93,7 @@ export default function QuizGenerator() {
     const loadQuiz = async () => {
       setError(''); setStatus(''); setLatestAttempt(null); setAttempts([]); setQuestions([]); setAnswers({}); setStartedAt(null);
       try {
-        const session = await getUsableSession({ required: true, validate: true });
+        const session = await ownerSession();
         const client = requireSupabase();
         const [questionResult, attemptResult] = await Promise.all([
           client.from('quiz_questions').select('id,quiz_id,user_id,prompt,options,correct_index,explanation,position').eq('quiz_id', selectedQuizId).eq('user_id', session.user.id).order('position', { ascending: true }).limit(50),
@@ -85,31 +101,33 @@ export default function QuizGenerator() {
         ]);
         if (questionResult.error) throw questionResult.error;
         if (attemptResult.error) throw attemptResult.error;
-        const current = await getUsableSession({ required: true, validate: true });
-        if (!live) return;
+        const current = await ownerSession();
+        if (!live || !alive.current) return;
         if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
         setQuestions(questionResult.data || []); setAttempts(attemptResult.data || []);
-      } catch (loadError) { if (live) setError(errorMessage(loadError)); }
+      } catch (loadError) { if (live && alive.current) setError(errorMessage(loadError)); }
     };
     void loadQuiz();
     return () => { live = false; };
-  }, [selectedQuizId]);
-  useEffect(() => () => abortRef.current?.abort(), []);
+  }, [selectedQuizId, ownerSession]);
 
   const generate = async event => {
-    event.preventDefault(); if (generating || saving) return;
+    event.preventDefault(); if (operationRef.current) return;
+    operationRef.current = true;
     setGenerating(true); setError(''); setStatus(''); setPreview([]);
     setPreviewSourceNoteId(null);
     const controller = new AbortController(); abortRef.current = controller;
     const generatedFromNoteId = sourceNoteId || null;
     const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await ownerSession();
       let source = sourceText.trim(); let sourceTitle = 'User-provided study material';
       if (generatedFromNoteId) {
-        const data = await base44.entities.Note.get(generatedFromNoteId);
+        const data = await base44.entities.Note.get(generatedFromNoteId, ownerId);
         source = String(data.content || ''); sourceTitle = data.title || 'Untitled note';
       }
+      await ownerSession();
+      controller.signal.throwIfAborted();
       if (!consent) throw new Error('Confirm that the selected material may be sent to EYRA AI.');
       source = source.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
       if (source.length < 30 || source.length > 8000) throw new Error('Choose a source with 30–8,000 characters of study material.');
@@ -122,23 +140,24 @@ export default function QuizGenerator() {
       const validated = normalizeQuizQuestions(result?.questions, { min: 3, max: 10 });
       if (validated.length !== Number(questionCount)) throw new Error(`EYRA returned ${validated.length} questions instead of ${questionCount}. Generate again to retry.`);
       controller.signal.throwIfAborted();
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await ownerSession();
       controller.signal.throwIfAborted();
       if (current.user.id !== session.user.id) throw new Error('AI generation canceled because your account changed.');
       setPreviewSourceNoteId(generatedFromNoteId);
       setTitle(previous => previous.trim() || `${subject.trim() || sourceTitle} quiz`);
       setPreview(validated); setStatus('Quiz questions are ready. Review them before saving.');
-    } catch (generationError) { setError(controller.signal.aborted ? 'Quiz generation was canceled or timed out. Try again with less source material.' : errorMessage(generationError)); }
-    finally { clearTimeout(timeout); if (abortRef.current === controller) abortRef.current = null; setGenerating(false); }
+    } catch (generationError) { if (alive.current) setError(controller.signal.aborted ? 'Quiz generation was canceled or timed out. Try again with less source material.' : errorMessage(generationError)); }
+    finally { clearTimeout(timeout); if (abortRef.current === controller) abortRef.current = null; operationRef.current = false; if (alive.current) setGenerating(false); }
   };
 
-  const startManualQuiz = () => { setError(''); setPreviewSourceNoteId(sourceNoteId || null); setPreview(Array.from({ length: 3 }, () => ({ prompt: '', options: ['', '', '', ''], correct_index: 0, explanation: '' }))); };
+  const startManualQuiz = () => { if (operationRef.current) return; setError(''); setPreviewSourceNoteId(sourceNoteId || null); setPreview(Array.from({ length: 3 }, () => ({ prompt: '', options: ['', '', '', ''], correct_index: 0, explanation: '' }))); };
 
   const saveQuiz = async () => {
-    if (!preview.length || saving) return;
+    if (!preview.length || operationRef.current) return;
+    operationRef.current = true;
     setSaving(true); setError(''); setStatus('');
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await ownerSession();
       const normalized = normalizeQuizTitle({ title, subject });
       const { data, error: saveError } = await requireSupabase().rpc('create_quiz', {
         p_title: normalized.title, p_subject: normalized.subject, p_source_note_id: previewSourceNoteId,
@@ -147,20 +166,21 @@ export default function QuizGenerator() {
       if (saveError) throw saveError;
       const saved = Array.isArray(data) ? data[0] : data;
       if (!saved?.id || saved.question_count !== preview.length) throw new Error('The saved quiz did not confirm all of its questions. Reload and check before retrying.');
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await ownerSession();
       if (current.user.id !== session.user.id) throw new Error('Quiz save canceled because your account changed.');
       setPreview([]); setPreviewSourceNoteId(null); setTitle(''); setSubject(''); setSourceText(''); setSourceNoteId(''); setConsent(false);
       setStatus('Quiz and questions saved.'); await load(saved.id);
-    } catch (saveError) { setError(errorMessage(saveError)); }
-    finally { setSaving(false); }
+    } catch (saveError) { if (alive.current) setError(errorMessage(saveError)); }
+    finally { operationRef.current = false; if (alive.current) setSaving(false); }
   };
 
-  const startQuiz = () => { setAnswers({}); setStartedAt(new Date().toISOString()); setLatestAttempt(null); setStatus('Quiz started. Choose one answer for each question.'); };
+  const startQuiz = () => { if (operationRef.current) return; setAnswers({}); setStartedAt(new Date().toISOString()); setLatestAttempt(null); setStatus('Quiz started. Choose one answer for each question.'); };
   const submit = async event => {
-    event.preventDefault(); if (submitting || !selectedQuiz || !startedAt) return;
+    event.preventDefault(); if (operationRef.current || !selectedQuiz || !startedAt) return;
+    operationRef.current = true;
     setSubmitting(true); setError(''); setStatus('');
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await ownerSession();
       const submittedAnswers = buildQuizAnswers(questions, answers);
       const rpcName = linkedLessonId ? 'submit_learning_quiz_attempt' : 'submit_quiz_attempt';
       const rpcArgs = linkedLessonId
@@ -172,46 +192,48 @@ export default function QuizGenerator() {
       const { data: attemptRow, error: fetchError } = await requireSupabase().from('quiz_attempts')
         .select('id,quiz_id,answers,correct_count,total_count,started_at,completed_at').eq('id', saved.id).eq('user_id', session.user.id).eq('quiz_id', selectedQuiz.id).single();
       if (fetchError) throw fetchError;
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await ownerSession();
       if (current.user.id !== session.user.id) throw new Error('Quiz result canceled because your account changed.');
       const confirmedAttempt = validateQuizAttempt(attemptRow, questions, submittedAnswers, selectedQuiz.id);
       if (confirmedAttempt.id !== saved.id) throw new Error('The saved quiz attempt identity could not be verified.');
       setLatestAttempt(confirmedAttempt); setAttempts(previous => [confirmedAttempt, ...previous.filter(item => item.id !== confirmedAttempt.id)].slice(0, 20));
       setStartedAt(null); setStatus(linkedLessonId ? 'Your answers were graded and the linked course progress was updated.' : 'Your answers were graded and the result was saved.');
-    } catch (submitError) { setError(errorMessage(submitError)); }
-    finally { setSubmitting(false); }
+    } catch (submitError) { if (alive.current) setError(errorMessage(submitError)); }
+    finally { operationRef.current = false; if (alive.current) setSubmitting(false); }
   };
 
   const deleteQuiz = async () => {
-    if (!selectedQuiz || !window.confirm(`Delete “${selectedQuiz.title}” and its saved attempts?`)) return;
+    if (operationRef.current || !selectedQuiz || !window.confirm(`Delete “${selectedQuiz.title}” and its saved attempts?`)) return;
+    operationRef.current = true; setSaving(true);
     setError(''); setStatus('');
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await ownerSession();
       const { data, error: deleteError } = await requireSupabase().from('quizzes').delete().eq('id', selectedQuiz.id).eq('user_id', session.user.id).eq('revision', selectedQuiz.revision).select('id');
       if (deleteError) throw deleteError;
       if (!data?.length) throw new Error('Quiz changed in another session or access was denied. Reload and retry.');
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await ownerSession();
       if (current.user.id !== session.user.id) throw new Error('Delete canceled because your account changed.');
       setQuizzes(previous => previous.filter(item => item.id !== selectedQuiz.id)); setSelectedQuizId(''); setQuestions([]); setAttempts([]); setLatestAttempt(null); setStartedAt(null); setStatus('Quiz and its attempts deleted.');
-    } catch (deleteError) { setError(errorMessage(deleteError)); }
+    } catch (deleteError) { if (alive.current) setError(errorMessage(deleteError)); }
+    finally { operationRef.current = false; if (alive.current) setSaving(false); }
   };
 
   return <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8" aria-labelledby="quiz-title">
-    <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.2em] text-primary">Education</p><h1 id="quiz-title" className="mt-1 text-3xl font-semibold">EYLO Quiz Generator</h1><p className="mt-1 text-sm text-muted-foreground">Generate source-grounded questions with EYRA AI, review them before saving, then take and score real quizzes.</p><button type="button" onClick={startManualQuiz} disabled={generating || saving} className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Write a quiz</button></header>
+    <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.2em] text-primary">Education</p><h1 id="quiz-title" className="mt-1 text-3xl font-semibold">EYLO Quiz Generator</h1><p className="mt-1 text-sm text-muted-foreground">Generate source-grounded questions with EYRA AI, review them before saving, then take and score real quizzes.</p><button type="button" onClick={startManualQuiz} disabled={generating || saving || submitting} className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Write a quiz</button></header>
     {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={() => void load(selectedQuizId)} className="ml-3 font-semibold underline">Reload</button>}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="space-y-5">
         {!selectedQuiz ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><CircleHelp size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create your first quiz</h2><p className="mt-1 text-sm text-muted-foreground">Write your own questions, or use EYRA with material you explicitly choose to send. Review before saving.</p></div> : <>
-          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div><h2 className="text-xl font-semibold">{selectedQuiz.title}</h2>{selectedQuiz.subject && <p className="mt-1 text-sm text-primary">{selectedQuiz.subject}</p>}<p className="mt-2 text-xs text-muted-foreground">{questions.length} questions · {attempts.length} saved attempts{selectedQuiz.source_note_id ? ` · Source note: ${notes.find(note => note.id === selectedQuiz.source_note_id)?.title || 'Linked note'}` : ''}</p></div><div className="flex gap-2"><button type="button" onClick={startQuiz} disabled={!questions.length || Boolean(startedAt)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Play size={15}/>{completedAttempt ? 'Retry quiz' : 'Start quiz'}</button><button type="button" onClick={deleteQuiz} aria-label={`Delete quiz ${selectedQuiz.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
-          {startedAt && <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Answer every question</h3><ol className="space-y-5">{questions.map((question, index) => <li key={question.id} className="rounded-xl border border-border p-4"><fieldset><legend className="font-medium"><span className="mr-2 text-primary">{index + 1}.</span>{question.prompt}</legend><div className="mt-3 space-y-2">{question.options.map((option, optionIndex) => <label key={`${question.id}:${optionIndex}`} className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm hover:bg-muted/40"><input type="radio" name={question.id} value={optionIndex} checked={answers[question.id] === String(optionIndex)} onChange={() => setAnswers(previous => ({ ...previous, [question.id]: String(optionIndex) }))} className="mt-0.5 accent-primary"/><span>{option}</span></label>)}</div></fieldset></li>)}</ol><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{answeredCount} of {questions.length} answered</p><button type="submit" disabled={submitting || answeredCount !== questions.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{submitting ? <LoaderCircle size={16} className="animate-spin"/> : <CheckCircle2 size={16}/>}Submit for grading</button></div></form>}
+          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div><h2 className="text-xl font-semibold">{selectedQuiz.title}</h2>{selectedQuiz.subject && <p className="mt-1 text-sm text-primary">{selectedQuiz.subject}</p>}<p className="mt-2 text-xs text-muted-foreground">{questions.length} questions · {attempts.length} saved attempts{selectedQuiz.source_note_id ? ` · Source note: ${notes.find(note => note.id === selectedQuiz.source_note_id)?.title || 'Linked note'}` : ''}</p></div><div className="flex gap-2"><button type="button" onClick={startQuiz} disabled={generating || saving || submitting || !questions.length || Boolean(startedAt)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Play size={15}/>{completedAttempt ? 'Retry quiz' : 'Start quiz'}</button><button type="button" onClick={deleteQuiz} disabled={generating || saving || submitting} aria-label={`Delete quiz ${selectedQuiz.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
+          {startedAt && <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Answer every question</h3><ol className="space-y-5">{questions.map((question, index) => <li key={question.id} className="rounded-xl border border-border p-4"><fieldset><legend className="font-medium"><span className="mr-2 text-primary">{index + 1}.</span>{question.prompt}</legend><div className="mt-3 space-y-2">{question.options.map((option, optionIndex) => <label key={`${question.id}:${optionIndex}`} className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm hover:bg-muted/40"><input type="radio" name={question.id} value={optionIndex} checked={answers[question.id] === String(optionIndex)} disabled={submitting || saving || generating} onChange={() => setAnswers(previous => ({ ...previous, [question.id]: String(optionIndex) }))} className="mt-0.5 accent-primary"/><span>{option}</span></label>)}</div></fieldset></li>)}</ol><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{answeredCount} of {questions.length} answered</p><button type="submit" disabled={generating || saving || submitting || answeredCount !== questions.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{submitting ? <LoaderCircle size={16} className="animate-spin"/> : <CheckCircle2 size={16}/>}Submit for grading</button></div></form>}
           {completedAttempt && !startedAt && <section className="rounded-2xl border border-primary/25 bg-card p-4 sm:p-6" aria-labelledby="result-title"><h3 id="result-title" className="text-lg font-semibold">Saved result: {completedAttempt.correct_count}/{completedAttempt.total_count} ({quizPercent(completedAttempt.correct_count, completedAttempt.total_count)}%)</h3><p className="mt-1 text-xs text-muted-foreground">Completed {new Date(completedAttempt.completed_at).toLocaleString()}</p><ul className="mt-4 space-y-3">{questions.map((question, index) => {const answer = completedAttempt.answers.find(item => item.question_id === question.id); return <li key={question.id} className="rounded-xl border border-border p-4"><p className="font-medium">{index + 1}. {question.prompt}</p>{answer && <p className={`mt-2 text-sm ${answer.is_correct ? 'text-green-700' : 'text-destructive'}`}>{answer.is_correct ? 'Correct' : `Your answer: ${question.options[answer.selected_index]}`} · Correct answer: {question.options[question.correct_index]}</p>}<p className="mt-2 text-sm text-muted-foreground">{question.explanation}</p></li>;})}</ul></section>}
           {!startedAt && !completedAttempt && <section className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">Quiz questions</h3><ol className="mt-3 list-decimal space-y-3 pl-5 text-sm">{questions.map(question => <li key={question.id}>{question.prompt}</li>)}</ol><p className="mt-3 text-xs text-muted-foreground">Correct answers are hidden until you complete and submit an attempt.</p></section>}
         </>}
       </section>
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">Saved quizzes</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{quizzes.length ? <ul className="space-y-2">{quizzes.map(quiz => <li key={quiz.id}><button type="button" onClick={() => { const keepLearningLink = Boolean(linkedLessonId && quiz.id === routeQuizId); setSelectedQuizId(quiz.id); setStartedAt(null); if (!keepLearningLink) setLinkedLessonId(null); setRouteQuizId(quiz.id); const search = `?quiz=${encodeURIComponent(quiz.id)}${keepLearningLink ? `&lesson=${encodeURIComponent(linkedLessonId)}` : ''}`; window.history.replaceState(null, '', `${window.location.pathname}${search}`); }} aria-current={quiz.id === selectedQuizId ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${quiz.id === selectedQuizId ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{quiz.title}</span><span className="mt-1 block text-xs text-muted-foreground">{quiz.subject || 'General'} · {new Date(quiz.created_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved quizzes will appear here.</p>}</section>
-        <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Generate with EYRA AI</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-name">Quiz title<input id="quiz-name" maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="e.g. Research methods review" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-subject">Subject<input id="quiz-subject" maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-note">Use a personal note<select id="quiz-note" value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material below</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-source">Study material<textarea id="quiz-source" maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste study notes or source text (max 8,000 characters)." /></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-count">Question count<select id="quiz-count" value={questionCount} onChange={event => setQuestionCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8,9,10].map(count => <option key={count} value={count}>{count} questions</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted study material will be sent to EYRA AI to generate questions. The original text is not saved in the quiz.</span></label><button type="submit" disabled={generating || saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Generating…' : 'Generate quiz questions'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm"><X size={15}/>Cancel generation</button>}</form>
-        <Dialog open={preview.length > 0} onOpenChange={open => { if (!open && !saving) { setPreview([]); setPreviewSourceNoteId(null); } }}>
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-semibold">Saved quizzes</h2>{loading && <LoaderCircle size={15} className="animate-spin text-muted-foreground"/>}</div>{quizzes.length ? <ul className="space-y-2">{quizzes.map(quiz => <li key={quiz.id}><button type="button" onClick={() => { if (operationRef.current) return; const keepLearningLink = Boolean(linkedLessonId && quiz.id === routeQuizId); setSelectedQuizId(quiz.id); setStartedAt(null); if (!keepLearningLink) setLinkedLessonId(null); setRouteQuizId(quiz.id); const search = `?quiz=${encodeURIComponent(quiz.id)}${keepLearningLink ? `&lesson=${encodeURIComponent(linkedLessonId)}` : ''}`; window.history.replaceState(null, '', `${window.location.pathname}${search}`); }} aria-current={quiz.id === selectedQuizId ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left ${quiz.id === selectedQuizId ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{quiz.title}</span><span className="mt-1 block text-xs text-muted-foreground">{quiz.subject || 'General'} · {new Date(quiz.created_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">Your saved quizzes will appear here.</p>}</section>
+        <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Generate with EYRA AI</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-name">Quiz title<input id="quiz-name" maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="e.g. Research methods review" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-subject">Subject<input id="quiz-subject" maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods" /></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-note">Use a personal note<select id="quiz-note" value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material below</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-source">Study material<textarea id="quiz-source" maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste study notes or source text (max 8,000 characters)." /></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="quiz-count">Question count<select id="quiz-count" value={questionCount} onChange={event => setQuestionCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8,9,10].map(count => <option key={count} value={count}>{count} questions</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted study material will be sent to EYRA AI to generate questions. The original text is not saved in the quiz.</span></label><button type="submit" disabled={generating || saving || submitting} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Generating…' : 'Generate quiz questions'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm"><X size={15}/>Cancel generation</button>}</form>
+        <Dialog open={preview.length > 0} onOpenChange={open => { if (!open && !operationRef.current) { setPreview([]); setPreviewSourceNoteId(null); } }}>
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogTitle>Review quiz before saving</DialogTitle>
         <DialogDescription>Author or edit each question and its source-grounded explanation. Saving creates a private quiz; no AI call is made by this editor.</DialogDescription>
