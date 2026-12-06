@@ -1,27 +1,45 @@
+## Current continuation — mobile acceptance and PR #862 (2026-12-06)
+
+- Current `main` is `2299cad7910cac70168ea794695d5de0fe59a3aa`, including #861 and a landing overflow test update that waits for responsive layout after resize and reports candidate DOM elements without relaxing the root `scrollWidth <= innerWidth + 1` assertion. Its Product Quality workflow is still running; the company landing step has not yet been observed to pass. Local browser reproduction is blocked because Playwright Chromium is absent and its CDN download returned HTTP 403.
+- PR #862 currently targets this main at `2299cad…`. Its branch merge had deleted the merged Research Data Lab regression implementation and tests. Those current-main files are restored in the candidate tree; the local full `npm run check` passes on the corrected tree. The PR remains pending exact-head GitHub checks and merge.
+- The 30 roadmap checkboxes remain manual. The 77-product inventory remains historical pending fresh per-product evidence; the independent full-platform validator remains NO-GO and hosted acceptance is not established. No production database or paid service was changed.
+
 fc5edb992a2759adb30b46dda2a62c970e82b962
 # EYLO Master Execution Tracker
 
 Last updated: 2026-12-06 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `e8d665677495bf423b23e95c15d61d89e4149384`
+Verified main at checkpoint: `2299cad7910cac70168ea794695d5de0fe59a3aa`
 
 ## Active continuation — master roadmap page and evidence model (2026-12-06)
 
-- Latest fetched `origin/main`: `e8d665677495bf423b23e95c15d61d89e4149384`; this includes merged #858 and #859. #859 adds Dunn/Holm follow-up, so do not duplicate that numerical implementation.
-- Current implementation branch: `codex/master-roadmap-20261206`, based directly on that SHA. PR [#860](https://github.com/panagiotagrosdouli/eyloai/pull/860) is open at exact head `bed41ce22cb4339899bfc302985138615835708a`. It adds authenticated `/roadmap`, the six sections and 30 manually controlled criteria, account-keyed current-browser persistence, and cleanup during confirmed account deletion. Checklist default is 0/30; checked items never determine engineering readiness.
+- Latest fetched `origin/main`: `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`, which includes merged #858, #859 and #860. #859 adds Dunn/Holm follow-up, so do not duplicate that numerical implementation.
+- Private roadmap PR [#860](https://github.com/panagiotagrosdouli/eyloai/pull/860) merged as `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0` after exact-head Build `47627557881`, EYLO Quality Gate `47627557893` and Product Quality `47627557854` passed on head `398f6c6f7c8178d73df87ab9e84db272f6b709dc`. Post-merge Build `47628412408`, Quality Gate `47628412464`, Product Quality `47628412357` and GitHub Pages deploy `47628412380` all passed. Vercel production deployment `dpl_7Ut1AKQA4ci63jkCaLjyU379TZ2g` is READY at the exact `d585d51` commit. The Preview was Ignored; production deployment readiness does not establish signed-in page acceptance or full-platform acceptance. The authenticated `/roadmap` provides the six sections and 30 manually controlled criteria, account-keyed current-browser persistence, and cleanup during confirmed account deletion. Checklist default is 0/30; checked items never determine engineering readiness.
 - Persistent engineering inventory is `docs/integration/product-matrix.json` (77 products) plus the product-level narratives below. Its inventory/audit commits are historical (`f48e8430d49085384aa1b8a25565806329134090` / `efbb07251ffced13ff3fabf6d1ee83eabad3129a`), so treat it as inherited evidence and refresh each affected product before asserting current status.
 - Per-product evidence fields include product ID/name, implementation status and verified scope (`status`, `tracker_statement`), open PR references, source routes, backend APIs, Supabase entities and migrations, automated-test files/status/source commit, integration coverage, staging and production acceptance, deployment dependencies and blockers. PR state must be refreshed from GitHub; stale references do not imply an open or merged PR.
 - Status is evidence-gated: NOT STARTED → IN DEVELOPMENT → IMPLEMENTED → LOCALLY VERIFIED → CI VERIFIED → MERGED → STAGING VERIFIED → PRODUCTION VERIFIED; BLOCKED records a specific external or technical blocker. A manual checkbox, route or source-file presence is never evidence for advancing this status.
-- The read-only full-platform validator on exact main `e8d665677495bf423b23e95c15d61d89e4149384` returns `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`; it cites missing route/backend inventory, exact-SHA hosted reports, staging identity and underlying security/operations gates. GitHub combined status for that main SHA reports Vercel success only; this does not establish all CI or product acceptance.
+- The read-only full-platform validator on base main `e8d665677495bf423b23e95c15d61d89e4149384` returned `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`; it cites missing route/backend inventory, exact-SHA hosted reports, staging identity and underlying security/operations gates. This merge does not establish all 77 products or hosted acceptance.
 - Candidate `npm run check` passes on the roadmap worktree: 1,961 Node tests, import checks, both TypeScript projects, ESLint, production build and configured chunk budget. The status dashboard labels its `product-matrix.json` source as historical (inventory commit `f48e843…`) and marks stored PR state unverified. Local checks do not refresh that 77-product inventory or prove staging/production acceptance.
-- Exact-head Build `47627347910`, EYLO Quality Gate `47627347935`, and Product Quality `47627347987` are in progress on #860 head `bed41ce22cb4339899bfc302985138615835708a`. Vercel marked its preview deployment Ignored; no upgrade or deployment was initiated. Do not merge until the exact-head required GitHub checks finish successfully.
+- No upgrade, production database mutation or authenticated hosted acceptance was initiated by #860.
 
 ### Next executable tasks
 
-1. Re-run the local full check after the handover update so evidence matches the final PR tree.
-2. Verify all required checks on exact PR #860 head and merge only if each passes; then inspect post-merge checks and deployment outcome.
-3. Resume Data Lab at linear regression and assumption diagnostics; #859 already supplies Dunn/Holm.
-4. Audit the 77-product inventory in bounded slices, refresh evidence against exact main SHAs, and continue safe local/disposable tests. Hosted acceptance remains blocked pending an owner-verified nonproduction Supabase identity and two disposable accounts.
+1. Use #860's READY Vercel deployment for signed-in `/roadmap` acceptance when authorized test identities are available; exact-SHA two-user hosted acceptance is not established.
+2. Push the regression diagnostics extension to PR #861, refresh its description and exact-head runs, then merge only after all required checks pass.
+3. Audit the 77-product inventory in bounded slices, refresh evidence against exact main SHAs, and continue safe local/disposable tests. Hosted acceptance remains blocked pending an owner-verified nonproduction Supabase identity and two disposable accounts.
+
+## Active continuation — Research Data Lab regression (2026-12-06)
+
+- Regression implementation is proposed in PR [#861](https://github.com/panagiotagrosdouli/eyloai/pull/861), based on merged main `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Latest pushed head is `c72c14864f3abf9b097e195ea80f1ed349201932`; Build `47630155789`, EYLO Quality Gate `47630155759`, and Product Quality `47630155849` were in progress when checked. The updated branch's full local gate and focused references pass; do not merge until required exact-head runs finish successfully. Neither a source PR nor deployment proves signed-in researcher acceptance.
+- The regression adds simple/multiple OLS, complete-case accounting, disclosure guards, coefficient uncertainty, fit statistics, D’Agostino–Pearson normality and classical Breusch–Pagan residual diagnostics, aggregate CSV export, and scientific limitations disclosures. Five focused tests pass. `TMPDIR="$PWD/.tmp" npm run check` passed on the current local source tree: 1,966 tests, imports, both TS projects, ESLint, production build and chunk budget. The full-platform validator on local source commit `5c41f75b3e25f11c393afdc85b877cd89e4cb315` remains `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`; its detailed evidence gaps are unchanged.
+- #860's exact-head Build, Quality Gate and Product Quality all passed and it merged as `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Post-merge Build, Quality Gate, Product Quality and GitHub Pages deploy all passed; Vercel production deployment `dpl_7Ut1AKQA4ci63jkCaLjyU379TZ2g` is READY on that source SHA. The ignored Preview means authenticated two-user `/roadmap` acceptance is still unverified.
+- The 30 checklist items remain manually controlled, unchecked by default, and separate from engineering evidence. The full-platform validator's last verified result is `NO-GO`, `production_authorized: false`, all 77 products blocked; no product checkboxes or evidence stages were advanced by this local regression work.
+
+### Next actions
+
+1. Use #860's READY Vercel deployment for signed-in `/roadmap` acceptance when authorized test identities are available; exact-SHA two-user hosted acceptance is not established.
+2. Verify PR #861's exact-head checks and merge only after all required checks pass; inspect post-merge runs and deployment state afterward.
+3. Continue bounded 77-product, EYRA, UI/UX, security and production-readiness work while preserving the release `NO-GO` until evidence clears its gates.
 
 ## Active handover — resume here first
 
