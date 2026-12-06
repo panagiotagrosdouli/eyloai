@@ -24,15 +24,15 @@ Verified main at checkpoint: `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`
 
 ## Active continuation — Research Data Lab regression (2026-12-06)
 
-- Regression implementation is committed as `b7a3d6a3` on `codex/data-lab-regression-20261206`, rebased locally onto merged main `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Open a separate PR from this branch after verifying exact tree and checks; this feature has not been merged or hosted-accepted.
-- The implementation adds simple/multiple OLS, complete-case accounting, disclosure guard, coefficient uncertainty and model fit statistics, aggregate CSV export, and a scientific limitations disclosure. Four focused tests pass. Full local check passed on the same implementation before the docs-only rebase, with 1,960 tests, imports, both TS projects, ESLint, production build and chunk budget; rerun after final rebase/docs.
+- Regression implementation is proposed in PR [#861](https://github.com/panagiotagrosdouli/eyloai/pull/861), based on merged main `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Last observed exact-head checks (Build `47628750902`, Quality Gate `47628751028`, Product Quality `47628751107`) were in progress on head `3146144c077a43acffeb46ad24972c2170585e2b`; local handover edits may trigger a newer head and reruns. This feature is not merged or hosted-accepted.
+- The implementation adds simple/multiple OLS, complete-case accounting, disclosure guard, coefficient uncertainty and model fit statistics, aggregate CSV export, and scientific limitations disclosure. Four focused tests pass. Full local check passed after rebasing onto current main: 1,965 tests, imports, both TS projects, ESLint, production build and chunk budget. The full-platform validator on this local source SHA `5734e080b2544e7c023772b0aa28f61c9a585aa3` returned `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`.
 - #860's exact-head Build, Quality Gate and Product Quality all passed and it merged as `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Post-merge Build, Quality Gate, Product Quality and GitHub Pages deploy were still running. Its Vercel Preview was Ignored, so no hosted `/roadmap` acceptance is established.
 - The 30 checklist items remain manually controlled, unchecked by default, and separate from engineering evidence. The full-platform validator's last verified result is `NO-GO`, `production_authorized: false`, all 77 products blocked; no product checkboxes or evidence stages were advanced by this local regression work.
 
 ### Next actions
 
 1. Recheck the post-merge workflows and deployment for #860.
-2. Rerun the full local check after rebasing regression onto main, then open its PR and await exact-head checks.
+2. Verify exact-head PR #861 checks, then merge only after all required checks pass; inspect main runs afterward.
 3. Continue bounded 77-product, EYRA, UI/UX, security and production-readiness work while preserving the release `NO-GO` until evidence clears its gates.
 
 ## Active handover — resume here first
