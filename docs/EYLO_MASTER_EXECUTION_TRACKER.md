@@ -7,6 +7,14 @@
 fc5edb992a2759adb30b46dda2a62c970e82b962
 # EYLO Master Execution Tracker
 
+## Current continuation — verified engineering state (2026-12-06)
+
+- Verified current `main`: `694b8bd229d2c9073fc69bd2015fc690ace7fda1` (PR #865 logistic regression merged). PRs #862, #865 and #866 are merged. PR #862's exact-head Build, Quality Gate and Product Quality checks passed. PR #866's Product Quality run `47634579214` passed strict public-company landing root-width assertions at 320px in day/night and public company routes. The recurring overflow was not reproduced; diagnostic geometry is retained on assertion failures, and no CSS fix is claimed.
+- PR #865's exact-head Build, Quality Gate and Pages deployment passed; Product Quality run `47636882490` is still in progress at this checkpoint. The Vercel status `failure` points to the platform's build-rate-limit upgrade page, not an application test; no plan change or charge was authorized.
+- The 77-product structural crosswalk references 215 source files, 122 route sources and 271 test files, with zero missing mapped paths after product 45's onboarding map refresh. This is path-existence evidence only. It does not constitute a competitive capability review or functional/security/a11y/hosted acceptance. All product statuses remain PARTIAL.
+- PR #867 is refreshing the product 45 inventory mapping. Its branch must be rebased to current `main` and exact-head checks rerun before merge. PR #869 adds a privacy-preserving EYRA memory-use receipt; focused tests and a full local check passed on its candidate. It also must be rebased and pass exact-head checks before merge.
+- The 30 roadmap items remain manually controlled and unchanged. Production readiness remains NO-GO pending genuine hosted acceptance; no production database was modified and no additional charges were incurred.
+
 Last updated: 2026-12-06 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
 Verified main at checkpoint: `2299cad7910cac70168ea794695d5de0fe59a3aa`
