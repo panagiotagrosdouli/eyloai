@@ -2,6 +2,10 @@
 
 Audit increment: 2026-12-06 (Europe/Athens). This inventory preserves the existing 77-product baseline from [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md). Existing implementation descriptions and historical tests are inherited evidence, not fresh acceptance. No module is promoted to VERIFIED IN STAGING or PRODUCTION READY.
 
+## Current evidence refresh — 2026-12-06
+
+The structural crosswalk audit checked 77 product records, 215 source-file references, 122 route-source references and 271 test references; all mapped paths exist after refreshing product 45's stale onboarding mapping to the live `/home` implementation, canonical `life_goals` service/migration and dedicated test. This is structural evidence only. All 77 statuses remain Partially implemented; no roadmap checkbox changed. PR #866's hosted Product Quality run passed strict 320px landing root-width assertions, but did not reproduce the reported overflow. Production readiness remains NO-GO.
+
 ## Current continuation — PR #862 revalidation (2026-12-06)
 
 Current `main` is `45d20df15b6b5fe23236b7dc622204a3f13d44e3`, including PR #864's correction to OLS residual diagnostics. Revalidation found that the learning-workspace branch did not preserve the current Data Lab page and inference disclosures. The candidate restores the page, regression library and tests from current `main`, and adds delayed old-owner read browser regressions for Flashcards and Study Planner. The full local check passes: 1,968 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget. PR #862 remains pending exact-head CI and merge. Its account-scoped reads/writes, stale-read guards, serialized flashcard changes, local-day refresh and notification pressed-state semantics are preserved.
