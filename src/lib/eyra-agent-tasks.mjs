@@ -1,0 +1,29 @@
+import { normalizeLifeTask } from './life-domain.mjs';
+
+// Only offer bounded text suggestions. Never interpret report text as commands.
+export function suggestAgentTasks(markdown) {
+  if (typeof markdown !== 'string' || markdown.length > 100000) return [];
+  const lines = markdown.split(/\r?\n/);
+  let inActions = false, inFence = false;
+  const titles = [];
+  for (const line of lines) {
+    if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue; }
+    if (inFence) continue;
+    if (/^\s*#{1,6}\s/.test(line)) {
+      inActions = /next steps|priority actions|this week's actions|action plan|application checklist/i.test(line);
+      continue;
+    }
+    if (!inActions) continue;
+    const match = /^\s*(?:[-*+]\s+|\d+[.)]\s+)(?:\[[ xX]\]\s*)?(.+)$/.exec(line);
+    if (!match) continue;
+    const title = match[1].replace(/\*\*/g, '').trim();
+    if (title && title.length <= 160 && !titles.includes(title)) titles.push(title);
+    if (titles.length >= 8) break;
+  }
+  return titles;
+}
+export function buildAgentTask({title, priority, due_date, kind, query}) {
+  if (!['research','funding','collaboration','grant','startup'].includes(kind)) throw new Error('Unknown specialist agent.');
+  if (typeof query !== 'string' || !query.trim() || query.length > 500) throw new Error('Invalid original question.');
+  return normalizeLifeTask({title, priority, due_date, status:'todo', recurrence:'none', kind:'task', area:kind === 'startup' ? 'work' : 'research', description:'Reviewed EYRA '+kind+' agent suggestion. AI draft; verify independently. Original question: '+query});
+}
