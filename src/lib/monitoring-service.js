@@ -240,14 +240,31 @@ export async function runWatchlist(watchlist) {
   const existing = read(KEYS.discoveries);
   const fresh = selectNewMonitoringDiscoveries(candidates, existing);
   let notificationPreferences = loadPreferences().notifications_by_type;
+  let preferencesOwnerVerified = false;
   try {
     const accountPreferences = await readAccountMonitoringNotificationPreferences();
-    if (accountPreferences.userId === ownerId && accountPreferences.hasPreferences) {
+    if (accountPreferences.userId !== ownerId) {
+      throw Object.assign(new Error('The signed-in account changed during the watchlist check.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
+    preferencesOwnerVerified = true;
+    if (accountPreferences.hasPreferences) {
       notificationPreferences = accountPreferences.preferences;
       savePreferences({ notifications_by_type: notificationPreferences });
     }
-  } catch {
+  } catch (error) {
+    if (error?.code === 'ENTITY_OWNER_CHANGED') {
+      throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    }
     // Keep device preferences available for offline scans; account sync is handled in Settings.
+  }
+  if (!isRadarCacheOwner(localStorage, ownerId)) {
+    throw new Error('Watchlist check was canceled because the signed-in account changed.');
+  }
+  if (!preferencesOwnerVerified) {
+    const currentSession = await getUsableSession({ required: true, validate: true });
+    if (currentSession.user.id !== ownerId) {
+      throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    }
   }
   const disabledTypes = Object.entries(notificationPreferences || {})
     .filter(([, enabled]) => enabled === false).map(([type]) => type);
@@ -274,18 +291,4 @@ export async function runWatchlist(watchlist) {
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);
   notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
-  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
-  return { discovered: fresh.length, notifications: notifications.length, failedSources };
-}
-
-export async function runAllWatchlists() {
-  const active = monitoringStore.watchlists().filter(item => item.active);
-  const settled = await Promise.allSettled(active.map(runWatchlist));
-  const successful = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  const summary = successful.reduce((total, result) => ({
-    discovered: total.discovered + result.discovered,
-    notifications: total.notifications + result.notifications,
-    failedSources: total.failedSources + result.failedSources,
-  }), { discovered: 0, notifications: 0, failedSources: 0 });
-  return { ...summary, failedWatchlists: settled.length - successful.length };
-}
+  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedA

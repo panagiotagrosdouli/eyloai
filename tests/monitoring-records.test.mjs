@@ -99,6 +99,10 @@ test('watchlist and notification screens apply the shared safety rules', async (
   assert.match(monitor, /selectMissingHighPriorityNotifications\(/);
   assert.match(monitor, /selectHighPriorityNotificationSuppressions\(/);
   assert.match(monitor, /notificationSuppressed: true/);
+  assert.match(monitor, /accountPreferences\.userId !== ownerId[\s\S]*?ENTITY_OWNER_CHANGED/);
+  assert.match(monitor, /if \(!isRadarCacheOwner\(localStorage, ownerId\)\)/);
+  const preferenceService = await readFile(new URL('../src/lib/notification-preferences.js', import.meta.url), 'utf8');
+  assert.match(preferenceService, /currentSession\.user\.id !== userId/);
   const scheduled = await readFile(new URL('../supabase/functions/scheduled-monitoring/index.ts', import.meta.url), 'utf8');
   assert.match(scheduled, /isMonitoringAlertEnabled\(preferencesByUser\.get\(row\.user_id\), record\.type\)/);
   assert.match(scheduled, /record\.priority === "HIGH" && categoryEnabled/);
@@ -116,5 +120,3 @@ test('notification settings expose accessible per-category switches and explain 
   assert.match(settings, /MONITORING_NOTIFICATION_TYPES\.map/);
   assert.match(settings, /role="switch"[\s\S]*?aria-label=\{`\$\{label\} alerts`\}[\s\S]*?aria-checked=\{checked\}/);
   assert.match(settings, /saved in this browser/);
-  assert.match(settings, /does not create alerts for earlier findings/);
-});

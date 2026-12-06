@@ -11,6 +11,10 @@ export async function readAccountMonitoringNotificationPreferences() {
     .maybeSingle();
   if (error) throw error;
   if (data && data.user_id !== userId) throw new Error('Notification preference ownership could not be verified.');
+  const currentSession = await getUsableSession({ required: true, validate: true });
+  if (currentSession.user.id !== userId) {
+    throw Object.assign(new Error('The signed-in account changed while loading notification preferences.'), { code: 'ENTITY_OWNER_CHANGED' });
+  }
   return {
     userId,
     hasPreferences: Boolean(data?.data?.monitoring_notifications),
