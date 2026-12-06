@@ -39,6 +39,8 @@ test("confirmed deletion clears owned local legacy catalog/drafts without erasin
     "eylo:offline:v1:a": "ciphertext",
     "eylo:tool-directory:v1:a": '{"favorites":["data"],"recent":[]}',
     "eylo:tool-directory:v1:b": '{"favorites":["notes"],"recent":[]}',
+    "eylo.master-roadmap.v1:a": '{"version":1,"completedItemIds":["dunn-holm"]}',
+    "eylo.master-roadmap.v1:b": '{"version":1,"completedItemIds":["regression"]}',
     "eylo:legacy-private-cache-owner:v1": "a",
     eyra_future_me_goal: "A goal",
     eylo_prefs: "theme",
@@ -56,6 +58,8 @@ test("confirmed deletion clears owned local legacy catalog/drafts without erasin
   assert.equal(local.getItem("eylo.research-data-catalog.v1:b"), "B");
   assert.equal(local.getItem("eylo:tool-directory:v1:a"), null);
   assert.equal(local.getItem("eylo:tool-directory:v1:b"), '{"favorites":["notes"],"recent":[]}');
+  assert.equal(local.getItem("eylo.master-roadmap.v1:a"), null);
+  assert.equal(local.getItem("eylo.master-roadmap.v1:b"), '{"version":1,"completedItemIds":["regression"]}');
   assert.equal(local.getItem("eylo_prefs"), "theme");
   assert.equal(local.getItem("eyra_future_me_goal"), null);
   assert.equal(session.getItem("eylo:notes:draft:a:new"), null);
