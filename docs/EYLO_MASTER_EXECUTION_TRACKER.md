@@ -1,15 +1,15 @@
-## Current continuation — PR #862 revalidation (2026-12-06)
+## Current continuation — post-merge handover (2026-12-06)
 
-- Current `main` is `45d20df15b6b5fe23236b7dc622204a3f13d44e3`, including merged PR #864's correction to the OLS residual diagnostics. PR #862's latest branch head `538b88fccb84dd52a02e2108f35e4bcd26123b31` was missing part of the Data Lab page and the current OLS disclosure/test changes. The candidate restores the page, library and tests from current `main` and adds delayed old-owner read browser regressions for Flashcards and Study Planner.
-- The candidate full `npm run check` passes: 1,968 Node tests, import checks, both TypeScript projects, ESLint, production build and configured chunk budget. `git diff --check` and browser test syntax validation pass. The first Product Quality attempt found an overly strict query matcher in the new Study Planner browser fixture; it is corrected to hold the authenticated owner's request. Exact-head Product Quality must pass on this final fix. Local Playwright execution remains blocked because Chromium is unavailable and its download endpoint returned HTTP 403.
-- The 30 roadmap checkboxes remain manual. The 77-product inventory remains historical pending fresh per-product evidence; the independent full-platform validator remains NO-GO and hosted acceptance is not established. No production database or paid service was changed.
+- Verified `main`: `7ce0be375a2ce2413de87ec2b0fce8a6b1ad7026`. PR #862 merged at this SHA, retaining account-scoped Flashcards and Study Planner state, stale-load protection, serialized flashcard mutations, local-day refresh and notification pressed-state semantics. It also adds delayed old-owner browser regressions for Flashcards and Study Planner. The latest candidate restores the full Research Data Lab and the OLS inference corrections from #864.
+- On PR #862 head `dab4b75650f3cf748b3c5882004d85c3901b3cc8`, Build `47634891551`, EYLO Quality Gate `47634891581` and Product Quality `47634891545` passed. On merge SHA `7ce0be3`, Build `47635746640`, EYLO Quality Gate `47635746689`, Product Quality `47635746743` and GitHub Pages deploy `47635746647` all passed. Full local `npm run check` passed with 1,968 Node tests, import checks, both TypeScript projects, ESLint, production build and the configured chunk budget.
+- Product Quality exercised the delayed cross-account reads successfully. Local standalone Playwright remains unavailable because the Chromium download endpoint returned HTTP 403; hosted two-account RLS acceptance is still unverified. The 30 roadmap checkboxes remain manual. The 77-product inventory remains historical pending fresh per-product evidence; full-platform production readiness remains NO-GO. No production database or paid service was changed.
 
 fc5edb992a2759adb30b46dda2a62c970e82b962
 # EYLO Master Execution Tracker
 
 Last updated: 2026-12-06 (Europe/Athens)
 Repository: panagiotagrosdouli/eyloai
-Verified main at checkpoint: `2299cad7910cac70168ea794695d5de0fe59a3aa`
+Verified main at checkpoint: `7ce0be375a2ce2413de87ec2b0fce8a6b1ad7026`
 
 ## Active continuation — master roadmap page and evidence model (2026-12-06)
 

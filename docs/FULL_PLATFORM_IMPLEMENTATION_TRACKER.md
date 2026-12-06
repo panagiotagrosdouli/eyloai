@@ -2,11 +2,11 @@
 
 Audit increment: 2026-12-06 (Europe/Athens). This inventory preserves the existing 77-product baseline from [PRODUCT_IMPLEMENTATION_TRACKER.md](PRODUCT_IMPLEMENTATION_TRACKER.md). Existing implementation descriptions and historical tests are inherited evidence, not fresh acceptance. No module is promoted to VERIFIED IN STAGING or PRODUCTION READY.
 
-## Current continuation — PR #862 revalidation (2026-12-06)
+## Current continuation — post-merge evidence (2026-12-06)
 
-Current `main` is `45d20df15b6b5fe23236b7dc622204a3f13d44e3`, including PR #864's correction to OLS residual diagnostics. Revalidation found that the learning-workspace branch did not preserve the current Data Lab page and inference disclosures. The candidate restores the page, regression library and tests from current `main`, and adds delayed old-owner read browser regressions for Flashcards and Study Planner. The full local check passes: 1,968 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget. PR #862 remains pending exact-head CI and merge. Its account-scoped reads/writes, stale-read guards, serialized flashcard changes, local-day refresh and notification pressed-state semantics are preserved.
+Current `main` is `7ce0be375a2ce2413de87ec2b0fce8a6b1ad7026`; PR #862 is merged. Build, EYLO Quality Gate, Product Quality and GitHub Pages deploy passed on that exact merge SHA. Product Quality passed the new delayed old-owner Flashcards and Study Planner reads after the Study Planner fixture was corrected to match by authenticated owner. The merge retains the complete Research Data Lab and the OLS inference corrections from PR #864. Local `npm run check` passed with 1,968 Node tests, imports, both TypeScript projects, ESLint, production build and chunk budget.
 
-The current landing E2E asserts document root width at 320px and provides element diagnostics after resize. The first Product Quality attempt found a too-specific query matcher in the added Study Planner delayed-read fixture; it now matches the authenticated owner request, and the final exact-head run remains pending. Local browser reproduction is blocked by unavailable Chromium (the browser CDN returned HTTP 403). Do not mark browser acceptance complete until the browser tests pass. The product matrix still requires a refreshed 77-product audit and hosted evidence; overall production readiness remains NO-GO.
+The current landing E2E asserts document root width at 320px and provides element diagnostics after resize. Hosted two-account RLS acceptance and signed-in researcher acceptance remain unverified. The product matrix still requires a refreshed 77-product audit and hosted evidence; full-platform production readiness remains NO-GO. No module is promoted to VERIFIED IN STAGING or PRODUCTION READY.
 
 ## Current increment — private master roadmap checklist (2026-12-06)
 
