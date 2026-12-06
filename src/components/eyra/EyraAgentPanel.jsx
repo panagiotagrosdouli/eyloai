@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
+import { buildAgentNote } from '@/lib/eyra-agent-note.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage, validateEyraAgentAnswer } from '@/lib/eyra-agent-evidence.mjs';
 import ReactMarkdown from 'react-markdown';
@@ -241,12 +244,21 @@ Think like a seasoned partner at a top venture firm — be honest and specific.`
   },
 ];
 
-export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
+export default function EyraAgentPanel(props) {
+  const { user } = useAuth();
+  if (!user?.id) return null;
+  return <OwnedEyraAgentPanel key={user.id} {...props} ownerId={user.id} />;
+}
+function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
   const [activeAgent, setActiveAgent] = useState(null);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
   const [resultQuery, setResultQuery] = useState('');
   const [exportError, setExportError] = useState('');
+  const [noteStatus, setNoteStatus] = useState('idle');
+  const noteLock = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [sources, setSources] = useState([]);
@@ -269,7 +281,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
 
   const handleRun = async () => {
     const topic = query.trim();
-    if (!activeAgent || !topic || loading || abortRef.current) return;
+    if (!activeAgent || !topic || loading || abortRef.current || noteLock.current) return;
     if (topic.length > 500 || (activeAgent === 'funding' && topic.length > 240)) {
       setErrorMessage(activeAgent === 'funding'
         ? 'Enter up to 240 characters for funding search. Your question was not shortened.'
@@ -285,6 +297,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     setLoading(true);
     setErrorMessage('');
     setResult(null);
+    setNoteStatus('idle');
     setExportError('');
     setSources([]);
     setSourceNotice('');
@@ -351,6 +364,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
   };
 
   const handleAgentSelect = key => {
+    if (noteLock.current) return;
     cancelPending();
     setActiveAgent(key);
     setResult(null);
@@ -362,6 +376,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
   };
 
   const reset = () => {
+    if (noteLock.current) return;
     cancelPending();
     setResult(null);
     setExportError('');
@@ -380,7 +395,30 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     } catch { setExportError('The report could not be exported. Your result remains available.'); }
   };
 
+  const saveReportNote = async () => {
+    if (!result || loading || noteLock.current || noteStatus !== 'idle') return;
+    let payload;
+    try { payload = buildAgentNote({kind:activeAgent, query:resultQuery, answer:result, sources, notice:sourceNotice}); }
+    catch { setExportError('The report exceeds the Note limits or has invalid references. Use JSON export instead.'); return; }
+    if (!window.confirm('Save this AI draft and retrieved source metadata as a new private Note?')) return;
+    noteLock.current = true;
+    setNoteStatus('saving');
+    setExportError('');
+    try {
+      await getUsableSession({ required:true, validate:true, expectedUserId:ownerId });
+      if (!alive.current) return;
+      const saved = await base44.entities.Note.create(payload, ownerId);
+      await getUsableSession({ required:true, validate:true, expectedUserId:ownerId });
+      if (!saved?.id) throw new Error('Missing receipt');
+      if (alive.current) setNoteStatus('saved');
+    } catch {
+      // A network failure may occur after the insert. Do not retry blindly.
+      if (alive.current) setNoteStatus('uncertain');
+    } finally { noteLock.current = false; }
+  };
+
   const closePanel = () => {
+    if (noteLock.current) return;
     cancelPending();
     onClose();
   };
@@ -556,6 +594,10 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
                 <div className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-bold prose-headings:text-sm prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-p:my-1.5 prose-ul:my-1.5 prose-headings:mt-4 prose-headings:mb-2">
                   <button type="button" onClick={exportResult} className="mb-3 min-h-11 rounded-lg border border-border px-3 text-xs font-semibold">Export agent report (JSON)</button>
                   {exportError && <p role="alert">{exportError}</p>}
+                  <button type="button" disabled={noteStatus !== 'idle'} onClick={saveReportNote} className="mb-3 ml-2 min-h-11 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">Save to private Notes</button>
+                  {noteStatus === 'saving' && <p role="status">Saving report…</p>}
+                  {noteStatus === 'saved' && <p role="status">Report saved. Open Notes to review it.</p>}
+                  {noteStatus === 'uncertain' && <p role="alert">Save could not be confirmed. Check Notes before attempting another save to avoid duplicates.</p>}
                   <ReactMarkdown>{result}</ReactMarkdown>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
