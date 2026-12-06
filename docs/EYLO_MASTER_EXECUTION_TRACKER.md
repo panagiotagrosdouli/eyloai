@@ -8,18 +8,18 @@ Verified main at checkpoint: `e8d665677495bf423b23e95c15d61d89e4149384`
 ## Active continuation — master roadmap page and evidence model (2026-12-06)
 
 - Latest fetched `origin/main`: `e8d665677495bf423b23e95c15d61d89e4149384`; this includes merged #858 and #859. #859 adds Dunn/Holm follow-up, so do not duplicate that numerical implementation.
-- Current implementation branch: `codex/master-roadmap-20261206`, based directly on that SHA. It adds authenticated `/roadmap`, the six sections and 30 manually controlled criteria, account-keyed current-browser persistence, and cleanup during confirmed account deletion. Checklist default is 0/30; checked items never determine engineering readiness.
+- Current implementation branch: `codex/master-roadmap-20261206`, based directly on that SHA. PR [#860](https://github.com/panagiotagrosdouli/eyloai/pull/860) is open at exact head `bed41ce22cb4339899bfc302985138615835708a`. It adds authenticated `/roadmap`, the six sections and 30 manually controlled criteria, account-keyed current-browser persistence, and cleanup during confirmed account deletion. Checklist default is 0/30; checked items never determine engineering readiness.
 - Persistent engineering inventory is `docs/integration/product-matrix.json` (77 products) plus the product-level narratives below. Its inventory/audit commits are historical (`f48e8430d49085384aa1b8a25565806329134090` / `efbb07251ffced13ff3fabf6d1ee83eabad3129a`), so treat it as inherited evidence and refresh each affected product before asserting current status.
 - Per-product evidence fields include product ID/name, implementation status and verified scope (`status`, `tracker_statement`), open PR references, source routes, backend APIs, Supabase entities and migrations, automated-test files/status/source commit, integration coverage, staging and production acceptance, deployment dependencies and blockers. PR state must be refreshed from GitHub; stale references do not imply an open or merged PR.
 - Status is evidence-gated: NOT STARTED → IN DEVELOPMENT → IMPLEMENTED → LOCALLY VERIFIED → CI VERIFIED → MERGED → STAGING VERIFIED → PRODUCTION VERIFIED; BLOCKED records a specific external or technical blocker. A manual checkbox, route or source-file presence is never evidence for advancing this status.
 - The read-only full-platform validator on exact main `e8d665677495bf423b23e95c15d61d89e4149384` returns `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`; it cites missing route/backend inventory, exact-SHA hosted reports, staging identity and underlying security/operations gates. GitHub combined status for that main SHA reports Vercel success only; this does not establish all CI or product acceptance.
 - Candidate `npm run check` passes on the roadmap worktree: 1,961 Node tests, import checks, both TypeScript projects, ESLint, production build and configured chunk budget. The status dashboard labels its `product-matrix.json` source as historical (inventory commit `f48e843…`) and marks stored PR state unverified. Local checks do not refresh that 77-product inventory or prove staging/production acceptance.
-- The current local roadmap branch still needs exact-head Build, Quality Gate and Product Quality CI before merge consideration; no PR has been opened yet.
+- Exact-head Build `47627347910`, EYLO Quality Gate `47627347935`, and Product Quality `47627347987` are in progress on #860 head `bed41ce22cb4339899bfc302985138615835708a`. Vercel marked its preview deployment Ignored; no upgrade or deployment was initiated. Do not merge until the exact-head required GitHub checks finish successfully.
 
 ### Next executable tasks
 
-1. Complete code review and diff checks for `/roadmap`, then commit the candidate with the 1,961-test full-check evidence above.
-2. Open a focused PR from `codex/master-roadmap-20261206`, inspect exact-head checks and update this handover with the PR/head evidence.
+1. Re-run the local full check after the handover update so evidence matches the final PR tree.
+2. Verify all required checks on exact PR #860 head and merge only if each passes; then inspect post-merge checks and deployment outcome.
 3. Resume Data Lab at linear regression and assumption diagnostics; #859 already supplies Dunn/Holm.
 4. Audit the 77-product inventory in bounded slices, refresh evidence against exact main SHAs, and continue safe local/disposable tests. Hosted acceptance remains blocked pending an owner-verified nonproduction Supabase identity and two disposable accounts.
 
