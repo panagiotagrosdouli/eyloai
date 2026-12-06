@@ -95,7 +95,7 @@ function residualAssumptionDiagnostics(design, residuals, meanSquareError, n, pr
   }
   const skewness = moments[1] / variance ** 1.5;
   const excessKurtosis = moments[2] / variance ** 2 - 3;
-  const residualShape = { available: true, method: 'Residual skewness and excess kurtosis (descriptive)', skewness, excessKurtosis };
+  const residualShape = { available: true, method: 'Residual moment skewness (g1) and excess kurtosis (g2), unadjusted and descriptive', skewness, excessKurtosis };
 
   if (n < MIN_DIAGNOSTIC_SAMPLE) {
     const reason = `At least ${MIN_DIAGNOSTIC_SAMPLE} complete observations are required for the asymptotic variance diagnostic.`;
@@ -265,7 +265,7 @@ export function exportResearchRegressionCsv(result) {
       ['RMSE', result.rmse], ['Overall F statistic', result.fStatistic], ['Overall F numerator df', result.fDegreesOfFreedom.numerator],
       ['Overall F denominator df', result.fDegreesOfFreedom.denominator], ['Overall p-value', result.fPValue],
       ['Confidence level', result.confidenceLevel], ['Assumptions (not tested)', result.assumptions.join('; ')],
-      ['Residual shape descriptors (skewness; excess kurtosis; descriptive only)', result.diagnostics.residualShape.available ? `${result.diagnostics.residualShape.skewness}; ${result.diagnostics.residualShape.excessKurtosis}` : `Not available: ${result.diagnostics.residualShape.reason}`],
+      ['Residual shape descriptors (unadjusted moment skewness g1; excess kurtosis g2; descriptive only)', result.diagnostics.residualShape.available ? `${result.diagnostics.residualShape.skewness}; ${result.diagnostics.residualShape.excessKurtosis}` : `Not available: ${result.diagnostics.residualShape.reason}`],
       ['Breusch-Pagan residual variance diagnostic (classical; assumes normal errors)', result.diagnostics.heteroscedasticity.available ? `${result.diagnostics.heteroscedasticity.statistic}; df=${result.diagnostics.heteroscedasticity.degreesOfFreedom}; p=${result.diagnostics.heteroscedasticity.pValue}` : `Not available: ${result.diagnostics.heteroscedasticity.reason}`],
       ['Scope', 'Aggregate coefficient model; complete cases only; no source rows or fitted values exported. Aggregate output does not guarantee anonymity.'],
       ['', ''], ['Term', 'Estimate'], ['Term standard error', ''],

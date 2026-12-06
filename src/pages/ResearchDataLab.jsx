@@ -110,14 +110,14 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
           <h3 id="regression-diagnostics-title" className="font-semibold">Residual assumption diagnostics</h3>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
             {[
-              { label: 'Residual shape (descriptive)', diagnostic: result.diagnostics.residualShape },
+              { label: 'Residual shape (unadjusted, descriptive)', diagnostic: result.diagnostics.residualShape },
               { label: 'Breusch–Pagan variance (classical)', diagnostic: result.diagnostics.heteroscedasticity },
             ].map(({ label, diagnostic }) => <div key={label} className="rounded-lg bg-secondary/40 p-3">
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-sm font-medium">{diagnostic.available ? (diagnostic.skewness !== undefined ? `Skewness ${displayNumber(diagnostic.skewness)}; excess kurtosis ${displayNumber(diagnostic.excessKurtosis)}` : `${displayNumber(diagnostic.statistic)} (df ${diagnostic.degreesOfFreedom}); p=${diagnostic.pValue < 0.001 ? '<0.001' : displayNumber(diagnostic.pValue)}`) : diagnostic.reason}</dd>
+              <dd className="mt-1 text-sm font-medium">{diagnostic.available ? (diagnostic.skewness !== undefined ? `Moment skewness g₁ ${displayNumber(diagnostic.skewness)}; excess kurtosis g₂ ${displayNumber(diagnostic.excessKurtosis)}` : `${displayNumber(diagnostic.statistic)} (df ${diagnostic.degreesOfFreedom}); p=${diagnostic.pValue < 0.001 ? '<0.001' : displayNumber(diagnostic.pValue)}`) : diagnostic.reason}</dd>
             </div>)}
           </dl>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">Residual skewness and excess kurtosis are descriptive only; no normality-test p-value is reported because fitted residuals are dependent and have leverage-dependent variances. Conventional OLS standard errors assume constant error variance; the Breusch–Pagan screen does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors. Interpret these results with residual plots, study design, sample size and subject knowledge. Independence is not tested.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Unadjusted residual moment skewness and excess kurtosis are descriptive only; no normality-test p-value is reported because fitted residuals are dependent and have leverage-dependent variances. Conventional OLS standard errors assume constant error variance; the Breusch–Pagan screen does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors. Interpret these results with residual plots, study design, sample size and subject knowledge. Independence is not tested.</p>
         </section>
         <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
         <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>

@@ -67,6 +67,7 @@ test('residual shape is descriptive while the variance screen matches an indepen
   const orthogonal = researchLinearRegression({ headers: ['x', 'y'], rows: orthogonalRows }, 'y', ['x'], { minimumCellSize: 1 });
   assert.equal(orthogonal.available, true);
   assert.equal(orthogonal.diagnostics.residualShape.available, true);
+  assert.match(orthogonal.diagnostics.residualShape.method, /unadjusted and descriptive/i);
   close(orthogonal.diagnostics.residualShape.skewness, 0);
   close(orthogonal.diagnostics.residualShape.excessKurtosis, -1.5);
   assert.equal('pValue' in orthogonal.diagnostics.residualShape, false);
@@ -100,7 +101,7 @@ test('aggregate regression export contains coefficients and method disclosures b
   const page = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
   assert.match(page, /Residual assumption diagnostics/);
   assert.match(page, /Independence is not tested/);
-  assert.match(page, /Residual skewness and excess kurtosis are descriptive only/);
+  assert.match(page, /Unadjusted residual moment skewness and excess kurtosis are descriptive only/);
   assert.match(page, /Breusch–Pagan screen does not correct them/);
   assert.match(page, /Classical finite-sample t\/F inference also assumes normally distributed errors/);
 });
