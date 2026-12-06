@@ -261,3 +261,20 @@ test('career results continue to sort by local CV overlap when a CV is available
   assert.equal(ranked[0].title, 'Research writer');
   assert.equal(ranked[0].match_score, 100);
 });
+
+
+test('valid browser snapshot is retained when newer API metadata has no Remotive listings', async () => {
+  const { loadGeneralCareerListings } = await import('../src/lib/careers-api.js');
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async url => ({ ok: true, json: async () => String(url).includes('raw.githubusercontent.com')
+    ? { source: 'Remotive', retrieved_at: '2026-11-01T00:00:00.000Z', items: [{ id: 'remotive-fallback', title: 'Fallback role', country: 'Worldwide', source_url: 'https://remotive.com/remote-jobs/role/42' }] }
+    : { items: [{ id: 'general-1', title: 'Other role', source: 'Other' }], remotive_snapshot_retrieved_at: '2026-11-02T00:00:00.000Z', failed_sources: ['Remotive'] }
+  });
+  try {
+    const result = await loadGeneralCareerListings();
+    assert.deepEqual(result.items.map(item => item.id), ['general-1', 'remotive-fallback']);
+    assert.equal(result.remotive_snapshot_retrieved_at, '2026-11-01T00:00:00.000Z');
+    assert.equal(result.remotive_snapshot_is_stale, true);
+    assert.equal(result.failed_sources.includes('Remotive'), false);
+  } finally { globalThis.fetch = previousFetch; }
+});
