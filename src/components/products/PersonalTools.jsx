@@ -244,7 +244,7 @@ export function Spreadsheet() {
       key={id}
       id={id}
       title="Spreadsheets"
-      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN and MAX over cell ranges, for example =SUM(A1:A3). No scripts or external links execute."
+      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN, MAX, COUNT, MEDIAN and PRODUCT over numeric cell ranges (text produces an error), for example =SUM(A1:A3). No scripts or external links execute."
       read={readSheet}
       patch={sheetPatch}
       compare={(sheet) => sheetCsv(sheet)}
