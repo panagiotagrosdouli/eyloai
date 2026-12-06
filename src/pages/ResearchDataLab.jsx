@@ -34,6 +34,7 @@ import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
+import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
 
 import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
 
@@ -933,6 +934,7 @@ export default function ResearchDataLab() {
           <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <LinearRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <LogisticRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} datasetFingerprint={fileDigest} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
