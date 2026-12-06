@@ -1,3 +1,5 @@
+import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
+
 // EYRA agent output may refer to retrieved records only. The agent cannot
 // independently browse, inspect full texts or verify eligibility/deadlines.
 const MAX_RECORDS = 8;
@@ -68,6 +70,8 @@ export function buildEyraAgentPrompt(agentPrompt, kind, evidence) {
 
 export function eyraAgentFailureMessage(error) {
   const code = typeof error?.code === 'string' ? error.code : '';
+  if (code === 'INVALID_AGENT_CITATIONS') return 'EYRA returned missing or unknown source references. The report was withheld; retrieved source links remain available. Retry the analysis.';
+  if (code === 'INVALID_AGENT_RESPONSE') return 'EYRA returned an empty or oversized report. Retry with a narrower question.';
   if (code === 'OPENAI_QUOTA_EXHAUSTED') return 'EYRA AI credits are unavailable. The account administrator must check OpenAI API billing. Retrieved source links remain available.';
   if (code === 'OPENAI_RATE_LIMITED') return 'EYRA AI is temporarily rate-limited. Retry later; retrieved sources are still available.';
   if (code === 'OPENAI_LIMIT_UNCLASSIFIED') return 'EYRA AI returned an unclassified provider limit response. The account administrator should check API usage and rate limits; retrieved source links remain available.';
@@ -76,4 +80,14 @@ export function eyraAgentFailureMessage(error) {
   if (error?.status === 401) return 'Please sign in again to use EYRA. Your research query has been preserved.';
   if (error?.name === 'AbortError') return '';
   return 'EYRA could not complete this analysis. Your question remains available to retry; no report was generated.';
+}
+
+/** Validate identifier integrity, not the scientific interpretation of cited records. */
+export function validateEyraAgentAnswer(answer, kind, evidence) {
+  if (typeof answer !== 'string' || !answer.trim() || answer.length > 100000) throw Object.assign(new Error('Invalid agent response.'), { code: 'INVALID_AGENT_RESPONSE' });
+  const sourced = kind === 'research' || kind === 'funding';
+  const records = sourced && Array.isArray(evidence?.records) ? evidence.records : [];
+  const checked = checkEyraCitationIds(answer, records);
+  if (!checked.valid || (sourced && !checked.citedIds.length)) throw Object.assign(new Error('Agent citations could not be reconciled.'), { code: 'INVALID_AGENT_CITATIONS' });
+  return { answer, citedIds: checked.citedIds, citedSources: checked.citedSources };
 }

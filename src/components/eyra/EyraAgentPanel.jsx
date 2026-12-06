@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
-import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage } from '@/lib/eyra-agent-evidence.mjs';
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
+import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage, validateEyraAgentAnswer } from '@/lib/eyra-agent-evidence.mjs';
 import ReactMarkdown from 'react-markdown';
 import {
   X, Sparkles, Loader2, FileText, Users, Award, Rocket,
@@ -244,6 +245,8 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
   const [activeAgent, setActiveAgent] = useState(null);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
+  const [resultQuery, setResultQuery] = useState('');
+  const [exportError, setExportError] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [sources, setSources] = useState([]);
@@ -266,7 +269,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
 
   const handleRun = async () => {
     const topic = query.trim();
-    if (!activeAgent || !topic || loading) return;
+    if (!activeAgent || !topic || loading || abortRef.current) return;
     if (topic.length > 500 || (activeAgent === 'funding' && topic.length > 240)) {
       setErrorMessage(activeAgent === 'funding'
         ? 'Enter up to 240 characters for funding search. Your question was not shortened.'
@@ -282,6 +285,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     setLoading(true);
     setErrorMessage('');
     setResult(null);
+    setExportError('');
     setSources([]);
     setSourceNotice('');
     setStage('retrieving');
@@ -321,7 +325,9 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
       if (typeof answer !== 'string' || !answer.trim()) {
         throw new Error('EMPTY_AGENT_RESPONSE');
       }
-      setResult(answer);
+      const checked = validateEyraAgentAnswer(answer, activeAgent, evidence);
+      setResultQuery(topic);
+      setResult(checked.answer);
     } catch (error) {
       if (controller.signal.aborted || requestVersion.current !== version) return;
       if (error?.message === 'NO_VERIFIED_AGENT_SOURCES') {
@@ -348,6 +354,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     cancelPending();
     setActiveAgent(key);
     setResult(null);
+    setExportError('');
     setErrorMessage('');
     setSourceNotice('');
     setSources([]);
@@ -357,10 +364,20 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
   const reset = () => {
     cancelPending();
     setResult(null);
+    setExportError('');
     setQuery('');
     setErrorMessage('');
     setSourceNotice('');
     setSources([]);
+  };
+
+  const exportResult = () => {
+    if (!result || loading) return;
+    try {
+      const checked = validateEyraAgentAnswer(result, activeAgent, { records: sources });
+      downloadResearchReport({ tool: 'eyra-agent-' + activeAgent, query: resultQuery, analysis: { markdown: checked.answer, cited_ids: checked.citedIds }, sources, caveat: 'Retrieved source identifiers are checked, not scientific claims. Planning-only agents do not verify external facts.' });
+      setExportError('');
+    } catch { setExportError('The report could not be exported. Your result remains available.'); }
   };
 
   const closePanel = () => {
@@ -537,6 +554,8 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
                   </div>
                 </div>
                 <div className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-bold prose-headings:text-sm prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-p:my-1.5 prose-ul:my-1.5 prose-headings:mt-4 prose-headings:mb-2">
+                  <button type="button" onClick={exportResult} className="mb-3 min-h-11 rounded-lg border border-border px-3 text-xs font-semibold">Export agent report (JSON)</button>
+                  {exportError && <p role="alert">{exportError}</p>}
                   <ReactMarkdown>{result}</ReactMarkdown>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
