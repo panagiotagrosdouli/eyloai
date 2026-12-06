@@ -40,3 +40,11 @@ test('entity creation derives owner from validated session, not caller payload',
   assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
   assert.match(create, /JSON\.stringify\(existing\.data\) === JSON\.stringify\(write\.data\)/);
 });
+
+test('profile edits preserve custom canonical data without copying it into auth metadata', () => {
+  const update = methodBody('async updateMe(patch)', '\n  },\n};');
+  assert.match(update, /select\('user_id,data'\)/);
+  assert.match(update, /data: \{ \.\.\.existingData, \.\.\.next \}/);
+  assert.match(update, /client\.auth\.updateUser\(\{ data: next \}\)/);
+  assert.doesNotMatch(update, /auth\.updateUser\(\{ data: profileRow\.data \}\)/);
+});

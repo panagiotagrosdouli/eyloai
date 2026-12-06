@@ -446,7 +446,19 @@ export const supabaseProfile = {
     const user = await currentUser();
     const current = await this.me();
     const next = pickProfileFields({ ...current, ...patch });
-    const profileRow = { user_id: user.id, data: next };
+    const storedProfile = await client.from('profiles')
+      .select('user_id,data')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (storedProfile.error && !isLegacyProfileShapeError(storedProfile.error)) {
+      throw workspaceDataError(storedProfile.error);
+    }
+    if (!storedProfile.error && storedProfile.data && storedProfile.data.user_id !== user.id) {
+      throw Object.assign(new Error('Profile ownership could not be verified.'), { code: 'ENTITY_OWNER_MISMATCH' });
+    }
+    const existingData = storedProfile.data?.data && typeof storedProfile.data.data === 'object'
+      ? storedProfile.data.data : {};
+    const profileRow = { user_id: user.id, data: { ...existingData, ...next } };
 
     // The saved profiles row is the canonical workspace source. Confirm it
     // before attempting the secondary authentication-metadata compatibility update.

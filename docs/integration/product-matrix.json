@@ -330,20 +330,36 @@
       "id": 6,
       "name": "EYLO Notifications",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: in-app notifications and a bell exist; event coverage, preference controls and delivery are incomplete. Next: verify read/unread and preference persistence.",
+      "tracker_statement": "PARTIAL: in-app notifications and a bell exist. This candidate adds account-synced per-type high-priority alert controls for papers, researchers, institutions and funding; all discoveries remain stored, and muted discoveries are not backfilled after re-enabling. Browser delivery and hosted acceptance remain incomplete.",
       "source_files": [
         "src/components/monitoring/NotificationsBell.jsx",
-        "src/pages/Notifications.jsx"
+        "src/pages/Notifications.jsx",
+        "src/pages/Settings.jsx",
+        "src/lib/preferences.js",
+        "src/lib/notification-preferences.mjs",
+        "src/lib/notification-preferences.js",
+        "src/lib/monitoring-records.mjs",
+        "src/lib/monitoring-service.js",
+        "src/services/supabase-entities.js",
+        "supabase/functions/_shared/notification-preferences.mjs",
+        "supabase/functions/scheduled-monitoring/index.ts"
       ],
       "frontend_routes": [
         {
           "path": "/notifications",
           "source": "src/pages/Notifications.jsx"
+        },
+        {
+          "path": "/settings",
+          "source": "src/pages/Settings.jsx"
         }
       ],
-      "backend_apis": [],
+      "backend_apis": [
+        "supabase/functions/scheduled-monitoring/index.ts"
+      ],
       "supabase_entities": [
-        "notifications"
+        "notifications",
+        "profiles"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_monitoring_entities.sql",
@@ -355,9 +371,13 @@
         391
       ],
       "automated_test_files": [
-        "tests/scheduled-monitoring.test.mjs"
+        "tests/monitoring-records.test.mjs",
+        "tests/notification-sync-status.test.mjs",
+        "tests/scheduled-monitoring.test.mjs",
+        "tests/entity-ownership.test.mjs",
+        "tests/e2e-learning-integration.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "PARTIAL: in-app notifications and a bell exist; event coverage, preference controls and delivery are incomplete. Next: verify read/unread and preference persistence.",
+      "user_workflow_and_remaining_acceptance": "PARTIAL: category preference behavior passes local unit coverage and all 1,983 repository tests/build checks. Pending local changes win over stale account reads; later profile edits preserve notification settings. An authenticated browser fixture exercises profile persistence, but its browser execution is unavailable in this workspace; exact-head CI, live RLS, scheduled production behavior and hosted acceptance remain unverified.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
       "workflow_acceptance": "Not established; tracker statement describes remaining work",

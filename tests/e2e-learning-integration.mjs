@@ -348,8 +348,14 @@ try {
     if (request.method() !== 'GET') {
       if (request.method() === 'POST') {
         const payload = request.postDataJSON(); assert.equal(payload.user_id, user.id);
-        const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
-        tables[table].push(row); rows = [row];
+        const conflictTarget = url.searchParams.get('on_conflict')?.split(',') || [];
+        const conflict = conflictTarget.length ? tables[table].find(row => conflictTarget.every(key => row[key] === payload[key])) : null;
+        if (conflict && request.headers().prefer?.includes('resolution=merge-duplicates')) {
+          Object.assign(conflict, payload, { updated_date: now() }); rows = [conflict];
+        } else {
+          const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
+          tables[table].push(row); rows = [row];
+        }
       } else {
         assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'writes must be owner filtered');
         if (request.method() === 'PATCH') rows.forEach(row => {
@@ -1613,6 +1619,32 @@ try {
   delete tables.eylo_directory[0].id;
   tables.eylo_api_tokens[0].token_hash='digest-never-export';
   tables.eylo_api_tokens[0].raw_token='secret-never-export';
+  const notificationProfile = {
+    user_id: user.id,
+    data: { monitoring_notifications: { paper: true, researcher: true, institution: true, opportunity: true } },
+  };
+  tables.profiles.push(notificationProfile);
+  await page.goto(`${origin}/settings`);
+  await page.getByLabel('Settings section').selectOption('notifications');
+  const paperAlertSwitch = page.getByRole('switch', { name: 'Papers alerts' });
+  await paperAlertSwitch.waitFor();
+  await page.waitForFunction(() => {
+    const control = [...document.querySelectorAll('[role="switch"]')].find(item => item.getAttribute('aria-label') === 'Papers alerts');
+    return control && !control.disabled && JSON.parse(localStorage.getItem('eylo_prefs') || '{}').notifications_by_type?.paper === true;
+  });
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'true');
+  const savedCategoryChange = page.waitForResponse(response => response.url().includes('/rest/v1/profiles') && response.request().method() === 'POST' && response.ok());
+  await paperAlertSwitch.click();
+  await savedCategoryChange;
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'false');
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'category choices sync to the authenticated owner profile');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('eylo_prefs')).notifications_by_type.paper), false);
+  await page.evaluate(async () => {
+    const { supabaseProfile } = await import('/src/services/supabase-entities.js');
+    await supabaseProfile.updateMe({ full_name: 'Updated fixture profile' });
+  });
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'later profile edits preserve custom notification preferences');
+  console.log('PASS fixture: notification category switches persist to the signed-in owner profile and local preferences.');
   await page.goto(`${origin}/settings`);
   await page.getByLabel('Settings section').selectOption('privacy');
   const workspaceDownloadEvent = page.waitForEvent('download');
