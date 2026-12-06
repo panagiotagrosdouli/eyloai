@@ -99,3 +99,12 @@ test('receipt-less failed and uncertain writes retain their explicit outcome', (
     assert.doesNotMatch(uncertain, /still be pending|private upstream details/);
   }
 });
+
+test('memory receipts reject sparse, duplicate and incorrectly typed entries without leaking content', () => {
+  const row = { id: '20000000-0000-4000-8000-000000000001', category: 'preference', content: 'private value', provenance: 'user_asserted_not_verified_scientific_evidence', relevance: 0.8, expires_at: '2027-03-01T00:00:00.000Z' };
+  for (const result of [Array(1), [row, {...row}], [{...row, id: [row.id]}], [{...row, expires_at: 2027}], [null]]) {
+    const receipt = formatEyraMemoryReceipt({tool: 'memory.search', status: 'succeeded', result});
+    assert.match(receipt, /could not be verified/);
+    assert.doesNotMatch(receipt, /private value/);
+  }
+});

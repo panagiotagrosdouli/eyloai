@@ -42,12 +42,14 @@ export function formatEyraMemoryReceipt(action) {
   const rows = action.result;
   const categories = new Set(['preference', 'interest', 'goal', 'project_context', 'other']);
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const valid = Array.isArray(rows) && rows.length <= 5 && rows.every(row => (
-    uuid.test(row?.id || '') && categories.has(row.category)
+  const valid = Array.isArray(rows) && rows.length <= 5 && Array.from(rows).every(row => (
+    row !== null && typeof row === 'object' && !Array.isArray(row)
+    && typeof row.id === 'string' && uuid.test(row.id) && categories.has(row.category)
     && row.provenance === 'user_asserted_not_verified_scientific_evidence'
     && typeof row.content === 'string' && row.content.length <= 2000
-    && Number.isFinite(row.relevance) && Number.isFinite(Date.parse(row.expires_at))
-  ));
+    && Number.isFinite(row.relevance) && typeof row.expires_at === 'string'
+    && Number.isFinite(Date.parse(row.expires_at))
+  )) && new Set(rows.map(row => row.id.toLowerCase())).size === rows.length;
   if (!valid) {
     return '- EYRA memory search reported success, but its result could not be verified. Review EYRA Memory before relying on retrieved context.';
   }
