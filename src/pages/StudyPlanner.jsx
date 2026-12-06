@@ -25,7 +25,13 @@ const KIND_LABELS = { study: 'Study session', syllabus: 'Syllabus item', exam: '
 
 export default function StudyPlanner() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your learning workspace.</div>;
+  return <OwnedStudyPlanner key={user.id} />;
+}
+function OwnedStudyPlanner() {
+  const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const loadGeneration = useRef(0);
   const operationRef = useRef(null);
   const [items, setItems] = useState([]);
   const [goals, setGoals] = useState([]);
@@ -39,6 +45,11 @@ export default function StudyPlanner() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !sameItem(editor, baseline);
+  const [today, setToday] = useState(todayLocal);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(todayLocal()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useWorkspaceSyncRefresh(user?.id, ['life_tasks', 'life_goals', 'projects'], () => {
     if (dirty || saving) {
@@ -49,7 +60,8 @@ export default function StudyPlanner() {
   });
 
   const load = async (ownerId = ownerRef.current) => {
-    if (!ownerId || ownerId !== ownerRef.current) return;
+    if (!ownerId || ownerId !== ownerRef.current || operationRef.current) return;
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError('');
     const [itemResult, goalResult, projectResult] = await Promise.allSettled([
@@ -57,7 +69,7 @@ export default function StudyPlanner() {
       base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
-    if (ownerId !== ownerRef.current) return;
+    if (ownerId !== ownerRef.current || generation !== loadGeneration.current) return;
     if (itemResult.status === 'fulfilled') setItems(sortLifeTasks(itemResult.value));
     else setError('Study plan could not be loaded. Check your connection and retry.');
     if (goalResult.status === 'fulfilled') setGoals(goalResult.value);
@@ -81,22 +93,23 @@ export default function StudyPlanner() {
     setNotice('');
     if (user?.id) void load(user.id);
     else setLoading(false);
+    return () => { ownerRef.current = null; loadGeneration.current += 1; };
   }, [user?.id]);
 
   const counts = useMemo(() => ({
     total: items.length,
     open: items.filter(item => item.status !== 'done').length,
-    overdue: items.filter(item => isOverdueLifeTask(item, todayLocal())).length,
+    overdue: items.filter(item => isOverdueLifeTask(item, today)).length,
     exams: items.filter(item => item.kind === 'exam' && item.status !== 'done').length,
-  }), [items]);
+  }), [items, today]);
 
   const visible = useMemo(() => items.filter(item => {
     if (filter === 'upcoming') return item.status !== 'done';
-    if (filter === 'overdue') return isOverdueLifeTask(item, todayLocal());
+    if (filter === 'overdue') return isOverdueLifeTask(item, today);
     if (filter === 'exams') return item.kind === 'exam';
     if (filter === 'completed') return item.status === 'done';
     return true;
-  }), [items, filter]);
+  }), [items, filter, today]);
 
   const resetEditor = () => {
     if (operationRef.current) return;
@@ -125,6 +138,8 @@ export default function StudyPlanner() {
     if (!ownerId || operationRef.current) return;
     const operation = {};
     operationRef.current = operation;
+    loadGeneration.current += 1;
+    setLoading(false);
     setSaving(true);
     setError('');
     setNotice('');
@@ -156,6 +171,8 @@ export default function StudyPlanner() {
     if (!ownerId || operationRef.current) return;
     const operation = {};
     operationRef.current = operation;
+    loadGeneration.current += 1;
+    setLoading(false);
     setSaving(true);
     const status = item.status === 'done' ? 'todo' : 'done';
     try {
