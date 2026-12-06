@@ -33,6 +33,7 @@ import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data
 import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
+import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
 
 import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
 
@@ -51,6 +52,65 @@ function downloadCsv(content, filename) {
 
 function displayNumber(value) {
   return value == null ? '—' : numberFormat.format(value);
+}
+
+function LinearRegression({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [outcomeState, setOutcome] = useState(numericColumns[0] || '');
+  const [predictorState, setPredictors] = useState(() => numericColumns.slice(1));
+  const outcome = numericColumns.includes(outcomeState) ? outcomeState : numericColumns[0] || '';
+  const availablePredictors = numericColumns.filter(column => column !== outcome);
+  const predictors = predictorState.filter(column => availablePredictors.includes(column));
+  const result = useMemo(() => researchLinearRegression(dataset, outcome, predictors, { minimumCellSize, confidenceLevel }), [dataset, outcome, predictors.join('\u0000'), minimumCellSize, confidenceLevel]);
+
+  function chooseOutcome(nextOutcome) {
+    setOutcome(nextOutcome);
+    setPredictors(current => {
+      const retained = current.filter(column => column !== nextOutcome && numericColumns.includes(column));
+      if (retained.length) return retained;
+      return numericColumns.filter(column => column !== nextOutcome).slice(0, 1);
+    });
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="regression-title">
+      <h2 id="regression-title" className="text-lg font-semibold">Linear regression</h2>
+      <p className="mt-1 max-w-4xl text-sm text-muted-foreground">Ordinary least squares with an intercept; choose one outcome and one or more predictors for simple or multiple regression. The model uses complete cases and reports unadjusted coefficient p-values.</p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_2fr]">
+        <label className="grid content-start gap-1 text-xs font-medium text-muted-foreground">Outcome
+          <select aria-label="Regression outcome" value={outcome} onChange={event => chooseOutcome(event.target.value)} disabled={!numericColumns.length} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <fieldset className="grid gap-2">
+          <legend className="text-xs font-medium text-muted-foreground">Predictors</legend>
+          <div className="flex flex-wrap gap-2">
+            {availablePredictors.map(column => <label key={column} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+              <input type="checkbox" checked={predictors.includes(column)} onChange={event => setPredictors(current => event.target.checked ? [...new Set([...current, column])] : current.filter(item => item !== column))} />
+              {column}
+            </label>)}
+            {!availablePredictors.length && <p className="text-sm text-muted-foreground">At least two numeric columns are needed.</p>}
+          </div>
+        </fieldset>
+      </div>
+      {result.available ? <div className="mt-4 space-y-3" role="status" aria-live="polite">
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Complete observations', result.n], ['Rows skipped', result.skipped], ['R² / adjusted R²', `${displayNumber(result.rSquared)} / ${displayNumber(result.adjustedRSquared)}`],
+            ['RMSE', displayNumber(result.rmse)], ['Overall F (df)', `${displayNumber(result.fStatistic)} (${result.fDegreesOfFreedom.numerator}, ${result.fDegreesOfFreedom.denominator})`],
+            ['Overall p-value', result.fPValue < 0.001 ? '<0.001' : displayNumber(result.fPValue)],
+          ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+        </dl>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full min-w-[42rem] text-left text-sm"><caption className="sr-only">Regression coefficient estimates and confidence intervals</caption>
+            <thead className="bg-secondary/60"><tr>{['Term', 'Estimate', 'SE', 't', 'Unadjusted p', `${Math.round(confidenceLevel * 100)}% CI`].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>{result.coefficients.map(item => <tr key={item.term} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.term}</th><td className="p-3 tabular-nums">{displayNumber(item.estimate)}</td><td className="p-3 tabular-nums">{displayNumber(item.standardError)}</td><td className="p-3 tabular-nums">{displayNumber(item.statistic)}</td><td className="p-3 tabular-nums">{item.pValue < 0.001 ? '<0.001' : displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.confidenceInterval.lower)} to {displayNumber(item.confidenceInterval.upper)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
+        <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>
+      </div> : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
 }
 
 
@@ -859,6 +919,7 @@ export default function ResearchDataLab() {
           <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
+          <LinearRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
