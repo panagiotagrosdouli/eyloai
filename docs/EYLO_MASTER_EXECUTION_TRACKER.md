@@ -19,20 +19,20 @@ Verified main at checkpoint: `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`
 ### Next executable tasks
 
 1. Use #860's READY Vercel deployment for signed-in `/roadmap` acceptance when authorized test identities are available; exact-SHA two-user hosted acceptance is not established.
-2. Push the regression diagnostics extension to PR #861, refresh its description and exact-head runs, then merge only after all required checks pass.
+2. Verify all required exact-head runs on PR #864; merge only after each passes, then inspect post-merge runs.
 3. Audit the 77-product inventory in bounded slices, refresh evidence against exact main SHAs, and continue safe local/disposable tests. Hosted acceptance remains blocked pending an owner-verified nonproduction Supabase identity and two disposable accounts.
 
 ## Active continuation — Research Data Lab regression (2026-12-06)
 
-- Regression implementation is proposed in PR [#861](https://github.com/panagiotagrosdouli/eyloai/pull/861), based on merged main `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Latest pushed head is `c72c14864f3abf9b097e195ea80f1ed349201932`; Build `47630155789`, EYLO Quality Gate `47630155759`, and Product Quality `47630155849` were in progress when checked. The updated branch's full local gate and focused references pass; do not merge until required exact-head runs finish successfully. Neither a source PR nor deployment proves signed-in researcher acceptance.
-- The regression adds simple/multiple OLS, complete-case accounting, disclosure guards, coefficient uncertainty, fit statistics, descriptive residual skewness/excess kurtosis, and a classical Breusch–Pagan residual-variance screen, aggregate CSV export, and scientific limitations disclosures. Review removed the fitted-residual D’Agostino–Pearson p-value because its usual iid calibration is not valid for dependent, leverage-affected OLS residuals; conventional OLS uncertainty is now explicitly labeled as assuming constant error variance and is not corrected by the screen. Five focused tests pass after this correction. The full candidate check must be rerun before updating exact-head CI evidence. The full-platform validator remains `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`; its hosted-acceptance evidence gaps are unchanged.
+- The OLS implementation from [PR #861](https://github.com/panagiotagrosdouli/eyloai/pull/861) merged into main as `37a7d4a003009a790a6fb6328fec0b5e7b8194e5`; its PR checks and post-merge Build, Quality Gate, Product Quality and GitHub Pages deploy passed. A scientific review found the fitted-residual D’Agostino–Pearson iid p-value was not calibrated for dependent, leverage-affected OLS residuals and that the inference disclosures needed to state the constant-variance assumption.
+- Follow-up PR [#864](https://github.com/panagiotagrosdouli/eyloai/pull/864) removes that p-value, labels unadjusted moment skewness/excess kurtosis descriptive-only, and states the assumptions for conventional OLS standard errors and finite-sample t/F inference. Five focused tests and the full local check passed on the code candidate: 1,966 tests, imports, both TS projects, ESLint, production build and chunk budget. Exact-head Build passed before this tracker-only refresh; final hosted checks must match the latest head. Hosted researcher acceptance remains unverified. The full-platform validator remains `NO-GO`, `production_authorized: false`, and 77/77 products `BLOCKED`.
 - #860's exact-head Build, Quality Gate and Product Quality all passed and it merged as `d585d51ecf8ba9fa0a8712e603c9bdbd68268ea0`. Post-merge Build, Quality Gate, Product Quality and GitHub Pages deploy all passed; Vercel production deployment `dpl_7Ut1AKQA4ci63jkCaLjyU379TZ2g` is READY on that source SHA. The ignored Preview means authenticated two-user `/roadmap` acceptance is still unverified.
 - The 30 checklist items remain manually controlled, unchecked by default, and separate from engineering evidence. The full-platform validator's last verified result is `NO-GO`, `production_authorized: false`, all 77 products blocked; no product checkboxes or evidence stages were advanced by this local regression work.
 
 ### Next actions
 
 1. Use #860's READY Vercel deployment for signed-in `/roadmap` acceptance when authorized test identities are available; exact-SHA two-user hosted acceptance is not established.
-2. Verify PR #861's exact-head checks and merge only after all required checks pass; inspect post-merge runs and deployment state afterward.
+2. Verify PR #864's exact-head checks and merge only after all required checks pass; inspect post-merge runs and deployment state afterward.
 3. Continue bounded 77-product, EYRA, UI/UX, security and production-readiness work while preserving the release `NO-GO` until evidence clears its gates.
 
 ## Active handover — resume here first
