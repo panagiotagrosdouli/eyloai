@@ -1,7 +1,7 @@
-## Current continuation — mobile acceptance and PR #862 (2026-12-06)
+## Current continuation — PR #862 revalidation (2026-12-06)
 
-- Current `main` is `2299cad7910cac70168ea794695d5de0fe59a3aa`, including #861 and a landing overflow test update that waits for responsive layout after resize and reports candidate DOM elements without relaxing the root `scrollWidth <= innerWidth + 1` assertion. Its Product Quality workflow is still running; the company landing step has not yet been observed to pass. Local browser reproduction is blocked because Playwright Chromium is absent and its CDN download returned HTTP 403.
-- PR #862 currently targets this main at `2299cad…`. Its branch merge had deleted the merged Research Data Lab regression implementation and tests. Those current-main files are restored in the candidate tree; the local full `npm run check` passes on the corrected tree. The PR remains pending exact-head GitHub checks and merge.
+- Current `main` is `45d20df15b6b5fe23236b7dc622204a3f13d44e3`, including merged PR #864's correction to the OLS residual diagnostics. PR #862's latest branch head `538b88fccb84dd52a02e2108f35e4bcd26123b31` was missing part of the Data Lab page and the current OLS disclosure/test changes. The candidate restores the page, library and tests from current `main` and adds delayed old-owner read browser regressions for Flashcards and Study Planner.
+- The candidate full `npm run check` passes: 1,968 Node tests, import checks, both TypeScript projects, ESLint, production build and configured chunk budget. `git diff --check` and browser test syntax validation pass. Local Playwright execution remains blocked because Chromium is unavailable and its download endpoint returned HTTP 403. Exact-head GitHub checks on the corrected PR remain pending.
 - The 30 roadmap checkboxes remain manual. The 77-product inventory remains historical pending fresh per-product evidence; the independent full-platform validator remains NO-GO and hosted acceptance is not established. No production database or paid service was changed.
 
 fc5edb992a2759adb30b46dda2a62c970e82b962

@@ -44,11 +44,12 @@ test('multiple regression estimates conditional effects and complete-case covera
   close(result.fPValue, 0.01834797839014365);
   assert.equal(result.fDegreesOfFreedom.numerator, 2);
   assert.match(result.assumptions.join(' '), /independence is not tested/i);
-  assert.equal(result.diagnostics.normality.available, false);
-  assert.match(result.diagnostics.normality.reason, /at least 21/i);
+  assert.equal(result.diagnostics.residualShape.available, true);
+  assert.equal(result.diagnostics.heteroscedasticity.available, false);
+  assert.match(result.diagnostics.heteroscedasticity.reason, /at least 21/i);
 });
 
-test('residual diagnostics match SciPy D’Agostino–Pearson and independent Breusch–Pagan references', () => {
+test('residual shape is descriptive while the variance screen matches an independent reference', () => {
   const rows = Array.from({ length: 24 }, (_, index) => {
     const x = index;
     const error = (index % 3 - 1) * (1 + index / 12);
@@ -56,16 +57,26 @@ test('residual diagnostics match SciPy D’Agostino–Pearson and independent Br
   });
   const result = researchLinearRegression({ headers: ['x', 'y'], rows }, 'y', ['x'], { minimumCellSize: 1 });
   assert.equal(result.available, true);
-  assert.equal(result.diagnostics.normality.available, true);
-  assert.equal(result.diagnostics.normality.method, 'D’Agostino–Pearson K²');
-  close(result.diagnostics.normality.statistic, 2.031064277263037);
-  close(result.diagnostics.normality.pValue, 0.36220963280134394);
   assert.equal(result.diagnostics.heteroscedasticity.available, true);
   assert.equal(result.diagnostics.heteroscedasticity.method, 'Breusch–Pagan LM (classical)');
   close(result.diagnostics.heteroscedasticity.statistic, 6.949715432478077);
   close(result.diagnostics.heteroscedasticity.pValue, 0.0083832567315476);
+  const firstHalf = Array.from({ length: 12 }, (_, index) => [-1, 0, 1][index % 3]);
+  const errors = [...firstHalf, ...firstHalf.slice().reverse()];
+  const orthogonalRows = errors.map((error, index) => [String(index), String(3 + 2 * index + error)]);
+  const orthogonal = researchLinearRegression({ headers: ['x', 'y'], rows: orthogonalRows }, 'y', ['x'], { minimumCellSize: 1 });
+  assert.equal(orthogonal.available, true);
+  assert.equal(orthogonal.diagnostics.residualShape.available, true);
+  assert.match(orthogonal.diagnostics.residualShape.method, /unadjusted and descriptive/i);
+  close(orthogonal.diagnostics.residualShape.skewness, 0);
+  close(orthogonal.diagnostics.residualShape.excessKurtosis, -1.5);
+  assert.equal('pValue' in orthogonal.diagnostics.residualShape, false);
+  assert.equal('statistic' in orthogonal.diagnostics.residualShape, false);
+  assert.match(orthogonal.assumptions.join(' '), /conventional OLS standard errors.*assume constant error variance/i);
+  assert.match(orthogonal.assumptions.join(' '), /finite-sample t\/F inference also assumes normally distributed errors/i);
+  assert.match(orthogonal.assumptions.join(' '), /descriptive only, not a calibrated normality test/i);
   const exported = exportResearchRegressionCsv(result);
-  assert.match(exported, /D'Agostino-Pearson residual normality diagnostic/);
+  assert.match(exported, /Residual shape descriptors.*descriptive only/i);
   assert.match(exported, /Breusch-Pagan residual variance diagnostic/);
   assert.match(exported, /assumes normal errors/);
 });
@@ -90,5 +101,7 @@ test('aggregate regression export contains coefficients and method disclosures b
   const page = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
   assert.match(page, /Residual assumption diagnostics/);
   assert.match(page, /Independence is not tested/);
-  assert.match(page, /D’Agostino–Pearson normality/);
+  assert.match(page, /Unadjusted residual moment skewness and excess kurtosis are descriptive only/);
+  assert.match(page, /Breusch–Pagan screen does not correct them/);
+  assert.match(page, /Classical finite-sample t\/F inference also assumes normally distributed errors/);
 });

@@ -1785,6 +1785,90 @@ try {
     console.log('PASS fixture: same-route timer account switch hides old records, draft controls and exports before the new-owner history query resolves.');
   } finally { releaseTimeOwnerQuery(); }
 
+  const flashcardATitle = 'Account A private flashcard deck';
+  const flashcardBTitle = 'Account B private flashcard deck';
+  tables.study_flashcard_decks.push(
+    { id: randomUUID(), user_id: user.id, data: { title: flashcardATitle, cards: [] }, updated_date: now() },
+    { id: randomUUID(), user_id: ownerB.id, data: { title: flashcardBTitle, cards: [] }, updated_date: now() },
+  );
+  let markFlashcardOwnerQuery, releaseFlashcardOwnerQuery;
+  const flashcardOwnerStarted = new Promise(resolve => { markFlashcardOwnerQuery = resolve; });
+  const flashcardOwnerGate = new Promise(resolve => { releaseFlashcardOwnerQuery = resolve; });
+  await page.route(`${supabaseUrl}/rest/v1/study_flashcard_decks**`, async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}`) {
+      markFlashcardOwnerQuery();
+      await flashcardOwnerGate;
+    }
+    await route.fallback();
+  });
+  fixtureUser = user;
+  try {
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, user.email);
+    await page.goto(`${origin}/flashcards`);
+    await Promise.race([flashcardOwnerStarted, new Promise((_, reject) => setTimeout(() => reject(new Error('Account A flashcard request did not start')), 5000))]);
+    fixtureUser = ownerB;
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, ownerB.email);
+    await page.getByText(flashcardBTitle, { exact: true }).waitFor();
+    releaseFlashcardOwnerQuery();
+    await page.getByText(flashcardBTitle, { exact: true }).waitFor();
+    assert.equal(await page.getByText(flashcardATitle, { exact: true }).count(), 0, 'a late Account A flashcard response must not replace the new owner’s deck list');
+    console.log('PASS fixture: Flashcards ignores a delayed old-owner load after an authenticated account switch.');
+  } finally {
+    releaseFlashcardOwnerQuery();
+    await page.unroute(`${supabaseUrl}/rest/v1/study_flashcard_decks**`);
+  }
+
+  const studyTaskA = 'Account A private study item';
+  const studyTaskB = 'Account B private study item';
+  tables.life_tasks.push(
+    { id: randomUUID(), user_id: user.id, data: { title: studyTaskA, status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: randomUUID(), user_id: ownerB.id, data: { title: studyTaskB, status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+  );
+  let markStudyOwnerQuery, releaseStudyOwnerQuery;
+  const studyOwnerStarted = new Promise(resolve => { markStudyOwnerQuery = resolve; });
+  const studyOwnerGate = new Promise(resolve => { releaseStudyOwnerQuery = resolve; });
+  await page.route(`${supabaseUrl}/rest/v1/life_tasks**`, async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}` && url.searchParams.get('data->>area') === 'eq.study') {
+      markStudyOwnerQuery();
+      await studyOwnerGate;
+    }
+    await route.fallback();
+  });
+  fixtureUser = user;
+  try {
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, user.email);
+    await page.goto(`${origin}/study-planner`);
+    await Promise.race([studyOwnerStarted, new Promise((_, reject) => setTimeout(() => reject(new Error('Account A Study Planner request did not start')), 5000))]);
+    fixtureUser = ownerB;
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, ownerB.email);
+    await page.getByText(studyTaskB, { exact: true }).waitFor();
+    releaseStudyOwnerQuery();
+    await page.getByText(studyTaskB, { exact: true }).waitFor();
+    assert.equal(await page.getByText(studyTaskA, { exact: true }).count(), 0, 'a late Account A planner response must not replace the new owner’s plan');
+    console.log('PASS fixture: Study Planner ignores a delayed old-owner load after an authenticated account switch.');
+  } finally {
+    releaseStudyOwnerQuery();
+    await page.unroute(`${supabaseUrl}/rest/v1/life_tasks**`);
+  }
+
 } finally {
   try {
     await browser?.close();
