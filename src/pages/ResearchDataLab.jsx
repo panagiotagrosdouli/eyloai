@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 23851)
-Total output lines: 1169
-
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { BarChart3, Database, Download, FileSpreadsheet, LockKeyhole, RotateCcw, Trash2, Upload } from 'lucide-react';
@@ -470,7 +467,279 @@ export default function ResearchDataLab() {
   const plottedRows = chartRows.slice(0, 80);
   const plot = { left: 54, top: 12, width: 730, height: 216 };
   const chartScale = researchFigureScale(plottedRows);
-  const zeroY = p…3851 tokens truncated…catalog metadata?</h3>
+  const zeroY = plot.top + chartScale.zero * plot.height;
+  const displayedFigureTitle = figureLabels.title.trim() || `${selectedChartColumn} values by row`;
+  const displayedFigureYAxis = figureLabels.yAxisLabel.trim() || selectedChartColumn;
+  const exportFigure = () => {
+    setFigureError('');
+    try {
+      const svg = buildResearchFigureSvg(selectedChartColumn, plottedRows, { title: displayedFigureTitle, yAxisLabel: displayedFigureYAxis });
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = 'research-figure.svg';
+      document.body.append(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setFigureError(cause.message || 'Figure export failed.'); }
+  };
+  const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
+  const barWidth = Math.max(2, Math.min(28, barStep * 0.7));
+
+  const loadFile = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const generation = ++loadGenerationRef.current;
+    setError('');
+    setLoading(true);
+    // Keep the last successfully parsed dataset until the replacement is ready.
+    try {
+      if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Choose a .csv file.');
+      if (file.size > DATA_LAB_LIMITS.bytes) throw new Error('The CSV exceeds the 5 MB limit.');
+      const rawBytes = await file.arrayBuffer();
+      if (generation !== loadGenerationRef.current) return;
+      const result = parseResearchCsv(new TextDecoder('utf-8', { fatal: true }).decode(rawBytes));
+      let digest = null;
+      let fingerprintError = '';
+      try {
+        digest = await sha256ResearchFile(rawBytes);
+        if (generation !== loadGenerationRef.current) return;
+      } catch {
+        if (generation !== loadGenerationRef.current) return;
+        fingerprintError = 'File fingerprint unavailable in this browser. Data analysis remains local.';
+      }
+      if (generation !== loadGenerationRef.current) return;
+      const firstNumeric = summarizeResearchData(result).find(item => item.type === 'numeric')?.column || '';
+      setDataset(result);
+      setFilename(file.name);
+      setFileBytes(rawBytes.byteLength);
+      setFileDigest(digest);
+      setDigestError(fingerprintError);
+      setComparisonColumns([]);
+      setFigureLabels({ title: '', yAxisLabel: '' });
+      setFigureError('');
+      setChartColumn(firstNumeric);
+    } catch (cause) {
+      if (generation === loadGenerationRef.current) {
+        setError(cause instanceof Error ? cause.message : 'The CSV could not be read. Check its format and UTF-8 encoding, then try again.');
+      }
+    } finally {
+      if (generation === loadGenerationRef.current) setLoading(false);
+      event.target.value = '';
+    }
+  };
+
+  const clearData = () => {
+    loadGenerationRef.current += 1;
+    setLoading(false);
+    setDataset(null);
+    setFilename('');
+    setFileDigest(null);
+    setFileBytes(0);
+    setDigestError('');
+    setChartColumn('');
+    setFigureLabels({ title: '', yAxisLabel: '' });
+    setFigureError('');
+    setComparisonColumns([]);
+    setError('');
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const handleExport = () => {
+    downloadCsv(exportResearchDataSummaryCsv(summaries), 'research-data-summary.csv');
+  };
+
+  const exportComparison = () => {
+    if (!comparison?.available) return;
+    downloadCsv(exportResearchDataComparisonCsv(comparison), 'research-variable-comparison.csv');
+  };
+
+  const exportOneSampleTest = () => {
+    downloadCsv(exportOneSampleTTestCsv(oneSampleTest), 'research-one-sample-t-test.csv');
+  };
+
+  const exportQualityReport = () => {
+    if (!quality) return;
+    // Only aggregate counts and column names are included; never raw rows.
+    const blob = new Blob([JSON.stringify({
+      format: 'eylo-local-data-quality-v1',
+      generated_at: new Date().toISOString(),
+      file_name: filename,
+      disclosure: {
+        minimum_cell_size: minimumCellSize,
+        aggregate_only_output_guarantees_anonymity: false,
+      },
+      audit: quality,
+      provenance: fileDigest && dataset
+        ? buildResearchDataProvenance({
+          fileName: filename, byteLength: fileBytes, sha256: fileDigest,
+          rowCount: dataset.rows.length, columnCount: dataset.headers.length,
+        }) : null,
+    }, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'research-data-quality.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  };
+
+  const saveToCatalog = async () => {
+    if (!dataset || loading) return;
+    if (!catalogOwner) { setCatalogError('Sign in before saving dataset metadata.'); return; }
+    const entry = normalizeResearchCatalogEntry({
+      id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
+      byteLength: fileBytes, rowCount: dataset.rows.length, columnCount: dataset.headers.length,
+      addedAt: new Date().toISOString(),
+    });
+    try {
+      const saved = await base44.entities.ResearchDataset.create(entry, catalogOwner);
+      const savedEntry = normalizeResearchCatalogEntry({ ...saved, addedAt: saved.addedAt || saved.created_date });
+      setCatalogSnapshot((current) => ({
+        owner: catalogOwner,
+        entries: [ ...(current.owner === catalogOwner ? current.entries : []), savedEntry ].slice(0, 100),
+      }));
+      setCatalogError('');
+      setCatalogStatus('Dataset metadata saved to your EYLO workspace.');
+    } catch (cause) {
+      if (cause?.code === '23505' && entry.sha256) {
+        try {
+          const current = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
+          setCatalogSnapshot({
+            owner: catalogOwner,
+            entries: current.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })),
+          });
+        } catch { /* Preserve the verified unique-conflict result when refresh is unavailable. */ }
+        setCatalogStatus('This exact file fingerprint is already in your catalog.');
+        return;
+      }
+      setCatalogError(cause.message || 'The cloud catalog could not save this entry.');
+    }
+  };
+
+  const deleteCatalogEntry = async (id) => {
+    try {
+      await base44.entities.ResearchDataset.delete(id, catalogOwner);
+      setCatalogSnapshot((current) => current.owner === catalogOwner
+        ? { owner: catalogOwner, entries: current.entries.filter((item) => item.id !== id) }
+        : current);
+      setCatalogError('');
+      setCatalogStatus('Catalog entry removed from your EYLO workspace.');
+    } catch (cause) { setCatalogError(cause.message || 'The catalog entry could not be removed.'); }
+  };
+
+  const deleteCatalog = async () => {
+    try {
+      for (const entry of catalogEntries) await base44.entities.ResearchDataset.delete(entry.id, catalogOwner);
+      setCatalogSnapshot((current) => current.owner === catalogOwner
+        ? { owner: catalogOwner, entries: [] }
+        : current);
+      setCatalogError('');
+      setCatalogStatus('Cloud catalog cleared.');
+      setConfirmCatalogClear(false);
+    } catch (cause) { setCatalogError(cause.message || 'The cloud catalog could not be cleared completely. Reload to see saved entries.'); }
+  };
+
+  const exportCatalog = () => {
+    try {
+      const blob = new Blob([exportResearchCatalogJson(catalogEntries)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'eylo-research-catalog.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setCatalogError(cause.message || 'The catalog export could not be created.'); }
+  };
+
+  const comparisonExportControl = (
+    <div>
+      <button type="button" onClick={exportComparison} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+        <Download size={15} aria-hidden="true" /> Export comparison CSV
+      </button>
+      <p className="mt-2 text-xs text-muted-foreground">Small cells are suppressed using k={minimumCellSize}. Aggregate-only exports do not guarantee anonymity; assess the data and sharing context before distributing.</p>
+    </div>
+  );
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-24 sm:px-8 sm:py-8" aria-labelledby="data-lab-title">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-primary"><BarChart3 size={16} aria-hidden="true" /> Research tools</div>
+          <h1 id="data-lab-title" className="text-3xl font-bold tracking-tight">Research Data Lab</h1>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Explore a CSV with transparent, reproducible summaries. EYLO calculates only from the values in the file; it does not infer study conclusions.</p>
+        </div>
+        {dataset && (
+          <button type="button" onClick={clearData} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+            <RotateCcw size={15} aria-hidden="true" /> Clear data
+          </button>
+        )}
+      </header>
+
+      <section className="rounded-2xl border border-primary/15 bg-primary/5 p-4 sm:p-5" aria-label="Private file handling">
+        <div className="flex items-start gap-3">
+          <LockKeyhole size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+          <div>
+            <h2 className="font-semibold">Your CSV stays in this browser</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">The file is parsed locally and is not uploaded to EYLO or sent to an AI service. It is held in page memory only; clear it or leave the page to remove it.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="upload-title">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="upload-title" className="text-lg font-semibold">Open a dataset</h2>
+            <p className="mt-1 text-sm text-muted-foreground">CSV with one header row; comma delimiters and quoted fields are supported.</p>
+          </div>
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground outline-offset-2 hover:opacity-90 focus-within:outline focus-within:outline-2 focus-within:outline-primary has-[:disabled]:cursor-wait has-[:disabled]:opacity-60">
+            {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+            {loading ? 'Reading file…' : 'Choose CSV'}
+            <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={loadFile} disabled={loading} className="sr-only" aria-label="Choose CSV file" />
+          </label>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Limits: 5 MB, {numberFormat.format(DATA_LAB_LIMITS.rows)} rows, {DATA_LAB_LIMITS.columns} columns. No formulas are executed.</p>
+        {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+        {dataset && <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-foreground"><FileSpreadsheet size={16} className="text-primary" aria-hidden="true" />{filename} · {numberFormat.format(dataset.rows.length)} rows · {dataset.headers.length} columns</p>}
+        {dataset && (
+          <div className="mt-3 rounded-lg border border-border p-3 text-xs">
+            <p className="font-semibold">Local file identity (SHA-256)</p>
+            {fileDigest ? <code className="mt-1 block break-all font-mono">{fileDigest}</code>
+              : <p role="status" className="mt-1 text-muted-foreground">{digestError || 'Calculating fingerprint…'}</p>}
+            <p className="mt-2 text-muted-foreground">
+              Fingerprint of the original CSV bytes, not the parsed rows. Use it to compare later file versions.
+              It is not a scientific validation or a digital signature. Private, predictable datasets may be identifiable from their hash. Aggregate exports are not guaranteed to be anonymous.
+              The optional fingerprint is included in the aggregate JSON report.
+            </p>
+            <button type="button" onClick={saveToCatalog} disabled={loading} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+              <Database size={15} aria-hidden="true" /> Save metadata to Data Catalog
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="catalog-title">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 id="catalog-title" className="text-lg font-semibold">Data Catalog</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Opt in to save a dataset name, dimensions, file size, saved date and optional SHA-256 fingerprint to your private EYLO workspace. Metadata syncs across devices. CSV contents and column values remain in this browser session only; reselect the original file to analyze it again after leaving this page. Names and hashes can still be sensitive; catalog exports do not guarantee anonymity.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={exportCatalog} disabled={!catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+              <Download size={15} aria-hidden="true" /> Export catalog metadata
+            </button>
+            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={!catalogOwner || (!catalogEntries.length && !catalogError)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+              <Trash2 size={15} aria-hidden="true" /> Clear catalog
+            </button>
+          </div>
+        </div>
+        {confirmCatalogClear && <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3" role="alertdialog" aria-labelledby="clear-catalog-title" aria-describedby="clear-catalog-description">
+          <h3 id="clear-catalog-title" className="text-sm font-semibold">Clear all catalog metadata?</h3>
           <p id="clear-catalog-description" className="mt-1 text-sm text-muted-foreground">This removes {catalogEntries.length} cloud metadata entries for this account. It does not affect source files or analysis data.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setConfirmCatalogClear(false)} className="min-h-10 rounded-lg border border-border px-3 text-sm">Cancel</button>
