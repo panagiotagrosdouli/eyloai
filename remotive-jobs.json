@@ -2,9 +2,33 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-05T14:20:22.629Z",
+  "retrieved_at": "2026-12-06T14:24:04.763Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-1185979",
+      "title": "Freelance Writer",
+      "organization": "IAPWE",
+      "country": "Worldwide",
+      "description": "Our organization is seeking content writers to create articles and blog posts on a variety of topics. The rate of pay is $20 per 100 words (this comes out to approximately $100 per article or $50 per hour). Some topics you may be asked to write about include the following (you can always turn down a topic if you do not feel comfortable writing about it, however if you have experience or expertise in a specific area, please let us know): Health & beauty Fitness Home Decor Fashion Sports Do it yourself Finance Legal Medical Family/Parenting Relationships Real Estate Restaurants Contracting (plumbing, pool building, remodeling, etc.) These are just some of the more general industries and topics that we cover. Requirements : We ask that all work be completed using a word processor such as Microsoft Word or Open Office A reliable internet connection and the ability to meet deadlines Good communication skills and respond in a timely manner to editorial staff when they ask for updates on tasks, etc Work well as a team member with the rest of our content management and editorial staff Note : Applicants to this job signaled that accessing some writing tasks may require payment.",
+      "salary": "$50-$75 /hour",
+      "category": "Writing",
+      "job_type": "freelance",
+      "published_at": "2026-12-04T16:53:08",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/writing/freelance-writer-1185979",
+      "work_arrangement": "Remote",
+      "review_flags": [
+        "salary_description_mismatch"
+      ],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
+    },
     {
       "id": "remotive-1749306",
       "title": "Freelance Copywriter",
@@ -282,46 +306,6 @@
         "europe",
         "usa",
         "other"
-      ]
-    },
-    {
-      "id": "remotive-2091168",
-      "title": "US Remote Patient Care Advocate (Customer Service)",
-      "organization": "VXI Global Solutions",
-      "country": "USA",
-      "description": "Job Title: Patient Care Advocate Job Location: Remote About Us: We are a dedicated team focused on improving access to affordable prescription medications for patients. By partnering with insurance companies, healthcare providers, and pharmacies, we work to reduce the financial burden of medications, ensuring that patients can access the treatments they need without excessive costs. Role Overview: As a key member of our team, you will help patients navigate our Prescription Payment Plan. This involves working closely with patients, insurance providers, healthcare professionals, and pharmacies to ensure seamless enrollment, eligibility verification, cost-sharing, and prescription fulfillment. What You’ll Do: Patient Enrollment & Eligibility : Assist patients with enrolling in the program, ensuring all necessary personal and insurance information is provided and verifying eligibility. Prescription Coverage : Help patients confirm that their prescribed medications are covered under the program, and manage the approval process for eligible medications. Cost-Sharing & Payment : Reduce patients' out-of-pocket costs by applying the program benefits. Manage copayments, coinsurance, and ass",
-      "salary": "$25k - $35k",
-      "category": "Customer Service",
-      "job_type": "full_time",
-      "published_at": "2026-11-06T08:51:01",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/us-remote-patient-care-advocate-customer-service-2091168",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa"
-      ]
-    },
-    {
-      "id": "remotive-2091166",
-      "title": "Content Reviewer - United States",
-      "organization": "TELUS Digital",
-      "country": "USA",
-      "description": "We are looking for an independent, flexible, remote opportunity where you can help improve AI-powered search technology from the comfort of your home? If you're curious, internet-savvy, and enjoy evaluating online content, this freelance project could be a great fit. A Day in the Life of a Content Reviewer - US In this role, you will analyze and provide feedback on text, webpages, images, and other types of online content for leading search engines using a specialized online platform. By reviewing and rating search results for relevance and quality, you will help improve the overall search experience for millions of users around the world, including yourself. Join our global community and put your skills to work supporting one of the world's leading search technologies. Service Rates The rate of pay is $0.2333 per completed task, with an estimated earning potential of $14 per hour. Compensation is based on tasks completed and project availability. Estimated earnings may vary depending on task volume and program requirements including, quality, and productivity, in accordance with the program's quality standards and guidelines. Please note that only one member per household may part",
-      "salary": "$14/hour",
-      "category": "All Others",
-      "job_type": "part_time",
-      "published_at": "2026-11-04T13:39:06",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091166",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa"
       ]
     }
   ]
