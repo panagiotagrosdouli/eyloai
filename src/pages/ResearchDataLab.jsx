@@ -120,6 +120,16 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
           </dl>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Unadjusted residual moment skewness and excess kurtosis are descriptive only; no normality-test p-value is reported because fitted residuals are dependent and have leverage-dependent variances. Conventional OLS standard errors assume constant error variance; the Breusch–Pagan screen does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors. Interpret these results with residual plots, study design, sample size and subject knowledge. Independence is not tested.</p>
         </section>
+        <section className="rounded-lg border border-border p-4" aria-labelledby="regression-collinearity-title">
+          <h3 id="regression-collinearity-title" className="font-semibold">Predictor collinearity (VIF)</h3>
+          {result.diagnostics.multicollinearity.available ? <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm"><caption className="sr-only">Variance inflation factors for regression predictors</caption>
+              <thead className="bg-secondary/60"><tr><th scope="col" className="p-3 font-semibold">Predictor</th><th scope="col" className="p-3 font-semibold">VIF</th></tr></thead>
+              <tbody>{result.diagnostics.multicollinearity.predictors.map(item => <tr key={item.predictor} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.predictor}</th><td className="p-3 tabular-nums">{displayNumber(item.value)}</td></tr>)}</tbody>
+            </table>
+          </div> : <p className="mt-2 text-sm text-muted-foreground">{result.diagnostics.multicollinearity.reason}</p>}
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">VIF describes how linear dependence among included predictors inflates coefficient variance. It is not a hypothesis test, does not identify a causal remedy, and has no universal cutoff; interpret it with the design and predictor definitions.</p>
+        </section>
         <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
         <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>
       </div> : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{result.reason}</p>}
