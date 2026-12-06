@@ -2,10 +2,39 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  formatEyraMemoryReceipt,
   formatEyraToolFailure,
   formatUnverifiedEyraToolAction,
   hasEyraWriteReceipt,
 } from '../src/lib/eyra-tool-outcome.mjs';
+
+test('memory search receipts reveal use without echoing private entries', () => {
+  const action = {
+    tool: 'memory.search', status: 'succeeded', result: [{
+      id: '20000000-0000-4000-8000-000000000001', category: 'preference',
+      content: 'Private memory entry that must not be echoed.',
+      provenance: 'user_asserted_not_verified_scientific_evidence',
+      relevance: 0.8, expires_at: '2027-03-01T00:00:00.000Z',
+    }],
+  };
+  const receipt = formatEyraMemoryReceipt(action);
+  assert.match(receipt, /Searched 1 consented long-term memory entry/);
+  assert.match(receipt, /your assertions, not verified evidence/);
+  assert.match(receipt, /Review, edit, or delete EYRA Memory/);
+  assert.doesNotMatch(receipt, /Private memory entry/);
+});
+
+test('memory search receipts verify empty and malformed tool results', () => {
+  const empty = formatEyraMemoryReceipt({ tool: 'memory.search', status: 'succeeded', result: [] });
+  assert.match(empty, /No saved memory entries matched/);
+  assert.match(empty, /\/tools\/memory/);
+  const malformed = formatEyraMemoryReceipt({
+    tool: 'memory.search', status: 'succeeded', result: [{ content: 'Do not echo this.' }],
+  });
+  assert.match(malformed, /could not be verified/);
+  assert.doesNotMatch(malformed, /Do not echo this/);
+  assert.equal(formatEyraMemoryReceipt({ tool: 'memory.search', status: 'failed' }), null);
+});
 
 const validRecordId = 'f6a2b2f3-3f8e-4e33-8eac-9f3c3cf5f152';
 
