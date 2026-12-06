@@ -35,3 +35,25 @@ export function formatEyraToolFailure(action) {
   }
   return `- ${tool} failed. Check the agent run and workspace record before retrying; the operation was not confirmed.`;
 }
+
+/** Show a privacy-preserving receipt when the model used consented memory. */
+export function formatEyraMemoryReceipt(action) {
+  if (action?.tool !== 'memory.search' || action.status !== 'succeeded') return null;
+  const rows = action.result;
+  const categories = new Set(['preference', 'interest', 'goal', 'project_context', 'other']);
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const valid = Array.isArray(rows) && rows.length <= 5 && rows.every(row => (
+    uuid.test(row?.id || '') && categories.has(row.category)
+    && row.provenance === 'user_asserted_not_verified_scientific_evidence'
+    && typeof row.content === 'string' && row.content.length <= 2000
+    && Number.isFinite(row.relevance) && Number.isFinite(Date.parse(row.expires_at))
+  ));
+  if (!valid) {
+    return '- EYRA memory search reported success, but its result could not be verified. Review EYRA Memory before relying on retrieved context.';
+  }
+  const count = rows.length;
+  const result = count === 0
+    ? 'No saved memory entries matched.'
+    : `Searched ${count} consented long-term memory ${count === 1 ? 'entry' : 'entries'}.`;
+  return `- ${result} Saved entries are your assertions, not verified evidence. [Review, edit, or delete EYRA Memory](/tools/memory).`;
+}
