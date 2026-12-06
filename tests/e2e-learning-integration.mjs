@@ -1838,8 +1838,7 @@ try {
   const studyOwnerGate = new Promise(resolve => { releaseStudyOwnerQuery = resolve; });
   await page.route(`${supabaseUrl}/rest/v1/life_tasks**`, async route => {
     const url = new URL(route.request().url());
-    const dataFilter = url.searchParams.get('data') || '';
-    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}` && dataFilter.includes('\"area\":\"study\"')) {
+    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}`) {
       markStudyOwnerQuery();
       await studyOwnerGate;
     }
