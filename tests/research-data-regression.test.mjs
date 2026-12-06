@@ -17,6 +17,10 @@ test('simple OLS regression recovers a known intercept, slope and analytical fit
   close(result.adjustedRSquared, 0.8666666666666667);
   close(result.fStatistic, 27);
   close(result.coefficients[1].standardError, Math.sqrt(1 / 3));
+  close(result.coefficients[0].standardError, 0.8164965809277265);
+  close(result.coefficients[1].pValue, 0.013846832988859059);
+  close(result.fPValue, 0.013846832988859045);
+  close(result.coefficients[1].confidenceInterval.lower, 1.1626137689629208);
   assert.ok(result.fPValue > 0 && result.fPValue < 0.05);
   assert.ok(result.coefficients.every(item => Number.isFinite(item.confidenceInterval.lower) && Number.isFinite(item.confidenceInterval.upper)));
 });
@@ -31,6 +35,12 @@ test('multiple regression estimates conditional effects and complete-case covera
   close(result.coefficients[1].estimate, 2);
   close(result.coefficients[2].estimate, -1.5);
   close(result.rSquared, 53.5 / 57.5);
+  close(result.coefficients[0].standardError, 0.47140452079103173);
+  close(result.coefficients[1].standardError, 0.3651483716701108);
+  close(result.coefficients[1].pValue, 0.011966912298547423);
+  close(result.coefficients[2].pValue, 0.050017884854293176);
+  close(result.fStatistic, 20.0625);
+  close(result.fPValue, 0.01834797839014365);
   assert.equal(result.fDegreesOfFreedom.numerator, 2);
   assert.match(result.assumptions.join(' '), /normal.*not tested/i);
 });
