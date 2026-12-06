@@ -3,6 +3,7 @@ import { ArrowLeft, Download, FilePlus2, Loader2, RotateCcw, Save } from 'lucide
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
+import { formatMarkdownSelection } from '@/lib/document-markdown.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -54,6 +55,7 @@ export default function DocumentEditor() {
   const [recoveredDraft, setRecoveredDraft] = useState(false);
   const [loadedKey, setLoadedKey] = useState('');
   const loadGeneration = useRef(0);
+  const editorRef = useRef(null);
   // Navigation state is a local draft handoff, never a saved file or authority to read another project.
   // Router state may survive a sign-out or account switch in browser history.
   // Private review outlines must never be handed to another authenticated user.
@@ -198,6 +200,21 @@ export default function DocumentEditor() {
     }
   }
 
+  function formatSelection(kind) {
+    const editor = editorRef.current;
+    if (!documentReady || saving || !editor) return;
+    const formatted = formatMarkdownSelection(body, editor.selectionStart, editor.selectionEnd, kind, MAX_DOCUMENT_CHARACTERS);
+    if (!formatted) return;
+    setBody(formatted.body);
+    editor.focus();
+    // Update the DOM selection after React commits the controlled text value.
+    requestAnimationFrame(() => {
+      if (editorRef.current === editor && editor.value === formatted.body) {
+        editor.setSelectionRange(formatted.start, formatted.end);
+      }
+    });
+  }
+
   function exportDocument() {
     if (!documentReady) return;
     try { saveDownload(body, ensureMarkdownFilename(name)); }
@@ -225,8 +242,11 @@ export default function DocumentEditor() {
           <label className="block text-xs font-semibold text-muted-foreground">Document title
             <input disabled={saving} value={name} onChange={event => setName(event.target.value)} maxLength={240} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </label>
-          <label className="mt-4 block text-xs font-semibold text-muted-foreground">Document text (Markdown)
-            <textarea disabled={saving} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[60vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-sm leading-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Markdown formatting">
+            {['bold', 'italic', 'code'].map(kind => <button key={kind} type="button" disabled={saving} onMouseDown={event => event.preventDefault()} onClick={() => formatSelection(kind)} className="min-h-10 rounded-lg border border-border px-3 text-sm capitalize hover:bg-secondary disabled:opacity-50">{kind}</button>)}
+          </div>
+          <label className="mt-3 block text-xs font-semibold text-muted-foreground">Document text (Markdown)
+            <textarea ref={editorRef} disabled={saving} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[60vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-sm leading-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
           </label>
           <p id="editor-status" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{dirty ? 'Unsaved changes' : 'All changes saved'}</span><span>{body.length.toLocaleString()} / {MAX_DOCUMENT_CHARACTERS.toLocaleString()} characters</span></p>
         </section>
