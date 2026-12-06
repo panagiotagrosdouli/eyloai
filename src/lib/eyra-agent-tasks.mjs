@@ -1,3 +1,4 @@
+import { readWorkbench, validateWorkbenchRecord, workbenchPatch } from './product-workbench.mjs';
 import { normalizeLifeTask } from './life-domain.mjs';
 
 // Only offer bounded text suggestions. Never interpret report text as commands.
@@ -26,4 +27,11 @@ export function buildAgentTask({title, priority, due_date, kind, query}) {
   if (!['research','funding','collaboration','grant','startup'].includes(kind)) throw new Error('Unknown specialist agent.');
   if (typeof query !== 'string' || !query.trim() || query.length > 500) throw new Error('Invalid original question.');
   return normalizeLifeTask({title, priority, due_date, status:'todo', recurrence:'none', kind:'task', area:kind === 'startup' ? 'work' : 'research', description:'Reviewed EYRA '+kind+' agent suggestion. AI draft; verify independently. Original question: '+query});
+}
+
+export function buildAgentWorkflow(project, titles, title, id) {
+  if (!Array.isArray(titles) || !titles.length || titles.length > 8 || titles.some(item => typeof item !== 'string' || !item.trim() || item.length > 160 || /[\r\n]/.test(item))) throw new Error('Review one to eight single-line task titles.');
+  const current = readWorkbench(project, 'workflows');
+  const record = validateWorkbenchRecord('workflows', {version:1,id,title,steps:titles.map(item=>item.trim()).join('\n')});
+  return workbenchPatch(project,'workflows',{...current,records:[...current.records,record]});
 }
