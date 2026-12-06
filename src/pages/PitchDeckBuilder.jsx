@@ -1,3 +1,4 @@
+import { parsePitchDeckReport, MAX_PITCH_REPORT_BYTES } from '@/lib/pitch-deck-report-import.mjs';
 import { editPitchDeckSlide } from '@/lib/pitch-deck-edit.mjs';
 import { createPitchDeckPptx } from '@/lib/pitch-deck-pptx.mjs';
 import { assertPitchDeckEvidenceReferences, pitchDeckSourceRecords } from '@/lib/pitch-deck-evidence.mjs';
@@ -46,6 +47,7 @@ export default function PitchDeckBuilder() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);
   const [edited, setEdited] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const sourceMap = useMemo(() => {
     const map = new Map();
@@ -56,7 +58,7 @@ export default function PitchDeckBuilder() {
 
   const generate = async (event) => {
     event.preventDefault();
-    if (loading || editing || !idea.trim()) return;
+    if (loading || importing || editing || !idea.trim()) return;
     const submittedIdea = idea.trim();
     const submittedAudience = audience.trim();
     const submittedAsk = ask.trim();
@@ -116,6 +118,28 @@ Rules:
     } finally {
       setLoading(false);
     }
+  };
+
+  const importReport = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || loading || importing || editing) return;
+    if (deck && !window.confirm('Replace the displayed presentation with this JSON report? Export your current changes first if needed.')) return;
+    setImporting(true);
+    try {
+      if (file.size > MAX_PITCH_REPORT_BYTES) throw new Error('Presentation report exceeds 1 MB.');
+      const restored = parsePitchDeckReport(await file.text());
+      setDeck(restored.deck);
+      setSources(restored.sources);
+      setDeckQuery(restored.query);
+      setDeckContext(restored.context);
+      setIdea(restored.query);
+      setAudience(restored.context.audience);
+      setAsk(restored.context.ask);
+      setEdited(true);
+      setError('');
+    } catch (failure) { setError(failure?.message || 'Presentation report could not be opened.'); }
+    finally { setImporting(false); }
   };
 
   const applySlideEdit = () => {
@@ -229,12 +253,18 @@ Rules:
           <label className="mb-2 block text-xs font-semibold">The ask</label>
           <input value={ask} onChange={event => setAsk(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" placeholder="Pilot partners, €250k grant, research collaboration…" />
         </div>
-        <button disabled={loading || Boolean(editing) || !idea.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:col-span-2">
+        <button disabled={loading || importing || Boolean(editing) || !idea.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:col-span-2">
           {loading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
           {loading ? 'Retrieving evidence and drafting…' : 'Generate sourced deck'}
         </button>
       </form>
 
+      <div className="mt-4 rounded-xl border border-border p-3">
+        <label className="block text-sm font-semibold">Open saved EYLO presentation (JSON)
+          <input type="file" accept=".json,application/json" disabled={loading || importing || Boolean(editing)} onChange={importReport} className="mt-2 block w-full text-sm"/>
+        </label>
+        <p className="mt-2 text-xs text-muted-foreground">Local import only. Source records are supplied by the file, not independently verified. Existing PowerPoint files are not supported.</p>
+      </div>
       {error && <div role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">{error}</div>}
 
       {deck && (
@@ -254,7 +284,7 @@ Rules:
           <div className="grid gap-4 lg:grid-cols-2">
             {deck.slides.map((slide, index) => (
               <article key={index} className="min-h-64 rounded-2xl border border-border bg-slate-950 p-6 text-white">
-                <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Slide {index + 1}</p><button type="button" disabled={loading || Boolean(editing)} onClick={() => setEditing({ index, title: slide.title || '', headline: slide.headline || '', speaker_notes: slide.speaker_notes || '', bulletText: slide.bullets.join('\n') })} className="min-h-10 rounded-lg border border-slate-600 px-3 text-xs disabled:opacity-50">Edit slide {index + 1}</button></div>
+                <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Slide {index + 1}</p><button type="button" disabled={loading || importing || Boolean(editing)} onClick={() => setEditing({ index, title: slide.title || '', headline: slide.headline || '', speaker_notes: slide.speaker_notes || '', bulletText: slide.bullets.join('\n') })} className="min-h-10 rounded-lg border border-slate-600 px-3 text-xs disabled:opacity-50">Edit slide {index + 1}</button></div>
                 <h3 className="mt-3 font-heading text-xl font-bold">{slide.title}</h3>
                 <p className="mt-2 text-sm text-slate-300">{slide.headline}</p>
                 <ul className="mt-5 space-y-2">{slide.bullets.map((bullet, bulletIndex) => <li key={bulletIndex} className="text-xs leading-5 text-slate-300">• {bullet}</li>)}</ul>
