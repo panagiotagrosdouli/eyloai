@@ -1,9 +1,11 @@
 import betaInc from '@stdlib/math-base-special-betainc';
+import gammaInc from '@stdlib/math-base-special-gammainc';
 import studentTCdf from '@stdlib/stats-base-dists-t-cdf';
 import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
 import { DATA_LAB_CONFIDENCE_LEVELS, DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE, DATA_LAB_LIMITS } from './research-data.mjs';
 
 const MAX_PREDICTORS = 20;
+const MIN_DIAGNOSTIC_SAMPLE = 21;
 
 function valueOf(value) {
   const text = String(value ?? '').trim();
@@ -79,6 +81,73 @@ function csvCell(value) {
   const text = value == null ? '' : String(value);
   const safe = typeof value !== 'number' && /^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function residualAssumptionDiagnostics(design, residuals, meanSquareError, n, predictorCount) {
+  if (n < MIN_DIAGNOSTIC_SAMPLE) {
+    const reason = `At least ${MIN_DIAGNOSTIC_SAMPLE} complete observations are required for these asymptotic diagnostics.`;
+    return { normality: { available: false, reason }, heteroscedasticity: { available: false, reason } };
+  }
+  const standardized = residuals.map(value => value / Math.sqrt(meanSquareError));
+  const mean = standardized.reduce((sum, value) => sum + value, 0) / n;
+  const centered = standardized.map(value => value - mean);
+  const moments = [2, 3, 4].map(power => centered.reduce((sum, value) => sum + value ** power, 0) / n);
+  const variance = moments[0];
+  if (!(variance > 0) || !moments.every(Number.isFinite)) {
+    const reason = 'Residual moments are outside the supported numeric range.';
+    return { normality: { available: false, reason }, heteroscedasticity: { available: false, reason } };
+  }
+  const skewness = moments[1] / variance ** 1.5;
+  const kurtosis = moments[2] / variance ** 2;
+  const skewY = skewness * Math.sqrt(((n + 1) * (n + 3)) / (6 * (n - 2)));
+  const skewBetaSquared = 3 * (n ** 2 + 27 * n - 70) * (n + 1) * (n + 3)
+    / ((n - 2) * (n + 5) * (n + 7) * (n + 9));
+  const skewW = -1 + Math.sqrt(2 * (skewBetaSquared - 1));
+  const skewDelta = 1 / Math.sqrt(0.5 * Math.log(skewW));
+  const skewAlpha = Math.sqrt(2 / (skewW - 1));
+  const skewRatio = (skewY === 0 ? 1 : skewY) / skewAlpha;
+  const skewZ = skewDelta * Math.asinh(skewRatio);
+  const kurtosisExpected = 3 * (n - 1) / (n + 1);
+  const kurtosisVariance = 24 * n * (n - 2) * (n - 3) / ((n + 1) ** 2 * (n + 3) * (n + 5));
+  const kurtosisX = (kurtosis - kurtosisExpected) / Math.sqrt(kurtosisVariance);
+  const kurtosisSqrtBeta = 6 * (n ** 2 - 5 * n + 2) / ((n + 7) * (n + 9))
+    * Math.sqrt((6 * (n + 3) * (n + 5)) / (n * (n - 2) * (n - 3)));
+  const kurtosisA = 6 + (8 / kurtosisSqrtBeta) * (2 / kurtosisSqrtBeta + Math.sqrt(1 + 4 / kurtosisSqrtBeta ** 2));
+  const kurtosisDenominator = 1 + kurtosisX * Math.sqrt(2 / (kurtosisA - 4));
+  const kurtosisTerm2 = Math.sign(kurtosisDenominator) * Math.cbrt((1 - 2 / kurtosisA) / Math.abs(kurtosisDenominator));
+  const kurtosisZ = (1 - 2 / (9 * kurtosisA) - kurtosisTerm2) / Math.sqrt(2 / (9 * kurtosisA));
+  const normalityStatistic = skewZ ** 2 + kurtosisZ ** 2;
+  const normalityPValue = Math.exp(-normalityStatistic / 2);
+
+  const squaredResiduals = residuals.map(value => value * value);
+  const squaredNormalization = meanAndScale(squaredResiduals);
+  const auxiliaryResponse = squaredResiduals.map(value => value / squaredNormalization.scale - squaredNormalization.meanScaled);
+  const auxiliaryDesign = design.map(row => [1, ...row]);
+  const auxiliaryQr = squaredNormalization.scale ? householderLeastSquares(auxiliaryDesign, auxiliaryResponse) : null;
+  if (!auxiliaryQr) {
+    const reason = 'The auxiliary variance model is numerically unstable.';
+    return { normality: { available: true, method: 'D’Agostino–Pearson K²', statistic: normalityStatistic, degreesOfFreedom: 2, pValue: normalityPValue, skewnessStatistic: skewZ, kurtosisStatistic: kurtosisZ }, heteroscedasticity: { available: false, reason } };
+  }
+  const fitted = auxiliaryDesign.map(row => row.reduce((sum, value, index) => sum + value * auxiliaryQr.coefficients[index], 0));
+  const auxiliaryResiduals = auxiliaryResponse.map((value, index) => value - fitted[index]);
+  const total = auxiliaryResponse.reduce((sum, value) => sum + value * value, 0);
+  const residual = auxiliaryResiduals.reduce((sum, value) => sum + value * value, 0);
+  if (!(total > 0) || !Number.isFinite(total) || !Number.isFinite(residual)) {
+    const reason = 'The auxiliary variance model is outside the supported numeric range.';
+    return { normality: { available: true, method: 'D’Agostino–Pearson K²', statistic: normalityStatistic, degreesOfFreedom: 2, pValue: normalityPValue, skewnessStatistic: skewZ, kurtosisStatistic: kurtosisZ }, heteroscedasticity: { available: false, reason } };
+  }
+  const auxiliaryRSquared = Math.max(0, Math.min(1, 1 - residual / total));
+  const breuschPagan = n * auxiliaryRSquared;
+  const breuschPaganPValue = gammaInc(breuschPagan / 2, predictorCount / 2, true, true);
+  const resultNumbers = [skewness, kurtosis, skewZ, kurtosisZ, normalityStatistic, normalityPValue, auxiliaryRSquared, breuschPagan, breuschPaganPValue];
+  if (!resultNumbers.every(Number.isFinite) || !(normalityPValue >= 0 && normalityPValue <= 1) || !(breuschPaganPValue >= 0 && breuschPaganPValue <= 1)) {
+    const reason = 'Assumption diagnostic results exceed the supported numerical range.';
+    return { normality: { available: false, reason }, heteroscedasticity: { available: false, reason } };
+  }
+  return {
+    normality: { available: true, method: 'D’Agostino–Pearson K²', statistic: normalityStatistic, degreesOfFreedom: 2, pValue: normalityPValue, skewnessStatistic: skewZ, kurtosisStatistic: kurtosisZ },
+    heteroscedasticity: { available: true, method: 'Breusch–Pagan LM (classical)', statistic: breuschPagan, degreesOfFreedom: predictorCount, pValue: breuschPaganPValue, auxiliaryRSquared },
+  };
 }
 
 /** Ordinary least squares with an intercept, using centered/scaled predictors and Householder QR. */
@@ -167,6 +236,7 @@ export function researchLinearRegression(dataset, outcome, predictors, options =
     return { ...item, statistic, degreesOfFreedom, pValue, confidenceInterval: { lower, upper, level: confidenceLevel } };
   });
   const rmse = yNormalization.scale * Math.sqrt(residualSumSquares / complete.length);
+  const diagnostics = residualAssumptionDiagnostics(design, residualsScaled, meanSquareErrorScaled, complete.length, selected.length);
   const residualMinMseUnits = residualsScaled.reduce((value, residual) => Math.min(value, residual), Infinity) / Math.sqrt(meanSquareErrorScaled);
   const residualMaxMseUnits = residualsScaled.reduce((value, residual) => Math.max(value, residual), -Infinity) / Math.sqrt(meanSquareErrorScaled);
   const resultNumbers = [rSquared, adjustedRSquared, fStatistic, fPValue, critical, rmse, residualMinMseUnits, residualMaxMseUnits,
@@ -195,7 +265,8 @@ export function researchLinearRegression(dataset, outcome, predictors, options =
     coefficients: coefficientData,
     residualSummary: { minResidualInMseUnits: residualMinMseUnits, maxResidualInMseUnits: residualMaxMseUnits },
     sumsOfSquares: { total: Number.isFinite(totalSumSquares) ? totalSumSquares : null, residual: Number.isFinite(residualSumSquaresRaw) ? residualSumSquaresRaw : null },
-    assumptions: ['The conditional mean is linear in the included predictors and the model includes an intercept.', 'Observations are independent and errors have constant variance.', 'For the reported t and F inference, errors are approximately normal; this is not tested.', 'Predictors must not be perfectly collinear; near-collinearity diagnostics are not included.', 'Complete-case analysis is used; missing values are not imputed.', 'Coefficient p-values are unadjusted across predictors; prespecify any multiplicity correction.'],
+    diagnostics,
+    assumptions: ['The conditional mean is linear in the included predictors and the model includes an intercept.', 'Observations should be independent; independence is not tested here.', 'D’Agostino–Pearson K² and classical Breusch–Pagan LM residual diagnostics are asymptotic screening tests, not proofs that assumptions hold; the classical Breusch–Pagan test also assumes normal errors. Results are not adjusted for multiple diagnostic testing.', 'Predictors must not be perfectly collinear; near-collinearity diagnostics are not included.', 'Complete-case analysis is used; missing values are not imputed.', 'Coefficient p-values are unadjusted across predictors; prespecify any multiplicity correction.'],
   };
 }
 
@@ -211,6 +282,8 @@ export function exportResearchRegressionCsv(result) {
       ['RMSE', result.rmse], ['Overall F statistic', result.fStatistic], ['Overall F numerator df', result.fDegreesOfFreedom.numerator],
       ['Overall F denominator df', result.fDegreesOfFreedom.denominator], ['Overall p-value', result.fPValue],
       ['Confidence level', result.confidenceLevel], ['Assumptions (not tested)', result.assumptions.join('; ')],
+      ["D'Agostino-Pearson residual normality diagnostic", result.diagnostics.normality.available ? `${result.diagnostics.normality.statistic}; df=${result.diagnostics.normality.degreesOfFreedom}; p=${result.diagnostics.normality.pValue}` : `Not available: ${result.diagnostics.normality.reason}`],
+      ['Breusch-Pagan residual variance diagnostic (classical; assumes normal errors)', result.diagnostics.heteroscedasticity.available ? `${result.diagnostics.heteroscedasticity.statistic}; df=${result.diagnostics.heteroscedasticity.degreesOfFreedom}; p=${result.diagnostics.heteroscedasticity.pValue}` : `Not available: ${result.diagnostics.heteroscedasticity.reason}`],
       ['Scope', 'Aggregate coefficient model; complete cases only; no source rows or fitted values exported. Aggregate output does not guarantee anonymity.'],
       ['', ''], ['Term', 'Estimate'], ['Term standard error', ''],
     );

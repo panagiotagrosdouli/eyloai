@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseResearchCsv } from '../src/lib/research-data.mjs';
 import { exportResearchRegressionCsv, researchLinearRegression } from '../src/lib/research-data-regression.mjs';
 
@@ -42,7 +43,31 @@ test('multiple regression estimates conditional effects and complete-case covera
   close(result.fStatistic, 20.0625);
   close(result.fPValue, 0.01834797839014365);
   assert.equal(result.fDegreesOfFreedom.numerator, 2);
-  assert.match(result.assumptions.join(' '), /normal.*not tested/i);
+  assert.match(result.assumptions.join(' '), /independence is not tested/i);
+  assert.equal(result.diagnostics.normality.available, false);
+  assert.match(result.diagnostics.normality.reason, /at least 21/i);
+});
+
+test('residual diagnostics match SciPy D’Agostino–Pearson and independent Breusch–Pagan references', () => {
+  const rows = Array.from({ length: 24 }, (_, index) => {
+    const x = index;
+    const error = (index % 3 - 1) * (1 + index / 12);
+    return [String(x), String(3 + 2 * x + error)];
+  });
+  const result = researchLinearRegression({ headers: ['x', 'y'], rows }, 'y', ['x'], { minimumCellSize: 1 });
+  assert.equal(result.available, true);
+  assert.equal(result.diagnostics.normality.available, true);
+  assert.equal(result.diagnostics.normality.method, 'D’Agostino–Pearson K²');
+  close(result.diagnostics.normality.statistic, 2.031064277263037);
+  close(result.diagnostics.normality.pValue, 0.36220963280134394);
+  assert.equal(result.diagnostics.heteroscedasticity.available, true);
+  assert.equal(result.diagnostics.heteroscedasticity.method, 'Breusch–Pagan LM (classical)');
+  close(result.diagnostics.heteroscedasticity.statistic, 6.949715432478077);
+  close(result.diagnostics.heteroscedasticity.pValue, 0.0083832567315476);
+  const exported = exportResearchRegressionCsv(result);
+  assert.match(exported, /D'Agostino-Pearson residual normality diagnostic/);
+  assert.match(exported, /Breusch-Pagan residual variance diagnostic/);
+  assert.match(exported, /assumes normal errors/);
 });
 
 test('regression fails closed for disclosure, insufficient df and dependent predictors', () => {
@@ -62,4 +87,8 @@ test('aggregate regression export contains coefficients and method disclosures b
   assert.match(csv, /Aggregate output does not guarantee anonymity/);
   assert.doesNotMatch(csv, /-2,-2/);
   assert.doesNotMatch(csv, /"-2"|"-1"|"12"/);
+  const page = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
+  assert.match(page, /Residual assumption diagnostics/);
+  assert.match(page, /Independence is not tested/);
+  assert.match(page, /D’Agostino–Pearson normality/);
 });

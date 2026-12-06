@@ -106,6 +106,19 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
             <tbody>{result.coefficients.map(item => <tr key={item.term} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.term}</th><td className="p-3 tabular-nums">{displayNumber(item.estimate)}</td><td className="p-3 tabular-nums">{displayNumber(item.standardError)}</td><td className="p-3 tabular-nums">{displayNumber(item.statistic)}</td><td className="p-3 tabular-nums">{item.pValue < 0.001 ? '<0.001' : displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.confidenceInterval.lower)} to {displayNumber(item.confidenceInterval.upper)}</td></tr>)}</tbody>
           </table>
         </div>
+        <section className="rounded-lg border border-border p-4" aria-labelledby="regression-diagnostics-title">
+          <h3 id="regression-diagnostics-title" className="font-semibold">Residual assumption diagnostics</h3>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {[
+              { label: "D’Agostino–Pearson normality", diagnostic: result.diagnostics.normality },
+              { label: 'Breusch–Pagan variance (classical)', diagnostic: result.diagnostics.heteroscedasticity },
+            ].map(({ label, diagnostic }) => <div key={label} className="rounded-lg bg-secondary/40 p-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-sm font-medium">{diagnostic.available ? `${displayNumber(diagnostic.statistic)} (df ${diagnostic.degreesOfFreedom}); p=${diagnostic.pValue < 0.001 ? '<0.001' : displayNumber(diagnostic.pValue)}` : diagnostic.reason}</dd>
+            </div>)}
+          </dl>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Asymptotic diagnostic p-values are screening evidence, not proof that assumptions hold. The classical Breusch–Pagan test assumes normal errors. Interpret both results with residual plots, study design, sample size and subject knowledge. Independence is not tested, and p-values are not adjusted across diagnostics.</p>
+        </section>
         <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
         <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>
       </div> : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{result.reason}</p>}
