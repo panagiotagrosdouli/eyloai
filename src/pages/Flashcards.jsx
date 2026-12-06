@@ -17,7 +17,14 @@ function todayLocal() {
 
 export default function Flashcards() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your learning workspace.</div>;
+  return <OwnedFlashcards key={user.id} />;
+}
+function OwnedFlashcards() {
+  const { user } = useAuth();
   const ownerRef = useRef(user?.id || null);
+  const loadGeneration = useRef(0);
+  const operationRef = useRef(false);
   const focusedDeckRef = useRef(false);
   const [decks, setDecks] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -43,14 +50,15 @@ export default function Flashcards() {
   });
 
   const load = async (ownerId = ownerRef.current) => {
-    if (!ownerId || ownerId !== ownerRef.current) return;
+    if (!ownerId || ownerId !== ownerRef.current || operationRef.current) return;
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError('');
     const [deckResult, projectResult] = await Promise.allSettled([
-      base44.entities.FlashcardDeck.list('-updated_date', 1000),
-      base44.entities.Project.list('-updated_date', 1000),
+      base44.entities.FlashcardDeck.list('-updated_date', 1000, ownerId),
+      base44.entities.Project.list('-updated_date', 1000, ownerId),
     ]);
-    if (ownerId !== ownerRef.current) return;
+    if (ownerId !== ownerRef.current || generation !== loadGeneration.current) return;
     if (deckResult.status === 'fulfilled') setDecks(deckResult.value);
     else setError('Flashcard decks could not be loaded. Check your connection and retry.');
     if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
@@ -73,6 +81,7 @@ export default function Flashcards() {
     setNotice('');
     if (user?.id) void load(user.id);
     else setLoading(false);
+    return () => { ownerRef.current = null; loadGeneration.current += 1; };
   }, [user?.id]);
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
@@ -81,6 +90,7 @@ export default function Flashcards() {
   const currentReviewCard = selected?.cards?.find(card => card.id === reviewQueue[0]) || null;
 
   const createDeck = () => {
+    if (operationRef.current) return;
     if (dirty && !window.confirm('Discard unsaved deck changes?')) return;
     setSelected(null);
     setEditor(EMPTY_DECK);
@@ -93,6 +103,7 @@ export default function Flashcards() {
   };
 
   const chooseDeck = deck => {
+    if (operationRef.current) return;
     if (dirty && !window.confirm('Discard unsaved deck changes?')) return;
     const next = copyDeck(deck);
     setSelected(deck);
@@ -115,7 +126,10 @@ export default function Flashcards() {
   const saveDeck = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    operationRef.current = true;
+    loadGeneration.current += 1;
+    setLoading(false);
     setSaving(true);
     setError('');
     setNotice('');
@@ -124,8 +138,8 @@ export default function Flashcards() {
       const project = projects.find(item => item.id === payload.project_id);
       const savePayload = { ...payload, project_title: project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '' };
       const saved = selected
-        ? await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, savePayload, selected.updated_date)
-        : await base44.entities.FlashcardDeck.create(savePayload);
+        ? await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
+        : await base44.entities.FlashcardDeck.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyDeck(saved));
@@ -138,7 +152,8 @@ export default function Flashcards() {
         ? 'This deck changed in another tab. Reload the latest version before saving.'
         : saveError?.message || 'The deck could not be saved. Your edits are still here.');
     } finally {
-      setSaving(false);
+      operationRef.current = false;
+      if (ownerRef.current === ownerId) setSaving(false);
     }
   };
 
@@ -171,9 +186,13 @@ export default function Flashcards() {
   const deleteDeck = async () => {
     if (!selected || !window.confirm(`Delete the “${selected.title}” deck and all ${selected.cards?.length || 0} cards?`)) return;
     const ownerId = ownerRef.current;
-    if (!ownerId) return;
+    if (!ownerId || operationRef.current) return;
+    operationRef.current = true;
+    loadGeneration.current += 1;
+    setLoading(false);
+    setSaving(true);
     try {
-      await base44.entities.FlashcardDeck.delete(selected.id);
+      await base44.entities.FlashcardDeck.delete(selected.id, ownerId);
       if (ownerId !== ownerRef.current) return;
       setDecks(current => current.filter(deck => deck.id !== selected.id));
       setSelected(null);
@@ -183,10 +202,11 @@ export default function Flashcards() {
       setNotice('Deck deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The deck could not be deleted. Retry in a moment.');
-    }
+    } finally { operationRef.current = false; if (ownerRef.current === ownerId) setSaving(false); }
   };
 
   const startReview = () => {
+    if (operationRef.current) return;
     if (!selected) return;
     if (dirty && !window.confirm('Discard unsaved deck changes before starting a review?')) return;
     if (dirty) {
@@ -202,13 +222,16 @@ export default function Flashcards() {
 
   const gradeCurrent = async grade => {
     const ownerId = ownerRef.current;
-    if (!ownerId || !selected || !currentReviewCard || !revealed || reviewSaving) return;
+    if (!ownerId || !selected || !currentReviewCard || !revealed || operationRef.current) return;
+    operationRef.current = true;
+    loadGeneration.current += 1;
+    setLoading(false);
     setReviewSaving(true);
     setError('');
     try {
       const reviewedCard = gradeFlashcard(currentReviewCard, grade, todayLocal());
       const cards = selected.cards.map(card => card.id === reviewedCard.id ? reviewedCard : card);
-      const saved = await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, { cards }, selected.updated_date);
+      const saved = await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, { cards }, selected.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
       setSelected(saved);
       setEditor(copyDeck(saved));
@@ -222,7 +245,8 @@ export default function Flashcards() {
         ? 'This deck changed elsewhere. Reload it before saving this review.'
         : reviewError?.message || 'The review could not be saved. The card remains due.');
     } finally {
-      setReviewSaving(false);
+      operationRef.current = false;
+      if (ownerRef.current === ownerId) setReviewSaving(false);
     }
   };
 
@@ -238,7 +262,7 @@ export default function Flashcards() {
         <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, todayLocal()).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
 
         <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, todayLocal()).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, todayLocal()).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Deck title<input required maxLength={120} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Cell biology" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground">Course<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Optional course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<textarea maxLength={2000} rows={2} value={editor.description} onChange={event => setEditor(current => ({ ...current, description: event.target.value }))} placeholder="What this deck covers" className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Project link<select value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{projectNames.get(project.id)}</option>)}</select></label></div>
             <div className="mt-5 border-t border-border pt-4"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Cards <span className="font-normal text-muted-foreground">({editor.cards.length}/500)</span></h3><button type="button" onClick={addCard} disabled={!selected || editor.cards.length >= 500} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium disabled:opacity-50"><Plus size={13} /> Add card</button></div>
               {!selected && <p className="mb-3 text-[11px] text-muted-foreground">Save the deck before adding cards.</p>}

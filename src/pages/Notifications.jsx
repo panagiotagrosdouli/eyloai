@@ -56,13 +56,12 @@ export default function Notifications() {
         </p>
       )}
 
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Notification filters">
+      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Notification filters">
         {FILTERS.map(option => (
           <button
             key={option.id}
             type="button"
-            role="tab"
-            aria-selected={filter === option.id}
+            aria-pressed={filter === option.id}
             onClick={() => setFilter(option.id)}
             className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium ${filter === option.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
           >
