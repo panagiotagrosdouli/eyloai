@@ -105,3 +105,22 @@ test('aggregate regression export contains coefficients and method disclosures b
   assert.match(page, /Breusch–Pagan screen does not correct them/);
   assert.match(page, /Classical finite-sample t\/F inference also assumes normally distributed errors/);
 });
+
+
+test('variance inflation factors match inverse predictor correlation and are exported without a universal cutoff', () => {
+  const rows = [
+    [-1, -1, 2], [-1, 0, 0], [1, 0, 5], [1, 1, 6],
+    [-2, -2, 1], [-2, 0, -2], [2, 0, 7], [2, 2, 9],
+  ].map(row => row.map(String));
+  const result = researchLinearRegression({ headers: ['x1', 'x2', 'y'], rows }, 'y', ['x1', 'x2'], { minimumCellSize: 1 });
+  assert.equal(result.available, true);
+  const vifs = result.diagnostics.multicollinearity.predictors;
+  close(vifs[0].value, 2);
+  close(vifs[1].value, 2);
+  const csv = exportResearchRegressionCsv(result);
+  assert.match(csv, /Variance inflation factors \(no universal cutoff applied\)/);
+  assert.match(csv, /x1: 1\.999.*; x2: 1\.999/);
+  const page = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
+  assert.match(page, /Predictor collinearity \(VIF\)/);
+  assert.match(page, /has no universal cutoff/);
+});
