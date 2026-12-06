@@ -4,7 +4,7 @@ import { getUsableSession } from '@/lib/supabaseClient';
 import { suggestAgentTasks, buildAgentTask, buildAgentWorkflow, buildAgentMilestone } from '@/lib/eyra-agent-tasks.mjs';
 
 export default function EyraAgentTaskDraft({ answer, kind, query, ownerId, operationLock }) {
-  const [rows, setRows] = useState(() => suggestAgentTasks(answer).map(title => ({title, priority:'normal', due_date:'', status:'draft'})));
+  const [rows, setRows] = useState(() => suggestAgentTasks(answer).map(title => ({title, priority:'normal', due_date:'', status:'draft', milestoneState:''})));
   const [busy, setBusy] = useState(false);
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState('');
@@ -106,7 +106,7 @@ export default function EyraAgentTaskDraft({ answer, kind, query, ownerId, opera
       {row.status === 'saved' && <p role="status">Saved to Life.</p>}
       {row.status === 'uncertain' && <p role="alert">Save not confirmed. Check Life before creating another copy.</p>}
     </div>)}
-    <button type="button" className="min-h-11 rounded border border-border px-3 text-xs" disabled={busy || rows.length >= 8} onClick={()=>setRows(current=>[...current,{title:'',priority:'normal',due_date:'',status:'draft'}])}>Add task draft</button>
+    <button type="button" className="min-h-11 rounded border border-border px-3 text-xs" disabled={busy || rows.length >= 8} onClick={()=>setRows(current=>[...current,{title:'',priority:'normal',due_date:'',status:'draft',milestoneState:''}])}>Add task draft</button>
     {projectId && <div className="space-y-2 border-t border-border pt-3"><label className="block text-xs">Manual workflow title<input className="w-full rounded border border-border bg-background p-2" maxLength={160} value={workflowTitle} disabled={busy || workflowState !== 'idle'} onChange={e=>setWorkflowTitle(e.target.value)}/></label><button type="button" className="min-h-11 rounded border border-border px-3 text-xs" disabled={busy || workflowState !== 'idle' || !workflowTitle.trim() || !rows.some(row=>row.status==='draft')} onClick={()=>void saveWorkflow()}>Save unsaved titles to Workflow Builder</button><p className="text-xs">Saves titles only, not priorities or dates. Run manually from the project.</p>{workflowState === 'saved' && <p role="status">Manual workflow saved.</p>}</div>}
   </section>;
 }

@@ -39,7 +39,7 @@ export function buildAgentWorkflow(project, titles, title, id) {
 
 /** An explicit floating calendar date, not a model-inferred deadline. */
 export function buildAgentMilestone({title, due_date, kind, query}, project = null) {
-  const task = buildAgentTask({title, due_date, kind, query});
+  const task = buildAgentTask({title, priority:'normal', due_date, kind, query});
   if (!task.due_date) throw new Error('Choose a milestone date.');
   const start = new Date(task.due_date + 'T00:00:00Z');
   const end = new Date(start.getTime() + 86400000);
