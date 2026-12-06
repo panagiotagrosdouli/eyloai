@@ -86,7 +86,19 @@ function OwnedFlashcards() {
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
   const totalCards = decks.reduce((sum, deck) => sum + (Array.isArray(deck.cards) ? deck.cards.length : 0), 0);
-  const dueCount = decks.reduce((sum, deck) => sum + dueFlashcards(deck, todayLocal()).length, 0);
+  const [reviewDay, setReviewDay] = useState(todayLocal);
+  useEffect(() => {
+    const refresh = () => setReviewDay(todayLocal());
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  const dueCount = decks.reduce((sum, deck) => sum + dueFlashcards(deck, reviewDay).length, 0);
   const currentReviewCard = selected?.cards?.find(card => card.id === reviewQueue[0]) || null;
 
   const createDeck = () => {
@@ -213,7 +225,9 @@ function OwnedFlashcards() {
       setEditor(copyDeck(selected));
       setBaseline(copyDeck(selected));
     }
-    const due = dueFlashcards(selected, todayLocal()).map(card => card.id);
+    const day = todayLocal();
+    setReviewDay(day);
+    const due = dueFlashcards(selected, day).map(card => card.id);
     setReviewQueue(due);
     setReviewTotal(due.length);
     setRevealed(false);
@@ -229,7 +243,9 @@ function OwnedFlashcards() {
     setReviewSaving(true);
     setError('');
     try {
-      const reviewedCard = gradeFlashcard(currentReviewCard, grade, todayLocal());
+      const day = todayLocal();
+      setReviewDay(day);
+      const reviewedCard = gradeFlashcard(currentReviewCard, grade, day);
       const cards = selected.cards.map(card => card.id === reviewedCard.id ? reviewedCard : card);
       const saved = await base44.entities.FlashcardDeck.updateIfUnchanged(selected.id, { cards }, selected.updated_date, ownerId);
       if (ownerId !== ownerRef.current) return;
@@ -259,10 +275,10 @@ function OwnedFlashcards() {
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, todayLocal()).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
+        <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, reviewDay).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
 
         <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, todayLocal()).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, reviewDay).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Deck title<input required maxLength={120} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Cell biology" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground">Course<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Optional course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<textarea maxLength={2000} rows={2} value={editor.description} onChange={event => setEditor(current => ({ ...current, description: event.target.value }))} placeholder="What this deck covers" className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Project link<select value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{projectNames.get(project.id)}</option>)}</select></label></div>
             <div className="mt-5 border-t border-border pt-4"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Cards <span className="font-normal text-muted-foreground">({editor.cards.length}/500)</span></h3><button type="button" onClick={addCard} disabled={!selected || editor.cards.length >= 500} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium disabled:opacity-50"><Plus size={13} /> Add card</button></div>
               {!selected && <p className="mb-3 text-[11px] text-muted-foreground">Save the deck before adding cards.</p>}
@@ -272,7 +288,7 @@ function OwnedFlashcards() {
           </fieldset></form></section>
 
           {reviewQueue.length > 0 && currentReviewCard && <section className="rounded-xl border border-primary/20 bg-card p-5 sm:p-7" aria-label="Flashcard review session"><div className="mb-4 flex items-center justify-between gap-3"><div><p className="eylo-eyebrow">Review session</p><h2 className="text-sm font-semibold">Card {reviewTotal - reviewQueue.length + 1} of {reviewTotal}</h2></div><span className="text-xs text-muted-foreground">{reviewQueue.length} left</span></div><div className="grid min-h-40 place-items-center rounded-xl border border-border bg-background p-5 text-center"><p className="max-w-2xl whitespace-pre-wrap text-lg font-medium">{revealed ? currentReviewCard.back : currentReviewCard.front}</p></div>{!revealed ? <button type="button" onClick={() => setRevealed(true)} className="mt-4 min-h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show answer</button> : <div className="mt-4"><p className="mb-2 text-center text-xs text-muted-foreground">How well did you recall it?</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[0, 'Again'], [3, 'Hard'], [4, 'Good'], [5, 'Easy']].map(([grade, label]) => <button type="button" key={grade} onClick={() => void gradeCurrent(grade)} disabled={reviewSaving} className="min-h-10 rounded-lg border border-border text-sm font-medium hover:bg-secondary disabled:opacity-50">{label}</button>)}</div></div>}</section>}
-          {reviewQueue.length === 0 && selected && <div role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">{dueFlashcards(selected, todayLocal()).length ? 'Start a review session when you are ready.' : 'No cards are due today.'}</div>}
+          {reviewQueue.length === 0 && selected && <div role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">{dueFlashcards(selected, reviewDay).length ? 'Start a review session when you are ready.' : 'No cards are due today.'}</div>}
         </div>
       </div>
     </div>
