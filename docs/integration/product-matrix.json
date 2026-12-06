@@ -663,7 +663,7 @@
       "id": 12,
       "name": "EYLO Skills",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: Saved0\u20135 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
+      "tracker_statement": "PARTIAL: Saved0–5 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
       "source_files": [
         "src/lib/product-registry.mjs",
         "src/lib/product-workbench.mjs",
@@ -714,7 +714,7 @@
         "tests/integration/complete-products-postgres.sql",
         "tests/product-api.test.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "Saved0\u20135 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
+      "user_workflow_and_remaining_acceptance": "Saved0–5 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
       "workflow_entry_path": "/tools/skills",
       "workflow_project_path": "/projects/:id/workbench/skills",
       "workflow_acceptance": "Scoped local workflow verified; full product acceptance remains unestablished",
@@ -2744,14 +2744,22 @@
       "id": 45,
       "name": "EYLO Onboarding",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: account/profile onboarding exists; goal-personalized first-task activation is not complete. Next: add user-selected goals and progress to a first real task.",
+      "tracker_statement": "PARTIAL: /home onboarding supports account role selection, optional first-goal creation in the canonical private Life Goals store, explicit skip, and owner-verified idempotent goal persistence. Remaining: connect goal completion to a first real task, verify cross-device completion behavior, and run hosted cross-account/RLS acceptance.",
       "source_files": [
-        "src/components/eyra/UserTypeOnboarding.jsx"
+        "src/pages/Home.jsx",
+        "src/components/dashboard/PersonalizedOnboarding.jsx",
+        "src/services/onboarding-goals.js"
       ],
-      "frontend_routes": [],
+      "frontend_routes": [
+        {
+          "path": "/home",
+          "source": "src/pages/Home.jsx"
+        }
+      ],
       "backend_apis": [],
       "supabase_entities": [
-        "profiles"
+        "profiles",
+        "life_goals"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_core_entities.sql",
@@ -2759,19 +2767,22 @@
         "supabase/migrations/20260817090500_security_hardening.sql",
         "supabase/migrations/20260817090600_analytics_rpc_boundary.sql",
         "supabase/migrations/20260817090700_analytics_smoke_verification.sql",
-        "supabase/migrations/20261114063216_account_deletion_lifecycle.sql"
+        "supabase/migrations/20261114063216_account_deletion_lifecycle.sql",
+        "supabase/migrations/20261204170000_personalized_onboarding_goals.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [],
-      "automated_test_files": [],
-      "user_workflow_and_remaining_acceptance": "PARTIAL: account/profile onboarding exists; goal-personalized first-task activation is not complete. Next: add user-selected goals and progress to a first real task.",
-      "workflow_entry_path": null,
+      "automated_test_files": [
+        "tests/personalized-onboarding.test.mjs"
+      ],
+      "user_workflow_and_remaining_acceptance": "PARTIAL: /home onboarding supports account role selection, optional first-goal creation in the canonical private Life Goals store, explicit skip, and owner-verified idempotent goal persistence. Remaining: connect goal completion to a first real task, verify cross-device completion behavior, and run hosted cross-account/RLS acceptance.",
+      "workflow_entry_path": "/home",
       "workflow_project_path": null,
-      "workflow_acceptance": "Not established; tracker statement describes remaining work",
+      "workflow_acceptance": "Mapped local contract tests and disposable PostgreSQL idempotency/owner assertions; hosted onboarding and cross-account acceptance remain unverified.",
       "implementation_commit": "dcc38409ec1762bcaaa42d5f3acaad1840ef59fd",
-      "automated_test_status": "No dedicated test evidence mapped",
+      "automated_test_status": "Dedicated node:test contract checks and disposable PostgreSQL acceptance assertions are mapped; no fresh per-product execution in this structural audit.",
       "automated_test_source_commit": null,
-      "integration_test_status": "Not independently verified per product",
+      "integration_test_status": "Mapped local test and disposable PostgreSQL assertions; not executed as a standalone product acceptance in this audit. Hosted Auth/RLS and two-account workflows remain unverified.",
       "staging_verification": "NOT_RUN: intended EYLO staging is not connected",
       "production_verification": "No private product acceptance. Public identity/capabilities GETs only; see deployment-probe.json.",
       "deployment_dependencies": [
@@ -4910,5 +4921,22 @@
         "Authorized staging access and test accounts missing"
       ]
     }
-  ]
+  ],
+  "scoped_refresh": {
+    "date": "2026-12-06",
+    "base_main_commit": "7ce0be375a2ce2413de87ec2b0fce8a6b1ad7026",
+    "scope": "Structural existence check for mapped source files, route sources and automated test files across all 77 records; refreshed product 45 after detecting a stale onboarding source path.",
+    "results": {
+      "products_checked": 77,
+      "mapped_source_file_references_after_refresh": 215,
+      "mapped_route_references_after_refresh": 122,
+      "mapped_test_file_references_after_refresh": 271,
+      "missing_mapped_paths_after_refresh": 0,
+      "refreshed_product_ids": [
+        45
+      ],
+      "product_statuses_changed": 0
+    },
+    "limitations": "This is not a behavioral, security, accessibility, performance, hosted-acceptance or competitive-capability audit. All 77 products remain classified Partially implemented; manual roadmap criteria are unchanged."
+  }
 }
