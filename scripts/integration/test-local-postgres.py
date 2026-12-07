@@ -184,7 +184,13 @@ try:
         print('RECOVERY candidate applied locally from the SHA-pinned read-only manifest:', coordination['file'], flush=True)
     else:
         for name in MIGRATIONS:
-            sql((ROOT / 'supabase/migrations' / name).read_text())
+            migration = (ROOT / 'supabase/migrations' / name).read_text()
+            # Exercise the twelve recent launch migrations as atomic transactions
+            # on the disposable database. Do not change historical replay semantics.
+            if name >= '20261130100000' and name <= '20261204210000':
+                sql('begin;\n' + migration + '\ncommit;')
+            else:
+                sql(migration)
             print('APPLIED locally:', name, flush=True)
             if legacy_replay and name.endswith('_bridge_legacy_workspace_schema.sql'):
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
