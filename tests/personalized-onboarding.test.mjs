@@ -20,7 +20,12 @@ test('onboarding goals use an authenticated canonical RPC with an owner-bound re
   const service = read('../src/services/onboarding-goals.js');
   const migration = read('../supabase/migrations/20261204170000_personalized_onboarding_goals.sql');
   const profile = read('../src/services/supabase-entities.js');
-  assert.match(service, /getUsableSession\(\{ required: true, validate: true \}\)/);
+  assert.equal((service.match(/getUsableSession\(\{ required: true, validate: true, expectedUserId: expectedOwnerId \}\)/g) || []).length, 2);
+  assert.match(service, /const confirmedSession = await getUsableSession/);
+  assert.match(service, /confirmedSession\?\.user\?\.id !== expectedOwnerId/);
+  assert.match(service, /Array\.isArray\(data\) && data\.length === 1/);
+  assert.ok(service.indexOf('const confirmedSession') > service.indexOf("rpc('save_onboarding_life_goal'"));
+  assert.ok(service.indexOf('const confirmedSession') < service.indexOf('return row;'));
   assert.match(service, /rpc\('save_onboarding_life_goal'/);
   assert.match(service, /row\.user_id !== expectedOwnerId/);
   assert.match(migration, /create unique index if not exists life_goals_onboarding_identity_idx/i);
