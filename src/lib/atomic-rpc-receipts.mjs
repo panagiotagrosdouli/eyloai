@@ -33,7 +33,11 @@ export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds
   const expectedTitle = String(payload?.title || '').trim();
   const expectedGoal = String(payload?.goal || '').trim();
   if (project.data.title !== expectedTitle || project.data.goal !== expectedGoal
-      || project.data.status !== 'active' || papers.length !== paperIds?.length) throw invalidReceipt();
+      || project.data.status !== 'active' || !Array.isArray(paperIds)
+      || paperIds.length < 1 || paperIds.length > 50 || papers.length !== paperIds.length
+      || project.data.eyra_analysis !== (payload?.eyra_analysis || '')
+      || !Array.isArray(project.data.evidence_papers)
+      || project.data.evidence_papers.length !== papers.length) throw invalidReceipt();
   const expected = new Set(paperIds);
   if (expected.size !== paperIds.length || paperIds.some(id => typeof id !== 'string' || !UUID.test(id))) throw invalidReceipt();
   const returned = new Set();
@@ -45,6 +49,16 @@ export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds
     returned.add(paper.id);
   }
   if (returned.size !== expected.size) throw invalidReceipt();
+  const snapshots = new Map(papers.map(paper => [paper.id, paper]));
+  const embedded = new Set();
+  for (const paper of project.data.evidence_papers) {
+    if (!isRecord(paper) || embedded.has(paper.id) || !snapshots.has(paper.id)
+        || paper.user_id !== ownerId || !isRecord(paper.data)
+        || paper.data.id !== paper.id || paper.data.project_id !== project.id
+        || paper.data.project_title !== expectedTitle) throw invalidReceipt();
+    embedded.add(paper.id);
+  }
+  if (embedded.size !== expected.size) throw invalidReceipt();
   return data;
 }
 
