@@ -2,9 +2,29 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-06T14:24:04.763Z",
+  "retrieved_at": "2026-12-07T16:57:57.253Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-2091168",
+      "title": "US Remote Patient Care Advocate (Customer Service)",
+      "organization": "VXI Global Solutions",
+      "country": "USA",
+      "description": "Job Title: Patient Care Advocate Job Location: Remote About Us: We are a dedicated team focused on improving access to affordable prescription medications for patients. By partnering with insurance companies, healthcare providers, and pharmacies, we work to reduce the financial burden of medications, ensuring that patients can access the treatments they need without excessive costs. Role Overview: As a key member of our team, you will help patients navigate our Prescription Payment Plan. This involves working closely with patients, insurance providers, healthcare professionals, and pharmacies to ensure seamless enrollment, eligibility verification, cost-sharing, and prescription fulfillment. What You’ll Do: Patient Enrollment & Eligibility : Assist patients with enrolling in the program, ensuring all necessary personal and insurance information is provided and verifying eligibility. Prescription Coverage : Help patients confirm that their prescribed medications are covered under the program, and manage the approval process for eligible medications. Cost-Sharing & Payment : Reduce patients' out-of-pocket costs by applying the program benefits. Manage copayments, coinsurance, and ass",
+      "salary": "$25k - $35k",
+      "category": "Customer Service",
+      "job_type": "full_time",
+      "published_at": "2026-12-05T15:00:35",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/customer-service/us-remote-patient-care-advocate-customer-service-2091168",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
+    },
     {
       "id": "remotive-1185979",
       "title": "Freelance Writer",
@@ -279,28 +299,6 @@
       "review_flags": [
         "salary_description_mismatch"
       ],
-      "location_scope": "worldwide",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
-      ]
-    },
-    {
-      "id": "remotive-2091045",
-      "title": "Tier III Service Desk Engineer",
-      "organization": "Unio Digital",
-      "country": "Worldwide",
-      "description": "Unió Digital is an Arizona-based managed service provider (MSP) delivering Managed IT Services, Low Voltage Cabling, Access Control, Video Surveillance, and Intrusion Services. We believe technology should be intuitive, not intimidating. We are looking for an experienced Tier 3 Service Desk Technician with exceptional problem-solving skills. You will serve as the escalation point within the team, resolving complex technical issues while also leading client onboarding and project initiatives. You are expected to be involved in direct end-user support when required. If you have a passion for ensuring top-quality user support and thrive in a collaborative environment, this role is for you. Duties · Lead and support our helpdesk environment for managed service clients · Coordinate and manage client projects, acting as a bridge between the technical team and the client to ensure project success · Provide above and beyond support to our clients and respond to queries for technical assistance in person, via phone, or electronically as required · Provide training and support to clients during the onboarding process to ensure they understand how to effectively use their new IT systems and s",
-      "salary": "",
-      "category": "Information Technology",
-      "job_type": "full_time",
-      "published_at": "2026-11-07T01:10:55",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/information-technology/tier-iii-service-desk-engineer-2091045",
-      "work_arrangement": "Remote",
-      "review_flags": [],
       "location_scope": "worldwide",
       "eligible_regions": [
         "europe",
