@@ -24,3 +24,10 @@ test('EYRA memory does not expose raw errors and respects revoked consent when e
   assert.match(source, /if \(!next\) \{ setContent\(''\); setEditingId\(null\); \}/);
   assert.match(source, /disabled=\{busy \|\| !enabled\} onClick=\{\(\) => \{ setEditingId\(row\.id\)/);
 });
+
+test('EYRA memory propagates account-scoped cancellation to all five database requests', () => {
+  assert.equal((source.match(/\.abortSignal\(signal\)/g) || []).length, 5);
+  assert.match(source, /\.rpc\('set_eyra_memory_consent', \{ p_enabled: next \}\)\.abortSignal\(signal\)/);
+  assert.match(source, /\.select\('id'\)\.abortSignal\(signal\)/);
+  assert.match(source, /value=\{category\}[^\n]*disabled=\{busy \|\| !enabled \|\| ownerId !== accountId\}/);
+});
