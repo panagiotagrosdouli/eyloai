@@ -69,8 +69,21 @@ test('research project receipts match project owner, fields and every linked pap
     project: { id: '30000000-0000-4000-8000-000000000001', user_id: owner, data: { title: 'Protocol', goal: 'Test outcomes', status: 'active' } },
     papers: [{ id: '40000000-0000-4000-8000-000000000001', user_id: owner, data: { id: '40000000-0000-4000-8000-000000000001', project_id: '30000000-0000-4000-8000-000000000001', project_title: 'Protocol' } }],
   };
-  const options = { ownerId: owner, payload: { title: 'Protocol', goal: 'Test outcomes' }, paperIds: ['40000000-0000-4000-8000-000000000001'] };
+  receipt.project.data.eyra_analysis = 'Reviewed analysis';
+  receipt.project.data.evidence_papers = structuredClone(receipt.papers);
+  const options = { ownerId: owner, payload: { title: 'Protocol', goal: 'Test outcomes', eyra_analysis: 'Reviewed analysis' }, paperIds: ['40000000-0000-4000-8000-000000000001'] };
   assert.equal(requireResearchProjectReceipt(receipt, options), receipt);
+  for (const mutate of [
+    data => { data.project.data.eyra_analysis = 'Wrong analysis'; },
+    data => { delete data.project.data.evidence_papers; },
+    data => { data.project.data.evidence_papers = []; },
+    data => { data.project.data.evidence_papers[0].user_id = 'user-b'; },
+    data => { data.project.data.evidence_papers[0].data.project_id = 'other'; },
+  ]) {
+    const bad = structuredClone(receipt);
+    mutate(bad);
+    assert.throws(() => requireResearchProjectReceipt(bad, options), { code: 'RPC_RECEIPT_INVALID' });
+  }
   const foreign = structuredClone(receipt);
   foreign.papers[0].user_id = 'user-b';
   assert.throws(() => requireResearchProjectReceipt(foreign, options), error => error.code === 'ENTITY_OWNER_MISMATCH');
