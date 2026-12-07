@@ -582,6 +582,32 @@ try:
                 raise AssertionError('EYRA catalog metadata must never authorize a remote release')
             return result
 
+        def assert_backend_preflight(expected, context):
+            output = subprocess.check_output([
+                *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                '-qAt', '-v', 'ON_ERROR_STOP=1',
+            ], env=ENV, input=(ROOT / 'scripts/backend-contract-readiness.sql').read_text(), text=True)
+            evaluation = subprocess.check_output([
+                'node', '--input-type=module', '-e',
+                "import {evaluateBackendContract as check} from './scripts/check-backend-contract-readiness.mjs';"
+                "let data=''; for await(const part of process.stdin) data+=part;"
+                "process.stdout.write(JSON.stringify(check(JSON.parse(data))));",
+            ], cwd=ROOT, input=output, text=True)
+            result = json.loads(evaluation)
+            if result['metadata_passed'] is not expected or result['production_authorized']:
+                raise AssertionError('Backend contract ' + context + ': ' + repr(result))
+
+        assert_backend_preflight(True, 'canonical local schema')
+        # Negative controls are confined to the disposable container.
+        sql('grant execute on function public.search_eyra_memory(text,integer) to anon;')
+        assert_backend_preflight(False, 'anonymous memory search grant')
+        sql('revoke execute on function public.search_eyra_memory(text,integer) from anon;')
+        sql('alter table public.eyra_memories disable row level security;')
+        assert_backend_preflight(False, 'disabled memory RLS')
+        sql('alter table public.eyra_memories enable row level security;')
+        assert_backend_preflight(True, 'restored local schema')
+        print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
+
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')
         if good_catalog['decision'] != 'HOSTED_TWO_ACCOUNT_ACCEPTANCE_REQUIRED':
             raise AssertionError('Staging two-user acceptance must remain mandatory')
