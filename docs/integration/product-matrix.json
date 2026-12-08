@@ -5126,6 +5126,10 @@
         {
           "pr": 898,
           "review_sha": "e0d09641110e80a45d5b8be5d70bebc2ad9160a5"
+        },
+        {
+          "pr": 897,
+          "review_sha": "3cc2c4710a9ecb5f5ce8938d87b1f5106fc27f3f"
         }
       ],
       "partially_reviewed": [
@@ -5143,8 +5147,8 @@
         "source": "earlier 20/54 report",
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted as individually verified"
       },
-      "open_without_recorded_review_evidence": 35,
-      "note": "The current inventory has 19 individually identified full reviews, 2 partial reviews, and 35 PRs without attributable review records (56 open total). Seven earlier claimed reviews remain unmapped and are preserved as non-additive revalidation debt because they may overlap individually identified PRs.",
+      "open_without_recorded_review_evidence": 34,
+      "note": "The current inventory has 20 individually identified full reviews, 2 partial reviews, and 34 PRs without attributable review records (56 open total). Seven earlier claimed reviews remain unmapped and are preserved as non-additive revalidation debt because they may overlap individually identified PRs.",
       "review_records": [
         {
           "pr": 892,
@@ -5240,6 +5244,11 @@
           "pr": 898,
           "review_sha": "e0d09641110e80a45d5b8be5d70bebc2ad9160a5",
           "assessment": "Narrow Discovery duplicate-project correction: synchronous ref lock acquired before first await and released in finally; complete source restored and reviewed; 2 focused tests and full local check pass, Product Quality CI pending."
+        },
+        {
+          "pr": 897,
+          "review_sha": "3cc2c4710a9ecb5f5ce8938d87b1f5106fc27f3f",
+          "assessment": "Docs-only Phase 6 evidence package; tracker and product matrix were source reviewed, JSON parsed, diff whitespace checked and verified identical on the remote branch."
         }
       ],
       "backlog_cleanup_review": {
