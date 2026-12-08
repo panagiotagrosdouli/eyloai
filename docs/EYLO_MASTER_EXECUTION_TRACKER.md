@@ -24,12 +24,12 @@ The rollout has no zero-interruption compatibility window for onboarding-goal sa
 
 | Classification | Count | Individually identified evidence |
 |---|---:|---|
-| Fully source-reviewed at recorded exact SHAs | 20 | Prior 13 IDs plus #490, #528, #597, #621, #384, docs-only #897, and narrow #898; exact heads are recorded in `phase6_execution_refresh`. |
+| Fully source-reviewed at recorded exact SHAs | 19 | Prior 13 IDs plus #490, #528, #597, #621, #384 and narrow #898; exact heads are recorded in `phase6_execution_refresh`. |
 | Partially reviewed | 2 | #814 `3a91480e339a98e6f459658e5f5c5cdedef21081`; #660 `2b4de6f096d299cad5fdcf10252593a985e14217`. |
 | Previously reported reviewed, but requires revalidation | 7 claimed in the earlier “20/54” report | That report did not retain the seven PR numbers or reviewed SHAs. They are preserved as a historical count but cannot responsibly be assigned to individual PRs from current records. They are not counted as independently verified complete reviews in this manifest. |
-| No individually attributable review evidence | 34 current open PRs | 56 current open PRs minus 20 individually verified full reviews and 2 partial reviews. The seven unmapped historical claims are not subtracted because they may overlap current individually identified reviews. |
+| No individually attributable review evidence | 35 current open PRs | 56 current open PRs minus 19 individually verified full reviews and 2 partial reviews. The seven unmapped historical claims are not subtracted because they may overlap current individually identified reviews. |
 
-The reproducible individual-ID tally is **20 fully reviewed + 2 partial + 34 without individually attributable review evidence among the current 56**. The seven previously claimed reviews remain a separate unresolved historical count and are not added or subtracted because their PR identities and SHAs were lost; this avoids double-counting. The earlier 20/54 total is not discarded, but without its member list and SHAs it is not an auditable current cumulative count. The 20 complete IDs do not overlap one another: #868 and #830 are source-reviewed but superseded; #892/#893/#895 are source-reviewed and incorporated into candidate #896; PRs #894/#896 are independent open candidates; #897 is the docs-only evidence package and #898 is the narrow source candidate, both source-reviewed at their current heads. #490/#528/#597/#621/#384 were added after source-to-main reconciliation on this refresh. Inventory refresh date: 2026-12-08. The inventory was 55 open before the newly created #898; after #898, current open count is 56.
+The reproducible individual-ID tally is **19 fully reviewed + 2 partial + 35 without individually attributable review evidence among the current 56**. The seven previously claimed reviews remain a separate unresolved historical count and are not added or subtracted because their PR identities and SHAs were lost; this avoids double-counting. The earlier 20/54 total is not discarded, but without its member list and SHAs it is not an auditable current cumulative count. The 19 complete IDs do not overlap one another: #868 and #830 are source-reviewed but superseded; #892/#893/#895 are source-reviewed and incorporated into candidate #896; PRs #894/#896 are independent open candidates; #898 is the narrow source candidate. #897 is this docs-only evidence delivery PR and is not included in the audited-review total because its content changes as this record is finalized. #490/#528/#597/#621/#384 were added after source-to-main reconciliation on this refresh. Inventory refresh date: 2026-12-08. The inventory was 55 open before the newly created #898; after #898, current open count is 56.
 
 ### Execution record — PHASE6-2026-12-08
 
@@ -38,7 +38,7 @@ The reproducible individual-ID tally is **20 fully reviewed + 2 partial + 34 wit
 | Main | `f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755` | No main update was performed here. |
 | PR #896 | Frozen at `8750a2a…`; 3/3 exact-head workflows pass | Source-matched READY Preview and authorized two-account acceptance. |
 | PR #894 | Exact-head Build, Quality Gate, Product Quality and disposable DB acceptance pass | Isolated staging ref/history, backup/recovery rehearsal, source-matched READY Preview, hosted two-account acceptance and owner authorization. |
-| Open-PR audit | 20 full, 2 partial, and 34 without individual review evidence among 56 open; seven historical claims retained without additive count | Reconcile seven historical PR identities/SHAs before treating the prior 20/54 report as complete. |
+| Open-PR audit | 19 full, 2 partial, and 35 without individual review evidence among 56 open; seven historical claims retained without additive count | Reconcile seven historical PR identities/SHAs before treating the prior 20/54 report as complete. |
 | Product matrix | 77 products remain Partially implemented; add only bounded candidate evidence | No product status advancement or 77-product functional audit. |
 
 Last updated: 2026-12-08 (Europe/Athens). No hosted migration, production write, deployment, merge, or PR closure was executed.
@@ -371,10 +371,10 @@ Confirmed defect: `DiscoveryResults.createProject` disabled its button through R
 - #894 remains unexecuted against hosted staging; runbook is prepared and no migration/deploy was performed.
 - Canonical audit and matrix refresh are proposed through docs-only PR #897, based on main; merge remains owner-controlled.
 - The first seven-PR closure package is decision-ready; no PR was closed.
-- Discovery project double-submit guard is implemented in draft PR #898 at `e0d09641110e80a45d5b8be5d70bebc2ad9160a5`; focused tests and full local check pass. Local authenticated browser execution cannot launch because Chromium is absent; Product Quality CI result is to be refreshed against this exact head.
+- Discovery project double-submit guard is implemented in draft PR #898 at `0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c`; focused tests and full local check pass. Local authenticated browser execution cannot launch because Chromium is absent; Build `48169724014`, Quality Gate `48169723970` and Product Quality `48169724114` were running at the last refresh.
 - Release readiness remains NO-GO while isolated hosted acceptance and exact-SHA Preview remain unresolved.
 
 ### PR #898 source review
 
-- Exact head `e0d09641110e80a45d5b8be5d70bebc2ad9160a5`, based on current main. It adds a 6-line synchronous in-flight lock to `DiscoveryResults.jsx` plus the extracted lock primitive and two unit cases. Exact head must retain the complete original component (reviewed file size matches local `git` contents); no unrelated source deletion.
-- Local `npm run check` passes on the matching source tree: imports, both typechecks, lint, 2,010 tests, production build and bundle budget. Product Quality CI is the browser gate; local Playwright was blocked by missing Chromium. Release validators correctly remain NO-GO.
+- Exact head `0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c`, based on current main. It adds the synchronous in-flight lock in `DiscoveryResults.jsx`, the extracted lock primitive, two unit cases, and a synthetic authenticated browser test that dispatches two same-turn clicks and asserts one PostgREST project insert. The full Discovery component at the exact head was byte-for-byte compared with the local source; no unrelated deletion is present.
+- Local `npm run check` passes on the matching source tree: imports, both typechecks, lint, 2,010 tests, production build and bundle budget. Build, Quality Gate and Product Quality reruns on the exact browser-test head are pending. Local Playwright was blocked by missing Chromium. Release validators correctly remain NO-GO.
