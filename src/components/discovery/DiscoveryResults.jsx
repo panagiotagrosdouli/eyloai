@@ -92,10 +92,10 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null) => {
+  const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null, expectedOwnerId = null) => {
     if (entityName === 'SavedPaper') {
       try {
-        const record = await saveScholarlyPaper({ entities: base44.entities, paper: { ...payload, id: payload.source_id }, project });
+        const record = await saveScholarlyPaper({ entities: base44.entities, paper: { ...payload, id: payload.source_id }, project, expectedOwnerId });
         return { record, linked: Boolean(project && record.project_id === project.id), conflict: false };
       } catch (error) {
         if (error?.code === 'PAPER_PROJECT_CONFLICT') return { record: error.record, linked: false, conflict: true };
@@ -108,7 +108,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
       : payload;
     let existing = null;
     try {
-      const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1);
+      const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1, expectedOwnerId);
       existing = Array.isArray(matches) ? matches.find(item => item[matchKey] === matchValue) || matches[0] : null;
     } catch {
       // A failed lookup should not prevent saving a source record.
@@ -118,10 +118,10 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         return { record: existing, linked: Boolean(project && existing.project_id === project.id), conflict: false };
       }
       if (existing.project_id) return { record: existing, linked: false, conflict: true };
-      const record = await base44.entities[entityName].update(existing.id, withProject);
+      const record = await base44.entities[entityName].update(existing.id, withProject, expectedOwnerId);
       return { record, linked: true, conflict: false };
     }
-    const record = await base44.entities[entityName].create(withProject);
+    const record = await base44.entities[entityName].create(withProject, expectedOwnerId);
     return { record, linked: Boolean(project), conflict: false };
   };
 
@@ -232,7 +232,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         goal: results.query,
         eyra_analysis: results.goal_analysis || '',
         status: 'active',
-      });
+      }, operationOwnerId);
       const uniqueTop = (items, identifier) => [...new globalThis.Map(
         (items || []).filter(item => item?.title || item?.name)
           .map(item => [item[identifier] || item.id || item.doi || item.source_id || item.name || item.title, item]),
@@ -257,7 +257,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             cited_by_count: paper.cited_by_count,
             open_access: paper.open_access,
             url: paper.url,
-          }, project),
+          }, project, operationOwnerId),
         })),
         ...researchers.map(researcher => {
           const openalexId = researcher.openalex_id || researcher.id || researcher.name;
@@ -306,6 +306,12 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         }
         linkedCounts[outcome.value.kind] += 1;
       });
+      const currentOwner = await base44.auth.me();
+      if (currentOwner?.id !== operationOwnerId) {
+        setProjectCreated(null);
+        toast({ title: 'Account changed during project creation', description: 'The project remains in the original account. Switch back and verify it before retrying.', variant: 'destructive' });
+        return;
+      }
       clearProjectCreationOperationId(operationOwnerId, results.query, operationStorage);
       setProjectCreated({ ...project, linkedCounts, linkIssues });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');

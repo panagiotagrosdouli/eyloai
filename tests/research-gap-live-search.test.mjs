@@ -107,3 +107,21 @@ test('Research Gap Finder uses live search and exposes retrieval limits', () => 
   assert.match(page, /not a systematic review/);
   assert.match(page, /Save records to your Library before using them in an analysis/);
 });
+
+test('Discovery preserves the initiating owner through scholarly evidence lookup and creation', async () => {
+  const calls = [];
+  const entities = { SavedPaper: {
+    filter: async (...args) => { calls.push(['filter', ...args]); return []; },
+    create: async (...args) => { calls.push(['create', ...args]); return { id: 'saved-1', ...args[0] }; },
+  } };
+  await saveDiscoveredGapPaper({
+    entities,
+    paper: { id: 'W-owner', title: 'Owner-bound study' },
+    project: { id: 'project-a', title: 'Owner A project' },
+    expectedOwnerId: 'owner-a',
+  });
+  assert.equal(calls[0][0], 'filter');
+  assert.equal(calls[0][4], 'owner-a');
+  assert.equal(calls[1][0], 'create');
+  assert.equal(calls[1][2], 'owner-a');
+});
