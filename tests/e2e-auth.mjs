@@ -1526,6 +1526,7 @@ try {
   assert.equal(await validInstitutionSource.getAttribute('href'), 'https://example.edu/research');
   const invalidInstitution = institutionDisclosures.nth(1);
   await invalidInstitution.locator('summary').click();
+  await invalidInstitution.getByText('No additional description was provided by the retrieved record.').waitFor();
   assert.equal(await invalidInstitution.getByText('No additional description was provided by the retrieved record.').count(), 1);
   assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
   assert.equal(await institutionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
