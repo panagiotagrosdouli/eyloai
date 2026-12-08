@@ -2,7 +2,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
-import { claimProjectCreation } from '@/lib/project-creation-lock.mjs';
+import { claimProjectCreation, clearProjectCreationOperationId, getProjectCreationOperationId } from '@/lib/project-creation-lock.mjs';
 import { publicationTypeLabel } from '@/lib/publication-type-label';
 import { motion } from 'framer-motion';
 import {
@@ -218,8 +218,16 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     // same event turn from creating two workspaces.
     if (!claimProjectCreation(projectCreationLock)) return;
     setCreatingProject(true);
+    let operationOwnerId = null;
+    let operationStorage = null;
     try {
+      const owner = await base44.auth.me();
+      if (!owner?.id) throw new Error('Sign in before creating a project.');
+      operationOwnerId = owner.id;
+      try { operationStorage = window.sessionStorage; } catch { /* Browser storage can be disabled. */ }
+      const operationId = getProjectCreationOperationId(operationOwnerId, results.query, operationStorage);
       const project = await base44.entities.Project.create({
+        id: operationId,
         title: results.query || 'New Research Project',
         goal: results.query,
         eyra_analysis: results.goal_analysis || '',
@@ -298,6 +306,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         }
         linkedCounts[outcome.value.kind] += 1;
       });
+      clearProjectCreationOperationId(operationOwnerId, results.query, operationStorage);
       setProjectCreated({ ...project, linkedCounts, linkIssues });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({

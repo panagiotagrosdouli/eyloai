@@ -36,9 +36,10 @@ test('entity creation derives owner from validated session, not caller payload',
   const create = methodBody('async create(', 'async update(');
   assert.match(create, /await currentUser\(\)/);
   assert.match(create, /splitPayload\(payload\)/);
-  assert.match(create, /const stableId = \['watchlists', 'monitoring_discoveries', 'notifications'\]/);
+  assert.match(create, /const stableId = \['projects', 'watchlists', 'monitoring_discoveries', 'notifications'\]/);
   assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
-  assert.match(create, /JSON\.stringify\(existing\.data\) === JSON\.stringify\(write\.data\)/);
+  assert.match(create, /table === 'projects' && stableId[\s\S]*?eq\('user_id', user\.id\)[\s\S]*?isExactOwnerCreateReplay/);
+  assert.match(create, /isExactOwnerCreateReplay\(existing, \{ ownerId: user\.id, stableId, data: write\.data \}\)/);
 });
 
 test('profile edits preserve custom canonical data without copying it into auth metadata', () => {

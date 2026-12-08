@@ -9,6 +9,7 @@ import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytic
 import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
 import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
+import { isExactOwnerCreateReplay } from '@/lib/stable-create-replay.mjs';
 
 const ENTITY_SCHEMAS = {
   Project: { table: 'projects' },
@@ -261,16 +262,24 @@ function entityRepository({ table }) {
       }
       await assertCreateAllowed(table, user);
       const write = splitPayload(payload);
-      const stableId = ['watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
+      const stableId = ['projects', 'watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
         ? payload.id : null;
+      if (table === 'projects' && stableId) {
+        const { data: existing, error: lookupError } = await requireSupabase().from(table)
+          .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
+        if (lookupError) throw workspaceDataError(lookupError);
+        if (existing) {
+          if (isExactOwnerCreateReplay(existing, { ownerId: user.id, stableId, data: write.data })) return rowToEntity(existing);
+          throw Object.assign(new Error('This project creation request already exists with different content. Open Projects and verify it before retrying.'), { code: 'PROJECT_IDEMPOTENCY_CONFLICT' });
+        }
+      }
       const { data, error } = await requireSupabase().from(table)
         .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
       if (error && stableId && error.code === '23505') {
         const { data: existing, error: lookupError } = await requireSupabase().from(table)
           .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
-        if (!lookupError && existing?.id === stableId && existing.user_id === user.id
-          && JSON.stringify(existing.data) === JSON.stringify(write.data)) return rowToEntity(existing);
+        if (!lookupError && isExactOwnerCreateReplay(existing, { ownerId: user.id, stableId, data: write.data })) return rowToEntity(existing);
       }
       if (error) throw workspaceDataError(error);
       const entity = rowToEntity(data);
