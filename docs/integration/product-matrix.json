@@ -5320,7 +5320,8 @@
     "acceptance_limitations": [
       "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
       "hosted two-account acceptance and real cross-session recovery remain NOT_RUN",
-      "network timeout after server-side project creation still has ambiguous retry semantics"
+      "network timeout after server-side project creation still has ambiguous retry semantics",
+      "Current main has an account-switch race in Discovery; reviewed owner binding from #895 is part of frozen #896 and resolves after owner-approved integration."
     ],
     "production_status_promoted": false
   }
