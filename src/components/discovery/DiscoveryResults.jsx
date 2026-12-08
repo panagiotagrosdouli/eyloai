@@ -795,6 +795,9 @@ export default function DiscoveryResults({ results, onNewSearch }) {
           <div className="mb-4">
             <h2 className="font-heading font-bold text-lg">Institutions</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Real institutions from OpenAlex database</p>
+            <p role="note" className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">
+              OpenAlex-indexed works and citation counts describe database coverage. They are not independently verified measures of institutional quality or performance.
+            </p>
           </div>
           {results.institutions?.length === 0 ? (
             <div className="p-8 rounded-xl border border-dashed border-border text-center">
