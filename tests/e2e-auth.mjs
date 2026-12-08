@@ -1512,8 +1512,7 @@ try {
   await institutionPage.getByLabel('Password').fill('Test-password-123');
   await institutionPage.getByRole('button', { name: 'Continue with password' }).click();
   await institutionPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
-  await institutionPage.goto(`${baseUrl}/search?q=institution-cards-valid`);
-  await institutionPage.getByText('"institution-cards-valid"', { exact: true }).waitFor();
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-cards-valid`);
   await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
   await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
   await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
@@ -1529,8 +1528,7 @@ try {
   assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
   assert.equal(await institutionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
     'institution cards and disclosures must fit a 390px mobile viewport');
-  await institutionPage.goto(`${baseUrl}/search?q=institution-provider-outage`);
-  await institutionPage.getByText('"institution-provider-outage"', { exact: true }).waitFor();
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-provider-outage`);
   await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
   await institutionPage.getByRole('status').getByText(/OpenAlex institution search is unavailable/).waitFor();
   await institutionPage.getByText('No institutions found for this topic.', { exact: true }).waitFor({ state: 'detached' });
