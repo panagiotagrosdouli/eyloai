@@ -1517,12 +1517,14 @@ try {
   await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
   await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
   await institutionPage.getByText('Fixture Research University', { exact: true }).waitFor();
-  const validInstitution = institutionPage.locator('details').filter({ hasText: 'Fixture Research University' });
-  await validInstitution.locator('summary').click();
+  const institutionDisclosures = institutionPage.locator('details');
+  assert.equal(await institutionDisclosures.count(), 2, 'each institution card should expose a native details disclosure');
+  await institutionDisclosures.nth(0).locator('summary').click();
+  const validInstitution = institutionDisclosures.nth(0);
   const validInstitutionSource = validInstitution.getByRole('link', { name: 'Open original source for Fixture Research University' });
   await validInstitutionSource.waitFor();
   assert.equal(await validInstitutionSource.getAttribute('href'), 'https://example.edu/research');
-  const invalidInstitution = institutionPage.locator('details').filter({ hasText: 'Fixture Institute' });
+  const invalidInstitution = institutionDisclosures.nth(1);
   await invalidInstitution.locator('summary').click();
   assert.equal(await invalidInstitution.getByText('No additional description was provided by the retrieved record.').count(), 1);
   assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
