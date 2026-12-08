@@ -441,10 +441,17 @@ export const supabaseProfile = {
     };
   },
 
-  async updateMe(patch) {
+  /** @param {Record<string, any>} patch @param {{expectedUserId?: string, syncAuthMetadata?: boolean}} [options] */
+  async updateMe(patch, { expectedUserId, syncAuthMetadata = true } = {}) {
     const client = requireSupabase();
     const user = await currentUser();
+    if (expectedUserId && user.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const current = await this.me();
+    if (expectedUserId && current.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const next = pickProfileFields({ ...current, ...patch });
     const storedProfile = await client.from('profiles')
       .select('user_id,data')
@@ -477,7 +484,9 @@ export const supabaseProfile = {
       profileWrite = normalizeLegacyProfileWrite(legacyWrite);
     }
     const savedProfile = assertCanonicalProfileWrite(profileWrite);
-    const authWrite = await client.auth.updateUser({ data: next });
+    const authWrite = syncAuthMetadata
+      ? await client.auth.updateUser({ data: next })
+      : { data: null, error: null };
     if (authWrite.error) {
       console.warn('Auth metadata update failed; canonical workspace profile saved', {
         code: authWrite.error.code,

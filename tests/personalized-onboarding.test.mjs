@@ -13,6 +13,8 @@ test('personalized onboarding is connected to Home and offers an explicit option
   assert.match(onboarding, /user_type: userType/);
   assert.match(onboarding, /onboarding_completed_at/);
   assert.match(onboarding, /saveOnboardingGoal\(\{ title, area: goalArea \}, requestOwner\)/);
+  assert.match(onboarding, /expectedUserId: requestOwner, syncAuthMetadata: false/);
+  assert.match(onboarding, /requestOwner !== ownerRef\.current \|\| request !== generation\.current/);
   assert.match(onboarding, /eylo:onboarding-skipped:/);
 });
 
@@ -28,6 +30,7 @@ test('onboarding goals use an authenticated canonical RPC with an owner-bound re
   assert.ok(service.indexOf('const confirmedSession') > service.indexOf("rpc('save_onboarding_life_goal'"));
   assert.ok(service.indexOf('const confirmedSession') < service.indexOf('return row;'));
   assert.match(service, /rpc\('save_onboarding_life_goal'/);
+  assert.match(service, /workspaceDataError\(error\)/);
   assert.match(service, /p_expected_owner_id: expectedOwnerId/);
   assert.match(service, /row\.user_id !== expectedOwnerId/);
   assert.match(ownerBindingMigration, /owner_id is distinct from p_expected_owner_id/i);
