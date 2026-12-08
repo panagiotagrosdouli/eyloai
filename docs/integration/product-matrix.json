@@ -6,7 +6,7 @@
   "scope": "Integration candidate branch, not a claim of complete main or deployed product acceptance",
   "intended_eylo_supabase_ref": "kbzjngpzxpniaumlupaa",
   "live_access": "Owner identified this ref as live EYLO; unrelated connected project is forbidden for staging. Separate staging identity and access remain required.",
-  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 current PR heads. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json and batch-13-thesis-source-versions.json for bounded execution evidence.",
+  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 PR heads in the historical inventory; current GitHub inventory is 55 open PRs as of 2026-12-08. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json, batch-13-thesis-source-versions.json and phase6_execution_refresh for bounded execution evidence.",
   "products": [
     {
       "id": 1,
@@ -301,7 +301,10 @@
         "supabase/migrations/20261114063216_account_deletion_lifecycle.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
+      "open_prs": [
+        892,
+        896
+      ],
       "automated_test_files": [
         "tests/complete-products.test.mjs",
         "tests/e2e-products.mjs",
@@ -2791,7 +2794,9 @@
         "supabase/migrations/20261204170000_personalized_onboarding_goals.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
+      "open_prs": [
+        894
+      ],
       "automated_test_files": [
         "tests/personalized-onboarding.test.mjs"
       ],
@@ -3384,12 +3389,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        392,
-        332,
-        331,
-        94,
+        90,
         93,
-        90
+        94,
+        331,
+        332,
+        392,
+        892,
+        893,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/project-budget.test.mjs",
@@ -3706,14 +3715,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        379,
-        331,
-        321,
-        315,
-        203,
-        94,
+        90,
         93,
-        90
+        94,
+        203,
+        315,
+        321,
+        331,
+        379,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/discovery-candidate-budget.test.mjs",
@@ -3993,8 +4004,9 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
+        331,
         332,
-        331
+        896
       ],
       "automated_test_files": [
         "tests/literature-review-methods-audit.test.mjs",
@@ -4958,5 +4970,233 @@
       "product_statuses_changed": 0
     },
     "limitations": "This is not a behavioral, security, accessibility, performance, hosted-acceptance or competitive-capability audit. All 77 products remain classified Partially implemented; manual roadmap criteria are unchanged."
+  },
+  "current_pr_inventory": {
+    "snapshot_date": "2026-12-08",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "open_pr_count": 55,
+    "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 55."
+  },
+  "phase6_execution_refresh": {
+    "date": "2026-12-08",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "scope": "Exact-head CI refresh for #896/#894; current open-PR count; read-only Supabase/Vercel identity checks; reconciliation of source-review evidence. No 77-product behavior re-audit.",
+    "exact_head_candidates": [
+      {
+        "pr": 896,
+        "head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+        "checks": {
+          "build": {
+            "id": 48161978401,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48161978290,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48161978279,
+            "result": "PASS"
+          }
+        },
+        "local": "npm run check reported 2,013 passing tests",
+        "deployment": "Vercel status FAILURE (build-rate-limit); no usable Preview",
+        "acceptance": "synthetic browser fixtures only; hosted two-account acceptance NOT RUN"
+      },
+      {
+        "pr": 894,
+        "head": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+        "checks": {
+          "build": {
+            "id": 48154512529,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48154512546,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48154512442,
+            "result": "PASS"
+          },
+          "disposable_postgres_supabase": {
+            "id": 48154512743,
+            "result": "PASS"
+          }
+        },
+        "deployment": {
+          "status_context": "success",
+          "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+          "deployment_source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "deployment_state": "CANCELED",
+          "ready_state": "CANCELED",
+          "reason": "ignored-build-step; not a usable Preview"
+        },
+        "acceptance": "hosted staging migration and two-account acceptance NOT RUN"
+      }
+    ],
+    "staging_identity": {
+      "verified": false,
+      "reason": "Supabase connector lists live EYLO project and an unrelated inactive project only; no distinct staging ref. Organization plan is Free."
+    },
+    "local_migration_plan": {
+      "verified": true,
+      "remote_application_authorized": false,
+      "remote_history_verified": false,
+      "selected": 46,
+      "excluded": 6,
+      "plan_issues": 0,
+      "history_risks": 4
+    },
+    "pr_audit": {
+      "current_open_count": 55,
+      "fully_reviewed_individually_identified": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b"
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a"
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf"
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd"
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f"
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8"
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4"
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861"
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a"
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d"
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e"
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386"
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49"
+        }
+      ],
+      "partially_reviewed": [
+        {
+          "pr": 814,
+          "review_sha": "3a91480e339a98e6f459658e5f5c5cdedef21081"
+        },
+        {
+          "pr": 660,
+          "review_sha": "2b4de6f096d299cad5fdcf10252593a985e14217"
+        }
+      ],
+      "historical_unmapped_claims": {
+        "reported_count": 7,
+        "source": "earlier 20/54 report",
+        "state": "requires revalidation; PR numbers and SHAs not retained; not counted as individually verified"
+      },
+      "open_without_recorded_review_evidence": 33,
+      "note": "The verified individual count is 13 full + 2 partial; the earlier seven additional reviews are preserved as an unresolved historical claim, not erased or assigned invented IDs.",
+      "review_records": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b",
+          "assessment": "EYRA Memory cancellation is scoped to the initiating account; disabled controls persist while cancellation completes."
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a",
+          "assessment": "Atomic project creation receipts compare embedded evidence metadata and EYRA analysis with returned saved-paper rows."
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf",
+          "assessment": "Discovery project/evidence writes are bound to initiating owner and report confirmed links, conflicts, failures and account changes."
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+          "assessment": "Frozen integration candidate: source changes from #892/#893/#895 plus institution source provenance and synthetic browser fixtures; exact-head workflows pass."
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "assessment": "Expected-owner RPC migration, safe cross-version failures, grants, retry idempotency and disposable Supabase acceptance; no hosted migration."
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8",
+          "assessment": "Resize/overflow browser instrumentation is already represented on current main; PR base is stale."
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4",
+          "assessment": "Tracker content is superseded by later tracker history already on main."
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861",
+          "assessment": "@types/node update: Build and Quality pass on stale base; Product Quality fails an offline-shell text timeout."
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a",
+          "assessment": "lucide-react package/lock update; all recorded workflows green on stale base."
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d",
+          "assessment": "TypeScript 7 removes baseUrl; Quality and Product Quality fail until tsconfig compatibility is addressed."
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e",
+          "assessment": "Vite 8 conflicts with plugin-react 4.7 peer range; npm ci fails."
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386",
+          "assessment": "Grouped development dependency update; recorded workflows green on stale base."
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49",
+          "assessment": "upload-artifact v4 to v7 workflow-only change; recorded workflows green on stale base."
+        }
+      ]
+    },
+    "product_statuses_changed": 0,
+    "products_remain_partially_implemented": 77,
+    "limitations": [
+      "No verified hosted staging identity or remote migration-history review",
+      "Vercel success context for #894 points to a canceled deployment",
+      "No source-matched READY Preview for #896",
+      "No authorized two-account hosted acceptance",
+      "No product promoted to staging or production verified"
+    ]
   }
 }
