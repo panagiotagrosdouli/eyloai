@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildResearchGapCoverage } from '../src/lib/research-gap-coverage.mjs';
 import { researchPaperIdentity, saveDiscoveredGapPaper } from '../src/lib/research-gap-literature-save.mjs';
+import { summarizeDiscoveryProjectOutcomes } from '../src/lib/discovery-project-outcomes.mjs';
 
 test('retrieval coverage preserves available and unavailable source status', () => {
   const coverage = buildResearchGapCoverage({
@@ -40,6 +41,37 @@ test('live source records are saved with source metadata and selected project as
   assert.equal(saved.project_id, 'project-1');
   assert.equal(created.source_index, 'OpenAlex');
   assert.deepEqual(owners, [['filter', 'owner-a'], ['create', 'owner-a']]);
+});
+
+test('a session switch before evidence persistence blocks the old project owner from writing', async () => {
+  let created = false;
+  const entities = { SavedPaper: {
+    filter: async (_filters, _sort, _limit, expectedOwnerId) => {
+      assert.equal(expectedOwnerId, 'owner-a');
+      throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+    },
+    create: async () => { created = true; throw new Error('must not create'); },
+  } };
+  await assert.rejects(saveDiscoveredGapPaper({
+    entities,
+    paper: { id: 'W-switched', title: 'Evidence study' },
+    project: { id: 'project-a', title: 'Owner A project' },
+    expectedOwnerId: 'owner-a',
+  }), { code: 'ENTITY_OWNER_CHANGED' });
+  assert.equal(created, false);
+});
+
+test('partial project writes distinguish confirmed links, existing-project conflicts, and failed links', () => {
+  assert.deepEqual(summarizeDiscoveryProjectOutcomes([
+    { status: 'fulfilled', value: { kind: 'papers', linked: true } },
+    { status: 'fulfilled', value: { kind: 'researchers', linked: false, conflict: true } },
+    { status: 'rejected', reason: new Error('network timeout') },
+  ]), {
+    linkedCounts: { papers: 1, researchers: 0, opportunities: 0 },
+    linkConflicts: 1,
+    failedLinks: 1,
+    linkIssues: 2,
+  });
 });
 
 test('incomplete scholarly identity warning persists with the source record', async () => {
@@ -118,4 +150,9 @@ test('discovery project flow binds project and all follow-up records to its init
   assert.match(page, /saveOrAttach\('SavedPaper'[\s\S]*?project, expectedOwnerId\)/);
   assert.match(page, /saveOrAttach\('SavedResearcher'[\s\S]*?project, expectedOwnerId\)/);
   assert.match(page, /saveOrAttach\('SavedOpportunity'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /setProjectCreated\(\{ \.\.\.project, ownerId: expectedOwnerId/);
+  assert.equal((page.match(/projectCreated\?\.ownerId/g) || []).length, 1);
+  assert.match(page, /\{activeProject && \(/);
+  assert.match(page, /Account changed during project creation/);
+  assert.match(page, /Project created; evidence status is unconfirmed/);
 });
