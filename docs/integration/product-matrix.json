@@ -5143,8 +5143,8 @@
         "source": "earlier 20/54 report",
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted as individually verified"
       },
-      "open_without_recorded_review_evidence": 28,
-      "note": "The verified individual count is 19 full + 2 partial; seven earlier claimed reviews remain unmapped and are preserved as revalidation debt. The remaining 28 open PRs have no recorded review evidence in this manifest. Current open count 56 includes the newly created PR #898.",
+      "open_without_recorded_review_evidence": 35,
+      "note": "The current inventory has 19 individually identified full reviews, 2 partial reviews, and 35 PRs without attributable review records (56 open total). Seven earlier claimed reviews remain unmapped and are preserved as non-additive revalidation debt because they may overlap individually identified PRs.",
       "review_records": [
         {
           "pr": 892,
