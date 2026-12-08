@@ -24,12 +24,12 @@ The rollout has no zero-interruption compatibility window for onboarding-goal sa
 
 | Classification | Count | Individually identified evidence |
 |---|---:|---|
-| Fully source-reviewed at recorded exact SHAs | 13 | #892, #893, #895, #896, #894, #868, #830, #785, #784, #783, #782, #781, #780. Current SHAs are listed in the PR evidence matrix refresh and GitHub inventory. |
+| Fully source-reviewed at recorded exact SHAs | 19 | Prior 13 IDs plus #490, #528, #597, #621, #384 and the narrow #898 fix; exact heads are recorded in `phase6_execution_refresh`. |
 | Partially reviewed | 2 | #814 `3a91480e339a98e6f459658e5f5c5cdedef21081`; #660 `2b4de6f096d299cad5fdcf10252593a985e14217`. |
 | Previously reported reviewed, but requires revalidation | 7 claimed in the earlier “20/54” report | That report did not retain the seven PR numbers or reviewed SHAs. They are preserved as a historical count but cannot responsibly be assigned to individual PRs from current records. They are not counted as independently verified complete reviews in this manifest. |
-| No review evidence in the reconciled manifest | 33 current open PRs | 55 current open PRs minus 13 individually verified full reviews, 2 partial reviews, and 7 historical claims pending identity reconciliation. |
+| No review evidence in the reconciled manifest | 28 current open PRs | 56 current open PRs minus 19 individually verified full reviews, 2 partial reviews, and 7 historical claims pending identity reconciliation. |
 
-The reproducible individual-ID tally is **13 fully reviewed + 2 partial + 33 with no recorded review evidence among the current 55**, plus a separate unresolved historical claim of seven previously reviewed PRs. The earlier 20/54 total is not discarded, but without its member list and SHAs it is not an auditable current cumulative count. The 13 complete IDs do not overlap one another: #868 and #830 are source-reviewed but superseded; #892/#893/#895 are source-reviewed and incorporated into candidate #896; PRs #894/#896 are independent open candidates. Inventory refresh date: 2026-12-08.
+The reproducible individual-ID tally is **19 fully reviewed + 2 partial + 28 with no recorded review evidence among the current 56**, plus a separate unresolved historical claim of seven previously reviewed PRs. The earlier 20/54 total is not discarded, but without its member list and SHAs it is not an auditable current cumulative count. The 19 complete IDs do not overlap one another: #868 and #830 are source-reviewed but superseded; #892/#893/#895 are source-reviewed and incorporated into candidate #896; PRs #894/#896 are independent open candidates; #898 is a new narrow candidate and is source-reviewed at its current head. #490/#528/#597/#621/#384 were added after source-to-main reconciliation on this refresh. Inventory refresh date: 2026-12-08. The inventory was 55 open before the newly created #898; after #898, current open count is 56.
 
 ### Execution record — PHASE6-2026-12-08
 
@@ -333,3 +333,48 @@ The canonical 77-product registry below is inherited from the earlier audit and 
 ## Research Data Lab — multicollinearity diagnostic (2026-12-06)
 
 - Verified statsmodels' official VIF definition and inverse-correlation-matrix calculation; implemented per-predictor VIF in EYLO OLS diagnostics, UI and reproducible CSV. An analytical correlated-predictor fixture and orthogonal-predictor fixture verify VIF=2 and VIF=1 respectively. This is a descriptive diagnostic with no universal cutoff; it does not mark the Research Data Lab manual roadmap criterion complete. See `docs/integration/competitor-audit-2026-12-06-linear-regression.md`.
+
+
+### First backlog cleanup package — exact source-to-main reconciliation (2026-12-08)
+
+| PR | Exact source SHA | Equivalent implementation on current main | Remaining unique changes | Recommendation (owner decides) |
+|---|---|---|---|---|
+| #868 | `a7e8e714071398a157f2d85febbb495bc6e627a8` | Responsive overflow browser assertion and animation-frame settling are present in `tests/e2e-company-landing.mjs`; current main includes the test refresh through later landing work. | No unique functional change. Tracker handover text is superseded by this canonical tracker. | Close as superseded after owner review. |
+| #830 | `664a8bef005808cbc7aadd550d3962db9de982e4` | Its master execution tracker is now in main as `docs/EYLO_MASTER_EXECUTION_TRACKER.md`, further refreshed in this Phase 6 evidence branch. | No unique functional change. | Close as superseded after owner review. |
+| #490 | `ef6ea666ad13620ced81c60a14597744d9b71689` | `scripts/check-full-platform-readiness.mjs`, `src/lib/full-platform-readiness.mjs`, `src/lib/route-source-inventory.mjs`, product matrix and focused tests provide the same fail-closed 77-product readiness gate on main. | No unique functional change identified; main uses `release:full-platform` rather than the old `release:full-readiness` alias. | Close as superseded after owner confirms current gate is the intended replacement. |
+| #528 | `d971c6cb4a11e2f2194029274a11c43b6fb7ad1e` | Main has the manual Task Automations route, auth request deadlines, EYRA provider recovery, safe monitoring records and incomplete-workspace export reporting in corresponding source modules/tests. | None found in the PR's described scope; recurring automation remains intentionally absent. | Close as represented by newer main implementations after owner review. |
+| #597 | `d02c4f268011c5d47a957bad16b34997e57d7b92` | Main has the two-account Files acceptance runner/tests and optional non-billing release probe. Current tests remain fixture-backed; no hosted acceptance is claimed. | No unique source behavior found. Historical hosted status prose is stale and does not establish current staging. | Close as represented by main; do not treat it as hosted acceptance evidence. |
+| #621 | `a4e8173988bdd493fef20e1355abf245082966d5` | Main has the call-grounded grant proposal workflow, persistence/version checks, validation and tests, including integration commits `19e890369`, `c5aa392c7`, `2ec1b446f`. | No unique grant-workflow behavior identified in the reviewed summary/source inventory. | Close as integrated/evolved after owner confirms the current implementation. |
+| #384 | `033675836ced7a5eb9d1fb86827359c1fe976996` | Main stamps exact deployment SHA (`scripts/stamp-release.mjs`), checks it in public smoke, reports server deployment identity (`server/deployment-status.js`), and gates capabilities/billing safely. Current Stripe test-mode contract uses `EYLO_BILLING_TEST_ENABLED` plus staging identity checks; scheduled monitoring/analytics remain off until configured/accepted. | No unique functional behavior found that is safe to enable now. Env name differs; retain explicit owner review of current disabled Stripe test-mode path before closing. | Close as superseded only after owner accepts the fail-closed replacements and that test-mode checkout remains disabled pending staging; otherwise keep open for a narrowly scoped replacement. |
+
+Evidence method: fetched current PR metadata and exact heads from GitHub, compared claimed behavior with the current-main worktree at `f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755`, and checked implementation/test paths. Recommendations are not closure actions. PR #892/#893/#895 are conditional-closure candidates only after #896 is owner-approved, merged, post-merge CI passes, and its matching Preview/two-account acceptance is completed. No PR was closed here.
+
+### Functional workflow review — Discovery → Library → Projects → EYRA
+
+Current code supports provider-linked scholarly retrieval (`src/lib/eyra-api.js` and Discovery), safe source links in `src/components/discovery/SourceRecordDetails`, persistence through canonical `saveScholarlyPaper`, owner-scoped Library reads/links (`src/lib/library-view.mjs`, `src/pages/Library.jsx`), project creation and project context in `src/pages/ProjectDetail.jsx`. Research Gap Finder restores saved Library evidence and project context on reload. Current authenticated browser flows in `tests/e2e-auth.mjs` use isolated PostgREST/provider-shaped fixtures and explicitly do not claim live provider or production RLS acceptance.
+
+Confirmed defect: `DiscoveryResults.createProject` disabled its button through React state but lacked a synchronous in-flight guard, allowing two activations before the render. A `useRef` lock now blocks the second request and resets in `finally`; focused regression coverage is in `tests/project-creation-lock.test.mjs`. Remaining limits: ambiguous network timeout after server-side project creation can still require a later idempotency key at the API boundary; provider availability, source reachability, two-account RLS, and cross-session hosted recovery still require real acceptance. This fix is on the narrow branch `fix/discovery-project-idempotency`, not #896. Synthetic browser fixtures must remain labeled as fixtures.
+
+### Infrastructure blocker owner actions
+
+- **Supabase staging:** no distinct staging project is connected; current organization is Free. Configure/identify a separate isolated project and provide its ref. Local Supabase + Docker is a free engineering alternative, but cannot verify hosted migration history, Auth or two-account RLS. Engineering can continue with local disposable DB and code review.
+- **Migration history:** duplicate legacy `20260803` versions and legacy timestamp `20261110_native_video_meetings` create reconciliation risk. Owner must authorize verified staging access; engineering can prepare fingerprints and a dry-run without hosted apply. Do not use production or the unrelated inactive project.
+- **Vercel Preview:** #896 Vercel failed on rate limit; #894's green Git status points to an exact-SHA deployment record that is canceled, so neither is a usable Preview. Owner should ensure project/repository integration and obtain a READY deployment with exact SHA. A free deployment quota may suffice after limits reset; no upgrade assumed. Engineering can continue GitHub CI and local preview.
+- **Auth/email:** hosted auth confirmation, password reset and email delivery are unverified. Configure the staging Supabase Auth URL/redirect allow-list and a verified sender/provider plus recipient; prove delivery in staging. Local tests can continue without hosted email.
+- **OpenAI:** server-side `OPENAI_API_KEY` and allowed model (`OPENAI_MODEL`) are prerequisites for real AI acceptance. Owner configures a restricted staging key and budget/usage cap; deterministic fixtures/local code tests are the free alternative, but do not prove hosted AI.
+- **Stripe:** billing is deliberately disabled until test-mode secrets, test webhook, reviewed staging identity/ref and HTTPS Preview origin are configured. Owner configures only Stripe test-mode credentials and webhook on isolated staging and authorizes checkout acceptance; no paid alternative is needed for test mode. Engineering can test fail-closed behavior and unit/API contracts independently.
+- **Contact email:** configure `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, verified `RESEND_FROM_EMAIL`; keep `CONTACT_PUBLIC_ENABLED=0` until delivery is verified. Free/local fixture tests do not prove delivery.
+
+## Phase 6 task completion status
+
+- #896 remains frozen and requires owner merge approval; no new commit was added to it.
+- #894 remains unexecuted against hosted staging; runbook is prepared and no migration/deploy was performed.
+- Canonical audit and matrix refresh are proposed through docs-only PR #897, based on main; merge remains owner-controlled.
+- The first seven-PR closure package is decision-ready; no PR was closed.
+- Discovery project double-submit guard is implemented in draft PR #898 at `e0d09641110e80a45d5b8be5d70bebc2ad9160a5`; focused tests and full local check pass. Local authenticated browser execution cannot launch because Chromium is absent; Product Quality CI result is to be refreshed against this exact head.
+- Release readiness remains NO-GO while isolated hosted acceptance and exact-SHA Preview remain unresolved.
+
+### PR #898 source review
+
+- Exact head `e0d09641110e80a45d5b8be5d70bebc2ad9160a5`, based on current main. It adds a 6-line synchronous in-flight lock to `DiscoveryResults.jsx` plus the extracted lock primitive and two unit cases. Exact head must retain the complete original component (reviewed file size matches local `git` contents); no unrelated source deletion.
+- Local `npm run check` passes on the matching source tree: imports, both typechecks, lint, 2,010 tests, production build and bundle budget. Product Quality CI is the browser gate; local Playwright was blocked by missing Chromium. Release validators correctly remain NO-GO.
