@@ -5321,7 +5321,8 @@
         "build": 48169724014,
         "quality_gate": 48169723970,
         "product_quality": 48169724114,
-        "status": "IN_PROGRESS"
+        "browser_auth_regression": "PASS",
+        "broader_product_quality": "IN_PROGRESS"
       }
     },
     "acceptance_limitations": [
