@@ -10,6 +10,12 @@ const ownerMismatch = () => Object.assign(
 );
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const canonicalJson = value => Array.isArray(value)
+  ? value.map(canonicalJson)
+  : isRecord(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalJson(value[key])]))
+    : value;
+const matchesJson = (left, right) => JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
 
 /** @param {any} data @param {{inviteId?: string, teamId?: string, recipientId?: string}} [options] */
 export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recipientId } = {}) {
@@ -52,10 +58,11 @@ export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds
   const snapshots = new Map(papers.map(paper => [paper.id, paper]));
   const embedded = new Set();
   for (const paper of project.data.evidence_papers) {
+    const persisted = isRecord(paper) ? snapshots.get(paper.id) : null;
     if (!isRecord(paper) || embedded.has(paper.id) || !snapshots.has(paper.id)
         || paper.user_id !== ownerId || !isRecord(paper.data)
         || paper.data.id !== paper.id || paper.data.project_id !== project.id
-        || paper.data.project_title !== expectedTitle) throw invalidReceipt();
+        || paper.data.project_title !== expectedTitle || !matchesJson(paper, persisted)) throw invalidReceipt();
     embedded.add(paper.id);
   }
   if (embedded.size !== expected.size) throw invalidReceipt();
