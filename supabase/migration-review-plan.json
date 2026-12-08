@@ -48,7 +48,8 @@
     "20261204170000_personalized_onboarding_goals.sql",
     "20261204190000_universal_learning_search.sql",
     "20261204200000_supervision_first_revision_validation.sql",
-    "20261204210000_supervision_idempotent_submission.sql"
+    "20261204210000_supervision_idempotent_submission.sql",
+    "20261208110000_onboarding_goal_owner_binding.sql"
   ],
   "files": [
     {
@@ -362,6 +363,12 @@
       "sha256": "bc600505f1b0ac5d973c820b8289c271bf04579ce24e76d2c0a1beb355c6b017",
       "classification": "canonical-local-replay",
       "reason": "Bind supervision submission retries to an owner-scoped UUID and exact immutable snapshot; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261208110000_onboarding_goal_owner_binding.sql",
+      "sha256": "918c246dec1d8e06a986112ca04b46515f91448d2c4d2fbe1d885eedefffb9f9",
+      "classification": "canonical-local-replay",
+      "reason": "Bind the authenticated database owner to the onboarding request owner so an account switch before RPC dispatch cannot mutate the wrong account. Disposable replay only; no hosted migration authorization."
     }
   ]
 }

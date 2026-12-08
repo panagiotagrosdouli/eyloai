@@ -7,7 +7,7 @@ WITH expected(signature) AS (VALUES
  ('public.create_research_project_with_papers(text,text,text,jsonb)'),
  ('public.set_eyra_memory_consent(boolean)'),
  ('public.search_eyra_memory(text,integer)'),
- ('public.save_onboarding_life_goal(text,text)'),
+ ('public.save_onboarding_life_goal(uuid,text,text)'),
  ('public.search_learning_records(text,text,integer,integer)'),
  ('public.submit_supervision_snapshot(uuid,uuid,text,text)')
 ), rpc AS (

@@ -1,5 +1,5 @@
 -- Determine capabilities before switching to the authenticated fixture role.
-select to_regprocedure('public.save_onboarding_life_goal(text,text)') is not null as onboarding_rpc_present,
+select to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is not null as onboarding_rpc_present,
        to_regprocedure('public.submit_supervision_snapshot(uuid,uuid,text,text)') is not null as submission_rpc_present \gset
 create function pg_temp.verify_products(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Product assertion failed: %',message;end if;end$$;
 insert into auth.users(id) values('00000000-0000-4000-8000-000000000003') on conflict do nothing;
@@ -31,11 +31,16 @@ end$$;
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
 \if :onboarding_rpc_present
 do $$declare first_goal jsonb;retry_goal jsonb;begin
-  if to_regprocedure('public.save_onboarding_life_goal(text,text)') is null then
+  if to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is null then
     raise exception 'Personalized onboarding goal RPC is missing';
   end if;
-  first_goal := public.save_onboarding_life_goal('Finish my literature review','research');
-  retry_goal := public.save_onboarding_life_goal('Finish my literature review','research');
+  begin
+    perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
+    raise exception 'Onboarding RPC accepted a different expected owner';
+  exception when insufficient_privilege then null; end;
+  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title'='Wrong owner sentinel'),'mismatched expected owner leaves no goal row');
+  first_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
+  retry_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
   perform pg_temp.verify_products(first_goal->>'id'=retry_goal->>'id','onboarding goal retry returns the canonical goal');
   perform pg_temp.verify_products(first_goal->>'user_id'=auth.uid()::text,'onboarding goal belongs to the authenticated owner');
   perform pg_temp.verify_products((select count(*)=1 from life_goals where user_id=auth.uid() and data->>'onboarding_key'='onboarding:research:finish my literature review'),'onboarding goal has one canonical stored row');
