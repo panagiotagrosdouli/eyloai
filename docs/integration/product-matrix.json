@@ -5125,11 +5125,7 @@
         },
         {
           "pr": 898,
-          "review_sha": "e0d09641110e80a45d5b8be5d70bebc2ad9160a5"
-        },
-        {
-          "pr": 897,
-          "review_sha": "3cc2c4710a9ecb5f5ce8938d87b1f5106fc27f3f"
+          "review_sha": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c"
         }
       ],
       "partially_reviewed": [
@@ -5147,8 +5143,8 @@
         "source": "earlier 20/54 report",
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted as individually verified"
       },
-      "open_without_recorded_review_evidence": 34,
-      "note": "The current inventory has 20 individually identified full reviews, 2 partial reviews, and 34 PRs without attributable review records (56 open total). Seven earlier claimed reviews remain unmapped and are preserved as non-additive revalidation debt because they may overlap individually identified PRs.",
+      "open_without_recorded_review_evidence": 35,
+      "note": "The current inventory has 19 individually identified full reviews, 2 partial reviews, and 35 PRs without attributable review records (56 open total). Seven earlier claimed reviews remain unmapped and are preserved as non-additive revalidation debt because they may overlap individually identified PRs. Docs evidence PR #897 is not included in the audit total while its own contents are being finalized.",
       "review_records": [
         {
           "pr": 892,
@@ -5242,13 +5238,8 @@
         },
         {
           "pr": 898,
-          "review_sha": "e0d09641110e80a45d5b8be5d70bebc2ad9160a5",
-          "assessment": "Narrow Discovery duplicate-project correction: synchronous ref lock acquired before first await and released in finally; complete source restored and reviewed; 2 focused tests and full local check pass, Product Quality CI pending."
-        },
-        {
-          "pr": 897,
-          "review_sha": "3cc2c4710a9ecb5f5ce8938d87b1f5106fc27f3f",
-          "assessment": "Docs-only Phase 6 evidence package; tracker and product matrix were source reviewed, JSON parsed, diff whitespace checked and verified identical on the remote branch."
+          "review_sha": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c",
+          "assessment": "Discovery duplicate-project correction includes synchronous ref lock, focused unit tests, and synthetic authenticated browser test asserting two same-turn button clicks yield one project insert; local full check passes, exact-head CI pending."
         }
       ],
       "backlog_cleanup_review": {
@@ -5324,7 +5315,14 @@
       "change": "synchronous in-flight guard for Discovery project creation",
       "test": "tests/project-creation-lock.test.mjs",
       "pr": 898,
-      "head": "e0d09641110e80a45d5b8be5d70bebc2ad9160a5"
+      "head": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c",
+      "browser_test": "tests/e2e-auth.mjs",
+      "ci_runs": {
+        "build": 48169724014,
+        "quality_gate": 48169723970,
+        "product_quality": 48169724114,
+        "status": "IN_PROGRESS"
+      }
     },
     "acceptance_limitations": [
       "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
