@@ -1471,6 +1471,71 @@ try {
     'the new research journey must fit a 320px mobile viewport');
   console.log('Research Journey authenticated empty-project and 320px mobile navigation passed against isolated fixtures.');
 
+  // Exercise institution cards with source-shaped fixtures through the real
+  // Discovery route. Invalid source URLs remain unlinked and an OpenAlex
+  // institution outage is disclosed separately from a healthy empty result.
+  const institutionPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const institutionUser = { ...testUser, id: 'eylo-institution-e2e-user', email: 'institution@example.org' };
+  const institutionJson = async (route, value, status = 200, contentType = 'application/json') => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' } });
+      return;
+    }
+    await route.fulfill({ status, contentType, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: typeof value === 'string' ? value : JSON.stringify(value) });
+  };
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/token?grant_type=password', route => institutionJson(route, {
+    access_token: 'eylo-institution-e2e-token', token_type: 'bearer', expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'eylo-institution-e2e-refresh', user: institutionUser,
+  }));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/user**', route => institutionJson(route, institutionUser));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/rest/v1/**', route => institutionJson(route, []));
+  await institutionPage.route('https://api.openalex.org/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/institutions')) {
+      if (url.searchParams.get('search') === 'institution-provider-outage') {
+        return institutionJson(route, { message: 'synthetic provider unavailable' }, 503);
+      }
+      return institutionJson(route, { results: [
+        { id: 'https://openalex.org/I100', display_name: 'Fixture Research University', type: 'education', country_code: 'GR', works_count: 42, cited_by_count: 317, homepage_url: 'https://example.edu/research' },
+        { id: 'https://openalex.org/I101', display_name: 'Fixture Institute', type: '', works_count: 0, cited_by_count: 0, homepage_url: 'javascript:alert(1)' },
+      ] });
+    }
+    return institutionJson(route, { results: [] });
+  });
+  await institutionPage.route('https://export.arxiv.org/**', route => institutionJson(route, '<feed xmlns="http://www.w3.org/2005/Atom"></feed>', 200, 'application/atom+xml'));
+  await institutionPage.route('https://www.ebi.ac.uk/**', route => institutionJson(route, { resultList: { result: [] } }));
+  await institutionPage.route('https://api.crossref.org/**', route => institutionJson(route, { message: { items: [], 'total-results': 0 } }));
+  await institutionPage.route('https://api.semanticscholar.org/**', route => institutionJson(route, { data: [] }));
+  await institutionPage.route('**/api/opportunities*', route => institutionJson(route, { items: [] }));
+  await institutionPage.goto(`${baseUrl}/login`);
+  await institutionPage.getByLabel('Email address').fill(institutionUser.email);
+  await institutionPage.getByLabel('Password').fill('Test-password-123');
+  await institutionPage.getByRole('button', { name: 'Continue with password' }).click();
+  await institutionPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
+  await institutionPage.goto(`${baseUrl}/search?q=institution-cards-valid`);
+  await institutionPage.getByText('"institution-cards-valid"', { exact: true }).waitFor();
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
+  await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
+  await institutionPage.getByText('Fixture Research University', { exact: true }).waitFor();
+  const validInstitution = institutionPage.locator('details').filter({ hasText: 'Fixture Research University' });
+  await validInstitution.locator('summary').click();
+  const validInstitutionSource = validInstitution.getByRole('link', { name: 'Open original source for Fixture Research University' });
+  await validInstitutionSource.waitFor();
+  assert.equal(await validInstitutionSource.getAttribute('href'), 'https://example.edu/research');
+  const invalidInstitution = institutionPage.locator('details').filter({ hasText: 'Fixture Institute' });
+  await invalidInstitution.locator('summary').click();
+  assert.equal(await invalidInstitution.getByText('No additional description was provided by the retrieved record.').count(), 1);
+  assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
+  assert.equal(await institutionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
+    'institution cards and disclosures must fit a 390px mobile viewport');
+  await institutionPage.goto(`${baseUrl}/search?q=institution-provider-outage`);
+  await institutionPage.getByText('"institution-provider-outage"', { exact: true }).waitFor();
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('status').getByText(/OpenAlex institution search is unavailable/).waitFor();
+  await institutionPage.getByText('No institutions found for this topic.', { exact: true }).waitFor({ state: 'detached' });
+  console.log('Discovery institution browser checks passed: OpenAlex coverage caveat, accessible source disclosure, safe URL handling, missing metadata, mobile layout, and partial-provider failure attribution. Synthetic fixtures only.');
+
   // Verify sign-out actually invalidates the session and protects private routes.
   await dataLab.setViewportSize({ width: 1365, height: 900 });
   await dataLab.route('**/auth/v1/logout**', route => route.fulfill({

@@ -91,6 +91,8 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
   const { toast } = useToast();
   const { user } = useAuth();
+  const institutionProviderUnavailable = (results.source_status || []).some(source =>
+    source.id === 'institutions' && source.status === 'unavailable');
   const activeProject = projectCreated?.ownerId === user?.id ? projectCreated : null;
   const navigate = useNavigate();
 
@@ -798,13 +800,18 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             <p role="note" className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">
               OpenAlex-indexed works and citation counts describe database coverage. They are not independently verified measures of institutional quality or performance.
             </p>
+            {institutionProviderUnavailable && (
+              <p role="status" className="mt-2 text-xs leading-5 text-amber-600">
+                OpenAlex institution search is unavailable. Other discovery sources may still have results, so this institution list may be incomplete.
+              </p>
+            )}
           </div>
-          {results.institutions?.length === 0 ? (
+          {results.institutions?.length === 0 && !institutionProviderUnavailable ? (
             <div className="p-8 rounded-xl border border-dashed border-border text-center">
               <Building2 size={20} className="text-muted-foreground mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">No institutions found for this topic.</p>
             </div>
-          ) : (
+          ) : results.institutions?.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {results.institutions.map((inst, i) => (
                 <div key={i} className="p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow">
@@ -824,7 +831,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
         </motion.div>
       )}
 
