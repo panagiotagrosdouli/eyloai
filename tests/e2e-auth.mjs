@@ -1460,6 +1460,58 @@ try {
   assert.equal(await dataLab.getByRole('button', { name: 'Find research gaps' }).isDisabled(), true,
     'one saved paper is still below the two-paper analysis requirement');
   console.log('Research Gap Finder browser flow passed with provider-shaped fixtures and isolated authenticated persistence; live providers and production RLS were not exercised.');
+
+  // Exercise the real DiscoveryResults project button with synthetic provider
+  // responses and a delayed PostgREST write. Two synchronous click events must
+  // produce one insert even before React can disable the button.
+  await dataLab.route('**/api/discovery**', async route => {
+    const provider = new URL(route.request().url()).searchParams.get('provider');
+    const fixtures = {
+      openalex_works: { results: [], meta: { count: 0 } },
+      openalex_authors: { results: [] },
+      openalex_institutions: { results: [] },
+      europe_pmc: { resultList: { result: [] }, nextCursorMark: '*' },
+      crossref: { message: { items: [] } },
+      semantic_scholar: { data: [] },
+      arxiv: '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>',
+    };
+    if (!Object.hasOwn(fixtures, provider)) throw new Error(`Unexpected discovery provider: ${provider}`);
+    await route.fulfill({ status: 200, contentType: provider === 'arxiv' ? 'application/atom+xml' : 'application/json', body: typeof fixtures[provider] === 'string' ? fixtures[provider] : JSON.stringify(fixtures[provider]) });
+  });
+  await dataLab.route('**/api/opportunities**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+  let discoveryProjectInsertCount = 0;
+  let releaseDiscoveryProjectInsert;
+  let markDiscoveryProjectInsertStarted;
+  const discoveryProjectInsertStarted = new Promise(resolve => { markDiscoveryProjectInsertStarted = resolve; });
+  const discoveryProjectInsertGate = new Promise(resolve => { releaseDiscoveryProjectInsert = resolve; });
+  await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/projects**', async route => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return sendAuthJson(route, []);
+    if (request.method() === 'GET') return sendAuthJson(route, []);
+    if (request.method() !== 'POST') throw new Error(`Unexpected Discovery project method: ${request.method()}`);
+    discoveryProjectInsertCount++;
+    const payload = request.postDataJSON();
+    markDiscoveryProjectInsertStarted();
+    await discoveryProjectInsertGate;
+    const row = { id: 'discovery-project-double-click', user_id: testUser.id, data: payload.data, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    await route.fulfill({ status: 201, contentType: 'application/vnd.pgrst.object+json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(row) });
+  });
+  await dataLab.goto(`${baseUrl}/workspace/literature-search?q=double-submit%20fixture%20topic`);
+  const createDiscoveryProjectButton = dataLab.getByRole('button', { name: 'Create Project', exact: true });
+  await createDiscoveryProjectButton.waitFor({ timeout: 30000 });
+  await dataLab.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(item => item.textContent?.includes('Create Project'));
+    if (!button) throw new Error('Discovery project action was not rendered.');
+    button.click();
+    button.click();
+  });
+  await discoveryProjectInsertStarted;
+  releaseDiscoveryProjectInsert();
+  await dataLab.getByText('Project workspace created', { exact: true }).waitFor({ timeout: 30000 });
+  assert.equal(discoveryProjectInsertCount, 1, 'same-turn clicks create only one project record');
+  await dataLab.getByRole('link', { name: 'Open Project', exact: true }).waitFor();
+  console.log('Discovery project creation accepted two same-turn clicks as one owner-scoped insert against an isolated PostgREST fixture; no hosted provider, RLS or production acceptance is claimed.');
+
   // A newly authenticated researcher with no projects receives a useful,
   // private, fully navigable first-step state rather than invented progress.
   await dataLab.goto(`${baseUrl}/research-journey`);
