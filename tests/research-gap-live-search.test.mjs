@@ -23,20 +23,23 @@ test('retrieval coverage preserves available and unavailable source status', () 
 
 test('live source records are saved with source metadata and selected project association', async () => {
   let created;
+  const owners = [];
   const entities = {
     SavedPaper: {
-      filter: async () => [],
-      create: async (record) => { created = { id: 'saved-1', ...record }; return created; },
+      filter: async (...args) => { owners.push(['filter', args.at(-1)]); return []; },
+      create: async (record, ownerId) => { owners.push(['create', ownerId]); created = { id: 'saved-1', ...record }; return created; },
     },
   };
   const saved = await saveDiscoveredGapPaper({
     entities,
     paper: { id: 'W1', title: 'Evidence study', authors: 'A. Author', source_index: 'OpenAlex', url: 'https://openalex.org/W1' },
     project: { id: 'project-1', title: 'Study project' },
+    expectedOwnerId: 'owner-a',
   });
   assert.equal(saved.source_id, 'W1');
   assert.equal(saved.project_id, 'project-1');
   assert.equal(created.source_index, 'OpenAlex');
+  assert.deepEqual(owners, [['filter', 'owner-a'], ['create', 'owner-a']]);
 });
 
 test('incomplete scholarly identity warning persists with the source record', async () => {
@@ -106,4 +109,13 @@ test('Research Gap Finder uses live search and exposes retrieval limits', () => 
   assert.match(page, /buildResearchGapCoverage\(result\)/);
   assert.match(page, /not a systematic review/);
   assert.match(page, /Save records to your Library before using them in an analysis/);
+});
+
+test('discovery project flow binds project and all follow-up records to its initiating owner', () => {
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const owner = await base44\.auth\.me\(\)/);
+  assert.match(page, /Project\.create\([\s\S]*?\}, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedPaper'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedResearcher'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedOpportunity'[\s\S]*?project, expectedOwnerId\)/);
 });

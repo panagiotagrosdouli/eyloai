@@ -90,10 +90,10 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null) => {
+  const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null, expectedOwnerId = null) => {
     if (entityName === 'SavedPaper') {
       try {
-        const record = await saveScholarlyPaper({ entities: base44.entities, paper: { ...payload, id: payload.source_id }, project });
+        const record = await saveScholarlyPaper({ entities: base44.entities, paper: { ...payload, id: payload.source_id }, project, expectedOwnerId });
         return { record, linked: Boolean(project && record.project_id === project.id), conflict: false };
       } catch (error) {
         if (error?.code === 'PAPER_PROJECT_CONFLICT') return { record: error.record, linked: false, conflict: true };
@@ -106,7 +106,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
       : payload;
     let existing = null;
     try {
-      const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1);
+      const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1, expectedOwnerId);
       existing = Array.isArray(matches) ? matches.find(item => item[matchKey] === matchValue) || matches[0] : null;
     } catch {
       // A failed lookup should not prevent saving a source record.
@@ -116,10 +116,10 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         return { record: existing, linked: Boolean(project && existing.project_id === project.id), conflict: false };
       }
       if (existing.project_id) return { record: existing, linked: false, conflict: true };
-      const record = await base44.entities[entityName].update(existing.id, withProject);
+      const record = await base44.entities[entityName].update(existing.id, withProject, expectedOwnerId);
       return { record, linked: true, conflict: false };
     }
-    const record = await base44.entities[entityName].create(withProject);
+    const record = await base44.entities[entityName].create(withProject, expectedOwnerId);
     return { record, linked: Boolean(project), conflict: false };
   };
 
@@ -214,12 +214,15 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const createProject = async () => {
     setCreatingProject(true);
     try {
+      const owner = await base44.auth.me();
+      if (!owner?.id) throw new Error('Sign in before creating a project.');
+      const expectedOwnerId = owner.id;
       const project = await base44.entities.Project.create({
         title: results.query || 'New Research Project',
         goal: results.query,
         eyra_analysis: results.goal_analysis || '',
         status: 'active',
-      });
+      }, expectedOwnerId);
       const uniqueTop = (items, identifier) => [...new globalThis.Map(
         (items || []).filter(item => item?.title || item?.name)
           .map(item => [item[identifier] || item.id || item.doi || item.source_id || item.name || item.title, item]),
@@ -244,7 +247,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             cited_by_count: paper.cited_by_count,
             open_access: paper.open_access,
             url: paper.url,
-          }, project),
+          }, project, expectedOwnerId),
         })),
         ...researchers.map(researcher => {
           const openalexId = researcher.openalex_id || researcher.id || researcher.name;
@@ -260,7 +263,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
               works_count: researcher.works_count,
               citation_count: researcher.citation_count,
               profile_url: researcher.profile_url,
-            }, project),
+            }, project, expectedOwnerId),
           };
         }),
         ...opportunities.map(opportunity => {
@@ -279,7 +282,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
               deadline: opportunity.deadline,
               amount: opportunity.amount,
               status: opportunity.status,
-            }, project),
+            }, project, expectedOwnerId),
           };
         }),
       ];
