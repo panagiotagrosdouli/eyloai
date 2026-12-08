@@ -5125,7 +5125,7 @@
         },
         {
           "pr": 898,
-          "review_sha": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c"
+          "review_sha": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2"
         },
         {
           "pr": 323,
@@ -5270,33 +5270,18 @@
         },
         {
           "pr": 898,
-          "review_sha": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c",
+          "review_sha": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
           "assessment": "Discovery duplicate-project correction includes synchronous ref lock, focused unit tests, and synthetic authenticated browser test asserting two same-turn button clicks yield one project insert; local full check passes, exact-head CI pending."
         },
         {
           "pr": 323,
           "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260",
-          "assessment": "Main pins the canonical EYLO production Supabase tenant in frontend and server configuration; tests cover host isolation."
+          "assessment": "Main pins canonical EYLO production Supabase tenant in frontend and server configuration."
         },
         {
           "pr": 324,
           "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2",
-          "assessment": "Main safeRedirect preserves allow-listed private workflow routes and authenticated routing tests cover deep links."
-        },
-        {
-          "pr": 199,
-          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515",
-          "assessment": "Broad accumulated diff; most API/EYRA/security behavior exists on main, while bundled RLS and discovery evaluation checks are not wholly equivalent."
-        },
-        {
-          "pr": 209,
-          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee",
-          "assessment": "Main has hardened deletion lifecycle but lacks this distinct owner-only request-intake endpoint, policy and migration."
-        },
-        {
-          "pr": 117,
-          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd",
-          "assessment": "Owner console, owner-status API and platform-owner migration remain absent from main."
+          "assessment": "Main safeRedirect allow-lists private workflow routes and authenticated routing tests."
         },
         {
           "pr": 320,
@@ -5309,9 +5294,24 @@
           "assessment": "Earlier native-meeting E2E harness is superseded by #320 and current main test files."
         },
         {
+          "pr": 199,
+          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515",
+          "assessment": "Broad accumulated diff; most API/EYRA/security behavior exists on main, while bundled RLS/discovery evaluation checks are not wholly equivalent."
+        },
+        {
+          "pr": 209,
+          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee",
+          "assessment": "Main has hardened deletion lifecycle but lacks this distinct owner-only request-intake endpoint/policy/migration."
+        },
+        {
+          "pr": 117,
+          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd",
+          "assessment": "Owner console, owner-status API and platform-owner migration remain absent from main."
+        },
+        {
           "pr": 197,
           "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0",
-          "assessment": "Main has adjacent EYRA human-evaluation and evidence-verification primitives but lacks the dedicated benchmark and annotation reconciliation scripts."
+          "assessment": "Main has adjacent EYRA human-evaluation/evidence-verification primitives but lacks dedicated benchmark and annotation reconciliation scripts."
         }
       ],
       "backlog_cleanup_review": {
@@ -5374,14 +5374,14 @@
           197
         ],
         "closure_recommendations": {
-          "117": "Keep for explicit owner/security review and migration acceptance.",
-          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling.",
+          "323": "Close as represented after owner confirms tenant configuration.",
+          "324": "Close as represented after owner review.",
           "199": "Keep or split/rebase residual RLS and discovery evaluation scripts.",
           "209": "Keep for distinct deletion-request intake security/privacy review.",
-          "319": "Close as superseded by #320/main after owner confirmation.",
+          "117": "Keep for explicit owner/security review and migration acceptance.",
           "320": "Close as represented after confirming main test target policy.",
-          "323": "Close as represented after owner confirms tenant configuration.",
-          "324": "Close as represented after owner review."
+          "319": "Close as superseded by #320/main after owner confirmation.",
+          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling."
         }
       }
     },
@@ -5409,33 +5409,27 @@
     ],
     "confirmed_correction": {
       "branch": "fix/discovery-project-idempotency",
-      "change": "synchronous in-flight guard for Discovery project creation",
+      "change": "synchronous project-creation lock; stable owner/query idempotency replay; retry recovery before plan limit; account-pinned project/evidence operations",
       "test": "tests/project-creation-lock.test.mjs",
       "pr": 898,
-      "head": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c",
+      "head": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
       "browser_test": "tests/e2e-auth.mjs",
       "ci_runs": {
-        "build": 48169724014,
-        "quality_gate": 48169723970,
-        "product_quality": 48169724114,
+        "build": 48177291458,
+        "quality_gate": 48177291618,
+        "product_quality": 48177291447,
+        "disposable_supabase_postgres": 48177291555,
         "browser_auth_regression": "PASS",
-        "broader_product_quality": "IN_PROGRESS"
+        "result": "PASS"
       }
     },
     "acceptance_limitations": [
       "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
-      "hosted two-account acceptance and real cross-session recovery remain NOT_RUN",
-      "Current main has an account-switch race in Discovery; reviewed owner binding from #895 is part of frozen #896 and resolves after owner-approved integration.",
-      "Ambiguous server-side timeout can still create an uncertain project before the browser obtains a durable operation receipt; backend idempotency remains unresolved."
+      "hosted two-account acceptance and real hosted recovery after a browser-session restart remain NOT_RUN",
+      "Vercel has no deployment record for the reviewed exact SHA, so no source-matched Preview is available",
+      "the current-main account-switch race remains until owner-approved integration; the reviewed #898 candidate pins owner-scoped operations independently"
     ],
-    "production_status_promoted": false,
-    "ci_runs": {
-      "build": 48169724014,
-      "quality_gate": 48169723970,
-      "product_quality": 48169724114,
-      "browser_auth_regression": "PASS",
-      "broader_product_quality": "PASS"
-    }
+    "production_status_promoted": false
   },
   "phase7_execution_refresh": {
     "date": "2026-12-09",
@@ -5460,7 +5454,10 @@
       "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
       "source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
       "state": "CANCELED",
-      "usable_preview": false
+      "usable_preview": false,
+      "actual_ready_state": "CANCELED",
+      "target": null,
+      "deployment_identity": "Exact repository, branch and source SHA match df064e37eb77a04a8fd21a446b5fbcf0c6f3695f; Vercel deployment is canceled and has no target."
     },
     "pr_897_head": "13eb054add677712b375af564b52bf8721f7b150",
     "pr_897_checks": {
@@ -5469,21 +5466,22 @@
       "product_quality": 48170740775,
       "result": "PASS"
     },
-    "pr_898_head": "0f77ed3662ad664fc0951b88fd2b9fbfa8d4fb6c",
+    "pr_898_head": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
     "pr_898_checks": {
-      "build": 48169724014,
-      "quality_gate": 48169723970,
-      "product_quality": 48169724114,
+      "build": 48177291458,
+      "quality_gate": 48177291618,
+      "product_quality": 48177291447,
+      "disposable_supabase_postgres": 48177291555,
       "result": "PASS"
     },
-    "discovery_double_submit": "Synthetic browser regression passed in Product Quality; local combined #896+#898 npm run check passed; local browser launch unavailable because Chromium is absent.",
+    "discovery_double_submit": "synthetic browser regression in exact-head Product Quality passed; local npm run check passed with 2,014 tests; focused idempotency and ownership tests passed 17/17; local Playwright launch unavailable because Chromium is absent",
     "release_gates": {
       "release_readiness": "NO-GO",
       "full_platform": "NO-GO"
     },
     "hosted_changes": "No hosted migration, deployment, merge or PR closure executed.",
     "vercel_project": "eyloai (Vercel project prj_yiujFufSKIRnlmZUr9WG7jgf7qKL); read-only listing confirms a project, not a Preview deployment.",
-    "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free; no separate hosted staging capacity verified.",
+    "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free. Read-only branch listing found live-attached development branch main (9a412cfd-0ad7-4202-a0ad-c573004a87f7) in MIGRATIONS_FAILED; do not use it as staging.",
     "owner_prerequisites": {
       "staging": "Owner must decide/provision a separate isolated project or approve the free local/GitHub Actions disposable path; no billing plan change authorized.",
       "auth_email": [
@@ -5505,7 +5503,23 @@
         "STRIPE_WEBHOOK_SECRET",
         "STRIPE_PRO_PRICE_ID / STRIPE_FOUNDER_PRICE_ID",
         "HTTPS staging webhook URL"
-      ]
-    }
+      ],
+      "supabase_failed_branch": "Do not reset or reuse the existing live-attached MIGRATIONS_FAILED branch. Obtain a distinct isolated project or remain on local/GitHub Actions disposable database acceptance."
+    },
+    "pr_898_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "deployment_records_for_exact_sha": 0,
+      "source_sha": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
+      "usable_preview": false
+    },
+    "discovery_workflow_fixes": [
+      "synchronous same-turn project-creation lock",
+      "stable owner/query operation ID with owner and canonical payload validation for retry replay",
+      "retry recovery lookup before free-plan project count",
+      "account-pinned Discovery project/evidence reads and writes with account-switch suppression"
+    ],
+    "pr_898_audit_source_sha": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
+    "pr_897_head_note": "The recorded PR #897 head/checks are the prior docs-only refresh; this final evidence update is the current pending docs commit and does not self-record its own CI."
   }
 }
