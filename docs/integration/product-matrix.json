@@ -5945,7 +5945,7 @@
         "product_quality": 48313645869
       },
       "build_quality_gate_disposable_postgres": "PASS",
-      "product_quality_at_snapshot": "IN_PROGRESS; browser auth regression completed and Product Quality advanced to the remaining product workflow suite",
+      "product_quality_at_snapshot": "PASS in exact-head Product Quality run 48313645869; synthetic browser-session recovery regression included",
       "vercel_exact_sha_deployment_count": 0,
       "local_checks": {
         "npm_run_check": "PASS: 2018 tests plus typecheck, lint and build",
@@ -5956,7 +5956,9 @@
       "browser_test": {
         "name": "ambiguous create failure then fresh browser-context replay",
         "fixture_scope": true,
-        "local_execution": "blocked: no working Playwright Chromium binary in environment; exact-head Product Quality CI is running the browser suite"
+        "local_execution": "not run: no working Playwright Chromium binary in environment",
+        "github_actions_run": 48313645869,
+        "github_actions_result": "PASS"
       },
       "privacy_review": "SHA-256 query key avoids raw query text in localStorage key but is deterministic pseudonymization, not anonymity or encryption; predictable terms can be dictionary-guessed"
     },
