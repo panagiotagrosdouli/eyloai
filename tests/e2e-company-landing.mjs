@@ -138,6 +138,16 @@ try {
     await page.locator('link[rel="canonical"]').getAttribute("href"),
     "https://panagiotagrosdouli.github.io/eyloai/",
   );
+  const sitemap = await page.request.get(base + "sitemap.xml");
+  assert.equal(sitemap.ok(), true);
+  const sitemapBody = await sitemap.text();
+  assert.match(sitemapBody, /<loc>https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/academics\/<\/loc>/);
+  assert.doesNotMatch(sitemapBody, /eyloai\.vercel\.app/);
+  const routeHtml = await page.request.get(base + "company/vision/");
+  assert.equal(routeHtml.ok(), true);
+  assert.match(await routeHtml.text(), /<title>Our vision \| EYLO<\/title>/);
+  const robots = await page.request.get(base + "robots.txt");
+  assert.match(await robots.text(), /Sitemap: https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/sitemap\.xml/);
   const favicon = page.locator('link[rel="icon"]');
   assert.equal(await favicon.getAttribute("href"), "/eyloai/brand/eylo-mark.svg");
   const iconResponse = await page.request.get(new URL("/eyloai/brand/eylo-mark.svg", base).href);
