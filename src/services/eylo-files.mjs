@@ -46,9 +46,10 @@ function fileClient(client) {
   return client;
 }
 
-async function requireUser(client) {
+async function requireUser(client, expectedOwnerId = null) {
   const { data, error } = await client.auth.getUser();
   if (error || !data?.user?.id) throw Object.assign(new Error('Sign in again to access private files.'), { code: 'AUTHENTICATION_REQUIRED', status: 401 });
+  if (expectedOwnerId !== null && data.user.id !== expectedOwnerId) throw Object.assign(new Error('The private file owner changed. Reopen your workspace.'), { code: 'FILE_OWNER_CHANGED' });
   return data.user;
 }
 
@@ -83,27 +84,32 @@ export function createEyloFilesService(client) {
       return data;
     },
 
-    async get(fileId) {
+    async get(fileId, expectedOwnerId = null) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       const { data: file, error } = await supabase.from('eylo_files').select('*')
         .eq('id', fileId).eq('user_id', user.id).single();
       raise(error);
-      if (!file) throw new Error('File was not found or access was denied.');
+      if (!file || file.user_id !== user.id || file.id !== fileId) throw new Error('File was not found or access was denied.');
       const versions = await readFileVersions(supabase, user.id, [fileId]);
+      if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
       return { ...file, latest_version_id: versions?.[0]?.id || null, versions: versions || [] };
     },
 
-    async list({ query = '', projectId = '' } = {}) {
+    async list({ query = '', projectId = '', expectedOwnerId = null } = {}) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       let request = supabase.from('eylo_files').select('*').eq('user_id', user.id)
         .order('updated_at', { ascending: false }).limit(FILE_LIMIT);
       if (projectId) request = request.eq('project_id', projectId);
       const { data: records, error } = await request;
       raise(error);
-      const files = records || [];
-      if (!files.length) return [];
+      if (!Array.isArray(records) || records.some(row => row?.user_id !== user.id || !row.id)) throw new Error('Private file list could not be verified.');
+      const files = records;
+      if (!files.length) {
+        if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
+        return [];
+      }
       const versions = await readFileVersions(supabase, user.id, files.map(item => item.id));
       const byFile = new Map();
       for (const version of versions || []) {
@@ -114,13 +120,14 @@ export function createEyloFilesService(client) {
         const fileVersions = byFile.get(file.id) || [];
         return { ...file, latest_version_id: fileVersions[0]?.id || null, versions: fileVersions };
       });
+      if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
       const normalized = String(query || '').trim().toLocaleLowerCase();
       return normalized ? filtered.filter(file => [file.name, file.description].some(value => String(value || '').toLocaleLowerCase().includes(normalized))) : filtered;
     },
 
-    async upload(file, { projectId = null, description = '' } = {}) {
+    async upload(file, { projectId = null, description = '', expectedOwnerId = null } = {}) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       const details = validateEyloFile(file);
       const id = makeId();
       const versionId = makeId();
@@ -155,9 +162,9 @@ export function createEyloFilesService(client) {
       }
     },
 
-    async addVersion(fileId, file) {
+    async addVersion(fileId, file, expectedOwnerId = null) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       const details = validateEyloFile(file);
       const { data: current, error: currentError } = await supabase.from('eylo_files').select('*')
         .eq('id', fileId).eq('user_id', user.id).single();
@@ -202,9 +209,9 @@ export function createEyloFilesService(client) {
       }
     },
 
-    async update(fileId, patch) {
+    async update(fileId, patch, expectedOwnerId = null) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       const allowed = {};
       if (patch.description !== undefined) allowed.description = String(patch.description).trim().slice(0, 2000);
       if (patch.project_id !== undefined) allowed.project_id = patch.project_id || null;
@@ -215,22 +222,24 @@ export function createEyloFilesService(client) {
       return data;
     },
 
-    async download(version) {
+    async download(version, expectedOwnerId = null) {
       const supabase = fileClient(client);
-      await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       if (!version?.id || !version?.file_id) throw new Error('Choose a saved file version.');
       const { data: record, error: recordError } = await supabase.from('eylo_file_versions').select('id, storage_path')
-        .eq('id', version.id).eq('file_id', version.file_id).single();
+        .eq('id', version.id).eq('file_id', version.file_id).eq('user_id', user.id).single();
       raise(recordError);
-      if (!record) throw new Error('File version was not found or access was denied.');
+      if (!record || typeof record.storage_path !== 'string' || !record.storage_path.startsWith(`${user.id}/${version.file_id}/`)) throw new Error('File version was not found or access was denied.');
+      if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
       const { data, error } = await supabase.storage.from(EYLO_FILE_BUCKET).download(record.storage_path);
       raise(error);
+      if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
       return data;
     },
 
-    async remove(fileId) {
+    async remove(fileId, expectedOwnerId = null) {
       const supabase = fileClient(client);
-      const user = await requireUser(supabase);
+      const user = await requireUser(supabase, expectedOwnerId);
       const versions = await readFileVersions(supabase, user.id, [fileId]);
       const paths = (versions || []).map(item => item.storage_path);
       for (let offset = 0; offset < paths.length; offset += STORAGE_DELETE_BATCH) {
