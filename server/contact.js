@@ -47,6 +47,13 @@ export default async function handler(req, res) {
       console.error('EYLO contact provider rejected request, HTTP status:', result.status);
       return res.status(502).json({ error: 'Message could not be delivered. Please try again.' });
     }
+    // The Resend send API returns an email ID after accepting a message.
+    // HTTP success alone does not establish a valid acceptance receipt.
+    const receipt = await result.json().catch(() => null);
+    if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
+      console.error('EYLO contact provider returned an invalid acceptance receipt.');
+      return res.status(502).json({ error: 'Message acceptance could not be confirmed.' });
+    }
     return res.status(200).json({ ok: true, delivery_status: 'accepted_by_provider' });
   } catch {
     // Avoid logging arbitrary upstream error text, which can include request data.
