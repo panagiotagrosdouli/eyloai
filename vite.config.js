@@ -1,6 +1,7 @@
 import { inspectVercelSupabaseEnvironment } from './server/vercel-supabase-environment.mjs'
 import react from '@vitejs/plugin-react'
 import { localApiPlugin } from './scripts/dev/local-api.mjs'
+import { publicDiscoveryPlugin } from './scripts/public-discovery-assets.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import {
@@ -57,6 +58,7 @@ export default defineConfig(({ mode, command }) => {
       react(),
       localApiPlugin(),
       guardGeneratedFrontendBundles(),
+      publicDiscoveryPlugin(process.env.EYLO_GITHUB_PAGES === 'true'),
       ...(process.env.EYLO_GITHUB_PAGES === 'true' ? [{
         name: 'eylo-github-pages-canonical',
         transformIndexHtml: html => html.replaceAll(
