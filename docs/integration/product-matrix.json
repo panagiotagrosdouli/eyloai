@@ -6031,7 +6031,17 @@
       "source_review": "PASS: compare-and-remove only when stored operation ID equals the completing operation ID; stale completion therefore cannot erase a newer pending retry",
       "exact_head_product_quality_run": 48314987920,
       "product_quality_at_snapshot": "IN_PROGRESS",
-      "merge_recommendation": "Keep stacked on #898; wait for its exact-head checks and stage only after #898 acceptance"
+      "merge_recommendation": "Keep stacked on #898; wait for its exact-head checks and stage only after #898 acceptance",
+      "exact_head_product_quality_result": "PASS",
+      "vercel_preview_comments_check": "SUCCESS, but not a deployment readiness signal",
+      "vercel_deployment": {
+        "id": "dpl_A2m4xfFU78DBVntpZorhxkMJj3rj",
+        "source_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+        "state": "CANCELED",
+        "target": null,
+        "usable_preview": false
+      },
+      "supabase_preview": "SKIPPED"
     }
   }
 }
