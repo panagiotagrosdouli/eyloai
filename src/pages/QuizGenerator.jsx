@@ -32,6 +32,7 @@ function PrivateQuizGenerator({ ownerId }) {
   const [selectedQuizId, setSelectedQuizId] = useState('');
   const [questions, setQuestions] = useState([]);
   const [loadedQuizId, setLoadedQuizId] = useState('');
+  const [detailRefresh, setDetailRefresh] = useState(0);
   const [attempts, setAttempts] = useState([]);
   const [answers, setAnswers] = useState({});
   const [latestAttempt, setLatestAttempt] = useState(null);
@@ -86,6 +87,7 @@ function PrivateQuizGenerator({ ownerId }) {
 
   const selectedQuiz = quizzes.find(quiz => quiz.id === selectedQuizId) || null;
   const quizReady = Boolean(selectedQuiz && loadedQuizId === selectedQuiz.id);
+  const assessmentLessonId = selectedQuiz?.id === routeQuizId ? linkedLessonId : null;
   const editorBusy = generating || saving || submitting;
   const completedAttempt = useMemo(() => quizReady ? attempts[0] || latestAttempt : null, [quizReady, attempts, latestAttempt]);
   const answeredCount = Object.keys(answers).filter(id => questions.some(question => question.id === id)).length;
@@ -113,7 +115,15 @@ function PrivateQuizGenerator({ ownerId }) {
     };
     void loadQuiz();
     return () => { live = false; };
-  }, [selectedQuizId, ownerSession]);
+  }, [selectedQuizId, ownerSession, detailRefresh]);
+
+  const reload = () => {
+    if (operationRef.current || loading) return;
+    if (startedAt && !window.confirm('Reload this quiz? Unsubmitted answers will be discarded.')) return;
+    setLoadedQuizId('');
+    setDetailRefresh(value => value + 1);
+    void load(selectedQuizId);
+  };
 
   const generate = async event => {
     event.preventDefault(); if (operationRef.current) return;
@@ -186,9 +196,9 @@ function PrivateQuizGenerator({ ownerId }) {
     try {
       const session = await ownerSession();
       const submittedAnswers = buildQuizAnswers(questions, answers);
-      const rpcName = linkedLessonId ? 'submit_learning_quiz_attempt' : 'submit_quiz_attempt';
-      const rpcArgs = linkedLessonId
-        ? { p_quiz_id: selectedQuiz.id, p_lesson_id: linkedLessonId, p_started_at: startedAt, p_answers: submittedAnswers }
+      const rpcName = assessmentLessonId ? 'submit_learning_quiz_attempt' : 'submit_quiz_attempt';
+      const rpcArgs = assessmentLessonId
+        ? { p_quiz_id: selectedQuiz.id, p_lesson_id: assessmentLessonId, p_started_at: startedAt, p_answers: submittedAnswers }
         : { p_quiz_id: selectedQuiz.id, p_started_at: startedAt, p_answers: submittedAnswers };
       const { data, error: gradeError } = await requireSupabase().rpc(rpcName, rpcArgs);
       if (gradeError) throw gradeError;
@@ -201,7 +211,7 @@ function PrivateQuizGenerator({ ownerId }) {
       const confirmedAttempt = validateQuizAttempt(attemptRow, questions, submittedAnswers, selectedQuiz.id);
       if (confirmedAttempt.id !== saved.id) throw new Error('The saved quiz attempt identity could not be verified.');
       setLatestAttempt(confirmedAttempt); setAttempts(previous => [confirmedAttempt, ...previous.filter(item => item.id !== confirmedAttempt.id)].slice(0, 20));
-      setStartedAt(null); setStatus(linkedLessonId ? 'Your answers were graded and the linked course progress was updated.' : 'Your answers were graded and the result was saved.');
+      setStartedAt(null); setStatus(assessmentLessonId ? 'Your answers were graded and the linked course progress was updated.' : 'Your answers were graded and the result was saved.');
     } catch (submitError) { if (alive.current) setError(errorMessage(submitError)); }
     finally { operationRef.current = false; if (alive.current) setSubmitting(false); }
   };
@@ -224,7 +234,7 @@ function PrivateQuizGenerator({ ownerId }) {
 
   return <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8" aria-labelledby="quiz-title">
     <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-[.2em] text-primary">Education</p><h1 id="quiz-title" className="mt-1 text-3xl font-semibold">EYLO Quiz Generator</h1><p className="mt-1 text-sm text-muted-foreground">Generate source-grounded questions with EYRA AI, review them before saving, then take and score real quizzes.</p><button type="button" onClick={startManualQuiz} disabled={generating || saving || submitting} className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Write a quiz</button></header>
-    {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={() => { if (!operationRef.current) void load(selectedQuizId); }} disabled={editorBusy || loading} className="ml-3 font-semibold underline">Reload</button>}</div>}
+    {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={reload} disabled={editorBusy || loading} className="ml-3 font-semibold underline">Reload</button>}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="space-y-5">
         {!selectedQuiz ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><CircleHelp size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create your first quiz</h2><p className="mt-1 text-sm text-muted-foreground">Write your own questions, or use EYRA with material you explicitly choose to send. Review before saving.</p></div> : <>
