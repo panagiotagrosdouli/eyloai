@@ -65,3 +65,9 @@ export function noteToMarkdown(note) {
   ].filter(Boolean);
   return `# ${String(note.title || 'Untitled note').trim()}\n\n${metadata.length ? `${metadata.join('\n')}\n\n` : ''}${String(note.content || '')}\n`;
 }
+
+/** A new-note selection has no saved ID. Treat null and undefined identically
+ * while still rejecting a changed selection generation or saved record. */
+export function sameNoteSelection(selected, targetId, currentEpoch, targetEpoch) {
+  return (selected?.id ?? null) === (targetId ?? null) && currentEpoch === targetEpoch;
+}
