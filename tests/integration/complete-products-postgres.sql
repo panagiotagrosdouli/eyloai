@@ -77,6 +77,7 @@ do $$begin
 end$$;
 \echo DATABASE_STAGE: habit-delete-complete
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+\echo DATABASE_STAGE: habit-delete-owner-start
 do $$declare result jsonb;begin
  if to_regprocedure('public.delete_life_habit_series(uuid)') is null then return; end if;
  result := public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
@@ -84,6 +85,7 @@ do $$declare result jsonb;begin
  perform pg_temp.verify_products(jsonb_array_length(result->'deleted_ids')=2,'habit deletion receipt confirms root and saved occurrence');
  perform pg_temp.verify_products((select count(*)=0 from life_tasks where id='b0000000-0000-4000-8000-000000000001' or data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001'),'habit series deletion removes the root and all saved occurrences atomically');
 end$$;
+\echo DATABASE_STAGE: habit-delete-owner-complete
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);

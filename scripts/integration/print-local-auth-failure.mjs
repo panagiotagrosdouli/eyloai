@@ -7,11 +7,13 @@ let migrationCount = 0;
 let lastMigration = '';
 let acceptanceCount = 0;
 let lastDatabaseStage = '';
+let safeFunctionContext = '';
 const databaseStages = new Set([
   'complete-products-start', 'onboarding-start', 'onboarding-complete',
   'habit-delete-start', 'habit-delete-complete', 'collaboration-complete',
   'workbench-complete', 'developer-api-start', 'developer-api-complete',
-  'community-complete', 'complete-products-complete',
+  'community-complete', 'complete-products-complete', 'habit-delete-owner-start',
+  'habit-delete-owner-complete',
 ]);
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of lines) {
@@ -20,6 +22,8 @@ for await (const line of lines) {
     lastDatabaseStage = stage[1];
     continue;
   }
+  const context = line.match(/CONTEXT: PL\/pgSQL function public\.(delete_life_habit_series|save_onboarding_life_goal)\([^\r\n)]*\) line (\d+) at (SQL statement|RETURN)/);
+  if (context) safeFunctionContext = `${context[1]} line ${context[2]} at ${context[3]}`;
   const migration = line.match(/^APPLIED locally: ([A-Za-z0-9_.-]+)$/);
   if (migration) {
     migrationCount += 1;
@@ -40,5 +44,6 @@ console.log('Disposable Auth/PostgreSQL diagnostics (metadata only):');
 if (migrationCount) console.log(`Migrations applied before failure: ${migrationCount}; last: ${lastMigration}`);
 if (acceptanceCount) console.log(`Completed database acceptance sections: ${acceptanceCount}`);
 if (lastDatabaseStage) console.log(`Last database stage reached: ${lastDatabaseStage}`);
+if (safeFunctionContext) console.log(`Known SQL function failure context: ${safeFunctionContext}`);
 if (!counts.size) console.log('No matching error context.');
 for (const [label, count] of [...counts].sort()) console.log(`${label}: ${count}`);
