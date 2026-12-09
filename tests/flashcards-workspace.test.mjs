@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dueFlashcards, gradeFlashcard, normalizeFlashcard, normalizeFlashcardDeck } from '../src/lib/flashcards-domain.mjs';
+import { dueFlashcards, gradeFlashcard, normalizeFlashcard, normalizeFlashcardDeck, reconcileFlashcardReload } from '../src/lib/flashcards-domain.mjs';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261112165449_eylo_study_flashcards.sql', import.meta.url), 'utf8');
 const repository = readFileSync(new URL('../src/services/supabase-entities.js', import.meta.url), 'utf8');
@@ -88,4 +88,27 @@ test('repeated flashcard reviews remain within persisted scheduling bounds', () 
   assert.doesNotThrow(() => gradeFlashcard(reviewed, 5, '2026-11-30'));
   for (const grade of [null, false, '', '5']) assert.throws(() => gradeFlashcard(card(), grade, '2026-11-29'), error => error.code === 'FLASHCARD_VALIDATION');
   for (const date of ['', null, '2026-02-30']) assert.throws(() => gradeFlashcard(card(), 4, date), error => error.code === 'FLASHCARD_VALIDATION');
+});
+
+
+test('flashcard reload uses the exact current saved record even when the list is stale or capped', () => {
+  const old = { id: 'deck-a', updated_date: '2026-11-12', cards: [card()] };
+  const latest = { ...old, updated_date: '2026-11-13', cards: [card({ repetitions: 1 })] };
+  const other = { id: 'deck-b' };
+  for (const list of [[old, other], [other]]) {
+    const result = reconcileFlashcardReload(list, old.id, { status: 'fulfilled', value: latest });
+    assert.deepEqual(result.decks, [latest, other]);
+    assert.equal(result.selected, latest);
+  }
+  for (const result of [{status:'rejected'}, {status:'fulfilled',value:other}, {status:'fulfilled',value:null}]) {
+    assert.throws(() => reconcileFlashcardReload([old], old.id, result), /current work is unchanged/);
+  }
+  assert.deepEqual(reconcileFlashcardReload([other], null, null), {decks:[other], selected:null});
+});
+
+test('flashcard reload protects unsaved work and resets review only after exact saved lookup', () => {
+  assert.match(page, /FlashcardDeck\.get\(selectedId, ownerId\)/);
+  assert.match(page, /!window\.confirm\('Reload the saved deck\?/);
+  assert.match(page, /setSelected\(refreshed.selected\);[\s\S]*?setBaseline\(copyDeck\(refreshed.selected\)\);[\s\S]*?setReviewQueue\(\[\]\)/);
+  assert.match(page, /disabled=\{loading \|\| saving \|\| reviewSaving \|\| reviewQueue.length > 0\}/);
 });
