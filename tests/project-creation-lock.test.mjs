@@ -30,7 +30,7 @@ test('Discovery operation ID survives browser-session restart, is account-scoped
   assert.equal([...values.keys()].some(key => key.includes('climate policy')), false, 'the private query is not stored in the local-storage key');
   const otherOwner = await getProjectCreationOperationId('owner-b', 'climate policy', makeStorageSession(), createId, webcrypto);
   assert.notEqual(otherOwner, first, 'another owner gets a separate operation');
-  await clearProjectCreationOperationId('owner-a', 'climate policy', makeStorageSession(), webcrypto);
+  await clearProjectCreationOperationId('owner-a', 'climate policy', makeStorageSession(), first, webcrypto);
   assert.equal(await getProjectCreationOperationId('owner-a', 'climate policy', makeStorageSession(), createId, webcrypto), ids[2], 'confirmed completion allows a new intent');
 });
 
@@ -46,4 +46,20 @@ test('stable project replay requires matching ID, owner, and canonical JSON payl
   assert.equal(isExactOwnerCreateReplay(existing, request), true, 'JSON property order does not change payload identity');
   assert.equal(isExactOwnerCreateReplay(existing, { ...request, ownerId: 'owner-b' }), false);
   assert.equal(isExactOwnerCreateReplay(existing, { ...request, data: { ...request.data, title: 'Other topic' } }), false);
+});
+
+test('a stale completion preserves a newer pending project operation', async () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  let next = 0;
+  const createId = () => ids[next++];
+  const first = await getProjectCreationOperationId('owner-a', 'question', storage, createId, webcrypto);
+  await clearProjectCreationOperationId('owner-a', 'question', storage, first, webcrypto);
+  const second = await getProjectCreationOperationId('owner-a', 'question', storage, createId, webcrypto);
+  assert.notEqual(second, first);
+  await clearProjectCreationOperationId('owner-a', 'question', storage, first, webcrypto);
+  await clearProjectCreationOperationId('owner-a', 'question', storage, undefined, webcrypto);
+  await clearProjectCreationOperationId('owner-b', 'question', storage, second, webcrypto);
+  assert.equal(await getProjectCreationOperationId('owner-a', 'question', storage, createId, webcrypto), second);
 });

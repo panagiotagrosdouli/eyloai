@@ -321,7 +321,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         });
         return;
       }
-      await clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
+      await clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage, operationId);
       setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
