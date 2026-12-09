@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-08T16:41:52.618Z",
+  "retrieved_at": "2026-12-09T18:56:21.812Z",
   "provider_delay_hours": 24,
   "items": [
     {
@@ -198,27 +198,6 @@
       ]
     },
     {
-      "id": "remotive-2091173",
-      "title": "Content Creator - YouTube",
-      "organization": "Metics Media",
-      "country": "USA, Canada",
-      "description": "Important: Applications without an intro video will not be considered. Job Overview Create engaging YouTube tutorials about software, digital marketing, and AI tools that reach millions of people around the world every month through our YouTube channel, Metics Media. About us Metics Media is a small, fully remote team creating high-quality YouTube videos about software, digital marketing, and AI tools for an audience of over 700,000 subscribers. Our mission is simple: to make technology easy to understand and help people get the most out of the tools available to them. We partner with leading platforms like Shopify, Hostinger, and Squarespace, allowing us to keep our content free and accessible to everyone. We're now looking for talented, motivated content creators to join our growing team, help us produce even more high-quality videos, and reach millions more people around the world. What you'll do Research each video's topic and tools in depth, and figure out what to cover and how to present it in a clear, engaging way. Write video scripts and outlines. Record videos, including talking-head and screen recordings. Your face will be visible in your videos. Perform basic video editi",
-      "salary": "$85k - $155k",
-      "category": "Marketing",
-      "job_type": "full_time",
-      "published_at": "2026-11-13T17:29:57",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/marketing/content-creator-youtube-2091173",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa",
-        "other"
-      ]
-    },
-    {
       "id": "remotive-1680495",
       "title": "Remote Office Assistant",
       "organization": "Coalition Technologies",
@@ -298,30 +277,6 @@
       "work_arrangement": "Remote",
       "review_flags": [],
       "location_scope": "restricted",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
-      ]
-    },
-    {
-      "id": "remotive-2086540",
-      "title": "Inside Sales Contractor",
-      "organization": "Credit Wellness, LLC",
-      "country": "Worldwide",
-      "description": "About Us We are a financial services start up focusing on helping to improve consumer credit profiles. We are currently seeking KPI driven sales representatives looking to earn up to 45K in their first year while working remotely. We offer comprehensive training and continuous sales coaching to help you meet your financial goals. During our training period we offer a guaranteed training stipend while our trainees are acclimating to the position (*see weekly pay below). If you are a seasoned sales professional looking for the autonomy of a remote position combined with great compensation, we want to hear from you! Compensation Structure This role is 100% commission-based , which means your earning potential is unlimited. In addition, we regularly offer competitive performance-based bonuses to reward hard work and results. Training Period (Weeks 1–4) We invest in your success and want to make sure you’re supported as you get up to speed: Week 1: Commission-only (a chance to start earning right away while learning the ropes). Weeks 2–4: Guaranteed training stipend of $500 USD total – or your commission if it’s higher. You’ll always receive whichever amount benefits you most. Week 0: U",
-      "salary": "OTE $25k - $35k",
-      "category": "Sales",
-      "job_type": "full_time",
-      "published_at": "2026-11-08T21:47:58",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/sales/inside-sales-contractor-2086540",
-      "work_arrangement": "Remote",
-      "review_flags": [
-        "salary_description_mismatch"
-      ],
-      "location_scope": "worldwide",
       "eligible_regions": [
         "europe",
         "usa",
