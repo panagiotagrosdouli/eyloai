@@ -173,7 +173,7 @@ function OwnedStudyPlanner() {
       setLoadingTarget(false);
       return;
     }
-    if (loading || saving || !user?.id || handledFocus.current === focusId) return;
+    if (loading || loadingRef.current || saving || !user?.id || handledFocus.current === focusId) return;
     // Do not replace a draft through an external link or background reload.
     if (dirty) return;
     let active = true;
@@ -310,7 +310,7 @@ function OwnedStudyPlanner() {
     <div className="eylo-page max-w-7xl">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div><p className="eylo-eyebrow">Learning workspace</p><h1 className="eylo-page-heading">Study Planner</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Organize courses, syllabus items, study sessions and exam dates in your private schedule.</p></div>
-        <div className="flex gap-2"><Link to="/life/goals" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study goals</Link><button type="button" onClick={resetEditor} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> Add to plan</button></div>
+        <div className="flex flex-wrap gap-2"><Link to="/life/goals" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study goals</Link><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50">Reload saved plan</button><button type="button" onClick={resetEditor} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> Add to plan</button></div>
       </header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Study plan summary">
