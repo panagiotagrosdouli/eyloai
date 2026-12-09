@@ -245,11 +245,19 @@ try:
             root_id, child_id, outsider_id = [str(uuid.uuid4()) for _ in range(3)]
             owner = '00000000-0000-0000-0000-000000000001'
             outsider = '00000000-0000-0000-0000-000000000002'
+            # Seed through the same authenticated ownership boundary used by
+            # application writes; the validation trigger also checks auth.uid().
             sql(f"""
+              begin;
+              set local role authenticated;
+              set local request.jwt.claim.sub = '{owner}';
               insert into public.life_tasks(id,user_id,data) values
-              ('{root_id}','{owner}',jsonb_build_object('title','Habit race root','kind','habit','status','done','recurrence','daily','due_date','2026-11-29','area','personal')),
-              ('{child_id}','{owner}',jsonb_build_object('title','Habit race child','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','recurrence_parent_id','{root_id}','recurrence_instance_date','2026-11-30','area','personal')),
-              ('{outsider_id}','{outsider}',jsonb_build_object('title','Other owner habit','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','area','personal'));
+              ('{root_id}',auth.uid(),jsonb_build_object('title','Habit race root','kind','habit','status','done','recurrence','daily','due_date','2026-11-29','area','personal')),
+              ('{child_id}',auth.uid(),jsonb_build_object('title','Habit race child','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','recurrence_parent_id','{root_id}','recurrence_instance_date','2026-11-30','area','personal'));
+              set local request.jwt.claim.sub = '{outsider}';
+              insert into public.life_tasks(id,user_id,data) values
+              ('{outsider_id}',auth.uid(),jsonb_build_object('title','Other owner habit','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','area','personal'));
+              commit;
             """)
             complete = f"select public.complete_recurring_life_task('{child_id}',null);"
             delete = f"select public.delete_life_habit_series('{root_id}');"
@@ -311,7 +319,7 @@ try:
             """)
             if counts != '0|1':
                 raise AssertionError('Habit race left a series row or changed another owner habit')
-            sql(f"delete from public.life_tasks where id='{outsider_id}';")
+            sql(f"begin; set local role authenticated; set local request.jwt.claim.sub = '{outsider}'; delete from public.life_tasks where id='{outsider_id}' and user_id=auth.uid(); commit;")
         print('PASS: concurrent habit completion/deletion serializes in both orders without orphaning tasks or modifying another owner.', flush=True)
         print('DATABASE_STAGE: habit-race-complete', flush=True)
     if not bundle_replay:
