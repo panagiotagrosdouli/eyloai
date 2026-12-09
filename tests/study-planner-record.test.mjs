@@ -27,7 +27,7 @@ test('Study Planner fails closed for invalid links and avoids replacing unsaved 
   const source = readFileSync(new URL('../src/pages/StudyPlanner.jsx', import.meta.url), 'utf8');
   assert.match(source, /if \(dirty\) return;\s*let active = true/);
   assert.match(source, /!active \|\| ownerRef\.current !== ownerId \|\| operationRef\.current/);
-  assert.match(source, /<fieldset disabled=\{saving \|\| loadingTarget\}/);
+  assert.match(source, /<fieldset disabled=\{loading \|\| saving \|\| loadingTarget\}/);
   assert.match(source, /window\.confirm\(dirty/);
   assert.match(source, /LifeTask\.delete\(item\.id, ownerId\)/);
   assert.match(source, /receipt\?\.id !== item\.id/);
