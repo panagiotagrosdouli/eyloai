@@ -26,7 +26,9 @@ test("calculated export contains no executable formulas", () => {
 });
 test("spreadsheet UI exposes both saved workbook exports", () => {
  const page = readFileSync(new URL("../src/components/products/PersonalTools.jsx", import.meta.url), "utf8");
- assert.match(page, /createWorkbookXlsx\(sheet, evaluated\)/);
+ assert.match(page, /const \{ workbook \} = requireSavedWorkbookExport\(savedWorkbook, workbookDraft, sheetIndex\);[\s\S]*?createWorkbookXlsx\(workbook, evaluated\)/);
+ assert.match(page, /disabled=\{!exportReady\} onClick=\{\(\) => exportWorkbook\(false\)\}/);
+ assert.match(page, /disabled=\{!exportReady\} onClick=\{\(\) => exportWorkbook\(true\)\}/);
  assert.match(page, /Export editable XLSX/);
  assert.match(page, /Export calculated XLSX/);
 });
