@@ -555,7 +555,7 @@ try {
   await openSourceLesson.waitFor();
   assert.match(await openSourceLesson.getAttribute('href'), new RegExp(`course=${tables.learning_courses[0].id}.*lesson=${tables.learning_lessons[0].id}`));
   await openSourceLesson.click();
-  await page.getByRole('heading', { name: 'Inspect evidence' }).waitFor();
+  await page.getByRole('heading', { name: 'Inspect evidence', level: 3, exact: true }).waitFor();
   console.log('PASS fixture: manual course, linked quiz, owner-scoped saved-attempt guidance, lesson progress, reload and mobile viewport.');
 
   await page.route('**/api/capabilities', route => json(route, { ai: true, billing: false, contact: false, scheduled_monitoring: false, institution_analytics: false }));
