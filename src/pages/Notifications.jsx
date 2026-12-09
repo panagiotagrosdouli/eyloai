@@ -36,8 +36,11 @@ function OwnedNotifications({ ownerId }) {
       setSyncMessage(ready ? notificationSyncMessage(monitoringStore.syncStatus()) : 'Private notification cache is unavailable for this account.');
     };
     refresh();
-    const unsubscribe = monitoringStore.subscribe(refresh);
-    const onStorage = event => { if (!event.key || event.key === RADAR_OWNER_KEY || event.key === 'eylo_notifications_v1') refresh(); };
+    const unsubscribe = monitoringStore.subscribe(refresh, ownerId);
+    const onStorage = event => {
+      if (!event.key || event.key === RADAR_OWNER_KEY || event.key === 'eylo_notifications_v1') refresh();
+      if (!event.key || event.key === RADAR_OWNER_KEY) void monitoringStore.hydrate(ownerId);
+    };
     window.addEventListener('storage', onStorage);
     return () => { unsubscribe(); window.removeEventListener('storage', onStorage); };
   }, [ownerId]);

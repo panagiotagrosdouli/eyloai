@@ -62,3 +62,12 @@ test('notifications bind rendered cache and mutations to the initiating owner', 
   assert.match(service, /expectedOwnerId && !notificationCacheMatchesOwner\(expectedOwnerId\)/);
   assert.match(service, /const unread = items.filter\(item => !item.dismissed && !item.read\)/);
 });
+
+
+test('hydration coalesces per owner rather than sharing an earlier account request', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const service = await readFile(new URL('../src/lib/monitoring-service.js', import.meta.url), 'utf8');
+  assert.match(service, /const hydrationPromises = new Map\(\)/);
+  assert.match(service, /ownerId !== expectedOwnerId \|\| !notificationCacheMatchesOwner\(ownerId\)/);
+  assert.match(service, /hydrationPromises.get\(ownerId\) === task/);
+});
