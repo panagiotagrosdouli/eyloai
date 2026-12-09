@@ -196,6 +196,7 @@ try:
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
                 sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
                 print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
+        print('DATABASE_STAGE: workspace-fk-index-check', flush=True)
         sql((ROOT / 'tests/integration/workspace-foreign-key-indexes-postgres.sql').read_text())
         print('PASS: thirteen valid workspace foreign-key covering indexes with exact ordered keys.', flush=True)
         sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
