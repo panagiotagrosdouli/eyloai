@@ -84,7 +84,7 @@ function OwnedFlashcards() {
 
   const reload = () => {
     if (loadingRef.current || operationRef.current) return;
-    if ((dirty || reviewQueue.length > 0) && !window.confirm('Reload the saved deck? Unsaved edits and the current review session will be discarded only if reload succeeds.')) return;
+    if (selected && (dirty || reviewQueue.length > 0) && !window.confirm('Reload the saved deck? Unsaved edits and the current review session will be discarded only if reload succeeds.')) return;
     void load(ownerRef.current);
   };
 
@@ -290,7 +290,7 @@ function OwnedFlashcards() {
 
   return (
     <div className="eylo-page max-w-7xl">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Learning workspace</p><h1 className="eylo-page-heading">Flashcards</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Build real card decks and review them with spaced repetition. Your grades set the next review date.</p></div><div className="flex gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study Planner</Link><button type="button" onClick={createDeck} disabled={loading || saving || reviewSaving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> New deck</button></div></header>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Learning workspace</p><h1 className="eylo-page-heading">Flashcards</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Build real card decks and review them with spaced repetition. Your grades set the next review date.</p></div><div className="flex gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study Planner</Link><button type="button" onClick={reload} disabled={loading || saving || reviewSaving} className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">Reload saved deck</button><button type="button" onClick={createDeck} disabled={loading || saving || reviewSaving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> New deck</button></div></header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Flashcard summary"><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Decks</p><p className="mt-2 text-2xl font-semibold tabular-nums">{decks.length}</p></div><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Cards</p><p className="mt-2 text-2xl font-semibold tabular-nums">{totalCards}</p></div><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Due now</p><p className="mt-2 text-2xl font-semibold tabular-nums">{dueCount}</p></div></div>
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || reviewSaving} className="font-semibold underline">Reload</button></div>}
