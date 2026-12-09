@@ -204,7 +204,10 @@ function OwnedLife({ user }) {
       setNotice('Opened the requested task.');
     }).catch(() => {
       if (cancelled || generation !== focusGeneration.current || ownerId !== ownerRef.current) return;
-      setFocusFailed(true); setNotice(''); setError(TASK_TARGET_ERROR);
+      // A refused target must never look like the previously selected clean record.
+      // Preserve actual unsaved edits, but clear a clean editor on failure.
+      if (!dirty) { setSelected(null); setEditor(EMPTY_TASK); setBaseline(EMPTY_TASK); }
+      setFocusFailed(true); setNotice(dirty ? 'Your unsaved task remains here. Open another task or retry the requested link.' : ''); setError(TASK_TARGET_ERROR);
     }).finally(() => {
       settled = true;
       if (!cancelled && generation === focusGeneration.current && ownerId === ownerRef.current) setLoadingTarget(false);
