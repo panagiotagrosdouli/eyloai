@@ -25,6 +25,7 @@ test('database diagnostics retain only allowlisted migration and acceptance prog
   const input = [
     'APPLIED locally: 20261208110000_onboarding_goal_owner_binding.sql',
     'DATABASE_STAGE: habit-delete-owner-start',
+    'DATABASE_STAGE: complete-products-runner-start',
     'DATABASE_STAGE: workspace-fk-index-check',
     'CONTEXT: PL/pgSQL function public.delete_life_habit_series(uuid) line 43 at SQL statement',
     'PASS: owner-scoped fixture for user-secret@example.com',

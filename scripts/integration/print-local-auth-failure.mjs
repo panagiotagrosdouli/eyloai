@@ -13,7 +13,7 @@ const databaseStages = new Set([
   'habit-delete-start', 'habit-delete-complete', 'collaboration-complete',
   'workbench-complete', 'developer-api-start', 'developer-api-complete',
   'community-complete', 'complete-products-complete', 'habit-delete-owner-start',
-  'habit-delete-owner-complete', 'workspace-fk-index-check',
+  'habit-delete-owner-complete', 'workspace-fk-index-check', 'complete-products-runner-start',
 ]);
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of lines) {
