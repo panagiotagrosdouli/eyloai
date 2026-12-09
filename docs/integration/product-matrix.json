@@ -4974,11 +4974,11 @@
   "current_pr_inventory": {
     "snapshot_date": "2026-12-09",
     "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
-    "open_pr_count": 56,
+    "open_pr_count": 55,
     "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
     "prior_snapshot_open_pr_count": 57,
     "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
-    "note": "Current REST inventory is 56 open PRs after #896 merged. Audit baseline is f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755; #898 has a new head and its prior reviewed SHA now requires revalidation."
+    "note": "Current REST inventory is 55 open PRs after #896 and docs-only #897 merged. Audit baseline is f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755; #898 is source-reviewed at exact head 8c43501b8b5605b9b5fee047921cef8f1c0b47d4."
   },
   "phase6_execution_refresh": {
     "date": "2026-12-09",
@@ -5336,14 +5336,14 @@
           197
         ],
         "closure_recommendations": {
-          "323": "Close as represented after owner confirms tenant configuration.",
-          "324": "Close as represented after owner review.",
+          "117": "Keep for explicit owner/security review and migration acceptance.",
+          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling.",
           "199": "Keep or split/rebase residual RLS and discovery evaluation scripts.",
           "209": "Keep for distinct deletion-request intake security/privacy review.",
-          "117": "Keep for explicit owner/security review and migration acceptance.",
-          "320": "Close as represented after confirming main test target policy.",
           "319": "Close as superseded by #320/main after owner confirmation.",
-          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling."
+          "320": "Close as represented after confirming main test target policy.",
+          "323": "Close as represented after owner confirms tenant configuration.",
+          "324": "Close as represented after owner review."
         }
       },
       "prior_snapshot_open_count": 57,
@@ -5571,11 +5571,11 @@
       "target": null,
       "deployment_identity": "Exact repository, branch and source SHA match df064e37eb77a04a8fd21a446b5fbcf0c6f3695f; Vercel deployment is canceled and has no target."
     },
-    "pr_897_head": "13eb054add677712b375af564b52bf8721f7b150",
+    "pr_897_head": "7d38db80dae9dfdcc3bc46d0c8d1340d00aea58b",
     "pr_897_checks": {
-      "build": 48170740554,
-      "quality_gate": 48170740965,
-      "product_quality": 48170740775,
+      "build": 48291529839,
+      "quality_gate": 48291529914,
+      "product_quality": 48291529826,
       "result": "PASS"
     },
     "pr_898_head": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
@@ -5592,7 +5592,7 @@
       "release_readiness": "NO-GO",
       "full_platform": "NO-GO"
     },
-    "hosted_changes": "No hosted migration, database write or production deployment. #896 remains merged; no PR closure or merge was performed in this refresh.",
+    "hosted_changes": "No hosted migration, database write or production deployment. #896 and docs-only #897 are merged; no PR closure or hosted mutation was performed in this refresh.",
     "vercel_project": "eyloai (project prj_yiujFufSKIRnlmZUr9WG7jgf7qKL) in team/account team_IUkyJtLhpTRBaUikmCSYHBDn; latest listed deployment CANCELED; SSO protection enabled for generated deployments.",
     "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free. Read-only branch listing found live-attached development branch main (9a412cfd-0ad7-4202-a0ad-c573004a87f7) in MIGRATIONS_FAILED; do not use it as staging.",
     "owner_prerequisites": {
@@ -5635,14 +5635,15 @@
     "pr_898_audit_source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
     "pr_897_head_note": "The recorded PR #897 head/checks are the prior docs-only refresh; this final evidence update is the current pending docs commit and does not self-record its own CI.",
     "current_open_pr_audit": {
-      "open_count": 56,
+      "open_count": 55,
       "fully_reviewed_exact_sha": 22,
       "partially_reviewed": 6,
-      "without_recorded_review": 28,
+      "without_recorded_review": 27,
       "unmapped_historical_claims": 7,
       "unmapped_claims_additive": false
     },
-    "current_main_after_merge": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+    "current_main_after_merge": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
+    "pr_897_merge_sha": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326"
   },
   "discovery_workflow_fixes": [
     "synchronous useRef lock blocks same-turn duplicate project creation",
