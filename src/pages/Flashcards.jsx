@@ -44,7 +44,7 @@ function OwnedFlashcards() {
 
   useWorkspaceSyncRefresh(user?.id, ['study_flashcard_decks', 'projects'], () => {
     if (dirty || saving || reviewSaving || reviewQueue.length > 0) {
-      setNotice('Workspace data changed in another tab. Your current work remains here; reload the saved deck before continuing.');
+      setNotice('Workspace data changed in another tab. Your unsaved deck remains here; your review is preserved. Reload the saved deck before continuing.');
       return;
     }
     void load(ownerRef.current);
