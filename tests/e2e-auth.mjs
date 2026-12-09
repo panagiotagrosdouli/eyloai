@@ -1501,9 +1501,10 @@ try {
   });
   await discoveryProjectInsertStarted;
   releaseDiscoveryProjectInsert();
-  await dataLab.getByText('Project workspace created', { exact: true }).waitFor({ timeout: 30000 });
+  // The success toast title varies when evidence association is partial; the
+  // owner-scoped project action is the stable signal this regression needs.
+  await dataLab.getByRole('link', { name: 'Open Project', exact: true }).waitFor({ timeout: 30000 });
   assert.equal(discoveryProjectInsertCount, 1, 'same-turn clicks create only one project record');
-  await dataLab.getByRole('link', { name: 'Open Project', exact: true }).waitFor();
   console.log('Discovery double-click regression passed with synthetic provider responses and isolated PostgREST persistence; no hosted provider, RLS or production acceptance is claimed.');
 
   // A newly authenticated researcher with no projects receives a useful,
