@@ -1507,6 +1507,106 @@ try {
   assert.equal(discoveryProjectInsertCount, 1, 'same-turn clicks create only one project record');
   console.log('Discovery double-click regression passed with synthetic provider responses and isolated PostgREST persistence; no hosted provider, RLS or production acceptance is claimed.');
 
+  // Model an ambiguous server failure after the database accepted the first
+  // insert, then restore the authenticated browser state into a fresh context.
+  // The pending operation ID must resolve the existing owner-bound project.
+  const recoveredDiscoveryOwner = testUser;
+  const recoveredProjectQuery = 'session restart recovery fixture';
+  const committedRecoveryProjects = new Map();
+  let recoveryCreateRequests = 0;
+  let recoveryState = await dataLab.context().storageState();
+  const recoveryContext = await browser.newContext({ storageState: recoveryState });
+  try {
+    await recoveryContext.route('**/auth/v1/user**', route => sendAuthJson(route, recoveredDiscoveryOwner));
+    await recoveryContext.route('**/api/discovery**', async route => {
+      const provider = new URL(route.request().url()).searchParams.get('provider');
+      const fixtures = {
+        openalex_works: { results: [], meta: { count: 0 } }, openalex_authors: { results: [] },
+        openalex_institutions: { results: [] }, europe_pmc: { resultList: { result: [] }, nextCursorMark: '*' },
+        crossref: { message: { items: [] } }, semantic_scholar: { data: [] },
+        arxiv: '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>',
+      };
+      if (!Object.hasOwn(fixtures, provider)) throw new Error(`Unexpected recovery provider: ${provider}`);
+      await route.fulfill({ status: 200, contentType: provider === 'arxiv' ? 'application/atom+xml' : 'application/json', body: typeof fixtures[provider] === 'string' ? fixtures[provider] : JSON.stringify(fixtures[provider]) });
+    });
+    await recoveryContext.route('**/api/opportunities**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+    await recoveryContext.route('https://eylo-auth-test.supabase.co/rest/v1/projects**', async route => {
+      const request = route.request();
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (request.method() === 'GET') {
+        const id = new URL(request.url()).searchParams.get('id')?.replace(/^eq\./, '');
+        const row = id ? committedRecoveryProjects.get(id) : null;
+        return route.fulfill({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(row ? [row] : []) });
+      }
+      if (request.method() !== 'POST') throw new Error(`Unexpected recovery project method: ${request.method()}`);
+      recoveryCreateRequests++;
+      const payload = request.postDataJSON();
+      const row = { id: payload.id, user_id: recoveredDiscoveryOwner.id, data: payload.data, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      committedRecoveryProjects.set(row.id, row);
+      if (recoveryCreateRequests === 1) {
+        // The server commits, but the client receives an ambiguous failure.
+        return route.fulfill({ status: 503, contentType: 'application/json', headers, body: JSON.stringify({ message: 'Simulated response lost after commit' }) });
+      }
+      return route.fulfill({ status: 201, contentType: 'application/vnd.pgrst.object+json', headers, body: JSON.stringify(row) });
+    });
+    const recoveryPage = await recoveryContext.newPage();
+    await recoveryPage.goto(`${baseUrl}/workspace/literature-search?q=${encodeURIComponent(recoveredProjectQuery)}`);
+    await recoveryPage.getByRole('button', { name: 'Create Project', exact: true }).waitFor({ timeout: 30000 });
+    await recoveryPage.getByRole('button', { name: 'Create Project', exact: true }).click();
+    await recoveryPage.getByText('Could not create project', { exact: true }).waitFor();
+    assert.equal(committedRecoveryProjects.size, 1, 'the first request committed exactly one owner-bound project despite its ambiguous response');
+    const originalOperationId = [...committedRecoveryProjects.keys()][0];
+    recoveryState = await recoveryContext.storageState();
+    await recoveryContext.close();
+
+    const restartedContext = await browser.newContext({ storageState: recoveryState });
+    try {
+      await restartedContext.route('**/auth/v1/user**', route => sendAuthJson(route, recoveredDiscoveryOwner));
+      await restartedContext.route('**/api/discovery**', async route => {
+        const provider = new URL(route.request().url()).searchParams.get('provider');
+        const fixtures = {
+          openalex_works: { results: [], meta: { count: 0 } }, openalex_authors: { results: [] },
+          openalex_institutions: { results: [] }, europe_pmc: { resultList: { result: [] }, nextCursorMark: '*' },
+          crossref: { message: { items: [] } }, semantic_scholar: { data: [] },
+          arxiv: '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>',
+        };
+        if (!Object.hasOwn(fixtures, provider)) throw new Error(`Unexpected restarted provider: ${provider}`);
+        await route.fulfill({ status: 200, contentType: provider === 'arxiv' ? 'application/atom+xml' : 'application/json', body: typeof fixtures[provider] === 'string' ? fixtures[provider] : JSON.stringify(fixtures[provider]) });
+      });
+      await restartedContext.route('**/api/opportunities**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+      await restartedContext.route('https://eylo-auth-test.supabase.co/rest/v1/projects**', async route => {
+        const request = route.request();
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' };
+        if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        if (request.method() === 'GET') {
+          const id = new URL(request.url()).searchParams.get('id')?.replace(/^eq\./, '');
+          const row = id ? committedRecoveryProjects.get(id) : null;
+          return route.fulfill({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(row ? [row] : []) });
+        }
+        if (request.method() !== 'POST') throw new Error(`Unexpected restarted project method: ${request.method()}`);
+        recoveryCreateRequests++;
+        const payload = request.postDataJSON();
+        const row = { id: payload.id, user_id: recoveredDiscoveryOwner.id, data: payload.data, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        committedRecoveryProjects.set(row.id, row);
+        return route.fulfill({ status: 201, contentType: 'application/vnd.pgrst.object+json', headers, body: JSON.stringify(row) });
+      });
+      const restartedPage = await restartedContext.newPage();
+      await restartedPage.goto(`${baseUrl}/workspace/literature-search?q=${encodeURIComponent(recoveredProjectQuery)}`);
+      await restartedPage.getByRole('button', { name: 'Create Project', exact: true }).waitFor({ timeout: 30000 });
+      await restartedPage.getByRole('button', { name: 'Create Project', exact: true }).click();
+      await restartedPage.getByRole('link', { name: 'Open Project', exact: true }).waitFor({ timeout: 30000 });
+      assert.equal(committedRecoveryProjects.size, 1, 'browser-session recovery must not create a duplicate project');
+      assert.equal([...committedRecoveryProjects.keys()][0], originalOperationId, 'the restarted session must reuse the pending operation ID');
+      assert.equal(recoveryCreateRequests, 1, 'the committed project is recovered by owner-scoped replay lookup without another insert');
+    } finally {
+      await restartedContext.close();
+    }
+  } finally {
+    await recoveryContext.close().catch(() => {});
+  }
+  console.log('Discovery browser-session recovery passed with synthetic provider and PostgREST fixtures; hosted provider, RLS, staging and production acceptance were not exercised.');
+
   // A newly authenticated researcher with no projects receives a useful,
   // private, fully navigable first-step state rather than invented progress.
   await dataLab.goto(`${baseUrl}/research-journey`);
