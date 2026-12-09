@@ -672,7 +672,16 @@ try {
     const row = { id: graphNoteId, user_id: graphNoteForeign ? 'foreign-owner' : testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: graphNoteForeign ? 'Other-account private graph note' : 'Graph linked reading note', content: 'A user-authored note, not a publication.', project_id: 'graph-project-1', tags: ['reading'] } };
     return sendAuthJson(route, url.searchParams.has('id') ? row : [row]);
   };
-  const graphTasksRoute = route => sendAuthJson(route, [{ id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } }]);
+  const graphTasksRoute = route => {
+    const url = new URL(route.request().url());
+    const row = { id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } };
+    if (url.searchParams.has('id')) {
+      assert.equal(url.searchParams.get('id'), `eq.${graphTaskId}`);
+      assert.equal(url.searchParams.get('user_id'), `eq.${testUser.id}`);
+      return sendAuthJson(route, row);
+    }
+    return sendAuthJson(route, [row]);
+  };
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/notes**', graphNotesRoute);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/life_tasks**', graphTasksRoute);
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
