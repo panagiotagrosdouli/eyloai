@@ -4,7 +4,7 @@ import { BookOpen, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
-import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck } from '@/lib/flashcards-domain.mjs';
+import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck, reconcileFlashcardReload } from '@/lib/flashcards-domain.mjs';
 
 const EMPTY_DECK = { title: '', description: '', course: '', project_id: '', cards: [] };
 const copyDeck = deck => ({ ...EMPTY_DECK, ...(deck || {}), project_id: deck?.project_id || '', cards: Array.isArray(deck?.cards) ? deck.cards.map(card => ({ ...card })) : [] });
@@ -25,6 +25,7 @@ function OwnedFlashcards() {
   const ownerRef = useRef(user?.id || null);
   const loadGeneration = useRef(0);
   const operationRef = useRef(false);
+  const loadingRef = useRef(false);
   const focusedDeckRef = useRef(false);
   const [decks, setDecks] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -42,28 +43,49 @@ function OwnedFlashcards() {
   const dirty = !sameDeck(editor, baseline);
 
   useWorkspaceSyncRefresh(user?.id, ['study_flashcard_decks', 'projects'], () => {
-    if (dirty || saving || reviewSaving) {
-      setNotice('Workspace data changed in another tab. Your unsaved deck remains here; reload before saving.');
+    if (dirty || saving || reviewSaving || reviewQueue.length > 0) {
+      setNotice('Workspace data changed in another tab. Your unsaved deck remains here; your review is preserved. Reload the saved deck before continuing.');
       return;
     }
     void load(ownerRef.current);
   });
 
   const load = async (ownerId = ownerRef.current) => {
-    if (!ownerId || ownerId !== ownerRef.current || operationRef.current) return;
+    if (!ownerId || ownerId !== ownerRef.current || operationRef.current || loadingRef.current) return;
+    const selectedId = selected?.id || null;
+    loadingRef.current = true;
     const generation = ++loadGeneration.current;
     setLoading(true);
     setError('');
-    const [deckResult, projectResult] = await Promise.allSettled([
+    const [deckResult, projectResult, selectedResult] = await Promise.allSettled([
       base44.entities.FlashcardDeck.list('-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
+      selectedId ? base44.entities.FlashcardDeck.get(selectedId, ownerId) : Promise.resolve(null),
     ]);
     if (ownerId !== ownerRef.current || generation !== loadGeneration.current) return;
-    if (deckResult.status === 'fulfilled') setDecks(deckResult.value);
-    else setError('Flashcard decks could not be loaded. Check your connection and retry.');
+    if (deckResult.status === 'fulfilled') {
+      try {
+        const refreshed = reconcileFlashcardReload(deckResult.value, selectedId, selectedResult);
+        setDecks(refreshed.decks);
+        if (refreshed.selected) {
+          setSelected(refreshed.selected);
+          setEditor(copyDeck(refreshed.selected));
+          setBaseline(copyDeck(refreshed.selected));
+          setReviewQueue([]); setReviewTotal(0); setRevealed(false);
+          setNotice('Latest saved deck loaded.');
+        }
+      } catch (failure) { setError(failure.message); }
+    } else setError('Flashcard decks could not be loaded. Your current work is unchanged; retry.');
     if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
     else setNotice('Projects could not be loaded. Decks remain available without project links.');
+    loadingRef.current = false;
     setLoading(false);
+  };
+
+  const reload = () => {
+    if (loadingRef.current || operationRef.current) return;
+    if (selected && (dirty || reviewQueue.length > 0) && !window.confirm('Reload the saved deck? Unsaved edits and the current review session will be discarded only if reload succeeds.')) return;
+    void load(ownerRef.current);
   };
 
   useEffect(() => {
@@ -81,7 +103,7 @@ function OwnedFlashcards() {
     setNotice('');
     if (user?.id) void load(user.id);
     else setLoading(false);
-    return () => { ownerRef.current = null; loadGeneration.current += 1; };
+    return () => { ownerRef.current = null; loadGeneration.current += 1; loadingRef.current = false; };
   }, [user?.id]);
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
@@ -102,7 +124,7 @@ function OwnedFlashcards() {
   const currentReviewCard = selected?.cards?.find(card => card.id === reviewQueue[0]) || null;
 
   const createDeck = () => {
-    if (operationRef.current) return;
+    if (operationRef.current || loadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved deck changes?')) return;
     setSelected(null);
     setEditor(EMPTY_DECK);
@@ -115,7 +137,7 @@ function OwnedFlashcards() {
   };
 
   const chooseDeck = deck => {
-    if (operationRef.current) return;
+    if (operationRef.current || loadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved deck changes?')) return;
     const next = copyDeck(deck);
     setSelected(deck);
@@ -138,7 +160,7 @@ function OwnedFlashcards() {
   const saveDeck = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId || operationRef.current) return;
+    if (!ownerId || operationRef.current || loadingRef.current) return;
     operationRef.current = true;
     loadGeneration.current += 1;
     setLoading(false);
@@ -196,9 +218,9 @@ function OwnedFlashcards() {
   const removeCard = cardId => setEditor(current => ({ ...current, cards: current.cards.filter(card => card.id !== cardId) }));
 
   const deleteDeck = async () => {
-    if (!selected || !window.confirm(`Delete the “${selected.title}” deck and all ${selected.cards?.length || 0} cards?`)) return;
+    if (loadingRef.current || operationRef.current || !selected || !window.confirm(`Delete the “${selected.title}” deck and all ${selected.cards?.length || 0} cards?`)) return;
     const ownerId = ownerRef.current;
-    if (!ownerId || operationRef.current) return;
+    if (!ownerId || operationRef.current || loadingRef.current) return;
     operationRef.current = true;
     loadGeneration.current += 1;
     setLoading(false);
@@ -218,7 +240,7 @@ function OwnedFlashcards() {
   };
 
   const startReview = () => {
-    if (operationRef.current) return;
+    if (operationRef.current || loadingRef.current) return;
     if (!selected) return;
     if (dirty && !window.confirm('Discard unsaved deck changes before starting a review?')) return;
     if (dirty) {
@@ -236,7 +258,7 @@ function OwnedFlashcards() {
 
   const gradeCurrent = async grade => {
     const ownerId = ownerRef.current;
-    if (!ownerId || !selected || !currentReviewCard || !revealed || operationRef.current) return;
+    if (!ownerId || !selected || !currentReviewCard || !revealed || operationRef.current || loadingRef.current) return;
     operationRef.current = true;
     loadGeneration.current += 1;
     setLoading(false);
@@ -268,17 +290,17 @@ function OwnedFlashcards() {
 
   return (
     <div className="eylo-page max-w-7xl">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Learning workspace</p><h1 className="eylo-page-heading">Flashcards</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Build real card decks and review them with spaced repetition. Your grades set the next review date.</p></div><div className="flex gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study Planner</Link><button type="button" onClick={createDeck} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> New deck</button></div></header>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Learning workspace</p><h1 className="eylo-page-heading">Flashcards</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Build real card decks and review them with spaced repetition. Your grades set the next review date.</p></div><div className="flex flex-wrap gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Study Planner</Link><button type="button" onClick={reload} disabled={loading || saving || reviewSaving} className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">Reload saved deck</button><button type="button" onClick={createDeck} disabled={loading || saving || reviewSaving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16} /> New deck</button></div></header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Flashcard summary"><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Decks</p><p className="mt-2 text-2xl font-semibold tabular-nums">{decks.length}</p></div><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Cards</p><p className="mt-2 text-2xl font-semibold tabular-nums">{totalCards}</p></div><div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Due now</p><p className="mt-2 text-2xl font-semibold tabular-nums">{dueCount}</p></div></div>
-      {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => void load()} className="font-semibold underline">Reload</button></div>}
+      {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || reviewSaving} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, reviewDay).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
+        <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} disabled={loading || saving || reviewSaving} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, reviewDay).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
 
         <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, reviewDay).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={loading || saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, reviewDay).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Deck title<input required maxLength={120} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Cell biology" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground">Course<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Optional course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<textarea maxLength={2000} rows={2} value={editor.description} onChange={event => setEditor(current => ({ ...current, description: event.target.value }))} placeholder="What this deck covers" className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Project link<select value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{projectNames.get(project.id)}</option>)}</select></label></div>
             <div className="mt-5 border-t border-border pt-4"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Cards <span className="font-normal text-muted-foreground">({editor.cards.length}/500)</span></h3><button type="button" onClick={addCard} disabled={!selected || editor.cards.length >= 500} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium disabled:opacity-50"><Plus size={13} /> Add card</button></div>
               {!selected && <p className="mb-3 text-[11px] text-muted-foreground">Save the deck before adding cards.</p>}
@@ -287,7 +309,7 @@ function OwnedFlashcards() {
             <p className="mt-4 text-[11px] text-muted-foreground">Project: {editor.project_id ? projectNames.get(editor.project_id) || selected?.project_title || 'Linked project' : 'None'} · Review progress is stored with each card.</p>
           </fieldset></form></section>
 
-          {reviewQueue.length > 0 && currentReviewCard && <section className="rounded-xl border border-primary/20 bg-card p-5 sm:p-7" aria-label="Flashcard review session"><div className="mb-4 flex items-center justify-between gap-3"><div><p className="eylo-eyebrow">Review session</p><h2 className="text-sm font-semibold">Card {reviewTotal - reviewQueue.length + 1} of {reviewTotal}</h2></div><span className="text-xs text-muted-foreground">{reviewQueue.length} left</span></div><div className="grid min-h-40 place-items-center rounded-xl border border-border bg-background p-5 text-center"><p className="max-w-2xl whitespace-pre-wrap text-lg font-medium">{revealed ? currentReviewCard.back : currentReviewCard.front}</p></div>{!revealed ? <button type="button" onClick={() => setRevealed(true)} className="mt-4 min-h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show answer</button> : <div className="mt-4"><p className="mb-2 text-center text-xs text-muted-foreground">How well did you recall it?</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[0, 'Again'], [3, 'Hard'], [4, 'Good'], [5, 'Easy']].map(([grade, label]) => <button type="button" key={grade} onClick={() => void gradeCurrent(grade)} disabled={reviewSaving} className="min-h-10 rounded-lg border border-border text-sm font-medium hover:bg-secondary disabled:opacity-50">{label}</button>)}</div></div>}</section>}
+          {reviewQueue.length > 0 && currentReviewCard && <section className="rounded-xl border border-primary/20 bg-card p-5 sm:p-7" aria-label="Flashcard review session"><div className="mb-4 flex items-center justify-between gap-3"><div><p className="eylo-eyebrow">Review session</p><h2 className="text-sm font-semibold">Card {reviewTotal - reviewQueue.length + 1} of {reviewTotal}</h2></div><span className="text-xs text-muted-foreground">{reviewQueue.length} left</span></div><div className="grid min-h-40 place-items-center rounded-xl border border-border bg-background p-5 text-center"><p className="max-w-2xl whitespace-pre-wrap text-lg font-medium">{revealed ? currentReviewCard.back : currentReviewCard.front}</p></div>{!revealed ? <button type="button" onClick={() => setRevealed(true)} disabled={loading || reviewSaving} className="mt-4 min-h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show answer</button> : <div className="mt-4"><p className="mb-2 text-center text-xs text-muted-foreground">How well did you recall it?</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[[0, 'Again'], [3, 'Hard'], [4, 'Good'], [5, 'Easy']].map(([grade, label]) => <button type="button" key={grade} onClick={() => void gradeCurrent(grade)} disabled={loading || reviewSaving} className="min-h-10 rounded-lg border border-border text-sm font-medium hover:bg-secondary disabled:opacity-50">{label}</button>)}</div></div>}</section>}
           {reviewQueue.length === 0 && selected && <div role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">{dueFlashcards(selected, reviewDay).length ? 'Start a review session when you are ready.' : 'No cards are due today.'}</div>}
         </div>
       </div>
