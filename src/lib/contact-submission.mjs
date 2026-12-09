@@ -12,10 +12,6 @@ export async function submitContactInquiry(url, form, fetcher = globalThis.fetch
           body: JSON.stringify(form),
           signal: controller.signal,
         });
-        if (response.status === 503) return { status: 503 };
-        if (response.status === 400) return { status: 400 };
-        if (response.status === 403 || response.status === 413) return { status: response.status };
-        if (!response.ok) return { status: response.status };
         const receipt = await response.json();
         return { status: response.status, receipt };
       })(),
@@ -26,9 +22,10 @@ export async function submitContactInquiry(url, form, fetcher = globalThis.fetch
         }, 18_000);
       }),
     ]);
-    if (response.status === 503) throw new Error('Message delivery is currently unavailable. Your message has not been sent.');
-    if (response.status === 400) throw new Error('Please check your information and complete all required fields.');
-    if (response.status === 403 || response.status === 413) throw new Error('The request was rejected. Your message has not been sent.');
+    if (response.status === 503 && response.receipt?.error === 'The contact form is currently unavailable. Please try again later.') throw new Error('Message delivery is currently unavailable. Your message has not been sent.');
+    if (response.status === 400 && response.receipt?.error === 'Please complete all fields with valid information.') throw new Error('Please check your information and complete all required fields.');
+    if ((response.status === 403 && response.receipt?.error === 'Invalid request origin.') ||
+        (response.status === 413 && response.receipt?.error === 'Request too large.')) throw new Error('The request was rejected. Your message has not been sent.');
     if (response.status !== 200 || response.receipt?.ok !== true ||
         response.receipt?.delivery_status !== 'accepted_by_provider') throw new Error(unknown);
     return { delivery_status: 'accepted_by_provider' };

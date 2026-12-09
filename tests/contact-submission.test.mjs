@@ -27,6 +27,7 @@ test('bare success, malformed receipts, provider errors and network loss remain 
     async () => reply(200, { ok: 'true', delivery_status: 'accepted_by_provider' }),
     async () => reply(200, { ok: true, delivery_status: 'delivered' }),
     async () => reply(502, { error: 'provider error' }),
+    async () => reply(503, { error: 'gateway unavailable' }),
     async () => ({ status: 200, ok: true, json: async () => { throw new Error('bad json'); } }),
     async () => { throw new Error('network error with sensitive detail'); },
   ]) {
@@ -40,9 +41,9 @@ test('bare success, malformed receipts, provider errors and network loss remain 
 });
 
 test('explicit disabled-service and validation responses do not report acceptance', async () => {
-  await assert.rejects(submitContactInquiry(url, form, async () => reply(503, {})), /has not been sent/);
-  await assert.rejects(submitContactInquiry(url, form, async () => reply(400, {})), /check your information/);
-  await assert.rejects(submitContactInquiry(url, form, async () => reply(403, {})), /request was rejected/i);
+  await assert.rejects(submitContactInquiry(url, form, async () => reply(503, { error: 'The contact form is currently unavailable. Please try again later.' })), /has not been sent/);
+  await assert.rejects(submitContactInquiry(url, form, async () => reply(400, { error: 'Please complete all fields with valid information.' })), /check your information/);
+  await assert.rejects(submitContactInquiry(url, form, async () => reply(403, { error: 'Invalid request origin.' })), /request was rejected/i);
 });
 
 test('contact times out and aborts even when fetch never settles', async () => {
