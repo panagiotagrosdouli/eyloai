@@ -139,11 +139,12 @@ function Editor({
   const resetPracticeTimer = () => { start.current = null; setTimerRunning(false); };
   const changeField = (key, value) => {
     if (busy || acting || feedbackOperation.current) return;
+    const resetDuration = tool === 'interview' && (key === 'question' || key === 'role');
     if (tool === 'interview') {
       setAi('');
-      if (key === 'question' || key === 'role') resetPracticeTimer();
+      if (resetDuration) { resetPracticeTimer(); setNotice(''); }
     }
-    setRow(current => ({ ...current, [key]: value }));
+    setRow(current => ({ ...current, [key]: value, ...(resetDuration ? { seconds: '0' } : {}) }));
   };
   const open = (record) => {
     if (busy || acting || feedbackOperation.current) return;
@@ -434,6 +435,7 @@ function Editor({
                     max={tool === "skills" && type === "number" ? 5 : tool === "interview" && key === "seconds" ? 999999 : undefined}
                     step={type === "number" ? 1 : undefined}
                     required={tool === "skills" && type === "number"}
+                    disabled={tool === "interview" && key === "seconds" && timerRunning}
                     onChange={(e) => changeField(key, e.target.value)}
                   />
                 )}
