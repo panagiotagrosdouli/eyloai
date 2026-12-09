@@ -76,7 +76,7 @@ test('Contact only confirms accepted provider requests and escapes visitor HTML'
     assert.equal(url, 'https://api.resend.com/emails');
     assert.equal(options.method, 'POST');
     payload = JSON.parse(options.body);
-    return { ok: true, status: 200 };
+    return { ok: true, status: 200, json: async () => ({ id: 'fixture-email-id' }) };
   };
   const res = response();
   await handler(request({ name: '<script>alert(1)</script>', message: '<img src=x onerror=alert(1)> — research collaboration' }), res);
@@ -135,6 +135,34 @@ test('Contact never logs arbitrary upstream exceptions containing visitor detail
     assert.equal(logged.length, 1);
     assert.ok(!logged.join(' ').includes('visitor@example.test'));
     assert.ok(!logged.join(' ').includes('secret'));
+  } finally {
+    console.error = previousError;
+  }
+});
+
+test('Contact requires a nonempty provider email ID and never returns upstream response content', async () => {
+  configure();
+  process.env.CONTACT_PUBLIC_ENABLED = '1';
+  const previousError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    for (const json of [
+      async () => ({}),
+      async () => ({ id: '   ', private: 'visitor@example.test' }),
+      async () => ({ id: 123 }),
+      async () => { throw new Error('private upstream content visitor@example.test'); },
+    ]) {
+      globalThis.fetch = async () => ({ ok: true, status: 200, json });
+      const res = response();
+      await handler(request(), res);
+      assert.equal(res.statusCode, 502);
+      assert.equal(res.body.ok, undefined);
+      assert.equal(res.body.delivery_status, undefined);
+      assert.ok(!JSON.stringify(res.body).includes('visitor@example.test'));
+    }
+    assert.equal(logged.length, 4);
+    assert.ok(!logged.join(' ').includes('visitor@example.test'));
   } finally {
     console.error = previousError;
   }
