@@ -322,7 +322,8 @@ test('the 25-version reconciliation candidate resolves aliases, reclassifies pri
     '20260817090700_analytics_smoke_verification.sql',
     '20260817091000_scheduled_monitoring.sql',
     '20261017090000_monitoring_discovery_uniqueness.sql',
-    '20261205090000_atomic_habit_series_deletion.sql',
   ]);
+  assert.ok(selected.has('20261205090000_atomic_habit_series_deletion.sql'), 'habit deletion must be exercised in disposable replay');
+  assert.equal(plan.remote_application_authorized, false);
   assert.equal(reconciliation.candidate_execution.remote_application_authorized, false);
 });

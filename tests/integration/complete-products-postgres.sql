@@ -296,6 +296,7 @@ select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_t
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
 \echo DATABASE_STAGE: community-complete
 
+\echo DATABASE_STAGE: workflow-budget-start
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 do $$declare i int;result jsonb;baseline timestamptz;begin
@@ -306,8 +307,12 @@ do $$declare i int;result jsonb;baseline timestamptz;begin
  begin perform run_project_task_workflow('a0000000-0000-4000-8000-000000000020','a0000000-0000-4000-8000-000000000021',gen_random_uuid(),baseline);raise exception 'Bulk workflow budget failed';exception when program_limit_exceeded then null;end;
 end$$;
 reset role;
+\echo DATABASE_STAGE: workflow-budget-complete
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+\echo DATABASE_STAGE: community-delete-start
 delete from eylo_community_posts where user_id=auth.uid();
 do $$begin begin insert into eylo_community_posts(user_id,body) values(auth.uid(),'Deletion must not refund publishing quota');raise exception 'Deleted posts refunded daily quota';exception when program_limit_exceeded then null;end;end$$;
 reset role;
+
+\echo DATABASE_STAGE: complete-products-complete

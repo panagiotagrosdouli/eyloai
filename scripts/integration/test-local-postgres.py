@@ -240,6 +240,7 @@ try:
     if not bundle_replay:
         # Exercise both lock orders with real overlapping PostgreSQL sessions.
         # The leader waits for the follower to be blocked on its transaction.
+        print('DATABASE_STAGE: habit-race-start', flush=True)
         for delete_first in (False, True):
             root_id, child_id, outsider_id = [str(uuid.uuid4()) for _ in range(3)]
             owner = '00000000-0000-0000-0000-000000000001'
@@ -312,6 +313,7 @@ try:
                 raise AssertionError('Habit race left a series row or changed another owner habit')
             sql(f"delete from public.life_tasks where id='{outsider_id}';")
         print('PASS: concurrent habit completion/deletion serializes in both orders without orphaning tasks or modifying another owner.', flush=True)
+        print('DATABASE_STAGE: habit-race-complete', flush=True)
     if not bundle_replay:
         supervision_request_id = str(uuid.uuid4())
         def concurrent_supervision_submission(_request):
@@ -680,6 +682,7 @@ try:
             if result['metadata_passed'] is not expected or result['production_authorized']:
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
 
+        print('DATABASE_STAGE: backend-contract-start', flush=True)
         assert_backend_preflight(True, 'canonical local schema')
         # Negative controls are confined to the disposable container.
         sql('grant execute on function public.search_eyra_memory(text,integer) to anon;')
@@ -694,6 +697,7 @@ try:
         sql('revoke execute on function public.delete_life_habit_series(uuid) from anon;')
         assert_backend_preflight(True, 'restored habit deletion grants')
         print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
+        print('DATABASE_STAGE: backend-contract-complete', flush=True)
 
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')
         if good_catalog['decision'] != 'HOSTED_TWO_ACCOUNT_ACCEPTANCE_REQUIRED':

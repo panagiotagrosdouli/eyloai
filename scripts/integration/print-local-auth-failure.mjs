@@ -14,6 +14,8 @@ const databaseStages = new Set([
   'workbench-complete', 'developer-api-start', 'developer-api-complete',
   'community-complete', 'complete-products-complete', 'habit-delete-owner-start',
   'habit-delete-owner-complete', 'workspace-fk-index-check', 'complete-products-runner-start',
+  'workflow-budget-start', 'workflow-budget-complete', 'community-delete-start',
+  'habit-race-start', 'habit-race-complete', 'backend-contract-start', 'backend-contract-complete',
 ]);
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of lines) {
@@ -22,7 +24,7 @@ for await (const line of lines) {
     lastDatabaseStage = stage[1];
     continue;
   }
-  const context = line.match(/CONTEXT: PL\/pgSQL function public\.(delete_life_habit_series|save_onboarding_life_goal)\([^\r\n)]*\) line (\d+) at (SQL statement|RETURN)/);
+  const context = line.match(/CONTEXT: PL\/pgSQL function (?:public|private)\.(delete_life_habit_series|save_onboarding_life_goal|complete_recurring_life_task|consume_product_action_budget|run_project_task_workflow|eylo_publish_budget)\([^\r\n)]*\) line (\d+) at (SQL statement|RETURN)/);
   if (context) safeFunctionContext = `${context[1]} line ${context[2]} at ${context[3]}`;
   const migration = line.match(/^APPLIED locally: ([A-Za-z0-9_.-]+)$/);
   if (migration) {
