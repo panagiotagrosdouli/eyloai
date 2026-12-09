@@ -30,7 +30,14 @@ const ACHIEVEMENTS = [
   { label: 'Power User', test: (s) => s.searches >= 25, icon: '⚡' },
 ];
 
-const profileForm = profile => Object.fromEntries([...PROFILE_FIELDS.map(field => field.key), 'user_type'].map(key => [key, typeof profile?.[key] === 'string' ? profile[key] : '']));
+const profileForm = profile => {
+  const field = key => typeof profile?.[key] === 'string' ? profile[key] : '';
+  return {
+    bio: field('bio'), skills: field('skills'), research_interests: field('research_interests'),
+    organization: field('organization'), country: field('country'), career_goal: field('career_goal'),
+    startup_interest: field('startup_interest'), user_type: field('user_type'),
+  };
+};
 const emptyStats = { papers: null, researchers: null, opportunities: null, projects: null, searches: null };
 
 export default function Profile() {
