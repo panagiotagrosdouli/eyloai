@@ -50,11 +50,13 @@ export async function getProjectCreationOperationId(
   return id;
 }
 
-export async function clearProjectCreationOperationId(ownerId, query, storage, cryptoProvider = globalThis.crypto) {
+export async function clearProjectCreationOperationId(ownerId, query, storage, expectedOperationId, cryptoProvider = globalThis.crypto) {
+  if (!UUID.test(String(expectedOperationId || ''))) return;
   const key = await operationKey(ownerId, query, cryptoProvider);
   if (!key) return;
   try {
-    storage?.removeItem(key);
+    // A delayed completion must not erase a newer pending operation for this query.
+    if (storage?.getItem(key) === expectedOperationId) storage.removeItem(key);
   } catch {
     // Storage is best-effort; the exact project ID remains owner-scoped in the database.
   }
