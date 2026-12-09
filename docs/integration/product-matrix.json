@@ -4977,7 +4977,7 @@
     "open_pr_count": 55,
     "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
     "prior_snapshot_open_pr_count": 57,
-    "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "current_main_commit": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
     "note": "Current REST inventory is 55 open PRs after #896 and docs-only #897 merged. Audit baseline is f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755; #898 is source-reviewed at exact head 8c43501b8b5605b9b5fee047921cef8f1c0b47d4."
   },
   "phase6_execution_refresh": {
