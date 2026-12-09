@@ -6,7 +6,7 @@
   "scope": "Integration candidate branch, not a claim of complete main or deployed product acceptance",
   "intended_eylo_supabase_ref": "kbzjngpzxpniaumlupaa",
   "live_access": "Owner identified this ref as live EYLO; unrelated connected project is forbidden for staging. Separate staging identity and access remain required.",
-  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 current PR heads. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json and batch-13-thesis-source-versions.json for bounded execution evidence.",
+  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 PR heads in the historical inventory; current GitHub inventory is 57 open PRs as of 2026-12-09. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json, batch-13-thesis-source-versions.json and phase6_execution_refresh for bounded execution evidence.",
   "products": [
     {
       "id": 1,
@@ -301,7 +301,10 @@
         "supabase/migrations/20261114063216_account_deletion_lifecycle.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
+      "open_prs": [
+        892,
+        896
+      ],
       "automated_test_files": [
         "tests/complete-products.test.mjs",
         "tests/e2e-products.mjs",
@@ -2791,7 +2794,9 @@
         "supabase/migrations/20261204170000_personalized_onboarding_goals.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
+      "open_prs": [
+        894
+      ],
       "automated_test_files": [
         "tests/personalized-onboarding.test.mjs"
       ],
@@ -3384,12 +3389,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        392,
-        332,
-        331,
-        94,
+        90,
         93,
-        90
+        94,
+        331,
+        332,
+        392,
+        892,
+        893,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/project-budget.test.mjs",
@@ -3706,14 +3715,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        379,
-        331,
-        321,
-        315,
-        203,
-        94,
+        90,
         93,
-        90
+        94,
+        203,
+        315,
+        321,
+        331,
+        379,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/discovery-candidate-budget.test.mjs",
@@ -3993,8 +4004,9 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
+        331,
         332,
-        331
+        896
       ],
       "automated_test_files": [
         "tests/literature-review-methods-audit.test.mjs",
@@ -4958,5 +4970,684 @@
       "product_statuses_changed": 0
     },
     "limitations": "This is not a behavioral, security, accessibility, performance, hosted-acceptance or competitive-capability audit. All 77 products remain classified Partially implemented; manual roadmap criteria are unchanged."
-  }
+  },
+  "current_pr_inventory": {
+    "snapshot_date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "open_pr_count": 56,
+    "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
+    "prior_snapshot_open_pr_count": 57,
+    "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "note": "Current REST inventory is 56 open PRs after #896 merged. Audit baseline is f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755; #898 has a new head and its prior reviewed SHA now requires revalidation."
+  },
+  "phase6_execution_refresh": {
+    "date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "scope": "Exact-head CI and deployment evidence for #896/#894/#897/#898; #894 deployment source identity; current open-PR count; bounded eight-PR cleanup review; functional Discovery workflow patch. No hosted migration or 77-product behavior re-audit.",
+    "exact_head_candidates": [
+      {
+        "pr": 894,
+        "head": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+        "checks": {
+          "build": {
+            "id": 48154512529,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48154512546,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48154512442,
+            "result": "PASS"
+          },
+          "disposable_postgres_supabase": {
+            "id": 48154512743,
+            "result": "PASS"
+          }
+        },
+        "deployment": {
+          "status_context": "success",
+          "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+          "deployment_source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "deployment_state": "CANCELED",
+          "ready_state": "CANCELED",
+          "reason": "ignored-build-step; not a usable Preview"
+        },
+        "acceptance": "hosted staging migration and two-account acceptance NOT RUN"
+      },
+      {
+        "pr": 896,
+        "head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+        "checks": {
+          "build": {
+            "id": 48161978401,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48161978290,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48161978279,
+            "result": "PASS"
+          }
+        },
+        "local": "npm run check reported 2,013 passing tests",
+        "deployment": "Vercel FAILURE (deployment rate limit); no usable Preview",
+        "acceptance": "synthetic browser fixtures only; hosted two-account acceptance NOT RUN"
+      },
+      {
+        "pr": 897,
+        "head": "facf73f2cdd5bc50e53fd9f9493a548fd58d98b2",
+        "checks": {
+          "build": {
+            "id": 48285063995,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48285064128,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48285064179,
+            "result": "PASS"
+          }
+        },
+        "base_main": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+        "status": "open draft; docs-only evidence update; no merge authorization"
+      },
+      {
+        "pr": 898,
+        "head": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+        "base_main": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+        "checks": {
+          "build": {
+            "id": 48289824662,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48289826082,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48289824677,
+            "result": "PASS"
+          },
+          "disposable_postgres_supabase": {
+            "id": 48289824650,
+            "result": "PASS"
+          }
+        },
+        "local": "npm run check passed after final source/test edit: 2,018 tests, imports, both typechecks, lint, production build and chunk budget; git diff --check passed. Local Playwright blocked by missing Chromium.",
+        "changes": "7 intended paths compared with current main; duplicate project lock and owner/query replay; exact owner + canonical payload replay checked before free-plan quota; synthetic browser regression waits for project link and counts one insert.",
+        "prior_ci_failure": "Predecessor head 8baf645 Product Quality failed on exact success-toast text; condition-based owner-scoped Open Project assertion on current head passes.",
+        "deployment": {
+          "status_context": "failure",
+          "reason": "build-rate-limit",
+          "deployment_records_for_exact_sha": 0
+        },
+        "acceptance": "CI synthetic fixtures and disposable PostgreSQL only; hosted two-account/provider acceptance NOT RUN",
+        "product_quality_browser": "PASS: authenticated browser workflow and synthetic Discovery double-click fixture asserted one owner-scoped project insert."
+      }
+    ],
+    "staging_identity": {
+      "verified": false,
+      "reason": "Read-only Supabase list exposes only live EYLO kbzjngpzxpniaumlupaa and unrelated inactive job eqgukmgmmbpxjstleipe. Org ygpcvnqrewkjjxtkyvvv is Free; no separate staging ref."
+    },
+    "local_migration_plan": {
+      "verified": true,
+      "remote_application_authorized": false,
+      "remote_history_verified": false,
+      "selected": 46,
+      "excluded": 6,
+      "plan_issues": 0,
+      "history_risks": 4
+    },
+    "pr_audit": {
+      "current_open_count": 56,
+      "partially_reviewed": [
+        {
+          "pr": 814,
+          "review_sha": "3a91480e339a98e6f459658e5f5c5cdedef21081"
+        },
+        {
+          "pr": 660,
+          "review_sha": "2b4de6f096d299cad5fdcf10252593a985e14217"
+        },
+        {
+          "pr": 199,
+          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515"
+        },
+        {
+          "pr": 209,
+          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee"
+        },
+        {
+          "pr": 117,
+          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd"
+        },
+        {
+          "pr": 197,
+          "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0"
+        }
+      ],
+      "historical_unmapped_claims": {
+        "reported_count": 7,
+        "source": "earlier 20/54 report",
+        "state": "requires revalidation; PR numbers and SHAs not retained; not counted or subtracted because they may overlap identified reviews."
+      },
+      "open_without_recorded_review_evidence": 28,
+      "note": "Reconciled current REST inventory: 56 open PRs = 22 fully reviewed at recorded exact source SHAs + 6 partial + 28 without recorded evidence. Cumulative full-review manifest contains 23 unique PRs: 22 currently open plus #896 merged. #898 was source-reviewed and revalidated after its branch advanced to current main. Seven older unassigned claims remain historical/non-additive and require identities and SHAs before revalidation.",
+      "review_records": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b",
+          "assessment": "EYRA Memory cancellation is scoped to the initiating account; disabled controls persist while cancellation completes."
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a",
+          "assessment": "Atomic project creation receipts compare embedded evidence metadata and EYRA analysis with returned saved-paper rows."
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf",
+          "assessment": "Discovery project/evidence writes are bound to initiating owner and report confirmed links, conflicts, failures and account changes."
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+          "assessment": "Frozen integration candidate: source changes from #892/#893/#895 plus institution source provenance and synthetic browser fixtures; exact-head workflows pass."
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "assessment": "Expected-owner RPC migration, safe cross-version failures, grants, retry idempotency and disposable Supabase acceptance; no hosted migration."
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8",
+          "assessment": "Resize/overflow browser instrumentation is already represented on current main; PR base is stale."
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4",
+          "assessment": "Tracker content is superseded by later tracker history already on main."
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861",
+          "assessment": "@types/node update: Build and Quality pass on stale base; Product Quality fails an offline-shell text timeout."
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a",
+          "assessment": "lucide-react package/lock update; all recorded workflows green on stale base."
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d",
+          "assessment": "TypeScript 7 removes baseUrl; Quality and Product Quality fail until tsconfig compatibility is addressed."
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e",
+          "assessment": "Vite 8 conflicts with plugin-react 4.7 peer range; npm ci fails."
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386",
+          "assessment": "Grouped development dependency update; recorded workflows green on stale base."
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49",
+          "assessment": "upload-artifact v4 to v7 workflow-only change; recorded workflows green on stale base."
+        },
+        {
+          "pr": 490,
+          "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689",
+          "assessment": "Source-to-main comparison: current fail-closed full-platform readiness validator, route inventory, matrix, CLI and tests represent the PR; command name evolved to release:full-platform."
+        },
+        {
+          "pr": 528,
+          "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e",
+          "assessment": "Source-to-main comparison: manual Task Automations, bounded auth requests, EYRA provider recovery, safe monitoring records and export reporting are present in current modules/tests."
+        },
+        {
+          "pr": 597,
+          "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92",
+          "assessment": "Source-to-main comparison: guarded two-account Files runner/tests and non-billing probe exist; fixture tests are not hosted acceptance."
+        },
+        {
+          "pr": 621,
+          "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5",
+          "assessment": "Source-to-main comparison: call-grounded grant proposal workflow, persistence/version checks and tests are represented by current grant modules and integration commits."
+        },
+        {
+          "pr": 384,
+          "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996",
+          "assessment": "Source-to-main comparison: exact release SHA provenance and fail-closed capability/billing checks exist in evolved form; test billing remains deliberately disabled pending isolated staging acceptance."
+        },
+        {
+          "pr": 898,
+          "review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+          "assessment": "Revalidated after rebuilding on current main: synchronous project-create lock; stable owner/query ID; exact owner and canonical payload replay before plan quota; browser regression waits on the stable owner-scoped Open Project link and proves one insert."
+        },
+        {
+          "pr": 323,
+          "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260",
+          "assessment": "Main pins canonical EYLO production Supabase tenant in frontend and server configuration."
+        },
+        {
+          "pr": 324,
+          "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2",
+          "assessment": "Main safeRedirect allow-lists private workflow routes and authenticated routing tests."
+        },
+        {
+          "pr": 320,
+          "review_sha": "74d7154ade466b91301c48318589d49103548699",
+          "assessment": "Main includes guarded native-meeting staging E2E target validation and opt-in acceptance tests."
+        },
+        {
+          "pr": 319,
+          "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46",
+          "assessment": "Earlier native-meeting E2E harness is superseded by #320 and current main test files."
+        },
+        {
+          "pr": 199,
+          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515",
+          "assessment": "Broad accumulated diff; most API/EYRA/security behavior exists on main, while bundled RLS/discovery evaluation checks are not wholly equivalent."
+        },
+        {
+          "pr": 209,
+          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee",
+          "assessment": "Main has hardened deletion lifecycle but lacks this distinct owner-only request-intake endpoint/policy/migration."
+        },
+        {
+          "pr": 117,
+          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd",
+          "assessment": "Owner console, owner-status API and platform-owner migration remain absent from main."
+        },
+        {
+          "pr": 197,
+          "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0",
+          "assessment": "Main has adjacent EYRA human-evaluation/evidence-verification primitives but lacks dedicated benchmark and annotation reconciliation scripts."
+        }
+      ],
+      "backlog_cleanup_review": {
+        "source_to_main_reviewed": [
+          {
+            "pr": 868,
+            "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8",
+            "recommendation": "superseded; owner may close"
+          },
+          {
+            "pr": 830,
+            "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4",
+            "recommendation": "superseded; owner may close"
+          },
+          {
+            "pr": 490,
+            "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689",
+            "recommendation": "represented in current main; owner may close after review"
+          },
+          {
+            "pr": 528,
+            "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e",
+            "recommendation": "represented in current main; owner may close after review"
+          },
+          {
+            "pr": 597,
+            "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92",
+            "recommendation": "represented in current main; owner may close after review"
+          },
+          {
+            "pr": 621,
+            "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5",
+            "recommendation": "represented in current main; owner may close after review"
+          },
+          {
+            "pr": 384,
+            "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996",
+            "recommendation": "conditionally close after owner accepts the evolved fail-closed staging-gated replacement"
+          }
+        ],
+        "conditional_after_pr_896_integration": [
+          892,
+          893,
+          895
+        ],
+        "closures_performed": []
+      },
+      "batch_2026_12_09": {
+        "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+        "fully_reviewed": [
+          323,
+          324,
+          320,
+          319
+        ],
+        "partially_reviewed": [
+          199,
+          209,
+          117,
+          197
+        ],
+        "closure_recommendations": {
+          "323": "Close as represented after owner confirms tenant configuration.",
+          "324": "Close as represented after owner review.",
+          "199": "Keep or split/rebase residual RLS and discovery evaluation scripts.",
+          "209": "Keep for distinct deletion-request intake security/privacy review.",
+          "117": "Keep for explicit owner/security review and migration acceptance.",
+          "320": "Close as represented after confirming main test target policy.",
+          "319": "Close as superseded by #320/main after owner confirmation.",
+          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling."
+        }
+      },
+      "prior_snapshot_open_count": 57,
+      "open_fully_reviewed_count": 23,
+      "merged_since_snapshot": [
+        896
+      ],
+      "closed_and_reopened_unmerged": [
+        892,
+        893
+      ],
+      "closures_performed": [],
+      "current_open_fully_reviewed_exact_sha": 22,
+      "current_open_previously_reviewed_sha_requires_revalidation": [],
+      "cumulative_fully_reviewed_at_recorded_shas": 23,
+      "cumulative_partially_reviewed": 6,
+      "not_reviewed_current_open": 28,
+      "fully_reviewed_at_recorded_shas": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b"
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a"
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf"
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd"
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f"
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8"
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4"
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861"
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a"
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d"
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e"
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386"
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49"
+        },
+        {
+          "pr": 490,
+          "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689"
+        },
+        {
+          "pr": 528,
+          "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e"
+        },
+        {
+          "pr": 597,
+          "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92"
+        },
+        {
+          "pr": 621,
+          "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5"
+        },
+        {
+          "pr": 384,
+          "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996"
+        },
+        {
+          "pr": 898,
+          "review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4"
+        },
+        {
+          "pr": 323,
+          "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260"
+        },
+        {
+          "pr": 324,
+          "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2"
+        },
+        {
+          "pr": 320,
+          "review_sha": "74d7154ade466b91301c48318589d49103548699"
+        },
+        {
+          "pr": 319,
+          "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
+        }
+      ]
+    },
+    "product_statuses_changed": 0,
+    "products_remain_partially_implemented": 77,
+    "limitations": [
+      "No verified hosted staging identity or remote migration-history review",
+      "Vercel success context for #894 points to a canceled deployment",
+      "No source-matched READY Preview for #896",
+      "No authorized two-account hosted acceptance",
+      "No product promoted to staging or production verified"
+    ],
+    "current_main_after_merge": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "hosted_changes": "PR #896 merged as 1aa51a7c74f340cd160d555c57d4ea38fcc93d1d; no hosted migration or production database write. GitHub Pages deployment passed, but Vercel produced no deployment for the merge SHA. No PR closure remains.",
+    "pr_896_merge": {
+      "source_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+      "merge_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "post_merge_checks": {
+        "build": 48282586902,
+        "quality_gate": 48282586939,
+        "product_quality": 48282586893,
+        "github_pages_deploy": 48282586946,
+        "result": "PASS"
+      },
+      "vercel": {
+        "status": "FAILURE",
+        "reason": "build-rate-limit",
+        "deployment_records_for_merge_sha": 0
+      },
+      "state": "MERGED"
+    },
+    "pr_896_checks": {
+      "build": 48161978401,
+      "quality_gate": 48161978290,
+      "product_quality": 48161978279,
+      "result": "PASS"
+    },
+    "pr_896_source_candidate_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+    "pr_896_status": "MERGED",
+    "pr_896_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "merge_sha": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "deployment_records_for_merge_sha": 0,
+      "usable_preview": false
+    },
+    "closure_pending_hosted_acceptance": [
+      892,
+      893,
+      895
+    ],
+    "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+  },
+  "phase6_workflow_review": {
+    "workflow": "Discovery → Library → Projects → EYRA",
+    "source_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "source_evidence": [
+      "src/components/discovery/DiscoveryResults.jsx",
+      "src/lib/research-gap-literature-save.mjs",
+      "src/lib/library-view.mjs",
+      "src/pages/Library.jsx",
+      "src/pages/Projects.jsx",
+      "src/pages/ProjectDetail.jsx",
+      "tests/e2e-auth.mjs"
+    ],
+    "confirmed_correction": {
+      "branch": "fix/discovery-project-idempotency",
+      "change": "synchronous project-creation lock; stable owner/query idempotency replay; retry recovery before plan limit; account-pinned project/evidence operations",
+      "test": "tests/project-creation-lock.test.mjs",
+      "pr": 898,
+      "head": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
+      "browser_test": "tests/e2e-auth.mjs",
+      "ci_runs": {
+        "build": 48177291458,
+        "quality_gate": 48177291618,
+        "product_quality": 48177291447,
+        "disposable_supabase_postgres": 48177291555,
+        "browser_auth_regression": "PASS",
+        "result": "PASS"
+      }
+    },
+    "acceptance_limitations": [
+      "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
+      "hosted two-account acceptance and real hosted recovery after a browser-session restart remain NOT_RUN",
+      "Vercel has no deployment record for the reviewed exact SHA, so no source-matched Preview is available",
+      "PR #896 has integrated the owner-binding change on main; hosted two-account acceptance remains NOT_RUN. PR #898 remains an independent open candidate."
+    ],
+    "production_status_promoted": false,
+    "current_main_after_integration": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+  },
+  "phase7_execution_refresh": {
+    "date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "pr_896_frozen_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+    "pr_896_checks": {
+      "build": 48161978401,
+      "quality_gate": 48161978290,
+      "product_quality": 48161978279,
+      "result": "PASS"
+    },
+    "pr_894_head": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+    "pr_894_checks": {
+      "build": 48154512529,
+      "quality_gate": 48154512546,
+      "product_quality": 48154512442,
+      "disposable_postgres_supabase": 48154512743,
+      "result": "PASS"
+    },
+    "pr_894_vercel": {
+      "status_context": "SUCCESS",
+      "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+      "source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+      "state": "CANCELED",
+      "usable_preview": false,
+      "actual_ready_state": "CANCELED",
+      "target": null,
+      "deployment_identity": "Exact repository, branch and source SHA match df064e37eb77a04a8fd21a446b5fbcf0c6f3695f; Vercel deployment is canceled and has no target."
+    },
+    "pr_897_head": "13eb054add677712b375af564b52bf8721f7b150",
+    "pr_897_checks": {
+      "build": 48170740554,
+      "quality_gate": 48170740965,
+      "product_quality": 48170740775,
+      "result": "PASS"
+    },
+    "pr_898_head": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+    "pr_898_checks": {
+      "build": 48289824662,
+      "quality_gate": 48289826082,
+      "product_quality": 48289824677,
+      "disposable_supabase_postgres": 48289824650,
+      "result": "PASS"
+    },
+    "discovery_double_submit": "PASS on exact head 8c43501b8b5605b9b5fee047921cef8f1c0b47d4: Product Quality browser test uses synthetic provider/PostgREST responses, waits for the owner-scoped Open Project link, and asserts exactly one insert. Predecessor 8baf645 failed only on an exact toast-title selector; this condition-based assertion passes.",
+    "release_gates": {
+      "source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+      "release_readiness": "NO-GO",
+      "full_platform": "NO-GO"
+    },
+    "hosted_changes": "No hosted migration, database write or production deployment. #896 remains merged; no PR closure or merge was performed in this refresh.",
+    "vercel_project": "eyloai (project prj_yiujFufSKIRnlmZUr9WG7jgf7qKL) in team/account team_IUkyJtLhpTRBaUikmCSYHBDn; latest listed deployment CANCELED; SSO protection enabled for generated deployments.",
+    "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free. Read-only branch listing found live-attached development branch main (9a412cfd-0ad7-4202-a0ad-c573004a87f7) in MIGRATIONS_FAILED; do not use it as staging.",
+    "owner_prerequisites": {
+      "staging": "Owner must decide/provision a separate isolated project or approve the free local/GitHub Actions disposable path; no billing plan change authorized.",
+      "auth_email": [
+        "SUPABASE_URL",
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_ANON_KEY",
+        "SUPABASE_SECRET_KEY",
+        "Auth site URL/redirect allow-list",
+        "verified SMTP/provider and sender"
+      ],
+      "openai": [
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "budget/usage cap"
+      ],
+      "stripe": [
+        "EYLO_BILLING_TEST_ENABLED=1",
+        "STRIPE_SECRET_KEY (test-mode)",
+        "STRIPE_WEBHOOK_SECRET",
+        "STRIPE_PRO_PRICE_ID / STRIPE_FOUNDER_PRICE_ID",
+        "HTTPS staging webhook URL"
+      ],
+      "supabase_failed_branch": "Do not reset or reuse the existing live-attached MIGRATIONS_FAILED branch. Obtain a distinct isolated project or remain on local/GitHub Actions disposable database acceptance."
+    },
+    "pr_898_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "deployment_records_for_exact_sha": 0,
+      "source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+      "usable_preview": false
+    },
+    "discovery_workflow_fixes": [
+      "synchronous useRef lock blocks same-turn duplicate project creation",
+      "stable owner/query operation UUID supports replay after an uncertain response within retained browser session",
+      "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
+      "Discovery project/evidence reads and writes stay bound to the initiating owner; account changes suppress stale project context"
+    ],
+    "pr_898_audit_source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+    "pr_897_head_note": "The recorded PR #897 head/checks are the prior docs-only refresh; this final evidence update is the current pending docs commit and does not self-record its own CI.",
+    "current_open_pr_audit": {
+      "open_count": 56,
+      "fully_reviewed_exact_sha": 22,
+      "partially_reviewed": 6,
+      "without_recorded_review": 28,
+      "unmapped_historical_claims": 7,
+      "unmapped_claims_additive": false
+    },
+    "current_main_after_merge": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+  },
+  "discovery_workflow_fixes": [
+    "synchronous useRef lock blocks same-turn duplicate project creation",
+    "stable owner/query operation UUID supports replay after an uncertain response within retained browser session",
+    "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
+    "Discovery project and evidence operations remain pinned to the initiating owner; account changes suppress stale project context"
+  ]
 }
