@@ -236,8 +236,8 @@ export default function DiscoveryResults({ results, onNewSearch }) {
       const owner = await base44.auth.me();
       if (!owner?.id) throw new Error('Sign in before creating a project.');
       expectedOwnerId = owner.id;
-      try { operationStorage = window.sessionStorage; } catch { /* Optional reload recovery. */ }
-      const operationId = getProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
+      try { operationStorage = window.localStorage; } catch { /* Optional cross-session recovery. */ }
+      const operationId = await getProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
       const project = await base44.entities.Project.create({
         id: operationId,
         title: results.query || 'New Research Project',
@@ -321,7 +321,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         });
         return;
       }
-      clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
+      await clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
       setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
