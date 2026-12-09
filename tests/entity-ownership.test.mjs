@@ -43,9 +43,12 @@ test('entity creation derives owner from validated session, not caller payload',
 });
 
 test('profile edits preserve custom canonical data without copying it into auth metadata', () => {
-  const update = methodBody('async updateMe(patch)', '\n  },\n};');
+  const update = methodBody('async updateMe(patch, { expectedUserId', '\n  },\n};');
   assert.match(update, /select\('user_id,data'\)/);
   assert.match(update, /data: \{ \.\.\.existingData, \.\.\.next \}/);
   assert.match(update, /client\.auth\.updateUser\(\{ data: next \}\)/);
+  assert.match(update, /expectedUserId && user\.id !== expectedUserId/);
+  assert.match(update, /expectedUserId && current\.id !== expectedUserId/);
+  assert.match(update, /syncAuthMetadata && !expectedUserId/);
   assert.doesNotMatch(update, /auth\.updateUser\(\{ data: profileRow\.data \}\)/);
 });

@@ -446,10 +446,13 @@ export const supabaseProfile = {
     };
   },
 
-  async updateMe(patch) {
+  /** @param {Record<string, any>} patch @param {{expectedUserId?: string, syncAuthMetadata?: boolean}} [options] */
+  async updateMe(patch, { expectedUserId, syncAuthMetadata = true } = {}) {
     const client = requireSupabase();
     const user = await currentUser();
+    if (expectedUserId && user.id !== expectedUserId) throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
     const current = await this.me();
+    if (expectedUserId && current.id !== expectedUserId) throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
     const next = pickProfileFields({ ...current, ...patch });
     const storedProfile = await client.from('profiles')
       .select('user_id,data')
@@ -467,6 +470,7 @@ export const supabaseProfile = {
 
     // The saved profiles row is the canonical workspace source. Confirm it
     // before attempting the secondary authentication-metadata compatibility update.
+    if (expectedUserId) await getUsableSession({ required: true, validate: true, expectedUserId });
     let profileWrite = await client
       .from('profiles')
       .upsert(profileRow, { onConflict: 'user_id' })
@@ -475,6 +479,7 @@ export const supabaseProfile = {
     if (profileWrite.error && isLegacyProfileShapeError(profileWrite.error)) {
       // Original schema uses id = auth.uid() and owner-scoped RLS. Preserve
       // all other legacy columns; never retry auth/permission failures.
+      if (expectedUserId) await getUsableSession({ required: true, validate: true, expectedUserId });
       const legacyWrite = await client.from('profiles')
         .upsert({ id: user.id, email: user.email, ...next }, { onConflict: 'id' })
         .select(PROFILE_FIELDS.join(','))
@@ -482,7 +487,13 @@ export const supabaseProfile = {
       profileWrite = normalizeLegacyProfileWrite(legacyWrite);
     }
     const savedProfile = assertCanonicalProfileWrite(profileWrite);
-    const authWrite = await client.auth.updateUser({ data: next });
+    if (expectedUserId) {
+      await getUsableSession({ required: true, validate: true, expectedUserId });
+      if (Object.entries(pickProfileFields(patch)).some(([key, value]) => savedProfile[key] !== value)) throw new Error('Profile save could not be confirmed.');
+    }
+    const authWrite = syncAuthMetadata && !expectedUserId
+      ? await client.auth.updateUser({ data: next })
+      : { data: null, error: null };
     if (authWrite.error) {
       console.warn('Auth metadata update failed; canonical workspace profile saved', {
         code: authWrite.error.code,
