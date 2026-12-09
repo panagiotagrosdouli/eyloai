@@ -4977,7 +4977,7 @@
     "open_pr_count": 55,
     "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
     "prior_snapshot_open_pr_count": 57,
-    "current_main_commit": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
+    "current_main_commit": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
     "note": "Current REST inventory is 55 open PRs after #896 and docs-only #897 merged. Audit baseline is f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755; #898 is source-reviewed at exact head 8c43501b8b5605b9b5fee047921cef8f1c0b47d4."
   },
   "phase6_execution_refresh": {
@@ -5578,21 +5578,21 @@
       "product_quality": 48291529826,
       "result": "PASS"
     },
-    "pr_898_head": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+    "pr_898_head": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
     "pr_898_checks": {
-      "build": 48289824662,
-      "quality_gate": 48289826082,
-      "product_quality": 48289824677,
-      "disposable_supabase_postgres": 48289824650,
+      "build": 48303839955,
+      "quality_gate": 48303839921,
+      "product_quality": 48303839936,
+      "disposable_supabase_postgres": 48303839977,
       "result": "PASS"
     },
-    "discovery_double_submit": "PASS on exact head 8c43501b8b5605b9b5fee047921cef8f1c0b47d4: Product Quality browser test uses synthetic provider/PostgREST responses, waits for the owner-scoped Open Project link, and asserts exactly one insert. Predecessor 8baf645 failed only on an exact toast-title selector; this condition-based assertion passes.",
+    "discovery_double_submit": "PASS on exact head 03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc: synthetic provider/PostgREST browser test waits for the owner-scoped Open Project link and asserts exactly one insert. Focused Node test simulates restart with durable storage (5/5); not hosted acceptance.",
     "release_gates": {
-      "source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+      "source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
       "release_readiness": "NO-GO",
       "full_platform": "NO-GO"
     },
-    "hosted_changes": "No hosted migration, database write or production deployment. #896 and docs-only #897 are merged; no PR closure or hosted mutation was performed in this refresh.",
+    "hosted_changes": "No hosted migration, database write or production deployment. #896 and docs-only #897/#899 are merged; #898 remains open pending hosted acceptance. No backlog PR closure or hosted mutation was performed.",
     "vercel_project": "eyloai (project prj_yiujFufSKIRnlmZUr9WG7jgf7qKL) in team/account team_IUkyJtLhpTRBaUikmCSYHBDn; latest listed deployment CANCELED; SSO protection enabled for generated deployments.",
     "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free. Read-only branch listing found live-attached development branch main (9a412cfd-0ad7-4202-a0ad-c573004a87f7) in MIGRATIONS_FAILED; do not use it as staging.",
     "owner_prerequisites": {
@@ -5623,16 +5623,16 @@
       "status_context": "FAILURE",
       "reason": "build-rate-limit",
       "deployment_records_for_exact_sha": 0,
-      "source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+      "source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
       "usable_preview": false
     },
     "discovery_workflow_fixes": [
       "synchronous useRef lock blocks same-turn duplicate project creation",
-      "stable owner/query operation UUID supports replay after an uncertain response within retained browser session",
+      "stable owner/query operation UUID persists across browser-session restarts in localStorage; storage key is owner-scoped and contains a SHA-256 query digest, not raw query text",
       "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
       "Discovery project/evidence reads and writes stay bound to the initiating owner; account changes suppress stale project context"
     ],
-    "pr_898_audit_source_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+    "pr_898_audit_source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
     "pr_897_head_note": "The recorded PR #897 head/checks are the prior docs-only refresh; this final evidence update is the current pending docs commit and does not self-record its own CI.",
     "current_open_pr_audit": {
       "open_count": 55,
@@ -5642,8 +5642,22 @@
       "unmapped_historical_claims": 7,
       "unmapped_claims_additive": false
     },
-    "current_main_after_merge": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
-    "pr_897_merge_sha": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326"
+    "current_main_after_merge": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
+    "pr_897_merge_sha": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
+    "pr_899_merge_sha": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
+    "pr_899_checks": {
+      "build": 48293378303,
+      "quality_gate": 48293378367,
+      "product_quality": 48293378283,
+      "result": "PASS"
+    },
+    "main_after_pr_899_checks": {
+      "build": 48294717052,
+      "quality_gate": 48294716966,
+      "product_quality": 48294717244,
+      "github_pages": 48294717171,
+      "result": "PASS"
+    }
   },
   "discovery_workflow_fixes": [
     "synchronous useRef lock blocks same-turn duplicate project creation",
