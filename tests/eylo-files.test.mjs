@@ -305,3 +305,36 @@ test('a failed Storage batch keeps metadata and reports an incomplete deletion t
   assert.equal(batches, 2);
   assert.equal(client.__tables.eylo_files.length, 1);
 });
+
+
+test('all private file operations reject a changed initiating owner before touching storage or database', async () => {
+  const { client, objects } = testClient();
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('private.txt'));
+  client.auth.getUser = async () => ({ data: { user: { id: 'user-b' } }, error: null });
+  const calls = [
+    () => service.list({ expectedOwnerId: 'user-a' }),
+    () => service.get(saved.id, 'user-a'),
+    () => service.upload(file('wrong-account.txt'), { expectedOwnerId: 'user-a' }),
+    () => service.addVersion(saved.id, file('revision.txt'), 'user-a'),
+    () => service.update(saved.id, { description: 'wrong' }, 'user-a'),
+    () => service.download(saved.versions[0], 'user-a'),
+    () => service.remove(saved.id, 'user-a'),
+  ];
+  let requests = 0;
+  client.from = () => { requests++; throw new Error('Unexpected database request'); };
+  client.storage.from = () => { requests++; throw new Error('Unexpected storage request'); };
+  for (const call of calls) await assert.rejects(call, { code: 'FILE_OWNER_CHANGED' });
+  assert.equal(requests, 0);
+  assert.equal(objects.size, 1);
+});
+
+test('owner-bound download rejects a mismatched storage path even when metadata is returned', async () => {
+  const { client, tables, objects } = testClient();
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('private.txt'));
+  const version = tables.eylo_file_versions[0];
+  version.storage_path = 'user-b/foreign-file/foreign.txt';
+  objects.set(version.storage_path, file('foreign.txt'));
+  await assert.rejects(service.download(saved.versions[0], 'user-a'), /access was denied/);
+});

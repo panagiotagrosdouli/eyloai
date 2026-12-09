@@ -1,4 +1,5 @@
 import { getBillingStatus } from '@/lib/billing';
+import { clearOwnedActivityHistory } from '@/lib/activity-history-clear.mjs';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { mergeWorkspaceProfile, assertCanonicalProfileWrite } from '@/lib/profile-merge.mjs';
@@ -411,13 +412,17 @@ function entityRepository({ table }) {
       workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
       return { id: entityId };
     },
-    async clear() {
+    async clear(expectedOwnerId) {
       if (table !== 'activity_events') throw new Error('Bulk clear is only available for activity history.');
-      const user = await currentUser();
-      const { error } = await requireSupabase().from(table).delete().eq('user_id', user.id);
-      if (error) throw workspaceDataError(error);
-      workspaceSync.publish({ ownerId: user.id, table, operation: 'clear' });
-      return { cleared: true };
+      return clearOwnedActivityHistory({
+        expectedOwnerId,
+        getCurrentUser: currentUser,
+        deleteForOwner: async ownerId => {
+          const { error } = await requireSupabase().from(table).delete().eq('user_id', ownerId);
+          if (error) throw workspaceDataError(error);
+        },
+        publish: ownerId => workspaceSync.publish({ ownerId, table, operation: 'clear' }),
+      });
     },
   };
 }

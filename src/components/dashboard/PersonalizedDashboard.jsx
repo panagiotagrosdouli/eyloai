@@ -7,18 +7,19 @@ import {
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { describeWorkspaceSourceFailures } from '@/lib/workspace-dashboard.mjs';
+import { describeWorkspaceSourceFailures, loadWorkspaceDashboardSources, workspaceRecordHref, selectDashboardEvents } from '@/lib/workspace-dashboard.mjs';
+import { calendarEventLabel } from '@/lib/calendar-domain.mjs';
 
-/** @type {Array<[string, () => Promise<any[]>]>} */
+/** @type {Array<[string, (ownerId: string, today: string) => Promise<any[]>]>} */
 const SOURCES = [
-  ['projects', () => base44.entities.Project.list('-updated_date', 4)],
-  ['notes', () => base44.entities.Note.list('-updated_date', 4)],
-  ['tasks', () => base44.entities.LifeTask.filter({ due_date: localDate() }, '-updated_date', 100)],
-  ['goals', () => base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 4)],
-  ['events', () => base44.entities.CalendarEvent.list('-updated_date', 1000)],
-  ['decks', () => base44.entities.FlashcardDeck.list('-updated_date', 4)],
-  ['papers', () => base44.entities.SavedPaper.list('-updated_date', 4)],
-  ['activity', () => base44.entities.ActivityEvent.list('-created_date', 6)],
+  ['projects', (ownerId) => base44.entities.Project.list('-updated_date', 4, ownerId)],
+  ['notes', (ownerId) => base44.entities.Note.list('-updated_date', 4, ownerId)],
+  ['tasks', (ownerId, today) => base44.entities.LifeTask.filter({ due_date: today }, '-updated_date', 100, ownerId)],
+  ['goals', (ownerId) => base44.entities.LifeGoal.filter({ area: 'study' }, '-updated_date', 4, ownerId)],
+  ['events', (ownerId) => base44.entities.CalendarEvent.list('-updated_date', 1000, ownerId)],
+  ['decks', (ownerId) => base44.entities.FlashcardDeck.list('-updated_date', 4, ownerId)],
+  ['papers', (ownerId) => base44.entities.SavedPaper.list('-updated_date', 4, ownerId)],
+  ['activity', (ownerId) => base44.entities.ActivityEvent.list('-created_date', 6, ownerId)],
 ];
 
 /** @param {Date} [date] */
@@ -36,18 +37,6 @@ function formatDate(value, options = { month: 'short', day: 'numeric' }) {
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, options).format(date);
 }
 
-function recordHref(kind, item) {
-  const id = encodeURIComponent(item.id);
-  if (kind === 'projects') return '/projects/' + id;
-  if (kind === 'notes') return '/notes?focus=' + id;
-  if (kind === 'tasks') return (item.area === 'study' ? '/study-planner' : '/life') + '?focus=' + id;
-  if (kind === 'events') return '/calendar?focus=' + id;
-  if (kind === 'decks') return '/flashcards?focus=' + id;
-  if (kind === 'papers') return '/library';
-  const routes = { projects: '/projects', notes: '/notes', life_tasks: '/life', life_goals: '/life/goals', study_flashcard_decks: '/flashcards', calendar_events: '/calendar' };
-  const route = routes[item.entity_type] || '/activity';
-  return item.action === 'deleted' ? route : route + '?focus=' + id;
-}
 
 function Section({ title, href, icon: Icon, empty, children, count, source, failedSources = [] }) {
   return (
@@ -91,6 +80,11 @@ function EmptyAction({ children, href }) {
 
 export default function PersonalizedDashboard() {
   const { user } = useAuth();
+  if (!user?.id) return null;
+  return <OwnedDashboard key={user.id} ownerId={user.id} />;
+}
+
+function OwnedDashboard({ ownerId }) {
   const [attempt, setAttempt] = useState(0);
   /** @type {[Record<string, any[]>, React.Dispatch<React.SetStateAction<Record<string, any[]>>>]} */
   const [data, setData] = useState({});
@@ -108,30 +102,18 @@ export default function PersonalizedDashboard() {
     setLoading(true);
     setData({});
     setFailed([]);
-    if (!user?.id) {
-      setLoading(false);
-      return () => { active = false; };
-    }
-    Promise.allSettled(SOURCES.map(([, load]) => load())).then(results => {
+    const controller = new AbortController();
+    loadWorkspaceDashboardSources(SOURCES, { ownerId, today, signal: controller.signal }).then(({ data: next, failed: errors }) => {
       if (!active) return;
-      /** @type {Record<string, any[]>} */
-      const next = {};
-      /** @type {string[]} */
-      const errors = [];
-      results.forEach((result, index) => {
-        const [key] = SOURCES[index];
-        if (result.status === 'fulfilled') next[key] = result.value;
-        else errors.push(key);
-      });
       setData(next);
       setFailed(errors);
       setLoading(false);
     });
-    return () => { active = false; };
-  }, [user?.id, attempt, today]);
+    return () => { active = false; controller.abort(); };
+  }, [ownerId, attempt, today]);
 
   const tasks = (data.tasks || []).filter(task => !isComplete(task)).sort((a, b) => String(a.due_date || '').localeCompare(String(b.due_date || '')));
-  const events = (data.events || []).filter(event => event.start_at && new Date(event.start_at).getTime() >= Date.now()).sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime()).slice(0, 4);
+  const events = selectDashboardEvents(data.events || []);
   const hasFailures = failed.length > 0;
 
   /** @type {Array<[string, string, typeof NotebookPen]>} */
@@ -172,19 +154,19 @@ export default function PersonalizedDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Today's tasks" href="/life" icon={Target} source="tasks" failedSources={failed} empty="No tasks are due today." count={tasks.length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading your tasks…</p> : tasks.length ? <div className="divide-y divide-border">{tasks.slice(0, 6).map(task => <ItemLink key={task.id} href={recordHref('tasks', task)} title={task.title} detail={task.area === 'study' ? 'Study planner' : task.priority ? task.priority + ' priority' : 'Task'} />)}</div> : <EmptyAction href="/life">No open tasks are due today.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading your tasks…</p> : tasks.length ? <div className="divide-y divide-border">{tasks.slice(0, 6).map(task => <ItemLink key={task.id} href={workspaceRecordHref('tasks', task)} title={task.title} detail={task.area === 'study' ? 'Study planner' : task.priority ? task.priority + ' priority' : 'Task'} />)}</div> : <EmptyAction href="/life">No open tasks are due today.</EmptyAction>}
         </Section>
 
         <Section title="Calendar" href="/calendar" icon={CalendarDays} source="events" failedSources={failed} empty="No upcoming events are saved." count={events.length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading calendar…</p> : events.length ? <div className="divide-y divide-border">{events.map(event => <ItemLink key={event.id} href={recordHref('events', event)} title={event.title} detail={formatDate(event.start_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} />)}</div> : <EmptyAction href="/calendar">Add your first calendar event.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading calendar…</p> : events.length ? <div className="divide-y divide-border">{events.map(event => <ItemLink key={event.id} href={workspaceRecordHref('events', event)} title={event.title} detail={calendarEventLabel(event)} />)}</div> : <EmptyAction href="/calendar">Add your first calendar event.</EmptyAction>}
         </Section>
 
         <Section title="Recent projects" href="/projects" icon={FolderOpen} source="projects" failedSources={failed} empty="Your projects will appear here." count={(data.projects || []).length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading projects…</p> : data.projects?.length ? <div className="divide-y divide-border">{data.projects.map(item => <ItemLink key={item.id} href={recordHref('projects', item)} title={item.title} detail={item.updated_date ? 'Updated ' + formatDate(item.updated_date) : 'Project'} />)}</div> : <EmptyAction href="/projects">Create a project to keep your research together.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading projects…</p> : data.projects?.length ? <div className="divide-y divide-border">{data.projects.map(item => <ItemLink key={item.id} href={workspaceRecordHref('projects', item)} title={item.title} detail={item.updated_date ? 'Updated ' + formatDate(item.updated_date) : 'Project'} />)}</div> : <EmptyAction href="/projects">Create a project to keep your research together.</EmptyAction>}
         </Section>
 
         <Section title="Recent notes" href="/notes" icon={NotebookPen} source="notes" failedSources={failed} empty="Your saved notes will appear here." count={(data.notes || []).length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading notes…</p> : data.notes?.length ? <div className="divide-y divide-border">{data.notes.map(item => <ItemLink key={item.id} href={recordHref('notes', item)} title={item.title} detail={item.updated_date ? 'Edited ' + formatDate(item.updated_date) : 'Note'} />)}</div> : <EmptyAction href="/notes">Write your first note.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading notes…</p> : data.notes?.length ? <div className="divide-y divide-border">{data.notes.map(item => <ItemLink key={item.id} href={workspaceRecordHref('notes', item)} title={item.title} detail={item.updated_date ? 'Edited ' + formatDate(item.updated_date) : 'Note'} />)}</div> : <EmptyAction href="/notes">Write your first note.</EmptyAction>}
         </Section>
 
         <Section title="Study planner" href="/study-planner" icon={GraduationCap} source="goals" failedSources={failed} empty="Your study tasks and goals will appear here." count={(data.goals || []).length}>
@@ -192,15 +174,15 @@ export default function PersonalizedDashboard() {
         </Section>
 
         <Section title="Flashcards" href="/flashcards" icon={Layers3} source="decks" failedSources={failed} empty="Your decks will appear here." count={(data.decks || []).length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading decks…</p> : data.decks?.length ? <div className="divide-y divide-border">{data.decks.map(item => <ItemLink key={item.id} href={recordHref('decks', item)} title={item.title} detail={item.course || 'Saved deck'} />)}</div> : <EmptyAction href="/flashcards">Create your first flashcard deck.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading decks…</p> : data.decks?.length ? <div className="divide-y divide-border">{data.decks.map(item => <ItemLink key={item.id} href={workspaceRecordHref('decks', item)} title={item.title} detail={item.course || 'Saved deck'} />)}</div> : <EmptyAction href="/flashcards">Create your first flashcard deck.</EmptyAction>}
         </Section>
 
         <Section title="Saved research" href="/library" icon={BookOpen} source="papers" failedSources={failed} empty="Save a paper to return to it here." count={(data.papers || []).length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading saved research…</p> : data.papers?.length ? <div className="divide-y divide-border">{data.papers.map(item => <ItemLink key={item.id} href={recordHref('papers', item)} title={item.title || item.name} detail={item.updated_date ? 'Saved ' + formatDate(item.updated_date) : 'Saved paper'} />)}</div> : <EmptyAction href="/workspace/search">Search your workspace</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading saved research…</p> : data.papers?.length ? <div className="divide-y divide-border">{data.papers.map(item => <ItemLink key={item.id} href={workspaceRecordHref('papers', item)} title={item.title || item.name} detail={item.updated_date ? 'Saved ' + formatDate(item.updated_date) : 'Saved paper'} />)}</div> : <EmptyAction href="/workspace/search">Search your workspace</EmptyAction>}
         </Section>
 
         <Section title="Recent activity" href="/activity" icon={Clock3} source="activity" failedSources={failed} empty="New saved changes will appear here." count={(data.activity || []).length}>
-          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading activity…</p> : data.activity?.length ? <div className="divide-y divide-border">{data.activity.map(item => <ItemLink key={item.id} href={recordHref('activity', item)} title={(item.action || 'Changed') + ' · ' + (item.entity_label || 'Workspace record')} detail={formatDate(item.created_date, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} />)}</div> : <EmptyAction href="/activity">Your recorded changes will be listed here.</EmptyAction>}
+          {loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading activity…</p> : data.activity?.length ? <div className="divide-y divide-border">{data.activity.map(item => <ItemLink key={item.id} href={workspaceRecordHref('activity', item)} title={(item.action || 'Changed') + ' · ' + (item.entity_label || 'Workspace record')} detail={formatDate(item.created_date, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} />)}</div> : <EmptyAction href="/activity">Your recorded changes will be listed here.</EmptyAction>}
         </Section>
       </div>
 
