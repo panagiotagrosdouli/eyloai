@@ -108,3 +108,14 @@ export function gradeFlashcard(cardInput, grade, today = new Date().toISOString(
     due_date: addDays(today, interval),
   };
 }
+
+/** Resolve an explicit owner-scoped record lookup rather than treating a capped list as authoritative. */
+export function reconcileFlashcardReload(decks, selectedId, selectedResult) {
+  if (!Array.isArray(decks)) throw invalid('Flashcard deck list could not be verified. Your current work is unchanged.');
+  if (!selectedId) return { decks, selected: null };
+  const selected = selectedResult?.status === 'fulfilled' ? selectedResult.value : null;
+  if (!selected || selected.id !== selectedId || !Array.isArray(selected.cards) || typeof selected.updated_date !== 'string' || !selected.updated_date) {
+    throw invalid('The latest saved deck could not be verified. Your current work is unchanged; retry or select another deck.');
+  }
+  return { decks: [selected, ...decks.filter(deck => deck.id !== selectedId)], selected };
+}
