@@ -4974,8 +4974,11 @@
   "current_pr_inventory": {
     "snapshot_date": "2026-12-09",
     "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
-    "open_pr_count": 57,
-    "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57."
+    "open_pr_count": 56,
+    "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
+    "prior_snapshot_open_pr_count": 57,
+    "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "note": "Open PR count refreshed after #896 merged; source audit baseline remains f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755."
   },
   "phase6_execution_refresh": {
     "date": "2026-12-09",
@@ -5049,7 +5052,7 @@
       "history_risks": 4
     },
     "pr_audit": {
-      "current_open_count": 57,
+      "current_open_count": 56,
       "fully_reviewed_individually_identified": [
         {
           "pr": 892,
@@ -5176,7 +5179,7 @@
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted as individually verified"
       },
       "open_without_recorded_review_evidence": 28,
-      "note": "Current inventory: 23 individually identified full reviews, 6 partial reviews and 28 PRs without attributable review records (57 open total). Seven historic claims from the earlier 20/54 summary remain unmapped and non-additive. PR #897 is excluded from audited source-review totals while its evidence is being finalized.",
+      "note": "Prior snapshot had 23 individually identified full reviews, 6 partial and 28 without attributable evidence across 57 open PRs. #896 is now merged; current open inventory is 56 with 22 full reviews, 6 partial and 28 without attributable evidence. Seven historic claims remain unmapped and non-additive. #892/#893 remain open after being reopened; #897 is excluded from audited source-review totals. The 23rd reviewed record is #896, now incorporated into main; #892/#893/#895 are represented but remain open until Preview and two-account hosted acceptance.",
       "review_records": [
         {
           "pr": 892,
@@ -5383,7 +5386,17 @@
           "319": "Close as superseded by #320/main after owner confirmation.",
           "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling."
         }
-      }
+      },
+      "prior_snapshot_open_count": 57,
+      "open_fully_reviewed_count": 22,
+      "merged_since_snapshot": [
+        896
+      ],
+      "closed_and_reopened_unmerged": [
+        892,
+        893
+      ],
+      "closures_performed": []
     },
     "product_statuses_changed": 0,
     "products_remain_partially_implemented": 77,
@@ -5393,6 +5406,45 @@
       "No source-matched READY Preview for #896",
       "No authorized two-account hosted acceptance",
       "No product promoted to staging or production verified"
+    ],
+    "current_main_after_merge": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "hosted_changes": "PR #896 merged as 1aa51a7c74f340cd160d555c57d4ea38fcc93d1d; no hosted migration or production database write. GitHub Pages deployment passed, but Vercel produced no deployment for the merge SHA. No PR closure remains.",
+    "pr_896_merge": {
+      "source_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+      "merge_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "post_merge_checks": {
+        "build": 48282586902,
+        "quality_gate": 48282586939,
+        "product_quality": 48282586893,
+        "github_pages_deploy": 48282586946,
+        "result": "PASS"
+      },
+      "vercel": {
+        "status": "FAILURE",
+        "reason": "build-rate-limit",
+        "deployment_records_for_merge_sha": 0
+      },
+      "state": "MERGED"
+    },
+    "pr_896_checks": {
+      "build": 48161978401,
+      "quality_gate": 48161978290,
+      "product_quality": 48161978279,
+      "result": "PASS"
+    },
+    "pr_896_source_candidate_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+    "pr_896_status": "MERGED",
+    "pr_896_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "merge_sha": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "deployment_records_for_merge_sha": 0,
+      "usable_preview": false
+    },
+    "closure_pending_hosted_acceptance": [
+      892,
+      893,
+      895
     ]
   },
   "phase6_workflow_review": {
@@ -5427,9 +5479,10 @@
       "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
       "hosted two-account acceptance and real hosted recovery after a browser-session restart remain NOT_RUN",
       "Vercel has no deployment record for the reviewed exact SHA, so no source-matched Preview is available",
-      "the current-main account-switch race remains until owner-approved integration; the reviewed #898 candidate pins owner-scoped operations independently"
+      "PR #896 has integrated the owner-binding change on main; hosted two-account acceptance remains NOT_RUN. PR #898 remains an independent open candidate."
     ],
-    "production_status_promoted": false
+    "production_status_promoted": false,
+    "current_main_after_integration": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
   },
   "phase7_execution_refresh": {
     "date": "2026-12-09",
