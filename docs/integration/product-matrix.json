@@ -5960,7 +5960,8 @@
         "github_actions_run": 48313645869,
         "github_actions_result": "PASS"
       },
-      "privacy_review": "SHA-256 query key avoids raw query text in localStorage key but is deterministic pseudonymization, not anonymity or encryption; predictable terms can be dictionary-guessed"
+      "privacy_review": "SHA-256 query key avoids raw query text in localStorage key but is deterministic pseudonymization, not anonymity or encryption; predictable terms can be dictionary-guessed",
+      "vercel_status": "FAILURE (Vercel context: Deployment rate limited — retry in 24 hours; commit status created 2026-12-09T13:33:35Z); source-filtered deployment listing for exact SHA returned zero deployment records"
     },
     "supabase_inventory": {
       "live_project": {
