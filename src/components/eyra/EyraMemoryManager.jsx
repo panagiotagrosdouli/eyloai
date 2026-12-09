@@ -69,8 +69,8 @@ function MemoryForAccount({ accountId }) {
 
   const readMemory = useCallback(async ({ owner, client }, signal) => {
     const [preference, saved] = await Promise.all([
-      client.from('eyra_memory_preferences').select('user_id,long_term_memory_enabled').eq('user_id', owner).maybeSingle(),
-      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).limit(50),
+      client.from('eyra_memory_preferences').select('user_id,long_term_memory_enabled').eq('user_id', owner).abortSignal(signal).maybeSingle(),
+      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).limit(50).abortSignal(signal),
     ]);
     await ownerSession(signal);
     signal.throwIfAborted();
@@ -99,7 +99,7 @@ function MemoryForAccount({ accountId }) {
   async function changeConsent(next) {
     if (ownerId !== accountId) return;
     await run(async ({ owner, client }, signal) => {
-      const { data, error: rpcError } = await client.rpc('set_eyra_memory_consent', { p_enabled: next });
+      const { data, error: rpcError } = await client.rpc('set_eyra_memory_consent', { p_enabled: next }).abortSignal(signal);
       await ownerSession(signal);
       signal.throwIfAborted();
       if (rpcError) throw rpcError;
@@ -124,7 +124,7 @@ function MemoryForAccount({ accountId }) {
       const query = editingId
         ? client.from('eyra_memories').update({ category, content: trimmed }).eq('id', editingId).eq('user_id', owner)
         : client.from('eyra_memories').insert({ user_id: owner, category, content: trimmed });
-      const { data, error: writeError } = await query.select('id,user_id,category,content,provenance,created_date,expires_at').single();
+      const { data, error: writeError } = await query.select('id,user_id,category,content,provenance,created_date,expires_at').abortSignal(signal).single();
       await ownerSession(signal);
       signal.throwIfAborted();
       if (writeError) throw writeError;
@@ -142,7 +142,7 @@ function MemoryForAccount({ accountId }) {
   async function remove(id) {
     if (!UUID.test(id || '') || ownerId !== accountId) return;
     await run(async ({ owner, client }, signal) => {
-      const { data, error: deleteError } = await client.from('eyra_memories').delete().eq('user_id', owner).eq('id', id).select('id');
+      const { data, error: deleteError } = await client.from('eyra_memories').delete().eq('user_id', owner).eq('id', id).select('id').abortSignal(signal);
       await ownerSession(signal);
       signal.throwIfAborted();
       if (deleteError || !Array.isArray(data) || data.length !== 1 || data[0].id !== id) throw new Error('Memory deletion was not confirmed.');
@@ -167,7 +167,7 @@ function MemoryForAccount({ accountId }) {
       <button type="button" className={BUTTON} disabled={busy || !accountId} onClick={load}>Reload memory</button>
       <form className="space-y-3" onSubmit={save}>
         <label className="block text-sm">Category
-          <select className={INPUT} value={category} onChange={event => setCategory(event.target.value)} disabled={busy}>
+          <select className={INPUT} value={category} onChange={event => setCategory(event.target.value)} disabled={busy || !enabled || ownerId !== accountId}>
             {CATEGORIES.map(value => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}
           </select>
         </label>
