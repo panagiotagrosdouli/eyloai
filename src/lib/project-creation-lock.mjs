@@ -11,33 +11,50 @@ export function claimProjectCreation(lock) {
 const PROJECT_OPERATION_PREFIX = 'eylo.discovery-project-operation.v1:';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function operationKey(ownerId, query) {
+async function operationKey(ownerId, query, cryptoProvider = globalThis.crypto) {
   if (typeof ownerId !== 'string' || !ownerId.trim()) throw new TypeError('An owner is required for a project operation.');
-  return PROJECT_OPERATION_PREFIX + encodeURIComponent(ownerId) + ':' + encodeURIComponent(String(query || ''));
+  const subtle = cryptoProvider?.subtle;
+  if (!subtle?.digest || typeof globalThis.TextEncoder !== 'function') return null;
+  const bytes = new TextEncoder().encode(String(query || ''));
+  const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
+  const queryHash = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+  return PROJECT_OPERATION_PREFIX + encodeURIComponent(ownerId) + ':' + queryHash;
 }
 
-/** Reuse the pending owner/query operation ID after a reload or lost response. */
-export function getProjectCreationOperationId(ownerId, query, storage, createId = () => globalThis.crypto?.randomUUID?.()) {
-  const key = operationKey(ownerId, query);
-  try {
-    const pending = storage?.getItem(key);
-    if (UUID.test(String(pending || ''))) return pending;
-  } catch {
-    // Storage can be disabled. The backend still receives an ID for this attempt.
+/** Reuse the pending owner/query operation ID after a reload or browser-session restart. */
+export async function getProjectCreationOperationId(
+  ownerId,
+  query,
+  storage,
+  createId = () => globalThis.crypto?.randomUUID?.(),
+  cryptoProvider = globalThis.crypto,
+) {
+  const key = await operationKey(ownerId, query, cryptoProvider);
+  if (key) {
+    try {
+      const pending = storage?.getItem(key);
+      if (UUID.test(String(pending || ''))) return pending;
+    } catch {
+      // Storage can be disabled. The backend still receives an ID for this attempt.
+    }
   }
   const id = createId();
   if (!UUID.test(String(id || ''))) throw new TypeError('A cryptographic UUID is required for project creation.');
-  try {
-    storage?.setItem(key, id);
-  } catch {
-    // Storage denial only removes reload recovery; it does not weaken owner checks.
+  if (key) {
+    try {
+      storage?.setItem(key, id);
+    } catch {
+      // Storage denial only removes cross-session recovery; owner checks remain enforced.
+    }
   }
   return id;
 }
 
-export function clearProjectCreationOperationId(ownerId, query, storage) {
+export async function clearProjectCreationOperationId(ownerId, query, storage, cryptoProvider = globalThis.crypto) {
+  const key = await operationKey(ownerId, query, cryptoProvider);
+  if (!key) return;
   try {
-    storage?.removeItem(operationKey(ownerId, query));
+    storage?.removeItem(key);
   } catch {
     // Storage is best-effort; the exact project ID remains owner-scoped in the database.
   }
