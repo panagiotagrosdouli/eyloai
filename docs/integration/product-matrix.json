@@ -4974,11 +4974,11 @@
   "current_pr_inventory": {
     "snapshot_date": "2026-12-09",
     "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
-    "open_pr_count": 55,
+    "open_pr_count": 57,
     "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
     "prior_snapshot_open_pr_count": 57,
     "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
-    "note": "Current GitHub REST inventory: 55 open PRs. Exact review membership and reviewed head SHAs are reconciled in phase8_execution_refresh; the seven unnumbered 20/54 claims remain non-additive."
+    "note": "Current GitHub REST inventory is 57 open PRs: 23 exact-head full functional source reviews, 6 partial, 27 without attributable functional review, and one draft docs-only #902. PR #901 is source-reviewed at exact head and stacked on #898. Seven unmapped historical claims remain non-additive."
   },
   "phase6_execution_refresh": {
     "date": "2026-12-09",
@@ -5105,7 +5105,7 @@
       "history_risks": 4
     },
     "pr_audit": {
-      "current_open_count": 55,
+      "current_open_count": 57,
       "partially_reviewed": [
         {
           "pr": 814,
@@ -5275,6 +5275,11 @@
           "pr": 197,
           "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0",
           "assessment": "Main has adjacent EYRA human-evaluation/evidence-verification primitives but lacks dedicated benchmark and annotation reconciliation scripts."
+        },
+        {
+          "pr": 901,
+          "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+          "assessment": "Stacked Discovery fix compares expected operation UUID before clearing localStorage; it preserves a newer pending retry. Exact Product Quality is running; test coverage was added."
         }
       ],
       "backlog_cleanup_review": {
@@ -5523,6 +5528,11 @@
         {
           "pr": 319,
           "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
+        },
+        {
+          "pr": 901,
+          "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+          "base_pr": 898
         }
       ]
     },
@@ -5711,9 +5721,7 @@
       "without_recorded_review": 27,
       "unmapped_historical_claims": 7,
       "unmapped_claims_additive": false,
-      "source_main_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
-      "refreshed_against_heads_at": "2026-12-09",
-      "note": "Exact PR-number and SHA sets are recorded in phase8_execution_refresh. Superseded/integrated are separate overlapping disposition labels."
+      "snapshot": "2026-12-09 before #901 and #902 opened"
     },
     "current_main_after_merge": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
     "pr_897_merge_sha": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
@@ -5743,10 +5751,11 @@
     "date": "2026-12-09",
     "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
     "open_pr_snapshot": {
-      "count": 55,
-      "fully_reviewed_exact_head": 22,
+      "count": 57,
+      "fully_reviewed_exact_head": 23,
       "partially_reviewed_exact_head": 6,
-      "not_reviewed": 27,
+      "not_reviewed_functional": 27,
+      "documentation_only": 1,
       "previously_reviewed_requires_revalidation": 0,
       "unmapped_historical_20_of_54_claims": 7,
       "unmapped_claims_additive": false
@@ -5839,6 +5848,11 @@
       {
         "pr": 319,
         "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
+      },
+      {
+        "pr": 901,
+        "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+        "base_pr": 898
       }
     ],
     "partially_reviewed_current_open_prs": [
@@ -5995,6 +6009,29 @@
       "stripe": "owner must enable test-only billing flag and provide test-mode key, webhook secret, test price IDs and HTTPS webhook URL",
       "free_alternative": "local disposable PostgreSQL and fixture-backed CI are free but cannot establish hosted auth/RLS/Preview acceptance"
     },
-    "no_hosted_migrations_or_production_changes": true
+    "no_hosted_migrations_or_production_changes": true,
+    "documentation_only_current_open_prs": [
+      {
+        "pr": 902,
+        "branch": "docs/phase8-audit-reconciliation-20261209",
+        "state": "open",
+        "draft": true,
+        "scope": "canonical tracker and product-matrix evidence only; not counted as functional source review"
+      }
+    ],
+    "pr_901": {
+      "head_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+      "base_branch": "fix/discovery-project-idempotency",
+      "base_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+      "state": "open",
+      "draft": true,
+      "changed_files": 3,
+      "patch_additions": 22,
+      "patch_deletions": 4,
+      "source_review": "PASS: compare-and-remove only when stored operation ID equals the completing operation ID; stale completion therefore cannot erase a newer pending retry",
+      "exact_head_product_quality_run": 48314987920,
+      "product_quality_at_snapshot": "IN_PROGRESS",
+      "merge_recommendation": "Keep stacked on #898; wait for its exact-head checks and stage only after #898 acceptance"
+    }
   }
 }
