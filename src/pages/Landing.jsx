@@ -187,6 +187,9 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
+                Find papers. Connect ideas. Move research forward.
+              </p>
+              <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
                 Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
