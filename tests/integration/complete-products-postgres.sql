@@ -1,245 +1,4 @@
--- Determine capabilities before switching to the authenticated fixture role.
-select to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is not null as onboarding_rpc_present,
-       to_regprocedure('public.submit_supervision_snapshot(uuid,uuid,text,text)') is not null as submission_rpc_present \gset
-create function pg_temp.verify_products(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Product assertion failed: %',message;end if;end$$;
-insert into auth.users(id) values('00000000-0000-4000-8000-000000000003') on conflict do nothing;
-set role authenticated;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'A public display',true);
-insert into saved_papers(id,user_id,data) values
- ('b1000000-0000-4000-8000-000000000001',auth.uid(),'{"source_id":"atomic-gap-paper-1","title":"Selected paper one","authors":"A. Author","year":2025}'),
- ('b1000000-0000-4000-8000-000000000002',auth.uid(),'{"source_id":"atomic-gap-paper-2","title":"Selected paper two","authors":"B. Author","year":2024}');
-do $$declare result jsonb; project_id uuid;begin
- if to_regprocedure('public.create_research_project_with_papers(text,text,text,jsonb)') is null then
-   raise notice 'SKIP atomic research project assertions: RPC is not part of this curated restoration schema';
-   return;
- end if;
- execute 'select public.create_research_project_with_papers($1, $2, $3, $4)'
-   into result using 'Project from a candidate gap','Question from the selected sample','Candidate only; uncertainty retained.',
-   '[{"paper_id":"b1000000-0000-4000-8000-000000000001"},{"paper_id":"b1000000-0000-4000-8000-000000000002"}]'::jsonb;
- project_id:=(result->'project'->>'id')::uuid;
- perform pg_temp.verify_products((result->'project'->>'user_id')=auth.uid()::text,'atomic research project belongs to caller');
- perform pg_temp.verify_products(jsonb_array_length(result->'papers')=2,'atomic research project snapshots selected papers');
- perform pg_temp.verify_products((select jsonb_array_length(data->'evidence_papers')=2 from projects where id=project_id and user_id=auth.uid()),'project commits all selected evidence links');
- begin
-   execute 'select public.create_research_project_with_papers($1, $2, $3, $4)'
-     using 'Must roll back','Question','Candidate', '[{"paper_id":"b1000000-0000-4000-8000-000000000099"}]'::jsonb;
-   raise exception 'A missing paper unexpectedly created a project';
- exception when no_data_found then null; end;
- perform pg_temp.verify_products((select count(*)=0 from projects where user_id=auth.uid() and data->>'title'='Must roll back'),'failed evidence validation leaves no partial project');
-end$$;
-insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
-\if :onboarding_rpc_present
-do $$declare first_goal jsonb;retry_goal jsonb;begin
-  if to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is null then
-    raise exception 'Personalized onboarding goal RPC is missing';
-  end if;
-  begin
-    perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
-    raise exception 'Onboarding RPC accepted a different expected owner';
-  exception when insufficient_privilege then null; end;
-  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title'='Wrong owner sentinel'),'mismatched expected owner leaves no goal row');
-  first_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
-  retry_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
-  perform pg_temp.verify_products(first_goal->>'id'=retry_goal->>'id','onboarding goal retry returns the canonical goal');
-  perform pg_temp.verify_products(first_goal->>'user_id'=auth.uid()::text,'onboarding goal belongs to the authenticated owner');
-  perform pg_temp.verify_products((select count(*)=1 from life_goals where user_id=auth.uid() and data->>'onboarding_key'='onboarding:research:finish my literature review'),'onboarding goal has one canonical stored row');
-end$$;
-\endif
-insert into life_tasks(id,user_id,data) values('b0000000-0000-4000-8000-000000000001',auth.uid(),'{"title":"Daily writing","status":"todo","recurrence":"daily","due_date":"2026-11-29","area":"personal","kind":"habit"}');
-do $$declare first_result jsonb;second_result jsonb;begin
- if to_regprocedure('public.complete_recurring_life_task(uuid,timestamp with time zone)') is null then
-   raise notice 'SKIP atomic recurrence assertions: RPC is not part of this curated restoration schema';
-   return;
- end if;
- execute 'select public.complete_recurring_life_task($1, $2)' into first_result
-   using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
- perform pg_temp.verify_products(first_result->'completed'->'data'->>'status'='done','atomic recurrence completion marks the task done');
- perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'atomic recurrence completion creates exactly one next task');
- execute 'select public.complete_recurring_life_task($1, $2)' into second_result
-   using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
- perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
-end$$;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
-do $$begin
- if to_regprocedure('public.delete_life_habit_series(uuid)') is null then
-   raise notice 'SKIP atomic habit deletion assertions: RPC is not part of this curated restoration schema';
-   return;
- end if;
- begin
-   perform public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
-   raise exception 'Another user deleted this habit series';
- exception when no_data_found then null; end;
-end$$;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
-do $$declare result jsonb;begin
- if to_regprocedure('public.delete_life_habit_series(uuid)') is null then return; end if;
- result := public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
- perform pg_temp.verify_products(result->>'owner_id'=auth.uid()::text,'habit deletion receipt is bound to the authenticated owner');
- perform pg_temp.verify_products(jsonb_array_length(result->'deleted_ids')=2,'habit deletion receipt confirms root and saved occurrence');
- perform pg_temp.verify_products((select count(*)=0 from life_tasks where id='b0000000-0000-4000-8000-000000000001' or data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001'),'habit series deletion removes the root and all saved occurrences atomically');
-end$$;
-insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);
-select pg_temp.verify_products((select count(*)=0 from eylo_teams),'uninvited B cannot read team');
-select pg_temp.verify_products((select count(*)=0 from eylo_feedback),'B cannot read A feedback');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-insert into eylo_connections(id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000002',auth.uid(),'00000000-0000-0000-0000-000000000002');
-insert into eylo_team_invites(id,team_id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000001',auth.uid(),'00000000-0000-0000-0000-000000000002');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-select pg_temp.verify_products((select count(*)=1 from eylo_teams),'pending invite reveals only team metadata');
-update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000002';
-do $$begin begin insert into eylo_team_members(team_id,user_id,role) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'admin');raise exception 'Self promotion accepted';exception when insufficient_privilege then null;end;end$$;
-do $$declare accepted jsonb;retry jsonb;begin
- if to_regprocedure('public.accept_eylo_team_invite(uuid)') is null then
-   raise notice 'SKIP atomic team invitation assertions: RPC is not part of this curated restoration schema';
-   return;
- end if;
- execute 'select public.accept_eylo_team_invite($1)' into accepted using 'a0000000-0000-4000-8000-000000000003'::uuid;
- execute 'select public.accept_eylo_team_invite($1)' into retry using 'a0000000-0000-4000-8000-000000000003'::uuid;
- perform pg_temp.verify_products(accepted->'invite'->>'status'='joined' and retry->'invite'->>'status'='joined','invite acceptance is atomic and idempotent');
- perform pg_temp.verify_products((select status='joined' from eylo_team_invites where id='a0000000-0000-4000-8000-000000000003'),'invite consumed atomically');
-end$$;
-do $$declare n int;begin begin
- update eylo_team_members set role='admin' where user_id=auth.uid();
- get diagnostics n=row_count;
- if n<>0 then raise exception 'Member self role change accepted';end if;
- exception when insufficient_privilege then null;end;end$$;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-do $$declare changed jsonb;result jsonb;begin
- if to_regprocedure('public.set_eylo_team_member_role(uuid,uuid,text)') is null
-    or to_regprocedure('public.remove_eylo_team_member(uuid,uuid)') is null then
-   raise notice 'SKIP atomic team administration assertions: RPCs are not part of this curated restoration schema';
-   return;
- end if;
- execute 'select public.set_eylo_team_member_role($1,$2,$3)' into changed
-   using 'a0000000-0000-4000-8000-000000000001'::uuid,'00000000-0000-0000-0000-000000000002'::uuid,'admin';
- perform pg_temp.verify_products(changed->>'role'='admin','owner may assign admin');
- execute 'select public.remove_eylo_team_member($1,$2)' into result
-   using 'a0000000-0000-4000-8000-000000000001'::uuid,'00000000-0000-0000-0000-000000000002'::uuid;
- perform pg_temp.verify_products(result->>'removed'='true','team owner removes the selected membership');
-end$$;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-do $$begin
- if to_regprocedure('public.remove_eylo_team_member(uuid,uuid)') is null then
-   raise notice 'SKIP post-removal visibility assertion: RPC is not part of this curated restoration schema';
- else
-   perform pg_temp.verify_products((select count(*)=0 from eylo_teams),'removed member loses team metadata');
- end if;
-end$$;
-do $$begin begin insert into eylo_team_members(team_id,user_id) values('a0000000-0000-4000-8000-000000000001',auth.uid());raise exception 'Consumed invite restored revoked membership';exception when insufficient_privilege then null;end;end$$;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-\if :submission_rpc_present
-do $$declare first jsonb; retried jsonb; begin
- first := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
- retried := public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Exact shared content');
- if first->>'id' is distinct from retried->>'id' then raise exception 'Idempotent supervision retry created another snapshot'; end if;
- if first->>'user_id' is distinct from auth.uid()::text or first->>'request_id' is distinct from 'a0000000-0000-4000-8000-000000000040' then raise exception 'Supervision snapshot did not persist authenticated ownership and request identity'; end if;
- begin
-   perform public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000040','00000000-0000-0000-0000-000000000002','Retry receipt fixture','Conflicting shared content');
-   raise exception 'Conflicting supervision retry unexpectedly succeeded';
- exception when invalid_parameter_value then null; end;
- begin
-   perform public.submit_supervision_snapshot('a0000000-0000-4000-8000-000000000041','00000000-0000-0000-0000-000000000003','Unauthorized reviewer fixture','Must not be persisted');
-   raise exception 'Unconnected supervision reviewer unexpectedly succeeded';
- exception when insufficient_privilege then null; end;
- if (select count(*) from eylo_peer_submissions where user_id=auth.uid() and request_id='a0000000-0000-4000-8000-000000000040') <> 1 then raise exception 'Supervision retry/conflict handling produced duplicate request rows'; end if;
-end$$;
-delete from eylo_peer_submissions where request_id in ('a0000000-0000-4000-8000-000000000040','a0000000-0000-4000-8000-000000000041');
-\endif
-insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values('a0000000-0000-4000-8000-000000000005',auth.uid(),'00000000-0000-0000-0000-000000000002','Deliberate shared snapshot','Only this supplied manuscript text is shared');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-insert into eylo_peer_reviews(id,user_id,submission_id,summary) values('a0000000-0000-4000-8000-000000000006',auth.uid(),'a0000000-0000-4000-8000-000000000005','Private reviewer draft');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-select pg_temp.verify_products((select count(*)=0 from eylo_peer_reviews),'author cannot read reviewer draft');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-update eylo_peer_reviews set summary='Submitted considered review',status='submitted' where id='a0000000-0000-4000-8000-000000000006';
-do $$declare n int;begin update eylo_peer_reviews set summary='Changed after submit' where id='a0000000-0000-4000-8000-000000000006';get diagnostics n=row_count;if n<>0 then raise exception 'Final review mutation accepted';end if;end$$;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-select pg_temp.verify_products((select summary='Submitted considered review' from eylo_peer_reviews),'author sees submitted review');
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000003';
-select pg_temp.verify_products((select count(*)=0 from eylo_peer_submissions),'outsider cannot read shared manuscript');
-select pg_temp.verify_products((select count(*)=0 from eylo_peer_reviews),'outsider cannot read reviews');
--- The curated restoration bundle predates the forward-only hardening migration.
--- Canonical fresh and legacy replay both exercise these assertions.
-reset role;
-select exists(select 1 from information_schema.columns where table_schema='public' and table_name='eylo_peer_submissions' and column_name='authorization_connection_id') as peer_hardening_present \gset
-set role authenticated;
-\if :peer_hardening_present
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-do $$begin
- begin insert into eylo_peer_submissions(user_id,reviewer_id,title,content)
- values(auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision Â· v2 Â· Chapter Î±','Invalid first revision');
- raise exception 'First supervision revision accepted a number greater than one';
- exception when serialization_failure then null; end;
-end$$;
-insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values
-('a0000000-0000-4000-8000-000000000031',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision Â· v1 Â· Chapter Î±','First revision'),
-('a0000000-0000-4000-8000-000000000032',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision Â· v2 Â· Chapter Î±','Second revision');
-do $$begin
- begin insert into eylo_peer_submissions(user_id,reviewer_id,title,content)
- values(auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision Â· v2 Â· chapter Î±','Stale competing revision');
- raise exception 'Duplicate revision accepted'; exception when serialization_failure then null; end;
-end$$;
-delete from eylo_peer_submissions where id='a0000000-0000-4000-8000-000000000032';
-insert into eylo_peer_submissions(id,user_id,reviewer_id,title,content) values
-('a0000000-0000-4000-8000-000000000035',auth.uid(),'00000000-0000-0000-0000-000000000002','EYLO Supervision Â· v3 Â· Chapter Î±','Recovered next revision after deleting v2');
--- Verify the private counter with the disposable harness role, not the client.
-do $$begin
- begin perform last_version from private.eylo_supervision_revision_counters;
- raise exception 'Authenticated client read private revision counter';
- exception when insufficient_privilege then null; end;
-end$$;
-reset role;
-select pg_temp.verify_products((select last_version=3 from private.eylo_supervision_revision_counters where author_id='00000000-0000-0000-0000-000000000001' and reviewer_id='00000000-0000-0000-0000-000000000002' and manuscript_key='chapter Î±'),'deleted revision number is not reused');
-set role authenticated;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-insert into eylo_peer_reviews(id,user_id,submission_id,summary) values('a0000000-0000-4000-8000-000000000033',auth.uid(),'a0000000-0000-4000-8000-000000000031','Private draft');
-update eylo_connections set status='disconnected' where id='a0000000-0000-4000-8000-000000000002';
-select pg_temp.verify_products((select count(*)=0 from eylo_peer_submissions),'disconnected reviewer cannot read manuscripts');
-do $$declare n integer;begin
- update eylo_peer_reviews set summary='Unauthorized edit' where id='a0000000-0000-4000-8000-000000000033';
- get diagnostics n=row_count;
- if n<>0 then raise exception 'Revoked draft update accepted'; end if;
- begin insert into eylo_peer_reviews(user_id,submission_id,summary) values(auth.uid(),'a0000000-0000-4000-8000-000000000032','Unauthorized review');
- raise exception 'Revoked review insert accepted'; exception when insufficient_privilege then null; end;
-end$$;
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-select pg_temp.verify_products((select count(*)=3 from eylo_peer_submissions),'author retains manuscript history');
-select pg_temp.verify_products((select count(*)=1 from eylo_peer_reviews),'author retains submitted feedback but not private drafts');
-insert into eylo_connections(id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000034',auth.uid(),'00000000-0000-0000-0000-000000000002');
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
-update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000034';
-select pg_temp.verify_products((select count(*)=0 from eylo_peer_submissions),'reconnection does not resurrect old grants');
-\endif
-
-set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
-set request.jwt.claims='{"user_metadata":{"eylo_role":"admin"}}';
-do $$declare n int;begin update eylo_feedback set status='closed' where id='a0000000-0000-4000-8000-000000000010';get diagnostics n=row_count;if n<>0 then raise exception 'User metadata granted admin';end if;end$$;
-set request.jwt.claims='{"app_metadata":{"eylo_role":"admin"}}';
-select pg_temp.verify_products(not private.eylo_is_admin(),'untrusted or stale JWT role alone cannot grant admin');
-reset role;
-update auth.users set raw_app_meta_data='{"eylo_role":"admin"}' where id='00000000-0000-0000-0000-000000000001';
-insert into auth.sessions(id,user_id) values('a0000000-0000-4000-8000-000000000009','00000000-0000-0000-0000-000000000001');
-set role authenticated;
-set request.jwt.claims='{"session_id":"a0000000-0000-4000-8000-000000000009","app_metadata":{"eylo_role":"admin"}}';
-update eylo_feedback set status='triaged' where id='a0000000-0000-4000-8000-000000000010';
-select pg_temp.verify_products((select status='triaged' from eylo_feedback where id='a0000000-0000-4000-8000-000000000010'),'trusted app metadata permits triage');
-reset role;
-update auth.users set raw_app_meta_data='{}' where id='00000000-0000-0000-0000-000000000001';
-set role authenticated;
-select pg_temp.verify_products(not private.eylo_is_admin(),'revoked admin denied despite stale admin JWT');
-reset role;
-update auth.users set raw_app_meta_data='{"eylo_role":"admin"}' where id='00000000-0000-0000-0000-000000000001';
-delete from auth.sessions where id='a0000000-0000-4000-8000-000000000009';
-set role authenticated;
-select pg_temp.verify_products(not private.eylo_is_admin(),'revoked session cannot retain admin access');
-reset role;
-update auth.users set raw_app_meta_data='{}' where id='00000000-0000-0000-0000-000000000001';
-set role authenticated;
-set request.jwt.claims='{}';
-insert into projects(id,user_id,data) values('a0000000-0000-4000-8000-000000000020',auth.uid(),'{"title":"Product source","product_workbench":{"workflows":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000021","steps":"Review sources\nWrite methods"}]},"studio":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000022","title":"User brief","content":"Authored content"}]},"conferences":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000023","title":"Supplied conference","deadline":"2026-12-01"}]}}}');
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí÷8N‹Z–‹­¦ëeŠw¬Ô´´•Ñ•Éµ¥¹”…Á…‰¥±¥Ñ¥•Ì‰•™½É”ÍÝ¥Ñ¡¥¹œÑ¼Ñ¡”…ÕÑ¡•¹Ñ¥…Ñ•™¥áÑÕÉ”É½±”¸)q•¡¼Q	M}MQè½µÁ±•Ñ”µÁÉ½‘ÕÑÌµÍÑ…ÉÐ)Í•±•ÐÑ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹Í…Ù•}½¹‰½…É‘¥¹}±¥™•}½…°¡ÕÕ¥±Ñ•áÐ±Ñ•áÐ¤œ¤¥Ì¹½Ð¹Õ±°…Ì½¹‰½…É‘¥¹}ÉÁ}ÁÉ•Í•¹Ð°(€€€€€€Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹ÍÕ‰µ¥Ñ}ÍÕÁ•ÉÙ¥Í¥½¹}Í¹…ÁÍ¡½Ð¡ÕÕ¥±ÕÕ¥±Ñ•áÐ±Ñ•áÐ¤œ¤¥Ì¹½Ð¹Õ±°…ÌÍÕ‰µ¥ÍÍ¥½¹}ÉÁ}ÁÉ•Í•¹ÐqÍ•Ð)É•…Ñ”™Õ¹Ñ¥½¸Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡½¬‰½½±•…¸±µ•ÍÍ…”Ñ•áÐ¤É•ÑÕÉ¹ÌÙ½¥±…¹Õ…”Á±ÁÍÅ°…Ì€‘‰•¥¸¥˜½¬¥Ì‘¥ÍÑ¥¹Ð™É½´ÑÉÕ”Ñ¡•¸É…¥Í”•á•ÁÑ¥½¸€AÉ½‘ÕÐ…ÍÍ•ÉÑ¥½¸™…¥±•è€”œ±µ•ÍÍ…”í•¹¥˜í•¹ì)¥¹Í•ÉÐ¥¹Ñ¼…ÕÑ ¹ÕÍ•ÉÌ¡¥¤Ù…±Õ•Ì œÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÌœ¤½¸½¹™±¥Ð‘¼¹½Ñ¡¥¹œì)Í•ÐÉ½±”…ÕÑ¡•¹Ñ¥…Ñ•ì)Í•ÐÉ•ÅÕ•ÍÐ¹©ÝÐ¹±…¥´¹ÍÕˆôœÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœì)¥¹Í•ÉÐ¥¹Ñ¼•å±½}‘¥É•Ñ½Éä¡ÕÍ•É}¥±‘¥ÍÁ±…å}¹…µ”±Ù¥Í¥‰±”¤Ù…±Õ•Ì¡…ÕÑ ¹Õ¥ ¤°ÁÕ‰±¥Œ‘¥ÍÁ±…äœ±ÑÉÕ”¤ì)¥¹Í•ÉÐ¥¹Ñ¼Í…Ù•‘}Á…Á•ÉÌ¡¥±ÕÍ•É}¥±‘…Ñ„¤Ù…±Õ•Ì(€ ˆÄÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ±…ÕÑ ¹Õ¥ ¤°ì‰Í½ÕÉ•}¥ˆè‰…Ñ½µ¥Œµ…ÀµÁ…Á•È´Äˆ°‰Ñ¥Ñ±”ˆè‰M•±•Ñ•Á…Á•È½¹”ˆ°‰…ÕÑ¡½ÉÌˆè‰¸ÕÑ¡½Èˆ°‰å•…ÈˆèÈÀÈÕôœ¤°(€ ˆÄÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÈœ±…ÕÑ ¹Õ¥ ¤°ì‰Í½ÕÉ•}¥ˆè‰…Ñ½µ¥Œµ…ÀµÁ…Á•È´Èˆ°‰Ñ¥Ñ±”ˆè‰M•±•Ñ•Á…Á•ÈÑÝ¼ˆ°‰…ÕÑ¡½ÉÌˆè‰¸ÕÑ¡½Èˆ°‰å•…ÈˆèÈÀÈÑôœ¤ì)‘¼€‘‘•±…É”É•ÍÕ±Ð©Í½¹ˆìÁÉ½©•Ñ}¥ÕÕ¥í‰•¥¸(¥˜Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹É•…Ñ•}É•Í•…É¡}ÁÉ½©•Ñ}Ý¥Ñ¡}Á…Á•ÉÌ¡Ñ•áÐ±Ñ•áÐ±Ñ•áÐ±©Í½¹ˆ¤œ¤¥Ì¹Õ±°Ñ¡•¸(€€É…¥Í”¹½Ñ¥”€M-%@…Ñ½µ¥ŒÉ•Í•…É ÁÉ½©•Ð…ÍÍ•ÉÑ¥½¹ÌèIA¥Ì¹½ÐÁ…ÉÐ½˜Ñ¡¥ÌÕÉ…Ñ•É•ÍÑ½É…Ñ¥½¸Í¡•µ„œì(€€É•ÑÕÉ¸ì(•¹¥˜ì(•á•ÕÑ”€Í•±•ÐÁÕ‰±¥Œ¹É•…Ñ•}É•Í•…É¡}ÁÉ½©•Ñ}Ý¥Ñ¡}Á…Á•ÉÌ Ä°€È°€Ì°€Ð¤œ(€€¥¹Ñ¼É•ÍÕ±ÐÕÍ¥¹œ€AÉ½©•Ð™É½´„…¹‘¥‘…Ñ”…Àœ°EÕ•ÍÑ¥½¸™É½´Ñ¡”Í•±•Ñ•Í…µÁ±”œ°…¹‘¥‘…Ñ”½¹±äìÕ¹•ÉÑ…¥¹ÑäÉ•Ñ…¥¹•¸œ°(€€€mì‰Á…Á•É}¥ˆè‰ˆÄÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄ‰ô±ì‰Á…Á•É}¥ˆè‰ˆÄÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÈ‰õtœèé©Í½¹ˆì(ÁÉ½©•Ñ}¥èô¡É•ÍÕ±Ð´øÁÉ½©•Ðœ´øø¥œ¤èéÕÕ¥ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡É•ÍÕ±Ð´øÁÉ½©•Ðœ´øøÕÍ•É}¥œ¤õ…ÕÑ ¹Õ¥ ¤èéÑ•áÐ°…Ñ½µ¥ŒÉ•Í•…É ÁÉ½©•Ð‰•±½¹ÌÑ¼…±±•Èœ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡©Í½¹‰}…ÉÉ…å}±•¹Ñ ¡É•ÍÕ±Ð´øÁ…Á•ÉÌœ¤ôÈ°…Ñ½µ¥ŒÉ•Í•…É ÁÉ½©•ÐÍ¹…ÁÍ¡½ÑÌÍ•±•Ñ•Á…Á•ÉÌœ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð©Í½¹‰}…ÉÉ…å}±•¹Ñ ¡‘…Ñ„´ø•Ù¥‘•¹•}Á…Á•ÉÌœ¤ôÈ™É½´ÁÉ½©•ÑÌÝ¡•É”¥õÁÉ½©•Ñ}¥…¹ÕÍ•É}¥õ…ÕÑ ¹Õ¥ ¤¤°ÁÉ½©•Ð½µµ¥ÑÌ…±°Í•±•Ñ••Ù¥‘•¹”±¥¹­Ìœ¤ì(‰•¥¸(€€•á•ÕÑ”€Í•±•ÐÁÕ‰±¥Œ¹É•…Ñ•}É•Í•…É¡}ÁÉ½©•Ñ}Ý¥Ñ¡}Á…Á•ÉÌ Ä°€È°€Ì°€Ð¤œ(€€€€ÕÍ¥¹œ€5ÕÍÐÉ½±°‰…¬œ°EÕ•ÍÑ¥½¸œ°…¹‘¥‘…Ñ”œ°€mì‰Á…Á•É}¥ˆè‰ˆÄÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀää‰õtœèé©Í½¹ˆì(€€É…¥Í”•á•ÁÑ¥½¸€µ¥ÍÍ¥¹œÁ…Á•ÈÕ¹•áÁ•Ñ•‘±äÉ•…Ñ•„ÁÉ½©•Ðœì(•á•ÁÑ¥½¸Ý¡•¸¹½}‘…Ñ…}™½Õ¹Ñ¡•¸¹Õ±°ì•¹ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÀ™É½´ÁÉ½©•ÑÌÝ¡•É”ÕÍ•É}¥õ…ÕÑ ¹Õ¥ ¤…¹‘…Ñ„´øøÑ¥Ñ±”œô5ÕÍÐÉ½±°‰…¬œ¤°™…¥±••Ù¥‘•¹”Ù…±¥‘…Ñ¥½¸±•…Ù•Ì¹¼Á…ÉÑ¥…°ÁÉ½©•Ðœ¤ì)•¹ì)¥¹Í•ÉÐ¥¹Ñ¼•å±½}Ñ•…µÌ¡¥±ÕÍ•É}¥±¹…µ”¤Ù…±Õ•Ì „ÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ±…ÕÑ ¹Õ¥ ¤°AÉ¥Ù…Ñ”Ñ•…´œ¤ì)q¥˜€é½¹‰½…É‘¥¹}ÉÁ}ÁÉ•Í•¹Ð)q•¡¼Q	M}MQè½¹‰½…É‘¥¹œµÍÑ…ÉÐ)‘¼€‘‘•±…É”™¥ÉÍÑ}½…°©Í½¹ˆíÉ•ÑÉå}½…°©Í½¹ˆí‰•¥¸(€¥˜Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹Í…Ù•}½¹‰½…É‘¥¹}±¥™•}½…°¡ÕÕ¥±Ñ•áÐ±Ñ•áÐ¤œ¤¥Ì¹Õ±°Ñ¡•¸(€€€É…¥Í”•á•ÁÑ¥½¸€A•ÉÍ½¹…±¥é•½¹‰½…É‘¥¹œ½…°IA¥Ìµ¥ÍÍ¥¹œœì(€•¹¥˜ì(€‰•¥¸(€€€Á•É™½É´ÁÕ‰±¥Œ¹Í…Ù•}½¹‰½…É‘¥¹}±¥™•}½…° œÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÈœèéÕÕ¥°]É½¹œ½Ý¹•ÈÍ•¹Ñ¥¹•°œ°É•Í•…É œ¤ì(€€€É…¥Í”•á•ÁÑ¥½¸€=¹‰½…É‘¥¹œIA…•ÁÑ•„‘¥™™•É•¹Ð•áÁ•Ñ•½Ý¹•Èœì(€•á•ÁÑ¥½¸Ý¡•¸¥¹ÍÕ™™¥¥•¹Ñ}ÁÉ¥Ù¥±•”Ñ¡•¸¹Õ±°ì•¹ì(€Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÀ™É½´±¥™•}½…±ÌÝ¡•É”‘…Ñ„´øøÑ¥Ñ±”œô]É½¹œ½Ý¹•ÈÍ•¹Ñ¥¹•°œ¤°µ¥Íµ…Ñ¡••áÁ•Ñ•½Ý¹•È±•…Ù•Ì¹¼½…°É½Üœ¤ì(€™¥ÉÍÑ}½…°€èôÁÕ‰±¥Œ¹Í…Ù•}½¹‰½…É‘¥¹}±¥™•}½…°¡…ÕÑ ¹Õ¥ ¤°¥¹¥Í µä±¥Ñ•É…ÑÕÉ”É•Ù¥•Üœ°É•Í•…É œ¤ì(€É•ÑÉå}½…°€èôÁÕ‰±¥Œ¹Í…Ù•}½¹‰½…É‘¥¹}±¥™•}½…°¡…ÕÑ ¹Õ¥ ¤°¥¹¥Í µä±¥Ñ•É…ÑÕÉ”É•Ù¥•Üœ°É•Í•…É œ¤ì(€Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡™¥ÉÍÑ}½…°´øø¥œõÉ•ÑÉå}½…°´øø¥œ°½¹‰½…É‘¥¹œ½…°É•ÑÉäÉ•ÑÕÉ¹ÌÑ¡”…¹½¹¥…°½…°œ¤ì(€Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡™¥ÉÍÑ}½…°´øøÕÍ•É}¥œõ…ÕÑ ¹Õ¥ ¤èéÑ•áÐ°½¹‰½…É‘¥¹œ½…°‰•±½¹ÌÑ¼Ñ¡”…ÕÑ¡•¹Ñ¥…Ñ•½Ý¹•Èœ¤ì(€Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÄ™É½´±¥™•}½…±ÌÝ¡•É”ÕÍ•É}¥õ…ÕÑ ¹Õ¥ ¤…¹‘…Ñ„´øø½¹‰½…É‘¥¹}­•äœô½¹‰½…É‘¥¹œéÉ•Í•…É é™¥¹¥Í µä±¥Ñ•É…ÑÕÉ”É•Ù¥•Üœ¤°½¹‰½…É‘¥¹œ½…°¡…Ì½¹”…¹½¹¥…°ÍÑ½É•É½Üœ¤ì)•¹ì)q•¹‘¥˜)q•¡¼Q	M}MQè½¹‰½…É‘¥¹œµ½µÁ±•Ñ”)¥¹Í•ÉÐ¥¹Ñ¼±¥™•}Ñ…Í­Ì¡¥±ÕÍ•É}¥±‘…Ñ„¤Ù…±Õ•Ì ˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ±…ÕÑ ¹Õ¥ ¤°ì‰Ñ¥Ñ±”ˆè‰…¥±äÝÉ¥Ñ¥¹œˆ°‰ÍÑ…ÑÕÌˆè‰Ñ½‘¼ˆ°‰É•ÕÉÉ•¹”ˆè‰‘…¥±äˆ°‰‘Õ•}‘…Ñ”ˆèˆÈÀÈØ´ÄÄ´Èäˆ°‰…É•„ˆè‰Á•ÉÍ½¹…°ˆ°‰­¥¹ˆè‰¡…‰¥Ð‰ôœ¤ì)‘¼€‘‘•±…É”™¥ÉÍÑ}É•ÍÕ±Ð©Í½¹ˆíÍ•½¹‘}É•ÍÕ±Ð©Í½¹ˆí‰•¥¸(¥˜Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹½µÁ±•Ñ•}É•ÕÉÉ¥¹}±¥™•}Ñ…Í¬¡ÕÕ¥±Ñ¥µ•ÍÑ…µÀÝ¥Ñ Ñ¥µ”é½¹”¤œ¤¥Ì¹Õ±°Ñ¡•¸(€€É…¥Í”¹½Ñ¥”€M-%@…Ñ½µ¥ŒÉ•ÕÉÉ•¹”…ÍÍ•ÉÑ¥½¹ÌèIA¥Ì¹½ÐÁ…ÉÐ½˜Ñ¡¥ÌÕÉ…Ñ•É•ÍÑ½É…Ñ¥½¸Í¡•µ„œì(€€É•ÑÕÉ¸ì(•¹¥˜ì(•á•ÕÑ”€Í•±•ÐÁÕ‰±¥Œ¹½µÁ±•Ñ•}É•ÕÉÉ¥¹}±¥™•}Ñ…Í¬ Ä°€È¤œ¥¹Ñ¼™¥ÉÍÑ}É•ÍÕ±Ð(€€ÕÍ¥¹œ€ˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœèéÕÕ¥°¹Õ±°èéÑ¥µ•ÍÑ…µÁÑèì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡™¥ÉÍÑ}É•ÍÕ±Ð´ø½µÁ±•Ñ•œ´ø‘…Ñ„œ´øøÍÑ…ÑÕÌœô‘½¹”œ°…Ñ½µ¥ŒÉ•ÕÉÉ•¹”½µÁ±•Ñ¥½¸µ…É­ÌÑ¡”Ñ…Í¬‘½¹”œ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÄ™É½´±¥™•}Ñ…Í­ÌÝ¡•É”‘…Ñ„´øøÉ•ÕÉÉ•¹•}Á…É•¹Ñ}¥œôˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ…¹‘…Ñ„´øøÉ•ÕÉÉ•¹•}¥¹ÍÑ…¹•}‘…Ñ”œôœÈÀÈØ´ÄÄ´ÌÀœ¤°…Ñ½µ¥ŒÉ•ÕÉÉ•¹”½µÁ±•Ñ¥½¸É•…Ñ•Ì•á…Ñ±ä½¹”¹•áÐÑ…Í¬œ¤ì(•á•ÕÑ”€Í•±•ÐÁÕ‰±¥Œ¹½µÁ±•Ñ•}É•ÕÉÉ¥¹}±¥™•}Ñ…Í¬ Ä°€È¤œ¥¹Ñ¼Í•½¹‘}É•ÍÕ±Ð(€€ÕÍ¥¹œ€ˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœèéÕÕ¥°¹Õ±°èéÑ¥µ•ÍÑ…µÁÑèì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÄ™É½´±¥™•}Ñ…Í­ÌÝ¡•É”‘…Ñ„´øøÉ•ÕÉÉ•¹•}Á…É•¹Ñ}¥œôˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ…¹‘…Ñ„´øøÉ•ÕÉÉ•¹•}¥¹ÍÑ…¹•}‘…Ñ”œôœÈÀÈØ´ÄÄ´ÌÀœ¤°É•ÕÉÉ•¹”½µÁ±•Ñ¥½¸É•ÑÉä¥Ì¥‘•µÁ½Ñ•¹Ðœ¤ì)•¹ì)Í•ÐÉ•ÅÕ•ÍÐ¹©ÝÐ¹±…¥´¹ÍÕˆôœÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÈœì)q•¡¼Q	M}MQè¡…‰¥Ðµ‘•±•Ñ”µÍÑ…ÉÐ)‘¼€‘‰•¥¸(¥˜Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹‘•±•Ñ•}±¥™•}¡…‰¥Ñ}Í•É¥•Ì¡ÕÕ¥¤œ¤¥Ì¹Õ±°Ñ¡•¸(€€É…¥Í”¹½Ñ¥”€M-%@…Ñ½µ¥Œ¡…‰¥Ð‘•±•Ñ¥½¸…ÍÍ•ÉÑ¥½¹ÌèIA¥Ì¹½ÐÁ…ÉÐ½˜Ñ¡¥ÌÕÉ…Ñ•É•ÍÑ½É…Ñ¥½¸Í¡•µ„œì(€€É•ÑÕÉ¸ì(•¹¥˜ì(‰•¥¸(€€Á•É™½É´ÁÕ‰±¥Œ¹‘•±•Ñ•}±¥™•}¡…‰¥Ñ}Í•É¥•Ì ˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ¤ì(€€É…¥Í”•á•ÁÑ¥½¸€¹½Ñ¡•ÈÕÍ•È‘•±•Ñ•Ñ¡¥Ì¡…‰¥ÐÍ•É¥•Ìœì(•á•ÁÑ¥½¸Ý¡•¸¹½}‘…Ñ…}™½Õ¹Ñ¡•¸¹Õ±°ì•¹ì)•¹ì)q•¡¼Q	M}MQè¡…‰¥Ðµ‘•±•Ñ”µ½µÁ±•Ñ”)Í•ÐÉ•ÅÕ•ÍÐ¹©ÝÐ¹±…¥´¹ÍÕˆôœÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœì)‘¼€‘‘•±…É”É•ÍÕ±Ð©Í½¹ˆí‰•¥¸(¥˜Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹‘•±•Ñ•}±¥™•}¡…‰¥Ñ}Í•É¥•Ì¡ÕÕ¥¤œ¤¥Ì¹Õ±°Ñ¡•¸É•ÑÕÉ¸ì•¹¥˜ì(É•ÍÕ±Ð€èôÁÕ‰±¥Œ¹‘•±•Ñ•}±¥™•}¡…‰¥Ñ}Í•É¥•Ì ˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡É•ÍÕ±Ð´øø½Ý¹•É}¥œõ…ÕÑ ¹Õ¥ ¤èéÑ•áÐ°¡…‰¥Ð‘•±•Ñ¥½¸É••¥ÁÐ¥Ì‰½Õ¹Ñ¼Ñ¡”…ÕÑ¡•¹Ñ¥…Ñ•½Ý¹•Èœ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ¡©Í½¹‰}…ÉÉ…å}±•¹Ñ ¡É•ÍÕ±Ð´ø‘•±•Ñ•‘}¥‘Ìœ¤ôÈ°¡…‰¥Ð‘•±•Ñ¥½¸É••¥ÁÐ½¹™¥ÉµÌÉ½½Ð…¹Í…Ù•½ÕÉÉ•¹”œ¤ì(Á•É™½É´Á}Ñ•µÀ¹Ù•É¥™å}ÁÉ½‘ÕÑÌ ¡Í•±•Ð½Õ¹Ð ¨¤ôÀ™É½´±¥™•}Ñ…Í­ÌÝ¡•É”¥ôˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ½È‘…Ñ„´øøÉ•ÕÉÉ•¹•}Á…É•¹Ñ}¥œôˆÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÄœ¤°¡…‰¥ÐÍ•É¥•Ì‘•±•Ñ¥½¸É•µ½Ù•ÌÑ¡”É½½Ð…¹…±°Í…Ù•½ÕÉÉ•¹•Ì…Ñ½µ¥…±±äœ¤ì)•¹ì)¥¹Í•ÉÐ¥¹Ñ¼•å±½}™••‘‰…¬¡¥±ÕÍ•É}¥±…Ñ•½Éä±‰½‘ä¤Ù…±Õ•Ì „ÀÀÀÀÀÀÀ´ÀÀÀÀ´ÐÀÀÀ´àÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÄÀœ±…ÕÑ ¹Õ¥ ¤°‰Õœœ°AÉ¥Ù…Ñ”™••‘‰…¬œ¤ì)Í•ÐÉ•ÅÕ•ÍÐ¹©ÝÐ¹±…¥´¹ÍÕˆôœÀÀÀÀÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀ´ÀÀÀÀÀÀÀÀÀÀÀÈœì)¥¹Í•ÉÐ¥¹Ñ¼•å±½}‘¥É•Ñ½Éä¡ÕÍ•É}¥±‘¥ÍÁ±…å}¹…µ”±Ù¥Í¥‰±”¤Ù…³ŽtâÚ$z{-®éÜj×nsert into projects(id,user_id,data) values('a0000000-0000-4000-8000-000000000020',auth.uid(),'{"title":"Product source","product_workbench":{"workflows":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000021","steps":"Review sources\nWrite methods"}]},"studio":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000022","title":"User brief","content":"Authored content"}]},"conferences":{"version":1,"records":[{"id":"a0000000-0000-4000-8000-000000000023","title":"Supplied conference","deadline":"2026-12-01"}]}}}');
 do $$declare baseline timestamptz;first_run jsonb;second_run jsonb;n int;begin
  select updated_date into baseline from projects where id='a0000000-0000-4000-8000-000000000020';
  first_run=run_project_task_workflow('a0000000-0000-4000-8000-000000000020','a0000000-0000-4000-8000-000000000021','a0000000-0000-4000-8000-000000000024',baseline);
@@ -257,10 +16,12 @@ do $$declare baseline timestamptz;result jsonb;begin
 end$$;
 select pg_temp.verify_products((select data->>'content'='Authored content' from notes where id='a0000000-0000-4000-8000-000000000025'),'Studio uses canonical Notes');
 select pg_temp.verify_products((select(data->>'all_day')::boolean from calendar_events where id='a0000000-0000-4000-8000-000000000026'),'conference uses canonical all-day Calendar');
+\echo DATABASE_STAGE: workbench-complete
 select save_authored_tool_note('a0000000-0000-4000-8000-000000000027','Reviewed translation','Supplied text');
 select save_authored_tool_note('a0000000-0000-4000-8000-000000000027','Reviewed translation','Supplied text');
 select pg_temp.verify_products((select count(*)=1 from notes where id='a0000000-0000-4000-8000-000000000027'),'translation retry creates one Note');
 insert into eylo_api_tokens(id,user_id,name,token_hash,project_ids,expires_at) values('a0000000-0000-4000-8000-000000000028',auth.uid(),'Scoped key',repeat('a',64),array['a0000000-0000-4000-8000-000000000020'::uuid],now()+interval '1 day');
+\echo DATABASE_STAGE: developer-api-start
 do $$begin begin insert into eylo_api_tokens(user_id,name,token_hash,project_ids,expires_at) values(auth.uid(),'Wrong scope',repeat('b',64),array['a0000000-0000-4000-8000-000000000099'::uuid],now()+interval '1 day');raise exception 'Unowned token scope accepted';exception when insufficient_privilege then null;end;end$$;
 set role service_role;
 select pg_temp.verify_products((select count(*)=1 from lookup_developer_token(repeat('a',64))),'active scoped credential resolves');
@@ -273,6 +34,7 @@ update auth.users set banned_until=null where id='00000000-0000-0000-0000-000000
 set role authenticated;
 update eylo_api_tokens set revoked_at=now() where id='a0000000-0000-4000-8000-000000000028';
 select pg_temp.verify_products((select revoked_at is not null from eylo_api_tokens where id='a0000000-0000-4000-8000-000000000028'),'owner revokes token');
+\echo DATABASE_STAGE: developer-api-complete
 do $$declare i int;begin for i in 1..20 loop insert into eylo_community_posts(user_id,body) values(auth.uid(),'Deliberately public fixture post');end loop;begin insert into eylo_community_posts(user_id,body) values(auth.uid(),'Over budget');raise exception 'Publish quota failed';exception when program_limit_exceeded then null;end;end$$;
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000003';
 select pg_temp.verify_products((select count(*)=20 from eylo_community_posts),'community publication is deliberately visible to authenticated members');
@@ -283,6 +45,7 @@ select pg_temp.verify_products(not has_function_privilege('anon','public.run_pro
 select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_team_member(uuid)','execute'),'private membership helper not anonymous');
 
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
+\echo DATABASE_STAGE: community-complete
 
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';

@@ -6,8 +6,20 @@ const counts = new Map();
 let migrationCount = 0;
 let lastMigration = '';
 let acceptanceCount = 0;
+let lastDatabaseStage = '';
+const databaseStages = new Set([
+  'complete-products-start', 'onboarding-start', 'onboarding-complete',
+  'habit-delete-start', 'habit-delete-complete', 'collaboration-complete',
+  'workbench-complete', 'developer-api-start', 'developer-api-complete',
+  'community-complete', 'complete-products-complete',
+]);
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of lines) {
+  const stage = line.match(/^DATABASE_STAGE: ([a-z-]+)$/);
+  if (stage && databaseStages.has(stage[1])) {
+    lastDatabaseStage = stage[1];
+    continue;
+  }
   const migration = line.match(/^APPLIED locally: ([A-Za-z0-9_.-]+)$/);
   if (migration) {
     migrationCount += 1;
@@ -27,5 +39,6 @@ for await (const line of lines) {
 console.log('Disposable Auth/PostgreSQL diagnostics (metadata only):');
 if (migrationCount) console.log(`Migrations applied before failure: ${migrationCount}; last: ${lastMigration}`);
 if (acceptanceCount) console.log(`Completed database acceptance sections: ${acceptanceCount}`);
+if (lastDatabaseStage) console.log(`Last database stage reached: ${lastDatabaseStage}`);
 if (!counts.size) console.log('No matching error context.');
 for (const [label, count] of [...counts].sort()) console.log(`${label}: ${count}`);
