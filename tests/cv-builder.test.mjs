@@ -47,3 +47,13 @@ test("CV workspace uses owner-bound, versioned canonical Notes and is routed fro
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /path="\/cv-builder" element=\{<CvBuilder \/>\}/);
 });
+
+
+test("CV recovery keeps uncertain operations paused and isolates each signed-in editor", () => {
+  const page = readFileSync(new URL("../src/pages/CvBuilder.jsx", import.meta.url), "utf8");
+  assert.match(page, /<OwnedCvBuilder key=\{user.id\}/);
+  assert.match(page, /loadRef.current !== request/);
+  assert.match(page, /busy \|\| loading \|\| autosaveBlocked/);
+  assert.match(page, /receipt\?\.id !== note.id/);
+  assert.match(page, /Starting a new CV may create a duplicate/);
+});

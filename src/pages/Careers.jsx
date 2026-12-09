@@ -20,7 +20,11 @@ const REVIEW_FLAG_LABELS = {
 
 export default function Careers() {
   const { user } = useAuth();
-  const owner = user?.id || null;
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private career workspace.</main>;
+  return <OwnedCareers key={user.id} user={user} owner={user.id} />;
+}
+
+function OwnedCareers({ user, owner }) {
   const careerOwner = useRef(owner);
   careerOwner.current = owner;
   const careerOperation = useRef(null);
@@ -67,6 +71,8 @@ export default function Careers() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [retrievedAt, setRetrievedAt] = useState('');
   const [remotiveSnapshotAt, setRemotiveSnapshotAt] = useState('');
+  const cvReadGeneration = useRef(0);
+  const [cvReading, setCvReading] = useState(false);
   const [cvText, setCvText] = useState('');
   const [cvName, setCvName] = useState('');
   const [cvError, setCvError] = useState('');
@@ -193,7 +199,7 @@ export default function Careers() {
     setLoading(false);
   };
 
-  useEffect(() => () => activeSearch.current?.abort(), []);
+  useEffect(() => () => { activeSearch.current?.abort(); cvReadGeneration.current += 1; }, []);
 
   useEffect(() => {
     const initial = params.get('q');
@@ -201,24 +207,29 @@ export default function Careers() {
   }, []);
 
   const handleCvFile = async file => {
-    setCvError('');
-    setCvText('');
-    setCvName('');
+    const request = ++cvReadGeneration.current;
+    setCvError(''); setCvText(''); setCvName('');
+    setConsentOpen(false); setConsentTerms([]);
+    setCvReading(Boolean(file));
     if (!file) return;
     try {
       const text = await extractCvText(file);
+      if (request !== cvReadGeneration.current) return;
       if (!text.trim()) throw new Error('This CV file does not contain readable text.');
       setCvText(text.slice(0, 120000));
       setCvName(file.name);
     } catch (readError) {
-      setCvError(readError?.message || 'Could not read this CV.');
+      if (request === cvReadGeneration.current) setCvError(readError?.message || 'Could not read this CV.');
+    } finally {
+      if (request === cvReadGeneration.current) setCvReading(false);
     }
   };
 
   const startCvMatch = () => {
+    if (cvReading) return;
     const terms = cvSearchTerms(cvText);
     if (!terms.length) {
-      setCvError('Add a text or Markdown CV with research skills and topics before matching.');
+      setCvError('Add a CV with research skills and topics before matching.');
       return;
     }
     setConsentTerms(terms);
@@ -226,6 +237,7 @@ export default function Careers() {
   };
 
   const confirmCvMatch = () => {
+    if (!consentOpen || cvReading || !consentTerms.length) return;
     setConsentOpen(false);
     runSearch(consentTerms.join(' '));
   };
@@ -364,9 +376,9 @@ export default function Careers() {
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} /></span><div><h2 className="text-sm font-semibold text-foreground">Match to your CV</h2><p className="text-[11px] text-muted-foreground">Private, browser-side matching</p></div></div>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Your CV stays in this browser. EYLO compares its terms with listings downloaded from EURAXESS, Arbeitnow and Remotive. It never decides eligibility or hiring fit.</p>
           <Link to="/cv-builder" className="mt-3 inline-flex min-h-10 items-center text-sm text-primary underline">Build and export a CV</Link>
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted/40"><Upload size={14} />{cvName || 'Choose your CV'}<input className="sr-only" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" onChange={event => handleCvFile(event.target.files?.[0])} /></label>
+          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted/40"><Upload size={14} />{cvReading ? 'Reading CV locally…' : cvName || 'Choose your CV'}<input className="sr-only" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" onChange={event => handleCvFile(event.target.files?.[0])} /></label>
           {cvError && <p role="alert" className="mt-2 text-xs text-destructive">{cvError}</p>}
-          {cvText && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">Ready to match · {Math.min(cvText.length, 120000).toLocaleString()} characters</p><button type="button" onClick={startCvMatch} disabled={loading} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Match roles to my CV <ArrowRight size={14} /></button></div>}
+          {cvText && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">Ready to match · {Math.min(cvText.length, 120000).toLocaleString()} characters</p><button type="button" onClick={startCvMatch} disabled={loading || cvReading} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Match roles to my CV <ArrowRight size={14} /></button></div>}
           <p className="mt-3 text-[10px] text-muted-foreground">Supported: PDF, DOCX, TXT and Markdown · up to 5 MB. Scanned PDFs may need OCR.</p>
           <button type="button" disabled={supervisorLoading} onClick={loadSupervisors} className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-primary hover:underline">{supervisorLoading ? 'Searching profiles…' : 'Explore potential supervisors'} <ArrowRight size={13} /></button>
           {supervisorStatus && <p role="status" className="mt-2 text-xs text-muted-foreground">{supervisorStatus}</p>}
