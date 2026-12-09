@@ -167,6 +167,6 @@ test('Life due-today and overdue counts use the same local date and refresh afte
 
 test('Habits blocks destructive series deletion when loaded history may be truncated', () => {
   assert.match(habitsPage, /if \(tasks\.length >= 1000\) \{\s*setError\([^;]+;\s*return;/);
-  assert.match(habitsPage, /disabled=\{saving \|\| loading \|\| tasks\.length >= 1000\}/);
+  assert.match(habitsPage, /disabled=\{saving \|\| loading \|\| needsReload \|\| tasks\.length >= 1000\}/);
   assert.match(habitsPage, /Habit deletion is disabled until complete history can be loaded/);
 });

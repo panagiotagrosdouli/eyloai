@@ -18,3 +18,13 @@ test('cycleStatus acquires its own operation token before any write',()=>{
  assert.ok(body.indexOf('const operation = {};')>=0 && body.indexOf('const operation = {};')<body.indexOf('await base44.entities.LifeTask'));
  assert.match(body,/completeRecurrence\(task\.id, task\.updated_date, ownerId\)/);
 });
+
+test('habit refresh and atomic deletions are isolated and require verified recovery', () => {
+  const source = read('Habits');
+  assert.match(source, /<OwnedHabits key=\{user.id\}/);
+  assert.match(source, /generation === loadGeneration.current/);
+  assert.match(source, /operationRef.current \|\| loadingRef.current/);
+  assert.match(source, /result\?\.habitId !== habit.id/);
+  assert.match(source, /Habit series deletion could not be confirmed/);
+  assert.match(source, /disabled=\{saving \|\| loading \|\| needsReload/);
+});
