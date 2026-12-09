@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
 import { formatMarkdownSelection } from '@/lib/document-markdown.mjs';
+import { discardDocumentDraft, readDocumentDraft } from '@/lib/document-draft-recovery.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -22,6 +23,10 @@ function draftStorageKey(userId, fileId) {
   return `eylo:document-draft:${userId}:${fileId || 'new'}`;
 }
 
+function getDraftStorage() {
+  try { return window.sessionStorage; } catch { return null; }
+}
+
 function saveDownload(content, name) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
   const anchor = document.createElement('a');
@@ -31,10 +36,6 @@ function saveDownload(content, name) {
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function clearDraft(key) {
-  try { sessionStorage.removeItem(key); } catch { /* Browser storage is optional. */ }
 }
 
 export default function DocumentEditor() {
@@ -112,18 +113,11 @@ export default function DocumentEditor() {
       setName(nextName);
       setBody(nextBody);
       setLoadedKey(key);
-      try {
-        const recovered = sessionStorage.getItem(key);
-        if (recovered) {
-          const value = JSON.parse(recovered);
-          if (typeof value?.name === 'string' && typeof value?.body === 'string' && value.body.length <= MAX_DOCUMENT_CHARACTERS) {
-            setName(value.name);
-            setBody(value.body);
-            setRecoveredDraft(true);
-          }
-        }
-      } catch {
-        // Recovery storage is optional; the saved file remains authoritative.
+      const recovered = readDocumentDraft(getDraftStorage(), key, MAX_DOCUMENT_CHARACTERS);
+      if (recovered) {
+        setName(recovered.name);
+        setBody(recovered.body);
+        setRecoveredDraft(true);
       }
     } catch (cause) {
       if (generation === loadGeneration.current) setError(cause?.message || 'The document could not be opened.');
@@ -159,7 +153,7 @@ export default function DocumentEditor() {
       if (isNew) {
         const created = await files.upload(payload, { description: 'Markdown document created in EYLO Document Editor' });
         if (generation !== loadGeneration.current) return;
-        clearDraft(key);
+        discardDocumentDraft(getDraftStorage(), key);
         toast({ title: 'Document created', description: 'Your document is stored in EYLO Files with version history.' });
         navigate(`/documents/${created.id}`, { replace: true });
       } else {
@@ -170,7 +164,7 @@ export default function DocumentEditor() {
         setName(updated.name);
         setSavedSnapshot(snapshot);
         setRecoveredDraft(false);
-        clearDraft(key);
+        discardDocumentDraft(getDraftStorage(), key);
         toast({ title: 'New document version saved', description: 'The previous version remains in EYLO Files.' });
         await loadDocument();
       }
@@ -192,12 +186,21 @@ export default function DocumentEditor() {
       if (generation !== loadGeneration.current) return;
       if (text.length > MAX_DOCUMENT_CHARACTERS) throw new Error('This version is larger than the editor limit.');
       setBody(text);
-      setRecoveredDraft(true);
+      setRecoveredDraft(false);
       toast({ title: `Version ${version.version_number} loaded`, description: 'Save to create a new version; history will be preserved.' });
     } catch (cause) {
       if (generation !== loadGeneration.current) return;
       setError(cause?.message || 'This version could not be loaded.');
     }
+  }
+
+  function discardRecoveredDraft() {
+    if (!documentReady || !recoveredDraft || saving || !savedSnapshot) return;
+    discardDocumentDraft(getDraftStorage(), key);
+    setName(savedSnapshot.name);
+    setBody(savedSnapshot.body);
+    setRecoveredDraft(false);
+    setError('');
   }
 
   function formatSelection(kind) {
@@ -235,7 +238,7 @@ export default function DocumentEditor() {
       </header>
       <p role="note" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
-      {recoveredDraft && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Unsaved changes were recovered for this account and document. Save to keep them in EYLO Files.</p>}
+      {recoveredDraft && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><span>Unsaved changes were recovered for this account and document. Save to keep them in EYLO Files.</span><button type="button" onClick={discardRecoveredDraft} disabled={saving} className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold">Discard recovered draft</button></div>}
       {isNew && reviewOutline && !loading && !recoveredDraft && dirty && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Your source-linked review outline is ready to edit. It has not been saved to EYLO Files. Select Save version when you choose to keep it.</p>}
       {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Document editing surface">

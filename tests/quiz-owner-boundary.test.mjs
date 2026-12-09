@@ -14,3 +14,11 @@ test('quiz operations share a synchronous lock and cancel generation on unmount'
   assert.equal((source.match(/operationRef.current = false/g) || []).length, 4);
   assert.ok(source.includes('alive.current = false; loadEpoch.current += 1; abortRef.current?.abort()'));
 });
+
+test('quiz review exposes persisted progress and lets the owner revisit a saved attempt', () => {
+  assert.match(source, /summarizeQuizAttempts\(attempts, selectedQuizId, questions\)/);
+  assert.match(source, /id="quiz-attempt-history"/);
+  assert.match(source, /Best recent score/);
+  assert.match(source, /Recent average/);
+  assert.match(source, /Latest change/);
+});

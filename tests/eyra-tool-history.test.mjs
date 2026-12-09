@@ -874,7 +874,7 @@ test('private note and saved paper searches never expose nonmatching or unrelate
     }
     if (['/rest/v1/notes', '/rest/v1/saved_papers'].includes(parsed.pathname)) {
       assert.equal(parsed.searchParams.get('user_id'), 'eq.' + owner);
-      assert.equal(parsed.searchParams.get('limit'), '100');
+      assert.equal(parsed.searchParams.get('limit'), '51');
       assert.equal(options.headers.authorization, 'Bearer user-access-token');
       const notes = parsed.pathname.endsWith('notes');
       const rows = [
@@ -896,7 +896,7 @@ test('private note and saved paper searches never expose nonmatching or unrelate
         assert.equal(results[0].count, 1);
         assert.equal(results[1].count, 1);
         assert.equal(results[0].records[0].preview.length, 300);
-        assert.equal(results[0].total_scope, 'last_100_records_only');
+        assert.equal(results[0].total_scope, 'all_owner_records_in_updated_date_order');
         assert.ok(!JSON.stringify(results).includes('PRIVATE-NOTE-SECRET'));
         assert.ok(!JSON.stringify(results).includes('PRIVATE-FULL-TEXT'));
         assert.ok(!JSON.stringify(results).includes('private unrelated research'));
@@ -904,9 +904,9 @@ test('private note and saved paper searches never expose nonmatching or unrelate
       return new Response(JSON.stringify(aiCalls === 1 ? {
         id: 'search1', status: 'completed', output: [
           { type: 'function_call', name: 'notes.search', call_id: 'notes1',
-            arguments: JSON.stringify({ query: 'Neural' }) },
+            arguments: JSON.stringify({ query: 'Neural', cursor: '' }) },
           { type: 'function_call', name: 'library.search_papers', call_id: 'papers1',
-            arguments: JSON.stringify({ query: 'Neural' }) },
+            arguments: JSON.stringify({ query: 'Neural', cursor: '' }) },
         ],
       } : { id: 'search2', status: 'completed',
         output: [{ content: [{ type: 'output_text', text: 'Matched bounded private metadata.' }] }] }), { status: 200 });
@@ -1056,7 +1056,7 @@ test('oversized private search response fails closed before passing any note con
       return new Response(JSON.stringify([{ allowed: true, used: 1 }]), { status: 200 });
     }
     if (parsed.pathname === '/rest/v1/notes') {
-      assert.equal(parsed.searchParams.get('limit'), '100');
+      assert.equal(parsed.searchParams.get('limit'), '51');
       return new Response(oversize, { status: 200 });
     }
     if (parsed.hostname === 'api.openai.com') {
@@ -1072,7 +1072,7 @@ test('oversized private search response fails closed before passing any note con
       return new Response(JSON.stringify(modelCalls === 1 ? {
         id: 'large', status: 'completed', output: [{
           type: 'function_call', call_id: 'large-notes', name: 'notes.search',
-          arguments: JSON.stringify({ query: 'research' }),
+          arguments: JSON.stringify({ query: 'research', cursor: '' }),
         }],
       } : { id: 'large-final', status: 'completed',
         output: [{ content: [{ type: 'output_text', text: 'Search unavailable due to size limit.' }] }] }), { status: 200 });

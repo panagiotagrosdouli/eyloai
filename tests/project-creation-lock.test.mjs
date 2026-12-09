@@ -63,3 +63,51 @@ test('a stale completion preserves a newer pending project operation', async () 
   await clearProjectCreationOperationId('owner-b', 'question', storage, second, webcrypto);
   assert.equal(await getProjectCreationOperationId('owner-a', 'question', storage, createId, webcrypto), second);
 });
+
+test('same-origin tabs serialize operation ID creation and cleanup with Web Locks', async () => {
+  const values = new Map();
+  const makeStorageSession = () => ({
+    getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  });
+  const tails = new Map();
+  const requestedNames = [];
+  const lockManager = {
+    request(name, callback) {
+      requestedNames.push(name);
+      const previous = tails.get(name) || Promise.resolve();
+      const current = previous.then(callback);
+      const settled = current.then(() => undefined, () => undefined);
+      tails.set(name, settled);
+      return current.finally(() => {
+        if (tails.get(name) === settled) tails.delete(name);
+      });
+    },
+  };
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  let created = 0;
+  const createId = () => ids[created++];
+
+  const [first, second] = await Promise.all([
+    getProjectCreationOperationId('owner-a', 'same research question', makeStorageSession(), createId, webcrypto, lockManager),
+    getProjectCreationOperationId('owner-a', 'same research question', makeStorageSession(), createId, webcrypto, lockManager),
+  ]);
+
+  assert.equal(first, second, 'concurrent tabs reuse the same idempotency key');
+  assert.equal(created, 1, 'only one tab creates an operation id');
+  assert.equal(requestedNames[0], requestedNames[1], 'both tabs lock the same owner/query key');
+  assert.equal(requestedNames[0].includes('same research question'), false, 'lock names do not expose the private query');
+
+  await clearProjectCreationOperationId('owner-a', 'same research question', makeStorageSession(), first, webcrypto, lockManager);
+  assert.equal(values.size, 0, 'completion clears the matched operation while holding the same lock');
+  assert.equal(requestedNames[2], requestedNames[0]);
+});
+
+test('operation storage remains usable when Web Locks are unavailable', async () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) };
+  const id = '33333333-3333-4333-8333-333333333333';
+  assert.equal(await getProjectCreationOperationId('owner-a', 'question', storage, () => id, webcrypto, null), id);
+  assert.equal(await getProjectCreationOperationId('owner-a', 'question', storage, () => '44444444-4444-4444-8444-444444444444', webcrypto, null), id);
+});

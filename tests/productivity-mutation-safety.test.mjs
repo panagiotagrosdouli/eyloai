@@ -19,3 +19,10 @@ test('time tracker checks initiating owner before mutations and serializes write
  assert.match(time,/operationRef.current === operation/);
  assert.match(time,/disabled=\{active\|\|saving\}/);
 });
+test('completed time-entry details can be corrected through an owner-checked compare-and-set',()=>{
+ const time=read('TimeTracker');
+ assert.match(time,/updateTimeEntryDetails\(requireSupabase\(\), entry, session.user.id, editDraft\)/);
+ assert.match(time,/current.user.id !== session.user.id \|\| currentOwnerRef.current !== ownerId/);
+ assert.match(time,/entry.ended_at == null \|\| entry.user_id !== ownerId/);
+ assert.match(time,/Edit time entry/);
+});

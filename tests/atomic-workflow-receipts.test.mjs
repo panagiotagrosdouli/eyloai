@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   acceptTeamInvitation,
+  verifyHabitSeriesDeletionReceipt,
   verifyRecurringTaskCompletionReceipt,
   verifyResearchProjectCreationReceipt,
   verifyTeamInvitationAcceptanceReceipt,
@@ -131,6 +132,20 @@ test('recurring task receipt rejects incomplete, wrong-owner, stale, or inconsis
 test('non-recurring completion requires an explicit null next receipt', () => {
   const receipt = { completed: { id: taskId, user_id: ownerId, data: { status: 'done', recurrence: 'none' } }, next: null };
   assert.deepEqual(verifyRecurringTaskCompletionReceipt(receipt, { taskId, ownerId }), receipt);
+});
+
+test('habit deletion receipt confirms the complete series and rejects partial or foreign results', () => {
+  const receipt = { habit_id: taskId, series_id: taskId, owner_id: ownerId, deleted_ids: [taskId, nextTaskId] };
+  assert.deepEqual(verifyHabitSeriesDeletionReceipt(receipt, { habitId: taskId, ownerId }), {
+    habitId: taskId, seriesId: taskId, deletedIds: [taskId, nextTaskId],
+  });
+  for (const invalid of [
+    { ...receipt, owner_id: otherId },
+    { ...receipt, series_id: otherId },
+    { ...receipt, deleted_ids: [nextTaskId] },
+    { ...receipt, deleted_ids: [taskId, taskId] },
+    { ...receipt, deleted_ids: [taskId, 'bad-id'] },
+  ]) assert.throws(() => verifyHabitSeriesDeletionReceipt(invalid, { habitId: taskId, ownerId }), { code: 'RPC_RECEIPT_INVALID' });
 });
 
 test('atomic project receipt binds the project and every selected paper to the same owner/project', () => {

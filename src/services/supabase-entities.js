@@ -6,7 +6,7 @@ import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/le
 import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
-import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
+import { verifyHabitSeriesDeletionReceipt, verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
 import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
 import { isExactOwnerCreateReplay } from '@/lib/stable-create-replay.mjs';
@@ -384,6 +384,19 @@ function entityRepository({ table }) {
         next: verified.next ? rowToEntity(verified.next) : null,
       };
     },
+    async deleteHabitSeries(habitId, expectedOwnerId = null) {
+      if (table !== 'life_tasks') throw new Error('Habit series deletion is only available for Life tasks.');
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+      const { data, error } = await requireSupabase().rpc('delete_life_habit_series', { p_habit_id: habitId });
+      if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+      const receipt = verifyHabitSeriesDeletionReceipt(data, { habitId, ownerId: user.id });
+      const after = await currentUser();
+      if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during habit deletion.'), { code: 'ENTITY_OWNER_CHANGED' });
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
+      return receipt;
+    },
     async delete(entityId, expectedOwnerId = null) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) {
@@ -453,10 +466,17 @@ export const supabaseProfile = {
     };
   },
 
-  async updateMe(patch) {
+  /** @param {Record<string, any>} patch @param {{expectedUserId?: string, syncAuthMetadata?: boolean}} [options] */
+  async updateMe(patch, { expectedUserId, syncAuthMetadata = true } = {}) {
     const client = requireSupabase();
     const user = await currentUser();
+    if (expectedUserId && user.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const current = await this.me();
+    if (expectedUserId && current.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const next = pickProfileFields({ ...current, ...patch });
     const storedProfile = await client.from('profiles')
       .select('user_id,data')
@@ -489,7 +509,9 @@ export const supabaseProfile = {
       profileWrite = normalizeLegacyProfileWrite(legacyWrite);
     }
     const savedProfile = assertCanonicalProfileWrite(profileWrite);
-    const authWrite = await client.auth.updateUser({ data: next });
+    const authWrite = syncAuthMetadata
+      ? await client.auth.updateUser({ data: next })
+      : { data: null, error: null };
     if (authWrite.error) {
       console.warn('Auth metadata update failed; canonical workspace profile saved', {
         code: authWrite.error.code,

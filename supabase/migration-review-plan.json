@@ -48,7 +48,8 @@
     "20261204170000_personalized_onboarding_goals.sql",
     "20261204190000_universal_learning_search.sql",
     "20261204200000_supervision_first_revision_validation.sql",
-    "20261204210000_supervision_idempotent_submission.sql"
+    "20261204210000_supervision_idempotent_submission.sql",
+    "20261208110000_onboarding_goal_owner_binding.sql"
   ],
   "files": [
     {
@@ -362,6 +363,18 @@
       "sha256": "bc600505f1b0ac5d973c820b8289c271bf04579ce24e76d2c0a1beb355c6b017",
       "classification": "canonical-local-replay",
       "reason": "Bind supervision submission retries to an owner-scoped UUID and exact immutable snapshot; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261205090000_atomic_habit_series_deletion.sql",
+      "sha256": "c5c2a64881aab9740c43e14d78bca4524f424154fdb61ae972638970ebc9c775",
+      "classification": "excluded-pending-review",
+      "reason": "Atomic owner-scoped recurring habit deletion is not yet verified by disposable PostgreSQL concurrency tests; keep out of canonical replay and never authorize hosted application until verified."
+    },
+    {
+      "name": "20261208110000_onboarding_goal_owner_binding.sql",
+      "sha256": "918c246dec1d8e06a986112ca04b46515f91448d2c4d2fbe1d885eedefffb9f9",
+      "classification": "canonical-local-replay",
+      "reason": "Owner-bound onboarding replaces the unbound RPC and is exercised by the disposable PostgreSQL and Supabase compatibility matrix; no hosted application is authorized."
     }
   ]
 }

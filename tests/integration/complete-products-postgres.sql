@@ -1,5 +1,5 @@
 -- Determine capabilities before switching to the authenticated fixture role.
-select to_regprocedure('public.save_onboarding_life_goal(text,text)') is not null as onboarding_rpc_present,
+select to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is not null as onboarding_rpc_present,
        to_regprocedure('public.submit_supervision_snapshot(uuid,uuid,text,text)') is not null as submission_rpc_present \gset
 create function pg_temp.verify_products(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Product assertion failed: %',message;end if;end$$;
 insert into auth.users(id) values('00000000-0000-4000-8000-000000000003') on conflict do nothing;
@@ -31,11 +31,16 @@ end$$;
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
 \if :onboarding_rpc_present
 do $$declare first_goal jsonb;retry_goal jsonb;begin
-  if to_regprocedure('public.save_onboarding_life_goal(text,text)') is null then
+  if to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is null then
     raise exception 'Personalized onboarding goal RPC is missing';
   end if;
-  first_goal := public.save_onboarding_life_goal('Finish my literature review','research');
-  retry_goal := public.save_onboarding_life_goal('Finish my literature review','research');
+  begin
+    perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
+    raise exception 'Onboarding RPC accepted a different expected owner';
+  exception when insufficient_privilege then null; end;
+  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title'='Wrong owner sentinel'),'mismatched expected owner leaves no goal row');
+  first_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
+  retry_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
   perform pg_temp.verify_products(first_goal->>'id'=retry_goal->>'id','onboarding goal retry returns the canonical goal');
   perform pg_temp.verify_products(first_goal->>'user_id'=auth.uid()::text,'onboarding goal belongs to the authenticated owner');
   perform pg_temp.verify_products((select count(*)=1 from life_goals where user_id=auth.uid() and data->>'onboarding_key'='onboarding:research:finish my literature review'),'onboarding goal has one canonical stored row');
@@ -54,6 +59,25 @@ do $$declare first_result jsonb;second_result jsonb;begin
  execute 'select public.complete_recurring_life_task($1, $2)' into second_result
    using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
  perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
+end$$;
+set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+do $$begin
+ if to_regprocedure('public.delete_life_habit_series(uuid)') is null then
+   raise notice 'SKIP atomic habit deletion assertions: RPC is not part of this curated restoration schema';
+   return;
+ end if;
+ begin
+   perform public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
+   raise exception 'Another user deleted this habit series';
+ exception when no_data_found then null; end;
+end$$;
+set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+do $$declare result jsonb;begin
+ if to_regprocedure('public.delete_life_habit_series(uuid)') is null then return; end if;
+ result := public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
+ perform pg_temp.verify_products(result->>'owner_id'=auth.uid()::text,'habit deletion receipt is bound to the authenticated owner');
+ perform pg_temp.verify_products(jsonb_array_length(result->'deleted_ids')=2,'habit deletion receipt confirms root and saved occurrence');
+ perform pg_temp.verify_products((select count(*)=0 from life_tasks where id='b0000000-0000-4000-8000-000000000001' or data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001'),'habit series deletion removes the root and all saved occurrences atomically');
 end$$;
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';

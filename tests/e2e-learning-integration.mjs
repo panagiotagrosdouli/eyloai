@@ -517,6 +517,14 @@ try {
   await page.getByRole('button', { name: 'Save course and lessons' }).click();
   await page.getByRole('heading', { name: 'Manual methods course' }).waitFor();
   await page.getByRole('button', { name: 'Open lesson' }).click();
+  await page.getByLabel('Study date (optional)').fill('2027-01-15');
+  await page.getByRole('button', { name: 'Add to Study Planner' }).click();
+  await page.getByRole('button', { name: 'Added to Study Planner' }).waitFor();
+  const scheduledLesson = tables.life_tasks.find(row => row.data?.source_learning_lesson_id === tables.learning_lessons[0].id);
+  assert.ok(scheduledLesson, 'adding a lesson should persist a linked study task');
+  assert.equal(scheduledLesson.user_id, user.id);
+  assert.equal(scheduledLesson.data.source_learning_course_id, tables.learning_courses[0].id);
+  assert.equal(scheduledLesson.data.due_date, '2027-01-15');
   await page.getByRole('button', { name: 'Mark lesson complete' }).click();
   await page.getByRole('button', { name: 'Reopen lesson' }).waitFor();
   tables.quiz_attempts.push({
@@ -542,6 +550,12 @@ try {
   assert.equal(aiCalls, 0, 'manual lesson creation must not invoke AI');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   await capture(page, 'learning-course-mobile');
+  await page.goto(`${origin}/study-planner`);
+  const openSourceLesson = page.getByRole('link', { name: 'Open in EYLO Learn' });
+  await openSourceLesson.waitFor();
+  assert.match(await openSourceLesson.getAttribute('href'), new RegExp(`course=${tables.learning_courses[0].id}.*lesson=${tables.learning_lessons[0].id}`));
+  await openSourceLesson.click();
+  await page.getByRole('heading', { name: 'Inspect evidence' }).waitFor();
   console.log('PASS fixture: manual course, linked quiz, owner-scoped saved-attempt guidance, lesson progress, reload and mobile viewport.');
 
   await page.route('**/api/capabilities', route => json(route, { ai: true, billing: false, contact: false, scheduled_monitoring: false, institution_analytics: false }));

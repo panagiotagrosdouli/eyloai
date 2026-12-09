@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '@/lib/quiz-data.mjs';
+import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, summarizeQuizAttempts, validateQuizAttempt } from '@/lib/quiz-data.mjs';
 import { AlertCircle, CheckCircle2, CircleHelp, LoaderCircle, Play, Sparkles, Trash2, X } from 'lucide-react';
 
 const questionSchema = {
@@ -32,6 +32,7 @@ function PrivateQuizGenerator({ ownerId }) {
   const [selectedQuizId, setSelectedQuizId] = useState('');
   const [questions, setQuestions] = useState([]);
   const [attempts, setAttempts] = useState([]);
+  const [selectedAttemptId, setSelectedAttemptId] = useState('');
   const [answers, setAnswers] = useState({});
   const [latestAttempt, setLatestAttempt] = useState(null);
   const [title, setTitle] = useState('');
@@ -84,14 +85,20 @@ function PrivateQuizGenerator({ ownerId }) {
   useEffect(() => { void load(routeQuizId || ''); }, [load, routeQuizId]);
 
   const selectedQuiz = quizzes.find(quiz => quiz.id === selectedQuizId) || null;
-  const completedAttempt = useMemo(() => attempts[0] || latestAttempt, [attempts, latestAttempt]);
+  const attemptProgress = useMemo(() => summarizeQuizAttempts(attempts, selectedQuizId, questions), [attempts, selectedQuizId, questions]);
+  const completedAttempt = useMemo(
+    () => attemptProgress.attempts.find(attempt => attempt.id === selectedAttemptId)
+      || (latestAttempt?.quiz_id === selectedQuizId ? latestAttempt : null)
+      || attemptProgress.attempts[0] || null,
+    [attemptProgress, latestAttempt, selectedAttemptId, selectedQuizId],
+  );
   const answeredCount = Object.keys(answers).filter(id => questions.some(question => question.id === id)).length;
 
   useEffect(() => {
     if (!selectedQuizId) { setQuestions([]); setAttempts([]); setLatestAttempt(null); return undefined; }
     let live = true;
     const loadQuiz = async () => {
-      setError(''); setStatus(''); setLatestAttempt(null); setAttempts([]); setQuestions([]); setAnswers({}); setStartedAt(null);
+      setError(''); setStatus(''); setLatestAttempt(null); setAttempts([]); setSelectedAttemptId(''); setQuestions([]); setAnswers({}); setStartedAt(null);
       try {
         const session = await ownerSession();
         const client = requireSupabase();
@@ -104,7 +111,9 @@ function PrivateQuizGenerator({ ownerId }) {
         const current = await ownerSession();
         if (!live || !alive.current) return;
         if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
-        setQuestions(questionResult.data || []); setAttempts(attemptResult.data || []);
+        setQuestions(questionResult.data || []);
+        setAttempts(attemptResult.data || []);
+        setSelectedAttemptId(attemptResult.data?.[0]?.id || '');
       } catch (loadError) { if (live && alive.current) setError(errorMessage(loadError)); }
     };
     void loadQuiz();
@@ -197,6 +206,7 @@ function PrivateQuizGenerator({ ownerId }) {
       const confirmedAttempt = validateQuizAttempt(attemptRow, questions, submittedAnswers, selectedQuiz.id);
       if (confirmedAttempt.id !== saved.id) throw new Error('The saved quiz attempt identity could not be verified.');
       setLatestAttempt(confirmedAttempt); setAttempts(previous => [confirmedAttempt, ...previous.filter(item => item.id !== confirmedAttempt.id)].slice(0, 20));
+      setSelectedAttemptId(confirmedAttempt.id);
       setStartedAt(null); setStatus(linkedLessonId ? 'Your answers were graded and the linked course progress was updated.' : 'Your answers were graded and the result was saved.');
     } catch (submitError) { if (alive.current) setError(errorMessage(submitError)); }
     finally { operationRef.current = false; if (alive.current) setSubmitting(false); }
@@ -226,7 +236,7 @@ function PrivateQuizGenerator({ ownerId }) {
         {!selectedQuiz ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><CircleHelp size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create your first quiz</h2><p className="mt-1 text-sm text-muted-foreground">Write your own questions, or use EYRA with material you explicitly choose to send. Review before saving.</p></div> : <>
           <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div><h2 className="text-xl font-semibold">{selectedQuiz.title}</h2>{selectedQuiz.subject && <p className="mt-1 text-sm text-primary">{selectedQuiz.subject}</p>}<p className="mt-2 text-xs text-muted-foreground">{questions.length} questions · {attempts.length} saved attempts{selectedQuiz.source_note_id ? ` · Source note: ${notes.find(note => note.id === selectedQuiz.source_note_id)?.title || 'Linked note'}` : ''}</p></div><div className="flex gap-2"><button type="button" onClick={startQuiz} disabled={generating || saving || submitting || !questions.length || Boolean(startedAt)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Play size={15}/>{completedAttempt ? 'Retry quiz' : 'Start quiz'}</button><button type="button" onClick={deleteQuiz} disabled={generating || saving || submitting} aria-label={`Delete quiz ${selectedQuiz.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
           {startedAt && <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Answer every question</h3><ol className="space-y-5">{questions.map((question, index) => <li key={question.id} className="rounded-xl border border-border p-4"><fieldset><legend className="font-medium"><span className="mr-2 text-primary">{index + 1}.</span>{question.prompt}</legend><div className="mt-3 space-y-2">{question.options.map((option, optionIndex) => <label key={`${question.id}:${optionIndex}`} className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm hover:bg-muted/40"><input type="radio" name={question.id} value={optionIndex} checked={answers[question.id] === String(optionIndex)} disabled={submitting || saving || generating} onChange={() => setAnswers(previous => ({ ...previous, [question.id]: String(optionIndex) }))} className="mt-0.5 accent-primary"/><span>{option}</span></label>)}</div></fieldset></li>)}</ol><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{answeredCount} of {questions.length} answered</p><button type="submit" disabled={generating || saving || submitting || answeredCount !== questions.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{submitting ? <LoaderCircle size={16} className="animate-spin"/> : <CheckCircle2 size={16}/>}Submit for grading</button></div></form>}
-          {completedAttempt && !startedAt && <section className="rounded-2xl border border-primary/25 bg-card p-4 sm:p-6" aria-labelledby="result-title"><h3 id="result-title" className="text-lg font-semibold">Saved result: {completedAttempt.correct_count}/{completedAttempt.total_count} ({quizPercent(completedAttempt.correct_count, completedAttempt.total_count)}%)</h3><p className="mt-1 text-xs text-muted-foreground">Completed {new Date(completedAttempt.completed_at).toLocaleString()}</p><ul className="mt-4 space-y-3">{questions.map((question, index) => {const answer = completedAttempt.answers.find(item => item.question_id === question.id); return <li key={question.id} className="rounded-xl border border-border p-4"><p className="font-medium">{index + 1}. {question.prompt}</p>{answer && <p className={`mt-2 text-sm ${answer.is_correct ? 'text-green-700' : 'text-destructive'}`}>{answer.is_correct ? 'Correct' : `Your answer: ${question.options[answer.selected_index]}`} · Correct answer: {question.options[question.correct_index]}</p>}<p className="mt-2 text-sm text-muted-foreground">{question.explanation}</p></li>;})}</ul></section>}
+          {completedAttempt && !startedAt && <section className="rounded-2xl border border-primary/25 bg-card p-4 sm:p-6" aria-labelledby="result-title"><h3 id="result-title" className="text-lg font-semibold">Saved result: {completedAttempt.correct_count}/{completedAttempt.total_count} ({quizPercent(completedAttempt.correct_count, completedAttempt.total_count)}%)</h3><p className="mt-1 text-xs text-muted-foreground">Completed {new Date(completedAttempt.completed_at).toLocaleString()}</p><div className="mt-3 grid gap-2 rounded-xl bg-secondary/30 p-3 text-xs sm:grid-cols-4"><p><span className="block text-muted-foreground">Recent attempts shown</span><strong>{attemptProgress.attemptCount}</strong></p><p><span className="block text-muted-foreground">Best recent score</span><strong>{attemptProgress.bestPercent ?? 0}%</strong></p><p><span className="block text-muted-foreground">Recent average</span><strong>{attemptProgress.averagePercent ?? 0}%</strong></p><p><span className="block text-muted-foreground">Latest change</span><strong>{attemptProgress.change === null ? '—' : `${attemptProgress.change > 0 ? '+' : ''}${attemptProgress.change} points`}</strong></p></div>{attemptProgress.attempts.length > 1 && <label className="mt-4 block text-sm font-medium" htmlFor="quiz-attempt-history">Review a saved attempt<select id="quiz-attempt-history" value={completedAttempt.id} onChange={event => { setSelectedAttemptId(event.target.value); setLatestAttempt(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3"><option value="" disabled>Choose an attempt</option>{attemptProgress.attempts.map((attempt, index) => <option key={attempt.id} value={attempt.id}>Attempt {attemptProgress.attempts.length - index} · {quizPercent(attempt.correct_count, attempt.total_count)}% · {new Date(attempt.completed_at).toLocaleString()}</option>)}</select></label>}<ul className="mt-4 space-y-3">{questions.map((question, index) => {const answer = completedAttempt.answers.find(item => item.question_id === question.id); return <li key={question.id} className="rounded-xl border border-border p-4"><p className="font-medium">{index + 1}. {question.prompt}</p>{answer && <p className={`mt-2 text-sm ${answer.is_correct ? 'text-green-700' : 'text-destructive'}`}>{answer.is_correct ? 'Correct' : `Your answer: ${question.options[answer.selected_index]}`} · Correct answer: {question.options[question.correct_index]}</p>}<p className="mt-2 text-sm text-muted-foreground">{question.explanation}</p></li>;})}</ul></section>}
           {!startedAt && !completedAttempt && <section className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">Quiz questions</h3><ol className="mt-3 list-decimal space-y-3 pl-5 text-sm">{questions.map(question => <li key={question.id}>{question.prompt}</li>)}</ol><p className="mt-3 text-xs text-muted-foreground">Correct answers are hidden until you complete and submit an attempt.</p></section>}
         </>}
       </section>

@@ -7,8 +7,10 @@ test('unknown tools and malformed argument shapes fail before any database write
   assert.throws(() => validatedEyraToolArguments('project.create', '{}'), /allowlisted schema/);
   assert.throws(() => validatedEyraToolArguments('project.list', '{"user_id":"other"}'), /allowlisted schema/);
   assert.throws(() => validatedEyraToolArguments('project.list', '[]'), /JSON object/);
-  assert.throws(() => validatedEyraToolArguments('notes.search', '{"query":42}'), /Invalid field/);
-  assert.throws(() => validatedEyraToolArguments('notes.search', '{"query":"'+ 'x'.repeat(181) +'"}'), /Invalid field/);
+  assert.throws(() => validatedEyraToolArguments('notes.search', '{"query":42,"cursor":""}'), /Invalid field/);
+  assert.throws(() => validatedEyraToolArguments('notes.search', '{"query":"'+ 'x'.repeat(181) +'","cursor":""}'), /Invalid field/);
+  assert.throws(() => validatedEyraToolArguments('notes.search', '{"query":"research"}'), /allowlisted schema/);
+  assert.throws(() => validatedEyraToolArguments('notes.search', JSON.stringify({ query: 'research', cursor: 'x'.repeat(121) })), /Invalid field/);
   assert.deepEqual(validatedEyraToolArguments('project.list', '{}'), {});
 });
 

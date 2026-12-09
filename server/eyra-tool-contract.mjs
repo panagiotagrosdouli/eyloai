@@ -3,7 +3,7 @@ import { PROJECT_TOOLS } from './eyra-tool-registry.mjs';
 /** Strict tool argument validation and bounded untrusted PostgREST responses. */
 const TOOL_STRING_LIMITS = {
   title: 180, description: 4000, goal: 2000, milestones: 6000,
-  tasks: 6000, query: 180, doi: 255, id: 36, course_id: 36,
+  tasks: 6000, query: 180, cursor: 120, doi: 255, id: 36, course_id: 36,
 };
 
 export function validatedEyraToolArguments(name, rawArguments) {

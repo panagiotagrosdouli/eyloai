@@ -22,6 +22,37 @@ export function normalizeManualTimeEntry(input = {}) {
   };
 }
 
+// Completed entries may be corrected without changing their recorded timing.
+// The updated_at predicate prevents a stale history view from overwriting a
+// concurrent edit, while the returned receipt guards against broad writes.
+export async function updateTimeEntryDetails(client, entry, ownerId, input = {}) {
+  if (!client || !entry?.id || !ownerId || entry.user_id !== ownerId
+    || entry.ended_at == null || !Number.isFinite(Date.parse(entry.updated_at))) {
+    throw new Error('Completed time entry not found or access denied. Reload before retrying.');
+  }
+  const description = String(input.description ?? '').trim();
+  if (!description || description.length > 500) throw new Error('Describe what you worked on (1–500 characters).');
+  const projectId = input.project_id || null;
+  const taskId = input.life_task_id || null;
+  const patch = { description, project_id: projectId, life_task_id: taskId };
+  if (entry.description === description && (entry.project_id || null) === projectId
+    && (entry.life_task_id || null) === taskId) return entry;
+
+  const { data, error } = await client.from('time_entries').update(patch)
+    .eq('id', entry.id).eq('user_id', ownerId).eq('updated_at', entry.updated_at)
+    .eq('ended_at', entry.ended_at).select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Time entry changed in another tab. Reload before retrying.');
+  if (data.id !== entry.id || data.user_id !== ownerId || data.description !== description
+    || (data.project_id || null) !== projectId || (data.life_task_id || null) !== taskId
+    || data.started_at !== entry.started_at || data.ended_at !== entry.ended_at
+    || JSON.stringify(data.pause_intervals ?? null) !== JSON.stringify(entry.pause_intervals ?? null)
+    || !Number.isFinite(Date.parse(data.updated_at))) {
+    throw new Error('Time entry update could not be verified. Reload before retrying.');
+  }
+  return data;
+}
+
 export function isTimeEntryPaused(entry) {
   return entry?.ended_at == null && entry?.pause_intervals?.at(-1)?.ended_at === null;
 }

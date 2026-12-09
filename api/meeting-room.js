@@ -44,7 +44,7 @@ async function db(config, path, options = {}) {
 }
 
 async function meetingFor(config, id) {
-  const rows = await db(config, `meetings?id=eq.${encodeURIComponent(id)}&select=id,user_id,data&limit=1`);
+  const rows = await db(config, `meetings?id=eq.${encodeURIComponent(id)}&select=id,user_id,data,updated_date&limit=1`);
   if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid meeting lookup.');
   if (!rows.length) return null;
   if (rows[0]?.id !== id || !UUID.test(rows[0]?.user_id || '')) throw new Error('Meeting identity could not be verified.');
@@ -55,8 +55,35 @@ function roomClient(media) {
   return new RoomServiceClient(media.serverUrl, media.apiKey, media.apiSecret);
 }
 
-function privateRoomName(meetingId, ownerId, secret) {
+function legacyRoomName(meetingId, ownerId, secret) {
   return `eylo-${crypto.createHmac('sha256', secret).update(`${meetingId}:${ownerId}`).digest('hex').slice(0, 36)}`;
+}
+
+function privateRoomName(meetingId, ownerId, sessionId, secret) {
+  if (!UUID.test(sessionId || '')) throw new Error('Meeting session identity could not be verified.');
+  return `eylo-${crypto.createHmac('sha256', secret).update(`${meetingId}:${ownerId}:${sessionId}`).digest('hex').slice(0, 36)}`;
+}
+
+async function persistMeetingSession(config, meeting, user, data) {
+  if (typeof meeting.updated_date !== 'string' || !Number.isFinite(Date.parse(meeting.updated_date))) {
+    throw Object.assign(new Error('Meeting changed before its room could be updated.'), { status: 409 });
+  }
+  const filters = new URLSearchParams({
+    id: `eq.${meeting.id}`,
+    user_id: `eq.${user.id}`,
+    updated_date: `eq.${meeting.updated_date}`,
+    select: 'id,user_id,data,updated_date',
+  });
+  const rows = await db(config, `meetings?${filters}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ data }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== meeting.id
+    || rows[0]?.user_id !== user.id || rows[0]?.data?.livekit_session_id !== data.livekit_session_id) {
+    throw Object.assign(new Error('Meeting changed before its room could be updated.'), { status: 409 });
+  }
+  return rows[0];
 }
 
 async function ensureRoom(service, name) {
@@ -196,36 +223,59 @@ export default async function handler(request, response) {
     if (action === 'end' && !host) return send(response, 403, { error: 'Only the meeting host can end this room.' });
 
     const data = meeting.data || {};
-    // Meeting JSON is not a trusted media authorization boundary. Derive the
-    // room from its verified identity, never from a client-editable room name.
-    const roomName = privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
+    // A session id separates each start from every earlier room. Existing
+    // tokens are scoped to their room and therefore cannot re-enter a restart.
     if (action === 'start') {
       const service = roomClient(media);
+      const previousRoom = UUID.test(data.livekit_session_id || '')
+        ? privateRoomName(meeting.id, meeting.user_id, data.livekit_session_id, media.apiSecret)
+        : legacyRoomName(meeting.id, meeting.user_id, media.apiSecret);
+      const sessionId = crypto.randomUUID();
+      const roomName = privateRoomName(meeting.id, meeting.user_id, sessionId, media.apiSecret);
       await ensureRoom(service, roomName);
-      await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
-        method: 'PATCH', headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ data: { ...data, native_video: true, native_status: 'live', livekit_room_name: roomName, livekit_started_at: new Date().toISOString() } }),
-      });
+      try {
+        await persistMeetingSession(supabase, meeting, user, {
+          ...data,
+          native_video: true,
+          native_status: 'live',
+          livekit_session_id: sessionId,
+          livekit_room_name: roomName,
+          livekit_started_at: new Date().toISOString(),
+        });
+      } catch (error) {
+        await service.deleteRoom(roomName).catch(() => {});
+        throw error;
+      }
+      await service.deleteRoom(previousRoom).catch(() => {});
+      return send(response, 200, { token: await issueToken(media, roomName, user, 'host', user.user_metadata?.full_name || user.email), serverUrl: media.clientUrl, roomName, role: 'host', expiresInSeconds: TOKEN_TTL_SECONDS });
     } else if (action === 'end') {
       if (data.native_status !== 'live') return send(response, 409, { error: 'This meeting is not live.' });
-      await roomClient(media).deleteRoom(roomName);
-      await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
-        method: 'PATCH', headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ data: { ...data, native_status: 'ended', livekit_ended_at: new Date().toISOString() } }),
+      const roomName = UUID.test(data.livekit_session_id || '')
+        ? privateRoomName(meeting.id, meeting.user_id, data.livekit_session_id, media.apiSecret)
+        : legacyRoomName(meeting.id, meeting.user_id, media.apiSecret);
+      await roomClient(media).deleteRoom(roomName).catch(() => {});
+      await persistMeetingSession(supabase, meeting, user, {
+        ...data,
+        native_status: 'ended',
+        livekit_session_id: null,
+        livekit_room_name: null,
+        livekit_ended_at: new Date().toISOString(),
       });
       return send(response, 200, { ended: true });
     } else {
-      if (data.native_status !== 'live') return send(response, 409, { error: 'The host has not started this meeting.' });
       if (!host) {
         const membership = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.accepted&select=id&limit=1`);
         if (!membership?.length) return send(response, 403, { error: 'You are not an invited participant in this meeting.' });
       }
+      if (data.native_status !== 'live') return send(response, 409, { error: 'The host has not started this meeting.' });
+      if (!UUID.test(data.livekit_session_id || '')) return send(response, 409, { error: 'The host must restart this meeting before participants can join.' });
+      const roomName = privateRoomName(meeting.id, meeting.user_id, data.livekit_session_id, media.apiSecret);
+      const role = host ? 'host' : 'participant';
+      const displayName = String(request.body?.displayName || user.user_metadata?.full_name || user.email).slice(0, 80);
+      return send(response, 200, { token: await issueToken(media, roomName, user, role, displayName), serverUrl: media.clientUrl, roomName, role, expiresInSeconds: TOKEN_TTL_SECONDS });
     }
-    const role = host ? 'host' : 'participant';
-    const displayName = String(request.body?.displayName || user.user_metadata?.full_name || user.email).slice(0, 80);
-    return send(response, 200, { token: await issueToken(media, roomName, user, role, displayName), serverUrl: media.clientUrl, roomName, role, expiresInSeconds: TOKEN_TTL_SECONDS });
   } catch (error) {
     console.error('Native meeting request failed', { error_class: ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name) ? error.name : 'Error' });
-    return send(response, error?.status === 404 ? 404 : 503, { error: 'The meeting service could not complete this request. Please retry.' });
+    return send(response, error?.status === 404 ? 404 : error?.status === 409 ? 409 : 503, { error: error?.status === 409 ? error.message : 'The meeting service could not complete this request. Please retry.' });
   }
 }

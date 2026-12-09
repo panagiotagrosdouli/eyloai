@@ -134,12 +134,11 @@ export default function Habits() {
     if (!ownerId || loadedOwner !== ownerId) return;
     const operation = {}; operationRef.current = operation; setSaving(true);
     try {
-      for (const occurrence of habit.occurrences) {
-        await base44.entities.LifeTask.delete(occurrence.id, ownerId);
-        if (ownerId !== ownerRef.current) return;
-      }
-      setTasks(current => current.filter(item => !habit.occurrences.some(occurrence => occurrence.id === item.id)));
-      setNotice(`Deleted “${habit.title}” and its saved occurrences.`);
+      const result = await base44.entities.LifeTask.deleteHabitSeries(habit.id, ownerId);
+      if (ownerId !== ownerRef.current) return;
+      const deleted = new Set(result.deletedIds);
+      setTasks(current => current.filter(item => !deleted.has(item.id)));
+      setNotice(`Deleted “${habit.title}” and ${result.deletedIds.length} saved occurrence${result.deletedIds.length === 1 ? '' : 's'}.`);
     } catch (deleteError) {
       if (ownerId === ownerRef.current) {
         setError(deleteError?.message || 'Some occurrences could not be deleted. Reload to see the saved state.');

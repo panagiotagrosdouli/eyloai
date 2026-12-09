@@ -14,6 +14,141 @@ test('executor rejects unknown and over-privileged tool calls without network ac
   } finally { globalThis.fetch = original; }
 });
 
+test('EYRA note search paginates deterministically across the authenticated owner’s records', async () => {
+  const original = globalThis.fetch;
+  const ownerId = '10000000-0000-4000-8000-000000000001';
+  const calls = [];
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    calls.push(url);
+    const records = url.searchParams.has('or')
+      ? [{ id: '20000000-0000-4000-8000-000000000999', updated_date: '2020-01-01T00:00:00Z', data: {
+        title: 'Neural methods across the archive', content: 'bounded note preview',
+      } }]
+      : Array.from({ length: 51 }, (_, index) => ({
+        id: `30000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+        updated_date: new Date(Date.UTC(2026, 0, 1, 0, 0, 51 - index)).toISOString(),
+        data: { title: `Unrelated note ${index + 1}`, content: 'private text stays hidden' },
+      }));
+    return Response.json(records);
+  };
+  const identity = {
+    supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer user-jwt',
+    user: { id: ownerId },
+  };
+  try {
+    const first = await executeProjectTool('notes.search', JSON.stringify({ query: 'neural', cursor: '' }), identity);
+    assert.equal(first.count, 0);
+    assert.equal(first.scanned_records, 50);
+    assert.equal(first.has_more, true);
+    assert.ok(first.next_cursor);
+    const second = await executeProjectTool('notes.search', JSON.stringify({ query: 'neural', cursor: first.next_cursor }), identity);
+    assert.equal(second.count, 1);
+    assert.equal(second.records[0].title, 'Neural methods across the archive');
+    assert.equal(second.records[0].preview, 'bounded note preview');
+    assert.equal(second.has_more, false);
+    assert.equal(second.next_cursor, '');
+    assert.equal(calls.length, 2);
+    for (const url of calls) {
+      assert.equal(url.searchParams.get('user_id'), `eq.${ownerId}`);
+      assert.equal(url.searchParams.get('limit'), '51');
+      assert.equal(url.searchParams.get('order'), 'updated_date.desc,id.desc');
+    }
+    const cursorFilter = calls[1].searchParams.get('or');
+    assert.match(cursorFilter, /^\(updated_date\.lt\..+,and\(updated_date\.eq\..+,id\.lt\..+\)\)$/);
+    assert.ok(!JSON.stringify(second).includes('private text stays hidden'));
+  } finally { globalThis.fetch = original; }
+});
+
+test('EYRA search rejects a forged cursor before reading workspace data', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return Response.json([]); };
+  try {
+    await assert.rejects(() => executeProjectTool('library.search_papers', JSON.stringify({
+      query: 'neural', cursor: Buffer.from('{"v":1,"t":"2026-01-01","id":"foreign"}').toString('base64url'),
+    }), {
+      supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer test',
+      user: { id: '10000000-0000-4000-8000-000000000001' },
+    }), /Invalid search cursor/);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a concurrent same-owner paper save resolves a DOI uniqueness conflict to the verified saved row', async () => {
+  const original = globalThis.fetch;
+  const ownerId = '10000000-0000-4000-8000-000000000001';
+  const paperId = '20000000-0000-4000-8000-000000000001';
+  const requests = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(String(input));
+    requests.push({ url, options });
+    if (url.hostname === 'api.crossref.org') return Response.json({ message: {
+      DOI: '10.1234/example', title: ['Verified paper title'],
+      author: [{ given: 'Ada', family: 'Researcher' }],
+    } });
+    if (url.pathname.endsWith('/rest/v1/saved_papers') && options.method === 'POST') {
+      return Response.json({ code: '23505', message: 'unique DOI identity conflict' }, { status: 409 });
+    }
+    if (url.pathname.endsWith('/rest/v1/saved_papers')) {
+      const filter = url.searchParams.get('data->>doi');
+      if (filter === 'ilike.https://doi.org/10.1234/example') return Response.json([{
+        id: paperId, user_id: ownerId,
+        data: { doi: 'https://doi.org/10.1234/example', title: 'Verified paper title', authors: 'Ada Researcher' },
+        created_date: '2026-12-01T10:00:00Z',
+      }]);
+      return Response.json([]);
+    }
+    throw new Error(`Unexpected request ${url}`);
+  };
+  try {
+    const result = await executeProjectTool('library.save_paper', JSON.stringify({
+      doi: '10.1234/example', title: 'Verified paper title',
+    }), {
+      supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer user-jwt',
+      user: { id: ownerId }, explicitPaperSave: true,
+    });
+    assert.equal(result.id, paperId);
+    assert.equal(result.verified, true);
+    assert.equal(result.already_saved, true);
+    assert.ok(requests.some(item => item.options.method === 'POST'));
+    assert.ok(requests.every(item => item.url.hostname === 'api.crossref.org'
+      || (item.options.method === 'POST' && JSON.parse(item.options.body).user_id === ownerId)
+      || item.url.searchParams.get('user_id') === `eq.${ownerId}`));
+  } finally { globalThis.fetch = original; }
+});
+
+test('a DOI conflict with a different saved title remains a failure requiring review', async () => {
+  const original = globalThis.fetch;
+  const ownerId = '10000000-0000-4000-8000-000000000001';
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'api.crossref.org') return Response.json({ message: {
+      DOI: '10.1234/example', title: ['Verified paper title'],
+    } });
+    if (url.pathname.endsWith('/rest/v1/saved_papers') && options.method === 'POST') {
+      return Response.json({ code: '23505' }, { status: 409 });
+    }
+    if (url.pathname.endsWith('/rest/v1/saved_papers')) {
+      const filter = url.searchParams.get('data->>doi');
+      if (filter === 'ilike.https://doi.org/10.1234/example') return Response.json([{
+        id: '20000000-0000-4000-8000-000000000001', user_id: ownerId,
+        data: { doi: 'https://doi.org/10.1234/example', title: 'Different saved title' },
+      }]);
+      return Response.json([]);
+    }
+    throw new Error(`Unexpected request ${url}`);
+  };
+  try {
+    await assert.rejects(() => executeProjectTool('library.save_paper', JSON.stringify({
+      doi: '10.1234/example', title: 'Verified paper title',
+    }), {
+      supabaseUrl: 'https://example.supabase.co', publicKey: 'public', bearer: 'Bearer user-jwt',
+      user: { id: ownerId }, explicitPaperSave: true,
+    }), /conflicting DOI record/);
+  } finally { globalThis.fetch = original; }
+});
+
 test('new EYRA productivity reads stay owner scoped and return only bounded fields', async () => {
   const original = globalThis.fetch;
   const ownerId = '10000000-0000-4000-8000-000000000001';

@@ -152,20 +152,20 @@ export const PROJECT_TOOLS = [
   {
     type: 'function',
     name: 'notes.search',
-    description: 'Search a bounded recent set of the user’s saved private notes by text; returns only matching metadata and short previews.',
+    description: 'Search the user’s private notes by text in pages of up to 50 records. Use an empty cursor to start and next_cursor to continue; returns matching metadata and short previews.',
     parameters: {
-      type: 'object', properties: { query: { type: 'string' } },
-      required: ['query'], additionalProperties: false,
+      type: 'object', properties: { query: { type: 'string' }, cursor: { type: 'string' } },
+      required: ['query', 'cursor'], additionalProperties: false,
     },
     strict: true,
   },
   {
     type: 'function',
     name: 'library.search_papers',
-    description: 'Search the user’s saved papers by title, author or DOI across a bounded recent window; no external full-text access.',
+    description: 'Search all of the user’s saved paper metadata by title, author or DOI in pages of up to 50 records. Use an empty cursor to start and next_cursor to continue; no external full-text access.',
     parameters: {
-      type: 'object', properties: { query: { type: 'string' } },
-      required: ['query'], additionalProperties: false,
+      type: 'object', properties: { query: { type: 'string' }, cursor: { type: 'string' } },
+      required: ['query', 'cursor'], additionalProperties: false,
     },
     strict: true,
   },

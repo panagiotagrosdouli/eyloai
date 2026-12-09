@@ -28,36 +28,56 @@ export async function getProjectCreationOperationId(
   storage,
   createId = () => globalThis.crypto?.randomUUID?.(),
   cryptoProvider = globalThis.crypto,
+  lockManager = globalThis.navigator?.locks,
 ) {
   const key = await operationKey(ownerId, query, cryptoProvider);
-  if (key) {
-    try {
-      const pending = storage?.getItem(key);
-      if (UUID.test(String(pending || ''))) return pending;
-    } catch {
-      // Storage can be disabled. The backend still receives an ID for this attempt.
+  const getOrCreate = () => {
+    if (key) {
+      try {
+        const pending = storage?.getItem(key);
+        if (UUID.test(String(pending || ''))) return pending;
+      } catch {
+        // Storage can be disabled. The backend still receives an ID for this attempt.
+      }
     }
-  }
-  const id = createId();
-  if (!UUID.test(String(id || ''))) throw new TypeError('A cryptographic UUID is required for project creation.');
-  if (key) {
-    try {
-      storage?.setItem(key, id);
-    } catch {
-      // Storage denial only removes cross-session recovery; owner checks remain enforced.
+    const id = createId();
+    if (!UUID.test(String(id || ''))) throw new TypeError('A cryptographic UUID is required for project creation.');
+    if (key) {
+      try {
+        storage?.setItem(key, id);
+      } catch {
+        // Storage denial only removes cross-session recovery; owner checks remain enforced.
+      }
     }
+    return id;
+  };
+
+  if (key && typeof lockManager?.request === 'function') {
+    // Serialize the read/create/write sequence across same-origin tabs when Web Locks are available.
+    return lockManager.request(key, getOrCreate);
   }
-  return id;
+  return getOrCreate();
 }
 
-export async function clearProjectCreationOperationId(ownerId, query, storage, expectedOperationId, cryptoProvider = globalThis.crypto) {
+export async function clearProjectCreationOperationId(
+  ownerId,
+  query,
+  storage,
+  expectedOperationId,
+  cryptoProvider = globalThis.crypto,
+  lockManager = globalThis.navigator?.locks,
+) {
   if (!UUID.test(String(expectedOperationId || ''))) return;
   const key = await operationKey(ownerId, query, cryptoProvider);
   if (!key) return;
-  try {
-    // A delayed completion must not erase a newer pending operation for this query.
-    if (storage?.getItem(key) === expectedOperationId) storage.removeItem(key);
-  } catch {
-    // Storage is best-effort; the exact project ID remains owner-scoped in the database.
-  }
+  const clearIfCurrent = () => {
+    try {
+      // A delayed completion must not erase a newer pending project operation.
+      if (storage?.getItem(key) === expectedOperationId) storage.removeItem(key);
+    } catch {
+      // Storage is best-effort; the exact project ID remains owner-scoped in the database.
+    }
+  };
+  if (typeof lockManager?.request === 'function') return lockManager.request(key, clearIfCurrent);
+  return clearIfCurrent();
 }

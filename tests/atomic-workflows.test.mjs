@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const migration = read('supabase/migrations/20261130100000_atomic_workflows.sql');
+const habitDeletionMigration = read('supabase/migrations/20261205090000_atomic_habit_series_deletion.sql');
 const repository = read('src/services/supabase-entities.js');
 const collaboration = read('src/pages/CollaborationTools.jsx');
 const recurrenceSqlTest = read('tests/integration/complete-products-postgres.sql');
@@ -38,6 +39,19 @@ test('recurring task completion is owner scoped, idempotent and creates the next
   assert.match(read('src/pages/Habits.jsx'), /LifeTask\.completeRecurrence/);
   assert.match(read('src/pages/StudyPlanner.jsx'), /LifeTask\.completeRecurrence/);
   assert.match(recurrenceSqlTest, /recurrence completion retry is idempotent/);
+});
+
+test('habit series deletion is one owner-scoped transaction and the page trusts only its validated receipt', () => {
+  assert.match(habitDeletionMigration, /security definer[\s\S]*auth\.uid\(\)/);
+  assert.match(habitDeletionMigration, /where id = p_habit_id and user_id = caller and data ->> 'kind' = 'habit'[\s\S]*for update/);
+  assert.match(habitDeletionMigration, /delete from public\.life_tasks[\s\S]*where user_id = caller[\s\S]*recurrence_parent_id/);
+  assert.match(habitDeletionMigration, /'deleted_ids', deleted_ids/);
+  assert.match(habitDeletionMigration, /revoke all on function public\.delete_life_habit_series\(uuid\) from public, anon/);
+  assert.match(repository, /rpc\('delete_life_habit_series'/);
+  assert.match(repository, /verifyHabitSeriesDeletionReceipt\(data, \{ habitId, ownerId: user\.id \}\)/);
+  assert.match(read('src/pages/Habits.jsx'), /LifeTask\.deleteHabitSeries\(habit\.id, ownerId\)/);
+  assert.doesNotMatch(read('src/pages/Habits.jsx'), /for \(const occurrence of habit\.occurrences\)[\s\S]*LifeTask\.delete\(/);
+  assert.match(recurrenceSqlTest, /habit series deletion removes the root and all saved occurrences atomically/);
 });
 
 test('atomic RPC results are discarded if the authenticated account changed while the RPC was in flight', () => {

@@ -62,6 +62,44 @@ export function validateQuizAttempt(result, questions, submittedAnswers, quizId 
   return row;
 }
 
+/** Summarize only owner-scoped attempts whose stored answers match the saved questions. */
+export function summarizeQuizAttempts(attempts, quizId, questions) {
+  const questionCount = Array.isArray(questions) ? questions.length : 0;
+  if (!Array.isArray(attempts) || typeof quizId !== 'string' || !quizId
+      || !Number.isInteger(questionCount) || questionCount < 1) {
+    return { attempts: [], attemptCount: 0, bestPercent: null, averagePercent: null, latestPercent: null, change: null };
+  }
+  const questionsById = new Map(questions.map(question => [question.id, question]));
+  const valid = attempts.filter(row => {
+    if (row?.quiz_id !== quizId || typeof row.id !== 'string' || !row.id
+        || row.total_count !== questionCount
+        || !Number.isInteger(row.correct_count) || row.correct_count < 0 || row.correct_count > questionCount
+        || !Number.isFinite(Date.parse(row.completed_at))
+        || !Array.isArray(row.answers) || row.answers.length !== questionCount) return false;
+    const seen = new Set();
+    for (const answer of row.answers) {
+      const question = questionsById.get(answer?.question_id);
+      if (!question || seen.has(answer.question_id)
+          || !Array.isArray(question.options) || !Number.isInteger(question.correct_index)
+          || !Number.isInteger(answer.selected_index) || answer.selected_index < 0 || answer.selected_index >= question.options.length
+          || typeof answer.is_correct !== 'boolean'
+          || answer.is_correct !== (answer.selected_index === question.correct_index)) return false;
+      seen.add(answer.question_id);
+    }
+    return seen.size === questionCount && row.correct_count === row.answers.filter(answer => answer.is_correct).length;
+  });
+  valid.sort((left, right) => Date.parse(right.completed_at) - Date.parse(left.completed_at));
+  const percentages = valid.map(row => quizPercent(row.correct_count, row.total_count));
+  return {
+    attempts: valid,
+    attemptCount: valid.length,
+    bestPercent: percentages.length ? Math.max(...percentages) : null,
+    averagePercent: percentages.length ? Math.round(percentages.reduce((sum, value) => sum + value, 0) / percentages.length) : null,
+    latestPercent: percentages[0] ?? null,
+    change: percentages.length > 1 ? percentages[0] - percentages[1] : null,
+  };
+}
+
 export function quizPercent(correct, total) {
   if (!Number.isInteger(correct) || !Number.isInteger(total) || total < 1 || correct < 0 || correct > total) return 0;
   return Math.round(correct * 100 / total);

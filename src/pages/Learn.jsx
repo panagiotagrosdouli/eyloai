@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '@/lib/learn-data.mjs';
+import { buildLearningStudyTask, normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '@/lib/learn-data.mjs';
 import { learningAssessmentGuidance } from '@/lib/learning-assessment-guidance.mjs';
 import { BookOpen, CheckCircle2, ChevronDown, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
 
@@ -53,6 +53,9 @@ function PrivateLearn({ ownerId }) {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingLessonId, setPendingLessonId] = useState('');
+  const [studyTaskDueDate, setStudyTaskDueDate] = useState('');
+  const [schedulingLessonId, setSchedulingLessonId] = useState('');
+  const [scheduledLessonIds, setScheduledLessonIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -221,6 +224,45 @@ function PrivateLearn({ ownerId }) {
     void updateProgress(lesson, 'in_progress');
   };
 
+  const addLessonToStudyPlanner = async lesson => {
+    if (!selectedCourse || !lesson || operationRef.current || lesson.course_id !== courseRef.current) return;
+    operationRef.current = true;
+    setSchedulingLessonId(lesson.id); setError(''); setStatus('');
+    try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      const payload = buildLearningStudyTask(selectedCourse, lesson, studyTaskDueDate);
+      const repository = base44.entities.LifeTask;
+      const matching = await repository.filter({
+        area: 'study',
+        source_learning_course_id: selectedCourse.id,
+        source_learning_lesson_id: lesson.id,
+      }, '-updated_date', 2, ownerId);
+      if (matching.length) {
+        const current = await getUsableSession({ required: true, validate: true });
+        if (current.user.id !== session.user.id) throw new Error('Study scheduling canceled because your account changed.');
+        if (!alive.current) return;
+        setScheduledLessonIds(previous => new Set(previous).add(lesson.id));
+        setStatus('This lesson is already in your Study Planner.');
+        return;
+      }
+      const saved = await repository.create(payload, ownerId);
+      const current = await getUsableSession({ required: true, validate: true });
+      if (current.user.id !== session.user.id) throw new Error('Study scheduling canceled because your account changed.');
+      if (!saved?.id || saved.source_learning_course_id !== selectedCourse.id || saved.source_learning_lesson_id !== lesson.id || saved.area !== 'study') {
+        throw new Error('The Study Planner did not confirm the linked lesson. Reload before retrying.');
+      }
+      if (!alive.current) return;
+      setScheduledLessonIds(previous => new Set(previous).add(lesson.id));
+      setStatus('Lesson added to your Study Planner.');
+    } catch (scheduleError) {
+      if (alive.current) setError(scheduleError?.message || 'Lesson could not be added to your Study Planner.');
+    } finally {
+      operationRef.current = false;
+      if (alive.current) setSchedulingLessonId('');
+    }
+  };
+
   const deleteCourse = async () => {
     if (operationRef.current || !selectedCourse || !window.confirm(`Delete “${selectedCourse.title}” and its lessons and progress? Linked quizzes remain in Quiz Generator.`)) return;
     operationRef.current = true; setSaving(true);
@@ -250,7 +292,7 @@ function PrivateLearn({ ownerId }) {
       <section className="min-w-0 space-y-5">
         {!selectedCourse ? <div className="rounded-2xl border border-dashed border-border px-6 py-16 text-center"><BookOpen size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create or select a course</h2><p className="mt-1 text-sm text-muted-foreground">Lessons, linked quizzes, enrollment, and progress stay in your account.</p></div> : <>
           <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div className="min-w-0"><h2 className="break-words text-xl font-semibold">{selectedCourse.title}</h2>{selectedCourse.subject && <p className="mt-1 text-sm text-primary">{selectedCourse.subject}</p>}<p className="mt-2 text-sm text-muted-foreground">{selectedCourse.description}</p><p className="mt-3 text-xs text-muted-foreground">{courseProgress.completed} of {courseProgress.total} lessons complete · {courseProgress.percent}%</p><div role="progressbar" aria-valuenow={courseProgress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Course completion" className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{width:`${courseProgress.percent}%`}}/></div>{selectedCourse.source_note_id && <p className="mt-2 text-xs text-muted-foreground">Source note: {notes.find(note => note.id === selectedCourse.source_note_id)?.title || 'Linked note'}</p>}</div><div className="flex gap-2"><Link to="/study-planner" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm"><Play size={14}/>Plan study time</Link><button type="button" onClick={deleteCourse} aria-label={`Delete course ${selectedCourse.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
-          {activeLesson && <article className="rounded-2xl border border-primary/30 bg-card p-4 sm:p-6" aria-labelledby="active-lesson-title"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {activeLesson.position + 1}</p><h3 id="active-lesson-title" className="mt-1 text-xl font-semibold">{activeLesson.title}</h3><p className="mt-2 text-sm text-muted-foreground">Objective: {activeLesson.objective}</p><div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7">{activeLesson.content}</div>{(() => { const guidance = learningAssessmentGuidance(activeLesson, assessmentAttempts); return guidance && <section className="mt-5 rounded-xl border border-border bg-secondary/30 p-4" aria-label="Assessment-based study guidance"><h4 className="text-sm font-semibold">Study guidance from saved assessments</h4>{guidance.latest && <p className="mt-1 text-sm">Latest result: {guidance.latest.correct}/{guidance.latest.total} ({guidance.latest.percent}%) across {guidance.attemptCount} saved attempt{guidance.attemptCount === 1 ? '' : 's'}.{guidance.changePercentagePoints !== null && guidance.changePercentagePoints !== undefined && <span> Change from the previous attempt: {guidance.changePercentagePoints > 0 ? '+' : ''}{guidance.changePercentagePoints} percentage points.</span>} Suggested spaced review: {guidance.suggestedReviewDate} (in {guidance.reviewIntervalDays} days).</p>}<p className="mt-1 text-xs leading-5 text-muted-foreground">{guidance.text}</p></section>; })()}<div className="mt-5 flex flex-wrap gap-2">{activeLesson.quiz_id && <Link to={`/quiz-generator?quiz=${encodeURIComponent(activeLesson.quiz_id)}&lesson=${encodeURIComponent(activeLesson.id)}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary"><CheckCircle2 size={15}/>Take lesson assessment</Link>}<button type="button" onClick={() => updateProgress(activeLesson, progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'in_progress' : 'completed')} disabled={Boolean(pendingLessonId) || saving || generating} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{pendingLessonId === activeLesson.id ? <LoaderCircle size={15} className="animate-spin"/> : <CheckCircle2 size={15}/>}{progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'Reopen lesson' : 'Mark lesson complete'}</button></div></article>}
+          {activeLesson && <article className="rounded-2xl border border-primary/30 bg-card p-4 sm:p-6" aria-labelledby="active-lesson-title"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {activeLesson.position + 1}</p><h3 id="active-lesson-title" className="mt-1 text-xl font-semibold">{activeLesson.title}</h3><p className="mt-2 text-sm text-muted-foreground">Objective: {activeLesson.objective}</p><div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7">{activeLesson.content}</div>{(() => { const guidance = learningAssessmentGuidance(activeLesson, assessmentAttempts); return guidance && <section className="mt-5 rounded-xl border border-border bg-secondary/30 p-4" aria-label="Assessment-based study guidance"><h4 className="text-sm font-semibold">Study guidance from saved assessments</h4>{guidance.latest && <p className="mt-1 text-sm">Latest result: {guidance.latest.correct}/{guidance.latest.total} ({guidance.latest.percent}%) across {guidance.attemptCount} saved attempt{guidance.attemptCount === 1 ? '' : 's'}.{guidance.changePercentagePoints !== null && guidance.changePercentagePoints !== undefined && <span> Change from the previous attempt: {guidance.changePercentagePoints > 0 ? '+' : ''}{guidance.changePercentagePoints} percentage points.</span>} Suggested spaced review: {guidance.suggestedReviewDate} (in {guidance.reviewIntervalDays} days).</p>}<p className="mt-1 text-xs leading-5 text-muted-foreground">{guidance.text}</p></section>; })()}<div className="mt-5 flex flex-wrap items-end gap-2">{activeLesson.quiz_id && <Link to={`/quiz-generator?quiz=${encodeURIComponent(activeLesson.quiz_id)}&lesson=${encodeURIComponent(activeLesson.id)}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary"><CheckCircle2 size={15}/>Take lesson assessment</Link>}<label className="text-xs text-muted-foreground">Study date (optional)<input aria-label="Study date (optional)" type="date" value={studyTaskDueDate} onChange={event => setStudyTaskDueDate(event.target.value)} className="mt-1 block min-h-10 rounded-lg border border-border bg-background px-2 text-sm" /></label><button type="button" onClick={() => void addLessonToStudyPlanner(activeLesson)} disabled={Boolean(schedulingLessonId) || Boolean(pendingLessonId) || saving || generating || scheduledLessonIds.has(activeLesson.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60">{schedulingLessonId === activeLesson.id ? <LoaderCircle size={15} className="animate-spin"/> : <BookOpen size={15}/>} {scheduledLessonIds.has(activeLesson.id) ? 'Added to Study Planner' : 'Add to Study Planner'}</button><button type="button" onClick={() => updateProgress(activeLesson, progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'in_progress' : 'completed')} disabled={Boolean(pendingLessonId) || saving || generating} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{pendingLessonId === activeLesson.id ? <LoaderCircle size={15} className="animate-spin"/> : <CheckCircle2 size={15}/>}{progress.find(item => item.lesson_id === activeLesson.id)?.status === 'completed' ? 'Reopen lesson' : 'Mark lesson complete'}</button></div></article>}
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Learning path</h3>{lessons.length ? <ol className="space-y-3">{lessons.map((lesson,index)=>{const saved=progress.find(item=>item.lesson_id===lesson.id);return <li key={lesson.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-primary">Lesson {index+1}{saved?.status==='completed'?' · Complete':''}</p><h4 className="mt-1 break-words font-semibold">{lesson.title}</h4><p className="mt-1 text-sm text-muted-foreground">{lesson.objective}</p>{lesson.quiz_id && <p className="mt-2 text-xs text-primary">Assessment: {quizzes.find(quiz=>quiz.id===lesson.quiz_id)?.title||'Linked quiz'}</p>}</div><button type="button" onClick={() => openLesson(lesson)} disabled={Boolean(pendingLessonId) || saving || generating} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60">{pendingLessonId===lesson.id?<LoaderCircle size={14} className="animate-spin"/>:<ChevronDown size={14}/>}Open lesson</button></li>;})}</ol> : <p className="text-sm text-muted-foreground">Lessons are loading or not available.</p>}</section>
         </>}
       </section>
