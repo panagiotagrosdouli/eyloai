@@ -98,3 +98,15 @@ test('calendar ignores superseded loads and discloses capped event coverage', as
   assert.match(page, /events\.length >= 1000/);
   assert.match(page, /Calendar coverage may be incomplete/);
 });
+
+
+test('calendar isolates private state by account and protects pending writes', async () => {
+  const page = await readFile(new URL('../src/pages/Calendar.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('<OwnedCalendar key={user.id} user={user} />'));
+  assert.ok(page.includes('owner.current = null; loadEpoch.current += 1; operationRef.current = null;'));
+  assert.ok(page.includes('<fieldset disabled={saving || loading}'));
+  assert.ok(page.includes('operationRef.current || loading || dirty || !selected'));
+  assert.ok(page.includes('receipt?.id !== selected.id'));
+  assert.ok(page.includes('selected && saved.id !== selected.id'));
+  assert.ok(page.includes('next.id === selected.id'));
+});
