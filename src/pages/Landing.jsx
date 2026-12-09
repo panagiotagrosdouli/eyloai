@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import LandingPreview from "@/components/marketing/LandingPreview";
 import ProductEcosystem from "@/components/marketing/ProductEcosystem";
-import AppearanceChoice from "@/components/marketing/AppearanceChoice";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import "./landing.css";
 
@@ -99,7 +98,6 @@ export default function Landing() {
   }, [menuOpen]);
   return (
     <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
-      <AppearanceChoice />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
@@ -189,7 +187,7 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
-                Find papers. Connect ideas. Move research forward.
+                Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
