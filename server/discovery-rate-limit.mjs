@@ -51,6 +51,12 @@ export function consumeContactQuota(request, options = {}) {
   return consumeSharedQuota(request, { ...options, ...CONTACT_RATE_LIMIT, scope: 'contact' });
 }
 
+/**
+ * @param {any} request
+ * @param {{scope?: 'discovery' | 'contact', env?: NodeJS.ProcessEnv,
+ * fetchImpl?: typeof globalThis.fetch, limit?: number, windowSeconds?: number,
+ * onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
+ */
 async function consumeSharedQuota(request, {
   scope = 'discovery',
   env = process.env,
