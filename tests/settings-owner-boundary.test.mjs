@@ -9,5 +9,13 @@ test('Settings uses a keyed owner, explicit account preference changes and guard
   assert.match(source, /notificationPreferencesOwner.current !== ownerId/);
   assert.match(source, /expectedUserId: ownerId/);
   assert.match(source, /exportOperation.current !== operation/);
-  assert.match(source, /disabled=\{notificationPreferencesLoading \|\| !notificationPreferencesReady\}/);
+  assert.match(source, /disabled=\{notificationPreferencesLoading \|\| notificationSaving \|\| !notificationPreferencesReady\}/);
+});
+
+
+test('account preference writes are serialized and device exports omit account choices', () => {
+  assert.match(source, /notificationPreferencesWrite.current = operation/);
+  assert.match(source, /if \(!savePendingMonitoringNotificationPreferences\(localStorage, ownerId, notifications_by_type\)\)/);
+  assert.match(source, /JSON.stringify\(confirmed\) !== JSON.stringify\(notifications_by_type\)/);
+  assert.match(source, /preferences: selectDevicePreferences\(loadPreferences\(\),/);
 });

@@ -98,7 +98,8 @@ function OwnedSettings({ ownerId }) {
   const [notificationPreferencesError, setNotificationPreferencesError] = useState('');
   const [notificationRetry, setNotificationRetry] = useState(0);
   const notificationPreferencesDraft = useRef(DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
-  const notificationPreferencesWrite = useRef(Promise.resolve());
+  const notificationPreferencesWrite = useRef(null);
+  const [notificationSaving, setNotificationSaving] = useState(false);
   const [user, setUser] = useState(null);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
@@ -178,7 +179,7 @@ function OwnedSettings({ ownerId }) {
       type: 'eylo-device-preferences',
       version: 1,
       exported_at: new Date().toISOString(),
-      preferences: loadPreferences(),
+      preferences: selectDevicePreferences(loadPreferences(), ['language', 'theme', 'accent', 'voice_style', 'ai_response_style', 'accessibility']),
     };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -282,32 +283,34 @@ function OwnedSettings({ ownerId }) {
     }
   };
 
-  const toggleMonitoringNotificationType = (type) => {
-    if (!alive.current || notificationPreferencesLoading || !notificationPreferencesReady || notificationPreferencesOwner.current !== ownerId) return;
+  const toggleMonitoringNotificationType = async (type) => {
+    if (!alive.current || notificationPreferencesLoading || !notificationPreferencesReady || notificationPreferencesOwner.current !== ownerId || notificationPreferencesWrite.current) return;
+    if (!MONITORING_NOTIFICATION_TYPES.some(item => item.id === type)) return;
+    const operation = {}; notificationPreferencesWrite.current = operation;
+    setNotificationSaving(true); setNotificationPreferencesError('');
     const notifications_by_type = {
       ...notificationPreferencesDraft.current,
       [type]: !notificationPreferencesDraft.current?.[type],
     };
-    notificationPreferencesDraft.current = notifications_by_type;
-    savePrefs({ notifications_by_type });
-    if (notificationPreferencesOwner.current) {
-      savePendingMonitoringNotificationPreferences(localStorage, notificationPreferencesOwner.current, notifications_by_type);
-    }
-    notificationPreferencesWrite.current = notificationPreferencesWrite.current.catch(() => {}).then(async () => {
-      try {
-        if (!alive.current || notificationPreferencesOwner.current !== ownerId) return;
-        await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
-        savePendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
-        await saveAccountMonitoringNotificationPreferences(notifications_by_type, ownerId);
-        clearPendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
-      } catch {
-        if (alive.current) toast({
-          title: 'Account sync could not be confirmed',
-          description: 'This choice is saved in this browser. Check your connection and try again to sync it to your account.',
-          variant: 'destructive',
-        });
+    try {
+      if (!savePendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type)) {
+        throw new Error('Pending preference could not be saved on this device. No account change was sent.');
       }
-    });
+      notificationPreferencesDraft.current = notifications_by_type;
+      setPrefs(savePreferences({ notifications_by_type }));
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (!alive.current || notificationPreferencesWrite.current !== operation) return;
+      const confirmed = await saveAccountMonitoringNotificationPreferences(notifications_by_type, ownerId);
+      if (JSON.stringify(confirmed) !== JSON.stringify(notifications_by_type)) throw new Error('Account preference receipt did not match.');
+      clearPendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
+    } catch (error) {
+      if (alive.current) setNotificationPreferencesError(error?.message || 'Account sync could not be confirmed. Retry to verify pending choices.');
+    } finally {
+      if (notificationPreferencesWrite.current === operation) {
+        notificationPreferencesWrite.current = null;
+        if (alive.current) setNotificationSaving(false);
+      }
+    }
   };
 
   const toggleAccessibility = (mode) => {
@@ -470,7 +473,7 @@ function OwnedSettings({ ownerId }) {
                   Choose which high-priority findings can create alerts. These choices are saved in this browser and sync to your account when signed in. Discoveries remain available; changing a category does not create alerts for earlier findings.
                 </p>
                 <div className="mt-3 space-y-2">
-                    {notificationPreferencesError && <p role="alert" className="text-xs text-destructive">{notificationPreferencesError} <button type="button" disabled={notificationPreferencesLoading} onClick={() => setNotificationRetry(value => value + 1)} className="underline">Retry</button></p>}
+                    {notificationPreferencesError && <p role="alert" className="text-xs text-destructive">{notificationPreferencesError} <button type="button" disabled={notificationPreferencesLoading || notificationSaving} onClick={() => { if (!notificationPreferencesWrite.current) setNotificationRetry(value => value + 1); }} className="underline">Retry</button></p>}
                   {MONITORING_NOTIFICATION_TYPES.map(({ id, label }) => {
                     const checked = prefs.notifications_by_type?.[id] !== false;
                     return (
@@ -481,7 +484,7 @@ function OwnedSettings({ ownerId }) {
                           role="switch"
                           aria-label={`${label} alerts`}
                           aria-checked={checked}
-                          disabled={notificationPreferencesLoading || !notificationPreferencesReady}
+                          disabled={notificationPreferencesLoading || notificationSaving || !notificationPreferencesReady}
                           onClick={() => toggleMonitoringNotificationType(id)}
                           className={`w-10 h-6 rounded-full transition-all flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${checked ? 'bg-primary' : 'bg-border'}`}
                         >
