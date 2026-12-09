@@ -63,7 +63,7 @@ do $$declare first_result jsonb;second_result jsonb;begin
    using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
  perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
 end$$;
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 \echo DATABASE_STAGE: habit-delete-start
 do $$begin
  if to_regprocedure('public.delete_life_habit_series(uuid)') is null then
@@ -76,7 +76,7 @@ do $$begin
  exception when no_data_found then null; end;
 end$$;
 \echo DATABASE_STAGE: habit-delete-complete
-set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 \echo DATABASE_STAGE: habit-delete-owner-start
 do $$declare result jsonb;begin
  if to_regprocedure('public.delete_life_habit_series(uuid)') is null then return; end if;
