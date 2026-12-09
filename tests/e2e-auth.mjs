@@ -1461,18 +1461,14 @@ try {
     'one saved paper is still below the two-paper analysis requirement');
   console.log('Research Gap Finder browser flow passed with provider-shaped fixtures and isolated authenticated persistence; live providers and production RLS were not exercised.');
 
-  // Exercise the real DiscoveryResults project button with synthetic provider
-  // responses and a delayed PostgREST write. Two synchronous click events must
-  // produce one insert even before React can disable the button.
+  // Synthetic provider responses and a delayed PostgREST insert make this a
+  // deterministic browser regression for rapid duplicate project clicks.
   await dataLab.route('**/api/discovery**', async route => {
     const provider = new URL(route.request().url()).searchParams.get('provider');
     const fixtures = {
-      openalex_works: { results: [], meta: { count: 0 } },
-      openalex_authors: { results: [] },
-      openalex_institutions: { results: [] },
-      europe_pmc: { resultList: { result: [] }, nextCursorMark: '*' },
-      crossref: { message: { items: [] } },
-      semantic_scholar: { data: [] },
+      openalex_works: { results: [], meta: { count: 0 } }, openalex_authors: { results: [] },
+      openalex_institutions: { results: [] }, europe_pmc: { resultList: { result: [] }, nextCursorMark: '*' },
+      crossref: { message: { items: [] } }, semantic_scholar: { data: [] },
       arxiv: '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>',
     };
     if (!Object.hasOwn(fixtures, provider)) throw new Error(`Unexpected discovery provider: ${provider}`);
@@ -1493,24 +1489,22 @@ try {
     const payload = request.postDataJSON();
     markDiscoveryProjectInsertStarted();
     await discoveryProjectInsertGate;
-    const row = { id: 'discovery-project-double-click', user_id: testUser.id, data: payload.data, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    const row = { id: payload.id || 'discovery-project-double-click', user_id: testUser.id, data: payload.data, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
     await route.fulfill({ status: 201, contentType: 'application/vnd.pgrst.object+json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(row) });
   });
   await dataLab.goto(`${baseUrl}/workspace/literature-search?q=double-submit%20fixture%20topic`);
-  const createDiscoveryProjectButton = dataLab.getByRole('button', { name: 'Create Project', exact: true });
-  await createDiscoveryProjectButton.waitFor({ timeout: 30000 });
+  await dataLab.getByRole('button', { name: 'Create Project', exact: true }).waitFor({ timeout: 30000 });
   await dataLab.evaluate(() => {
     const button = [...document.querySelectorAll('button')].find(item => item.textContent?.includes('Create Project'));
     if (!button) throw new Error('Discovery project action was not rendered.');
-    button.click();
-    button.click();
+    button.click(); button.click();
   });
   await discoveryProjectInsertStarted;
   releaseDiscoveryProjectInsert();
   await dataLab.getByText('Project workspace created', { exact: true }).waitFor({ timeout: 30000 });
   assert.equal(discoveryProjectInsertCount, 1, 'same-turn clicks create only one project record');
   await dataLab.getByRole('link', { name: 'Open Project', exact: true }).waitFor();
-  console.log('Discovery project creation accepted two same-turn clicks as one owner-scoped insert against an isolated PostgREST fixture; no hosted provider, RLS or production acceptance is claimed.');
+  console.log('Discovery double-click regression passed with synthetic provider responses and isolated PostgREST persistence; no hosted provider, RLS or production acceptance is claimed.');
 
   // A newly authenticated researcher with no projects receives a useful,
   // private, fully navigable first-step state rather than invented progress.
@@ -1522,6 +1516,72 @@ try {
   assert.equal(await dataLab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
     'the new research journey must fit a 320px mobile viewport');
   console.log('Research Journey authenticated empty-project and 320px mobile navigation passed against isolated fixtures.');
+
+  // Exercise institution cards with source-shaped fixtures through the real
+  // Discovery route. Invalid source URLs remain unlinked and an OpenAlex
+  // institution outage is disclosed separately from a healthy empty result.
+  const institutionPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const institutionUser = { ...testUser, id: 'eylo-institution-e2e-user', email: 'institution@example.org' };
+  const institutionJson = async (route, value, status = 200, contentType = 'application/json') => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' } });
+      return;
+    }
+    await route.fulfill({ status, contentType, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: typeof value === 'string' ? value : JSON.stringify(value) });
+  };
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/token?grant_type=password', route => institutionJson(route, {
+    access_token: 'eylo-institution-e2e-token', token_type: 'bearer', expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'eylo-institution-e2e-refresh', user: institutionUser,
+  }));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/user**', route => institutionJson(route, institutionUser));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/rest/v1/**', route => institutionJson(route, []));
+  await institutionPage.route('https://api.openalex.org/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/institutions')) {
+      if (url.searchParams.get('search') === 'institution-provider-outage') {
+        return institutionJson(route, { message: 'synthetic provider unavailable' }, 503);
+      }
+      return institutionJson(route, { results: [
+        { id: 'https://openalex.org/I100', display_name: 'Fixture Research University', type: 'education', country_code: 'GR', works_count: 42, cited_by_count: 317, homepage_url: 'https://example.edu/research' },
+        { id: 'https://openalex.org/I101', display_name: 'Fixture Institute', type: '', works_count: 0, cited_by_count: 0, homepage_url: 'javascript:alert(1)' },
+      ] });
+    }
+    return institutionJson(route, { results: [] });
+  });
+  await institutionPage.route('https://export.arxiv.org/**', route => institutionJson(route, '<feed xmlns="http://www.w3.org/2005/Atom"></feed>', 200, 'application/atom+xml'));
+  await institutionPage.route('https://www.ebi.ac.uk/**', route => institutionJson(route, { resultList: { result: [] } }));
+  await institutionPage.route('https://api.crossref.org/**', route => institutionJson(route, { message: { items: [], 'total-results': 0 } }));
+  await institutionPage.route('https://api.semanticscholar.org/**', route => institutionJson(route, { data: [] }));
+  await institutionPage.route('**/api/opportunities*', route => institutionJson(route, { items: [] }));
+  await institutionPage.goto(`${baseUrl}/login`);
+  await institutionPage.getByLabel('Email address').fill(institutionUser.email);
+  await institutionPage.getByLabel('Password').fill('Test-password-123');
+  await institutionPage.getByRole('button', { name: 'Continue with password' }).click();
+  await institutionPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-cards-valid`);
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
+  await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
+  await institutionPage.getByText('Fixture Research University', { exact: true }).waitFor();
+  const institutionDisclosures = institutionPage.locator('details');
+  assert.equal(await institutionDisclosures.count(), 2, 'each institution card should expose a native details disclosure');
+  await institutionDisclosures.nth(0).locator('summary').click();
+  const validInstitution = institutionDisclosures.nth(0);
+  const validInstitutionSource = validInstitution.getByRole('link', { name: 'Open original source for Fixture Research University' });
+  await validInstitutionSource.waitFor();
+  assert.equal(await validInstitutionSource.getAttribute('href'), 'https://example.edu/research');
+  const invalidInstitution = institutionDisclosures.nth(1);
+  await invalidInstitution.locator('summary').click();
+  await invalidInstitution.getByText('No additional description was provided by the retrieved record.').waitFor();
+  assert.equal(await invalidInstitution.getByText('No additional description was provided by the retrieved record.').count(), 1);
+  assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
+  assert.equal(await institutionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
+    'institution cards and disclosures must fit a 390px mobile viewport');
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-provider-outage`);
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('status').getByText(/OpenAlex institution search is unavailable/).waitFor();
+  await institutionPage.getByText('No institutions found for this topic.', { exact: true }).waitFor({ state: 'detached' });
+  console.log('Discovery institution browser checks passed: OpenAlex coverage caveat, accessible source disclosure, safe URL handling, missing metadata, mobile layout, and partial-provider failure attribution. Synthetic fixtures only.');
 
   // Verify sign-out actually invalidates the session and protects private routes.
   await dataLab.setViewportSize({ width: 1365, height: 900 });

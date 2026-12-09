@@ -4,6 +4,7 @@ import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
 import { claimProjectCreation, clearProjectCreationOperationId, getProjectCreationOperationId } from '@/lib/project-creation-lock.mjs';
 import { publicationTypeLabel } from '@/lib/publication-type-label';
+import { summarizeDiscoveryProjectOutcomes } from '@/lib/discovery-project-outcomes.mjs';
 import { motion } from 'framer-motion';
 import {
   FileText, Users, Building2, TrendingUp, DollarSign,
@@ -13,6 +14,7 @@ import {
   ShieldCheck, Info, Lock, Compass, Clock3, Layers3
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 import { useToast } from '@/components/ui/use-toast';
 import PaperSummary from '@/components/eyra/PaperSummary';
@@ -90,7 +92,15 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const [savingSearch, setSavingSearch] = useState(false);
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
   const { toast } = useToast();
+  const { user } = useAuth();
+  const institutionProviderUnavailable = (results.source_status || []).some(source =>
+    source.id === 'institutions' && source.status === 'unavailable');
+  const activeProject = projectCreated?.ownerId === user?.id ? projectCreated : null;
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (projectCreated && projectCreated.ownerId !== user?.id) setProjectCreated(null);
+  }, [projectCreated, user?.id]);
 
   const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null, expectedOwnerId = null) => {
     if (entityName === 'SavedPaper') {
@@ -110,7 +120,8 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     try {
       const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1, expectedOwnerId);
       existing = Array.isArray(matches) ? matches.find(item => item[matchKey] === matchValue) || matches[0] : null;
-    } catch {
+    } catch (error) {
+      if (error?.code === 'ENTITY_OWNER_CHANGED' || error?.code === 'ENTITY_OWNER_MISMATCH') throw error;
       // A failed lookup should not prevent saving a source record.
     }
     if (existing) {
@@ -145,9 +156,9 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         referenced_work_ids: paper.referenced_work_ids || [],
         open_access: paper.open_access,
         url: paper.url,
-      }, projectCreated);
+      }, activeProject, activeProject?.ownerId);
       toast({
-        title: saved.conflict ? 'Paper is linked to another project' : projectCreated ? 'Paper added to project' : saved.linked ? 'Paper already in this project' : 'Paper saved to library',
+        title: saved.conflict ? 'Paper is linked to another project' : activeProject ? 'Paper added to project' : saved.linked ? 'Paper already in this project' : 'Paper saved to library',
         description: saved.conflict ? 'It was left in its current project.' : undefined,
       });
     } catch (error) {
@@ -172,9 +183,9 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         works_count: r.works_count,
         citation_count: r.citation_count,
         profile_url: r.profile_url,
-      }, projectCreated);
+      }, activeProject, activeProject?.ownerId);
       toast({
-        title: saved.conflict ? 'Researcher is linked to another project' : projectCreated ? 'Researcher added to project' : saved.linked ? 'Researcher already in this project' : 'Researcher saved to library',
+        title: saved.conflict ? 'Researcher is linked to another project' : activeProject ? 'Researcher added to project' : saved.linked ? 'Researcher already in this project' : 'Researcher saved to library',
         description: saved.conflict ? 'They were left in their current project.' : undefined,
       });
     } catch (error) {
@@ -214,25 +225,27 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   };
 
   const createProject = async () => {
-    // State updates are asynchronous; this ref prevents two clicks in the
-    // same event turn from creating two workspaces.
+    // Claim synchronously: React state does not update until after this event
+    // turn, so two rapid clicks could otherwise issue duplicate inserts.
     if (!claimProjectCreation(projectCreationLock)) return;
     setCreatingProject(true);
-    let operationOwnerId = null;
+    let createdProject = null;
+    let expectedOwnerId = null;
     let operationStorage = null;
     try {
       const owner = await base44.auth.me();
       if (!owner?.id) throw new Error('Sign in before creating a project.');
-      operationOwnerId = owner.id;
-      try { operationStorage = window.sessionStorage; } catch { /* Browser storage can be disabled. */ }
-      const operationId = getProjectCreationOperationId(operationOwnerId, results.query, operationStorage);
+      expectedOwnerId = owner.id;
+      try { operationStorage = window.sessionStorage; } catch { /* Optional reload recovery. */ }
+      const operationId = getProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
       const project = await base44.entities.Project.create({
         id: operationId,
         title: results.query || 'New Research Project',
         goal: results.query,
         eyra_analysis: results.goal_analysis || '',
         status: 'active',
-      }, operationOwnerId);
+      }, expectedOwnerId);
+      createdProject = project;
       const uniqueTop = (items, identifier) => [...new globalThis.Map(
         (items || []).filter(item => item?.title || item?.name)
           .map(item => [item[identifier] || item.id || item.doi || item.source_id || item.name || item.title, item]),
@@ -257,7 +270,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             cited_by_count: paper.cited_by_count,
             open_access: paper.open_access,
             url: paper.url,
-          }, project, operationOwnerId),
+          }, project, expectedOwnerId),
         })),
         ...researchers.map(researcher => {
           const openalexId = researcher.openalex_id || researcher.id || researcher.name;
@@ -273,7 +286,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
               works_count: researcher.works_count,
               citation_count: researcher.citation_count,
               profile_url: researcher.profile_url,
-            }, project),
+            }, project, expectedOwnerId),
           };
         }),
         ...opportunities.map(opportunity => {
@@ -292,35 +305,49 @@ export default function DiscoveryResults({ results, onNewSearch }) {
               deadline: opportunity.deadline,
               amount: opportunity.amount,
               status: opportunity.status,
-            }, project),
+            }, project, expectedOwnerId),
           };
         }),
       ];
       const outcomes = await Promise.allSettled(seeds.map(async seed => ({ kind: seed.kind, ...(await seed.run()) })));
-      const linkedCounts = { papers: 0, researchers: 0, opportunities: 0 };
-      let linkIssues = 0;
-      outcomes.forEach(outcome => {
-        if (outcome.status !== 'fulfilled' || !outcome.value.linked) {
-          linkIssues += 1;
-          return;
-        }
-        linkedCounts[outcome.value.kind] += 1;
-      });
+      const { linkedCounts, linkConflicts, failedLinks, linkIssues } = summarizeDiscoveryProjectOutcomes(outcomes);
       const currentOwner = await base44.auth.me();
-      if (currentOwner?.id !== operationOwnerId) {
+      if (currentOwner?.id !== expectedOwnerId) {
         setProjectCreated(null);
-        toast({ title: 'Account changed during project creation', description: 'The project remains in the original account. Switch back and verify it before retrying.', variant: 'destructive' });
+        toast({
+          title: 'Account changed during project creation',
+          description: 'The project may already exist in the original account. Switch back and verify it before retrying.',
+          variant: 'destructive',
+        });
         return;
       }
-      clearProjectCreationOperationId(operationOwnerId, results.query, operationStorage);
-      setProjectCreated({ ...project, linkedCounts, linkIssues });
+      clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
+      setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
-        title: 'Project workspace created',
-        description: linkedSummary ? `Added ${linkedSummary} from this search.` : 'Open the project to start organizing your research.',
+        title: linkIssues ? 'Project created; evidence needs review' : 'Project workspace created',
+        description: linkIssues
+          ? `${linkedSummary || 'No evidence links were confirmed.'} ${linkIssues} item(s) need review in the project before retrying.`
+          : linkedSummary ? `Added ${linkedSummary} from this search.` : 'Open the project to start organizing your research.',
       });
-    } catch {
-      toast({ title: 'Could not create project', variant: 'destructive' });
+    } catch (error) {
+      if (error?.code === 'ENTITY_OWNER_CHANGED' || error?.code === 'ENTITY_OWNER_MISMATCH') {
+        setProjectCreated(null);
+        toast({
+          title: 'Account changed during project creation',
+          description: 'The project may already exist in the original account. Switch back and verify it before retrying.',
+          variant: 'destructive',
+        });
+      } else if (createdProject) {
+        setProjectCreated(null);
+        toast({
+          title: 'Project created; evidence status is unconfirmed',
+          description: 'Open the original account and verify the project and its Library links before retrying.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({ title: 'Could not create project', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+      }
     } finally {
       projectCreationLock.current = false;
       setCreatingProject(false);
@@ -369,7 +396,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                 : searchSaved ? <CheckCircle2 size={15} /> : <Bookmark size={15} />}
               {searchSaved ? 'Search saved' : 'Save search'}
             </button>
-            {!projectCreated ? (
+            {!activeProject ? (
               <button
                 onClick={createProject}
                 disabled={creatingProject}
@@ -381,7 +408,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                 Create Project
               </button>
             ) : (
-              <Link to={`/projects/${projectCreated.id}`}
+              <Link to={`/projects/${activeProject.id}`}
                 className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-green-500/15 border border-green-500/30 text-green-400 text-sm font-bold flex-shrink-0">
                 <CheckCircle2 size={15} /> Open Project
               </Link>
@@ -389,15 +416,16 @@ export default function DiscoveryResults({ results, onNewSearch }) {
           </div>
         </div>
 
-        {projectCreated && (
+        {activeProject && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className="mt-4 p-4 rounded-xl border border-primary/25 bg-primary/5 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
               <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
             </div>
             <div className="flex-1">
-              <p className="text-xs font-semibold text-foreground mb-2">Project created · {projectCreated.linkedCounts?.papers || 0} papers, {projectCreated.linkedCounts?.researchers || 0} researchers and {projectCreated.linkedCounts?.opportunities || 0} opportunities added.</p>
-              {projectCreated.linkIssues > 0 && <p className="mb-2 text-[11px] text-amber-500">{projectCreated.linkIssues} item(s) could not be linked or already belong to another project.</p>}
+              <p className="text-xs font-semibold text-foreground mb-2">Project created · {activeProject.linkedCounts?.papers || 0} papers, {activeProject.linkedCounts?.researchers || 0} researchers and {activeProject.linkedCounts?.opportunities || 0} opportunities added.</p>
+              {activeProject.linkConflicts > 0 && <p className="mb-2 text-[11px] text-amber-500">{activeProject.linkConflicts} item(s) already belong to another project and were left unchanged.</p>}
+              {activeProject.failedLinks > 0 && <p className="mb-2 text-[11px] text-amber-500">{activeProject.failedLinks} item link(s) could not be confirmed. Verify the Library and project before retrying.</p>}
               <div className="flex flex-wrap gap-2">
                 {[{ label: 'Researchers', tab: 'researchers' }, { label: 'Funding', tab: 'funding' }, { label: 'Roadmap', tab: 'roadmap' }].map(item => (
                   <button key={item.tab} onClick={() => setActiveTab(item.tab)}
@@ -405,7 +433,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                     <ArrowRight size={10} /> {item.label}
                   </button>
                 ))}
-                <Link to={`/projects/${projectCreated.id}`}
+                <Link to={`/projects/${activeProject.id}`}
                   className="flex items-center gap-1 px-3 py-1.5 rounded-lg eyra-gradient text-white text-xs font-medium">
                   <Sparkles size={10} /> Open project →
                 </Link>
@@ -593,7 +621,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
               </div>
               <div className="space-y-3">
                 {(startHere.length ? startHere : results.papers.slice(0, 3)).map((p, i) => (
-                  <PaperCard key={i} paper={p} onSave={() => savePaper(p)} projectId={projectCreated?.id || ''} rank={i + 1} />
+                  <PaperCard key={i} paper={p} onSave={() => savePaper(p)} projectId={activeProject?.id || ''} rank={i + 1} />
                 ))}
               </div>
             </div>
@@ -645,7 +673,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
           )}
 
           {/* CTA */}
-          {!projectCreated && (
+          {!activeProject && (
             <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5 flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl overflow-hidden bg-white flex-shrink-0">
                 <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
@@ -695,7 +723,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><GroupIcon size={14} /></span>
                       <div><h3 className="text-sm font-semibold">{group.title}</h3><p className="mt-0.5 text-[11px] text-muted-foreground">{group.desc}</p></div>
                     </div>
-                    <div className="space-y-3">{group.papers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} onSave={() => savePaper(paper)} projectId={projectCreated?.id || ''} rank={index + 1} />)}</div>
+                    <div className="space-y-3">{group.papers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} onSave={() => savePaper(paper)} projectId={activeProject?.id || ''} rank={index + 1} />)}</div>
                   </section>
                 );
               })}
@@ -706,7 +734,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
 
       {activeTab === 'papers' && (
         <section className="space-y-3 pb-6">
-          {extraPapers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id} paper={paper} onSave={() => savePaper(paper)} projectId={projectCreated?.id || ''} rank={(results.papers?.length || 0) + index + 1} />)}
+          {extraPapers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id} paper={paper} onSave={() => savePaper(paper)} projectId={activeProject?.id || ''} rank={(results.papers?.length || 0) + index + 1} />)}
           {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
           {Boolean(results.papers?.length) && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
           {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
@@ -781,13 +809,21 @@ export default function DiscoveryResults({ results, onNewSearch }) {
           <div className="mb-4">
             <h2 className="font-heading font-bold text-lg">Institutions</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Real institutions from OpenAlex database</p>
+            <p role="note" className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">
+              OpenAlex-indexed works and citation counts describe database coverage. They are not independently verified measures of institutional quality or performance.
+            </p>
+            {institutionProviderUnavailable && (
+              <p role="status" className="mt-2 text-xs leading-5 text-amber-600">
+                OpenAlex institution search is unavailable. Other discovery sources may still have results, so this institution list may be incomplete.
+              </p>
+            )}
           </div>
-          {results.institutions?.length === 0 ? (
+          {results.institutions?.length === 0 && !institutionProviderUnavailable ? (
             <div className="p-8 rounded-xl border border-dashed border-border text-center">
               <Building2 size={20} className="text-muted-foreground mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">No institutions found for this topic.</p>
             </div>
-          ) : (
+          ) : results.institutions?.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {results.institutions.map((inst, i) => (
                 <div key={i} className="p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow">
@@ -807,7 +843,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
         </motion.div>
       )}
 

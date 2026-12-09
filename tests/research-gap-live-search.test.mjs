@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildResearchGapCoverage } from '../src/lib/research-gap-coverage.mjs';
 import { researchPaperIdentity, saveDiscoveredGapPaper } from '../src/lib/research-gap-literature-save.mjs';
+import { summarizeDiscoveryProjectOutcomes } from '../src/lib/discovery-project-outcomes.mjs';
 
 test('retrieval coverage preserves available and unavailable source status', () => {
   const coverage = buildResearchGapCoverage({
@@ -23,20 +24,54 @@ test('retrieval coverage preserves available and unavailable source status', () 
 
 test('live source records are saved with source metadata and selected project association', async () => {
   let created;
+  const owners = [];
   const entities = {
     SavedPaper: {
-      filter: async () => [],
-      create: async (record) => { created = { id: 'saved-1', ...record }; return created; },
+      filter: async (...args) => { owners.push(['filter', args.at(-1)]); return []; },
+      create: async (record, ownerId) => { owners.push(['create', ownerId]); created = { id: 'saved-1', ...record }; return created; },
     },
   };
   const saved = await saveDiscoveredGapPaper({
     entities,
     paper: { id: 'W1', title: 'Evidence study', authors: 'A. Author', source_index: 'OpenAlex', url: 'https://openalex.org/W1' },
     project: { id: 'project-1', title: 'Study project' },
+    expectedOwnerId: 'owner-a',
   });
   assert.equal(saved.source_id, 'W1');
   assert.equal(saved.project_id, 'project-1');
   assert.equal(created.source_index, 'OpenAlex');
+  assert.deepEqual(owners, [['filter', 'owner-a'], ['create', 'owner-a']]);
+});
+
+test('a session switch before evidence persistence blocks the old project owner from writing', async () => {
+  let created = false;
+  const entities = { SavedPaper: {
+    filter: async (_filters, _sort, _limit, expectedOwnerId) => {
+      assert.equal(expectedOwnerId, 'owner-a');
+      throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+    },
+    create: async () => { created = true; throw new Error('must not create'); },
+  } };
+  await assert.rejects(saveDiscoveredGapPaper({
+    entities,
+    paper: { id: 'W-switched', title: 'Evidence study' },
+    project: { id: 'project-a', title: 'Owner A project' },
+    expectedOwnerId: 'owner-a',
+  }), { code: 'ENTITY_OWNER_CHANGED' });
+  assert.equal(created, false);
+});
+
+test('partial project writes distinguish confirmed links, existing-project conflicts, and failed links', () => {
+  assert.deepEqual(summarizeDiscoveryProjectOutcomes([
+    { status: 'fulfilled', value: { kind: 'papers', linked: true } },
+    { status: 'fulfilled', value: { kind: 'researchers', linked: false, conflict: true } },
+    { status: 'rejected', reason: new Error('network timeout') },
+  ]), {
+    linkedCounts: { papers: 1, researchers: 0, opportunities: 0 },
+    linkConflicts: 1,
+    failedLinks: 1,
+    linkIssues: 2,
+  });
 });
 
 test('incomplete scholarly identity warning persists with the source record', async () => {
@@ -108,20 +143,16 @@ test('Research Gap Finder uses live search and exposes retrieval limits', () => 
   assert.match(page, /Save records to your Library before using them in an analysis/);
 });
 
-test('Discovery preserves the initiating owner through scholarly evidence lookup and creation', async () => {
-  const calls = [];
-  const entities = { SavedPaper: {
-    filter: async (...args) => { calls.push(['filter', ...args]); return []; },
-    create: async (...args) => { calls.push(['create', ...args]); return { id: 'saved-1', ...args[0] }; },
-  } };
-  await saveDiscoveredGapPaper({
-    entities,
-    paper: { id: 'W-owner', title: 'Owner-bound study' },
-    project: { id: 'project-a', title: 'Owner A project' },
-    expectedOwnerId: 'owner-a',
-  });
-  assert.equal(calls[0][0], 'filter');
-  assert.equal(calls[0][4], 'owner-a');
-  assert.equal(calls[1][0], 'create');
-  assert.equal(calls[1][2], 'owner-a');
+test('discovery project flow binds project and all follow-up records to its initiating owner', () => {
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(page, /const owner = await base44\.auth\.me\(\)/);
+  assert.match(page, /Project\.create\([\s\S]*?\}, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedPaper'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedResearcher'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /saveOrAttach\('SavedOpportunity'[\s\S]*?project, expectedOwnerId\)/);
+  assert.match(page, /setProjectCreated\(\{ \.\.\.project, ownerId: expectedOwnerId/);
+  assert.equal((page.match(/projectCreated\?\.ownerId/g) || []).length, 1);
+  assert.match(page, /\{activeProject && \(/);
+  assert.match(page, /Account changed during project creation/);
+  assert.match(page, /Project created; evidence status is unconfirmed/);
 });

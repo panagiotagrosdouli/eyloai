@@ -260,7 +260,6 @@ function entityRepository({ table }) {
       if (expectedOwnerId && user.id !== expectedOwnerId) {
         throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
       }
-      await assertCreateAllowed(table, user);
       const write = splitPayload(payload);
       const stableId = ['projects', 'watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
@@ -274,6 +273,10 @@ function entityRepository({ table }) {
           throw Object.assign(new Error('This project creation request already exists with different content. Open Projects and verify it before retrying.'), { code: 'PROJECT_IDEMPOTENCY_CONFLICT' });
         }
       }
+      // A retry that already created this exact project must resolve before
+      // plan limits are counted; otherwise a successful first insert at the
+      // limit could look like a failed retry and invite another user action.
+      await assertCreateAllowed(table, user);
       const { data, error } = await requireSupabase().from(table)
         .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
       if (error && stableId && error.code === '23505') {
