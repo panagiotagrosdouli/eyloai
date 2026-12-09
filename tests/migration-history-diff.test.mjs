@@ -194,7 +194,7 @@ test('captured Supabase inventory reconciles every remote version without claimi
     VERIFIED_SEMANTIC_EQUIVALENCE: 19,
     CONTENT_DIVERGENCE: 1,
     REMOTE_ONLY: 3,
-    LOCAL_ONLY: 30,
+    LOCAL_ONLY: 32,
     PENDING: 0,
     UNKNOWN: 0,
   });
@@ -278,7 +278,7 @@ test('CLI rejects a partially fingerprinted inventory rather than silently downg
   }
 });
 
-test('the 25-version reconciliation candidate resolves aliases, reclassifies the prior eight and preserves six exclusions', () => {
+test('the 25-version reconciliation candidate resolves aliases, reclassifies prior entries and preserves pending exclusions', () => {
   const reconciliation = JSON.parse(readFileSync(new URL('../docs/release/supabase-migration-reconciliation-2026-12-02.json', import.meta.url), 'utf8'));
   const plan = JSON.parse(readFileSync(new URL('../supabase/migration-review-plan.json', import.meta.url), 'utf8'));
   assert.equal(reconciliation.remote_inventory.length, 25);
@@ -323,5 +323,7 @@ test('the 25-version reconciliation candidate resolves aliases, reclassifies the
     '20260817091000_scheduled_monitoring.sql',
     '20261017090000_monitoring_discovery_uniqueness.sql',
   ]);
+  assert.ok(selected.has('20261205090000_atomic_habit_series_deletion.sql'), 'habit deletion must be exercised in disposable replay');
+  assert.equal(plan.remote_application_authorized, false);
   assert.equal(reconciliation.candidate_execution.remote_application_authorized, false);
 });

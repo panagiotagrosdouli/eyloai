@@ -5,8 +5,9 @@ import { pathToFileURL } from 'node:url';
 const RPCS = [
   'accept_eylo_team_invite(uuid)', 'set_eylo_team_member_role(uuid,uuid,text)',
   'remove_eylo_team_member(uuid,uuid)', 'complete_recurring_life_task(uuid,timestamptz)',
+  'delete_life_habit_series(uuid)',
   'create_research_project_with_papers(text,text,text,jsonb)', 'set_eyra_memory_consent(boolean)',
-  'search_eyra_memory(text,integer)', 'save_onboarding_life_goal(text,text)',
+  'search_eyra_memory(text,integer)', 'save_onboarding_life_goal(uuid,text,text)',
   'search_learning_records(text,text,integer,integer)', 'submit_supervision_snapshot(uuid,uuid,text,text)',
 ].map(name => 'public.' + name);
 const TABLES = ['public.eyra_memory_preferences', 'public.eyra_memories'];

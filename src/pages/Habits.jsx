@@ -146,22 +146,17 @@ function OwnedHabits({ user }) {
     if (!ownerId || loadedOwner !== ownerId) return;
     const operation = {}; operationRef.current = operation; setSaving(true);
     setError(''); setNotice('');
-    let confirmedCount = 0;
     try {
-      for (const occurrence of habit.occurrences) {
-        if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
-        const receipt = await base44.entities.LifeTask.delete(occurrence.id, ownerId);
-        if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
-        if (receipt?.id !== occurrence.id) throw new Error('Deletion receipt could not be verified.');
-        confirmedCount += 1;
-        setTasks(current => current.filter(item => item.id !== occurrence.id));
-      }
-      setTasks(current => current.filter(item => !habit.occurrences.some(occurrence => occurrence.id === item.id)));
-      setNotice(`Deleted “${habit.title}” and its saved occurrences.`);
+      const result = await base44.entities.LifeTask.deleteHabitSeries(habit.id, ownerId);
+      if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
+      if (result?.habitId !== habit.id || !Array.isArray(result.deletedIds) || !result.deletedIds.includes(habit.id)) throw new Error('Deletion receipt could not be verified.');
+      const deleted = new Set(result.deletedIds);
+      setTasks(current => current.filter(item => !deleted.has(item.id)));
+      setNotice(`Deleted “${habit.title}” and ${result.deletedIds.length} saved occurrence${result.deletedIds.length === 1 ? '' : 's'}.`);
     } catch (deleteError) {
       if (ownerId === ownerRef.current) {
         setNeedsReload(true);
-        setError(`Deletion stopped after ${confirmedCount} confirmed occurrence(s). Reload before retrying; other deletions may be unconfirmed. ${deleteError?.message || ''}`);
+        setError(deleteError?.message || 'Habit series deletion could not be confirmed. Reload before retrying.');
       }
     } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };

@@ -187,7 +187,7 @@ try:
             migration = (ROOT / 'supabase/migrations' / name).read_text()
             # Exercise the twelve recent launch migrations as atomic transactions
             # on the disposable database. Do not change historical replay semantics.
-            if name >= '20261130100000' and name <= '20261204210000':
+            if name >= '20261130100000' and name <= '20261208110000':
                 sql('begin;\n' + migration + '\ncommit;')
             else:
                 sql(migration)
@@ -196,6 +196,7 @@ try:
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
                 sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
                 print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
+        print('DATABASE_STAGE: workspace-fk-index-check', flush=True)
         sql((ROOT / 'tests/integration/workspace-foreign-key-indexes-postgres.sql').read_text())
         print('PASS: thirteen valid workspace foreign-key covering indexes with exact ordered keys.', flush=True)
         sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
@@ -233,8 +234,94 @@ try:
     print('PASS: project research journal, experiments and publications roundtrip, preserve unrelated data, reject stale saves and deny outsider reads/writes/deletes.', flush=True)
     sql((ROOT / 'tests/integration/planning-documents-postgres.sql').read_text())
     print('PASS: research budget and thesis canonical project/Note persistence, unrelated-data preservation, stale-save rejection and outsider isolation.', flush=True)
+    print('DATABASE_STAGE: complete-products-runner-start', flush=True)
     sql((ROOT / 'tests/integration/complete-products-postgres.sql').read_text())
     print('PASS: new product canonical actions/replays, team consent/role revocation, peer review privacy, feedback trusted-role checks, personal token scopes and publishing budgets.', flush=True)
+    if not bundle_replay:
+        # Exercise both lock orders with real overlapping PostgreSQL sessions.
+        # The leader waits for the follower to be blocked on its transaction.
+        print('DATABASE_STAGE: habit-race-start', flush=True)
+        for delete_first in (False, True):
+            root_id, child_id, outsider_id = [str(uuid.uuid4()) for _ in range(3)]
+            owner = '00000000-0000-0000-0000-000000000001'
+            outsider = '00000000-0000-0000-0000-000000000002'
+            # Seed through the same authenticated ownership boundary used by
+            # application writes; the validation trigger also checks auth.uid().
+            sql(f"""
+              begin;
+              set local role authenticated;
+              set local request.jwt.claim.sub = '{owner}';
+              insert into public.life_tasks(id,user_id,data) values
+              ('{root_id}',auth.uid(),jsonb_build_object('title','Habit race root','kind','habit','status','done','recurrence','daily','due_date','2026-11-29','area','personal')),
+              ('{child_id}',auth.uid(),jsonb_build_object('title','Habit race child','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','recurrence_parent_id','{root_id}','recurrence_instance_date','2026-11-30','area','personal'));
+              set local request.jwt.claim.sub = '{outsider}';
+              insert into public.life_tasks(id,user_id,data) values
+              ('{outsider_id}',auth.uid(),jsonb_build_object('title','Other owner habit','kind','habit','status','todo','recurrence','daily','due_date','2026-11-30','area','personal'));
+              commit;
+            """)
+            complete = f"select public.complete_recurring_life_task('{child_id}',null);"
+            delete = f"select public.delete_life_habit_series('{root_id}');"
+            prefix = 'eylo-habit-' + uuid.uuid4().hex[:12]
+            ready = prefix + '-leader-ready'
+            follower_name = prefix + '-follower'
+            def habit_session(leader):
+                action = (delete if delete_first else complete) if leader else (complete if delete_first else delete)
+                overlap = f"""
+                  reset role;
+                  set application_name = '{ready}';
+                  do $overlap$
+                  declare deadline timestamptz := clock_timestamp() + interval '10 seconds';
+                  begin
+                    loop
+                      perform pg_stat_clear_snapshot();
+                      if exists(select 1 from pg_stat_activity where application_name='{follower_name}' and pg_backend_pid()=any(pg_blocking_pids(pid))) then
+                        exit;
+                      end if;
+                      if clock_timestamp() >= deadline then
+                        raise exception 'Habit follower did not block on leader transaction';
+                      end if;
+                      perform pg_sleep(0.05);
+                    end loop;
+                  end $overlap$;
+                """ if leader else ''
+                statement = f"""
+                  set application_name = '{prefix + '-leader' if leader else follower_name}';
+                  begin;
+                  set local role authenticated;
+                  set local request.jwt.claim.sub = '{owner}';
+                  set local lock_timeout = '15s';
+                  {action}
+                  {overlap}
+                  commit;
+                """
+                return subprocess.run([*DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                    '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'],
+                    env=ENV, input=statement, text=True, capture_output=True, timeout=30)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                leader = pool.submit(habit_session, True)
+                deadline = time.monotonic() + 8
+                while sql_database('postgres', f"select count(*) from pg_stat_activity where application_name='{ready}'") != '1':
+                    if leader.done() or time.monotonic() >= deadline:
+                        raise AssertionError('Habit race leader failed to reach overlap checkpoint')
+                    time.sleep(0.05)
+                follower = pool.submit(habit_session, False)
+                leader_result, follower_result = leader.result(), follower.result()
+            if leader_result.returncode != 0:
+                raise AssertionError('Habit race leader failed')
+            if delete_first:
+                if follower_result.returncode == 0 or 'P0002' not in follower_result.stderr:
+                    raise AssertionError('Completion after concurrent habit deletion must report not found')
+            elif follower_result.returncode != 0:
+                raise AssertionError('Deletion after concurrent completion must succeed')
+            counts = sql_database('postgres', f"""
+              select (select count(*) from public.life_tasks where user_id='{owner}' and (id='{root_id}' or data->>'recurrence_parent_id'='{root_id}'))
+                || '|' || (select count(*) from public.life_tasks where id='{outsider_id}' and user_id='{outsider}');
+            """)
+            if counts != '0|1':
+                raise AssertionError('Habit race left a series row or changed another owner habit')
+            sql(f"begin; set local role authenticated; set local request.jwt.claim.sub = '{outsider}'; delete from public.life_tasks where id='{outsider_id}' and user_id=auth.uid(); commit;")
+        print('PASS: concurrent habit completion/deletion serializes in both orders without orphaning tasks or modifying another owner.', flush=True)
+        print('DATABASE_STAGE: habit-race-complete', flush=True)
     if not bundle_replay:
         supervision_request_id = str(uuid.uuid4())
         def concurrent_supervision_submission(_request):
@@ -263,7 +350,7 @@ try:
             begin;
             set local role authenticated;
             set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-            select (public.save_onboarding_life_goal('{onboarding_title}', 'research')->>'id');
+            select (public.save_onboarding_life_goal('00000000-0000-0000-0000-000000000001', '{onboarding_title}', 'research')->>'id');
             select pg_sleep(0.4);
             commit;
             """
@@ -603,6 +690,7 @@ try:
             if result['metadata_passed'] is not expected or result['production_authorized']:
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
 
+        print('DATABASE_STAGE: backend-contract-start', flush=True)
         assert_backend_preflight(True, 'canonical local schema')
         # Negative controls are confined to the disposable container.
         sql('grant execute on function public.search_eyra_memory(text,integer) to anon;')
@@ -612,7 +700,12 @@ try:
         assert_backend_preflight(False, 'disabled memory RLS')
         sql('alter table public.eyra_memories enable row level security;')
         assert_backend_preflight(True, 'restored local schema')
+        sql('grant execute on function public.delete_life_habit_series(uuid) to anon;')
+        assert_backend_preflight(False, 'anonymous habit series deletion grant')
+        sql('revoke execute on function public.delete_life_habit_series(uuid) from anon;')
+        assert_backend_preflight(True, 'restored habit deletion grants')
         print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
+        print('DATABASE_STAGE: backend-contract-complete', flush=True)
 
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')
         if good_catalog['decision'] != 'HOSTED_TWO_ACCOUNT_ACCEPTANCE_REQUIRED':

@@ -6050,5 +6050,21 @@
       "merged_into": "fix/discovery-project-idempotency candidate #898, not main",
       "current_candidate_status": "its source patch is included in #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2"
     }
+  },
+  "subsequent_exact_head_evidence": {
+    "date": "2026-12-09",
+    "main_documentation_merge": "4f3ef81881407fe5e712f786b340d5f460e52088",
+    "pr_898_tested_head": "cafc6c383ac12db56f578afd039f1d038dc581bb",
+    "checks": {
+      "build": 48362351877,
+      "quality_gate": 48362351884,
+      "product_quality": 48362351879,
+      "disposable_postgres_supabase": 48362351885
+    },
+    "all_four_completed_success": true,
+    "canonical_local_migrations": 48,
+    "vercel_exact_source_deployment_available": false,
+    "hosted_acceptance": false,
+    "production_release_authorized": false
   }
 }

@@ -77,16 +77,11 @@ function informationAndGradient(rows, coefficients) {
   return { information, gradient };
 }
 
-function erf(value) {
-  const sign = value < 0 ? -1 : 1;
-  const x = Math.abs(value);
-  const t = 1 / (1 + 0.3275911 * x);
-  const polynomial = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t);
-  return sign * (1 - polynomial * Math.exp(-x * x));
-}
-
-function normalSurvival(value) {
-  return Math.max(0, Math.min(1, 0.5 * (1 - erf(Math.abs(value) / Math.SQRT2))));
+function normalTwoSidedPValue(value) {
+  // For Z ~ N(0,1), P(|Z| >= |z|) = Q(1/2, z^2/2). Computing the
+  // regularized upper incomplete gamma avoids cancellation in 1 - erf(z/sqrt(2))
+  // and preserves small but representable p-values instead of rounding them to zero.
+  return gammaInc((value * value) / 2, 0.5, true, true);
 }
 
 function inverseNormal(probability) {
@@ -205,7 +200,7 @@ export function researchLogisticRegression(dataset, outcome, predictors, {
     const estimate = rawCoefficients[index];
     const standardError = Math.sqrt(covariance[index][index]);
     const zStatistic = estimate / standardError;
-    const pValue = 2 * normalSurvival(zStatistic);
+    const pValue = normalTwoSidedPValue(zStatistic);
     const lower = estimate - zCritical * standardError;
     const upper = estimate + zCritical * standardError;
     return { label, estimate, standardError, zStatistic, pValue, confidenceInterval: { level: confidenceLevel, lower, upper }, oddsRatio: Math.exp(estimate), oddsRatioInterval: { lower: Math.exp(lower), upper: Math.exp(upper) } };

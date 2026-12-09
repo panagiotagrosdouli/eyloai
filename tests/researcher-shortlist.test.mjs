@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { saveResearcherCandidate } from '../src/lib/researcher-shortlist.mjs';
+
+const researcherPage = readFileSync(new URL('../src/pages/Researchers.jsx', import.meta.url), 'utf8');
 
 const researcher = {
   id: 'https://openalex.org/A123',
@@ -39,6 +42,8 @@ test('saves a verified OpenAlex researcher to the user Library and selected proj
   assert.equal(store.saved.length, 1);
   assert.equal(store.saved[0].openalex_id, researcher.id);
   assert.equal(store.saved[0].source, 'OpenAlex');
+  assert.equal(store.saved[0].research_topics_source, '');
+  assert.deepEqual(store.saved[0].openalex_topics, []);
   assert.equal(store.saved[0].project_id, project.id);
   assert.equal(store.saved[0].project_title, project.title);
 });
@@ -87,4 +92,20 @@ test('shortlist forwards the initiating account to every repository operation', 
  const entities = {SavedResearcher:{async filter(...args){calls.push(args);return [];},async create(...args){calls.push(args);}}};
  await saveResearcherCandidate({entities,researcher,ownerId});
  assert.equal(calls[0].at(-1),ownerId);assert.equal(calls[1].at(-1),ownerId);
+});
+
+test('Researchers page pins project lookup and shortlist writes to the initiating account', () => {
+  assert.match(researcherPage, /Project\.get\(projectId, initiatingOwnerId\)/);
+  assert.match(researcherPage, /saveResearcherCandidate\(\{[\s\S]*?ownerId: initiatingOwnerId/);
+  assert.doesNotMatch(researcherPage, /SavedResearcher\.(?:filter|create|update)\(/);
+});
+
+test('saved researcher records preserve OpenAlex topic provenance', async () => {
+  const store = repository();
+  await saveResearcherCandidate({
+    entities: store.entities,
+    researcher: { ...researcher, research_topics_source: 'OpenAlex publication topics', openalex_topics: [{ id: 'https://openalex.org/T1', name: 'Climate science' }] },
+  });
+  assert.equal(store.saved[0].research_topics_source, 'OpenAlex publication topics');
+  assert.deepEqual(store.saved[0].openalex_topics, [{ id: 'https://openalex.org/T1', name: 'Climate science' }]);
 });

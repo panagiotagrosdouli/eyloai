@@ -30,6 +30,8 @@ export async function saveResearcherCandidate({ entities, researcher, project = 
     research_areas: researcher.research_areas,
     works_count: researcher.works_count,
     citation_count: researcher.citation_count,
+    research_topics_source: researcher.research_topics_source || '',
+    openalex_topics: researcher.openalex_topics || [],
     profile_url: researcher.profile_url,
     orcid: researcher.orcid || '',
     biography: researcher.biography || '',

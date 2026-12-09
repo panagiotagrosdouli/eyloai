@@ -7,6 +7,7 @@ import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
+import { buildCommunityReportFeedback, COMMUNITY_REPORT_CATEGORIES, parseCommunityReportFeedback } from "@/lib/community-report.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -64,6 +65,9 @@ function Workspace({ tool, ownerId }) {
     [noteId, setNoteId] = useState(""),
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
+  const [reportingPost, setReportingPost] = useState(null),
+    [reportCategory, setReportCategory] = useState(COMMUNITY_REPORT_CATEGORIES[0]),
+    [reportDetails, setReportDetails] = useState("");
   const [supervisionMode, setSupervisionMode] = useState(false);
   const load = useCallback(async () => {
     const epoch = ++loadEpoch.current;
@@ -252,6 +256,27 @@ function Workspace({ tool, ownerId }) {
       if (error) throw error;
       if (rows?.length !== 1 || rows[0].id !== row.id) throw new Error("Delete was not confirmed.");
     }, "Record deleted.");
+  };
+  const submitCommunityReport = (post) => {
+    let report;
+    try {
+      report = buildCommunityReportFeedback({
+        postId: post.id,
+        postOwnerId: post.user_id,
+        reporterId: ownerId,
+        category: reportCategory,
+        details: reportDetails,
+      });
+    } catch (cause) {
+      setError(cause.message || "The report could not be prepared.");
+      return;
+    }
+    void perform(async () => {
+      await insert("eylo_feedback", report);
+      setReportingPost(null);
+      setReportDetails("");
+      setReportCategory(COMMUNITY_REPORT_CATEGORIES[0]);
+    }, "Report submitted to the private support queue.");
   };
   const directory = (data.eylo_directory || []).filter(
       (p) => p.user_id !== user?.id && p.visible,
@@ -746,6 +771,30 @@ function Workspace({ tool, ownerId }) {
                       Delete my post
                     </button>
                   )}
+                  {row.user_id !== user.id && (
+                    <button className={button} disabled={busy} onClick={() => { setReportingPost(row); setReportCategory(COMMUNITY_REPORT_CATEGORIES[0]); setReportDetails(""); setError(""); }}>
+                      Report post
+                    </button>
+                  )}
+                  {reportingPost?.id === row.id && row.user_id !== user.id && (
+                    <div className="space-y-2 rounded-lg border border-border bg-secondary/20 p-3">
+                      <p className="text-sm font-medium">Send a private report to support</p>
+                      <label className="block text-sm">
+                        Reason
+                        <select className={input} value={reportCategory} onChange={(event) => setReportCategory(event.target.value)}>
+                          {COMMUNITY_REPORT_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+                        </select>
+                      </label>
+                      <label className="block text-sm">
+                        Optional details
+                        <textarea className={input} maxLength={2000} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button className={button} disabled={busy} onClick={() => submitCommunityReport(row)}>Submit report</button>
+                        <button className={button} disabled={busy} onClick={() => { setReportingPost(null); setReportDetails(""); }}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
                 </article>
               ))}
               {communityHasMore && (
@@ -798,19 +847,19 @@ function Workspace({ tool, ownerId }) {
                   className="rounded-xl border border-border p-4"
                   key={row.id}
                 >
-                  <p>
-                    {row.category} · {row.status}
-                  </p>
-                  <p className="whitespace-pre-wrap">{row.body}</p>
+                  {parseCommunityReportFeedback(row.body) ? (
+                    <>
+                      <p>Community report · {row.status}</p>
+                      <p>Post {parseCommunityReportFeedback(row.body).postId} · {parseCommunityReportFeedback(row.body).reason}</p>
+                      {parseCommunityReportFeedback(row.body).details && <p className="whitespace-pre-wrap">{parseCommunityReportFeedback(row.body).details}</p>}
+                    </>
+                  ) : <><p>{row.category} · {row.status}</p><p className="whitespace-pre-wrap">{row.body}</p></>}
                   <p className="text-xs text-muted-foreground">
                     Receipt: {row.id}
                   </p>
-                  <button
-                    className={button}
-                    onClick={() => remove("eylo_feedback", row)}
-                  >
-                    Delete my feedback
-                  </button>
+                  {!parseCommunityReportFeedback(row.body) && (
+                    <button className={button} onClick={() => remove("eylo_feedback", row)}>Delete my feedback</button>
+                  )}
                 </article>
               ))}
             </>

@@ -40,6 +40,59 @@ function boundedWorkspaceRow(row, kind) {
   };
 }
 
+function canonicalDoi(value) {
+  return String(value || '').trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '')
+    .toLowerCase();
+}
+
+const SEARCH_PAGE_SIZE = 50;
+
+function encodeSearchCursor(row) {
+  return Buffer.from(JSON.stringify({ v: 1, t: row.updated_date, id: row.id }), 'utf8').toString('base64url');
+}
+
+function decodeSearchCursor(cursor) {
+  if (cursor === '') return null;
+  if (typeof cursor !== 'string' || cursor.length > 120 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw new Error('Invalid search cursor.');
+  }
+  let value;
+  try { value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); }
+  catch { throw new Error('Invalid search cursor.'); }
+  if (!value || value.v !== 1 || Object.keys(value).sort().join(',') !== 'id,t,v'
+    || typeof value.t !== 'string' || value.t.length > 40 || !Number.isFinite(Date.parse(value.t))
+    || typeof value.id !== 'string' || !RUN_UUID.test(value.id)
+    || Buffer.from(JSON.stringify(value), 'utf8').toString('base64url') !== cursor) {
+    throw new Error('Invalid search cursor.');
+  }
+  return value;
+}
+
+async function findSavedPaperByDoi(papersUrl, identity, headers, doi, { includeAliases = false } = {}) {
+  const candidates = includeAliases
+    ? [doi, `https://doi.org/${doi}`, `https://dx.doi.org/${doi}`, `doi:${doi}`, `doi: ${doi}`]
+    : [doi];
+  for (const candidate of candidates) {
+    const params = new URLSearchParams({
+      select: 'id,data,created_date,updated_date',
+      user_id: `eq.${identity.user.id}`,
+      'data->>doi': `ilike.${candidate}`,
+      limit: '1',
+    });
+    const response = await fetch(`${papersUrl}?${params}`, {
+      headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('Library duplicate check failed.');
+    const rows = await boundedJsonResponse(response);
+    if (!Array.isArray(rows)) throw new Error('Library duplicate check returned an invalid result.');
+    const row = rows.find(item => canonicalDoi(item?.data?.doi) === doi);
+    if (row) return row;
+  }
+  return null;
+}
+
 export async function executeProjectTool(name, rawArguments, identity) {
   const args = validatedEyraToolArguments(name, rawArguments);
   if (name === 'research.search_publications') {
@@ -377,27 +430,41 @@ export async function executeProjectTool(name, rawArguments, identity) {
     if (query.length < 3 || query.length > 120) {
       throw new Error('A search query of 3–120 characters is required.');
     }
+    const cursor = decodeSearchCursor(args.cursor);
     const table = name === 'notes.search' ? 'notes' : 'saved_papers';
     const params = new URLSearchParams({
       select: 'id,data,updated_date',
       user_id: `eq.${identity.user.id}`,
-      order: 'updated_date.desc', limit: '100',
+      order: 'updated_date.desc,id.desc', limit: String(SEARCH_PAGE_SIZE + 1),
     });
+    if (cursor) {
+      params.set('or', `(updated_date.lt.${cursor.t},and(updated_date.eq.${cursor.t},id.lt.${cursor.id}))`);
+    }
     const upstream = await fetch(`${identity.supabaseUrl}/rest/v1/${table}?${params}`, {
       headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
     });
     if (!upstream.ok) throw new Error('Saved research search is unavailable.');
     const rows = await boundedJsonResponse(upstream);
     if (!Array.isArray(rows)) throw new Error('Saved research search returned an invalid list.');
-    const matching = rows.slice(0, 100).filter(row => {
+    if (rows.length > SEARCH_PAGE_SIZE + 1) throw new Error('Saved research search returned too many records.');
+    const scannedRows = rows.slice(0, SEARCH_PAGE_SIZE);
+    const matching = [];
+    let consumed = 0;
+    for (const row of scannedRows) {
       if (typeof row?.id !== 'string' || !row.data || typeof row.data !== 'object'
-        || Array.isArray(row.data)) throw new Error('Saved research search returned an invalid record.');
+        || !RUN_UUID.test(row.id) || Array.isArray(row.data)
+        || typeof row.updated_date !== 'string' || !Number.isFinite(Date.parse(row.updated_date))) {
+        throw new Error('Saved research search returned an invalid record.');
+      }
       const fields = table === 'notes'
         ? [row.data.title, row.data.name, row.data.content, row.data.body]
         : [row.data.title, row.data.authors, row.data.doi];
-      return fields.some(value => typeof value === 'string'
-        && value.toLocaleLowerCase().includes(query));
-    }).slice(0, 10);
+      consumed += 1;
+      if (fields.some(value => typeof value === 'string' && value.toLocaleLowerCase().includes(query))) {
+        matching.push(row);
+        if (matching.length === 10) break;
+      }
+    }
     const records = matching.map(row => table === 'notes'
       ? {
         id: row.id, title: String(row.data.title || row.data.name || '').slice(0, 180),
@@ -407,8 +474,11 @@ export async function executeProjectTool(name, rawArguments, identity) {
       : boundedWorkspaceRow(row, 'paper'));
     return {
       query: args.query.trim(), count: records.length, records,
-      scanned_recent_records: Math.min(rows.length, 100),
-      total_scope: 'last_100_records_only',
+      scanned_records: consumed,
+      has_more: consumed < rows.length || rows.length > SEARCH_PAGE_SIZE,
+      next_cursor: consumed < rows.length || rows.length > SEARCH_PAGE_SIZE
+        ? encodeSearchCursor(scannedRows[consumed - 1]) : '',
+      total_scope: 'all_owner_records_in_updated_date_order',
       evidence_level: table === 'notes' ? 'user_saved_notes' : 'saved_bibliographic_metadata_only',
     };
   }
@@ -506,19 +576,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
     }
 
     const papersUrl = `${identity.supabaseUrl}/rest/v1/saved_papers`;
-    const duplicateQuery = new URLSearchParams({
-      select: 'id,data,created_date,updated_date',
-      user_id: `eq.${identity.user.id}`,
-      'data->>doi': `eq.${doi}`,
-      limit: '1',
-    });
-    const duplicateResponse = await fetch(`${papersUrl}?${duplicateQuery}`, {
-      headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
-    });
-    if (!duplicateResponse.ok) throw new Error(`Library duplicate check failed (${duplicateResponse.status}).`);
-    const duplicates = await duplicateResponse.json();
-    if (!Array.isArray(duplicates)) throw new Error('Library duplicate check returned an invalid result.');
-    if (duplicates.length) return { ...entityFromRow(duplicates[0]), verified: true, already_saved: true };
+    const duplicate = await findSavedPaperByDoi(papersUrl, identity, headers, doi);
+    if (duplicate) return { ...entityFromRow(duplicate), verified: true, already_saved: true };
 
     const authorNames = (metadata.author || []).slice(0, 40).map((author) => [author.given, author.family].filter(Boolean).join(' ')).filter(Boolean);
     const publishedParts = metadata.published?.['date-parts']?.[0]
@@ -540,7 +599,23 @@ export async function executeProjectTool(name, rawArguments, identity) {
       body: JSON.stringify({ user_id: identity.user.id, data: record }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!saveResponse.ok) throw new Error(`Library save failed (${saveResponse.status}).`);
+    if (!saveResponse.ok) {
+      // Another same-owner request may have inserted this DOI after the first
+      // lookup. The database identity index is authoritative; confirm its row
+      // before treating the conflict as a successful idempotent save.
+      if (saveResponse.status === 409) {
+        const concurrentSave = await findSavedPaperByDoi(papersUrl, identity, headers, doi, { includeAliases: true });
+        if (concurrentSave) {
+          const existing = entityFromRow(concurrentSave);
+          if (canonicalDoi(existing.doi) === doi
+            && normalizeTitle(existing.title) === normalizeTitle(verifiedTitle)) {
+            return { ...existing, verified: true, already_saved: true };
+          }
+          throw new Error('A conflicting DOI record exists in the Library. Review it before retrying.');
+        }
+      }
+      throw new Error(`Library save failed (${saveResponse.status}).`);
+    }
     const savedRows = await saveResponse.json();
     const saved = entityFromRow(Array.isArray(savedRows) ? savedRows[0] : null);
     if (saved.doi !== doi || saved.title !== record.title) throw new Error('Library persistence could not be verified.');

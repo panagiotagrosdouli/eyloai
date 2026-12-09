@@ -1,5 +1,6 @@
 -- Determine capabilities before switching to the authenticated fixture role.
-select to_regprocedure('public.save_onboarding_life_goal(text,text)') is not null as onboarding_rpc_present,
+\echo DATABASE_STAGE: complete-products-start
+select to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is not null as onboarding_rpc_present,
        to_regprocedure('public.submit_supervision_snapshot(uuid,uuid,text,text)') is not null as submission_rpc_present \gset
 create function pg_temp.verify_products(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Product assertion failed: %',message;end if;end$$;
 insert into auth.users(id) values('00000000-0000-4000-8000-000000000003') on conflict do nothing;
@@ -30,17 +31,24 @@ do $$declare result jsonb; project_id uuid;begin
 end$$;
 insert into eylo_teams(id,user_id,name) values('a0000000-0000-4000-8000-000000000001',auth.uid(),'Private team');
 \if :onboarding_rpc_present
+\echo DATABASE_STAGE: onboarding-start
 do $$declare first_goal jsonb;retry_goal jsonb;begin
-  if to_regprocedure('public.save_onboarding_life_goal(text,text)') is null then
+  if to_regprocedure('public.save_onboarding_life_goal(uuid,text,text)') is null then
     raise exception 'Personalized onboarding goal RPC is missing';
   end if;
-  first_goal := public.save_onboarding_life_goal('Finish my literature review','research');
-  retry_goal := public.save_onboarding_life_goal('Finish my literature review','research');
+  begin
+    perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
+    raise exception 'Onboarding RPC accepted a different expected owner';
+  exception when insufficient_privilege then null; end;
+  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title'='Wrong owner sentinel'),'mismatched expected owner leaves no goal row');
+  first_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
+  retry_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
   perform pg_temp.verify_products(first_goal->>'id'=retry_goal->>'id','onboarding goal retry returns the canonical goal');
   perform pg_temp.verify_products(first_goal->>'user_id'=auth.uid()::text,'onboarding goal belongs to the authenticated owner');
   perform pg_temp.verify_products((select count(*)=1 from life_goals where user_id=auth.uid() and data->>'onboarding_key'='onboarding:research:finish my literature review'),'onboarding goal has one canonical stored row');
 end$$;
 \endif
+\echo DATABASE_STAGE: onboarding-complete
 insert into life_tasks(id,user_id,data) values('b0000000-0000-4000-8000-000000000001',auth.uid(),'{"title":"Daily writing","status":"todo","recurrence":"daily","due_date":"2026-11-29","area":"personal","kind":"habit"}');
 do $$declare first_result jsonb;second_result jsonb;begin
  if to_regprocedure('public.complete_recurring_life_task(uuid,timestamp with time zone)') is null then
@@ -55,6 +63,29 @@ do $$declare first_result jsonb;second_result jsonb;begin
    using 'b0000000-0000-4000-8000-000000000001'::uuid, null::timestamptz;
  perform pg_temp.verify_products((select count(*)=1 from life_tasks where data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001' and data->>'recurrence_instance_date'='2026-11-30'),'recurrence completion retry is idempotent');
 end$$;
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+\echo DATABASE_STAGE: habit-delete-start
+do $$begin
+ if to_regprocedure('public.delete_life_habit_series(uuid)') is null then
+   raise notice 'SKIP atomic habit deletion assertions: RPC is not part of this curated restoration schema';
+   return;
+ end if;
+ begin
+   perform public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
+   raise exception 'Another user deleted this habit series';
+ exception when no_data_found then null; end;
+end$$;
+\echo DATABASE_STAGE: habit-delete-complete
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+\echo DATABASE_STAGE: habit-delete-owner-start
+do $$declare result jsonb;begin
+ if to_regprocedure('public.delete_life_habit_series(uuid)') is null then return; end if;
+ result := public.delete_life_habit_series('b0000000-0000-4000-8000-000000000001');
+ perform pg_temp.verify_products(result->>'owner_id'=auth.uid()::text,'habit deletion receipt is bound to the authenticated owner');
+ perform pg_temp.verify_products(jsonb_array_length(result->'deleted_ids')=2,'habit deletion receipt confirms root and saved occurrence');
+ perform pg_temp.verify_products((select count(*)=0 from life_tasks where id='b0000000-0000-4000-8000-000000000001' or data->>'recurrence_parent_id'='b0000000-0000-4000-8000-000000000001'),'habit series deletion removes the root and all saved occurrences atomically');
+end$$;
+\echo DATABASE_STAGE: habit-delete-owner-complete
 insert into eylo_feedback(id,user_id,category,body) values('a0000000-0000-4000-8000-000000000010',auth.uid(),'bug','Private A feedback');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 insert into eylo_directory(user_id,display_name,visible) values(auth.uid(),'B public display',true);
@@ -184,6 +215,7 @@ end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 select pg_temp.verify_products((select count(*)=3 from eylo_peer_submissions),'author retains manuscript history');
 select pg_temp.verify_products((select count(*)=1 from eylo_peer_reviews),'author retains submitted feedback but not private drafts');
+\echo DATABASE_STAGE: collaboration-complete
 insert into eylo_connections(id,user_id,recipient_id) values('a0000000-0000-4000-8000-000000000034',auth.uid(),'00000000-0000-0000-0000-000000000002');
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 update eylo_connections set status='accepted' where id='a0000000-0000-4000-8000-000000000034';
@@ -233,10 +265,12 @@ do $$declare baseline timestamptz;result jsonb;begin
 end$$;
 select pg_temp.verify_products((select data->>'content'='Authored content' from notes where id='a0000000-0000-4000-8000-000000000025'),'Studio uses canonical Notes');
 select pg_temp.verify_products((select(data->>'all_day')::boolean from calendar_events where id='a0000000-0000-4000-8000-000000000026'),'conference uses canonical all-day Calendar');
+\echo DATABASE_STAGE: workbench-complete
 select save_authored_tool_note('a0000000-0000-4000-8000-000000000027','Reviewed translation','Supplied text');
 select save_authored_tool_note('a0000000-0000-4000-8000-000000000027','Reviewed translation','Supplied text');
 select pg_temp.verify_products((select count(*)=1 from notes where id='a0000000-0000-4000-8000-000000000027'),'translation retry creates one Note');
 insert into eylo_api_tokens(id,user_id,name,token_hash,project_ids,expires_at) values('a0000000-0000-4000-8000-000000000028',auth.uid(),'Scoped key',repeat('a',64),array['a0000000-0000-4000-8000-000000000020'::uuid],now()+interval '1 day');
+\echo DATABASE_STAGE: developer-api-start
 do $$begin begin insert into eylo_api_tokens(user_id,name,token_hash,project_ids,expires_at) values(auth.uid(),'Wrong scope',repeat('b',64),array['a0000000-0000-4000-8000-000000000099'::uuid],now()+interval '1 day');raise exception 'Unowned token scope accepted';exception when insufficient_privilege then null;end;end$$;
 set role service_role;
 select pg_temp.verify_products((select count(*)=1 from lookup_developer_token(repeat('a',64))),'active scoped credential resolves');
@@ -249,6 +283,7 @@ update auth.users set banned_until=null where id='00000000-0000-0000-0000-000000
 set role authenticated;
 update eylo_api_tokens set revoked_at=now() where id='a0000000-0000-4000-8000-000000000028';
 select pg_temp.verify_products((select revoked_at is not null from eylo_api_tokens where id='a0000000-0000-4000-8000-000000000028'),'owner revokes token');
+\echo DATABASE_STAGE: developer-api-complete
 do $$declare i int;begin for i in 1..20 loop insert into eylo_community_posts(user_id,body) values(auth.uid(),'Deliberately public fixture post');end loop;begin insert into eylo_community_posts(user_id,body) values(auth.uid(),'Over budget');raise exception 'Publish quota failed';exception when program_limit_exceeded then null;end;end$$;
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000003';
 select pg_temp.verify_products((select count(*)=20 from eylo_community_posts),'community publication is deliberately visible to authenticated members');
@@ -259,7 +294,9 @@ select pg_temp.verify_products(not has_function_privilege('anon','public.run_pro
 select pg_temp.verify_products(not has_function_privilege('anon','private.eylo_team_member(uuid)','execute'),'private membership helper not anonymous');
 
 select pg_temp.verify_products(not has_function_privilege('authenticated','public.lookup_developer_token(text)','execute'),'credential lookup is server-only');
+\echo DATABASE_STAGE: community-complete
 
+\echo DATABASE_STAGE: workflow-budget-start
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 do $$declare i int;result jsonb;baseline timestamptz;begin
@@ -270,8 +307,12 @@ do $$declare i int;result jsonb;baseline timestamptz;begin
  begin perform run_project_task_workflow('a0000000-0000-4000-8000-000000000020','a0000000-0000-4000-8000-000000000021',gen_random_uuid(),baseline);raise exception 'Bulk workflow budget failed';exception when program_limit_exceeded then null;end;
 end$$;
 reset role;
+\echo DATABASE_STAGE: workflow-budget-complete
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+\echo DATABASE_STAGE: community-delete-start
 delete from eylo_community_posts where user_id=auth.uid();
 do $$begin begin insert into eylo_community_posts(user_id,body) values(auth.uid(),'Deletion must not refund publishing quota');raise exception 'Deleted posts refunded daily quota';exception when program_limit_exceeded then null;end;end$$;
 reset role;
+
+\echo DATABASE_STAGE: complete-products-complete

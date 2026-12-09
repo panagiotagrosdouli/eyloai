@@ -1,4 +1,36 @@
+import { normalizeLifeTask } from './life-domain.mjs';
+
 const textValue = value => String(value ?? '').trim();
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function buildLearningStudyTask(course, lesson, dueDate = '') {
+  const courseId = textValue(course?.id);
+  const lessonId = textValue(lesson?.id);
+  const courseTitle = textValue(course?.title);
+  const lessonTitle = textValue(lesson?.title);
+  const objective = textValue(lesson?.objective);
+  if (!UUID.test(courseId) || !UUID.test(lessonId) || !courseTitle || !lessonTitle || !objective) {
+    throw new Error('Choose a saved course and lesson before adding it to your Study Planner.');
+  }
+  return {
+    ...normalizeLifeTask({
+      title: lessonTitle,
+      description: `Learning objective: ${objective}`,
+      status: 'todo',
+      priority: 'normal',
+      recurrence: 'none',
+      area: 'study',
+      kind: 'syllabus',
+      course: courseTitle,
+      syllabus_item: lessonTitle,
+      due_date: dueDate,
+      project_id: '',
+    }),
+    source_learning_course_id: courseId,
+    source_learning_lesson_id: lessonId,
+  };
+}
 
 export function normalizeLearningCourse(input = {}) {
   const title = textValue(input.title);

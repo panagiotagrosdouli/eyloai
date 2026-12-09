@@ -53,15 +53,26 @@ export function importSheetCsv(text) {
   });
   return validateSheet({ version: 1, title: "Imported workbook", ...parsed });
 }
-export function evaluateSheetCell(sheet, row, column) {
+const RANGE_FORMULA = /^=(SUM|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT)\(((?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!)?([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i;
+
+export function isSupportedWorkbookFormula(value) {
+  return typeof value === 'string' && RANGE_FORMULA.test(value);
+}
+
+export function evaluateWorkbookCell(workbook, sheetIndex, row, column) {
+  const sheets = workbook?.version === 2 && Array.isArray(workbook.sheets)
+    ? workbook.sheets
+    : workbook && Array.isArray(workbook.rows) ? [workbook] : [];
+  const sheetForName = name => sheets.findIndex(sheet => sheet?.title?.toLocaleLowerCase() === name.toLocaleLowerCase());
   const memo = new Map(),
     stack = new Set();
   let remaining = 10000;
-  const visit = (r, c) => {
+  const visit = (si, r, c) => {
     if (--remaining < 0 || stack.size >= 128) return "#BUDGET!";
-    if (r < 0 || c < 0 || r >= sheet.rows.length || c >= sheet.headers.length)
+    const sheet = sheets[si];
+    if (!sheet || r < 0 || c < 0 || r >= sheet.rows.length || c >= sheet.headers.length)
       return "#REF!";
-    const id = `${r}:${c}`;
+    const id = `${si}:${r}:${c}`;
     if (stack.has(id)) return "#CYCLE!";
     if (memo.has(id)) return memo.get(id);
     const raw = sheet.rows[r][c];
@@ -69,21 +80,21 @@ export function evaluateSheetCell(sheet, row, column) {
       memo.set(id, raw);
       return raw;
     }
-    const match =
-      /^=(SUM|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT)\(([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i.exec(
-        raw,
-      );
+    const match = RANGE_FORMULA.exec(raw);
     if (!match) return "#FORMULA!";
-    const c1 = match[2].toUpperCase().charCodeAt(0) - 65,
-      c2 = match[4].toUpperCase().charCodeAt(0) - 65,
-      r1 = Number(match[3]) - 1,
-      r2 = Number(match[5]) - 1;
+    const referencedSheetName = match[3] ? match[3].replaceAll("''", "'") : match[4];
+    const referencedSheet = referencedSheetName ? sheetForName(referencedSheetName) : si;
+    const c1 = match[5].toUpperCase().charCodeAt(0) - 65,
+      r1 = Number(match[6]) - 1,
+      c2 = match[7].toUpperCase().charCodeAt(0) - 65,
+      r2 = Number(match[8]) - 1;
     if (
+      referencedSheet < 0 ||
       r1 > r2 ||
       c1 > c2 ||
       r1 < 0 ||
-      r2 >= sheet.rows.length ||
-      c2 >= sheet.headers.length
+      r2 >= sheets[referencedSheet]?.rows?.length ||
+      c2 >= sheets[referencedSheet]?.headers?.length
     )
       return "#REF!";
     stack.add(id);
@@ -91,7 +102,7 @@ export function evaluateSheetCell(sheet, row, column) {
     let failure = "";
     outer: for (let rr = r1; rr <= r2; rr++)
       for (let cc = c1; cc <= c2; cc++) {
-        const value = String(visit(rr, cc)).trim();
+        const value = String(visit(referencedSheet, rr, cc)).trim();
         if (value.startsWith("#")) {
           failure = value;
           break outer;
@@ -137,9 +148,13 @@ export function evaluateSheetCell(sheet, row, column) {
     memo.set(id, output);
     return output;
   };
-  return visit(row, column);
+  return visit(sheetIndex, row, column);
 }
-export function sheetCsv(sheet, evaluated = false) {
+
+export function evaluateSheetCell(sheet, row, column) {
+  return evaluateWorkbookCell(sheet, 0, row, column);
+}
+export function sheetCsv(sheet, evaluated = false, workbook = sheet, sheetIndex = 0) {
   validateSheet(sheet);
   const cell = (value) => {
     let text = String(value);
@@ -151,7 +166,7 @@ export function sheetCsv(sheet, evaluated = false) {
       sheet.headers,
       ...sheet.rows.map((row, r) =>
         row.map((value, c) =>
-          evaluated ? evaluateSheetCell(sheet, r, c) : value,
+          evaluated ? evaluateWorkbookCell(workbook, sheetIndex, r, c) : value,
         ),
       ),
     ]

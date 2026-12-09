@@ -25,12 +25,28 @@ test('binary logit matches the exact two-group maximum-likelihood solution', () 
   close(result.coefficients[0].standardError, Math.sqrt(1 / 12));
   close(result.coefficients[1].standardError, Math.sqrt(1 / 6));
   close(result.coefficients[1].oddsRatio, 2.25);
+  close(result.coefficients[1].pValue, 0.046992782617714, 1e-10);
   close(result.nullLogLikelihood, 100 * Math.log(0.5));
   assert.ok(result.likelihoodRatio > 0);
   assert.ok(result.likelihoodRatioPValue > 0 && result.likelihoodRatioPValue < 1);
   assert.equal(result.diagnostics.linearityInLogit.available, false);
   assert.equal(result.diagnostics.independence.available, false);
   assert.equal(result.diagnostics.calibration.available, false);
+});
+
+test('logistic Wald p-values retain small tails and match independent normal references', () => {
+  const rows = ['group,event'];
+  for (const [group, event, count] of [[0, 0, 600], [0, 1, 400], [1, 0, 400], [1, 1, 600]]) {
+    for (let index = 0; index < count; index += 1) rows.push(`${group},${event}`);
+  }
+  const result = researchLogisticRegression(parseResearchCsv(rows.join('\n')), 'event', ['group'], { minimumCellSize: 5 });
+  assert.equal(result.available, true);
+  const slope = result.coefficients[1];
+  assert.ok(slope.zStatistic > 8.8);
+  assert.ok(slope.pValue > 0, 'a representable tail probability must not be rounded to zero');
+  const scipyReferencePValue = 6.490827948314533e-19;
+  assert.ok(Math.abs(slope.pValue / scipyReferencePValue - 1) < 1e-8,
+    `expected SciPy two-sided normal tail ${scipyReferencePValue}, received ${slope.pValue}`);
 });
 
 test('logistic complete cases, class disclosure and separation fail closed', () => {

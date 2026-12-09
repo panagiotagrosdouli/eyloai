@@ -1,9 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { buildUserProfile } from '@/lib/second-brain';
 import { markVisit } from '@/lib/eyra-monitor';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { searchOpenAlexWorks } from '@/lib/eyra-api';
+import { loadForYouRecommendations, saveForYouRecommendation } from '@/lib/for-you-recommendations.mjs';
+import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 import {
-  Sparkles, Users, Brain, ChevronRight, Lightbulb, Award
+  Sparkles, Users, Brain, ChevronRight, Lightbulb, Award, BookmarkPlus, Loader2, RefreshCw
 } from 'lucide-react';
 import EyraDigitalTwin from '@/components/eyra/EyraDigitalTwin';
 import DailyMissions from '@/components/eyra/DailyMissions';
@@ -12,14 +17,36 @@ import LiveIntelligenceFeed from '@/components/monitoring/LiveIntelligenceFeed';
 import ServiceStatus from '@/components/system/ServiceStatus';
 
 export default function ForYou() {
+  const { user } = useAuth();
+  return <ForYouWorkspace key={user?.id || 'anonymous'} ownerId={user?.id || ''} />;
+}
+
+function ForYouWorkspace({ ownerId }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadNotice, setLoadNotice] = useState('');
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationState, setRecommendationState] = useState('idle');
+  const [recommendationNotice, setRecommendationNotice] = useState('');
+  const [savingIds, setSavingIds] = useState(() => new Set());
+  const [savedIds, setSavedIds] = useState(() => new Set());
+  const recommendationController = useRef(null);
+  const recommendationEpoch = useRef(0);
+
   useEffect(() => {
     let visitTimer;
     let active = true;
+    setProfile(null);
+    setLoading(true);
+    setLoadNotice('');
     buildUserProfile().then(p => {
       if (!active) return;
+      // buildUserProfile aggregates owner-scoped entities; never publish its
+      // result unless the authenticated profile matches the mounted owner.
+      if (!ownerId || p?.user?.id !== ownerId) {
+        setProfile(null);
+        return;
+      }
       setProfile(p);
       if (p.workspaceStatus === 'partial') {
         setLoadNotice('Some saved workspace data is temporarily unavailable. Live discovery and Ask EYRA remain available.');
@@ -27,11 +54,7 @@ export default function ForYou() {
       visitTimer = window.setTimeout(() => markVisit(), 3000);
     }).catch(() => {
       if (!active) return;
-      setProfile({
-        activeProjects: [],
-        searches: [],
-        stats: { projects: 0, papers: 0, opportunities: 0, activityScore: 0 },
-      });
+      setProfile(null);
       setLoadNotice('Saved workspace data is temporarily unavailable. You can still search live sources and use Ask EYRA.');
     }).finally(() => {
       if (active) setLoading(false);
@@ -40,7 +63,63 @@ export default function ForYou() {
       active = false;
       window.clearTimeout(visitTimer);
     };
-  }, []);
+  }, [ownerId]);
+
+  const loadRecommendations = useCallback(async () => {
+    recommendationController.current?.abort();
+    const controller = new AbortController();
+    recommendationController.current = controller;
+    const epoch = ++recommendationEpoch.current;
+    setRecommendationState('loading');
+    setRecommendationNotice('');
+    setRecommendations([]);
+    try {
+      const result = await loadForYouRecommendations(profile, {
+        signal: controller.signal,
+        search: (query, { limit, sort, signal }) => searchOpenAlexWorks(query, limit, sort, { throwOnError: true, signal }),
+      });
+      if (controller.signal.aborted || epoch !== recommendationEpoch.current) return;
+      setRecommendations(result.items);
+      if (result.failedCount === result.queryCount && result.queryCount > 0) {
+        setRecommendationState('error');
+        setRecommendationNotice('Live recommendations are temporarily unavailable. Try again shortly.');
+      } else if (result.failedCount > 0) {
+        setRecommendationState(result.items.length ? 'ready' : 'empty');
+        setRecommendationNotice('Some searches could not be completed; available results are shown.');
+      } else {
+        setRecommendationState(result.items.length ? 'ready' : 'empty');
+      }
+    } catch {
+      if (controller.signal.aborted || epoch !== recommendationEpoch.current) return;
+      setRecommendationState('error');
+      setRecommendationNotice('Live recommendations are temporarily unavailable. Try again shortly.');
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    if (!profile || profile.user?.id !== ownerId) return undefined;
+    loadRecommendations();
+    return () => {
+      recommendationEpoch.current += 1;
+      recommendationController.current?.abort();
+    };
+  }, [loadRecommendations, ownerId, profile]);
+
+  const saveRecommendation = async (paper) => {
+    const id = paper.id || paper.doi || paper.title;
+    if (!ownerId || savingIds.has(id) || savedIds.has(id)) return;
+    setSavingIds(previous => new Set(previous).add(id));
+    try {
+      await saveForYouRecommendation({ entities: base44.entities, paper, expectedOwnerId: ownerId });
+      if (ownerId === profile?.user?.id) setSavedIds(previous => new Set(previous).add(id));
+    } catch {
+      setRecommendationNotice('This paper could not be saved to your Library. Try again.');
+    } finally {
+      setSavingIds(previous => { const next = new Set(previous); next.delete(id); return next; });
+    }
+  };
+
+  useEffect(() => () => recommendationController.current?.abort(), []);
 
   if (loading) {
     return (
@@ -79,6 +158,41 @@ export default function ForYou() {
         {/* Main feed */}
         <div className="lg:col-span-2 space-y-5">
           <LiveIntelligenceFeed />
+
+          <section aria-labelledby="for-you-research-heading" className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 id="for-you-research-heading" className="font-semibold text-sm">Recommended research</h2>
+                <p className="text-xs text-muted-foreground mt-1">Recent papers matched to your interests and active projects.</p>
+              </div>
+              <button type="button" onClick={loadRecommendations} disabled={!profile || recommendationState === 'loading'} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs disabled:opacity-50" aria-label="Refresh recommendations">
+                {recommendationState === 'loading' ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                Refresh
+              </button>
+            </div>
+            {recommendationNotice && <p role="status" className="mb-3 text-xs text-amber-200">{recommendationNotice}</p>}
+            {recommendationState === 'loading' && <p className="text-xs text-muted-foreground">Searching scholarly sources…</p>}
+            {recommendationState === 'empty' && <p className="text-xs text-muted-foreground">No recommendations yet. Add research interests or an active project to personalize discovery.</p>}
+            {recommendationState === 'error' && <button type="button" onClick={loadRecommendations} className="text-xs font-medium text-primary">Retry live search</button>}
+            <div className="space-y-3">
+              {recommendations.map((paper) => {
+                const id = paper.id || paper.doi || paper.title;
+                return <article key={id} className="border-t border-border/70 pt-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-medium leading-snug">{isSafeLiteratureSourceUrl(paper.url) ? <a href={paper.url} target="_blank" rel="noreferrer" className="hover:underline">{paper.title}</a> : paper.title}</h3>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{[paper.authors, paper.year, paper.source || 'OpenAlex'].filter(Boolean).join(' · ')}</p>
+                      {paper.summary && <p className="mt-2 text-xs text-muted-foreground line-clamp-3">{paper.summary}</p>}
+                    </div>
+                    <button type="button" onClick={() => saveRecommendation(paper)} disabled={!ownerId || savingIds.has(id) || savedIds.has(id)} className="inline-flex flex-shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[11px] disabled:opacity-50" aria-label={`Save ${paper.title} to Library`}>
+                      {savingIds.has(id) ? <Loader2 size={12} className="animate-spin" /> : <BookmarkPlus size={12} />}
+                      {savedIds.has(id) ? 'Saved' : 'Save'}
+                    </button>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>
 
           {/* WHILE YOU WERE AWAY — primary section */}
           {(activeProjects.length > 0 || searches.length > 0) ? (

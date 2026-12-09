@@ -50,10 +50,14 @@ export default function PersonalizedOnboarding() {
 
   const skip = async () => {
     if (!ownerId || busyRef.current) return;
+    const requestOwner = ownerId;
     const request = generation.current;
     busyRef.current = true; setBusy(true); setError('');
     try {
-      await base44.auth.updateMe({ onboarding_completed_at: new Date().toISOString() });
+      await base44.auth.updateMe(
+        { onboarding_completed_at: new Date().toISOString() },
+        { expectedUserId: requestOwner, syncAuthMetadata: false },
+      );
     } catch {
       try { window.localStorage.setItem(skippedKey(ownerId), '1'); } catch { /* The current session can still continue. */ }
     } finally {
@@ -72,7 +76,11 @@ export default function PersonalizedOnboarding() {
     try {
       const title = goalTitle.trim();
       if (title) await saveOnboardingGoal({ title, area: goalArea }, requestOwner);
-      const profile = await base44.auth.updateMe({ user_type: userType, onboarding_completed_at: new Date().toISOString() });
+      if (requestOwner !== ownerRef.current || request !== generation.current) return;
+      const profile = await base44.auth.updateMe(
+        { user_type: userType, onboarding_completed_at: new Date().toISOString() },
+        { expectedUserId: requestOwner, syncAuthMetadata: false },
+      );
       if (requestOwner !== ownerRef.current || request !== generation.current) return;
       if (profile?.user_type !== userType) throw new Error('Your role was not confirmed as saved. Retry.');
       setVisible(false);

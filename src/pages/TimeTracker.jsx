@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { durationSeconds, createTimeReport, exportTimeReportCsv, isTimeEntryPaused, transitionTimeEntry, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries } from '@/lib/time-tracker-data.mjs';
-import { Download, LoaderCircle, Play, Pause, Plus, Square, Timer, Trash2 } from 'lucide-react';
+import { durationSeconds, createTimeReport, exportTimeReportCsv, isTimeEntryPaused, transitionTimeEntry, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries, updateTimeEntryDetails } from '@/lib/time-tracker-data.mjs';
+import { Download, LoaderCircle, Play, Pause, Plus, Square, Timer, Trash2, Pencil } from 'lucide-react';
 
 const timezoneNow = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const emptyForm = () => ({ description: '', project_id: '', life_task_id: '' });
@@ -31,6 +31,8 @@ export default function TimeTracker() {
   const currentOwnerRef = useRef(ownerId);
   currentOwnerRef.current = ownerId;
   const [entries, setEntries] = useState([]);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [editDraft, setEditDraft] = useState(emptyForm);
   const [visibleCount, setVisibleCount] = useState(50);
   const [historyOwner, setHistoryOwner] = useState(null);
   const historyReady = Boolean(ownerId) && historyOwner === ownerId;
@@ -70,6 +72,7 @@ export default function TimeTracker() {
   useEffect(() => {
     operationRef.current = null; setSaving(false); setExporting(false);
     setForm(emptyForm());
+    setEditingEntry(null); setEditDraft(emptyForm());
     setManual({ description: '', project_id: '', life_task_id: '', started_at: localInput(new Date(Date.now() - 60 * 60_000)), ended_at: localInput(new Date()) });
   }, [ownerId]);
 
@@ -170,6 +173,31 @@ export default function TimeTracker() {
     finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
 
+  const beginEdit = entry => {
+    if (!historyReady || entry.ended_at == null || entry.user_id !== ownerId || operationRef.current) return;
+    setError(''); setSuccess(''); setEditingEntry(entry.id);
+    setEditDraft({ description: entry.description || '', project_id: entry.project_id || '', life_task_id: entry.life_task_id || '' });
+  };
+
+  const cancelEdit = () => { if (!operationRef.current) { setEditingEntry(null); setEditDraft(emptyForm()); } };
+
+  const saveEntryDetails = async event => {
+    event.preventDefault();
+    const entry = entries.find(item => item.id === editingEntry);
+    if (!entry || entry.ended_at == null || operationRef.current || !historyReady) return;
+    const operation = {}; operationRef.current = operation; setSaving(true); setError(''); setSuccess('');
+    try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId || entry.user_id !== ownerId) throw new Error('The signed-in account changed.');
+      const data = await updateTimeEntryDetails(requireSupabase(), entry, session.user.id, editDraft);
+      const current = await getUsableSession({ required: true, validate: true });
+      if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Time entry update canceled because your account changed.');
+      setEntries(previous => previous.map(item => item.id === data.id ? data : item));
+      setEditingEntry(null); setEditDraft(emptyForm()); setSuccess('Time entry updated. Recorded times and pauses were preserved.');
+    } catch (editError) { if (currentOwnerRef.current === ownerId) setError(messageFor(editError)); }
+    finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
+  };
+
   const exportCsv = async () => {
     if (exporting||!historyReady) return;
     setExporting(true); setError('');
@@ -204,7 +232,16 @@ export default function TimeTracker() {
     {!historyReady&&<p role="status" className="py-8 text-sm text-muted-foreground">{loading?'Loading time records…':'Time history is unavailable. Reload before tracking or reporting.'}</p>}
     {historyReady&&<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="entries-title"><div className="mb-4 flex items-center justify-between gap-3"><h2 id="entries-title" className="text-lg font-semibold">Recent time entries</h2><span className="text-xs text-muted-foreground">Showing {Math.min(visibleCount, entries.length)} of {entries.length} loaded entries</span></div>
-        {loading?<p className="py-12 text-center text-sm text-muted-foreground">Loading time records…</p>:entries.length?<ul className="space-y-3">{entries.slice(0, visibleCount).map(entry=>{const project=projects.find(item=>item.id===entry.project_id);const task=lifeItems.find(item=>item.id===entry.life_task_id);const active=entry.ended_at==null;return <li key={entry.id} className="flex items-start justify-between gap-3 rounded-xl border border-border p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-semibold">{entry.description}</h3>{active&&<span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase text-primary">{isTimeEntryPaused(entry)?'Paused':'Running'}</span>}</div><p className="mt-1 text-sm text-muted-foreground">{new Date(entry.started_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short',timeZone:timezone})}{entry.ended_at?` – ${new Date(entry.ended_at).toLocaleTimeString([], {timeStyle:'short',timeZone:timezone})}`:' – now'} · {formatDuration(active&&running?.id===entry.id?runningSeconds:durationSeconds(entry))}</p>{project&&<p className="mt-1 text-xs text-primary">Project: {project.title||'Untitled project'}</p>}{task&&<p className="mt-1 text-xs text-muted-foreground">Task: {task.title}</p>}</div><button type="button" disabled={active||saving} onClick={()=>deleteEntry(entry)} aria-label={`Delete time entry ${entry.description}`} className="rounded-lg p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 size={15}/></button></li>})}</ul>:!historyReady?<p role="status">Time history is unavailable. Reload before tracking or reporting.</p>:<div className="rounded-xl border border-dashed border-border px-4 py-12 text-center"><Timer size={22} className="mx-auto text-muted-foreground"/><p className="mt-3 font-medium">No time recorded yet.</p><p className="mt-1 text-sm text-muted-foreground">Start a timer or enter a completed work session.</p></div>}
+        {loading?<p className="py-12 text-center text-sm text-muted-foreground">Loading time records…</p>:entries.length?<ul className="space-y-3">{entries.slice(0, visibleCount).map(entry=>{const project=projects.find(item=>item.id===entry.project_id);const task=lifeItems.find(item=>item.id===entry.life_task_id);const active=entry.ended_at==null;const editing=editingEntry===entry.id;return <li key={entry.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border p-4">
+          {editing?<form onSubmit={saveEntryDetails} className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2" aria-label={`Edit time entry ${entry.description}`}>
+            <Field label="Description" id={`edit-entry-description-${entry.id}`}><input id={`edit-entry-description-${entry.id}`} required maxLength={500} value={editDraft.description} onChange={event=>setEditDraft({...editDraft,description:event.target.value})} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"/></Field>
+            <Field label="Project" id={`edit-entry-project-${entry.id}`}><select id={`edit-entry-project-${entry.id}`} value={editDraft.project_id} onChange={event=>setEditDraft({...editDraft,project_id:event.target.value})} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(item=><option key={item.id} value={item.id}>{item.title||'Untitled project'}</option>)}</select></Field>
+            <Field label="Life task" id={`edit-entry-task-${entry.id}`}><select id={`edit-entry-task-${entry.id}`} value={editDraft.life_task_id} onChange={event=>setEditDraft({...editDraft,life_task_id:event.target.value})} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No task</option>{lifeItems.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+            <div className="flex items-end gap-2"><button disabled={saving} className="min-h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{saving?'Saving…':'Save changes'}</button><button type="button" disabled={saving} onClick={cancelEdit} className="min-h-10 rounded-lg border border-border px-3 text-sm">Cancel</button></div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">Recorded start, end and pause times stay unchanged.</p>
+          </form>:<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-semibold">{entry.description}</h3>{active&&<span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase text-primary">{isTimeEntryPaused(entry)?'Paused':'Running'}</span>}</div><p className="mt-1 text-sm text-muted-foreground">{new Date(entry.started_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short',timeZone:timezone})}{entry.ended_at?` – ${new Date(entry.ended_at).toLocaleTimeString([], {timeStyle:'short',timeZone:timezone})}`:' – now'} · {formatDuration(active&&running?.id===entry.id?runningSeconds:durationSeconds(entry))}</p>{project&&<p className="mt-1 text-xs text-primary">Project: {project.title||'Untitled project'}</p>}{task&&<p className="mt-1 text-xs text-muted-foreground">Task: {task.title}</p>}</div>}
+          {!editing&&<div className="flex shrink-0 gap-1"><button type="button" disabled={active||saving} onClick={()=>beginEdit(entry)} aria-label={`Edit time entry ${entry.description}`} className="rounded-lg p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"><Pencil size={15}/></button><button type="button" disabled={active||saving} onClick={()=>deleteEntry(entry)} aria-label={`Delete time entry ${entry.description}`} className="rounded-lg p-2 text-destructive hover:bg-destructive/10 disabled:opacity-40"><Trash2 size={15}/></button></div>}
+        </li>})}</ul>:!historyReady?<p role="status">Time history is unavailable. Reload before tracking or reporting.</p>:<div className="rounded-xl border border-dashed border-border px-4 py-12 text-center"><Timer size={22} className="mx-auto text-muted-foreground"/><p className="mt-3 font-medium">No time recorded yet.</p><p className="mt-1 text-sm text-muted-foreground">Start a timer or enter a completed work session.</p></div>}
         {historyReady&&visibleCount<entries.length&&<button type="button" onClick={()=>setVisibleCount(count=>count+50)} className="mt-4 min-h-11 rounded-lg border border-border px-4 text-sm">Show more entries</button>}
       </section>
       <div className="space-y-5">

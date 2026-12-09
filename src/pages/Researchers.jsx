@@ -12,6 +12,9 @@ import { findIndustryResearchLabs } from '@/lib/industry-research-labs';
 import { extractCvText } from '@/lib/cv-extraction';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
 import { normalizeResearcherSearchPlan } from '@/lib/researcher-query-plan.mjs';
+import { useAuth } from '@/lib/AuthContext';
+import { clearResearcherSessionState } from '@/lib/researcher-session-reset.mjs';
+import { saveResearcherCandidate } from '@/lib/researcher-shortlist.mjs';
 
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || '?';
 
@@ -24,6 +27,8 @@ const QUICK_SEARCHES = [
 ];
 
 export default function Researchers() {
+  const { user } = useAuth();
+  const ownerId = user?.id || null;
   const [query, setQuery] = useState('');
   const [countryFilter, setCountryFilter] = useState('');
   const [profile, setProfile] = useState(null);
@@ -46,33 +51,66 @@ export default function Researchers() {
   const [evidence, setEvidence] = useState({});
   const searchSequence = useRef(0);
   const searchController = useRef(null);
+  const sessionGeneration = useRef(0);
+  const previousOwnerId = useRef(ownerId);
+  const skipSearchAfterAccountReset = useRef(false);
   const lastFetchAt = useRef(0);
   const loadingRef = useRef(false);
   const { toast } = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => () => {
     searchSequence.current += 1;
     searchController.current?.abort();
   }, []);
 
+  useEffect(() => {
+    if (previousOwnerId.current === ownerId) return;
+    previousOwnerId.current = ownerId;
+    sessionGeneration.current += 1;
+    searchSequence.current += 1;
+    searchController.current?.abort();
+    searchController.current = null;
+    loadingRef.current = false;
+    searchPlanRef.current = null;
+    clearResearcherSessionState({
+      setQuery, setProfile, setCvText, setCvName, setCvError, setProfileMatching,
+      setResults, setLoading, setHasSearched, setSearchError, setSearchPlan,
+      setLastRefreshed, setPage, setHasMore, setOutreachResearcher, setOutreachDraft,
+      setCopyStatus, setEvidence,
+    });
+    if (searchParams.has('q')) {
+      skipSearchAfterAccountReset.current = true;
+      const next = new URLSearchParams(searchParams);
+      next.delete('q');
+      setSearchParams(next, { replace: true });
+    }
+  }, [ownerId, searchParams, setSearchParams]);
+
   const loadCvFile = async (file) => {
+    const generation = sessionGeneration.current;
     setCvError('');
     setCvText('');
     setCvName('');
     try {
       const text = await extractCvText(file);
+      if (generation !== sessionGeneration.current) return;
       setCvText(text.slice(0, 120_000));
       setCvName(file.name);
     } catch (readError) {
+      if (generation !== sessionGeneration.current) return;
       setCvError(readError?.message || 'Could not read the CV.');
     }
   };
 
   const findForProfile = async () => {
+    if (!ownerId) return;
+    const generation = sessionGeneration.current;
+    const requestedOwnerId = ownerId;
     setProfileMatching(true);
     try {
       const me = await base44.auth.me();
+      if (generation !== sessionGeneration.current || requestedOwnerId !== user?.id || me?.id !== requestedOwnerId) return;
       const field = String(me.research_interests || '').trim();
       if (!field) {
         toast({
@@ -87,9 +125,11 @@ export default function Researchers() {
       // The pasted CV is analyzed locally to explain and rerank candidates.
       await handleSearch(field.slice(0, 180));
     } catch (error) {
-      toast({ title: 'Unable to load your profile', description: error?.message || 'Try again.', variant: 'destructive' });
+      if (generation === sessionGeneration.current) {
+        toast({ title: 'Unable to load your profile', description: error?.message || 'Try again.', variant: 'destructive' });
+      }
     } finally {
-      setProfileMatching(false);
+      if (generation === sessionGeneration.current) setProfileMatching(false);
     }
   };
 
@@ -101,6 +141,10 @@ export default function Researchers() {
     : results.map(researcher => ({ researcher, match: null }));
 
   useEffect(() => {
+    if (skipSearchAfterAccountReset.current) {
+      skipSearchAfterAccountReset.current = false;
+      return;
+    }
     const term = searchParams.get('q');
     if (term) handleSearch(term);
   }, [searchParams]);
@@ -203,6 +247,7 @@ Do not invent people, affiliations, academic ranks, availability, open positions
   }, [hasSearched, query, countryFilter]);
 
   const loadEvidence = async (researcher) => {
+    const generation = sessionGeneration.current;
     const authorId = String(researcher.id || '').split('/').pop();
     if (!/^A[0-9]+$/.test(authorId)) return;
     setEvidence(prev => ({ ...prev, [authorId]: { loading: true, papers: [], error: '' } }));
@@ -211,12 +256,14 @@ Do not invent people, affiliations, academic ranks, availability, open positions
       const response = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('OpenAlex unavailable');
       const payload = await response.json();
+      if (generation !== sessionGeneration.current) return;
       const papers = (payload.results || []).filter(p => p.title && Number(p.publication_year) <= new Date().getFullYear()).map(p => ({
         title: p.title, year: p.publication_year, link: p.doi || p.id,
         citations: p.cited_by_count || 0,
       }));
       setEvidence(prev => ({ ...prev, [authorId]: { loading: false, papers, error: '' } }));
     } catch {
+      if (generation !== sessionGeneration.current) return;
       setEvidence(prev => ({ ...prev, [authorId]: { loading: false, papers: [], error: 'Unable to load verified publications. Try again.' } }));
     }
   };
@@ -246,49 +293,34 @@ Kind regards,
   };
 
   const saveResearcher = async (r) => {
-    const openalexId = r.openalex_id || r.id;
+    const initiatingOwnerId = ownerId;
+    if (!initiatingOwnerId) {
+      toast({ title: 'Sign in to save researchers', variant: 'destructive' });
+      return;
+    }
+    const generation = sessionGeneration.current;
     const projectId = searchParams.get('project_id');
     try {
-      const project = projectId ? await base44.entities.Project.get(projectId) : null;
-      let existing = null;
-      try {
-        const matches = await base44.entities.SavedResearcher.filter({ openalex_id: openalexId }, '-created_date', 1);
-        existing = Array.isArray(matches) ? matches.find(item => item.openalex_id === openalexId) || matches[0] : null;
-      } catch {
-        // Continue with a new library record if the duplicate lookup is unavailable.
-      }
-      if (existing) {
-        if (project && existing.project_id && existing.project_id !== project.id) {
-          toast({ title: 'Already linked to another project', description: 'The researcher was left in their current project.' });
-          return;
-        }
-        if (project && !existing.project_id) {
-          await base44.entities.SavedResearcher.update(existing.id, { project_id: project.id, project_title: project.title || '' });
-          toast({ title: `Added to ${project.title || 'project'}`, description: 'Researcher saved to your Library.' });
-          return;
-        }
-        toast({ title: project ? 'Already in this project' : 'Researcher already in Library' });
-        return;
-      }
-      await base44.entities.SavedResearcher.create({
-        openalex_id: openalexId,
-        source: 'OpenAlex',
-        name: r.name,
-        institution: r.institution,
-        country: r.country,
-        research_areas: r.research_areas,
-        research_topics_source: r.research_topics_source || '',
-        openalex_topics: r.openalex_topics || [],
-        works_count: r.works_count,
-        citation_count: r.citation_count,
-        profile_url: r.profile_url,
-        orcid: r.orcid || '',
-        biography: r.biography || '',
-        profile_photo_url: r.profile_photo_url || '',
-        ...(project ? { project_id: project.id, project_title: project.title || '' } : {}),
+      const project = projectId ? await base44.entities.Project.get(projectId, initiatingOwnerId) : null;
+      if (generation !== sessionGeneration.current) return;
+      const outcome = await saveResearcherCandidate({
+        entities: base44.entities,
+        researcher: r,
+        project,
+        ownerId: initiatingOwnerId,
       });
-      toast({ title: project ? `Added to ${project.title || 'project'}` : 'Researcher saved to library' });
+      if (generation !== sessionGeneration.current) return;
+      if (outcome.status === 'already_linked') {
+        toast({ title: 'Already linked to another project', description: 'The researcher was left in their current project.' });
+      } else if (outcome.status === 'already_in_project') {
+        toast({ title: 'Already in this project' });
+      } else if (outcome.status === 'already_saved') {
+        toast({ title: 'Researcher already in Library' });
+      } else {
+        toast({ title: project ? `Added to ${project.title || 'project'}` : 'Researcher saved to Library' });
+      }
     } catch (error) {
+      if (generation !== sessionGeneration.current) return;
       toast({ title: 'Could not save researcher', description: error?.message || 'Please try again.', variant: 'destructive' });
     }
   };

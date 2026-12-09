@@ -5,8 +5,8 @@ import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
  * publication or announcement supports the associated scientific claim.
  */
 export function assertPitchDeckEvidenceReferences(deck, papers = [], funding = []) {
-  if (!deck || !Array.isArray(deck.slides) || deck.slides.length !== 10) {
-    throw new Error('Pitch deck must contain exactly ten slides.');
+  if (!deck || !Array.isArray(deck.slides) || deck.slides.length < 1 || deck.slides.length > 30) {
+    throw new Error('Presentation must contain between one and thirty slides.');
   }
   const availableIds = [
     ...papers.slice(0, 10).map((_, i) => ({ id: 'P' + (i + 1) })),

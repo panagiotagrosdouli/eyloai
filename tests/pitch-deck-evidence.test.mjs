@@ -29,7 +29,8 @@ test('fabricated citations in speaker notes, bullets, or evidence list are rejec
   assert.throws(() => assertPitchDeckEvidenceReferences({ slides: unlisted }, [], [{}]), /missing from the slide evidence list/);
 });
 
-test('ten complete slides are required; generated references cannot imply verification', () => {
-  assert.throws(() => assertPitchDeckEvidenceReferences({ slides: slides().slice(0, 9) }, [], []), /exactly ten/);
-  assert.throws(() => assertPitchDeckEvidenceReferences({ slides: [{ title: 'T' }] }, [], []), /exactly ten/);
+test('editable presentations allow one to thirty slides while generated references cannot imply verification', () => {
+  assert.throws(() => assertPitchDeckEvidenceReferences({ slides: [] }, [], []), /one and thirty/);
+  assert.throws(() => assertPitchDeckEvidenceReferences({ slides: Array.from({ length: 31 }, () => slides()[0]) }, [], []), /one and thirty/);
+  assert.throws(() => assertPitchDeckEvidenceReferences({ slides: [{ title: 'T' }] }, [], []), /format was incomplete/);
 });

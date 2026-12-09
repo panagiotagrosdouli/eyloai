@@ -2,6 +2,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { saveScholarlyPaper } from '@/lib/research-gap-literature-save.mjs';
+import { claimProjectCreation, clearProjectCreationOperationId, getProjectCreationOperationId } from '@/lib/project-creation-lock.mjs';
 import { publicationTypeLabel } from '@/lib/publication-type-label';
 import { summarizeDiscoveryProjectOutcomes } from '@/lib/discovery-project-outcomes.mjs';
 import { motion } from 'framer-motion';
@@ -86,6 +87,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     }
   };
   const [creatingProject, setCreatingProject] = useState(false);
+  const projectCreationLock = useRef(false);
   const [projectCreated, setProjectCreated] = useState(null);
   const [savingSearch, setSavingSearch] = useState(false);
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
@@ -223,13 +225,21 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   };
 
   const createProject = async () => {
+    // Claim synchronously: React state does not update until after this event
+    // turn, so two rapid clicks could otherwise issue duplicate inserts.
+    if (!claimProjectCreation(projectCreationLock)) return;
     setCreatingProject(true);
     let createdProject = null;
+    let expectedOwnerId = null;
+    let operationStorage = null;
     try {
       const owner = await base44.auth.me();
       if (!owner?.id) throw new Error('Sign in before creating a project.');
-      const expectedOwnerId = owner.id;
+      expectedOwnerId = owner.id;
+      try { operationStorage = window.localStorage; } catch { /* Optional cross-session recovery. */ }
+      const operationId = await getProjectCreationOperationId(expectedOwnerId, results.query, operationStorage);
       const project = await base44.entities.Project.create({
+        id: operationId,
         title: results.query || 'New Research Project',
         goal: results.query,
         eyra_analysis: results.goal_analysis || '',
@@ -311,6 +321,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         });
         return;
       }
+      await clearProjectCreationOperationId(expectedOwnerId, results.query, operationStorage, operationId);
       setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
@@ -338,6 +349,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         toast({ title: 'Could not create project', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
       }
     } finally {
+      projectCreationLock.current = false;
       setCreatingProject(false);
     }
   };

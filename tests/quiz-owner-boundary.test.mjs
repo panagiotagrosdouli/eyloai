@@ -34,3 +34,11 @@ test('linked learning attempts cannot attach a fallback quiz to the original les
   assert.match(source, /setDetailRefresh\(value => value \+ 1\)/);
   assert.match(source, /Reload this quiz\? Unsubmitted answers will be discarded/);
 });
+
+test('quiz review exposes persisted progress and lets the owner revisit a saved attempt', () => {
+  assert.match(source, /summarizeQuizAttempts\(attempts, selectedQuizId, questions\)/);
+  assert.match(source, /id="quiz-attempt-history"/);
+  assert.match(source, /Best recent score/);
+  assert.match(source, /Recent average/);
+  assert.match(source, /Latest change/);
+});

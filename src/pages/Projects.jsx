@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -48,15 +48,18 @@ export default function Projects() {
   const [loadError, setLoadError] = useState('');
   const [hasMoreProjects, setHasMoreProjects] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const loadGenerationRef = useRef(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
   useEffect(() => {
+    const ownerId = user?.id;
     setProjects([]);
     setHasMoreProjects(false);
     setLoadingMore(false);
-    if (user?.id) void loadProjects(user.id);
+    if (ownerId) void loadProjects(ownerId);
     else setLoading(false);
+    return () => { loadGenerationRef.current += 1; };
   }, [user?.id]);
 
   useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
@@ -78,42 +81,45 @@ export default function Projects() {
 
   const loadProjects = async (ownerId = user?.id) => {
     if (!ownerId || ownerId !== user?.id) return;
+    const generation = ++loadGenerationRef.current;
     setLoading(true);
+    setLoadingMore(false);
     setLoadError('');
     setError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
-      if (ownerId !== user?.id) return;
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       setProjects([]);
       setHasMoreProjects(false);
       setLoadError(failure?.message || 'Projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoading(false);
+      if (generation === loadGenerationRef.current && ownerId === user?.id) setLoading(false);
     }
   };
 
   const loadOlderProjects = async () => {
     const ownerId = user?.id;
     if (!ownerId || loadingMore || !hasMoreProjects) return;
+    const generation = loadGenerationRef.current;
     setLoadingMore(true);
     setLoadError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, projects.length, ownerId);
-      if (ownerId !== user?.id) return;
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       setProjects(current => {
         const existingIds = new Set(current.map(project => project.id));
         return [...current, ...page.items.filter(project => !existingIds.has(project.id))];
       });
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       setLoadError(failure?.message || 'Older projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoadingMore(false);
+      if (generation === loadGenerationRef.current && ownerId === user?.id) setLoadingMore(false);
     }
   };
 
@@ -158,12 +164,17 @@ export default function Projects() {
   const deleteProject = async (id, e) => {
     e.preventDefault();
     e.stopPropagation();
+    const ownerId = user?.id;
+    const generation = loadGenerationRef.current;
+    if (!ownerId) return;
     if (!window.confirm('Delete this project? This cannot be undone.')) return;
     try {
-      await base44.entities.Project.delete(id);
+      await base44.entities.Project.delete(id, ownerId);
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       setProjects(prev => prev.filter(p => p.id !== id));
       toast({ title: 'Project deleted' });
     } catch (deleteError) {
+      if (generation !== loadGenerationRef.current || ownerId !== user?.id) return;
       toast({ title: 'Could not delete project', description: deleteError?.message || 'Please try again.', variant: 'destructive' });
     }
   };

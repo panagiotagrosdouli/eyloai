@@ -86,6 +86,20 @@ export function verifyRecurringTaskCompletionReceipt(receipt, expected = {}) {
   return { completed, next };
 }
 
+/** Verify that the server atomically removed the full, owner-scoped habit series. */
+/** @param {unknown} receipt @param {{habitId?: string, ownerId?: string}} [expected] */
+export function verifyHabitSeriesDeletionReceipt(receipt, expected = {}) {
+  const { habitId, ownerId } = expected;
+  if (![habitId, ownerId].every(value => typeof value === 'string' && UUID.test(value))) throw invalidReceipt();
+  const result = requireRecord(receipt);
+  if (result.habit_id !== habitId || result.series_id !== habitId || result.owner_id !== ownerId
+      || !Array.isArray(result.deleted_ids) || result.deleted_ids.length < 1) throw invalidReceipt();
+  const ids = result.deleted_ids;
+  if (ids.some(id => typeof id !== 'string' || !UUID.test(id))
+      || new Set(ids).size !== ids.length || !ids.includes(habitId)) throw invalidReceipt();
+  return { habitId, seriesId: habitId, deletedIds: ids };
+}
+
 /** Check the project's atomic write receipt against the exact selected saved papers. */
 /** @param {unknown} receipt @param {{ownerId?: string, papers?: Array<{paper_id?: string}>}} [expected] */
 export function verifyResearchProjectCreationReceipt(receipt, expected = {}) {

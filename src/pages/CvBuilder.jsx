@@ -5,9 +5,10 @@ import { useAuth } from "@/lib/AuthContext";
 import regularFontUrl from "pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url";
 import boldFontUrl from "pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf?url";
 import { getUsableSession } from "@/lib/supabaseClient";
-import { CV_TAG, EMPTY_CV, createCvDocx, createCvPdf, cvPlainText, parseCvNote, serializeCv, validateCvDraft } from "@/lib/cv-builder.mjs";
+import { CV_TAG, CV_TEMPLATES, EMPTY_CV, createCvDocx, createCvPdf, cvPlainText, parseCvNote, serializeCv, validateCvDraft } from "@/lib/cv-builder.mjs";
 
 const fields = [
+  ["template", "CV template", "select"],
   ["name", "Full name", "text"], ["headline", "Professional headline", "text"],
   ["email", "Email", "email"], ["location", "Location", "text"],
   ["website", "Website (HTTPS)", "url"], ["summary", "Professional summary", "textarea"],
@@ -135,7 +136,7 @@ export default function CvBuilder() {
       {error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error} <button type="button" className="underline" onClick={() => void load(owner)}>Reload saved versions</button></p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       <form onSubmit={event => { void save(event); }} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap gap-2"><button className={`${button} bg-primary text-primary-foreground`} disabled={busy || loading || !dirty}>Save private CV</button><button type="button" className={button} disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved CV edits and start a new CV?")) return; draftRef.current = { ...EMPTY_CV }; setSelected(null); setDraft(draftRef.current); setError(""); setNotice(""); }}>New CV</button><button type="button" className={button} disabled={busy} onClick={exportPdf}>Export PDF</button><button type="button" className={button} disabled={busy} onClick={() => void exportDocx()}>Export DOCX</button></div>
-        {fields.map(([key, label, type]) => <label key={key} className="block text-sm font-medium">{label}{type === "textarea" ? <textarea className={control} rows={key === "summary" ? 4 : 6} maxLength={12000} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} /> : <input className={control} type={type} maxLength={key === "name" ? 160 : 254} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} />}</label>)}
+        {fields.map(([key, label, type]) => <label key={key} className="block text-sm font-medium">{label}{type === "select" ? <select className={control} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })}>{Object.entries(CV_TEMPLATES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select> : type === "textarea" ? <textarea className={control} rows={key === "summary" ? 4 : 6} maxLength={12000} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} /> : <input className={control} type={type} maxLength={key === "name" ? 160 : 254} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} />}</label>)}
       </form>
       <section aria-label="CV preview" className="rounded-2xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Preview</h2><pre className="mt-3 whitespace-pre-wrap break-words text-sm">{cvPlainText(draft)}</pre></section>
       <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/workspace/careers">Back to career search</Link>

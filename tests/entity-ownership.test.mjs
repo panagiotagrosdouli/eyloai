@@ -37,15 +37,21 @@ test('entity creation derives owner from validated session, not caller payload',
   assert.match(create, /await currentUser\(\)/);
   assert.match(create, /expectedOwnerId && user\.id !== expectedOwnerId/);
   assert.match(create, /splitPayload\(payload\)/);
-  assert.match(create, /const stableId = \['watchlists', 'monitoring_discoveries', 'notifications'\]/);
+  assert.match(create, /const stableId = \['projects', 'watchlists', 'monitoring_discoveries', 'notifications'\]/);
   assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
-  assert.match(create, /JSON\.stringify\(existing\.data\) === JSON\.stringify\(write\.data\)/);
+  assert.match(create, /table === 'projects' && stableId[\s\S]*?eq\('user_id', user\.id\)[\s\S]*?isExactOwnerCreateReplay/);
+  assert.match(create, /isExactOwnerCreateReplay\(existing, \{ ownerId: user\.id, stableId, data: write\.data \}\)/);
+  assert.ok(create.indexOf("if (table === 'projects' && stableId)") < create.indexOf('await assertCreateAllowed(table, user)'),
+    'an exact retry must return before plan limits are checked');
 });
 
-test('profile edits preserve custom canonical data without copying it into auth metadata', () => {
-  const update = methodBody('async updateMe(patch)', '\n  },\n};');
+test('profile edits preserve custom canonical data and onboarding writes stay owner-bound', () => {
+  const update = methodBody('async updateMe(patch, { expectedUserId', '\n  },\n};');
   assert.match(update, /select\('user_id,data'\)/);
   assert.match(update, /data: \{ \.\.\.existingData, \.\.\.next \}/);
   assert.match(update, /client\.auth\.updateUser\(\{ data: next \}\)/);
+  assert.match(update, /expectedUserId && user\.id !== expectedUserId/);
+  assert.match(update, /expectedUserId && current\.id !== expectedUserId/);
+  assert.match(update, /authWrite = syncAuthMetadata\s*\?/);
   assert.doesNotMatch(update, /auth\.updateUser\(\{ data: profileRow\.data \}\)/);
 });

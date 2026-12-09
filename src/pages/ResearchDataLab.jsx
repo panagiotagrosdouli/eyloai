@@ -37,6 +37,7 @@ import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/res
 import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
 
 import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
+import { buildResearchFigureVerificationManifest } from '@/lib/research-figure-provenance.mjs';
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 
@@ -399,6 +400,8 @@ export default function ResearchDataLab() {
   const [chartColumn, setChartColumn] = useState('');
   const [figureLabels, setFigureLabels] = useState({ title: '', yAxisLabel: '' });
   const [figureError, setFigureError] = useState('');
+  const [figureMessage, setFigureMessage] = useState('');
+  const [figureVerifying, setFigureVerifying] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
@@ -483,6 +486,7 @@ export default function ResearchDataLab() {
   const displayedFigureYAxis = figureLabels.yAxisLabel.trim() || selectedChartColumn;
   const exportFigure = () => {
     setFigureError('');
+    setFigureMessage('');
     try {
       const svg = buildResearchFigureSvg(selectedChartColumn, plottedRows, { title: displayedFigureTitle, yAxisLabel: displayedFigureYAxis });
       const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -491,6 +495,44 @@ export default function ResearchDataLab() {
       document.body.append(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) { setFigureError(cause.message || 'Figure export failed.'); }
+  };
+  const exportFigureVerification = async () => {
+    if (figureVerifying || !dataset || !plottedRows.length) return;
+    const snapshot = {
+      column: selectedChartColumn,
+      title: displayedFigureTitle,
+      yAxisLabel: displayedFigureYAxis,
+      rows: plottedRows.map(item => ({ row: item.row, value: item.value })),
+      source: fileDigest ? buildResearchDataProvenance({
+        fileName: filename, byteLength: fileBytes, sha256: fileDigest,
+        rowCount: dataset.rows.length, columnCount: dataset.headers.length,
+      }) : null,
+    };
+    setFigureVerifying(true);
+    setFigureError('');
+    setFigureMessage('');
+    try {
+      const svg = buildResearchFigureSvg(snapshot.column, snapshot.rows, {
+        title: snapshot.title, yAxisLabel: snapshot.yAxisLabel,
+      });
+      const manifest = await buildResearchFigureVerificationManifest({ ...snapshot, svg });
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json;charset=utf-8' }));
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'research-figure-integrity.json';
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setFigureMessage('Integrity manifest exported: it binds the SVG and plotted values to their SHA-256 digests. Digests do not validate scientific claims.');
+    } catch (cause) {
+      setFigureError(cause.message || 'Figure integrity export failed.');
+    } finally {
+      setFigureVerifying(false);
+    }
   };
   const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
   const barWidth = Math.max(2, Math.min(28, barStep * 0.7));
@@ -1108,10 +1150,12 @@ export default function ResearchDataLab() {
               {selectedChartColumn ? (
                 <div className="mt-4">
                   <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Figure title<input aria-label="Figure title" maxLength={200} value={figureLabels.title} placeholder={displayedFigureTitle} onChange={event => setFigureLabels(previous => ({ ...previous, title: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label><label className="text-sm">Y-axis label or units<input aria-label="Y-axis label or units" maxLength={200} value={figureLabels.yAxisLabel} placeholder={displayedFigureYAxis} onChange={event => setFigureLabels(previous => ({ ...previous, yAxisLabel: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label></div>
-                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows. The optional integrity manifest hashes the SVG, plotted values and original CSV fingerprint when available.</p>
                   <p className="mt-2 text-center text-sm font-medium">{displayedFigureTitle} · {displayedFigureYAxis}</p>
                   <button type="button" disabled={!plottedRows.length} onClick={exportFigure} className="mt-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">Export editable SVG</button>
+                  <button type="button" disabled={!plottedRows.length || figureVerifying} onClick={() => void exportFigureVerification()} className="ml-2 mt-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50" aria-label="Export scientific figure integrity manifest">{figureVerifying ? 'Hashing figure…' : 'Export integrity manifest'}</button>
                   {figureError && <p role="alert" className="mt-2 text-sm text-destructive">{figureError}</p>}
+                  {figureMessage && <p role="status" className="mt-2 text-sm text-muted-foreground">{figureMessage}</p>}
                   <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${displayedFigureYAxis} by row number`} preserveAspectRatio="none">
                     <title>{displayedFigureTitle}</title>
                     {[0, 1, 2, 3, 4].map((tick) => {

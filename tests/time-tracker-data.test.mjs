@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { durationSeconds, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries } from '../src/lib/time-tracker-data.mjs';
+import { durationSeconds, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries, updateTimeEntryDetails } from '../src/lib/time-tracker-data.mjs';
 
 test('manual time entries validate local times and normalize to UTC', () => {
   const value = normalizeManualTimeEntry({ description: '  Read papers  ', started_at: '2027-02-02T09:30', ended_at: '2027-02-02T10:15', timezone: 'Europe/Athens', project_id: 'p1' });
@@ -226,4 +226,26 @@ test('migrated timers never bypass a missing or denied transition RPC', async ()
   await assert.rejects(transitionTimeEntry(client, entry, 'u1', 'stop'), /database migration/);
   client.rpc = async () => ({ error: { code: '42501', message: 'access denied' } });
   await assert.rejects(transitionTimeEntry(client, entry, 'u1', 'stop'), error => error.code === '42501' && error.message === 'access denied');
+});
+
+test('completed entry edits are owner scoped, compare-and-set, validated, and preserve recorded time', async () => {
+  const entry = { id: 'e1', user_id: 'u1', description: 'Old', project_id: null, life_task_id: null,
+    started_at: '2027-01-04T09:00:00Z', ended_at: '2027-01-04T10:00:00Z',
+    pause_intervals: [{ started_at: '2027-01-04T09:30:00Z', ended_at: '2027-01-04T09:40:00Z' }], updated_at: '2027-01-04T10:01:00Z' };
+  const predicates = []; let patch;
+  const query = { update(value) { patch = value; return this; }, eq(key, value) { predicates.push([key, value]); return this; },
+    select() { return this; }, async maybeSingle() { return { data: { ...entry, ...patch, updated_at: '2027-01-04T10:02:00Z' } }; } };
+  const client = { from(table) { assert.equal(table, 'time_entries'); return query; } };
+  await assert.rejects(updateTimeEntryDetails(client, entry, 'u2', { description: 'Edit' }), /access denied/);
+  await assert.rejects(updateTimeEntryDetails(client, { ...entry, ended_at: null }, 'u1', { description: 'Edit' }), /access denied/);
+  await assert.rejects(updateTimeEntryDetails(client, entry, 'u1', { description: '  ' }), /1–500/);
+  const updated = await updateTimeEntryDetails(client, entry, 'u1', { description: '  Corrected work  ', project_id: 'p1', life_task_id: 't1' });
+  assert.deepEqual(patch, { description: 'Corrected work', project_id: 'p1', life_task_id: 't1' });
+  assert.deepEqual(predicates, [['id','e1'], ['user_id','u1'], ['updated_at',entry.updated_at], ['ended_at',entry.ended_at]]);
+  assert.equal(updated.started_at, entry.started_at); assert.equal(updated.ended_at, entry.ended_at);
+  assert.deepEqual(updated.pause_intervals, entry.pause_intervals);
+  query.maybeSingle = async () => ({ data: null });
+  await assert.rejects(updateTimeEntryDetails(client, entry, 'u1', { description: 'stale edit' }), /another tab/);
+  query.maybeSingle = async () => ({ data: { ...entry, ...patch, user_id: 'u2' } });
+  await assert.rejects(updateTimeEntryDetails(client, entry, 'u1', { description: 'bad receipt' }), /could not be verified/);
 });

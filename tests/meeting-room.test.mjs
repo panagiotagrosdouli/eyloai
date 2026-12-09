@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import handler from '../api/meeting-room.js';
 
 function responseRecorder() {
@@ -140,11 +140,12 @@ test('host join derives its own room even when stored JSON names a different roo
   const originalFetch = globalThis.fetch;
   const meetingId = '123e4567-e89b-12d3-a456-426614174000';
   const owner = '123e4567-e89b-12d3-a456-426614174003';
+  const sessionId = '123e4567-e89b-12d3-a456-426614174004';
   const foreignRoom = 'eylo-' + 'a'.repeat(36);
   globalThis.fetch = async input => {
     const url = String(input);
     if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner, email: 'host@example.test' });
-    if (url.includes('/rest/v1/meetings?')) return Response.json([{ id: meetingId, user_id: owner, data: { native_status: 'live', livekit_room_name: foreignRoom } }]);
+    if (url.includes('/rest/v1/meetings?')) return Response.json([{ id: meetingId, user_id: owner, data: { native_status: 'live', livekit_session_id: sessionId, livekit_room_name: foreignRoom } }]);
     throw Error('Unexpected request');
   };
   try {
@@ -152,8 +153,32 @@ test('host join derives its own room even when stored JSON names a different roo
     await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { action: 'join', meetingId } }, response);
     assert.equal(response.statusCode, 200);
     assert.notEqual(response.body.roomName, foreignRoom);
+    const expectedRoom = `eylo-${createHmac('sha256', 'test-api-secret').update(`${meetingId}:${owner}:${sessionId}`).digest('hex').slice(0, 36)}`;
+    assert.equal(response.body.roomName, expectedRoom);
+    const oldRoom = `eylo-${createHmac('sha256', 'test-api-secret').update(`${meetingId}:${owner}`).digest('hex').slice(0, 36)}`;
+    assert.notEqual(response.body.roomName, oldRoom, 'a previous session room cannot be reused');
     const claims = JSON.parse(Buffer.from(response.body.token.split('.')[1], 'base64url').toString('utf8'));
     assert.equal(claims.video.room, response.body.roomName);
     assert.equal(claims.video.roomAdmin, true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('a live legacy meeting without a session id cannot mint a join token', async () => {
+  setMeetingEnv();
+  const originalFetch = globalThis.fetch;
+  const meetingId = '123e4567-e89b-12d3-a456-426614174000';
+  const owner = '123e4567-e89b-12d3-a456-426614174003';
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: owner, email: 'host@example.test' });
+    if (url.includes('/rest/v1/meetings?')) return Response.json([{ id: meetingId, user_id: owner, data: { native_status: 'live' } }]);
+    throw Error('A legacy room must not trigger membership or media requests');
+  };
+  try {
+    const response = responseRecorder();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { action: 'join', meetingId } }, response);
+    assert.equal(response.statusCode, 409);
+    assert.match(response.body.error, /restart this meeting/i);
+    assert.equal(response.body.token, undefined);
   } finally { globalThis.fetch = originalFetch; }
 });

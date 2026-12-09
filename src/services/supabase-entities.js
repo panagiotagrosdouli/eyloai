@@ -7,9 +7,10 @@ import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/le
 import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
-import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
+import { verifyHabitSeriesDeletionReceipt, verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
 import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
 import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
+import { isExactOwnerCreateReplay } from '@/lib/stable-create-replay.mjs';
 
 const ENTITY_SCHEMAS = {
   Project: { table: 'projects' },
@@ -260,18 +261,29 @@ function entityRepository({ table }) {
       if (expectedOwnerId && user.id !== expectedOwnerId) {
         throw Object.assign(new Error('The signed-in account changed. Reload this workspace.'), { code: 'ENTITY_OWNER_CHANGED' });
       }
-      await assertCreateAllowed(table, user);
       const write = splitPayload(payload);
-      const stableId = ['watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
+      const stableId = ['projects', 'watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
         ? payload.id : null;
+      if (table === 'projects' && stableId) {
+        const { data: existing, error: lookupError } = await requireSupabase().from(table)
+          .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
+        if (lookupError) throw workspaceDataError(lookupError);
+        if (existing) {
+          if (isExactOwnerCreateReplay(existing, { ownerId: user.id, stableId, data: write.data })) return rowToEntity(existing);
+          throw Object.assign(new Error('This project creation request already exists with different content. Open Projects and verify it before retrying.'), { code: 'PROJECT_IDEMPOTENCY_CONFLICT' });
+        }
+      }
+      // A retry that already created this exact project must resolve before
+      // plan limits are counted; otherwise a successful first insert at the
+      // limit could look like a failed retry and invite another user action.
+      await assertCreateAllowed(table, user);
       const { data, error } = await requireSupabase().from(table)
         .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
       if (error && stableId && error.code === '23505') {
         const { data: existing, error: lookupError } = await requireSupabase().from(table)
           .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
-        if (!lookupError && existing?.id === stableId && existing.user_id === user.id
-          && JSON.stringify(existing.data) === JSON.stringify(write.data)) return rowToEntity(existing);
+        if (!lookupError && isExactOwnerCreateReplay(existing, { ownerId: user.id, stableId, data: write.data })) return rowToEntity(existing);
       }
       if (error) throw workspaceDataError(error);
       const entity = rowToEntity(data);
@@ -373,6 +385,19 @@ function entityRepository({ table }) {
         next: verified.next ? rowToEntity(verified.next) : null,
       };
     },
+    async deleteHabitSeries(habitId, expectedOwnerId = null) {
+      if (table !== 'life_tasks') throw new Error('Habit series deletion is only available for Life tasks.');
+      const user = await currentUser();
+      if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
+      const { data, error } = await requireSupabase().rpc('delete_life_habit_series', { p_habit_id: habitId });
+      if (error) throw workspaceDataError(error);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+      const receipt = verifyHabitSeriesDeletionReceipt(data, { habitId, ownerId: user.id });
+      const after = await currentUser();
+      if (after.id !== user.id) throw Object.assign(new Error('The signed-in account changed during habit deletion.'), { code: 'ENTITY_OWNER_CHANGED' });
+      workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
+      return receipt;
+    },
     async delete(entityId, expectedOwnerId = null) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) {
@@ -446,10 +471,17 @@ export const supabaseProfile = {
     };
   },
 
-  async updateMe(patch) {
+  /** @param {Record<string, any>} patch @param {{expectedUserId?: string, syncAuthMetadata?: boolean}} [options] */
+  async updateMe(patch, { expectedUserId, syncAuthMetadata = true } = {}) {
     const client = requireSupabase();
     const user = await currentUser();
+    if (expectedUserId && user.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const current = await this.me();
+    if (expectedUserId && current.id !== expectedUserId) {
+      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
     const next = pickProfileFields({ ...current, ...patch });
     const storedProfile = await client.from('profiles')
       .select('user_id,data')
@@ -482,7 +514,9 @@ export const supabaseProfile = {
       profileWrite = normalizeLegacyProfileWrite(legacyWrite);
     }
     const savedProfile = assertCanonicalProfileWrite(profileWrite);
-    const authWrite = await client.auth.updateUser({ data: next });
+    const authWrite = syncAuthMetadata
+      ? await client.auth.updateUser({ data: next })
+      : { data: null, error: null };
     if (authWrite.error) {
       console.warn('Auth metadata update failed; canonical workspace profile saved', {
         code: authWrite.error.code,

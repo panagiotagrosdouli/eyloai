@@ -16,7 +16,7 @@ import ProjectDocumentWorkspace, {
 } from "@/components/projects/ProjectDocumentWorkspace";
 import {
   createPersonalToken,
-  evaluateSheetCell,
+  evaluateWorkbookCell,
   runRecoveryChecks,
   searchCanonicalMemory,
   sheetCsv,
@@ -244,7 +244,7 @@ export function Spreadsheet() {
       key={id}
       id={id}
       title="Spreadsheets"
-      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN, MAX, COUNT, MEDIAN and PRODUCT over numeric cell ranges (text produces an error), for example =SUM(A1:A3). No scripts or external links execute."
+      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN, MAX, COUNT, MEDIAN and PRODUCT over numeric ranges, including another sheet such as =SUM('Sheet 2'!A1:A3). No scripts or external links execute."
       read={readWorkbook}
       patch={workbookPatch}
       compare={compareWorkbook}
@@ -266,7 +266,7 @@ function WorkbookEditor(state) {
       <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
       <button type="button" className={button} disabled={busy || sheets.length < 2} onClick={() => { if (!window.confirm('Remove this sheet from the workbook draft?')) return; try { setDraft(removeWorkbookSheet(draft, index)); setSelected(Math.max(0, index - 1)); } catch (failure) { setError(failure.message); } }}>Remove selected sheet</button>
     </div>
-    <p className="text-xs text-muted-foreground">Up to eight sheets; formulas reference only the current sheet. Save Spreadsheets to persist all sheets. Save pending changes before exporting. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
+    <p className="text-xs text-muted-foreground">Up to eight sheets. Formulas can reference ranges on the current or another sheet. Save Spreadsheets to persist all sheets. Save pending changes before exporting. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
     <SheetEditor key={index} {...state} workbookDraft={draft} sheetIndex={index} draft={sheets[index]} setDraft={sheet => setDraft(previous => replaceWorkbookSheet(previous, index, sheet))} />
   </div>;
 }
@@ -338,8 +338,8 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
           onClick={() => {
             if (busy) return;
             try {
-              const { sheet } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
-              downloadWorkspace(sheetCsv(sheet, true), "eylo-workbook-values.csv", "text/csv");
+              const { sheet, workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(sheetCsv(sheet, true, workbook, sheetIndex), "eylo-workbook-values.csv", "text/csv");
             } catch (failure) { setError(failure.message || "CSV export failed."); }
           }}
         >
@@ -444,7 +444,7 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
                 {row.map((cell, c) => (
                   <td key={c} className="p-1">
                     {showValues ? (
-                      <span>{evaluateSheetCell(draft, r, c)}</span>
+                      <span>{evaluateWorkbookCell(workbookDraft, sheetIndex, r, c)}</span>
                     ) : (
                       <input
                         aria-label={`Cell ${String.fromCharCode(65 + c)}${r + 1}`}

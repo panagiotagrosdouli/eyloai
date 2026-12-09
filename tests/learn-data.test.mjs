@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '../src/lib/learn-data.mjs';
+import { buildLearningStudyTask, normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse } from '../src/lib/learn-data.mjs';
+
+test('lesson study tasks retain saved course and lesson links and validate optional dates', () => {
+  const course = { id: '11111111-1111-4111-8111-111111111111', title: 'Methods course' };
+  const lesson = { id: '22222222-2222-4222-8222-222222222222', title: 'Inspect evidence', objective: 'Record methods and limitations' };
+  assert.deepEqual(buildLearningStudyTask(course, lesson, '2027-01-15'), {
+    title: 'Inspect evidence',
+    description: 'Learning objective: Record methods and limitations',
+    status: 'todo', priority: 'normal', recurrence: 'none', area: 'study', kind: 'syllabus',
+    course: 'Methods course', syllabus_item: 'Inspect evidence', due_date: '2027-01-15', project_id: null,
+    source_learning_course_id: course.id, source_learning_lesson_id: lesson.id,
+  });
+  assert.equal(buildLearningStudyTask(course, lesson).due_date, null);
+  assert.throws(() => buildLearningStudyTask(course, lesson, '2027-02-30'), /valid calendar date/);
+  assert.throws(() => buildLearningStudyTask({ ...course, id: 'foreign' }, lesson), /saved course and lesson/);
+});
 
 test('course metadata is trimmed and bounded', () => {
   assert.deepEqual(normalizeLearningCourse({ title: ' Methods ', subject: ' Study design ', description: ' A course ' }), { title: 'Methods', subject: 'Study design', description: 'A course' });
