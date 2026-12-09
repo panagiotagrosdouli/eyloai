@@ -11,3 +11,11 @@ test('Opportunity Radar preserves official facts and binds async actions to the 
   assert.match(source, /scanOperation.current\?\.abort\(\)/);
   assert.match(source, /signal: operation.signal/);
 });
+
+
+test('public search excludes private profile and AI ranking is opt-in', () => {
+  assert.match(source, /useState\(false\);[\s\S]*scannedQuery/);
+  assert.match(source, /const searchQuery = publicQuery.trim\(\)/);
+  assert.match(source, /if \(allowAi && verified.length > 0\)/);
+  assert.match(source, /me\?\.id !== ownerId/);
+});
