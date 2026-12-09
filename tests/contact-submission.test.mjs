@@ -44,6 +44,8 @@ test('explicit disabled-service and validation responses do not report acceptanc
   await assert.rejects(submitContactInquiry(url, form, async () => reply(503, { error: 'The contact form is currently unavailable. Please try again later.' })), /has not been sent/);
   await assert.rejects(submitContactInquiry(url, form, async () => reply(400, { error: 'Please complete all fields with valid information.' })), /check your information/);
   await assert.rejects(submitContactInquiry(url, form, async () => reply(403, { error: 'Invalid request origin.' })), /request was rejected/i);
+  await assert.rejects(submitContactInquiry(url, form, async () => reply(429, { error: 'Contact request limit reached. Please try again later.' })), /contact request limit.*has not been sent/i);
+  await assert.rejects(submitContactInquiry(url, form, async () => reply(429, { error: 'gateway error' })), /could not be confirmed/i);
 });
 
 test('contact times out and aborts even when fetch never settles', async () => {
