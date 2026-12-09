@@ -1032,7 +1032,11 @@ try {
   await filesPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
   await filesPage.goto(`${baseUrl}/files`);
   await filesPage.getByRole('heading', { name: 'EYLO Files' }).waitFor();
-  await filesPage.locator('input[type="file"]').setInputFiles({ name: 'protocol.txt', mimeType: 'text/plain', buffer: Buffer.from('version one') });
+  // Use the real enabled upload control. Setting a hidden input directly
+  // while the owner-bound initial load is pending bypasses the UI guard.
+  const firstFileChooser = filesPage.waitForEvent('filechooser');
+  await filesPage.getByRole('button', { name: 'Add a file', exact: true }).click();
+  await (await firstFileChooser).setFiles({ name: 'protocol.txt', mimeType: 'text/plain', buffer: Buffer.from('version one') });
   await filesPage.getByText('protocol.txt', { exact: true }).waitFor();
   assert.equal(fileRows.length, 1);
   assert.equal(versionRows.length, 1);
