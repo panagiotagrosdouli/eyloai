@@ -34,3 +34,22 @@ export function removeWorkbookSheet(workbook, index) {
   if (workbook.version !== 2 || workbook.sheets.length < 2 || !Number.isInteger(index) || index < 0 || index >= workbook.sheets.length) throw new Error('Keep at least one sheet.');
   return validateWorkbook({ ...workbook, sheets: workbook.sheets.filter((_, i) => i !== index) });
 }
+
+/** A sheet index is only an identity inside the exact workbook snapshot.
+ * Use the same structural comparison as ProjectDocumentWorkspace's dirty check.
+ */
+export function savedWorkbookMatchesDraft(saved, draft) {
+  return Boolean(saved && draft && JSON.stringify(saved) === JSON.stringify(draft));
+}
+
+export function requireSavedWorkbookExport(saved, draft, index) {
+  if (!savedWorkbookMatchesDraft(saved, draft)) {
+    throw new Error('Save your workbook changes before exporting.');
+  }
+  const workbook = validateWorkbook(saved);
+  const sheets = workbookSheets(workbook);
+  if (!Number.isInteger(index) || index < 0 || index >= sheets.length) {
+    throw new Error('Choose a saved sheet before exporting.');
+  }
+  return { workbook, sheet: sheets[index], index };
+}

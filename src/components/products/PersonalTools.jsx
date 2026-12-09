@@ -1,4 +1,4 @@
-import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbookSheet, removeWorkbookSheet, replaceWorkbookSheet, MAX_WORKBOOK_SHEETS } from '@/lib/multi-sheet-workbook.mjs';
+import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbookSheet, removeWorkbookSheet, replaceWorkbookSheet, MAX_WORKBOOK_SHEETS, savedWorkbookMatchesDraft, requireSavedWorkbookExport } from '@/lib/multi-sheet-workbook.mjs';
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
@@ -266,16 +266,19 @@ function WorkbookEditor(state) {
       <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
       <button type="button" className={button} disabled={busy || sheets.length < 2} onClick={() => { if (!window.confirm('Remove this sheet from the workbook draft?')) return; try { setDraft(removeWorkbookSheet(draft, index)); setSelected(Math.max(0, index - 1)); } catch (failure) { setError(failure.message); } }}>Remove selected sheet</button>
     </div>
-    <p className="text-xs text-muted-foreground">Up to eight sheets. Formulas can reference ranges on the current or another sheet. Save Spreadsheets to persist all sheets. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
-    <SheetEditor key={index} {...state} workbook={draft} sheetIndex={index} draft={sheets[index]} setDraft={sheet => setDraft(previous => replaceWorkbookSheet(previous, index, sheet))} />
+    <p className="text-xs text-muted-foreground">Up to eight sheets. Formulas can reference ranges on the current or another sheet. Save Spreadsheets to persist all sheets. Save pending changes before exporting. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
+    <SheetEditor key={index} {...state} workbookDraft={draft} sheetIndex={index} draft={sheets[index]} setDraft={sheet => setDraft(previous => replaceWorkbookSheet(previous, index, sheet))} />
   </div>;
 }
-function SheetEditor({ project, workbook, draft, setDraft, busy, setError, sheetIndex }) {
+function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, sheetIndex }) {
   const [showValues, setShowValues] = useState(false);
+  const savedWorkbook = readWorkbook(project);
+  const exportReady = !busy && savedWorkbookMatchesDraft(savedWorkbook, workbookDraft);
   const exportWorkbook = (evaluated) => {
     try {
-      const sheet = readWorkbook(project);
-      const bytes = createWorkbookXlsx(sheet, evaluated);
+      if (busy) return;
+      const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+      const bytes = createWorkbookXlsx(workbook, evaluated);
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = evaluated ? "eylo-workbook-values.xlsx" : "eylo-workbook.xlsx";
@@ -331,34 +334,34 @@ function SheetEditor({ project, workbook, draft, setDraft, busy, setError, sheet
         <button className={button} onClick={() => setShowValues(!showValues)}>
           {showValues ? "Show formulas / edit" : "Show evaluated values"}
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              sheetCsv(workbookSheets(readWorkbook(project))[sheetIndex] || workbookSheets(readWorkbook(project))[0], true, readWorkbook(project), sheetIndex),
-              "eylo-workbook-values.csv",
-              "text/csv",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { sheet, workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(sheetCsv(sheet, true, workbook, sheetIndex), "eylo-workbook-values.csv", "text/csv");
+            } catch (failure) { setError(failure.message || "CSV export failed."); }
+          }}
         >
           Export saved values CSV
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              JSON.stringify(readWorkbook(project), null, 2),
-              "eylo-workbook.json",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(JSON.stringify(workbook, null, 2), "eylo-workbook.json");
+            } catch (failure) { setError(failure.message || "JSON export failed."); }
+          }}
         >
           Export saved workbook JSON
         </button>
-        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
-        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
 
 
       </div>
+      <p className="text-xs text-muted-foreground" role="status">{exportReady ? 'Exports use the saved workbook and selected sheet.' : 'Save your workbook changes and resolve any conflicts before exporting.'}</p>
       <label className="block text-sm">CSV delimiter
         <select className={input} value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
           <option value="auto">Detect automatically</option><option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
@@ -441,7 +444,7 @@ function SheetEditor({ project, workbook, draft, setDraft, busy, setError, sheet
                 {row.map((cell, c) => (
                   <td key={c} className="p-1">
                     {showValues ? (
-                      <span>{evaluateWorkbookCell(workbook, sheetIndex, r, c)}</span>
+                      <span>{evaluateWorkbookCell(workbookDraft, sheetIndex, r, c)}</span>
                     ) : (
                       <input
                         aria-label={`Cell ${String.fromCharCode(65 + c)}${r + 1}`}

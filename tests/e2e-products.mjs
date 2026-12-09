@@ -554,10 +554,14 @@ try {
     await page.getByLabel("Cell A1", { exact: true }).fill("2");
     await page.getByLabel("Cell A2", { exact: true }).fill("3");
     await page.getByLabel("Cell B1", { exact: true }).fill("=SUM(A1:A2)");
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isDisabled(), true);
     await page
       .getByRole("button", { name: "Save Spreadsheets", exact: true })
       .click();
     await page.getByText("Spreadsheets saved.", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isEnabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isEnabled(), true);
     await page.reload();
     assert.equal(
       await page.getByLabel("Cell B1", { exact: true }).inputValue(),

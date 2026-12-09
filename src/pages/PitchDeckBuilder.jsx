@@ -3,7 +3,9 @@ import { addPitchDeckSlide, duplicatePitchDeckSlide, editPitchDeckSlide, movePit
 import { createPitchDeckPptx } from '@/lib/pitch-deck-pptx.mjs';
 import { assertPitchDeckEvidenceReferences, pitchDeckSourceRecords } from '@/lib/pitch-deck-evidence.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { createPitchDeckOperationGate } from '@/lib/pitch-deck-operations.mjs';
 import { jsPDF } from 'jspdf';
 import {
   ArrowDown, ArrowUp, Copy, Download, ExternalLink, FilePlus2, FileText, Loader2, Sparkles,
@@ -36,6 +38,18 @@ const SLIDE_SCHEMA = {
 };
 
 export default function PitchDeckBuilder() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private presentation workspace.</div>;
+  return <OwnedPitchDeckBuilder key={user.id} />;
+}
+
+function OwnedPitchDeckBuilder() {
+  const gate = useRef(null);
+  if (!gate.current) gate.current = createPitchDeckOperationGate();
+  useEffect(() => {
+    const current = gate.current;
+    return () => { current.cancel(); };
+  }, []);
   const [idea, setIdea] = useState('');
   const [audience, setAudience] = useState('research funders and innovation partners');
   const [ask, setAsk] = useState('');
@@ -58,7 +72,10 @@ export default function PitchDeckBuilder() {
 
   const generate = async (event) => {
     event.preventDefault();
-    if (loading || importing || editing || !idea.trim()) return;
+    if (gate.current.busy() || loading || importing || editing || !idea.trim()) return;
+    if (deck && edited && !window.confirm('Replace this edited presentation with a new generated deck? Export your current changes first if needed.')) return;
+    const operation = gate.current.begin();
+    if (!operation) return;
     const submittedIdea = idea.trim();
     const submittedAudience = audience.trim();
     const submittedAsk = ask.trim();
@@ -67,9 +84,10 @@ export default function PitchDeckBuilder() {
 
     try {
       const [papersResult, fundingResult] = await Promise.allSettled([
-        searchAllPapers(submittedIdea),
-        searchFundingOpportunities(submittedIdea, 8),
+        searchAllPapers(submittedIdea, { signal: operation.signal }),
+        searchFundingOpportunities(submittedIdea, 8, { signal: operation.signal }),
       ]);
+      if (!gate.current.isCurrent(operation)) return;
       const papers = papersResult.status === 'fulfilled' ? papersResult.value.slice(0, 10) : [];
       const funding = fundingResult.status === 'fulfilled' ? fundingResult.value.items.slice(0, 8) : [];
 
@@ -104,7 +122,9 @@ Rules:
 - A funding slide may mention only supplied F records and must say eligibility requires official verification.
 - Keep bullets concise and speaker notes practical.`,
         response_json_schema: SLIDE_SCHEMA,
+        signal: operation.signal,
       });
+      if (!gate.current.isCurrent(operation)) return;
       const validatedDeck = assertPitchDeckEvidenceReferences(result, papers, funding);
       setDeck(validatedDeck);
       setEditing(null);
@@ -114,21 +134,25 @@ Rules:
       setDeckContext({ audience: submittedAudience, ask: submittedAsk });
       // Do not persist private draft content in a shared browser key. Use explicit exports.
     } catch (generationError) {
-      setError(generationError?.message || 'The pitch deck could not be generated.');
+      if (gate.current.isCurrent(operation)) setError(generationError?.message || 'The pitch deck could not be generated.');
     } finally {
-      setLoading(false);
+      if (gate.current.finish(operation)) setLoading(false);
     }
   };
 
   const importReport = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || loading || importing || editing) return;
+    if (!file || gate.current.busy() || loading || importing || editing) return;
     if (deck && !window.confirm('Replace the displayed presentation with this JSON report? Export your current changes first if needed.')) return;
+    const operation = gate.current.begin();
+    if (!operation) return;
     setImporting(true);
     try {
       if (file.size > MAX_PITCH_REPORT_BYTES) throw new Error('Presentation report exceeds 1 MB.');
-      const restored = parsePitchDeckReport(await file.text());
+      const text = await file.text();
+      if (!gate.current.isCurrent(operation)) return;
+      const restored = parsePitchDeckReport(text);
       setDeck(restored.deck);
       setSources(restored.sources);
       setDeckQuery(restored.query);
@@ -138,12 +162,12 @@ Rules:
       setAsk(restored.context.ask);
       setEdited(true);
       setError('');
-    } catch (failure) { setError(failure?.message || 'Presentation report could not be opened.'); }
-    finally { setImporting(false); }
+    } catch (failure) { if (gate.current.isCurrent(operation)) setError(failure?.message || 'Presentation report could not be opened.'); }
+    finally { if (gate.current.finish(operation)) setImporting(false); }
   };
 
   const applySlideEdit = () => {
-    if (!editing || loading) return;
+    if (!editing || gate.current.busy() || loading || importing) return;
     try {
       const updated = editPitchDeckSlide(deck, editing.index, { ...editing, bullets: editing.bulletText.split('\n').map(line => line.trim()).filter(Boolean) }, sources.papers, sources.funding);
       setDeck(updated);
@@ -154,7 +178,7 @@ Rules:
   };
 
   const updateSlides = (operation) => {
-    if (!deck || editing || loading || importing) return;
+    if (!deck || editing || gate.current.busy() || loading || importing) return;
     try {
       setDeck(operation(deck, sources.papers, sources.funding));
       setEdited(true);
@@ -267,6 +291,7 @@ Rules:
           {loading ? 'Retrieving evidence and drafting…' : 'Generate sourced deck'}
         </button>
       </form>
+      {(loading || importing) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3" role="status"><p className="text-sm text-muted-foreground">{loading ? 'Preparing a sourced presentation…' : 'Opening presentation…'}</p><button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium" onClick={() => { gate.current.cancel(); setLoading(false); setImporting(false); setError(''); }}>Cancel {loading ? 'generation' : 'import'}</button></div>}
 
       <div className="mt-4 rounded-xl border border-border p-3">
         <label className="block text-sm font-semibold">Open saved EYLO presentation (JSON)
@@ -280,7 +305,7 @@ Rules:
         <section className="mt-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="font-heading text-xl font-bold">{deck.deck_title}</h2><p className="text-xs text-muted-foreground">{deck.deck_subtitle} · {sources.papers.length} papers · {sources.funding.length} funding records</p></div>
-            <div className="flex flex-wrap gap-2"><button type="button" onClick={() => updateSlides((current, papers, funding) => addPitchDeckSlide(current, papers, funding))} disabled={Boolean(editing) || deck.slides.length >= 30} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold"><FilePlus2 size={14} /> Add slide</button><button type="button" onClick={exportJson} disabled={Boolean(editing)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export editable data (JSON)</button><button type="button" onClick={exportPptx} disabled={Boolean(editing)} className="min-h-11 rounded-xl border border-border px-3 text-xs font-semibold">Export PowerPoint</button><button type="button" onClick={exportPdf} disabled={Boolean(editing)} className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background"><Download size={13} /> Export PDF</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={() => updateSlides((current, papers, funding) => addPitchDeckSlide(current, papers, funding))} disabled={loading || importing || Boolean(editing) || deck.slides.length >= 30} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold"><FilePlus2 size={14} /> Add slide</button><button type="button" onClick={exportJson} disabled={Boolean(editing)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export editable data (JSON)</button><button type="button" onClick={exportPptx} disabled={Boolean(editing)} className="min-h-11 rounded-xl border border-border px-3 text-xs font-semibold">Export PowerPoint</button><button type="button" onClick={exportPdf} disabled={Boolean(editing)} className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-xs font-semibold text-background"><Download size={13} /> Export PDF</button></div>
           </div>
           <p className="mb-4 text-xs text-muted-foreground">{loading ? 'Generating a replacement. Your previous deck is still available.' : idea.trim() !== deckQuery || audience.trim() !== deckContext.audience || ask.trim() !== deckContext.ask ? 'Inputs have changed. The displayed deck and exports still use the last successfully generated concept.' : 'Exports use the displayed deck and its retrieved source records.'}</p>
           {edited && <p role="status" className="mb-3 text-xs text-muted-foreground">User-edited draft. Changes are included in exports, but are not saved to an account. Recheck all claims against the cited sources.</p>}
