@@ -22,28 +22,31 @@ The rollout has no zero-interruption compatibility window for onboarding-goal sa
 
 ### Cumulative open-PR audit reconciliation
 
-| Current open-PR class (55 PRs) | Count | Treatment |
+| Current GitHub open-PR class (57 PRs) | Count | Treatment |
 |---|---:|---|
-| Fully source-reviewed at the current recorded exact head | 22 | Individually identified in `docs/integration/product-matrix.json`; this includes the Phase 8 review of #898 at `d5feaf501928edf5a66aaa0727285af8324cd9e9`. |
+| Fully source-reviewed at the current recorded exact head | 23 | Individually identified in the product matrix. Includes the 22 carried forward from the 55-PR snapshot and stacked fix #901 at exact head `a039ca79de37b77085fa1cb42d5181a6baf14a21`. |
 | Partially reviewed at exact recorded heads | 6 | #814, #660, #209, #199, #197, #117. |
-| Previously reviewed but now requiring revalidation | 0 | All identified current open heads match their recorded review SHA after the #898 review was refreshed. |
-| No individually attributable source review | 27 | Exact PR numbers and current head SHAs are retained in the product matrix. |
+| Previously reviewed but requiring revalidation | 0 | All identified current open heads match their recorded review SHA. |
+| No individually attributable source review (functional PRs) | 27 | Exact PR numbers and current head SHAs are retained in the product-matrix manifest. |
+| Documentation-only audit package, not included in functional source-review count | 1 | This draft PR #902 updates these canonical records and remains for owner review. |
 | Superseded (overlapping disposition) | 2 | #868 and #830: implementation/documentation is replaced by current main. |
 | Already incorporated in merged #896 (overlapping disposition) | 3 | #892, #893 and #895 changes are integrated in main; keep the source PRs open until owner closure after hosted acceptance. |
 
-The 22 fully reviewed current open PRs are #892, #893, #895, #894, #868, #830, #785, #784, #783, #782, #781, #780, #490, #528, #597, #621, #384, #898, #323, #324, #320 and #319. Their exact reviewed SHAs and individual assessments are listed in the product-matrix manifest. #896 is a separate 23rd unique fully reviewed PR in the cumulative history; it is merged at `1aa51a7c74f340cd160d555c57d4ea38fcc93d1d`. The open-PR arithmetic is 22 + 6 + 27 = 55. The seven PRs claimed in the earlier “20/54” report have no retained PR numbers or reviewed SHAs; they remain historical and non-additive, so they are neither counted nor subtracted. This reconciles the previous 20/54 and 13/55 reports without discarding identified evidence or double-counting.
+The open-PR arithmetic is 23 + 6 + 27 + 1 documentation-only = 57. The 23 fully reviewed functional PRs are #892, #893, #895, #894, #868, #830, #785, #784, #783, #782, #781, #780, #490, #528, #597, #621, #384, #898, #323, #324, #320, #319 and #901. Their exact reviewed SHAs and individual assessments are listed in the product-matrix manifest. #901 is stacked on #898; its 3-file fix received source review, while exact-head Product Quality was still running at this snapshot. #896 is a separate 24th unique fully reviewed PR in cumulative history and is merged at `1aa51a7c74f340cd160d555c57d4ea38fcc93d1d`.
+
+The earlier Phase 7 audit was 55 open PRs: 22 full, 6 partial and 27 without attributable review. Since then #901 and this draft documentation PR #902 appeared. The seven PRs claimed in the earlier “20/54” report have no retained PR numbers or reviewed SHAs; they remain historical and non-additive, so they are neither counted nor subtracted. This reconciles the previous 20/54, 13/55 and 22/55 reports without discarding identified evidence or double-counting.
 
 ### Seven-PR backlog cleanup review
 
 | PR | Exact reviewed source SHA | Equivalent current-main evidence | Remaining unique implementation | Owner closure recommendation |
 |---|---|---|---|---|
 | #868 | `a7e8e714071398a157f2d85febbb495bc6e627a8` | `tests/e2e-company-landing.mjs`; this PR changes only that browser check and tracker notes. | None; its resize/overflow browser instrumentation is already represented. | Close as superseded after owner review. |
-| #830 | `664a8bef005808cbc7aadd550d3962db9de982e4` | Current `docs/EYLO_MASTER_EXECUTION_TRACKER.md` and `docs/integration/product-matrix.json`. | None; the short initial tracker has been replaced by the canonical, later execution history. | Close as superseded after owner review. |
+| #830 | `664a8bef005808cbc7aadd550d3962db9de982e4` | Current `docs/EYLO_MASTER_EXECUTION_TRACKER.md` and `docs/integration/product-matrix.json`. | None; the short initial tracker has been replaced by canonical, later execution history. | Close as superseded after owner review. |
 | #490 | `ef6ea666ad13620ced81c60a14597744d9b71689` | `src/lib/full-platform-readiness.mjs`, `src/lib/route-source-inventory.mjs`, `scripts/check-full-platform-readiness.mjs`, and their tests; current command is `npm run release:full-platform`. | No unique functional implementation; old release evidence is superseded by current fail-closed reports. | Close as represented after owner review. |
 | #528 | `d971c6cb4a11e2f2194029274a11c43b6fb7ad1e` | `src/pages/TaskAutomations.jsx`, `src/lib/auth/authRequestDeadline.mjs`, `src/lib/eyra-provider-recovery.mjs`, `src/lib/monitoring-records.mjs`, `src/lib/workspace-export.mjs` and corresponding tests. | None found in the PR’s functional scope. | Close as represented after owner review. |
-| #597 | `d02c4f268011c5d47a957bad16b34997e57d7b92` | `scripts/files-hosted-ab-core.mjs`, `scripts/files-hosted-ab.mjs`, `tests/files-hosted-ab.test.mjs`, and `src/lib/deployment-probe.mjs`. | No unique implementation; hosted two-account acceptance remains an external prerequisite and is not implied by the fixture tests. | Close as represented after owner review; preserve the guarded runner on main. |
+| #597 | `d02c4f268011c5d47a957bad16b34997e57d7b92` | `scripts/files-hosted-ab-core.mjs`, `scripts/files-hosted-ab.mjs`, `tests/files-hosted-ab.test.mjs`, and `src/lib/deployment-probe.mjs`. | No unique runner code; hosted two-account execution is still required and is not proven by fixtures. | Close as represented after owner review; preserve the guarded runner on main. |
 | #621 | `a4e8173988bdd493fef20e1355abf245082966d5` | `src/lib/grant-proposal-workflow.mjs`, `src/components/projects/ResearchProposalBuilder.jsx`, and `tests/grant-proposal-workflow.test.mjs`. | None found; hosted grant-provider and persistence acceptance remains separate. | Close as represented after owner review. |
-| #384 | `033675836ced7a5eb9d1fb86827359c1fe976996` | `scripts/stamp-release.mjs`, `src/lib/deployment-probe.mjs`, fail-closed capability/readiness modules, and release identity tests. | No unique safe implementation; hosted billing remains disabled pending staging acceptance. | Conditionally close after owner accepts the evolved staging-gated replacement. |
+| #384 | `033675836ced7a5eb9d1fb86827359c1fe976996` | `scripts/stamp-release.mjs`, `src/lib/deployment-probe.mjs`, fail-closed capability/readiness modules, and release identity tests. | No unique safe implementation; hosted billing remains disabled pending staging. | Conditionally close after owner accepts the evolved staging-gated replacement. |
 
 Source evidence: each SHA above is the recorded PR head in the product matrix; PR-to-main file comparisons were made against main `20bdca0d57eb4a27d4ac6bbc8de36def76bce87a`. The current main checkout contains the named equivalent files. No PR was closed.
 
@@ -470,3 +473,5 @@ The Phase 7 eight-PR batch added four full and four partial reviews to the prior
 
 Owner must configure: verified staging project capacity/identity and access; reconciled migration history plus backup/restore; Vercel Preview build availability; Auth Site URL, redirect allow-list and verified email sender/provider; server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; for AI acceptance, `OPENAI_API_KEY`, `OPENAI_MODEL` and an approved budget; for billing test acceptance, `EYLO_BILLING_TEST_ENABLED=1`, test-mode `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, test price IDs and HTTPS webhook URL. Never copy production credentials to staging. Local disposable PostgreSQL and fixture-backed CI are free engineering alternatives, but neither proves hosted auth, RLS or Preview acceptance. Engineering can continue on local tests, migration review, UI work and source audit while these are configured.
 
+
+- Newly opened stacked PR #901 is based on #898 head `d5feaf501928edf5a66aaa0727285af8324cd9e9` and at exact head `a039ca79de37b77085fa1cb42d5181a6baf14a21`. Its source change makes stale completion cleanup remove the stored operation ID only when it still matches the operation that completed, protecting a newer retry. Exact Product Quality run `48314987920` was in progress at the time of this audit. Keep #901 separate from frozen #898; no merge/retarget was performed.
