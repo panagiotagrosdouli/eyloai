@@ -3,8 +3,21 @@
 import { createInterface } from 'node:readline';
 const states = new Set(['23502','23503','23505','23514','42501','40001','42P01','42703','42883','22012','P0001','XX000']);
 const counts = new Map();
+let migrationCount = 0;
+let lastMigration = '';
+let acceptanceCount = 0;
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of lines) {
+  const migration = line.match(/^APPLIED locally: ([A-Za-z0-9_.-]+)$/);
+  if (migration) {
+    migrationCount += 1;
+    lastMigration = migration[1];
+    continue;
+  }
+  if (line.startsWith('PASS: ')) {
+    acceptanceCount += 1;
+    continue;
+  }
   if (!/error|constraint|foreign key|deleting user|auth\.users/i.test(line)) continue;
   const match = line.match(/\bSQLSTATE\s*[:=]?\s*([0-9A-Z]{5})\b/i) || line.match(/\bERROR:\s+([0-9A-Z]{5}):/);
   const code = match?.[1]?.toUpperCase();
@@ -12,5 +25,7 @@ for await (const line of lines) {
   counts.set(label, (counts.get(label) || 0) + 1);
 }
 console.log('Disposable Auth/PostgreSQL diagnostics (metadata only):');
+if (migrationCount) console.log(`Migrations applied before failure: ${migrationCount}; last: ${lastMigration}`);
+if (acceptanceCount) console.log(`Completed database acceptance sections: ${acceptanceCount}`);
 if (!counts.size) console.log('No matching error context.');
 for (const [label, count] of [...counts].sort()) console.log(`${label}: ${count}`);
