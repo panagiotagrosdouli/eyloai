@@ -49,6 +49,7 @@
     "20261204190000_universal_learning_search.sql",
     "20261204200000_supervision_first_revision_validation.sql",
     "20261204210000_supervision_idempotent_submission.sql",
+    "20261205090000_atomic_habit_series_deletion.sql",
     "20261208110000_onboarding_goal_owner_binding.sql"
   ],
   "files": [
@@ -366,9 +367,9 @@
     },
     {
       "name": "20261205090000_atomic_habit_series_deletion.sql",
-      "sha256": "c5c2a64881aab9740c43e14d78bca4524f424154fdb61ae972638970ebc9c775",
-      "classification": "excluded-pending-review",
-      "reason": "Atomic owner-scoped recurring habit deletion is not yet verified by disposable PostgreSQL concurrency tests; keep out of canonical replay and never authorize hosted application until verified."
+      "sha256": "77ca90a58377a0365a66e255b7e678842d89505866cd0394e2106b87ebd962e7",
+      "classification": "canonical-local-replay",
+      "reason": "Exercise the owner/series lock, concurrent completion and deletion, and owner isolation in disposable PostgreSQL only. Hosted migration application remains unauthorized."
     },
     {
       "name": "20261208110000_onboarding_goal_owner_binding.sql",
