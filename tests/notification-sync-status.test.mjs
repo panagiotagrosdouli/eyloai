@@ -49,3 +49,16 @@ test('notifications view subscribes to and announces persistence state', async (
   assert.match(page, /role="status"/);
   assert.match(page, /aria-live="polite"/);
 });
+
+
+test('notifications bind rendered cache and mutations to the initiating owner', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const page = await readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../src/lib/monitoring-service.js', import.meta.url), 'utf8');
+  assert.match(page, /<OwnedNotifications key=\{user.id\} ownerId=\{user.id\}/);
+  assert.match(page, /isRadarCacheOwner\(localStorage, ownerId\)/);
+  assert.match(page, /monitoringStore.markAllRead\(ownerId\)/);
+  assert.match(page, /monitoringStore.markNotification\(item.id, \{ dismissed: true, read: true \}, ownerId\)/);
+  assert.match(service, /expectedOwnerId && !notificationCacheMatchesOwner\(expectedOwnerId\)/);
+  assert.match(service, /const unread = items.filter\(item => !item.dismissed && !item.read\)/);
+});

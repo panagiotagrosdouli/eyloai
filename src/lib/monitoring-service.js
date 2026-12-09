@@ -114,6 +114,10 @@ function persistDelete(bucket, itemId) {
   enqueueWrite(bucket, itemId, 'delete');
 }
 
+function notificationCacheMatchesOwner(ownerId) {
+  try { return isRadarCacheOwner(localStorage, ownerId); } catch { return false; }
+}
+
 export const monitoringStore = {
   watchlists: () => read(KEYS.watchlists),
   discoveries: () => read(KEYS.discoveries),
@@ -149,8 +153,22 @@ export const monitoringStore = {
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   deleteWatchlist(itemId) { persistDelete('watchlists', itemId); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },
+  markNotification(itemId, patch, expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const current = items.find(item => item.id === itemId);
+    if (!current || Object.entries(patch).every(([key, value]) => current[key] === value)) return items;
+    persistUpdate('notifications', itemId, patch);
+    return write(KEYS.notifications, items.map(item => item.id === itemId ? { ...item, ...patch } : item));
+  },
+  markAllRead(expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const unread = items.filter(item => !item.dismissed && !item.read);
+    if (!unread.length) return items;
+    unread.forEach(item => persistUpdate('notifications', item.id, { read: true }));
+    return write(KEYS.notifications, items.map(item => !item.dismissed && !item.read ? { ...item, read: true } : item));
+  },
 };
 
 function signalStrength(entity, kind) {
