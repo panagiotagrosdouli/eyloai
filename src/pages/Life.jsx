@@ -41,6 +41,8 @@ function OwnedLife({ user }) {
   const focusedTaskRef = useRef('');
   const focusGeneration = useRef(0);
   const [loadingTarget, setLoadingTarget] = useState(false);
+  const [focusAttempt, setFocusAttempt] = useState(0);
+  const [focusFailed, setFocusFailed] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [today, setToday] = useState(localDateString);
   useEffect(() => {
@@ -97,6 +99,7 @@ function OwnedLife({ user }) {
 
   const reload = () => {
     if (operationRef.current || loadingRef.current || loadingTarget) return;
+    if (focusId && focusFailed) { focusedTaskRef.current = ''; setFocusAttempt(value => value + 1); return; }
     if (selected && dirty && !window.confirm('Reload the saved task? Unsaved edits will be discarded only if reload succeeds.')) return;
     void load();
   };
@@ -133,6 +136,13 @@ function OwnedLife({ user }) {
     return true;
   }), [tasks, filter, today]);
 
+  const clearFocus = () => {
+    if (!focusId) return;
+    const next = new URLSearchParams(params);
+    next.delete('focus');
+    setParams(next, { replace: true });
+  };
+
   const resetEditor = () => {
     if (operationRef.current || loadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
@@ -143,6 +153,7 @@ function OwnedLife({ user }) {
     setBaseline(EMPTY_TASK);
     setError('');
     setNotice('New task. Save it to add it to your Life workspace.');
+    clearFocus();
   };
 
   const resetEditorRef = useRef(resetEditor);
@@ -167,32 +178,44 @@ function OwnedLife({ user }) {
     setBaseline(next);
     setError('');
     setNotice('');
+    clearFocus();
   };
-  const chooseTaskRef = useRef(chooseTask);
-  chooseTaskRef.current = chooseTask;
   useEffect(() => {
-    if (!focusId) { focusedTaskRef.current = ''; if (loadingTarget) { focusGeneration.current += 1; setLoadingTarget(false); setNotice(''); } return; }
+    if (!focusId) {
+      focusedTaskRef.current = '';
+      setFocusFailed(false);
+      if (loadingTarget) { focusGeneration.current += 1; setLoadingTarget(false); }
+      return;
+    }
     if (loading || saving || !user?.id || focusedTaskRef.current === focusId) return;
     focusedTaskRef.current = focusId;
-    const match = tasks.find(task => String(task.id) === focusId);
-    if (match) { chooseTaskRef.current(match); return; }
-    if (dirty && !window.confirm('Discard unsaved changes to open the requested task?')) return;
+    if (dirty && !window.confirm('Discard unsaved changes to open the requested task?')) {
+      setFocusFailed(true);
+      return;
+    }
     const ownerId = ownerRef.current, generation = ++focusGeneration.current;
-    let cancelled = false;
+    let cancelled = false, settled = false;
+    setFocusFailed(false);
     setError(''); setNotice('Loading the requested private task…'); setLoadingTarget(true);
     void loadExactLifeTask({ repository: base44.entities.LifeTask, id: focusId, ownerId }).then(task => {
       if (cancelled || generation !== focusGeneration.current || ownerId !== ownerRef.current) return;
-      setTasks(current => current.some(item => item.id === task.id) ? current : sortLifeTasks([task, ...current]));
+      setTasks(current => sortLifeTasks([task, ...current.filter(item => item.id !== task.id)]));
       setSelected(task); setEditor(copyTask(task)); setBaseline(copyTask(task));
       setNotice('Opened the requested task.');
     }).catch(() => {
       if (cancelled || generation !== focusGeneration.current || ownerId !== ownerRef.current) return;
-      focusedTaskRef.current = ''; setNotice(''); setError(TASK_TARGET_ERROR);
-    }).finally(() => { if (!cancelled && ownerId === ownerRef.current) setLoadingTarget(false); });
-    return () => { cancelled = true; if (focusedTaskRef.current === focusId) focusedTaskRef.current = ''; };
-    // Target/owner/reload drive retrieval; typing and insertion must not cancel it.
+      setFocusFailed(true); setNotice(''); setError(TASK_TARGET_ERROR);
+    }).finally(() => {
+      settled = true;
+      if (!cancelled && generation === focusGeneration.current && ownerId === ownerRef.current) setLoadingTarget(false);
+    });
+    return () => {
+      cancelled = true;
+      if (!settled && generation === focusGeneration.current) { focusedTaskRef.current = ''; setLoadingTarget(false); }
+    };
+    // Target/owner/explicit retry drive retrieval; typing and list insertion must not cancel it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, loading, saving, user?.id]);
+  }, [focusId, loading, saving, user?.id, focusAttempt]);
 
   const saveTask = async event => {
     event.preventDefault();
@@ -237,6 +260,7 @@ function OwnedLife({ user }) {
       setTasks(current => current.filter(task => task.id !== selected.id));
       setSelected(null); setEditor(EMPTY_TASK); setBaseline(EMPTY_TASK);
       setNotice('Task deleted.');
+      clearFocus();
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The task could not be deleted. Retry in a moment.');
     } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
