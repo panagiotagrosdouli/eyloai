@@ -185,7 +185,8 @@ function OwnedStudyPlanner() {
   const save = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId || operationRef.current || loadingTarget) return;
+    if (!ownerId || operationRef.current) return;
+    if (loadingTarget) return;
     const operation = {};
     operationRef.current = operation;
     loadGeneration.current += 1;
@@ -218,7 +219,8 @@ function OwnedStudyPlanner() {
 
   const complete = async item => {
     const ownerId = ownerRef.current;
-    if (!ownerId || operationRef.current || loadingTarget) return;
+    if (!ownerId || operationRef.current) return;
+    if (loadingTarget) return;
     const operation = {};
     operationRef.current = operation;
     loadGeneration.current += 1;
