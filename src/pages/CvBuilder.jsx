@@ -28,6 +28,7 @@ function OwnedCvBuilder({ owner }) {
   const loadRef = useRef(null);
   const operationRef = useRef(null);
   const [autosaveBlocked, setAutosaveBlocked] = useState(false);
+  const [recoveryReady, setRecoveryReady] = useState(false);
   const draftRef = useRef(/** @type {Record<string, string>} */ ({ ...EMPTY_CV }));
   const [draft, setDraft] = useState(/** @type {Record<string, string>} */ ({ ...EMPTY_CV }));
   const [saved, setSaved] = useState([]);
@@ -41,7 +42,7 @@ function OwnedCvBuilder({ owner }) {
   const load = async (ownerId) => {
     if (!ownerId || ownerRef.current !== ownerId || operationRef.current || loadRef.current) return;
     const request = {}; loadRef.current = request;
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setRecoveryReady(false);
     try {
       const rows = await base44.entities.Note.list("-updated_date", 1000, ownerId);
       if (ownerRef.current !== ownerId || loadRef.current !== request) return;
@@ -49,7 +50,7 @@ function OwnedCvBuilder({ owner }) {
       const list = rows.filter(note => note.tags?.includes(CV_TAG) && parseCvNote(note));
       // Refreshing the list never replaces the open draft or its saved version.
       // Choose a confirmed record explicitly before resuming after an uncertain write.
-      setSaved(list);
+      setSaved(list); setRecoveryReady(true);
       if (rows.length >= 1000) setNotice("Showing CVs among the latest 1,000 Notes. Older CVs may exist.");
     } catch (failure) {
       if (ownerRef.current === ownerId) setError(failure?.message || "Saved CVs could not be loaded.");
@@ -66,7 +67,7 @@ function OwnedCvBuilder({ owner }) {
   }, [owner]);
 
   const open = (note) => {
-    if (operationRef.current || loadRef.current || note.user_id !== ownerRef.current) return;
+    if (operationRef.current || loadRef.current || (autosaveBlocked && !recoveryReady) || note.user_id !== ownerRef.current) return;
     if (dirty && !window.confirm("Discard unsaved CV edits and open this saved version?")) return;
     const value = /** @type {Record<string, string> | null} */ (parseCvNote(note));
     if (!value) return;
@@ -96,7 +97,7 @@ function OwnedCvBuilder({ owner }) {
         setDraft(cv);
       }
       setNotice(automatic ? "CV autosaved privately with Notes version history." : "CV saved privately with Notes version history.");
-    } catch (failure) { if (ownerRef.current === ownerId && operationRef.current === operation) { setAutosaveBlocked(true); setError(failure?.message || "CV save not verified. Your draft remains; reload saved versions before retrying."); } }
+    } catch (failure) { if (ownerRef.current === ownerId && operationRef.current === operation) { setAutosaveBlocked(true); setRecoveryReady(false); setError(failure?.message || "CV save not verified. Your draft remains; reload saved versions before retrying."); } }
     finally { if (operationRef.current === operation) { operationRef.current = null; setBusy(false); } }
   }, [busy, draft, selected, owner, loading, autosaveBlocked]);
   useEffect(() => {
@@ -118,7 +119,7 @@ function OwnedCvBuilder({ owner }) {
       setSaved((current) => current.filter((item) => item.id !== note.id));
       if (selected?.id === note.id) { draftRef.current = { ...EMPTY_CV }; setSelected(null); setDraft(draftRef.current); }
       setNotice("Saved CV deleted.");
-    } catch (failure) { if (ownerRef.current === ownerId) { setAutosaveBlocked(true); setError(failure?.message || "CV could not be deleted."); } }
+    } catch (failure) { if (ownerRef.current === ownerId) { setAutosaveBlocked(true); setRecoveryReady(false); setError(failure?.message || "CV could not be deleted."); } }
     finally { if (operationRef.current === operation) { operationRef.current = null; setBusy(false); } }
   };
   const exportPdf = async () => {
@@ -147,12 +148,12 @@ function OwnedCvBuilder({ owner }) {
       {error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error} <button type="button" className="underline" disabled={busy || loading} onClick={() => void load(owner)}>Reload saved versions</button></p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       {autosaveBlocked && <p role="status" className="text-sm text-muted-foreground">Saving is paused after an unconfirmed operation. Reload saved versions and explicitly open the correct CV before editing again. Export your current draft first if you need to keep its changes.</p>}
       <form onSubmit={event => { void save(event); }} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <div className="flex flex-wrap gap-2"><button className={`${button} bg-primary text-primary-foreground`} disabled={busy || loading || autosaveBlocked || !dirty}>Save private CV</button><button type="button" className={button} disabled={busy || loading} onClick={() => { if (operationRef.current || loadRef.current) return; if (autosaveBlocked && !window.confirm("An earlier operation may have saved a CV. Starting a new CV may create a duplicate. Have you checked the saved versions?")) return; if (dirty && !window.confirm("Discard unsaved CV edits and start a new CV?")) return; draftRef.current = { ...EMPTY_CV }; setSelected(null); setDraft(draftRef.current); setAutosaveBlocked(false); setError(""); setNotice(""); }}>New CV</button><button type="button" className={button} disabled={busy} onClick={exportPdf}>Export PDF</button><button type="button" className={button} disabled={busy} onClick={() => void exportDocx()}>Export DOCX</button></div>
+        <div className="flex flex-wrap gap-2"><button className={`${button} bg-primary text-primary-foreground`} disabled={busy || loading || autosaveBlocked || !dirty}>Save private CV</button><button type="button" className={button} disabled={busy || loading || (autosaveBlocked && !recoveryReady)} onClick={() => { if (operationRef.current || loadRef.current || (autosaveBlocked && !recoveryReady)) return; if (autosaveBlocked && !window.confirm("An earlier operation may have saved a CV. Starting a new CV may create a duplicate. Have you checked the saved versions?")) return; if (dirty && !window.confirm("Discard unsaved CV edits and start a new CV?")) return; draftRef.current = { ...EMPTY_CV }; setSelected(null); setDraft(draftRef.current); setAutosaveBlocked(false); setError(""); setNotice(""); }}>New CV</button><button type="button" className={button} disabled={busy} onClick={exportPdf}>Export PDF</button><button type="button" className={button} disabled={busy} onClick={() => void exportDocx()}>Export DOCX</button></div>
         {fields.map(([key, label, type]) => <label key={key} className="block text-sm font-medium">{label}{type === "textarea" ? <textarea className={control} rows={key === "summary" ? 4 : 6} maxLength={12000} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} /> : <input className={control} type={type} maxLength={key === "name" ? 160 : 254} value={draft[key]} onChange={(event) => setDraft((current) => { const next = { ...current, [key]: event.target.value }; draftRef.current = next; return next; })} />}</label>)}
       </form>
       <section aria-label="CV preview" className="rounded-2xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Preview</h2><pre className="mt-3 whitespace-pre-wrap break-words text-sm">{cvPlainText(draft)}</pre></section>
       <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/workspace/careers">Back to career search</Link>
     </section>
-    <aside className="h-fit rounded-2xl border border-border bg-card p-4"><h2 className="font-semibold">Saved CVs</h2>{loading ? <p role="status" className="mt-3 text-sm">Loading saved CVs…</p> : saved.length ? <ul className="mt-2 divide-y divide-border">{saved.map((note) => <li key={note.id} className="flex items-center gap-2 py-2"><button type="button" className="min-h-10 min-w-0 flex-1 truncate text-left text-sm text-primary underline" disabled={busy || loading} onClick={() => open(note)}>{parseCvNote(note)?.name || note.title}</button><button type="button" className="min-h-10 px-2 text-xs text-destructive" disabled={busy || loading || autosaveBlocked} onClick={() => void remove(note)}>Delete</button></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No saved CVs yet.</p>}{selected && <p className="mt-3 text-xs text-muted-foreground">Editing saved version · Updates use compare-and-set and retain prior note versions.</p>}</aside>
+    <aside className="h-fit rounded-2xl border border-border bg-card p-4"><h2 className="font-semibold">Saved CVs</h2>{loading ? <p role="status" className="mt-3 text-sm">Loading saved CVs…</p> : saved.length ? <ul className="mt-2 divide-y divide-border">{saved.map((note) => <li key={note.id} className="flex items-center gap-2 py-2"><button type="button" className="min-h-10 min-w-0 flex-1 truncate text-left text-sm text-primary underline" disabled={busy || loading || (autosaveBlocked && !recoveryReady)} onClick={() => open(note)}>{parseCvNote(note)?.name || note.title}</button><button type="button" className="min-h-10 px-2 text-xs text-destructive" disabled={busy || loading || autosaveBlocked} onClick={() => void remove(note)}>Delete</button></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No saved CVs yet.</p>}{selected && <p className="mt-3 text-xs text-muted-foreground">Editing saved version · Updates use compare-and-set and retain prior note versions.</p>}</aside>
   </main>;
 }
