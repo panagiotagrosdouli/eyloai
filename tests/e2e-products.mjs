@@ -575,6 +575,24 @@ try {
     console.log(
       "PASS fixture: Spreadsheet real cell editing, saved formula, reload and evaluated aggregate.",
     );
+    await page.goto(host + "/notes");
+    await page.getByRole("heading", { name: "Notes", exact: true }).waitFor();
+    await page.getByLabel("Note title", { exact: true }).fill("First save fixture note");
+    await page.getByLabel("Note content", { exact: true }).fill("First revision");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.getByRole("heading", { name: "Version history", exact: true }).waitFor();
+    const firstSavedNote = tables.notes.find(row => row.data?.title === "First save fixture note");
+    assert.ok(firstSavedNote, "first save created a canonical note");
+    const firstSavedId = firstSavedNote.id;
+    await page.getByLabel("Note content", { exact: true }).fill("Second revision");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.waitForFunction(() => document.body.innerText.includes("Version history updates when note content changes."));
+    assert.equal(tables.notes.filter(row => row.data?.title === "First save fixture note").length, 1);
+    assert.equal(tables.notes.find(row => row.id === firstSavedId).data.content, "Second revision");
+    await page.reload();
+    await page.getByRole("button", { name: /First save fixture note/ }).click();
+    assert.equal(await page.getByLabel("Note content", { exact: true }).inputValue(), "Second revision");
+    console.log("PASS fixture: Notes first-save receipt adopts the saved record, next edit updates that record, and reload restores its content.");
     await page.goto(host + "/tools/memory");
     await page.getByRole("button", { name: "Load my saved sources" }).click();
     await page

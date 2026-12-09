@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { normalizeNote, noteMatchesTag, noteToMarkdown } from '@/lib/notes-domain.mjs';
+import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection } from '@/lib/notes-domain.mjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
@@ -56,6 +56,11 @@ function readSessionDraft(ownerId, noteId) {
 
 export default function Notes() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private notes.</div>;
+  return <OwnedNotes key={user.id} user={user} />;
+}
+
+function OwnedNotes({ user }) {
   const location = useLocation();
   const { search: locationSearch } = location;
   const navigate = useNavigate();
@@ -152,6 +157,12 @@ export default function Notes() {
       void loadWorkspace(user.id);
     }
     else setLoading(false);
+    return () => {
+      ownerRef.current = null;
+      selectionEpochRef.current += 1;
+      listEpochRef.current += 1;
+      savingRef.current = false;
+    };
   }, [user?.id]);
 
   const loadVersions = async (noteId, ownerId = ownerRef.current) => {
@@ -189,7 +200,7 @@ export default function Notes() {
   chooseNoteRef.current = chooseNote;
 
   useEffect(() => {
-    if (newDraftRequested || !focusId || loading || !user?.id || focusedNoteRef.current === focusId) return;
+    if (newDraftRequested || !focusId || loading || saving || savingRef.current || !user?.id || focusedNoteRef.current === focusId) return;
     focusedNoteRef.current = focusId;
     const match = notes.find(note => String(note.id) === focusId);
     if (match) { void chooseNoteRef.current(match); return; }
@@ -210,7 +221,7 @@ export default function Notes() {
     return () => { cancelled = true; if (focusedNoteRef.current === focusId) focusedNoteRef.current = ''; };
     // Owner, exact target and workspace reload drive requests; typing cannot cancel retrieval.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, loading, user?.id, newDraftRequested]);
+  }, [focusId, loading, saving, user?.id, newDraftRequested]);
 
   const createDraft = () => {
     if (savingRef.current) return;
@@ -299,8 +310,9 @@ export default function Notes() {
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
+      if (typeof saved?.id !== 'string' || !saved.id || (targetId && saved.id !== targetId)) throw new Error('Note save could not be confirmed. Your draft remains here.');
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
-      const sameTarget = selectedRef.current?.id === targetId && selectionEpochRef.current === targetEpoch;
+      const sameTarget = sameNoteSelection(selectedRef.current, targetId, selectionEpochRef.current, targetEpoch);
       if (sameTarget) {
         const newerEditsExist = !sameNote(editorRef.current, savedEditor) || tagInputRef.current !== savedTags;
         if (!newerEditsExist) {
@@ -308,6 +320,15 @@ export default function Notes() {
             window.sessionStorage.removeItem(sessionDraftKey(ownerId, targetId));
             window.sessionStorage.removeItem(sessionDraftKey(ownerId, saved.id));
           } catch { /* Browser storage can be unavailable. */ }
+        }
+        if (!targetId && newerEditsExist) {
+          // Move recovery to the created record before dropping the new-note slot.
+          try {
+            window.sessionStorage.setItem(sessionDraftKey(ownerId, saved.id), JSON.stringify({
+              version: 1, editor: editorRef.current, tagInput: tagInputRef.current, savedAt: Date.now(),
+            }));
+            window.sessionStorage.removeItem(sessionDraftKey(ownerId, null));
+          } catch { /* Retain the current editor if browser storage is unavailable. */ }
         }
         setSelected(saved);
         setBaseline(editorValue(saved));
@@ -367,8 +388,9 @@ export default function Notes() {
     savingRef.current = operation; setSaving(true); setError('');
     const epoch = selectionEpochRef.current;
     try {
-      await base44.entities.Note.delete(selected.id, ownerId);
-      if (ownerId !== ownerRef.current) return;
+      const receipt = await base44.entities.Note.delete(selected.id, ownerId);
+      if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
+      if (receipt?.id !== selected.id) throw new Error('Note deletion could not be confirmed.');
       setNotes(current => current.filter(note => note.id !== selected.id));
       try { window.sessionStorage.removeItem(sessionDraftKey(ownerId, selected.id)); } catch { /* Browser storage may be unavailable. */ }
       if (epoch !== selectionEpochRef.current) return;
