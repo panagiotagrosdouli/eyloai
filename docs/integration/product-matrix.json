@@ -4974,11 +4974,11 @@
   "current_pr_inventory": {
     "snapshot_date": "2026-12-09",
     "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
-    "open_pr_count": 57,
+    "open_pr_count": 56,
     "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
     "prior_snapshot_open_pr_count": 57,
     "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
-    "note": "Current GitHub REST inventory is 57 open PRs: 23 exact-head full functional source reviews, 6 partial, 27 without attributable functional review, and one draft docs-only #902. PR #901 is source-reviewed at exact head and stacked on #898. Seven unmapped historical claims remain non-additive."
+    "note": "Current GitHub REST inventory: 56 open PRs = 22 exact-head full functional source reviews, 6 partial, 27 without attributable functional review, and draft docs-only #902. #901 is closed as merged into candidate #898 (not main). Seven unmapped historical claims remain non-additive."
   },
   "phase6_execution_refresh": {
     "date": "2026-12-09",
@@ -5105,7 +5105,7 @@
       "history_risks": 4
     },
     "pr_audit": {
-      "current_open_count": 57,
+      "current_open_count": 56,
       "partially_reviewed": [
         {
           "pr": 814,
@@ -5138,7 +5138,7 @@
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted or subtracted because they may overlap identified reviews."
       },
       "open_without_recorded_review_evidence": 27,
-      "note": "Current GitHub inventory reconciled in Phase 8: 57 open PRs = 23 fully reviewed functional exact heads + 6 partial + 27 without attributable functional review + 1 docs-only #902. Cumulative full manifest has 24 unique PRs including merged #896. Seven older unmapped claims remain historical/non-additive.",
+      "note": "Current GitHub inventory reconciled in Phase 8: 56 open PRs = 22 fully reviewed exact heads + 6 partial + 27 without attributable functional review + 1 docs-only #902. Cumulative full manifest has 24 unique PRs, including merged #896 and #901 merged into candidate #898 (not main). Seven older unmapped claims remain historical/non-additive.",
       "review_records": [
         {
           "pr": 892,
@@ -5232,9 +5232,10 @@
         },
         {
           "pr": 898,
-          "review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
-          "assessment": "Re-reviewed at exact head d5feaf501928edf5a66aaa0727285af8324cd9e9: synchronous lock, durable owner/query operation UUID, exact owner+canonical payload replay before quota; added deterministic browser restart recovery after ambiguous post-commit failure. Build/Quality/disposable DB pass; Product Quality is running. Vercel source-filtered deployment listing is empty.",
-          "previous_review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4"
+          "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+          "assessment": "Exact head 88b935c38d074fde73d203c414bd801100a53bd2 re-reviewed: synchronously locked creation; owner/query id persists across browser restart; replay requires exact owner and canonical payload before quota. Includes the source-reviewed #901 expected-operation cleanup guard and ambiguous post-commit browser recovery regression. All four exact-head workflows pass; no usable Vercel Preview.",
+          "previous_review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+          "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
         },
         {
           "pr": 323,
@@ -5279,7 +5280,7 @@
         {
           "pr": 901,
           "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
-          "assessment": "Stacked Discovery fix compares expected operation UUID before clearing localStorage; it preserves a newer pending retry. Exact Product Quality is running; test coverage was added."
+          "assessment": "Reviewed exact head a039ca79de37b77085fa1cb42d5181a6baf14a21; expected-operation compare-before-clear preserves a newer pending retry. Merged into candidate #898 head 88b935c38d074fde73d203c414bd801100a53bd2; not merged into main."
         }
       ],
       "backlog_cleanup_review": {
@@ -5420,7 +5421,7 @@
         }
       },
       "prior_snapshot_open_count": 57,
-      "open_fully_reviewed_count": 23,
+      "open_fully_reviewed_count": 22,
       "merged_since_snapshot": [
         896
       ],
@@ -5429,7 +5430,7 @@
         893
       ],
       "closures_performed": [],
-      "current_open_fully_reviewed_exact_sha": 23,
+      "current_open_fully_reviewed_exact_sha": 22,
       "current_open_previously_reviewed_sha_requires_revalidation": [],
       "cumulative_fully_reviewed_at_recorded_shas": 24,
       "cumulative_partially_reviewed": 6,
@@ -5509,9 +5510,10 @@
         },
         {
           "pr": 898,
-          "review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
-          "prior_review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
-          "reviewed_at": "2026-12-09"
+          "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+          "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+          "reviewed_at": "2026-12-09",
+          "prior_candidate_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
         },
         {
           "pr": 323,
@@ -5745,14 +5747,15 @@
     "stable owner/query operation UUID is retained in localStorage to recover pending project creation after reload or browser-session restart; the query-derived SHA-256 key is pseudonymous, not anonymous, and low-entropy queries may be guessed offline",
     "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
     "Discovery project and evidence operations remain pinned to the initiating owner; account changes suppress stale project context",
-    "browser regression models ambiguous failure after project commit, then restores auth/localStorage into a fresh browser context and verifies the exact owner-scoped project is recovered without a second insert; synthetic fixtures only"
+    "browser regression models ambiguous failure after project commit, then restores auth/localStorage into a fresh browser context and verifies the exact owner-scoped project is recovered without a second insert; synthetic fixtures only",
+    "stale completion cleanup compares the completed UUID before deleting the owner/query localStorage operation key, so an older asynchronous completion does not erase a newer pending retry (candidate #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2)"
   ],
   "phase8_execution_refresh": {
     "date": "2026-12-09",
     "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
     "open_pr_snapshot": {
-      "count": 57,
-      "fully_reviewed_exact_head": 23,
+      "count": 56,
+      "fully_reviewed_exact_head": 22,
       "partially_reviewed_exact_head": 6,
       "not_reviewed_functional": 27,
       "documentation_only": 1,
@@ -5831,7 +5834,9 @@
       },
       {
         "pr": 898,
-        "review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
+        "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+        "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+        "prior_candidate_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
       },
       {
         "pr": 323,
@@ -5848,11 +5853,6 @@
       {
         "pr": 319,
         "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
-      },
-      {
-        "pr": 901,
-        "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
-        "base_pr": 898
       }
     ],
     "partially_reviewed_current_open_prs": [
@@ -5947,22 +5947,22 @@
       "hosted_migration_executed": false
     },
     "pr_898": {
-      "head_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+      "head_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
       "branch": "fix/discovery-project-idempotency",
       "state": "open",
       "draft": false,
       "mergeable": true,
       "runs": {
-        "build": 48313645891,
-        "quality_gate": 48313645690,
-        "disposable_postgres": 48313645965,
-        "product_quality": 48313645869
+        "build": 48316967022,
+        "quality_gate": 48316967033,
+        "product_quality": 48316967059,
+        "disposable_postgres": 48316967040
       },
       "build_quality_gate_disposable_postgres": "PASS",
-      "product_quality_at_snapshot": "PASS in exact-head Product Quality run 48313645869; synthetic browser-session recovery regression included",
+      "product_quality_at_snapshot": "PASS in exact-head run 48316967059",
       "vercel_exact_sha_deployment_count": 0,
       "local_checks": {
-        "npm_run_check": "PASS: 2018 tests plus typecheck, lint and build",
+        "npm_run_check": "PASS on d5feaf501928edf5a66aaa0727285af8324cd9e9 (2,018 tests); exact new head 88b935c38d074fde73d203c414bd801100a53bd2 passes all four GitHub workflows",
         "db_review_plan": "46 selected, 6 excluded, 0 plan issues, 4 history risks",
         "release_readiness": "NO-GO",
         "release_full_platform": "NO-GO"
@@ -5971,11 +5971,13 @@
         "name": "ambiguous create failure then fresh browser-context replay",
         "fixture_scope": true,
         "local_execution": "not run: no working Playwright Chromium binary in environment",
-        "github_actions_run": 48313645869,
+        "github_actions_run": 48316967059,
         "github_actions_result": "PASS"
       },
       "privacy_review": "SHA-256 query key avoids raw query text in localStorage key but is deterministic pseudonymization, not anonymity or encryption; predictable terms can be dictionary-guessed",
-      "vercel_status": "FAILURE (Vercel context: Deployment rate limited — retry in 24 hours; commit status created 2026-12-09T13:33:35Z); source-filtered deployment listing for exact SHA returned zero deployment records"
+      "vercel_status": "FAILURE (Vercel status: Deployment rate limited — retry in 24 hours; commit status 2026-12-09T13:51:21Z); exact-SHA deployment listing returned zero records",
+      "previous_exact_head": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+      "exact_head_change": "Incorporates the source-reviewed #901 stale-operation cleanup fix by feature-branch merge; source comparison d5feaf501928edf5a66aaa0727285af8324cd9e9..88b935c38d074fde73d203c414bd801100a53bd2 changes only DiscoveryResults.jsx, project-creation-lock.mjs and its test."
     },
     "supabase_inventory": {
       "live_project": {
@@ -6023,7 +6025,7 @@
       "head_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
       "base_branch": "fix/discovery-project-idempotency",
       "base_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
-      "state": "open",
+      "state": "closed",
       "draft": true,
       "changed_files": 3,
       "patch_additions": 22,
@@ -6031,7 +6033,7 @@
       "source_review": "PASS: compare-and-remove only when stored operation ID equals the completing operation ID; stale completion therefore cannot erase a newer pending retry",
       "exact_head_product_quality_run": 48314987920,
       "product_quality_at_snapshot": "PASS in run 48314987920",
-      "merge_recommendation": "Keep stacked on #898; wait for its exact-head checks and stage only after #898 acceptance",
+      "merge_recommendation": "No open PR remains; keep the merged code under #898 exact-head CI and hosted acceptance gates.",
       "exact_head_product_quality_result": "PASS",
       "vercel_preview_comments_check": "SUCCESS, but not a deployment readiness signal",
       "vercel_deployment": {
@@ -6041,7 +6043,12 @@
         "target": null,
         "usable_preview": false
       },
-      "supabase_preview": "SKIPPED"
+      "supabase_preview": "SKIPPED",
+      "merged": true,
+      "closed_at": "2026-12-09T13:51:18Z",
+      "merge_commit_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+      "merged_into": "fix/discovery-project-idempotency candidate #898, not main",
+      "current_candidate_status": "its source patch is included in #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2"
     }
   }
 }
