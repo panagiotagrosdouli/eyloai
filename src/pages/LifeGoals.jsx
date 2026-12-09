@@ -41,9 +41,10 @@ function OwnedLifeGoals({ user }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const dirty = !sameGoal(editor, baseline);
+  const pendingMilestone = Boolean(milestoneTitle.trim() || milestoneDate);
 
   useWorkspaceSyncRefresh(user?.id, ['life_goals', 'projects'], () => {
-    if (dirty || saving) {
+    if (dirty || pendingMilestone || saving) {
       setNotice('Workspace data changed in another tab. Your unsaved goal remains here; reload before saving.');
       return;
     }
@@ -53,14 +54,16 @@ function OwnedLifeGoals({ user }) {
   const load = async (ownerId = ownerRef.current) => {
     if (!ownerId || ownerId !== ownerRef.current || operationRef.current || loadingRef.current) return;
     const generation = ++loadGeneration.current;
-    const selectedId = selected?.id || null;
+    const focusId = !focusedGoalRef.current && !dirty && !pendingMilestone ? new URLSearchParams(window.location.search).get('focus') : null;
+    const selectedId = selected?.id || focusId || null;
     loadingRef.current = true;
     setLoading(true);
     setError('');
     const [goalResult, projectResult, selectedResult] = await Promise.allSettled([
       base44.entities.LifeGoal.list('-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
-      selectedId ? base44.entities.LifeGoal.get(selectedId, ownerId) : Promise.resolve(null),
+      selectedId ? (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedId)
+        ? base44.entities.LifeGoal.get(selectedId, ownerId) : Promise.reject(new Error('Invalid goal identity.'))) : Promise.resolve(null),
     ]);
     if (ownerId !== ownerRef.current || generation !== loadGeneration.current) return;
     if (goalResult.status === 'fulfilled') {
@@ -70,6 +73,8 @@ function OwnedLifeGoals({ user }) {
         const latest = selectedResult.value;
         setGoals(sortGoals([latest, ...rows.filter(goal => goal.id !== selectedId)]));
         setSelected(latest); setEditor(copyGoal(latest)); setBaseline(copyGoal(latest));
+        setMilestoneTitle(''); setMilestoneDate('');
+        focusedGoalRef.current = true;
         setNotice('Latest saved goal loaded.');
       } else setError('The selected goal could not be verified. Your draft is unchanged; retry or select another goal.');
     } else setError('Goals could not be loaded. Check your connection and retry.');
@@ -81,7 +86,7 @@ function OwnedLifeGoals({ user }) {
 
   const reload = () => {
     if (operationRef.current || loadingRef.current) return;
-    if (selected && dirty && !window.confirm('Reload the saved goal? Unsaved edits will be discarded only if reload succeeds.')) return;
+    if (selected && (dirty || pendingMilestone) && !window.confirm('Reload the saved goal? Unsaved edits will be discarded only if reload succeeds.')) return;
     void load();
   };
 
@@ -112,6 +117,7 @@ function OwnedLifeGoals({ user }) {
     setEditor(EMPTY_GOAL);
     setBaseline(EMPTY_GOAL);
     setError('');
+    focusedGoalRef.current = true;
     setNotice('New goal. Add milestones to track measurable progress.');
   };
 
@@ -119,6 +125,7 @@ function OwnedLifeGoals({ user }) {
     if (operationRef.current || loadingRef.current) return;
     if ((dirty || milestoneTitle.trim() || milestoneDate) && !window.confirm('Discard unsaved changes?')) return;
     setMilestoneTitle(''); setMilestoneDate('');
+    focusedGoalRef.current = true;
     const next = copyGoal(goal);
     setSelected(goal);
     setEditor(next);
@@ -126,13 +133,6 @@ function OwnedLifeGoals({ user }) {
     setError('');
     setNotice('');
   };
-  const chooseGoalRef = useRef(chooseGoal);
-  chooseGoalRef.current = chooseGoal;
-  useEffect(() => {
-    const focusId = new URLSearchParams(window.location.search).get('focus');
-    const match = focusId && !focusedGoalRef.current ? goals.find(goal => String(goal.id) === focusId) : null;
-    if (match && !loading && !saving) { focusedGoalRef.current = true; chooseGoalRef.current(match); }
-  }, [goals, loading, saving]);
 
   const saveGoal = async event => {
     event.preventDefault();
@@ -178,6 +178,7 @@ function OwnedLifeGoals({ user }) {
       setGoals(current => current.filter(goal => goal.id !== selected.id));
       setSelected(null); setEditor(EMPTY_GOAL); setBaseline(EMPTY_GOAL);
       setMilestoneTitle(''); setMilestoneDate('');
+      focusedGoalRef.current = true;
       setNotice('Goal deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The goal could not be deleted. Retry in a moment.');

@@ -11,3 +11,10 @@ test('LifeGoals scopes refreshes and verifies selected goal before replacing dra
   assert.match(source, /receipt\?\.id !== selected.id/);
   assert.match(source, /Add or clear the pending milestone before saving/);
 });
+
+
+test('goal links resolve exact owner-scoped records and pending milestones block background replacement', () => {
+  assert.match(source, /!focusedGoalRef.current && !dirty && !pendingMilestone/);
+  assert.match(source, /selected\?\.id \|\| focusId \|\| null/);
+  assert.match(source, /if \(dirty \|\| pendingMilestone \|\| saving\)/);
+});
