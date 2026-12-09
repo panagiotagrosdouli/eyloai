@@ -5138,7 +5138,7 @@
         "state": "requires revalidation; PR numbers and SHAs not retained; not counted or subtracted because they may overlap identified reviews."
       },
       "open_without_recorded_review_evidence": 27,
-      "note": "Reconciled current REST inventory: 55 open PRs = 22 fully reviewed at recorded exact source heads + 6 partial + 27 without recorded evidence. Cumulative full-review manifest contains 23 unique PRs across current open PRs and merged #896. Seven older unassigned claims remain historical/non-additive and require identities and SHAs before revalidation.",
+      "note": "Current GitHub inventory reconciled in Phase 8: 57 open PRs = 23 fully reviewed functional exact heads + 6 partial + 27 without attributable functional review + 1 docs-only #902. Cumulative full manifest has 24 unique PRs including merged #896. Seven older unmapped claims remain historical/non-additive.",
       "review_records": [
         {
           "pr": 892,
@@ -5429,11 +5429,11 @@
         893
       ],
       "closures_performed": [],
-      "current_open_fully_reviewed_exact_sha": 22,
+      "current_open_fully_reviewed_exact_sha": 23,
       "current_open_previously_reviewed_sha_requires_revalidation": [],
-      "cumulative_fully_reviewed_at_recorded_shas": 23,
+      "cumulative_fully_reviewed_at_recorded_shas": 24,
       "cumulative_partially_reviewed": 6,
-      "not_reviewed_current_open": 28,
+      "not_reviewed_current_open": 27,
       "fully_reviewed_at_recorded_shas": [
         {
           "pr": 892,
