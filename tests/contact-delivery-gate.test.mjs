@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import handler from '../server/contact.js';
+import defaultHandler, { createContactHandler } from '../server/contact.js';
+
+const handler = createContactHandler({ consumeQuota: async () => ({ status: 'available', allowed: true }) });
 
 const KEYS = ['RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'CONTACT_TO_EMAIL', 'CONTACT_PUBLIC_ENABLED'];
 const initial = Object.fromEntries(KEYS.map(key => [key, process.env[key]]));
@@ -166,4 +168,35 @@ test('Contact requires a nonempty provider email ID and never returns upstream r
   } finally {
     console.error = previousError;
   }
+});
+
+test('contact blocks exhausted or unavailable quota before contacting the email provider', async () => {
+  configure();
+  process.env.CONTACT_PUBLIC_ENABLED = '1';
+  let providerCalls = 0;
+  globalThis.fetch = async () => { providerCalls++; throw new Error('must not send email'); };
+  for (const [consumeQuota, status] of [
+    [async () => ({ status: 'available', allowed: false, retryAfterSeconds: 63 }), 429],
+    [async () => ({ status: 'unavailable' }), 503],
+    [async () => ({ status: 'available', allowed: 'true' }), 503],
+    [async () => { throw new Error('quota unavailable'); }, 503],
+  ]) {
+    const res = response();
+    await createContactHandler({ consumeQuota })(request(), res);
+    assert.equal(res.statusCode, status);
+    assert.equal(res.body.ok, undefined);
+    if (status === 429) assert.equal(res.headers['Retry-After'], '63');
+  }
+  assert.equal(providerCalls, 0);
+});
+
+test('the default contact handler fails closed if trusted client identity is missing', async () => {
+  configure();
+  process.env.CONTACT_PUBLIC_ENABLED = '1';
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error('must not call either provider'); };
+  const res = response();
+  await defaultHandler(request(), res);
+  assert.equal(res.statusCode, 503);
+  assert.equal(calls, 0);
 });

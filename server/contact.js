@@ -1,10 +1,12 @@
 import { applyCors, isAllowedBrowserOrigin } from '../src/lib/api-cors.mjs';
+import { consumeContactQuota } from './discovery-rate-limit.mjs';
 const MAX_BODY_BYTES = 12000;
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const clean = (value, max) => String(value || '').trim().slice(0, max);
 const htmlEscape = value => value.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
-export default async function handler(req, res) {
+export function createContactHandler({ consumeQuota = consumeContactQuota } = {}) {
+return async function handler(req, res) {
   if (applyCors(req, res, ["POST"])) return;
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -29,6 +31,16 @@ export default async function handler(req, res) {
   }
   if (process.env.CONTACT_PUBLIC_ENABLED !== '1' || !process.env.RESEND_API_KEY || !process.env.CONTACT_TO_EMAIL || !process.env.RESEND_FROM_EMAIL) {
     return res.status(503).json({ error: 'The contact form is currently unavailable. Please try again later.' });
+  }
+  // Do not call the mail provider when the shared limiter cannot be verified.
+  let quota;
+  try { quota = await consumeQuota(req); } catch { quota = null; }
+  if (quota?.status !== 'available' || typeof quota.allowed !== 'boolean') {
+    return res.status(503).json({ error: 'The contact form is currently unavailable. Please try again later.' });
+  }
+  if (!quota.allowed) {
+    res.setHeader('Retry-After', String(Math.max(1, quota.retryAfterSeconds || 1)));
+    return res.status(429).json({ error: 'Contact request limit reached. Please try again later.' });
   }
   try {
     const result = await fetch('https://api.resend.com/emails', {
@@ -60,4 +72,7 @@ export default async function handler(req, res) {
     console.error('EYLO contact provider request failed.');
     return res.status(502).json({ error: 'Message could not be delivered. Please try again.' });
   }
+};
 }
+
+export default createContactHandler();

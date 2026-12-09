@@ -22,6 +22,7 @@ export async function submitContactInquiry(url, form, fetcher = globalThis.fetch
         }, 18_000);
       }),
     ]);
+    if (response.status === 429 && response.receipt?.error === 'Contact request limit reached. Please try again later.') throw new Error('You have reached the contact request limit. Your message has not been sent. Please try again later.');
     if (response.status === 503 && response.receipt?.error === 'The contact form is currently unavailable. Please try again later.') throw new Error('Message delivery is currently unavailable. Your message has not been sent.');
     if (response.status === 400 && response.receipt?.error === 'Please complete all fields with valid information.') throw new Error('Please check your information and complete all required fields.');
     if ((response.status === 403 && response.receipt?.error === 'Invalid request origin.') ||
@@ -33,6 +34,7 @@ export async function submitContactInquiry(url, form, fetcher = globalThis.fetch
     // Network errors, malformed replies and provider errors cannot prove non-delivery.
     if (error instanceof Error && [
       unknown,
+      'You have reached the contact request limit. Your message has not been sent. Please try again later.',
       'Message delivery is currently unavailable. Your message has not been sent.',
       'Please check your information and complete all required fields.',
       'The request was rejected. Your message has not been sent.',
