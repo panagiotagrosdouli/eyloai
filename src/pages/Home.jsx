@@ -50,7 +50,7 @@ function OwnedHome({ ownerId, searchOnly }) {
         if (controller.signal.aborted) return;
         if (searchId !== activeSearchId.current) return;
         setProgress({ ...partial });
-      }, { signal: controller.signal });
+      }, { signal: controller.signal, ownerId });
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       // Only the final result owns the automatic history write. Progress
       // notifications never replace a confirmed receipt or issue another insert.

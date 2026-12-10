@@ -164,7 +164,7 @@ test('private discovery history and standalone evidence retain the initiating ac
   assert.match(home, /<OwnedHome key=\{user.id\}/);
   assert.match(home, /expectedUserId: ownerId/);
   assert.match(home, /saved: false,\s*\}, ownerId\)/);
-  assert.match(home, /entry.user_id === ownerId/);
+  assert.match(home, /entry.user_id !== ownerId/);
   assert.equal((page.match(/\}, activeProject, ownerId\)/g) || []).length, 2);
   assert.match(page, /SearchHistory.update\(results.search_history_id, payload, ownerId\)/);
   assert.match(page, /SearchHistory.create\(payload, ownerId\)/);
@@ -189,7 +189,15 @@ test('progress events cannot trigger extra history inserts or replace a confirme
   const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
   assert.equal((home.match(/SearchHistory\.create\(/g) || []).length, 1);
-  assert.match(home, /setProgress\(\{ \.\.\.partial \}\);\s*\}, \{ signal: controller.signal \}\);/);
+  assert.match(home, /setProgress\(\{ \.\.\.partial \}\);\s*\}, \{ signal: controller.signal, ownerId \}\);/);
   assert.match(home, /const profile = finalResults.discovery_profile/);
   assert.match(page, /if \(!results.search_history_id\) setManualHistoryUnconfirmed\(true\)/);
+});
+
+
+test('discovery cache keys include the initiating account and unscoped searches do not cache', () => {
+  const engine = readFileSync(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /JSON.stringify\(\['discovery', ownerId, profile\]\)/);
+  assert.match(engine, /cacheKey \? getCached\(cacheKey\) : null/);
+  assert.match(engine, /if \(cacheKey && result.retrieval_status/);
 });

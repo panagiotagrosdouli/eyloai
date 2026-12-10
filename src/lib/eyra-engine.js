@@ -47,9 +47,9 @@ function buildRetrievalQuery(profile) {
   return [profile.topic, suffix].filter(Boolean).join(' ').trim();
 }
 
-/** @param {{signal?: AbortSignal}} [options] */
+/** @param {{signal?: AbortSignal, ownerId?: string}} [options] */
 export async function runEyraDiscovery(input, onProgress, options = {}) {
-  const { signal } = options;
+  const { signal, ownerId } = options;
   signal?.throwIfAborted();
   const emitProgress = createDiscoveryProgressEmitter(onProgress, signal);
   const profile = normalizeRequest(input);
@@ -57,8 +57,9 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
   if (!query) throw new Error('Enter a research topic.');
   if (query.length > 500) throw new Error('Enter a research topic of at most 500 characters. Your question was not shortened.');
   const retrievalQuery = buildRetrievalQuery(profile);
-  const cacheKey = `discovery:${JSON.stringify(profile).toLowerCase()}`;
-  const cached = getCached(cacheKey);
+  // Never reuse an earlier account's analysis, or cache an unscoped request.
+  const cacheKey = ownerId ? JSON.stringify(['discovery', ownerId, profile]) : null;
+  const cached = cacheKey ? getCached(cacheKey) : null;
   if (cached) {
     emitProgress({ ...cached, fromCache: true, status: 'complete' });
     return cached;
@@ -246,7 +247,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
   // Never retain empty, partially failed, or AI-failed discovery as a
   // successful 15-minute result. Researchers must be able to retry after
   // transient provider outages or an EYRA service failure.
-  if (result.retrieval_status === 'complete' && result.ai_status === 'complete' && !evidenceReviewWarning) {
+  if (cacheKey && result.retrieval_status === 'complete' && result.ai_status === 'complete' && !evidenceReviewWarning) {
     setCache(cacheKey, result);
   }
   emitProgress({ ...result });
