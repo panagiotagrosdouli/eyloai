@@ -164,12 +164,12 @@ try {
           fetchImpl: async () => new Response(new ReadableStream({ cancel() { cancelled = true; } })),
           expectedUserId: owner.user.id,
         });
-        const pending = readProtectedJson(response).then(() => 'unexpected success', error => error.code || error.name);
+        const pending = readProtectedJson(response).then(() => 'unexpected success', error => typeof error.code === 'string' ? error.code : error.name);
         if (boundary === 'account') listener('SIGNED_IN', { user: { id: 'fixture-owner-b' } });
         else caller.abort();
         const code = await pending;
         let guard;
-        try { assertProtectedResponseActive(response); } catch (error) { guard = error.code || error.name; }
+        try { assertProtectedResponseActive(response); } catch (error) { guard = typeof error.code === 'string' ? error.code : error.name; }
         results.push({ code, guard, cancelled, cleanups });
       }
       return results;
