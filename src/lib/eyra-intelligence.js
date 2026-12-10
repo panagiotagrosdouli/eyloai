@@ -7,6 +7,7 @@
 import { protectedApiFetch } from '@/lib/protected-api';
 import { trackEyraActionCompleted } from '@/lib/product-analytics';
 import { readEyraReply } from '@/lib/eyra-stream.mjs';
+import { assertProtectedResponseActive, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
 
 export class EyraRequestError extends Error {
   constructor(message, status, details = {}) {
@@ -55,16 +56,20 @@ async function requestOpenAiAnalysis(prompt, responseSchema, signal, enableProje
 
   if (stream && response.ok) {
     try {
-      return await readEyraReply(response.body, { signal, onDelta });
+      const reply = await readEyraReply(response.body, { signal, onDelta });
+      assertProtectedResponseActive(response);
+      return reply;
     } catch (error) {
       signal?.throwIfAborted();
+      assertProtectedResponseActive(response);
+      if (error?.code === 'SESSION_CHANGED') throw error;
       const code = ['EYRA_INCOMPLETE', 'EYRA_STREAM_INCOMPLETE'].includes(error?.code)
         ? error.code : 'EYRA_STREAM_INCOMPLETE';
       throw new EyraRequestError('EYRA did not complete the response.', 502, { code });
     }
   }
 
-  const result = await response.json().catch(() => ({}));
+  const result = await readProtectedJson(response);
   if (!response.ok) {
     throw new EyraRequestError(
       result.error || 'EYRA could not complete this analysis. Please try again.',
@@ -130,7 +135,7 @@ export async function approveEyraWrite({ request, approvalToken, signal } = {}) 
     signal,
     body: JSON.stringify({ request, approval_token: approvalToken }),
   });
-  const result = await response.json().catch(() => ({}));
+  const result = await readProtectedJson(response);
   if (!response.ok) {
     throw new EyraRequestError(
       typeof result.error === 'string' ? result.error : 'EYRA could not confirm the approved record.',

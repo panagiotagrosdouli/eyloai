@@ -141,6 +141,43 @@ try {
       await context.unroute('**/api/eyra');
     }
 
+    // Chromium can mask stream errors as TypeError in native Response.json().
+    // Exercise the real transport module in the browser without live network.
+    assert.deepEqual(await page.evaluate(async () => {
+      const { sessionRequest, readProtectedJson, assertProtectedResponseActive } =
+        await import('/src/lib/auth/sessionRequest.mjs');
+      const results = [];
+      for (const boundary of ['account', 'caller']) {
+        const owner = { user: { id: 'fixture-owner-a' }, access_token: 'fixture-token' };
+        let listener, cancelled = false, cleanups = 0;
+        const caller = new AbortController();
+        const response = await sessionRequest('/synthetic-body-only', { signal: caller.signal }, {
+          auth: {
+            getSession: async () => ({ data: { session: owner } }),
+            onAuthStateChange: callback => {
+              listener = callback;
+              return { data: { subscription: { unsubscribe: () => { cleanups++; } } } };
+            },
+          },
+          getUsableSession: async () => owner,
+          invalidateAuthentication: async () => { throw new Error('Unexpected invalidation'); },
+          fetchImpl: async () => new Response(new ReadableStream({ cancel() { cancelled = true; } })),
+          expectedUserId: owner.user.id,
+        });
+        const pending = readProtectedJson(response).then(() => 'unexpected success', error => error.code || error.name);
+        if (boundary === 'account') listener('SIGNED_IN', { user: { id: 'fixture-owner-b' } });
+        else caller.abort();
+        const code = await pending;
+        let guard;
+        try { assertProtectedResponseActive(response); } catch (error) { guard = error.code || error.name; }
+        results.push({ code, guard, cancelled, cleanups });
+      }
+      return results;
+    }), [
+      { code: 'SESSION_CHANGED', guard: 'SESSION_CHANGED', cancelled: true, cleanups: 1 },
+      { code: 'AbortError', guard: 'AbortError', cancelled: true, cleanups: 1 },
+    ]);
+
     // Real browser account-switch regression for public EYLO Home. Unscoped
     // legacy localStorage must not disclose prior users' saved research.
     const researchPage = await context.newPage();
