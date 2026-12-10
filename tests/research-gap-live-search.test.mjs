@@ -197,7 +197,8 @@ test('progress events cannot trigger extra history inserts or replace a confirme
 
 test('discovery cache keys include the initiating account and unscoped searches do not cache', () => {
   const engine = readFileSync(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
-  assert.match(engine, /JSON.stringify\(\['discovery', ownerId, profile\]\)/);
+  assert.match(engine, /discoveryCacheKey\(ownerId, profile\)/);
+  assert.match(engine, /createDiscoveryCache\(\)/);
   assert.match(engine, /cacheKey \? getCached\(cacheKey\) : null/);
   assert.match(engine, /if \(cacheKey && result.retrieval_status/);
 });

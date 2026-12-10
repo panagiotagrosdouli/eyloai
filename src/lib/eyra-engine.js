@@ -10,17 +10,10 @@ import { filterUnsupportedEvidenceClaims } from './research-provenance.mjs';
 import { reviewableClaims, selectExcerptSupportedClaims } from './evidence-verification.mjs';
 import { buildEyraAnalysisEvidence, buildEyraReviewEvidence, assertEyraGeneratedPromptWithinBudget } from './eyra-evidence-budget.mjs';
 
-// ── Simple session cache ─────────────────────────────────────
-const CACHE_TTL = 15 * 60 * 1000; // 15 min
-const _cache = new Map();
+import { createDiscoveryCache, discoveryCacheKey } from './discovery-cache.mjs';
 
-function getCached(key) {
-  const entry = _cache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.ts > CACHE_TTL) { _cache.delete(key); return null; }
-  return entry.data;
-}
-function setCache(key, data) { _cache.set(key, { data, ts: Date.now() }); }
+// Bound retained private search results across all accounts.
+const { get: getCached, set: setCache } = createDiscoveryCache();
 
 // ── Progressive discovery — calls onProgress as each source returns ──
 // onProgress(partial) is called multiple times with growing results
@@ -58,7 +51,7 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
   if (query.length > 500) throw new Error('Enter a research topic of at most 500 characters. Your question was not shortened.');
   const retrievalQuery = buildRetrievalQuery(profile);
   // Never reuse an earlier account's analysis, or cache an unscoped request.
-  const cacheKey = ownerId ? JSON.stringify(['discovery', ownerId, profile]) : null;
+  const cacheKey = discoveryCacheKey(ownerId, profile);
   const cached = cacheKey ? getCached(cacheKey) : null;
   if (cached) {
     emitProgress({ ...cached, fromCache: true, status: 'complete' });
