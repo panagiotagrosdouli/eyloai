@@ -10,7 +10,7 @@ export class SessionChangedError extends Error {
  * Auth event callbacks stay synchronous and never call back into the Auth SDK.
  */
 export async function sessionRequest(url, options, {
-  auth, getUsableSession, invalidateAuthentication, fetchImpl = fetch,
+  auth, getUsableSession, invalidateAuthentication, fetchImpl = fetch, expectedUserId = undefined,
 }) {
   options?.signal?.throwIfAborted();
   const controller = new AbortController();
@@ -64,6 +64,9 @@ export async function sessionRequest(url, options, {
   try {
     const initial = await currentSession();
     ownerId = initial?.user?.id;
+    if (expectedUserId !== undefined && (!expectedUserId || ownerId !== expectedUserId)) {
+      throw new SessionChangedError();
+    }
     // Let the existing session path report a missing session consistently.
     if (!ownerId) {
       await getUsableSession({ required: true, validate: true });

@@ -7,8 +7,8 @@ import { sessionRequest } from '@/lib/auth/sessionRequest.mjs';
  * browser token has expired. A second rejection invalidates the shared auth
  * state so every protected surface returns to sign-in consistently.
  */
-export async function protectedApiFetch(url, options = {}) {
+export async function protectedApiFetch(url, options = {}, expectedUserId = undefined) {
   return sessionRequest(apiUrl(url), options, {
-    auth: requireSupabase().auth, getUsableSession, invalidateAuthentication,
+    auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
   });
 }
