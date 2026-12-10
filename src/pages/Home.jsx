@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { runEyraDiscovery } from '@/lib/eyra-engine';
+import { persistDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { useToast } from '@/components/ui/use-toast';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SearchHeroCompact } from '@/components/discovery/SearchHero';
@@ -44,7 +45,7 @@ function OwnedHome({ ownerId, searchOnly }) {
     setProgress({ status: 'loading', papers: [], researchers: [], institutions: [] });
 
     try {
-      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       const finalResults = await runEyraDiscovery(request, (partial) => {
         if (controller.signal.aborted) return;
@@ -54,25 +55,21 @@ function OwnedHome({ ownerId, searchOnly }) {
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       // Only the final result owns the automatic history write. Progress
       // notifications never replace a confirmed receipt or issue another insert.
-      const profile = finalResults.discovery_profile || {};
+      const isCurrent = () => !controller.signal.aborted && searchId === activeSearchId.current;
       setHistoryStatus('pending');
       setResults(finalResults);
       setState('results');
-      base44.entities.SearchHistory.create({
-        query: topic,
-        level: profile.level || 'researcher',
-        goal: profile.goal || 'review',
-        recency: profile.recency || 'balanced',
-        source_indexes: finalResults.source_indexes || [],
-        retrieval_status: finalResults.retrieval_status || 'complete',
-        results_summary: `${finalResults.papers?.length || 0} papers, ${finalResults.researchers?.length || 0} researchers`,
-        saved: false,
-      }, ownerId).then((entry) => {
-        if (controller.signal.aborted || searchId !== activeSearchId.current) return;
-        if (!entry?.id || entry.user_id !== ownerId || entry.query !== topic) throw new Error('Search history receipt could not be verified.');
-        setResults(current => ({ ...current, search_history_id: entry.id }));
+      const history = await persistDiscoveryHistory({
+        ownerId, topic, finalResults, isCurrent,
+        create: (record, expectedOwnerId) => base44.entities.SearchHistory.create(record, expectedOwnerId),
+      });
+      if (!isCurrent()) return;
+      if (history.status === 'confirmed') {
+        setResults(current => ({ ...current, search_history_id: history.id }));
         setHistoryStatus('confirmed');
-      }).catch(() => { if (!controller.signal.aborted && searchId === activeSearchId.current) setHistoryStatus('unconfirmed'); });
+      } else if (history.status === 'unconfirmed') {
+        setHistoryStatus('unconfirmed');
+      }
     } catch (err) {
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       toast({ title: 'Research request failed', description: err instanceof Error ? err.message : 'Please try your research request again.', variant: 'destructive' });

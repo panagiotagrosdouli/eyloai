@@ -163,8 +163,11 @@ test('private discovery history and standalone evidence retain the initiating ac
   const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
   assert.match(home, /<OwnedHome key=\{user.id\}/);
   assert.match(home, /expectedUserId: ownerId/);
-  assert.match(home, /saved: false,\s*\}, ownerId\)/);
-  assert.match(home, /entry.user_id !== ownerId/);
+  const history = readFileSync(new URL('../src/lib/discovery-history.mjs', import.meta.url), 'utf8');
+  assert.match(home, /SearchHistory\.create\(record, expectedOwnerId\)/);
+  assert.match(history, /saved: false,\s*\}, ownerId\)/);
+  assert.match(history, /entry.user_id !== ownerId/);
+  assert.match(history, /entry.query !== topic/);
   assert.equal((page.match(/\}, activeProject, ownerId\)/g) || []).length, 2);
   assert.match(page, /SearchHistory.update\(results.search_history_id, payload, ownerId\)/);
   assert.match(page, /SearchHistory.create\(payload, ownerId\)/);
@@ -190,7 +193,9 @@ test('progress events cannot trigger extra history inserts or replace a confirme
   const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
   assert.equal((home.match(/SearchHistory\.create\(/g) || []).length, 1);
   assert.match(home, /setProgress\(\{ \.\.\.partial \}\);\s*\}, \{ signal: controller.signal, ownerId \}\);/);
-  assert.match(home, /const profile = finalResults.discovery_profile/);
+  assert.match(home, /const history = await persistDiscoveryHistory\(/);
+  assert.match(home, /if \(!isCurrent\(\)\) return;/);
+  assert.match(home, /finally \{\s*if \(activeSearchController.current === controller\)/);
   assert.match(page, /if \(!results.search_history_id\) setManualHistoryUnconfirmed\(true\)/);
 });
 
