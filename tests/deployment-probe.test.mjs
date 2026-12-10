@@ -128,3 +128,15 @@ test('free beta smoke can omit billing but still checks other capabilities and d
   assert.equal(noContact.decision, 'PROBE_FAILED');
   assert.ok(noContact.issues.some(issue => issue.includes('contact')));
 });
+
+test('public probe distinguishes shared coordination, internal deferral and invalid upstream envelope without raw messages', async () => {
+  for (const [code,status] of [['PROVIDER_COORDINATION_UNAVAILABLE',503], ['SOURCE_COORDINATION_DEFERRED',429], ['INVALID_SOURCE_RESPONSE',502], ['UNRECOGNIZED_PRIVATE_CODE',503]]) {
+    const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+      fetcher: fetcher({ '/api/discovery': () => Response.json({ code, error: 'private-marker' }, { status }) }) });
+    assert.equal(result.decision, 'PROBE_FAILED');
+    assert.equal(result.discovery_available, false);
+    const serialized = JSON.stringify(result);
+    assert.equal(serialized.includes(code), code !== 'UNRECOGNIZED_PRIVATE_CODE');
+    assert.doesNotMatch(serialized, /private-marker/);
+  }
+});

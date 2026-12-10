@@ -63,6 +63,21 @@ function authorizeOpenAlex(params) {
   if (apiKey) params.set('api_key', apiKey);
 }
 
+// The database cache is an internal optimization, not a way around the
+// per-request quota or a substitute for validating the provider envelope.
+function validatedSharedBody(shared, provider, exactDoi) {
+  const expectedType = provider === 'arxiv' ? 'application/atom+xml' : 'application/json';
+  if (typeof shared?.body !== 'string' || shared.contentType !== expectedType
+    || Buffer.byteLength(shared.body, 'utf8') > 2_097_152) {
+    throw new ProviderCoordinationError('cache_response');
+  }
+  const bytes = Buffer.from(shared.body, 'utf8');
+  if (!validScholarlyProviderPayload(provider, bytes, { exactDoi })) {
+    throw new ProviderCoordinationError('cache_response');
+  }
+  return bytes;
+}
+
 function providerHeaders(provider) {
   if (provider !== 'semantic_scholar') return {};
   const apiKey = String(process.env.SEMANTIC_SCHOLAR_API_KEY || '').trim();
@@ -164,6 +179,13 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
 }
 
 export default async function handler(request, response) {
+  // CDN and browser caching would otherwise serve hosted hits without
+  // executing the shared quota RPC. Retain the server-side result cache.
+  if (process.env.VERCEL === '1') {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('CDN-Cache-Control', 'no-store');
+    response.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+  }
   if (applyCors(request, response, ["GET"])) return;
   if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
@@ -231,7 +253,7 @@ export default async function handler(request, response) {
     // the runtime circuit/busy gate so a provider outage cannot hide it.
     const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey) : null;
     const outcome = shared
-      ? { status: 200, body: Buffer.from(shared.body), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' }
+      ? { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' }
       : await scholarlyResilience.execute(provider,
       JSON.stringify(cacheIdentity), async () => {
     let reservation = null;
@@ -250,7 +272,7 @@ export default async function handler(request, response) {
           for (let attempt = 0; attempt < 5; attempt++) {
             await abortableDelay(200, controller.signal);
             const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey);
-            if (shared) return { status: 200, body: Buffer.from(shared.body), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' };
+            if (shared) return { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' };
           }
         }
         const retry = Math.max(1, reservation.retry_after_seconds || 1);
@@ -361,7 +383,7 @@ export default async function handler(request, response) {
     response.setHeader('X-EYLO-Cache', outcome.cache || 'MISS');
     response.setHeader(
       'Cache-Control',
-      outcome.status === 200 ? `public, s-maxage=${providerCacheTtl(provider)}, stale-while-revalidate=600` : 'no-store',
+      outcome.status === 200 && !distributed ? `public, s-maxage=${providerCacheTtl(provider)}, stale-while-revalidate=600` : 'no-store',
     );
     response.setHeader('X-EYLO-Source', provider);
     return response.send(outcome.body);

@@ -97,6 +97,7 @@ test('Vercel discovery coordinates cache, quota, lease and successful provider r
     await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.7' }, query: { provider: 'openalex_works', q: 'synthetic topic' } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['x-eylo-cache'], 'MISS');
+    for (const header of ['cache-control', 'cdn-cache-control', 'vercel-cdn-cache-control']) assert.equal(res.headers[header], 'no-store');
     assert.deepEqual(calls.map(call => call.name), [
       'consume_discovery_rate_limit', 'read_scholarly_provider_cache',
       'reserve_scholarly_provider_slot', 'provider',
@@ -166,6 +167,7 @@ test('Vercel discovery serves a shared cached result without acquiring a provide
     await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.8' }, query: { provider: 'openalex_works', q: 'shared cache topic' } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['x-eylo-cache'], 'SHARED_HIT');
+    for (const header of ['cache-control', 'cdn-cache-control', 'vercel-cdn-cache-control']) assert.equal(res.headers[header], 'no-store');
     assert.deepEqual(calls, ['consume_discovery_rate_limit', 'read_scholarly_provider_cache']);
   } finally {
     globalThis.fetch = originalFetch;
@@ -197,6 +199,7 @@ test('Vercel duplicate requests wait briefly for the shared result instead of co
     await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.9' }, query: { provider: 'openalex_works', q: 'deduplication topic' } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['x-eylo-cache'], 'SHARED_HIT');
+    for (const header of ['cache-control', 'cdn-cache-control', 'vercel-cdn-cache-control']) assert.equal(res.headers[header], 'no-store');
     assert.deepEqual(calls, [
       'consume_discovery_rate_limit', 'read_scholarly_provider_cache',
       'reserve_scholarly_provider_slot', 'read_scholarly_provider_cache', 'read_scholarly_provider_cache',
@@ -261,4 +264,67 @@ test('shared reservation denial identifies internal deferral without contacting 
   assert.equal(res.statusCode,429);
   assert.equal(res.payload.code,'SOURCE_COORDINATION_DEFERRED');
   assert.equal(res.headers['retry-after'],'1');
+});
+
+test('hosted shared hits never exempt a later caller from the durable quota', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const previous = Object.fromEntries(Object.keys(env()).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env()); scholarlyResilience.reset();
+  t.after(() => { globalThis.fetch = originalFetch; scholarlyResilience.reset(); for (const [k,v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v; });
+  let quota = 0, cache = 0;
+  globalThis.fetch = async input => {
+    const name = rpcName(input);
+    if (name === 'consume_discovery_rate_limit') {
+      quota++;
+      return Response.json([{ allowed: quota === 1, remaining: quota === 1 ? 8 : 0, retry_after_seconds: 50 }]);
+    }
+    if (name === 'read_scholarly_provider_cache') {
+      cache++;
+      return Response.json([{ body: '{"results":[{"id":"W4","title":"Cached fixture"}]}', content_type: 'application/json' }]);
+    }
+    throw new Error('unexpected network request');
+  };
+  const makeRequest = ip => ({ method: 'GET', headers: { 'x-vercel-forwarded-for': ip }, query: { provider: 'openalex_works', q: 'quota cache fixture' } });
+  const first = response(), second = response();
+  await handler(makeRequest('198.51.100.1'), first);
+  await handler(makeRequest('198.51.100.2'), second);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.headers['vercel-cdn-cache-control'], 'no-store');
+  assert.equal(second.statusCode, 429);
+  assert.equal(second.payload.code, 'DISCOVERY_RATE_LIMITED');
+  assert.equal(quota, 2);
+  assert.equal(cache, 1);
+});
+
+test('hosted cached results are bounded and revalidated instead of relaying stale or malformed provider content', async (t) => {
+  const originalFetch = globalThis.fetch, originalWarn = console.warn;
+  const previous = Object.fromEntries(Object.keys(env()).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env()); scholarlyResilience.reset();
+  t.after(() => { globalThis.fetch = originalFetch; console.warn = originalWarn; scholarlyResilience.reset(); for (const [k,v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v; });
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  const fixtures = [
+    { body: '<html>private-marker</html>', content_type: 'application/json' },
+    { body: '{"message":"private-marker"}', content_type: 'application/json' },
+    { body: '<feed></feed>', content_type: 'application/atom+xml' },
+    { body: JSON.stringify({ results: [], padding: 'x'.repeat(2_097_152) }), content_type: 'application/json' },
+  ];
+  for (const fixture of fixtures) {
+    const calls = [];
+    globalThis.fetch = async input => {
+      const name = rpcName(input); calls.push(name);
+      if (name === 'consume_discovery_rate_limit') return Response.json([{ allowed: true, remaining: 8, retry_after_seconds: 0 }]);
+      if (name === 'read_scholarly_provider_cache') return Response.json([fixture]);
+      throw new Error('unexpected network request');
+    };
+    const res = response();
+    await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.8' }, query: { provider: 'openalex_works', q: 'cache validation fixture' } }, res);
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.payload.code, 'PROVIDER_COORDINATION_UNAVAILABLE');
+    assert.equal(res.headers['cache-control'], 'no-store');
+    assert.deepEqual(calls, ['consume_discovery_rate_limit','read_scholarly_provider_cache']);
+    assert.doesNotMatch(JSON.stringify(res.payload), /private-marker/);
+  }
+  assert.equal(warnings.length, fixtures.length);
+  assert.ok(warnings.every(w => w[0] === 'EYLO_SCHOLARLY_COORDINATION_UNAVAILABLE' && w[1].code === 'cache_response'));
 });
