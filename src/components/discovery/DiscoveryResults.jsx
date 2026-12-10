@@ -90,6 +90,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const [projectCreated, setProjectCreated] = useState(null);
   const [savingSearch, setSavingSearch] = useState(false);
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
+  const [manualHistoryUnconfirmed, setManualHistoryUnconfirmed] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
   const ownerId = user?.id || null;
@@ -221,7 +222,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   };
 
   const saveSearch = async () => {
-    if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved || historyStatus === 'pending' || historyStatus === 'unconfirmed') return;
+    if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved || manualHistoryUnconfirmed || historyStatus === 'pending' || historyStatus === 'unconfirmed') return;
     const operation = {}; searchSaveOperation.current = operation;
     setSavingSearch(true);
     const profile = results.discovery_profile || {};
@@ -249,7 +250,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
       setSearchSaved(true);
       toast({ title: 'Search saved', description: 'Run the same research profile again from EYLO search history.' });
     } catch (error) {
-      if (alive.current) toast({ title: 'Could not save this search', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+      if (alive.current && searchSaveOperation.current === operation) {
+        if (!results.search_history_id) setManualHistoryUnconfirmed(true);
+        toast({ title: 'Could not confirm this saved search', description: error instanceof Error ? error.message : 'Check search history before retrying.', variant: 'destructive' });
+      }
     } finally {
       if (searchSaveOperation.current === operation) { searchSaveOperation.current = null; if (alive.current) setSavingSearch(false); }
     }
@@ -415,7 +419,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
             <button
               type="button"
               onClick={saveSearch}
-              disabled={savingSearch || searchSaved || !ownerId || historyStatus === 'pending' || historyStatus === 'unconfirmed'}
+              disabled={savingSearch || searchSaved || !ownerId || manualHistoryUnconfirmed || historyStatus === 'pending' || historyStatus === 'unconfirmed'}
               className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors disabled:cursor-default ${searchSaved ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'}`}
             >
               {savingSearch
@@ -444,7 +448,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         </div>
 
         {historyStatus === 'pending' && <p role="status" className="mt-3 text-xs text-muted-foreground">Confirming automatic search history before allowing a manual save…</p>}
-        {historyStatus === 'unconfirmed' && <p role="alert" className="mt-3 text-xs text-muted-foreground">Automatic history could not be confirmed. Check your search history before saving again to avoid creating a duplicate.</p>}
+        {(historyStatus === 'unconfirmed' || manualHistoryUnconfirmed) && <p role="alert" className="mt-3 text-xs text-muted-foreground">Search history could not be confirmed. Check your search history before saving again to avoid creating a duplicate.</p>}
 
         {activeProject && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}

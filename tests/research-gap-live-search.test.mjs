@@ -183,3 +183,13 @@ test('manual discovery history save waits for the automatic receipt and blocks u
   assert.match(page, /historyStatus === 'pending' \|\| historyStatus === 'unconfirmed'/);
   assert.match(page, /Check your search history before saving again/);
 });
+
+
+test('progress events cannot trigger extra history inserts or replace a confirmed receipt', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.equal((home.match(/SearchHistory\.create\(/g) || []).length, 1);
+  assert.match(home, /setProgress\(\{ \.\.\.partial \}\);\s*\}, \{ signal: controller.signal \}\);/);
+  assert.match(home, /const profile = finalResults.discovery_profile/);
+  assert.match(page, /if \(!results.search_history_id\) setManualHistoryUnconfirmed\(true\)/);
+});

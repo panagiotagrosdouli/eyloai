@@ -28,7 +28,6 @@ function OwnedHome({ ownerId, searchOnly }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSearchId = useRef(0);
   const activeSearchController = useRef(null);
-  const savedHistorySearchId = useRef(null);
   const { toast } = useToast();
 
   const handleSearch = async (request) => {
@@ -38,7 +37,6 @@ function OwnedHome({ ownerId, searchOnly }) {
     const controller = new AbortController();
     activeSearchController.current = controller;
     const searchId = ++activeSearchId.current;
-    savedHistorySearchId.current = null;
     setHistoryStatus('idle');
     setResults(null);
     setState('loading');
@@ -52,39 +50,29 @@ function OwnedHome({ ownerId, searchOnly }) {
         if (controller.signal.aborted) return;
         if (searchId !== activeSearchId.current) return;
         setProgress({ ...partial });
-        // As soon as we have real data + AI done, switch to results view
-        if (partial.status === 'complete') {
-          setResults(partial);
-          setState('results');
-          const profile = partial.discovery_profile || {};
-          if (savedHistorySearchId.current === searchId) return;
-          savedHistorySearchId.current = searchId;
-          setHistoryStatus('pending');
-          base44.entities.SearchHistory.create({
-            query: topic,
-            level: profile.level || 'researcher',
-            goal: profile.goal || 'review',
-            recency: profile.recency || 'balanced',
-            source_indexes: partial.source_indexes || [],
-            retrieval_status: partial.retrieval_status || 'complete',
-            results_summary: `${partial.papers?.length || 0} papers, ${partial.researchers?.length || 0} researchers`,
-            saved: false,
-          }, ownerId).then((entry) => {
-            if (controller.signal.aborted || searchId !== activeSearchId.current) return;
-            if (!entry?.id || entry.user_id !== ownerId || entry.query !== topic) throw new Error('Search history receipt could not be verified.');
-            setResults(current => ({ ...(current || partial), search_history_id: entry.id }));
-            setHistoryStatus('confirmed');
-          }).catch(() => { if (!controller.signal.aborted && searchId === activeSearchId.current) setHistoryStatus('unconfirmed'); });
-
-        }
       }, { signal: controller.signal });
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
-      // Keep any history id that completed during the final progress update.
-      setResults(current => ({
-        ...finalResults,
-        ...(current?.search_history_id ? { search_history_id: current.search_history_id } : {}),
-      }));
+      // Only the final result owns the automatic history write. Progress
+      // notifications never replace a confirmed receipt or issue another insert.
+      const profile = finalResults.discovery_profile || {};
+      setHistoryStatus('pending');
+      setResults(finalResults);
       setState('results');
+      base44.entities.SearchHistory.create({
+        query: topic,
+        level: profile.level || 'researcher',
+        goal: profile.goal || 'review',
+        recency: profile.recency || 'balanced',
+        source_indexes: finalResults.source_indexes || [],
+        retrieval_status: finalResults.retrieval_status || 'complete',
+        results_summary: `${finalResults.papers?.length || 0} papers, ${finalResults.researchers?.length || 0} researchers`,
+        saved: false,
+      }, ownerId).then((entry) => {
+        if (controller.signal.aborted || searchId !== activeSearchId.current) return;
+        if (!entry?.id || entry.user_id !== ownerId || entry.query !== topic) throw new Error('Search history receipt could not be verified.');
+        setResults(current => ({ ...current, search_history_id: entry.id }));
+        setHistoryStatus('confirmed');
+      }).catch(() => { if (!controller.signal.aborted && searchId === activeSearchId.current) setHistoryStatus('unconfirmed'); });
     } catch (err) {
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       toast({ title: 'Research request failed', description: err instanceof Error ? err.message : 'Please try your research request again.', variant: 'destructive' });
