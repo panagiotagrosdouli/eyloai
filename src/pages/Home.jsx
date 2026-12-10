@@ -22,6 +22,7 @@ export default function Home({ searchOnly = false }) {
 function OwnedHome({ ownerId, searchOnly }) {
   const [state, setState] = useState(searchOnly ? 'search' : 'dashboard'); // dashboard | search | loading | results
   const [results, setResults] = useState(null);
+  const [historyStatus, setHistoryStatus] = useState('idle');
   const [progress, setProgress] = useState(null);
   const [currentQuery, setCurrentQuery] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,6 +39,7 @@ function OwnedHome({ ownerId, searchOnly }) {
     activeSearchController.current = controller;
     const searchId = ++activeSearchId.current;
     savedHistorySearchId.current = null;
+    setHistoryStatus('idle');
     setResults(null);
     setState('loading');
     setCurrentQuery(topic);
@@ -57,6 +59,7 @@ function OwnedHome({ ownerId, searchOnly }) {
           const profile = partial.discovery_profile || {};
           if (savedHistorySearchId.current === searchId) return;
           savedHistorySearchId.current = searchId;
+          setHistoryStatus('pending');
           base44.entities.SearchHistory.create({
             query: topic,
             level: profile.level || 'researcher',
@@ -67,10 +70,11 @@ function OwnedHome({ ownerId, searchOnly }) {
             results_summary: `${partial.papers?.length || 0} papers, ${partial.researchers?.length || 0} researchers`,
             saved: false,
           }, ownerId).then((entry) => {
-            if (entry?.id && entry.user_id === ownerId && !controller.signal.aborted && searchId === activeSearchId.current) {
-              setResults(current => ({ ...(current || partial), search_history_id: entry.id }));
-            }
-          }).catch(() => {});
+            if (controller.signal.aborted || searchId !== activeSearchId.current) return;
+            if (!entry?.id || entry.user_id !== ownerId || entry.query !== topic) throw new Error('Search history receipt could not be verified.');
+            setResults(current => ({ ...(current || partial), search_history_id: entry.id }));
+            setHistoryStatus('confirmed');
+          }).catch(() => { if (!controller.signal.aborted && searchId === activeSearchId.current) setHistoryStatus('unconfirmed'); });
 
         }
       }, { signal: controller.signal });
@@ -118,7 +122,7 @@ function OwnedHome({ ownerId, searchOnly }) {
     return (
       <div>
         <SearchHeroCompact onSearch={handleSearch} currentQuery={currentQuery} onBack={() => { activeSearchId.current += 1; activeSearchController.current?.abort(); activeSearchController.current = null; setState(searchOnly ? 'search' : 'dashboard'); }} />
-        <DiscoveryResults key={activeSearchId.current} results={results} onNewSearch={handleSearch} />
+        <DiscoveryResults key={activeSearchId.current} results={results} historyStatus={historyStatus} onNewSearch={handleSearch} />
       </div>
     );
   }

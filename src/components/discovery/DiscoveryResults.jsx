@@ -54,7 +54,7 @@ function EvidenceNote({ text }) {
   );
 }
 
-export default function DiscoveryResults({ results, onNewSearch }) {
+export default function DiscoveryResults({ results, onNewSearch, historyStatus = 'idle' }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [extraPapers, setExtraPapers] = useState([]);
   const [paperPage, setPaperPage] = useState(2);
@@ -221,7 +221,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   };
 
   const saveSearch = async () => {
-    if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved) return;
+    if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved || historyStatus === 'pending' || historyStatus === 'unconfirmed') return;
     const operation = {}; searchSaveOperation.current = operation;
     setSavingSearch(true);
     const profile = results.discovery_profile || {};
@@ -415,7 +415,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             <button
               type="button"
               onClick={saveSearch}
-              disabled={savingSearch || searchSaved}
+              disabled={savingSearch || searchSaved || !ownerId || historyStatus === 'pending' || historyStatus === 'unconfirmed'}
               className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors disabled:cursor-default ${searchSaved ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'}`}
             >
               {savingSearch
@@ -442,6 +442,9 @@ export default function DiscoveryResults({ results, onNewSearch }) {
             )}
           </div>
         </div>
+
+        {historyStatus === 'pending' && <p role="status" className="mt-3 text-xs text-muted-foreground">Confirming automatic search history before allowing a manual save…</p>}
+        {historyStatus === 'unconfirmed' && <p role="alert" className="mt-3 text-xs text-muted-foreground">Automatic history could not be confirmed. Check your search history before saving again to avoid creating a duplicate.</p>}
 
         {activeProject && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}

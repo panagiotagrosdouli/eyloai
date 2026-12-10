@@ -172,3 +172,14 @@ test('private discovery history and standalone evidence retain the initiating ac
   assert.match(page, /Source lookup could not be verified/);
   assert.match(page, /owner\?\.id !== ownerId/);
 });
+
+
+test('manual discovery history save waits for the automatic receipt and blocks uncertain duplicate writes', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(home, /setHistoryStatus\('pending'\)/);
+  assert.match(home, /setHistoryStatus\('unconfirmed'\)/);
+  assert.match(home, /historyStatus=\{historyStatus\}/);
+  assert.match(page, /historyStatus === 'pending' \|\| historyStatus === 'unconfirmed'/);
+  assert.match(page, /Check your search history before saving again/);
+});
