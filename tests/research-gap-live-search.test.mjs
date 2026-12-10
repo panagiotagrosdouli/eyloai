@@ -156,3 +156,19 @@ test('discovery project flow binds project and all follow-up records to its init
   assert.match(page, /Account changed during project creation/);
   assert.match(page, /Project created; evidence status is unconfirmed/);
 });
+
+
+test('private discovery history and standalone evidence retain the initiating account', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(home, /<OwnedHome key=\{user.id\}/);
+  assert.match(home, /expectedUserId: ownerId/);
+  assert.match(home, /saved: false,\s*\}, ownerId\)/);
+  assert.match(home, /entry.user_id === ownerId/);
+  assert.equal((page.match(/\}, activeProject, ownerId\)/g) || []).length, 2);
+  assert.match(page, /SearchHistory.update\(results.search_history_id, payload, ownerId\)/);
+  assert.match(page, /SearchHistory.create\(payload, ownerId\)/);
+  assert.match(page, /record.user_id !== expectedOwnerId/);
+  assert.match(page, /Source lookup could not be verified/);
+  assert.match(page, /owner\?\.id !== ownerId/);
+});

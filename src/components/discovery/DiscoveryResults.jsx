@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 import { useToast } from '@/components/ui/use-toast';
 import PaperSummary from '@/components/eyra/PaperSummary';
@@ -91,6 +92,24 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
   const { toast } = useToast();
   const { user } = useAuth();
+  const ownerId = user?.id || null;
+  const alive = useRef(true);
+  const searchSaveOperation = useRef(null);
+  const projectOperation = useRef(null);
+  const evidenceOperations = useRef(new Set());
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; searchSaveOperation.current = null; projectOperation.current = null; evidenceOperations.current.clear(); };
+  }, []);
+  const ownerSession = async () => {
+    if (!ownerId || !alive.current) throw new Error('Sign in before saving research.');
+    await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+    if (!alive.current) throw new Error('Research workspace closed.');
+  };
+  const confirmRecord = (record, expectedOwnerId, expectedId = null) => {
+    if (!record?.id || record.user_id !== expectedOwnerId || (expectedId && record.id !== expectedId)) throw new Error('Saved record could not be verified for this account.');
+    return record;
+  };
   const institutionProviderUnavailable = (results.source_status || []).some(source =>
     source.id === 'institutions' && source.status === 'unavailable');
   const activeProject = projectCreated?.ownerId === user?.id ? projectCreated : null;
@@ -101,12 +120,15 @@ export default function DiscoveryResults({ results, onNewSearch }) {
   }, [projectCreated, user?.id]);
 
   const saveOrAttach = async (entityName, matchKey, matchValue, payload, project = null, expectedOwnerId = null) => {
+    if (!expectedOwnerId || expectedOwnerId !== ownerId || !alive.current) throw new Error('Research owner could not be verified.');
     if (entityName === 'SavedPaper') {
       try {
         const record = await saveScholarlyPaper({ entities: base44.entities, paper: { ...payload, id: payload.source_id }, project, expectedOwnerId });
+        confirmRecord(record, expectedOwnerId);
+        if (project && record.project_id !== project.id) throw new Error('Paper project link could not be verified.');
         return { record, linked: Boolean(project && record.project_id === project.id), conflict: false };
       } catch (error) {
-        if (error?.code === 'PAPER_PROJECT_CONFLICT') return { record: error.record, linked: false, conflict: true };
+        if (error?.code === 'PAPER_PROJECT_CONFLICT') return { record: confirmRecord(error.record, expectedOwnerId), linked: false, conflict: true };
         throw error;
       }
     }
@@ -114,29 +136,30 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     const withProject = project
       ? { ...payload, project_id: project.id, project_title: project.title || '' }
       : payload;
-    let existing = null;
-    try {
-      const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1, expectedOwnerId);
-      existing = Array.isArray(matches) ? matches.find(item => item[matchKey] === matchValue) || matches[0] : null;
-    } catch (error) {
-      if (error?.code === 'ENTITY_OWNER_CHANGED' || error?.code === 'ENTITY_OWNER_MISMATCH') throw error;
-      // A failed lookup should not prevent saving a source record.
-    }
+    const matches = await base44.entities[entityName].filter({ [matchKey]: matchValue }, '-created_date', 1, expectedOwnerId);
+    if (!Array.isArray(matches) || matches.some(item => item.user_id !== expectedOwnerId || item[matchKey] !== matchValue)) throw new Error('Source lookup could not be verified.');
+    const existing = matches[0] || null;
     if (existing) {
       if (!project || existing.project_id === project.id) {
         return { record: existing, linked: Boolean(project && existing.project_id === project.id), conflict: false };
       }
       if (existing.project_id) return { record: existing, linked: false, conflict: true };
-      const record = await base44.entities[entityName].update(existing.id, withProject, expectedOwnerId);
+      const record = confirmRecord(await base44.entities[entityName].update(existing.id, withProject, expectedOwnerId), expectedOwnerId, existing.id);
+      if (record.project_id !== project.id || record[matchKey] !== matchValue) throw new Error('Evidence link could not be verified.');
       return { record, linked: true, conflict: false };
     }
-    const record = await base44.entities[entityName].create(withProject, expectedOwnerId);
+    const record = confirmRecord(await base44.entities[entityName].create(withProject, expectedOwnerId), expectedOwnerId);
+    if (record[matchKey] !== matchValue || (project && record.project_id !== project.id)) throw new Error('Saved evidence could not be verified.');
     return { record, linked: Boolean(project), conflict: false };
   };
 
   const savePaper = async (paper) => {
     const sourceId = paper.id || paper.doi || paper.url || paper.title;
+    const operationKey = 'paper:' + sourceId;
+    if (!ownerId || !alive.current || evidenceOperations.current.has(operationKey)) return;
+    evidenceOperations.current.add(operationKey);
     try {
+      await ownerSession();
       const saved = await saveOrAttach('SavedPaper', 'source_id', sourceId, {
         source_id: sourceId,
         doi: paper.doi || '',
@@ -154,19 +177,24 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         referenced_work_ids: paper.referenced_work_ids || [],
         open_access: paper.open_access,
         url: paper.url,
-      }, activeProject, activeProject?.ownerId);
+      }, activeProject, ownerId);
+      await ownerSession();
       toast({
         title: saved.conflict ? 'Paper is linked to another project' : activeProject ? 'Paper added to project' : saved.linked ? 'Paper already in this project' : 'Paper saved to library',
         description: saved.conflict ? 'It was left in its current project.' : undefined,
       });
     } catch (error) {
-      toast({ title: 'Could not save this paper', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
-    }
+      if (alive.current) toast({ title: 'Could not save this paper', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+    } finally { evidenceOperations.current.delete(operationKey); }
   };
 
   const saveResearcher = async (r) => {
     const openalexId = r.openalex_id || r.id || r.name;
+    const operationKey = 'researcher:' + openalexId;
+    if (!ownerId || !alive.current || evidenceOperations.current.has(operationKey)) return;
+    evidenceOperations.current.add(operationKey);
     try {
+      await ownerSession();
       const saved = await saveOrAttach('SavedResearcher', 'openalex_id', openalexId, {
         openalex_id: openalexId,
         source: 'OpenAlex',
@@ -181,18 +209,20 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         works_count: r.works_count,
         citation_count: r.citation_count,
         profile_url: r.profile_url,
-      }, activeProject, activeProject?.ownerId);
+      }, activeProject, ownerId);
+      await ownerSession();
       toast({
         title: saved.conflict ? 'Researcher is linked to another project' : activeProject ? 'Researcher added to project' : saved.linked ? 'Researcher already in this project' : 'Researcher saved to library',
         description: saved.conflict ? 'They were left in their current project.' : undefined,
       });
     } catch (error) {
-      toast({ title: 'Could not save this researcher', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
-    }
+      if (alive.current) toast({ title: 'Could not save this researcher', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+    } finally { evidenceOperations.current.delete(operationKey); }
   };
 
   const saveSearch = async () => {
-    if (savingSearch || searchSaved) return;
+    if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved) return;
+    const operation = {}; searchSaveOperation.current = operation;
     setSavingSearch(true);
     const profile = results.discovery_profile || {};
     const payload = {
@@ -208,26 +238,32 @@ export default function DiscoveryResults({ results, onNewSearch }) {
     };
 
     try {
-      if (results.search_history_id) {
-        await base44.entities.SearchHistory.update(results.search_history_id, payload);
-      } else {
-        await base44.entities.SearchHistory.create(payload);
-      }
+      await ownerSession();
+      const record = results.search_history_id
+        ? await base44.entities.SearchHistory.update(results.search_history_id, payload, ownerId)
+        : await base44.entities.SearchHistory.create(payload, ownerId);
+      confirmRecord(record, ownerId, results.search_history_id || null);
+      if (record.query !== payload.query || record.saved !== true) throw new Error('Saved search receipt did not match.');
+      await ownerSession();
+      if (searchSaveOperation.current !== operation) return;
       setSearchSaved(true);
       toast({ title: 'Search saved', description: 'Run the same research profile again from EYLO search history.' });
     } catch (error) {
-      toast({ title: 'Could not save this search', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+      if (alive.current) toast({ title: 'Could not save this search', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
     } finally {
-      setSavingSearch(false);
+      if (searchSaveOperation.current === operation) { searchSaveOperation.current = null; if (alive.current) setSavingSearch(false); }
     }
   };
 
   const createProject = async () => {
+    if (!ownerId || !alive.current || projectOperation.current || activeProject) return;
+    const operation = {}; projectOperation.current = operation;
     setCreatingProject(true);
     let createdProject = null;
     try {
+      await ownerSession();
       const owner = await base44.auth.me();
-      if (!owner?.id) throw new Error('Sign in before creating a project.');
+      if (!alive.current || owner?.id !== ownerId) throw new Error('Research owner changed before project creation.');
       const expectedOwnerId = owner.id;
       const project = await base44.entities.Project.create({
         title: results.query || 'New Research Project',
@@ -236,6 +272,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         status: 'active',
       }, expectedOwnerId);
       createdProject = project;
+      confirmRecord(project, expectedOwnerId);
       const uniqueTop = (items, identifier) => [...new globalThis.Map(
         (items || []).filter(item => item?.title || item?.name)
           .map(item => [item[identifier] || item.id || item.doi || item.source_id || item.name || item.title, item]),
@@ -302,6 +339,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
       const outcomes = await Promise.allSettled(seeds.map(async seed => ({ kind: seed.kind, ...(await seed.run()) })));
       const { linkedCounts, linkConflicts, failedLinks, linkIssues } = summarizeDiscoveryProjectOutcomes(outcomes);
       const currentOwner = await base44.auth.me();
+      if (!alive.current || projectOperation.current !== operation) return;
       if (currentOwner?.id !== expectedOwnerId) {
         setProjectCreated(null);
         toast({
@@ -320,6 +358,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
           : linkedSummary ? `Added ${linkedSummary} from this search.` : 'Open the project to start organizing your research.',
       });
     } catch (error) {
+      if (!alive.current || projectOperation.current !== operation) return;
       if (error?.code === 'ENTITY_OWNER_CHANGED' || error?.code === 'ENTITY_OWNER_MISMATCH') {
         setProjectCreated(null);
         toast({
@@ -338,7 +377,7 @@ export default function DiscoveryResults({ results, onNewSearch }) {
         toast({ title: 'Could not create project', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
       }
     } finally {
-      setCreatingProject(false);
+      if (projectOperation.current === operation) { projectOperation.current = null; if (alive.current) setCreatingProject(false); }
     }
   };
 

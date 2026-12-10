@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { runEyraDiscovery } from '@/lib/eyra-engine';
 import { useToast } from '@/components/ui/use-toast';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -12,6 +14,12 @@ import PersonalizedDashboard from '@/components/dashboard/PersonalizedDashboard'
 import PersonalizedOnboarding from '@/components/dashboard/PersonalizedOnboarding';
 
 export default function Home({ searchOnly = false }) {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private research workspace.</div>;
+  return <OwnedHome key={user.id} ownerId={user.id} searchOnly={searchOnly} />;
+}
+
+function OwnedHome({ ownerId, searchOnly }) {
   const [state, setState] = useState(searchOnly ? 'search' : 'dashboard'); // dashboard | search | loading | results
   const [results, setResults] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -36,6 +44,8 @@ export default function Home({ searchOnly = false }) {
     setProgress({ status: 'loading', papers: [], researchers: [], institutions: [] });
 
     try {
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       const finalResults = await runEyraDiscovery(request, (partial) => {
         if (controller.signal.aborted) return;
         if (searchId !== activeSearchId.current) return;
@@ -56,15 +66,15 @@ export default function Home({ searchOnly = false }) {
             retrieval_status: partial.retrieval_status || 'complete',
             results_summary: `${partial.papers?.length || 0} papers, ${partial.researchers?.length || 0} researchers`,
             saved: false,
-          }).then((entry) => {
-            if (entry?.id && searchId === activeSearchId.current) {
+          }, ownerId).then((entry) => {
+            if (entry?.id && entry.user_id === ownerId && !controller.signal.aborted && searchId === activeSearchId.current) {
               setResults(current => ({ ...(current || partial), search_history_id: entry.id }));
             }
           }).catch(() => {});
 
         }
       }, { signal: controller.signal });
-      if (searchId !== activeSearchId.current) return;
+      if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       // Keep any history id that completed during the final progress update.
       setResults(current => ({
         ...finalResults,
