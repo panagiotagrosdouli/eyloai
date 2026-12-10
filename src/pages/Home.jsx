@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { runEyraDiscovery } from '@/lib/eyra-engine';
+import { persistDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { useToast } from '@/components/ui/use-toast';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SearchHeroCompact } from '@/components/discovery/SearchHero';
@@ -12,14 +15,20 @@ import PersonalizedDashboard from '@/components/dashboard/PersonalizedDashboard'
 import PersonalizedOnboarding from '@/components/dashboard/PersonalizedOnboarding';
 
 export default function Home({ searchOnly = false }) {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private research workspace.</div>;
+  return <OwnedHome key={user.id} ownerId={user.id} searchOnly={searchOnly} />;
+}
+
+function OwnedHome({ ownerId, searchOnly }) {
   const [state, setState] = useState(searchOnly ? 'search' : 'dashboard'); // dashboard | search | loading | results
   const [results, setResults] = useState(null);
+  const [historyStatus, setHistoryStatus] = useState('idle');
   const [progress, setProgress] = useState(null);
   const [currentQuery, setCurrentQuery] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSearchId = useRef(0);
   const activeSearchController = useRef(null);
-  const savedHistorySearchId = useRef(null);
   const { toast } = useToast();
 
   const handleSearch = async (request) => {
@@ -29,48 +38,40 @@ export default function Home({ searchOnly = false }) {
     const controller = new AbortController();
     activeSearchController.current = controller;
     const searchId = ++activeSearchId.current;
-    savedHistorySearchId.current = null;
+    setHistoryStatus('idle');
     setResults(null);
     setState('loading');
     setCurrentQuery(topic);
     setProgress({ status: 'loading', papers: [], researchers: [], institutions: [] });
 
     try {
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
+      if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       const finalResults = await runEyraDiscovery(request, (partial) => {
         if (controller.signal.aborted) return;
         if (searchId !== activeSearchId.current) return;
         setProgress({ ...partial });
-        // As soon as we have real data + AI done, switch to results view
-        if (partial.status === 'complete') {
-          setResults(partial);
-          setState('results');
-          const profile = partial.discovery_profile || {};
-          if (savedHistorySearchId.current === searchId) return;
-          savedHistorySearchId.current = searchId;
-          base44.entities.SearchHistory.create({
-            query: topic,
-            level: profile.level || 'researcher',
-            goal: profile.goal || 'review',
-            recency: profile.recency || 'balanced',
-            source_indexes: partial.source_indexes || [],
-            retrieval_status: partial.retrieval_status || 'complete',
-            results_summary: `${partial.papers?.length || 0} papers, ${partial.researchers?.length || 0} researchers`,
-            saved: false,
-          }).then((entry) => {
-            if (entry?.id && searchId === activeSearchId.current) {
-              setResults(current => ({ ...(current || partial), search_history_id: entry.id }));
-            }
-          }).catch(() => {});
-
-        }
-      }, { signal: controller.signal });
-      if (searchId !== activeSearchId.current) return;
-      // Keep any history id that completed during the final progress update.
-      setResults(current => ({
-        ...finalResults,
-        ...(current?.search_history_id ? { search_history_id: current.search_history_id } : {}),
-      }));
+      }, { signal: controller.signal, ownerId });
+      if (controller.signal.aborted || searchId !== activeSearchId.current) return;
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
+      if (controller.signal.aborted || searchId !== activeSearchId.current) return;
+      // Only the final result owns the automatic history write. Progress
+      // notifications never replace a confirmed receipt or issue another insert.
+      const isCurrent = () => !controller.signal.aborted && searchId === activeSearchId.current;
+      setHistoryStatus('pending');
+      setResults(finalResults);
       setState('results');
+      const history = await persistDiscoveryHistory({
+        ownerId, topic, finalResults, isCurrent,
+        create: (record, expectedOwnerId) => base44.entities.SearchHistory.create(record, expectedOwnerId),
+      });
+      if (!isCurrent()) return;
+      if (history.status === 'confirmed') {
+        setResults(current => ({ ...current, search_history_id: history.id }));
+        setHistoryStatus('confirmed');
+      } else if (history.status === 'unconfirmed') {
+        setHistoryStatus('unconfirmed');
+      }
     } catch (err) {
       if (controller.signal.aborted || searchId !== activeSearchId.current) return;
       toast({ title: 'Research request failed', description: err instanceof Error ? err.message : 'Please try your research request again.', variant: 'destructive' });
@@ -108,7 +109,7 @@ export default function Home({ searchOnly = false }) {
     return (
       <div>
         <SearchHeroCompact onSearch={handleSearch} currentQuery={currentQuery} onBack={() => { activeSearchId.current += 1; activeSearchController.current?.abort(); activeSearchController.current = null; setState(searchOnly ? 'search' : 'dashboard'); }} />
-        <DiscoveryResults key={activeSearchId.current} results={results} onNewSearch={handleSearch} />
+        <DiscoveryResults key={activeSearchId.current} results={results} historyStatus={historyStatus} onNewSearch={handleSearch} />
       </div>
     );
   }

@@ -156,3 +156,54 @@ test('discovery project flow binds project and all follow-up records to its init
   assert.match(page, /Account changed during project creation/);
   assert.match(page, /Project created; evidence status is unconfirmed/);
 });
+
+
+test('private discovery history and standalone evidence retain the initiating account', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(home, /<OwnedHome key=\{user.id\}/);
+  assert.match(home, /expectedUserId: ownerId/);
+  const history = readFileSync(new URL('../src/lib/discovery-history.mjs', import.meta.url), 'utf8');
+  assert.match(home, /SearchHistory\.create\(record, expectedOwnerId\)/);
+  assert.match(history, /saved: false,\s*\}, ownerId\)/);
+  assert.match(history, /entry.user_id !== ownerId/);
+  assert.match(history, /entry.query !== topic/);
+  assert.equal((page.match(/\}, activeProject, ownerId\)/g) || []).length, 2);
+  assert.match(page, /SearchHistory.update\(results.search_history_id, payload, ownerId\)/);
+  assert.match(page, /SearchHistory.create\(payload, ownerId\)/);
+  assert.match(page, /record.user_id !== expectedOwnerId/);
+  assert.match(page, /Source lookup could not be verified/);
+  assert.match(page, /owner\?\.id !== ownerId/);
+});
+
+
+test('manual discovery history save waits for the automatic receipt and blocks uncertain duplicate writes', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(home, /setHistoryStatus\('pending'\)/);
+  assert.match(home, /setHistoryStatus\('unconfirmed'\)/);
+  assert.match(home, /historyStatus=\{historyStatus\}/);
+  assert.match(page, /historyStatus === 'pending' \|\| historyStatus === 'unconfirmed'/);
+  assert.match(page, /Check your search history before saving again/);
+});
+
+
+test('progress events cannot trigger extra history inserts or replace a confirmed receipt', () => {
+  const home = readFileSync(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.equal((home.match(/SearchHistory\.create\(/g) || []).length, 1);
+  assert.match(home, /setProgress\(\{ \.\.\.partial \}\);\s*\}, \{ signal: controller.signal, ownerId \}\);/);
+  assert.match(home, /const history = await persistDiscoveryHistory\(/);
+  assert.match(home, /if \(!isCurrent\(\)\) return;/);
+  assert.match(home, /finally \{\s*if \(activeSearchController.current === controller\)/);
+  assert.match(page, /if \(!results.search_history_id\) setManualHistoryUnconfirmed\(true\)/);
+});
+
+
+test('discovery cache keys include the initiating account and unscoped searches do not cache', () => {
+  const engine = readFileSync(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /discoveryCacheKey\(ownerId, profile\)/);
+  assert.match(engine, /createDiscoveryCache\(\)/);
+  assert.match(engine, /cacheKey \? getCached\(cacheKey\) : null/);
+  assert.match(engine, /if \(cacheKey && result.retrieval_status/);
+});

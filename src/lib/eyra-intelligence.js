@@ -7,6 +7,7 @@
 import { protectedApiFetch } from '@/lib/protected-api';
 import { trackEyraActionCompleted } from '@/lib/product-analytics';
 import { readEyraReply } from '@/lib/eyra-stream.mjs';
+import { assertProtectedResponseActive, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
 
 export class EyraRequestError extends Error {
   constructor(message, status, details = {}) {
@@ -22,7 +23,7 @@ export class EyraRequestError extends Error {
   }
 }
 
-function postAnalysis(prompt, responseSchema, signal, enableProjectTools = false, toolIntent = '', stream = false, resourceContext = undefined, latestUserRequest = undefined, writeConfirmed = false, runRequestId = undefined, previewWriteActions = false) {
+function postAnalysis(prompt, responseSchema, signal, enableProjectTools = false, toolIntent = '', stream = false, resourceContext = undefined, latestUserRequest = undefined, writeConfirmed = false, runRequestId = undefined, previewWriteActions = false, expectedUserId = undefined) {
   return protectedApiFetch('/api/eyra', {
     method: 'POST',
     headers: {
@@ -41,30 +42,34 @@ function postAnalysis(prompt, responseSchema, signal, enableProjectTools = false
       ...(previewWriteActions ? { preview_write_actions: true } : {}),
       ...(enableProjectTools && runRequestId ? { run_request_id: runRequestId } : {}),
     }),
-  });
+  }, expectedUserId);
 }
 
-async function requestOpenAiAnalysis(prompt, responseSchema, signal, enableProjectTools = false, toolIntent = '', stream = false, onDelta = undefined, resourceContext = undefined, latestUserRequest = undefined, writeConfirmed = false, previewWriteActions = false) {
+async function requestOpenAiAnalysis(prompt, responseSchema, signal, enableProjectTools = false, toolIntent = '', stream = false, onDelta = undefined, resourceContext = undefined, latestUserRequest = undefined, writeConfirmed = false, previewWriteActions = false, expectedUserId = undefined) {
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) throw new EyraRequestError('Tell EYRA what you want to analyse.', 400);
 
   // Stable across an authentication refresh/replay; a fresh invocation receives a new UUID.
   const runRequestId = enableProjectTools ? globalThis.crypto?.randomUUID?.() : undefined;
   signal?.throwIfAborted();
-  const response = await postAnalysis(cleanPrompt, responseSchema, signal, enableProjectTools, toolIntent, stream, resourceContext, latestUserRequest, writeConfirmed, runRequestId, previewWriteActions);
+  const response = await postAnalysis(cleanPrompt, responseSchema, signal, enableProjectTools, toolIntent, stream, resourceContext, latestUserRequest, writeConfirmed, runRequestId, previewWriteActions, expectedUserId);
 
   if (stream && response.ok) {
     try {
-      return await readEyraReply(response.body, { signal, onDelta });
+      const reply = await readEyraReply(response.body, { signal, onDelta });
+      assertProtectedResponseActive(response);
+      return reply;
     } catch (error) {
       signal?.throwIfAborted();
+      assertProtectedResponseActive(response);
+      if (error?.code === 'SESSION_CHANGED') throw error;
       const code = ['EYRA_INCOMPLETE', 'EYRA_STREAM_INCOMPLETE'].includes(error?.code)
         ? error.code : 'EYRA_STREAM_INCOMPLETE';
       throw new EyraRequestError('EYRA did not complete the response.', 502, { code });
     }
   }
 
-  const result = await response.json().catch(() => ({}));
+  const result = await readProtectedJson(response);
   if (!response.ok) {
     throw new EyraRequestError(
       result.error || 'EYRA could not complete this analysis. Please try again.',
@@ -104,11 +109,11 @@ async function requestOpenAiAnalysis(prompt, responseSchema, signal, enableProje
 }
 
 /**
- * @param {{prompt?: string, response_json_schema?: Record<string, any>, signal?: AbortSignal, enable_project_tools?: boolean, tool_intent?: string, latest_user_request?: string, write_confirmed?: boolean, preview_write_actions?: boolean, resource_context?: {kind:'project'|'paper'|'note', id:string}, stream?: boolean, on_delta?: (text: string) => void}} [options]
+ * @param {{prompt?: string, response_json_schema?: Record<string, any>, signal?: AbortSignal, expected_user_id?: string, enable_project_tools?: boolean, tool_intent?: string, latest_user_request?: string, write_confirmed?: boolean, preview_write_actions?: boolean, resource_context?: {kind:'project'|'paper'|'note', id:string}, stream?: boolean, on_delta?: (text: string) => void}} [options]
  * @returns {Promise<any>}
  */
-export async function invokeEyra({ prompt = '', response_json_schema: responseSchema, signal, enable_project_tools: enableProjectTools = false, tool_intent: toolIntent = '', latest_user_request: latestUserRequest, write_confirmed: writeConfirmed = false, preview_write_actions: previewWriteActions = false, resource_context: resourceContext, stream = false, on_delta: onDelta } = {}) {
-  const result = await requestOpenAiAnalysis(prompt, responseSchema, signal, enableProjectTools, toolIntent, stream, onDelta, resourceContext, latestUserRequest, writeConfirmed, previewWriteActions);
+export async function invokeEyra({ prompt = '', response_json_schema: responseSchema, signal, expected_user_id: expectedUserId, enable_project_tools: enableProjectTools = false, tool_intent: toolIntent = '', latest_user_request: latestUserRequest, write_confirmed: writeConfirmed = false, preview_write_actions: previewWriteActions = false, resource_context: resourceContext, stream = false, on_delta: onDelta } = {}) {
+  const result = await requestOpenAiAnalysis(prompt, responseSchema, signal, enableProjectTools, toolIntent, stream, onDelta, resourceContext, latestUserRequest, writeConfirmed, previewWriteActions, expectedUserId);
   trackEyraActionCompleted();
   return result;
 }
@@ -130,7 +135,7 @@ export async function approveEyraWrite({ request, approvalToken, signal } = {}) 
     signal,
     body: JSON.stringify({ request, approval_token: approvalToken }),
   });
-  const result = await response.json().catch(() => ({}));
+  const result = await readProtectedJson(response);
   if (!response.ok) {
     throw new EyraRequestError(
       typeof result.error === 'string' ? result.error : 'EYRA could not confirm the approved record.',
