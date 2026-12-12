@@ -119,16 +119,22 @@ async function consumeSharedQuota(request, {
       return unavailable(error?.name === 'TimeoutError' || error?.name === 'AbortError'
         ? 'rpc_timeout' : 'invalid_rpc_response');
     }
+    // The table-valued RPC returns exactly one quota decision. Preserve
+    // compatibility with a singleton object, but reject ambiguous arrays and
+    // contradictory counters rather than normalizing them into an allowance.
+    if (Array.isArray(body) && body.length !== 1) return unavailable('invalid_rpc_response');
     const record = Array.isArray(body) ? body[0] : body;
     if (typeof record?.allowed !== 'boolean'
-      || !Number.isInteger(record.remaining)
-      || !Number.isInteger(record.retry_after_seconds)) return unavailable('invalid_rpc_response');
+      || !Number.isInteger(record.remaining) || record.remaining < 0 || record.remaining >= limit
+      || (!record.allowed && record.remaining !== 0)
+      || !Number.isSafeInteger(record.retry_after_seconds) || record.retry_after_seconds < 0
+      || record.retry_after_seconds > windowSeconds) return unavailable('invalid_rpc_response');
     return {
       status: 'available',
       allowed: record.allowed,
       limit,
-      remaining: Math.max(0, Math.min(limit, record.remaining)),
-      retryAfterSeconds: Math.max(0, record.retry_after_seconds),
+      remaining: record.remaining,
+      retryAfterSeconds: record.retry_after_seconds,
     };
   } catch (error) {
     return unavailable(error?.name === 'TimeoutError' || error?.name === 'AbortError'

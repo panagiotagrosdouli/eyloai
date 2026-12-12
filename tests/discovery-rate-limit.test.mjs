@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/discovery.js';
-import { consumeDiscoveryQuota, getTrustedDiscoveryClientIp, makeDiscoveryRateLimitSubject } from '../server/discovery-rate-limit.mjs';
+import { consumeContactQuota, consumeDiscoveryQuota, getTrustedDiscoveryClientIp, makeDiscoveryRateLimitSubject } from '../server/discovery-rate-limit.mjs';
 
 function responseRecorder() {
   return {
@@ -310,5 +310,28 @@ test('all scholarly gateway providers keep shared quota enforcement with runtime
     assert.match(calls[0], /^https:\/\/server-gateway\.supabase\.co\/rest\/v1\/rpc\/consume_discovery_rate_limit$/);
     assert.ok(calls.length >= 4, `${provider} obtains quota and shared-cache coordination before upstream access`);
     assert.ok(calls[0].endsWith('/rpc/consume_discovery_rate_limit'));
+  }
+});
+
+test('shared quota rejects ambiguous or inconsistent decisions for both discovery and contact', async () => {
+  const request = { headers: { 'x-vercel-forwarded-for': '203.0.113.12' } };
+  for (const [consume, limit, windowSeconds] of [[consumeDiscoveryQuota, 120, 600], [consumeContactQuota, 3, 3600]]) {
+    const good = { allowed: true, remaining: limit - 1, retry_after_seconds: windowSeconds };
+    for (const payload of [[], [good, good], [null], { ...good, remaining: -1 },
+      { ...good, remaining: limit }, { ...good, allowed: false },
+      { ...good, retry_after_seconds: -1 }, { ...good, retry_after_seconds: windowSeconds + 1 }]) {
+      const diagnostics = [];
+      const result = await consume(request, {
+        env: vercelEnv, fetchImpl: async () => Response.json(payload),
+        onUnavailable: diagnostic => diagnostics.push(diagnostic),
+      });
+      assert.deepEqual(result, { status: 'unavailable' });
+      assert.deepEqual(diagnostics, [{ reason: 'invalid_rpc_response', http_status: null }]);
+    }
+    for (const payload of [good, [good], [{ ...good, remaining: 0 }], [{ ...good, allowed: false, remaining: 0 }]]) {
+      const result = await consume(request, { env: vercelEnv, fetchImpl: async () => Response.json(payload) });
+      assert.equal(result.status, 'available');
+      assert.equal(result.allowed, (Array.isArray(payload) ? payload[0] : payload).allowed);
+    }
   }
 });
