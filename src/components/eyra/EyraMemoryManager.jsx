@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 
-const CATEGORIES = ['preference', 'interest', 'goal', 'project_context', 'other'];
+import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT, verifyMemoryView, verifyMemoryConsent } from '@/lib/eyra-memory-view.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUTTON = 'min-h-11 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 const INPUT = 'min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm';
@@ -70,20 +70,16 @@ function MemoryForAccount({ accountId }) {
   const readMemory = useCallback(async ({ owner, client }, signal) => {
     const [preference, saved] = await Promise.all([
       client.from('eyra_memory_preferences').select('user_id,long_term_memory_enabled').eq('user_id', owner).abortSignal(signal).maybeSingle(),
-      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).limit(50).abortSignal(signal),
+      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).order('id', { ascending: false }).limit(MEMORY_LIST_LIMIT).abortSignal(signal),
     ]);
     await ownerSession(signal);
     signal.throwIfAborted();
     if (preference.error) throw preference.error;
     if (saved.error) throw saved.error;
-    if (preference.data && preference.data.user_id !== owner) throw new Error('Memory settings could not be verified.');
-    if (!Array.isArray(saved.data) || saved.data.some(row => row.user_id !== owner || !UUID.test(row.id)
-      || !CATEGORIES.includes(row.category) || row.provenance !== 'user_asserted')) {
-      throw new Error('Saved memory records could not be verified.');
-    }
+    const verified = verifyMemoryView(preference.data, saved.data, owner);
     setOwnerId(owner);
-    setEnabled(preference.data?.long_term_memory_enabled === true);
-    setMemories(saved.data);
+    setEnabled(verified.enabled);
+    setMemories(verified.rows);
   }, [ownerSession]);
 
   const load = useCallback(() => run(readMemory, { resetOnFailure: true }), [run, readMemory]);
@@ -103,8 +99,7 @@ function MemoryForAccount({ accountId }) {
       await ownerSession(signal);
       signal.throwIfAborted();
       if (rpcError) throw rpcError;
-      const receipt = Array.isArray(data) ? data[0] : data;
-      if (!receipt || receipt.user_id !== owner || receipt.long_term_memory_enabled !== next) throw new Error('Consent change was not confirmed.');
+      verifyMemoryConsent(data, owner, next);
       setEnabled(next);
       if (!next) { setContent(''); setEditingId(null); }
       setNotice(next
@@ -156,7 +151,7 @@ function MemoryForAccount({ accountId }) {
     <section aria-labelledby="eyra-long-term-memory" className="space-y-4 rounded-xl border border-border p-4">
       <div>
         <h2 id="eyra-long-term-memory" className="font-semibold">Optional long-term EYRA memory</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Entries are saved only when you write them here. They are your assertions, not verified facts or scientific evidence. Active entries expire after 90 days.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Entries are saved only when you write them here. They are your assertions, not verified facts or scientific evidence. Entries are excluded from retrieval after their expiry date (90 days by default). Expired entries remain stored until deleted.</p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -179,6 +174,7 @@ function MemoryForAccount({ accountId }) {
           {editingId && <button className={BUTTON} type="button" disabled={busy} onClick={() => { setEditingId(null); setContent(''); }}>Cancel edit</button>}
         </div>
       </form>
+      {ownerId === accountId && memories.length >= MEMORY_LIST_LIMIT && <p role="status" className="text-xs text-muted-foreground">Showing the latest 50 memory entries. Older entries may exist.</p>}
       <ul className="space-y-3">
         {ownerId === accountId && memories.map(row => (
           <li key={row.id} className="space-y-2 rounded-lg border border-border p-3">
