@@ -6,7 +6,7 @@ import { normalizeDoi } from '../src/lib/citation-verification.mjs';
 import { validScholarlyProviderPayload } from '../src/lib/scholarly-provider-envelope.mjs';
 import { scholarlyResilience, providerMinimumGap } from '../server/scholarly-resilience.mjs';
 import { consumeDiscoveryQuota } from '../server/discovery-rate-limit.mjs';
-import { ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderCoordinator, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
+import { MAX_SHARED_SCHOLARLY_CACHE_BYTES, ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderCoordinator, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
 
 const PROVIDERS = new Set([
   'openalex_works',
@@ -68,7 +68,7 @@ function authorizeOpenAlex(params) {
 function validatedSharedBody(shared, provider, exactDoi) {
   const expectedType = provider === 'arxiv' ? 'application/atom+xml' : 'application/json';
   if (typeof shared?.body !== 'string' || shared.contentType !== expectedType
-    || Buffer.byteLength(shared.body, 'utf8') > 2_097_152) {
+    || Buffer.byteLength(shared.body, 'utf8') > MAX_SHARED_SCHOLARLY_CACHE_BYTES) {
     throw new ProviderCoordinationError('cache_response');
   }
   const bytes = Buffer.from(shared.body, 'utf8');
@@ -319,12 +319,15 @@ export default async function handler(request, response) {
       : Number.isFinite(retryDate) ? Math.min(86_400, Math.max(1, Math.ceil((retryDate - Date.now()) / 1000))) : 0;
     const cacheable = upstream.status === 200 && upstream.ok;
     const contentType = provider === 'arxiv' ? 'application/atom+xml' : 'application/json';
-    if (distributed && cacheable) {
+    // Upstream responses may legitimately exceed the database cache limit.
+    // Serve those validated results normally without attempting an invalid RPC.
+    const sharedBody = distributed && cacheable ? body.toString('utf8') : null;
+    if (sharedBody !== null && Buffer.byteLength(sharedBody, 'utf8') <= MAX_SHARED_SCHOLARLY_CACHE_BYTES) {
       try {
         await scholarlyProviderCoordinator.writeCache({
           cacheKey: sharedCacheKey,
           provider: providerGroup,
-          body: body.toString('utf8'),
+          body: sharedBody,
           contentType,
           ttlSeconds: providerCacheTtl(provider),
         });

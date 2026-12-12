@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import handler from '../api/discovery.js';
-import { createScholarlyProviderCoordinator, ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
+import { createScholarlyProviderCoordinator, MAX_SHARED_SCHOLARLY_CACHE_BYTES, ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
 import { scholarlyResilience } from '../server/scholarly-resilience.mjs';
 
 function response() {
@@ -327,4 +327,51 @@ test('hosted cached results are bounded and revalidated instead of relaying stal
   }
   assert.equal(warnings.length, fixtures.length);
   assert.ok(warnings.every(w => w[0] === 'EYLO_SCHOLARLY_COORDINATION_UNAVAILABLE' && w[1].code === 'cache_response'));
+});
+
+test('shared cache only treats an explicit empty table result as a miss', async () => {
+  const valid = { body: '{"results":[]}', content_type: 'application/json' };
+  const key = 'a'.repeat(64);
+  for (const fixture of [null, false, {}, valid, [null], [valid, valid],
+    [{ ...valid, body: 'é'.repeat(MAX_SHARED_SCHOLARLY_CACHE_BYTES / 2 + 1) }]]) {
+    const coordinator = createScholarlyProviderCoordinator({
+      env: env(), fetchImpl: async () => Response.json(fixture),
+    });
+    await assert.rejects(coordinator.readCache(key),
+      error => error instanceof ProviderCoordinationError && error.code === 'cache_response');
+  }
+  for (const [fixture, expected] of [[[], null], [[valid], { body: valid.body, contentType: valid.content_type }]]) {
+    const coordinator = createScholarlyProviderCoordinator({
+      env: env(), fetchImpl: async () => Response.json(fixture),
+    });
+    assert.deepEqual(await coordinator.readCache(key), expected);
+  }
+});
+
+test('hosted discovery returns valid large provider responses without invalid shared cache writes', async (t) => {
+  const originalFetch = globalThis.fetch, originalWarn = console.warn;
+  const previous = Object.fromEntries(Object.keys(env()).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env()); scholarlyResilience.reset();
+  t.after(() => { globalThis.fetch = originalFetch; console.warn = originalWarn; scholarlyResilience.reset(); for (const [k,v] of Object.entries(previous)) v === undefined ? delete process.env[k] : process.env[k] = v; });
+  const calls = [], warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  const fixture = { results: [{ id: 'W5', title: 'Large fixture' }], padding: 'x'.repeat(MAX_SHARED_SCHOLARLY_CACHE_BYTES) };
+  globalThis.fetch = async input => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    const name = url.hostname === 'api.openalex.org' ? 'provider' : rpcName(input);
+    calls.push(name);
+    if (name === 'consume_discovery_rate_limit') return Response.json([{ allowed: true, remaining: 8, retry_after_seconds: 0 }]);
+    if (name === 'read_scholarly_provider_cache') return Response.json([]);
+    if (name === 'reserve_scholarly_provider_slot') return Response.json([{ allowed: true, status: 'acquired', retry_after_seconds: 0, lease_id: '00000000-0000-4000-8000-000000000001' }]);
+    if (name === 'provider') return Response.json(fixture);
+    if (name === 'finish_scholarly_provider_request') return Response.json(true);
+    throw new Error('unexpected network request');
+  };
+  const res = response();
+  await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '198.51.100.8' }, query: { provider: 'openalex_works', q: 'large response fixture' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.payload.toString('utf8')), fixture);
+  assert.equal(res.headers['cache-control'], 'no-store');
+  assert.deepEqual(calls, ['consume_discovery_rate_limit', 'read_scholarly_provider_cache', 'reserve_scholarly_provider_slot', 'provider', 'finish_scholarly_provider_request']);
+  assert.ok(!warnings.some(w => w[0] === 'EYLO_SCHOLARLY_CACHE_WRITE_FAILED'));
 });
