@@ -19,3 +19,7 @@ test('public search excludes private profile and AI ranking is opt-in', () => {
   assert.match(source, /if \(allowAi && verified.length > 0\)/);
   assert.match(source, /me\?\.id !== ownerId/);
 });
+
+test('both private AI prompts carry an explicit initiating owner into EYRA', () => {
+  assert.equal((source.match(/InvokeLLM\(\{\s*signal: operation.signal,\s*expected_user_id: ownerId,/g) || []).length, 2);
+});

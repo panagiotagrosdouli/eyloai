@@ -137,6 +137,7 @@ function OwnedOpportunityRadar({ ownerId }) {
         try {
           const ranking = await base44.integrations.Core.InvokeLLM({
             signal: operation.signal,
+            expected_user_id: ownerId,
             prompt: `You are EYRA Opportunity Radar. Rank ONLY the verified official funding records below for the supplied user and project context.
 
 USER CONTEXT:
@@ -229,6 +230,7 @@ ${feed.slice(0, 8).map((opportunity, index) => `[F${index + 1}] ${opportunity.ti
       await requireOwner();
       const report = await base44.integrations.Core.InvokeLLM({
         signal: operation.signal,
+        expected_user_id: ownerId,
         prompt: `You are EYRA, an evidence-grounded strategic advisor.
 
 ${profileContext}
