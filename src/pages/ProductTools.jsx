@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -172,6 +172,9 @@ function ProjectChooser({ config }) {
 }
 
 function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
+  const generation = useRef(0);
+  const pageOperation = useRef(null);
+  const [pageError, setPageError] = useState("");
   const [projectSearch, setProjectSearch] = useState("");
   const [projects, setProjects] = useState([]),
     [selected, setSelected] = useState(""),
@@ -183,7 +186,9 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
   const [loadingMore, setLoadingMore] = useState(false);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(""); setSelected(""); setProjects([]);
+    const request = ++generation.current;
+    pageOperation.current = null;
+    setLoading(true); setError(""); setPageError(""); setSelected(""); setProjects([]);
     setHasMore(false); setOffset(0); setLoadingMore(false);
     void (async () => {
       try {
@@ -194,7 +199,8 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
           if (!exact || exact.id !== preferredProjectId) throw new Error("Requested project unavailable.");
           rows = [exact, ...rows];
         }
-        if (!active) return;
+        if (!active || generation.current !== request) return;
+        if (!Array.isArray(rows) || (page.hasMore && !page.items.length)) throw new Error("Invalid project page.");
         setProjects(rows);
         setHasMore(page.hasMore);
         setOffset(page.items.length);
@@ -206,23 +212,30 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => { active = false; generation.current += 1; pageOperation.current = null; };
   }, [ownerId, preferredProjectId, retry]);
 
   async function loadMore() {
-    if (!hasMore || loadingMore) return;
-    setLoadingMore(true); setError("");
+    if (!hasMore || loading || loadingMore || pageOperation.current) return;
+    const request = generation.current;
+    const operation = {}; pageOperation.current = operation;
+    const isCurrent = () => generation.current === request && pageOperation.current === operation;
+    setLoadingMore(true); setPageError("");
     try {
       const page = await base44.entities.Project.listPage("-updated_date", 100, offset, ownerId);
+      if (!isCurrent()) return;
+      if (!Array.isArray(page.items) || (page.hasMore && !page.items.length)) throw new Error("Invalid project page.");
       setProjects(current => {
         const seen = new Set(current.map(project => project.id));
-        return [...current, ...page.items.filter(project => !seen.has(project.id))];
+        return [...current, ...page.items.filter(project => { if (seen.has(project.id)) return false; seen.add(project.id); return true; })];
       });
       setOffset(offset + page.items.length);
       setHasMore(page.hasMore);
     } catch {
-      setError("More projects could not be loaded. Retry to continue.");
-    } finally { setLoadingMore(false); }
+      if (isCurrent()) setPageError("More projects could not be loaded. Your selection is unchanged. Retry to continue.");
+    } finally {
+      if (isCurrent()) { pageOperation.current = null; setLoadingMore(false); }
+    }
   }
   const filteredProjects = projects.filter(project => project.id === selected || String(project.title || "").toLowerCase().includes(projectSearch.toLowerCase()));
   return (
@@ -255,7 +268,9 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
           ))}
         </select>
       </label>
-      {hasMore && <button type="button" className={button} disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading more projects…" : "Load more projects"}</button>}
+      {pageError && <p role="alert" className="text-sm text-destructive">{pageError}</p>}
+      {hasMore && <button type="button" className={button} disabled={loading || loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading more projects…" : pageError ? "Retry loading more projects" : "Load more projects"}</button>}
+      {hasMore && <p className="text-xs text-muted-foreground">Search filters loaded projects only. Load additional pages for older projects.</p>}
       {!loading && !error && !projects.length && <p className="text-sm text-muted-foreground">No projects yet. Create one to begin using this tool.</p>}
       {!loading && selected && projects.some(project => project.id === selected) && (
         <Link
