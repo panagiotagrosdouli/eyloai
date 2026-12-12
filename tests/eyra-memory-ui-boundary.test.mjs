@@ -31,3 +31,10 @@ test('EYRA memory propagates account-scoped cancellation to all five database re
   assert.match(source, /\.select\('id'\)\.abortSignal\(signal\)/);
   assert.match(source, /value=\{category\}[^\n]*disabled=\{busy \|\| !enabled \|\| ownerId !== accountId\}/);
 });
+
+test('memory view validates bounded records and consent before displaying them', () => {
+  assert.match(source, /verifyMemoryView\(preference.data, saved.data, owner\)/);
+  assert.match(source, /verifyMemoryConsent\(data, owner, next\)/);
+  assert.match(source, /limit\(MEMORY_LIST_LIMIT\)/);
+  assert.match(source, /Showing the latest 50 memory entries/);
+});
