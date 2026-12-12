@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { probeReleaseTarget } from '../src/lib/deployment-probe.mjs';
+import { probeReleaseTarget, probeScholarlyProviders } from '../src/lib/deployment-probe.mjs';
 const commit = 'a'.repeat(40);
 const flags = { ai: true, contact: true, billing: true, scheduled_monitoring: false, institution_analytics: false };
 function fetcher(overrides = {}) {
@@ -127,4 +127,68 @@ test('free beta smoke can omit billing but still checks other capabilities and d
   });
   assert.equal(noContact.decision, 'PROBE_FAILED');
   assert.ok(noContact.issues.some(issue => issue.includes('contact')));
+});
+
+test('all-source diagnostic distinguishes provider records from rate limits and HTTP 200 error bodies', async () => {
+  const calls = [];
+  const fallback = fetcher();
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async (url, options) => {
+      if (url.pathname !== '/api/discovery') return fallback(url, options);
+      const provider = url.searchParams.get('provider'); calls.push(provider);
+      assert.equal(url.searchParams.get('limit'), '1');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.method, undefined);
+      if (provider === 'crossref') return Response.json({ message: { items: [{ DOI: '10.1234/fixture', title: ['Fixture paper'] }] } });
+      if (provider === 'europe_pmc') return Response.json({ resultList: { result: [{ id: '123', title: 'Fixture paper' }] } });
+      if (provider === 'arxiv') return new Response('<feed><entry><id>https://arxiv.org/abs/1234</id><title>Fixture</title></entry></feed>', { headers: { 'content-type': 'application/atom+xml' } });
+      if (provider === 'semantic_scholar') return Response.json({ code: 'SOURCE_RATE_LIMITED', error: 'private-marker' }, { status: 429 });
+      return Response.json({ error: 'unavailable' });
+    } });
+  assert.equal(new Set(calls).size, 5);
+  assert.equal(calls.length, 5);
+  assert.equal(result.identity_verified, true);
+  assert.deepEqual(result.providers.map(row => row.outcome), ['no_verified_record', 'record_returned', 'record_returned', 'record_returned', 'unavailable']);
+  assert.equal(result.providers[4].code, 'SOURCE_RATE_LIMITED');
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.production_authorized, false);
+  assert.doesNotMatch(JSON.stringify(result), /private-marker/);
+});
+
+test('all-source diagnostic skips all providers on wrong deployment SHA', async () => {
+  const calls = [];
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async url => { calls.push(url.pathname); return Response.json({ git_commit: 'b'.repeat(40) }); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status']);
+  assert.equal(result.providers.length, 5);
+  assert.ok(result.providers.every(row => row.outcome === 'not_tested'));
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('all-source diagnostic cannot pass if the deployment changes during the sample', async () => {
+  let manifestReads = 0;
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async url => {
+      if (url.pathname === '/release.json') return Response.json({ git_commit: ++manifestReads === 1 ? commit : 'b'.repeat(40) });
+      if (url.pathname === '/api/deployment-status') return Response.json({ deployment_sha: commit, provenance_verified: true });
+      switch (url.searchParams.get('provider')) {
+        case 'openalex_works': return Response.json({ results: [{ id: 'W1', title: 'Paper' }] });
+        case 'crossref': return Response.json({ message: { items: [{ DOI: '10.1234/fixture', title: ['Paper'] }] } });
+        case 'europe_pmc': return Response.json({ resultList: { result: [{ id: '123', title: 'Paper' }] } });
+        case 'arxiv': return new Response('<feed><entry><id>1</id><title>Paper</title></entry></feed>', { headers: { 'content-type': 'application/atom+xml' } });
+        default: return Response.json({ data: [{ paperId: '1', title: 'Paper' }] });
+      }
+    } });
+  assert.ok(result.providers.every(row => row.outcome === 'record_returned'));
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('coordination failures keep their safe code in a public release probe', async () => {
+  for (const code of ['PROVIDER_COORDINATION_UNAVAILABLE', 'SOURCE_COORDINATION_DEFERRED']) {
+    const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+      fetcher: fetcher({ '/api/discovery': () => Response.json({ code, error: 'private-detail' }, { status: 503 }) }) });
+    assert.ok(result.issues.some(issue => issue.includes(code)));
+    assert.doesNotMatch(JSON.stringify(result), /private-detail/);
+  }
 });

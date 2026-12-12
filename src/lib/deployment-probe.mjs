@@ -1,3 +1,5 @@
+import { parseArxivFeed } from './arxiv-feed.js';
+
 // Public GET probes only: identity/configuration evidence, never authorization
 // for hosted writes, migrations, live payments or a production release.
 const SHA = /^[a-f0-9]{40}$/i;
@@ -6,6 +8,7 @@ const DISCOVERY_PATH = '/api/discovery?provider=openalex_works&q=climate%20adapt
 const DISCOVERY_ERROR_CODES = new Set([
   'DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_RESPONSE_TOO_LARGE',
   'SOURCE_RATE_LIMITED', 'SOURCE_UNAVAILABLE', 'SOURCE_REQUEST_FAILED',
+  'PROVIDER_COORDINATION_UNAVAILABLE', 'SOURCE_COORDINATION_DEFERRED',
 ]);
 class PublicProbeError extends Error {}
 
@@ -14,6 +17,14 @@ async function jsonBody(response) {
     await response.body?.cancel().catch(() => {});
     throw new PublicProbeError('Expected JSON; a successful HTML SPA fallback is not an API response.');
   }
+  const text = await boundedText(response);
+  let value;
+  try { value = JSON.parse(text); } catch { throw new PublicProbeError('Server did not return valid JSON.'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new PublicProbeError('Expected a JSON object.');
+  return value;
+}
+
+async function boundedText(response) {
   const reader = response.body?.getReader();
   if (!reader) throw new PublicProbeError('Response body unavailable.');
   const decoder = new TextDecoder(); let size = 0; let text = '';
@@ -25,10 +36,7 @@ async function jsonBody(response) {
       text += decoder.decode(chunk.value, { stream: true });
     }
     text += decoder.decode();
-    let value;
-    try { value = JSON.parse(text); } catch { throw new PublicProbeError('Server did not return valid JSON.'); }
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new PublicProbeError('Expected a JSON object.');
-    return value;
+    return text;
   } finally { await reader.cancel().catch(() => {}); }
 }
 export async function probeReleaseTarget({ baseUrl, expectedCommit, fetcher = fetch, mode = 'smoke', billingRequired = true }) {
@@ -85,4 +93,69 @@ export async function probeReleaseTarget({ baseUrl, expectedCommit, fetcher = fe
     note: (identityOnly ? 'Public GET manifest and server provenance only. Capabilities and scholarly discovery were not run. '
       : 'Public GET identity/configuration and one scholarly smoke query only. The query consumes normal discovery quota. ') + limits,
     endpoints: reads.map(({ path, status, error }) => ({ path, status, error })), issues };
+}
+
+const SOURCE_PROBES = ['openalex_works', 'crossref', 'europe_pmc', 'arxiv', 'semantic_scholar'];
+const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+function hasSourceRecord(provider, value) {
+  if (provider === 'arxiv') return Array.isArray(value) && value.some(row => nonempty(row?.id) && nonempty(row?.title));
+  if (provider === 'openalex_works') return Array.isArray(value?.results) && value.results.some(row => nonempty(row?.id) && nonempty(row?.title));
+  if (provider === 'crossref') return Array.isArray(value?.message?.items) && value.message.items.some(row => nonempty(row?.DOI) && Array.isArray(row.title) && row.title.some(nonempty));
+  if (provider === 'europe_pmc') return Array.isArray(value?.resultList?.result) && value.resultList.result.some(row => (nonempty(row?.id) || nonempty(row?.pmid)) && nonempty(row?.title));
+  return Array.isArray(value?.data) && value.data.some(row => nonempty(row?.paperId) && nonempty(row?.title));
+}
+
+/** Explicit, low-volume diagnostic: one GET per provider, no retries or user data.
+ * Identity checks bracket the sample. This is not a relevance or release gate.
+ */
+export async function probeScholarlyProviders({ baseUrl, expectedCommit, fetcher = fetch }) {
+  const identity = await probeReleaseTarget({ baseUrl, expectedCommit, fetcher, mode: 'identity-only' });
+  const result = {
+    scope: 'public-provider-diagnostic', expected_commit: expectedCommit,
+    target_origin: identity.target_origin, identity_verified: false,
+    providers: [], decision: 'PROBE_FAILED', production_authorized: false,
+    market_readiness_proven: false,
+    note: 'One fixed public query per source; no retries. This consumes normal discovery quota and does not verify relevance, authenticated access or sustained provider health.',
+  };
+  if (!identity.identity_verified || identity.decision !== 'PROBE_PASSED') {
+    return { ...result, issues: identity.issues, providers: SOURCE_PROBES.map(provider => ({ provider, status: null, outcome: 'not_tested', code: null })) };
+  }
+  for (const provider of SOURCE_PROBES) {
+    let status = null, code = null, outcome = 'unavailable';
+    try {
+      const url = new URL('/api/discovery', identity.target_origin);
+      url.searchParams.set('provider', provider);
+      url.searchParams.set('q', 'climate adaptation');
+      url.searchParams.set('limit', '1');
+      const response = await fetcher(url, { headers: { accept: provider === 'arxiv' ? 'application/atom+xml' : 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
+      status = response.status;
+      if (response.url && new URL(response.url).origin !== identity.target_origin) {
+        await response.body?.cancel().catch(() => {});
+        throw new PublicProbeError('Cross-origin redirect');
+      }
+      if (!response.ok) {
+        try { const body = await jsonBody(response); if (DISCOVERY_ERROR_CODES.has(body.code)) code = body.code; } catch { /* No raw body in report. */ }
+      } else {
+        let value;
+        if (provider === 'arxiv') {
+          if (!/^(application\/(atom\+xml|xml)|text\/xml)\b/i.test(response.headers.get('content-type') || '')) {
+            await response.body?.cancel().catch(() => {});
+            throw new PublicProbeError('Unexpected Atom content type');
+          }
+          const xml = await boundedText(response);
+          if (/<!DOCTYPE|<!ENTITY/i.test(xml) || !/<(?:[\w.-]+:)?feed(?:\s|>)/i.test(xml) || !/<\/(?:[\w.-]+:)?feed\s*>\s*$/i.test(xml)) throw new PublicProbeError('Invalid Atom envelope');
+          value = parseArxivFeed(xml);
+        } else value = await jsonBody(response);
+        outcome = hasSourceRecord(provider, value) ? 'record_returned' : 'no_verified_record';
+      }
+    } catch (error) {
+      outcome = error?.name === 'TimeoutError' ? 'timeout' : 'unavailable';
+    }
+    result.providers.push({ provider, status, outcome, code });
+  }
+  const after = await probeReleaseTarget({ baseUrl, expectedCommit, fetcher, mode: 'identity-only' });
+  result.identity_verified = after.identity_verified && after.decision === 'PROBE_PASSED';
+  result.issues = result.identity_verified ? [] : ['Deployment identity could not be re-established after the sample.'];
+  if (result.identity_verified && result.providers.every(row => row.outcome === 'record_returned')) result.decision = 'PROBE_PASSED';
+  return result;
 }
