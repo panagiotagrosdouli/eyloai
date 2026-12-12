@@ -40,6 +40,15 @@ test('activity UI binds confirmation to owner, rejects overlapping operations an
   assert.match(page, /ActivityEvent\.clear\(expectedOwnerId\)/);
   assert.match(page, /epoch === loadEpoch.current/);
   assert.match(page, /receipt\?\.cleared !== true/);
-  assert.match(page, /await load\(expectedOwnerId\)/);
+  assert.match(page, /await load\(expectedOwnerId, operation\)/);
   assert.match(repo, /async clear\(expectedOwnerId\)[\s\S]*deleteForOwner: async ownerId =>[\s\S]*\.delete\(\)\.eq\('user_id', ownerId\)/);
+});
+
+
+test('confirmed clear cannot expose stale rows when refresh fails', () => {
+  const page = readFileSync(new URL('../src/pages/ActivityHistory.jsx', import.meta.url), 'utf8');
+  assert.match(page, /setItems\(\[\]\); setVerified\(false\);[\s\S]*await load\(expectedOwnerId, operation\)/);
+  assert.match(page, /loadOperation.current \|\| loading \|\| !verified/);
+  assert.match(page, /Current activity history is unavailable/);
+  assert.match(page, /Showing the latest 200 activity records/);
 });
