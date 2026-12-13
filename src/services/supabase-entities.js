@@ -345,7 +345,8 @@ function entityRepository({ table }) {
         .eq('updated_date', version)
         .select('*')
         .maybeSingle();
-      const row = requireVersionedWriteResult(result);
+      const row = requireVersionedWriteResult(result, { entityId, ownerId: user.id });
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       if (table === 'projects' && containsSavedEyraOutput(patch)) {
         trackEyraFollowthrough('project');
       }

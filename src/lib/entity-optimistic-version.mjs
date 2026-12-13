@@ -12,12 +12,20 @@ export function requireEntityVersion(version) {
   return version;
 }
 
-export function requireVersionedWriteResult(result) {
+/** @param {any} result @param {{entityId?: string, ownerId?: string}} [expected] */
+export function requireVersionedWriteResult(result, expected = {}) {
   if (result?.error) throw result.error;
-  if (!result?.data || typeof result.data !== 'object' || !result.data.id) {
+  if (!result?.data || typeof result.data !== 'object' || Array.isArray(result.data) || typeof result.data.id !== 'string' || !result.data.id) {
     throw Object.assign(new Error('This project changed in another tab. Reload before saving.'), {
       code: 'ENTITY_CONFLICT',
     });
+  }
+  if (expected.ownerId !== undefined && result.data.user_id !== expected.ownerId) {
+    throw Object.assign(new Error('The saved record owner could not be verified. Reload before retrying.'), { code: 'ENTITY_OWNER_MISMATCH' });
+  }
+  if (expected.entityId !== undefined && (result.data.id !== expected.entityId
+      || typeof result.data.updated_date !== 'string' || !Number.isFinite(Date.parse(result.data.updated_date)))) {
+    throw Object.assign(new Error('The save receipt could not be verified. Reload before retrying.'), { code: 'ENTITY_CONFLICT' });
   }
   return result.data;
 }
