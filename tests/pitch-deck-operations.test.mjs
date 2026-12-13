@@ -33,9 +33,23 @@ test('presentation UI preserves edited decks, passes cancel signals and resets o
   assert.match(source, /<OwnedPitchDeckBuilder key=\{user.id\}/);
   assert.match(source, /deck && edited && !window\.confirm/);
   assert.match(source, /return \(\) => \{ current\.cancel\(\); \}/);
-  assert.match(source, /searchAllPapers\(submittedIdea, \{ signal: operation.signal \}\)/);
-  assert.match(source, /searchFundingOpportunities\(submittedIdea, 8, \{ signal: operation.signal \}\)/);
+  assert.match(source, /searchAllPapers\(submittedQuery, \{ signal: operation.signal \}\)/);
+  assert.match(source, /searchFundingOpportunities\(submittedQuery, 8, \{ signal: operation.signal \}, ownerId\)/);
   assert.match(source, /response_json_schema: SLIDE_SCHEMA,\s*signal: operation.signal/);
   assert.match(source, /if \(!gate.current.isCurrent\(operation\)\) return;\s*const validatedDeck/);
   assert.match(source, /if \(!gate.current.isCurrent\(operation\)\) return;\s*const restored/);
+});
+
+test('presentation keeps external search optional and separate from private concept and binds AI to owner', () => {
+  const source = readFileSync(new URL('../src/pages/PitchDeckBuilder.jsx', import.meta.url), 'utf8');
+  const funding = readFileSync(new URL('../src/lib/funding-api.js', import.meta.url), 'utf8');
+  assert.match(source, /<OwnedPitchDeckBuilder key=\{user.id\} ownerId=\{user.id\}/);
+  assert.match(source, /const submittedQuery = publicQuery.trim\(\)/);
+  assert.match(source, /submittedQuery \? searchAllPapers\(submittedQuery,[^\n]+: Promise.resolve\(\[\]\)/);
+  assert.match(source, /submittedQuery \? searchFundingOpportunities\(submittedQuery,[^\n]+: Promise.resolve\(\{ items: \[\] \}\)/);
+  assert.doesNotMatch(source, /(?:searchAllPapers|searchFundingOpportunities)\(submittedIdea/);
+  assert.match(source, /expected_user_id: ownerId/);
+  assert.match(source, /setIdea\(restored.query\);\s*setPublicQuery\(''\)/);
+  assert.match(funding, /protectedApiFetch\([^\n]+options, expectedUserId\)/);
+  assert.match(funding, /await readProtectedJson\(response\)/);
 });
