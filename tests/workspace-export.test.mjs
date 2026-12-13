@@ -261,3 +261,48 @@ test('disposable PostgreSQL export probe uses each table primary key instead of 
   assert.match(runner, /order by %I limit 1/);
   assert.doesNotMatch(runner, /target='eylo_directory' then 'user_id' else 'id'/);
 });
+
+test('cancelled workspace exports stop before further reads or file generation', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  controller.abort(new Error('Export cancelled'));
+  await assert.rejects(collectWorkspaceExport({ userId: owner, signal: controller.signal, fetchPage: async () => { calls++; return {data:[]}; } }), /Export cancelled/);
+  assert.equal(calls, 0);
+  const during = new AbortController();
+  await assert.rejects(collectWorkspaceExport({ userId: owner, signal: during.signal, pageSize: 1,
+    fetchPage: async (table, page) => {
+      calls++;
+      assert.equal(page.signal, during.signal);
+      during.abort(new Error('Export cancelled during read'));
+      return {data:[row(table,1)]};
+    },
+  }), /Export cancelled during read/);
+  assert.equal(calls, 1);
+});
+
+test('the safety ceiling probe is also cancellable and does not emit a completed export', async () => {
+  const controller = new AbortController();
+  const offsets = [];
+  await assert.rejects(collectWorkspaceExport({userId:owner, pageSize:1,maxRowsPerTable:1,signal:controller.signal,
+    fetchPage: async (table,page) => {
+      offsets.push(page.offset);
+      if (page.offset === 0) return {data:[row(table,1)]};
+      controller.abort(new Error('Export cancelled at ceiling'));
+      return {data:[]};
+    }
+  }), /Export cancelled at ceiling/);
+  assert.deepEqual(offsets,[0,1]);
+});
+
+test('SDK export queries forward the abort signal and skip pre-cancelled requests', () => {
+  const calls = [];
+  const query = {};
+  for (const method of ['from','select','eq','order','range','abortSignal']) query[method] = (...args) => {calls.push([method,...args]); return query;};
+  const controller = new AbortController();
+  fetchWorkspaceExportPage(query,'projects',{userId:owner,offset:0,limit:10,signal:controller.signal});
+  assert.deepEqual(calls.at(-1),['abortSignal',controller.signal]);
+  controller.abort(new Error('Export cancelled'));
+  const count = calls.length;
+  assert.throws(() => fetchWorkspaceExportPage(query,'projects',{userId:owner,offset:0,limit:10,signal:controller.signal}),/Export cancelled/);
+  assert.equal(calls.length,count);
+});

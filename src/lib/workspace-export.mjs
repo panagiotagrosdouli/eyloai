@@ -65,10 +65,12 @@ export function workspaceExportQuery(table) {
   };
 }
 
-export function fetchWorkspaceExportPage(client, table, { userId, offset, limit }) {
+export function fetchWorkspaceExportPage(client, table, { userId, offset, limit, signal = undefined }) {
+  signal?.throwIfAborted();
   const { key, columns } = workspaceExportQuery(table);
-  return client.from(table).select(columns).eq('user_id', userId)
+  const query = client.from(table).select(columns).eq('user_id', userId)
     .order(key, { ascending: true }).range(offset, offset + limit - 1);
+  return signal ? query.abortSignal(signal) : query;
 }
 
 export async function collectWorkspaceExport({
@@ -77,6 +79,7 @@ export async function collectWorkspaceExport({
   maxTotalRows = DEFAULT_MAX_TOTAL_ROWS,
   maxExportBytes = MAX_WORKSPACE_EXPORT_BYTES,
   exportedAt = () => new Date().toISOString(),
+  signal = undefined,
 }) {
   if (typeof userId !== 'string' || !userId.trim()) throw new Error('Authenticated user identity is required.');
   if (typeof fetchPage !== 'function') throw new TypeError('Read-only page fetcher is required.');
@@ -90,6 +93,13 @@ export async function collectWorkspaceExport({
   if (!Number.isSafeInteger(maxExportBytes) || maxExportBytes < 1) {
     throw new RangeError('Invalid export byte safety limit.');
   }
+  signal?.throwIfAborted();
+  const readPage = async (table, page) => {
+    signal?.throwIfAborted();
+    const result = await fetchPage(table, { ...page, ...(signal ? { signal } : {}) });
+    signal?.throwIfAborted();
+    return result;
+  };
   const encoder = new TextEncoder();
   const encodedLength = value => encoder.encode(JSON.stringify(value)).byteLength;
   let totalRows = 0;
@@ -104,7 +114,7 @@ export async function collectWorkspaceExport({
     let offset = 0;
     let unavailable = false;
     while (true) {
-      const { data, error } = await fetchPage(table, { offset, limit: pageSize, userId });
+      const { data, error } = await readPage(table, { offset, limit: pageSize, userId });
       if (error && offset === 0 && results.length === 0 && unavailableOptionalCollection(table, error)) {
         // Do not present a missing collection as an empty one. Only the
         // well-known missing-schema codes are tolerated, on optional tables,
@@ -143,7 +153,7 @@ export async function collectWorkspaceExport({
       if (results.length === maxRowsPerTable) {
         // A full final page might be truncated at the configured ceiling.
         // Prefer an explicit failure over silently exporting an incomplete set.
-        const extra = await fetchPage(table, { offset: offset + pageSize, limit: 1, userId });
+        const extra = await readPage(table, { offset: offset + pageSize, limit: 1, userId });
         if (extra.error || !Array.isArray(extra.data) || extra.data.length) {
           throw new Error(`Cannot export ${table}: dataset exceeds export safety limit.`);
         }
@@ -155,6 +165,7 @@ export async function collectWorkspaceExport({
     totals[table] = unavailable ? null : results.length;
   }
 
+  signal?.throwIfAborted();
   const result = {
     format: 'eylo-workspace-json',
     version: 3,
