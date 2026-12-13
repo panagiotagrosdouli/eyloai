@@ -185,8 +185,13 @@ export function parseFormDefinition(value) {
 export function validateFormAnswers(definition, answers) {
   const fields = parseFormDefinition(definition),
     result = {};
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)
+    || Object.keys(answers).some(key => !fields.some(field => field.id === key))
+    || Object.values(answers).some(value => typeof value !== "string")) {
+    throw new Error("Form answers must match the defined fields and contain only text values.");
+  }
   for (const field of fields) {
-    const value = String(answers?.[field.id] ?? "").trim();
+    const value = (Object.hasOwn(answers, field.id) ? answers[field.id] : "").trim();
     if (value.length > 2000 || (field.required && !value))
       throw new Error(`Complete ${field.label} (maximum 2,000 characters).`);
     if (
@@ -286,7 +291,7 @@ export function validateWorkbenchRecord(tool, row) {
     const seen = new Set();
     for (const answer of row.responses) {
       if (
-        !uuid(answer.id) ||
+        !answer || !uuid(answer.id) ||
         seen.has(answer.id) ||
         answer.definition !== row.definition
       )
@@ -386,4 +391,15 @@ export function formResponsesCsv(record) {
       return [response.id, ...fields.map(field => answers[field.id])];
     }),
   ].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Field IDs are positional, so a response draft is valid only for the exact
+ * form identity and definition the user opened. */
+export function applyPrivateFormResponse(document, target, answers, responseId, createdAt) {
+  const record = document?.records?.find(row => row.id === target?.id);
+  if (!record || record.definition !== target?.definition) throw new Error("The form changed. Reopen it before applying your response.");
+  const response = { id: responseId, definition: record.definition, answers: validateFormAnswers(record.definition, answers), created_at: createdAt };
+  const updated = { ...record, responses: [...record.responses, response] };
+  const next = { ...document, records: document.records.map(row => row.id === record.id ? updated : row) };
+  return readWorkbench({ product_workbench: { forms: next } }, "forms");
 }
