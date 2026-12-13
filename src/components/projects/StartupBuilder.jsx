@@ -8,7 +8,7 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { safeResearchSourceUrl } from '@/lib/research-source-url.mjs';
 import { Rocket, Loader2, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { buildResearchToProductContext, buildStartupHypothesisPrompt, assertProductProjectSnapshot, createProductPlanArtifact, validateProductPlanText, normalizeProductPublicQuery, verifyProductPlanReceipt } from '@/lib/research-to-product-context.mjs';
+import { buildResearchToProductContext, buildStartupHypothesisPrompt, assertProductProjectSnapshot, createProductPlanArtifact, validateProductPlanText, normalizeProductPublicQuery, verifyProductPlanReceipt, buildProductPlanSlides, buildProductPlanRecoveryText } from '@/lib/research-to-product-context.mjs';
 
 export default function StartupBuilder({ project, editable, onSaved }) {
   const { user } = useAuth();
@@ -93,20 +93,26 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
     finally { if (requestId === generation.current) { operation.current = null; setSaving(false); } }
   };
   const exportPptx = () => {
+    if (operation.current) return;
     try {
       if (!artifact || typeof plan !== "string") throw new Error("Generate or open a saved hypothesis first.");
       assertProductProjectSnapshot(project, owner);
       if (artifact.project_id !== project.id) throw new Error("Invalid project hypothesis identity.");
       validateProductPlanText(plan,artifact.sources,artifact.funding);
-      const lines = plan.split("\n").filter(line => line.trim());
-      const slides = [];
-      for (let i=0; i<lines.length; i+=4) slides.push({title: "Product hypothesis · " + (slides.length+1), headline: "Researcher review required", bullets: lines.slice(i,i+4), evidence_ids: []});
-      const refs = [...(artifact.sources || []), ...(artifact.funding || [])].map(s => s.id+" · "+s.title+" — "+(s.url || s.source_url || "No URL"));
-      for (let i=0; i<refs.length; i+=4) slides.push({title:"Retrieved source references",headline:"Metadata does not establish claim validity.",bullets:refs.slice(i,i+4),evidence_ids:[]});
+      const slides = buildProductPlanSlides(plan,artifact.sources,artifact.funding);
       const bytes = createPitchDeckPptx({slides});
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
       const link = document.createElement("a"); link.href=url; link.download="eylo-startup-hypothesis.pptx"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch(error) { setBuildError(error?.message || "PowerPoint export failed."); }
+  };
+  const exportRecoveryText = () => {
+    if (operation.current) return;
+    try {
+      const text = buildProductPlanRecoveryText(project,owner,artifact,plan);
+      const url = URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+      try { const link = document.createElement("a"); link.href=url; link.download="eylo-private-unverified-hypothesis.txt"; link.click(); }
+      finally { setTimeout(()=>URL.revokeObjectURL(url),1000); }
+    } catch(error) { setBuildError(error?.message || "Draft text export failed."); }
   };
 
   return (
@@ -169,7 +175,7 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
       )}
 
       {notice && <p role="status" className="text-xs">{notice}</p>}
-      {plan && !loading && <div className="space-y-2"><label className="block text-sm">Edit product hypothesis<textarea value={plan} maxLength={64000} disabled={saving} onChange={event => setPlan(event.target.value)} className="w-full rounded-lg border border-border bg-background p-3" rows={8}/></label><button type="button" disabled={saving || !artifact || !owner || savePaused || project.updated_date !== baseVersion} onClick={savePlan} className="min-h-11 rounded-lg border border-border px-3 text-sm">Save reviewed hypothesis</button><button type="button" disabled={saving || !artifact} onClick={exportPptx} className="min-h-11 rounded-lg border border-border px-3 text-sm">Export PowerPoint</button></div>}
+      {plan && !loading && <div className="space-y-2"><label className="block text-sm">Edit product hypothesis<textarea value={plan} maxLength={64000} disabled={saving} onChange={event => setPlan(event.target.value)} className="w-full rounded-lg border border-border bg-background p-3" rows={8}/></label><button type="button" disabled={saving || !artifact || !owner || savePaused || project.updated_date !== baseVersion} onClick={savePlan} className="min-h-11 rounded-lg border border-border px-3 text-sm">Save reviewed hypothesis</button><button type="button" disabled={saving || !artifact} onClick={exportPptx} className="min-h-11 rounded-lg border border-border px-3 text-sm">Export PowerPoint</button><button type="button" disabled={saving || !artifact || !owner} onClick={exportRecoveryText} className="min-h-11 rounded-lg border border-border px-3 text-sm">Export complete draft text</button><p className="text-xs text-muted-foreground">PowerPoint is limited to 50 slides. Text export retains the full private draft and recorded source register, even when citation validation fails. Keep this recovery file private.</p></div>}
       {plan && !loading && (
         <button
           disabled={saving || !owner || savePaused || project.updated_date !== baseVersion} onClick={buildStartup}

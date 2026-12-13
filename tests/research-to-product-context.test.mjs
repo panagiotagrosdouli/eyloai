@@ -87,3 +87,27 @@ test("structured retrieval coverage survives the prompt and saved hypothesis", a
   const empty=createProductPlanArtifact(project,"owner-a",{plan:"Hypothesis",selection:{},selected:{context:{}},sources:[],funding:[]});
   assert.deepEqual(empty.retrieval_status,{public_search:"not_recorded"});
 });
+
+test("product hypothesis PowerPoint stays bounded and retains long nonblank lines", async () => {
+  const {buildProductPlanSlides}=await import("../src/lib/research-to-product-context.mjs");
+  const plan="α".repeat(450)+"😀".repeat(20)+" [P1]";
+  const sources=[{id:"P1",title:"Paper",url:"https://example.org/paper"}];
+  const slides=buildProductPlanSlides(plan,sources,[]);
+  assert.equal(slides.filter(slide=>slide.title==="Product hypothesis").flatMap(slide=>slide.bullets).join(""),plan);
+  assert.ok(slides.every(slide=>slide.bullets.length<=4&&slide.bullets.every(bullet=>Array.from(bullet).length<=120)));
+  assert.match(slides.at(-1).bullets.join(""),/P1 · Paper/);
+  assert.throws(()=>buildProductPlanSlides("x".repeat(64000),[],[]),/50-slide PowerPoint limit/);
+  assert.throws(()=>buildProductPlanSlides("Invalid [P2]",sources,[]),/unknown/);
+});
+test("private text recovery preserves unverified edits even when PowerPoint validation fails",async()=>{
+  const {buildProductPlanRecoveryText}=await import("../src/lib/research-to-product-context.mjs");
+  const project={id:"p1",user_id:"owner-a",updated_date:"v1"};
+  const artifact={project_id:"p1",sources:[{id:"P1",title:"Paper"}],funding:[]};
+  const text="Edited hypothesis [P9]\n\nFull draft";
+  const recovered=buildProductPlanRecoveryText(project,"owner-a",artifact,text);
+  assert.ok(recovered.includes(text));
+  assert.match(recovered,/unverified hypothesis draft/);
+  assert.match(recovered,/"id": "P1"/);
+  assert.throws(()=>buildProductPlanRecoveryText(project,"owner-b",artifact,text),/owner/);
+  assert.throws(()=>buildProductPlanRecoveryText(project,"owner-a",{...artifact,project_id:"another"},text),/this project/);
+});

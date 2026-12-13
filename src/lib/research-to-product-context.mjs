@@ -100,3 +100,35 @@ export function verifyProductPlanReceipt(saved, projectId, owner, intended) {
   const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
   if (saved?.id !== projectId || saved.user_id !== owner || typeof saved.updated_date !== "string" || !Number.isFinite(Date.parse(saved.updated_date)) || JSON.stringify(stable(saved.startup_plan)) !== JSON.stringify(stable(intended))) throw new Error("The saved hypothesis receipt could not be verified.");
 }
+
+// The shared PPTX writer accepts at most 50 slides. Never silently omit draft text.
+export const PRODUCT_PLAN_MAX_SLIDES = 50;
+const PRODUCT_PLAN_BULLET_CHARACTERS = 120;
+function productPlanTextChunks(value) {
+  const chunks = [];
+  for (const line of value.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const points = Array.from(line);
+    for (let i=0;i<points.length;i+=PRODUCT_PLAN_BULLET_CHARACTERS) chunks.push(points.slice(i,i+PRODUCT_PLAN_BULLET_CHARACTERS).join(""));
+  }
+  return chunks;
+}
+export function buildProductPlanSlides(plan, sources, funding) {
+  validateProductPlanText(plan,sources,funding);
+  const slides = [];
+  const append = (lines,title,headline) => {
+    for(let i=0;i<lines.length;i+=4) slides.push({title,headline,bullets:lines.slice(i,i+4),evidence_ids:[]});
+  };
+  append(productPlanTextChunks(plan),"Product hypothesis","Researcher review required; not market validation.");
+  const references = [...sources,...funding].map(source=>source.id+" · "+String(source.title || "Title unavailable")+" — "+String(source.url || source.source_url || "No URL recorded"));
+  if (references.length) append(references.flatMap(productPlanTextChunks),"Retrieved source register","Recorded metadata does not establish claim validity.");
+  if (slides.length > PRODUCT_PLAN_MAX_SLIDES) throw new Error("This hypothesis exceeds the 50-slide PowerPoint limit. Export the complete draft as text instead, or shorten the hypothesis.");
+  return slides;
+}
+
+/** Recovery is intentionally independent of citation validity. Never label this as a reviewed report. */
+export function buildProductPlanRecoveryText(project, owner, artifact, plan) {
+  assertProductProjectSnapshot(project,owner);
+  if (!artifact || artifact.project_id !== project.id || typeof plan !== "string" || plan.length > 64000) throw new Error("A bounded draft from this project is required.");
+  return "EYLO — private, unverified hypothesis draft\nResearcher review required. Citation validity has not been checked for this recovery copy.\n\n"+plan+"\n\nRetrieved source register (recorded, not independently verified):\n"+JSON.stringify({sources:artifact.sources ?? [],funding:artifact.funding ?? [],retrieval_status:artifact.retrieval_status ?? null},null,2);
+}
