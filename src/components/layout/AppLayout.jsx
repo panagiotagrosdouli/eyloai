@@ -108,11 +108,12 @@ const FEATURED_TOOL_GROUPS = TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
 
-function ToolLink({ item, active }) {
+function ToolLink({ item, active, onNavigate }) {
   const Icon = item.icon;
   return (
     <Link
       to={item.path}
+      onClick={onNavigate}
       className={`group flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
         active ? 'border-primary/15 bg-secondary/60' : 'border-transparent hover:bg-secondary/50'
       }`}
@@ -175,6 +176,11 @@ export default function AppLayout() {
     }
   };
 
+  const closeMobileNavigation = () => {
+    setMobileOpen(false);
+    setToolsOpen(false);
+    setToolQuery('');
+  };
   const isWorkspaceHome = location.pathname === '/home';
   const isActive = path => location.pathname === path || (path !== '/life' && location.pathname.startsWith(`${path}/`));
   const toolsActive = ALL_TOOLS.some(item => isActive(item.path)) && !PRIMARY_NAV.some(item => isActive(item.path));
@@ -332,7 +338,7 @@ export default function AppLayout() {
             </button>
           </div>
 
-          <button ref={mobileToggleRef} type="button" onClick={() => setMobileOpen(value => !value)} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
+          <button ref={mobileToggleRef} type="button" onClick={() => { if (mobileOpen) closeMobileNavigation(); else setMobileOpen(true); }} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
             className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:hidden">
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
@@ -345,10 +351,10 @@ export default function AppLayout() {
                 {PRIMARY_NAV.map(item => {
                   const Icon = item.icon;
                   const active = primaryActive(item);
-                  return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
+                  return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
                 })}
               </div>
-              <Link to="/tools" className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
+              <Link to="/tools" onClick={closeMobileNavigation} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
                 <LayoutGrid size={17} aria-hidden="true" />
                 <span className="flex-1">Browse all tools<span className="mt-0.5 block text-xs font-normal text-muted-foreground">See every feature and what it does</span></span>
               </Link>
@@ -360,7 +366,7 @@ export default function AppLayout() {
                 {menuGroups.map(group => (
                   <section key={group.section}>
                     <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
-                    <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} />)}</div>
+                    <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div>
                   </section>
                 ))}
                 {!menuGroups.length && <p className="text-sm text-muted-foreground">No matching tools.</p>}
@@ -392,14 +398,14 @@ export default function AppLayout() {
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
           {PRIMARY_NAV.slice(0, 2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
-            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+            return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
           <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex min-h-12 flex-col items-center gap-1 rounded-xl text-[10px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
             <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
           </button>
           {PRIMARY_NAV.slice(2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
-            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+            return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
         </div>
       </nav>
