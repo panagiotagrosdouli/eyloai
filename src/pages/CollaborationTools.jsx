@@ -7,6 +7,7 @@ import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
+import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -65,6 +66,7 @@ function Workspace({ tool, ownerId }) {
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
   const [supervisionMode, setSupervisionMode] = useState(false);
+  const [reviewPaused, setReviewPaused] = useState(false);
   const load = useCallback(async () => {
     const epoch = ++loadEpoch.current;
     loadingRef.current = true;
@@ -126,13 +128,15 @@ function Workspace({ tool, ownerId }) {
         }
       }
     } catch (f) {
-      if (alive.current && epoch === loadEpoch.current)
+      if (alive.current && epoch === loadEpoch.current) {
+        if (tool === "peer-review") { setData({}); setUser(null); }
         setError(
           ["PGRST205", "42P01"].includes(f.code)
             ? "This workspace has not been enabled. Ask the workspace administrator to check its setup."
             : f.message ||
                 "Workspace could not be loaded. Check your connection and access.",
         );
+      }
     } finally {
       if (epoch === loadEpoch.current) { loadingRef.current = false; if (alive.current && !mutationRef.current) setBusy(false); }
     }
@@ -184,6 +188,8 @@ function Workspace({ tool, ownerId }) {
         throw new Error("Your account changed. Reload the workspace.");
       }
       await action();
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       if (alive.current) {
         setNotice(message);
         await load();
@@ -261,8 +267,39 @@ function Workspace({ tool, ownerId }) {
     );
   const connections = data.eylo_connections || [],
     accepted = connections
-      .filter((c) => c.status === "accepted")
+      .filter((c) => c.status === "accepted" && (c.user_id === ownerId || c.recipient_id === ownerId))
       .map((c) => (c.user_id === user?.id ? c.recipient_id : c.user_id));
+  const reviewSubmission = (data.eylo_peer_submissions || []).find(row => row.id === review?.submission_id);
+  const reviewAuthorized = canReviewSnapshot(reviewSubmission, connections, ownerId);
+  const openReview = row => {
+    if (reviewPaused || !canReviewSnapshot(row, connections, ownerId) || mutationRef.current || loadingRef.current) return;
+    if (review && !window.confirm("Close the current review editor and discard any unsaved changes?")) return;
+    setReview((data.eylo_peer_reviews || []).find(r => r.submission_id === row.id && r.user_id === ownerId) || { submission_id: row.id, summary: "", strengths: "", concerns: "", status: "draft" });
+  };
+  const saveReview = async status => {
+    if (reviewPaused || mutationRef.current || loadingRef.current || !reviewAuthorized) return;
+    let patch;
+    try { patch = preparePeerReview(review, reviewSubmission, connections, ownerId, status); }
+    catch (failure) { setError(failure.message); return; }
+    if (status === "submitted" && !window.confirm("Submit this review to the manuscript owner? A submitted review cannot be edited.")) return;
+    await perform(async () => {
+      try {
+        const table = requireSupabase().from("eylo_peer_reviews");
+        const query = review.id
+          ? table.update(patch).eq("id", review.id).eq("user_id", ownerId).eq("submission_id", review.submission_id).eq("status", "draft").eq("updated_date", review.updated_date)
+          : table.insert({...patch, user_id: ownerId, submission_id: review.submission_id});
+        const { data: rows, error } = await query.select("*");
+        if (error) throw error;
+        verifyPeerReviewReceipt(rows, {ownerId, submissionId: review.submission_id, reviewId: review.id, patch});
+        const current = await getUsableSession({required:true, validate:true, expectedUserId:ownerId});
+        if (current.user.id !== ownerId) throw new Error("Account changed.");
+        if (alive.current) { setReview(null); setReviewPaused(false); }
+      } catch (failure) {
+        if (alive.current) setReviewPaused(true);
+        throw new Error("Review save was not confirmed. Copy your draft if needed and reload before reopening the review.");
+      }
+    }, status === "draft" ? "Private review draft saved." : "Review submitted.");
+  };
   const supervisionVersion = nextSupervisionRevision(ownSupervisionSubmissions(data.eylo_peer_submissions, ownerId), target, submissionTitle);
   const canManage = (teamId) =>
     (data.eylo_teams || []).some(
@@ -323,10 +360,15 @@ function Workspace({ tool, ownerId }) {
           {error}
         </p>
       )}
+      {reviewPaused && <p role="alert" className="text-sm text-destructive">Review save not confirmed. Reload saved records before opening or submitting another review.</p>}
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Loading or saving…</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={busy} onClick={load}>
+        <button className={button} disabled={busy} onClick={() => {
+          if (tool === "peer-review" && review && !window.confirm("Reload saved records and close the review editor? Copy unsaved feedback first.")) return;
+          if (tool === "peer-review") { setReview(null); setReviewPaused(false); }
+          void load();
+        }}>
           Reload workspace
         </button>
         <button
@@ -824,7 +866,7 @@ function Workspace({ tool, ownerId }) {
                 submitted. Disconnecting revokes access to shared manuscripts after the authorization migration is deployed; reconnecting does not renew old grants.
               </p>
               {personSelect}
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supervisionMode} onChange={event => setSupervisionMode(event.target.checked)} /> Academic supervision revision</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supervisionMode} onChange={event => { submissionRequestId.current = null; setSupervisionMode(event.target.checked); }} /> Academic supervision revision</label>
               {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbers are proposed from loaded snapshots and checked by the database when shared. Reload if another revision was submitted first.</p>}
               <label className="block text-sm">
                 Copy from my Note
@@ -832,11 +874,13 @@ function Workspace({ tool, ownerId }) {
                   className={input}
                   value={noteId}
                   onChange={(e) => {
-                    setNoteId(e.target.value);
                     const note = (data.notes || []).find(
                       (n) => n.id === e.target.value,
                     );
+                    if (note && (submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft with this Note?")) return;
+                    setNoteId(e.target.value);
                     if (note) {
+                      submissionRequestId.current = null;
                       setSubmissionTitle(supervisionMode ? parseSupervisionRevisionTitle(note.title)?.baseTitle || note.title : note.title);
                       setSubmissionContent(note.content);
                     }
@@ -930,25 +974,8 @@ function Workspace({ tool, ownerId }) {
                       {row.content}
                     </p>
                   </details>
-                  {row.reviewer_id === user.id && (
-                    <button
-                      className={button}
-                      onClick={() =>
-                        setReview(
-                          (data.eylo_peer_reviews || []).find(
-                            (r) => r.submission_id === row.id,
-                          ) || {
-                            submission_id: row.id,
-                            summary: "",
-                            strengths: "",
-                            concerns: "",
-                            status: "draft",
-                          },
-                        )
-                      }
-                    >
-                      Write / open my review
-                    </button>
+                  {canReviewSnapshot(row, connections, ownerId) && (
+                    <button className={button} disabled={reviewPaused} onClick={() => openReview(row)}>Write / open my review</button>
                   )}
                   {(data.eylo_peer_reviews || [])
                     .filter((r) => r.submission_id === row.id)
@@ -979,14 +1006,16 @@ function Workspace({ tool, ownerId }) {
               ))}
               {review && (
                 <section className="space-y-3 rounded-xl border border-border p-4">
-                  <h2 className="font-semibold">My review</h2>
+                  <h2 className="font-semibold">My review · {reviewSubmission?.title || "Unavailable manuscript"}</h2>
+                  {(!reviewAuthorized || reviewPaused) && <p role="alert" className="text-sm text-destructive">Review access or the previous save could not be confirmed. Copy your feedback and reload saved records before retrying.</p>}
+                  <button type="button" className={button} onClick={() => { if (window.confirm("Close this review and discard any unsaved edits?")) { setReview(null); } }}>Close review</button>
                   {["summary", "strengths", "concerns"].map((key) => (
                     <label className="block text-sm" key={key}>
                       {key}
                       <textarea
                         className={input}
                         maxLength={key === "summary" ? 6000 : 4000}
-                        disabled={review.status === "submitted"}
+                        readOnly={review.status === "submitted" || reviewPaused || !reviewAuthorized}
                         value={review[key]}
                         onChange={(e) =>
                           setReview({ ...review, [key]: e.target.value })
@@ -998,39 +1027,8 @@ function Workspace({ tool, ownerId }) {
                     <button
                       key={status}
                       className={button}
-                      disabled={review.status === "submitted"}
-                      onClick={() => {
-                        if (
-                          status === "submitted" &&
-                          !window.confirm(
-                            "Submit this review to the manuscript owner? A submitted review cannot be edited.",
-                          )
-                        )
-                          return;
-                        void perform(
-                          async () => {
-                            if (review.id)
-                              await update("eylo_peer_reviews", review, {
-                                summary: review.summary,
-                                strengths: review.strengths,
-                                concerns: review.concerns,
-                                status,
-                              });
-                            else
-                              await insert("eylo_peer_reviews", {
-                                submission_id: review.submission_id,
-                                summary: review.summary,
-                                strengths: review.strengths,
-                                concerns: review.concerns,
-                                status,
-                              });
-                            setReview(null);
-                          },
-                          status === "draft"
-                            ? "Private review draft saved."
-                            : "Review submitted.",
-                        );
-                      }}
+                      disabled={review.status === "submitted" || reviewPaused || !reviewAuthorized || (status === "submitted" && !review.summary.trim())}
+                      onClick={() => void saveReview(status)}
                     >
                       {status === "draft"
                         ? "Save private review draft"
