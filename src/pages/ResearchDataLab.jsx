@@ -36,7 +36,7 @@ import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalize
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
 import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
 
-import { buildResearchFigureSvg, researchFigureScale } from '@/lib/research-figure.mjs';
+import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '@/lib/research-figure.mjs';
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 
@@ -479,7 +479,7 @@ export default function ResearchDataLab() {
   const plot = { left: 54, top: 12, width: 730, height: 216 };
   const chartScale = researchFigureScale(plottedRows);
   const zeroY = plot.top + chartScale.zero * plot.height;
-  const displayedFigureTitle = figureLabels.title.trim() || `${selectedChartColumn} values by row`;
+  const displayedFigureTitle = figureLabels.title.trim() || defaultResearchFigureTitle(selectedChartColumn);
   const displayedFigureYAxis = figureLabels.yAxisLabel.trim() || selectedChartColumn;
   const exportFigure = () => {
     setFigureError('');
@@ -1108,7 +1108,7 @@ export default function ResearchDataLab() {
               {selectedChartColumn ? (
                 <div className="mt-4">
                   <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Figure title<input aria-label="Figure title" maxLength={200} value={figureLabels.title} placeholder={displayedFigureTitle} onChange={event => setFigureLabels(previous => ({ ...previous, title: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label><label className="text-sm">Y-axis label or units<input aria-label="Y-axis label or units" maxLength={200} value={figureLabels.yAxisLabel} placeholder={displayedFigureYAxis} onChange={event => setFigureLabels(previous => ({ ...previous, yAxisLabel: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label></div>
-                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows (maximum 80). Bars are equally spaced observations, not a continuous row-number scale; missing rows are omitted.</p>
                   <p className="mt-2 text-center text-sm font-medium">{displayedFigureTitle} · {displayedFigureYAxis}</p>
                   <button type="button" disabled={!plottedRows.length} onClick={exportFigure} className="mt-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">Export editable SVG</button>
                   {figureError && <p role="alert" className="mt-2 text-sm text-destructive">{figureError}</p>}
@@ -1130,7 +1130,7 @@ export default function ResearchDataLab() {
                       const { row } = plottedRows[index];
                       return <text key={index} x={plot.left + (index * barStep) + (barStep / 2)} y="250" textAnchor="middle" fontSize="11" fill="currentColor">{row}</text>;
                     })}
-                    <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Row number</text>
+                    <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Observed row (file order)</text>
                   </svg>
                   <div className="sr-only">
                     <table><caption>{selectedChartColumn} chart values by row</caption><thead><tr><th>Row</th><th>Value</th></tr></thead><tbody>{plottedRows.map(({ row, value }) => <tr key={row}><td>{row}</td><td>{value}</td></tr>)}</tbody></table>

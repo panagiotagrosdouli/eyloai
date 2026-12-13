@@ -6,8 +6,12 @@ function xml(value) {
 
 function finiteRows(rows) {
   if (!Array.isArray(rows) || rows.length > 80) throw new Error('Figures support at most 80 plotted rows.');
-  return rows.map(({ row, value }) => {
+  let previous = 0;
+  return rows.map(item => {
+    const { row, value } = item ?? {};
     if (!Number.isSafeInteger(row) || row < 1 || !Number.isFinite(value)) throw new Error('Figure rows must contain a positive row number and a finite value.');
+    if (row <= previous) throw new Error('Figure row numbers must be unique and in increasing file order.');
+    previous = row;
     return { row, value };
   });
 }
@@ -33,18 +37,26 @@ export function researchFigureScale(rows) {
   };
 }
 
+/** Use the same bounded default in preview and export, without cutting a surrogate pair. */
+export function defaultResearchFigureTitle(column) {
+  const suffix = ' values by row';
+  let prefix = String(column ?? '').trim().slice(0, 200 - suffix.length);
+  prefix = prefix.replace(/[\uD800-\uDBFF]$/, '');
+  return prefix + suffix;
+}
+
 /** Build a self-contained, editable SVG for the exact values shown by the Data Lab chart. */
 export function buildResearchFigureSvg(column, inputRows, options = {}) {
   const label = String(column || '').trim();
   if (!label || label.length > 200) throw new Error('A figure label between 1 and 200 characters is required.');
-  const title = String(options.title || `${label} values by row`).trim();
+  const title = String(options.title || defaultResearchFigureTitle(label)).trim();
   const yAxisLabel = String(options.yAxisLabel || label).trim();
   if (!title || title.length > 200 || !yAxisLabel || yAxisLabel.length > 200) throw new Error('Figure title and y-axis label must each contain 1 to 200 characters.');
   const rows = finiteRows(inputRows);
   if (!rows.length) throw new Error('At least one numeric value is required to export a figure.');
 
   const width = 800;
-  const height = 300;
+  const height = 338;
   const left = 64;
   const top = 35;
   const plotWidth = 720;
@@ -68,5 +80,5 @@ export function buildResearchFigureSvg(column, inputRows, options = {}) {
   const tickIndexes = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])];
   const xTicks = tickIndexes.map((index) => `<text x="${left + (index * step) + (step / 2)}" y="265" text-anchor="middle" font-size="11" fill="#334155">${rows[index].row}</text>`).join('');
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="figure-title figure-description">\n<title id="figure-title">${xml(title)}</title>\n<desc id="figure-description">Bar chart of ${xml(yAxisLabel)} by row number. Shows ${rows.length} numeric observations in file order. Values are not converted. Only the displayed observations are exported (maximum 80).</desc>\n<rect width="100%" height="100%" fill="#ffffff"/>\n<text x="${width / 2}" y="20" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#0f172a">${xml(title)}</text>\n${ticks}\n<line x1="${left}" y1="${zeroY}" x2="${left + plotWidth}" y2="${zeroY}" stroke="#475569"/>\n${bars}\n${xTicks}\n<text transform="translate(16 ${top + (plotHeight / 2)}) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">${xml(yAxisLabel)}</text>\n<text x="${left + (plotWidth / 2)}" y="290" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">Row number</text>\n</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="figure-title figure-description">\n<title id="figure-title">${xml(title)}</title>\n<desc id="figure-description">Bar chart of ${xml(yAxisLabel)} by row number. Shows ${rows.length} numeric observations in file order. Values are not converted. Only the displayed observations are exported (maximum 80). Bars are equally spaced observations, not a continuous row-number scale.</desc>\n<rect width="100%" height="100%" fill="#ffffff"/>\n<text x="${width / 2}" y="20" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#0f172a">${xml(title)}</text>\n${ticks}\n<line x1="${left}" y1="${zeroY}" x2="${left + plotWidth}" y2="${zeroY}" stroke="#475569"/>\n${bars}\n${xTicks}\n<text transform="translate(16 ${top + (plotHeight / 2)}) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">${xml(yAxisLabel)}</text>\n<text x="${left + (plotWidth / 2)}" y="290" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#334155">Observed row (file order)</text>\n<text x="${width / 2}" y="311" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#334155">Displayed observations: ${rows.length} (maximum 80). Equal spacing; missing rows are omitted.</text>\n<text x="${width / 2}" y="327" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#334155">Not an aggregate or a representative sample. Values are not converted.</text>\n</svg>\n`;
 }

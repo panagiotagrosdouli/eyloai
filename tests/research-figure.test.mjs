@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildResearchFigureSvg, researchFigureScale } from '../src/lib/research-figure.mjs';
+import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '../src/lib/research-figure.mjs';
 
 test('editable SVG preserves chart values, negative bars, and accessible labels', () => {
   const svg = buildResearchFigureSvg('score <final>', [
@@ -56,4 +56,23 @@ test('finite extreme values and zero produce finite proportional geometry', () =
   assert.equal(extreme.bar(Number.MAX_VALUE).height, 0.5);
   assert.equal(extreme.bar(-Number.MAX_VALUE).height, 0.5);
   assert.equal(extreme.zero, 0.5);
+});
+
+test('maximum-length column labels have a bounded consistent default title', () => {
+  const label = 'a'.repeat(185) + '😀' + 'b'.repeat(13);
+  const title = defaultResearchFigureTitle(label);
+  assert.ok(title.length <= 200);
+  assert.match(title, / values by row$/);
+  assert.doesNotMatch(title, /[\uD800-\uDBFF] /u);
+  const svg = buildResearchFigureSvg(label, [{row:1,value:2}]);
+  assert.ok(svg.includes(title));
+  assert.match(svg,/Displayed observations: 1 \(maximum 80\)/);
+  assert.match(svg,/Equal spacing; missing rows are omitted/);
+  assert.match(svg,/Not an aggregate or a representative sample/);
+});
+test('row identity and file order must be unambiguous in figures', () => {
+  for (const rows of [[{row:2,value:1},{row:2,value:5}],[{row:4,value:1},{row:1,value:5}],[null]]) {
+    assert.throws(() => buildResearchFigureSvg('score',rows),/row number|increasing file order/);
+  }
+  assert.match(buildResearchFigureSvg('score',[{row:2,value:1},{row:8,value:5}]),/Observed row \(file order\)/);
 });
