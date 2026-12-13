@@ -120,7 +120,7 @@ function ResearchGapsWorkspace({ ownerId }) {
   }, [requestedProjectId, ownerId]);
 
   const loadMorePapers = async () => {
-    if (loadingMorePapers || !hasMorePapers || analysisRef.current || writeRef.current) return;
+    if (loadingMorePapers || !hasMorePapers || analysisRef.current || writeRef.current || projectCreationRef.current) return;
     const epoch = loadEpoch.current;
     const offset = paperOffset;
     setLoadingMorePapers(true);
@@ -230,7 +230,7 @@ function ResearchGapsWorkspace({ ownerId }) {
   };
 
   const saveDiscoveredPaper = async (paper) => {
-    if (loading || writeRef.current || analysisRef.current) return;
+    if (loading || writeRef.current || analysisRef.current || projectCreationRef.current) return;
     const epoch = loadEpoch.current;
     writeRef.current = true; setWriteBusy(true);
     try {
@@ -262,7 +262,7 @@ function ResearchGapsWorkspace({ ownerId }) {
     setSelected((current) => current.includes(paperId) ? current.filter((id) => id !== paperId) : [...current, paperId]);
   };
   const analyze = async () => {
-    if (loading || loadingMorePapers || analysisRef.current || writeRef.current) return;
+    if (loading || loadingMorePapers || analysisRef.current || writeRef.current || projectCreationRef.current) return;
     const selectedPapers = sourcePapers.filter((paper) => selected.includes(paper.id));
     try { validateGapSourceSet(selectedPapers); if (selectedPapers.length !== selected.length) throw new Error('Selected evidence is not fully loaded.'); } catch (failure) { setError(failure.message); return; }
     const controller = new AbortController(); analysisRef.current = controller;
@@ -281,7 +281,7 @@ function ResearchGapsWorkspace({ ownerId }) {
   };
 
   const comparePapers = async () => {
-    if (loading || loadingMorePapers || analysisRef.current || writeRef.current) return;
+    if (loading || loadingMorePapers || analysisRef.current || writeRef.current || projectCreationRef.current) return;
     const selectedPapers = sourcePapers.filter((paper) => selected.includes(paper.id));
     try { validateGapSourceSet(selectedPapers); if (selectedPapers.length !== selected.length) throw new Error('Selected evidence is not fully loaded.'); } catch (failure) { setError(failure.message); return; }
     const controller = new AbortController(); analysisRef.current = controller;
@@ -329,6 +329,7 @@ function ResearchGapsWorkspace({ ownerId }) {
         description: 'This is a question for human review, not a verified research gap.',
       });
     } catch (failure) {
+      if (epoch !== loadEpoch.current) return;
       toast({
         title: 'Could not save research candidate',
         description: failure?.message || 'Please retry.',
@@ -428,7 +429,7 @@ function ResearchGapsWorkspace({ ownerId }) {
         </p>
       )}
     </section>
-    {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-foreground">{error} <button className="ml-2 underline" onClick={load}>Retry</button></p>}
+    {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-foreground">{error} <button className="ml-2 underline" disabled={loading || writeBusy || creatingProject} onClick={() => { if (!writeRef.current && !projectCreationRef.current) void load(); }}>Retry</button></p>}
     <section className="mb-5 rounded-xl border border-border bg-card p-4" aria-label="Choose saved research evidence">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <label htmlFor="gap-saved-paper-search" className="block text-sm font-medium text-foreground">Find a saved publication
@@ -453,7 +454,7 @@ function ResearchGapsWorkspace({ ownerId }) {
         <p className="mt-3 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No saved papers match these filters. Your selected evidence is preserved.</p>}
     </section>
     {loading ? <div role="status" className="py-16 text-center text-sm text-muted-foreground">Loading your research library…</div> : sourcePapers.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><p className="text-sm font-medium text-foreground">No saved papers in this view yet.</p><p className="mt-2 text-sm text-muted-foreground">Search above and save at least two relevant studies, or return to your Library.</p><div className="mt-4 flex flex-wrap justify-center gap-3"><Link to="/search" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Find publications</Link><Link to="/library" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-foreground">Open Library</Link></div></div> : <section className="mb-3 space-y-2">{visibleSourcePapers.map((paper) => <label key={paper.id} className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4"><input type="checkbox" disabled={analyzing || comparing || writeBusy || creatingProject} checked={selected.includes(paper.id)} onChange={() => toggle(paper.id)} className="mt-1"/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{paper.title}</span><span className="mt-1 block text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</span>{paper.summary && <span className="mt-2 block line-clamp-2 text-xs leading-5 text-muted-foreground">{paper.summary}</span>}</span>{isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" aria-label={`Open source for ${paper.title || 'saved publication'}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary" onClick={(event) => event.stopPropagation()}><ExternalLink size={15}/></a>}</label>)}</section>}
-    {!loading && hasMorePapers && <div className="mb-8 text-center"><button type="button" onClick={loadMorePapers} disabled={loadingMorePapers} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground disabled:opacity-50">{loadingMorePapers && <Loader2 size={15} className="animate-spin"/>}{loadingMorePapers ? 'Loading older saved papers…' : 'Load older saved papers'}</button></div>}
+    {!loading && hasMorePapers && <div className="mb-8 text-center"><button type="button" onClick={loadMorePapers} disabled={loadingMorePapers || writeBusy || creatingProject || analyzing || comparing} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground disabled:opacity-50">{loadingMorePapers && <Loader2 size={15} className="animate-spin"/>}{loadingMorePapers ? 'Loading older saved papers…' : 'Load older saved papers'}</button></div>}
     {creationUnconfirmed && <p role="alert" className="text-sm text-destructive">Project creation was not confirmed. Check your saved projects before starting a new analysis. <Link to="/projects" className="underline">Open projects</Link></p>}
     {analyzing && <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground"><Sparkles size={15} className="text-primary"/>EYRA is comparing the supplied evidence and limitations…</p>}
     {comparing && <p role="status" className="mb-4 text-sm text-muted-foreground">EYRA is comparing objectives, methods, findings and reported limitations…</p>}
