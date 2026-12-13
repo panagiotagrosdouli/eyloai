@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection } from '@/lib/notes-domain.mjs';
+import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parseNoteRecovery, canAutoSaveNote } from '@/lib/notes-domain.mjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
@@ -43,12 +43,7 @@ function readSessionDraft(ownerId, noteId) {
   try {
     const raw = window.sessionStorage.getItem(sessionDraftKey(ownerId, noteId));
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 1 || !parsed.editor || typeof parsed.editor !== 'object') return null;
-    return {
-      editor: editorValue(parsed.editor),
-      tagInput: typeof parsed.tagInput === 'string' ? parsed.tagInput.slice(0, 1300) : '',
-    };
+    return parseNoteRecovery(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -85,6 +80,9 @@ function OwnedNotes({ user }) {
   const [activeTag, setActiveTag] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savePaused, setSavePaused] = useState(false);
+  const pauseRef = useRef(false);
+  const pauseSaving = next => { pauseRef.current = next; setSavePaused(next); };
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [versionError, setVersionError] = useState('');
@@ -98,7 +96,8 @@ function OwnedNotes({ user }) {
 
   useWorkspaceSyncRefresh(user?.id, ['notes', 'projects'], () => {
     if (dirty || saving || savingRef.current) {
-      setNotice('Workspace data changed in another tab. Your unsaved note remains here; reload before saving.');
+      pauseSaving(true);
+      setNotice('Workspace data changed in another tab. Auto-save is paused. Review the latest saved note before saving.');
       return;
     }
     void loadWorkspace(ownerRef.current);
@@ -132,6 +131,7 @@ function OwnedNotes({ user }) {
     queryRef.current = '';
     savingRef.current = false;
     setSaving(false);
+    pauseSaving(false);
     ownerRef.current = user?.id || null;
     focusedNoteRef.current = '';
     setNotes([]);
@@ -152,7 +152,8 @@ function OwnedNotes({ user }) {
       if (recovered && !new URLSearchParams(window.location.search).get('focus')) {
         setEditor(recovered.editor);
         setTagInput(recovered.tagInput);
-        setNotice('Recovered a draft saved in this browser tab. It will sync to your account automatically.');
+        pauseSaving(true);
+        setNotice('Recovered a local draft. Review it and check whether an earlier save already exists before saving manually.');
       }
       void loadWorkspace(user.id);
     }
@@ -192,7 +193,8 @@ function OwnedNotes({ user }) {
     setEditor(recovered?.editor || next);
     setBaseline(next);
     setTagInput(recovered?.tagInput ?? next.tags.join(', '));
-    setNotice(recovered ? 'Recovered this note’s unsynced browser-tab draft. It will sync automatically.' : '');
+    pauseSaving(Boolean(recovered));
+    setNotice(recovered ? 'Recovered this note’s unsynced browser-tab draft. Review the saved version before saving manually.' : '');
     setVersions([]);
     if (note) await loadVersions(note.id);
   };
@@ -207,6 +209,7 @@ function OwnedNotes({ user }) {
     if (dirty && !window.confirm('Discard unsaved changes to open the requested note?')) return;
     const ownerId = ownerRef.current, epoch = ++selectionEpochRef.current;
     let cancelled = false;
+    pauseSaving(false);
     setSelected(null); setEditor(EMPTY_NOTE); setBaseline(EMPTY_NOTE); setTagInput(''); setVersions([]);
     setNotice('Loading the requested private note…'); setError('');
     void base44.entities.Note.get(focusId, ownerId).then(note => {
@@ -240,7 +243,8 @@ function OwnedNotes({ user }) {
     setVersions([]);
     setVersionError('');
     setError('');
-    setNotice('New note draft. Save it to keep it in your workspace.');
+    pauseSaving(false);
+    setNotice('New note draft. Save it explicitly to create the note; later edits can auto-save.');
   };
 
   const createDraftRef = useRef(createDraft);
@@ -290,7 +294,8 @@ function OwnedNotes({ user }) {
   const saveNote = async (event, automatic = false) => {
     event?.preventDefault();
     const ownerId = ownerRef.current;
-    if (!ownerId || savingRef.current) return;
+    if (!ownerId || savingRef.current || (automatic && (!selected?.id || pauseRef.current))) return;
+    if (pauseRef.current && !window.confirm('Have you reviewed the saved note or checked for an earlier successful save? Saving may create a new note or version.')) return;
     const targetId = selected?.id || null;
     const targetEpoch = selectionEpochRef.current;
     const savedEditor = editor;
@@ -300,12 +305,16 @@ function OwnedNotes({ user }) {
     setSaving(true);
     setError('');
     setNotice('');
+    let dispatched = false;
     try {
       const payload = normalizeNote({ ...editor, tags: tagInput });
       const project = payload.project_id ? projectById.get(payload.project_id) : null;
       const projectTitle = project?.title || (payload.project_id === selected?.project_id ? selected?.project_title : '') || '';
       const savePayload = { ...payload, project_title: projectTitle };
       const hadFilter = Boolean(activeSearch || activeTag || queryRef.current);
+      dispatched = true;
+      // Preserve ambiguity if this tab is closed or the response is lost.
+      try { window.sessionStorage.setItem(sessionDraftKey(ownerId, targetId), JSON.stringify({ version: 1, editor: savedEditor, tagInput: savedTags, uncertain: true })); } catch { /* Optional recovery storage. */ }
       const saved = targetId
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
@@ -332,6 +341,7 @@ function OwnedNotes({ user }) {
         }
         setSelected(saved);
         setBaseline(editorValue(saved));
+        pauseSaving(false);
         if (!newerEditsExist) {
           setEditor(editorValue(saved));
           setTagInput((saved.tags || []).join(', '));
@@ -354,7 +364,10 @@ function OwnedNotes({ user }) {
         ? 'This note changed in another tab. Reload the latest version before saving.'
         : saveError?.message || 'The note could not be saved. Your draft is still here.';
       setError(message);
-      if (automatic) setNotice('Your draft remains in this tab. Retry Save when the connection is ready.');
+      if (dispatched) {
+        pauseSaving(true);
+        setNotice('Auto-save is paused. The previous save may already exist. Review the saved note before retrying; your draft remains here.');
+      }
     } finally {
       if (savingRef.current === operation) { savingRef.current = false; setSaving(false); }
     }
@@ -371,14 +384,38 @@ function OwnedNotes({ user }) {
         editor,
         tagInput,
         savedAt: Date.now(),
+        uncertain: pauseRef.current || Boolean(savingRef.current),
       }));
     } catch { /* Keep the draft in the editor if browser storage is unavailable. */ }
-    if (!editor.title.trim()) return undefined;
+    if (!canAutoSaveNote({ noteId: selected?.id, dirty, paused: savePaused, saving, title: editor.title })) return undefined;
     const timer = window.setTimeout(() => {
       void saveNoteRef.current?.(null, true);
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [dirty, editor, tagInput, selected?.id, selected?.updated_date, user?.id]);
+  }, [dirty, editor, tagInput, selected?.id, selected?.updated_date, user?.id, savePaused, saving]);
+
+  const reviewLatest = async () => {
+    const ownerId = ownerRef.current;
+    const targetId = selected?.id;
+    const epoch = selectionEpochRef.current;
+    if (!ownerId || !targetId || savingRef.current || !pauseRef.current) return;
+    const operation = {};
+    savingRef.current = operation;
+    setSaving(true);
+    try {
+      const latest = await base44.entities.Note.get(targetId, ownerId);
+      if (ownerId !== ownerRef.current || savingRef.current !== operation || epoch !== selectionEpochRef.current) return;
+      if (latest?.id !== targetId || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Latest note could not be verified.');
+      setSelected(latest);
+      setBaseline(editorValue(latest));
+      setNotes(current => [latest, ...current.filter(note => note.id !== targetId)]);
+      setError('');
+      setNotice('Latest saved note loaded for comparison. Your draft is retained. Save manually only after reviewing both versions.');
+      await loadVersions(targetId, ownerId);
+    } catch {
+      if (ownerId === ownerRef.current && savingRef.current === operation) setError('Latest saved note could not be loaded. Your draft is retained.');
+    } finally { if (savingRef.current === operation) { savingRef.current = false; setSaving(false); } }
+  };
 
   const deleteNote = async () => {
     if (savingRef.current || !selected || !window.confirm('Delete this note and its version history?')) return;
@@ -400,6 +437,7 @@ function OwnedNotes({ user }) {
       setEditor(EMPTY_NOTE);
       setBaseline(EMPTY_NOTE);
       setVersions([]);
+      pauseSaving(false);
       setNotice('Note deleted.');
     } catch (deleteError) {
       if (ownerId === ownerRef.current) setError(deleteError?.message || 'The note could not be deleted. Retry in a moment.');
@@ -419,12 +457,14 @@ function OwnedNotes({ user }) {
   };
 
   const restoreVersion = (version) => {
+    if (savingRef.current) return;
     if (dirty && !window.confirm('Replace the current draft with this saved version?')) return;
     const snapshot = version.snapshot || {};
     const next = editorValue(snapshot);
     setEditor(next);
     setTagInput(next.tags.join(', '));
-    setNotice(`Version ${version.version} loaded as a draft. Save to restore it as the current note.`);
+    pauseSaving(true);
+    setNotice(`Version ${version.version} loaded as a draft. Save manually to restore it as the current note.`);
   };
 
   return (
@@ -475,6 +515,11 @@ function OwnedNotes({ user }) {
         </aside>
 
         <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6" aria-label="Note editor">
+          {savePaused && <section aria-label="Paused note saving" className="mb-4 space-y-3 rounded-lg border border-border p-3 text-sm">
+            <p role="status">Auto-save paused. Review your draft and any previous save before saving manually.</p>
+            {selected && <><button type="button" disabled={saving} onClick={() => void reviewLatest()} className="min-h-11 rounded-lg border border-border px-3 font-semibold">Reload latest saved note for comparison</button>
+              <details><summary className="cursor-pointer">Compare loaded saved note</summary><p className="mt-2 font-semibold break-words">{baseline.title}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">{baseline.content}</pre><p className="mt-2 text-xs">Tags: {baseline.tags.join(', ')} · Project: {projectById.get(baseline.project_id)?.title || baseline.project_id || 'None'}</p></details></>}
+          </section>}
           <form onSubmit={saveNote}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{selected ? `Version ${selected.version || 1}` : 'Unsaved note'}{dirty ? ' · Unsaved changes' : ''}</span>
@@ -499,7 +544,7 @@ function OwnedNotes({ user }) {
             </div>
             <label htmlFor="note-content" className="sr-only">Note content</label>
             <textarea id="note-content" maxLength={100000} rows={18} value={editor.content} onChange={event => setEditor(current => ({ ...current, content: event.target.value }))} placeholder="Write your note…" className="min-h-[48vh] w-full resize-y rounded-lg border border-border bg-background p-4 text-sm leading-6 text-foreground outline-none focus:ring-2 focus:ring-primary/30" />
-            <div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>Private to your account · Saved notes are versioned</span><span>{editor.content.length.toLocaleString()} / 100,000</span></div>
+            <div className="mt-2 flex justify-between text-[11px] text-muted-foreground"><span>Private to your account · First save is manual; subsequent edits auto-save unless paused</span><span>{editor.content.length.toLocaleString()} / 100,000</span></div>
           </form>
 
           {selected && <section className="mt-7 border-t border-border pt-5" aria-labelledby="note-history-heading">

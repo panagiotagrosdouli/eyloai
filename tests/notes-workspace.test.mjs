@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown,
+  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote,
 } from '../src/lib/notes-domain.mjs';
 import { splitPayload } from '../src/services/entity-serialization.js';
 
@@ -82,4 +82,20 @@ test('notes search and workspace refresh share latest-request protection', () =>
   assert.match(page, /ownerId !== ownerRef\.current \|\| epoch !== listEpochRef\.current/);
   assert.match(page, /epoch === listEpochRef\.current\) setLoading\(false\)/);
   assert.match(page, /const clearSearch = \(\) => \{\s*queryRef\.current = ''/);
+});
+
+test('bounded browser drafts always require review and reject malformed recovered editor fields', () => {
+  const value = { version: 1, editor: { title: 'Draft', content: 'Research', tags: ['science'], project_id: '' }, tagInput: 'science' };
+  assert.deepEqual(parseNoteRecovery(value), { editor: value.editor, tagInput: 'science', uncertain: false, requiresReview: true });
+  assert.equal(parseNoteRecovery({ ...value, uncertain: true }).uncertain, true);
+  for (const bad of [null, { ...value, version: 2 }, { ...value, editor: { ...value.editor, content: {} } }, { ...value, editor: { ...value.editor, title: 'a'.repeat(201) } }, { ...value, tagInput: 'a'.repeat(1301) }]) assert.equal(parseNoteRecovery(bad), null);
+});
+test('auto-save is limited to already-created, dirty and unpaused notes', () => {
+  const ready = { noteId: 'note-a', dirty: true, paused: false, saving: false, title: 'Research' };
+  assert.equal(canAutoSaveNote(ready), true);
+  for (const change of [{ noteId: null }, { dirty: false }, { paused: true }, { saving: true }, { title: ' ' }]) assert.equal(canAutoSaveNote({ ...ready, ...change }), false);
+  assert.match(page, /automatic && \(!selected\?\.id \|\| pauseRef.current\)/);
+  assert.match(page, /dispatched = true;[\s\S]*?uncertain: true[\s\S]*?await base44.entities.Note.updateIfUnchanged/);
+  assert.match(page, /if \(dispatched\) \{\s*pauseSaving\(true\)/);
+  assert.match(page, /Reload latest saved note for comparison/);
 });
