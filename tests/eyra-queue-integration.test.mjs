@@ -114,3 +114,49 @@ test('cancellation between claim and dispatch leaves job for review', async t =>
   assert.equal((await f.read()).status, 'needs_review');
   assert.equal(f.count(), 0);
 });
+test('authorization outage before claim leaves the approved job untouched', async t => {
+  const f = fixture(t), job = await f.approved();
+  f.deps.authorize = async () => { throw Error('authorization unavailable'); };
+  assert.equal((await runQueuedJob(job, f.deps)).status, 'authorization_unconfirmed');
+  assert.deepEqual(await f.read(), job);
+  assert.equal(f.count(), 0);
+});
+test('clock and lease provider failures never claim or dispatch', async t => {
+  const f = fixture(t), job = await f.approved();
+  f.deps.now = () => { throw Error('clock unavailable'); };
+  assert.equal((await runQueuedJob(job, f.deps)).status, 'invalid_clock');
+  let calls = 0;
+  f.deps.now = () => { if (++calls === 2) throw Error('clock unavailable'); return now; };
+  assert.equal((await runQueuedJob(job, f.deps)).status, 'invalid_clock');
+  f.deps.now = () => now;
+  f.deps.newLeaseId = () => { throw Error('lease unavailable'); };
+  assert.equal((await runQueuedJob(job, f.deps)).status, 'invalid_lease');
+  assert.deepEqual(await f.read(), job);
+  assert.equal(f.count(), 0);
+});
+test('worker snapshots approved policy fields before asynchronous authorization', async t => {
+  const f = fixture(t), job = await f.approved();
+  const candidate = { ...job, privateMetadata: 'not part of the queue contract' };
+  f.deps.authorize = async (active, phase) => {
+    assert.equal(active.ownerId, owner);
+    assert.equal(active.tool, 'tasks.list');
+    assert.equal(Object.hasOwn(active, 'privateMetadata'), false);
+    if (phase === 'claim') {
+      candidate.ownerId = foreign;
+      candidate.tool = 'project.create';
+      candidate.requestId = '30000000-0000-4000-8000-000000000001';
+    }
+    return true;
+  };
+  const execute = f.deps.executeAndRecord;
+  f.deps.executeAndRecord = async active => {
+    assert.equal(active.ownerId, owner);
+    assert.equal(active.requestId, requestId);
+    assert.equal(active.tool, 'tasks.list');
+    assert.equal(Object.hasOwn(active, 'privateMetadata'), false);
+    return execute(active);
+  };
+  assert.equal((await runQueuedJob(candidate, f.deps)).status, 'completed');
+  assert.equal((await f.read()).status, 'completed');
+  assert.equal(f.count(), 1);
+});

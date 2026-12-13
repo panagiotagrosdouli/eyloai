@@ -9,15 +9,21 @@ function sameJob(a,b){return !!a&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
 function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&Number.isSafeInteger(job.version)&&job.version>=1&&job.version<Number.MAX_SAFE_INTEGER-1&&job.leaseId===null&&job.leaseUntil===null;}
 function validTime(value){return Number.isSafeInteger(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER-60000;}
 export async function runQueuedJob(candidate,deps){
+  // Capture only the validated policy fields before calling any asynchronous dependency.
+  if(!candidate||typeof candidate!=='object')return {status:'invalid_candidate'};
+  candidate=Object.fromEntries(policyKeys.map(key=>[key,candidate[key]]));
   if(!validCandidate(candidate))return {status:'invalid_candidate'};
-  const now=deps.now();
+  let now,claimTime,leaseId;
+  try{now=deps.now();}catch{return {status:'invalid_clock'};}
   if(!validTime(now))return {status:'invalid_clock'};
   if(candidate.notBefore>now)return {status:'not_due'};
-  // The trusted host must independently verify a revocable owner grant.
-  if(await deps.authorize({...candidate},'claim')!==true)return {status:'not_authorized'};
-  const claimTime=deps.now();
+  // Distinguish an unavailable authorization service from an explicit denial.
+  try{
+    if(await deps.authorize({...candidate},'claim')!==true)return {status:'not_authorized'};
+  }catch{return {status:'authorization_unconfirmed'};}
+  try{claimTime=deps.now();}catch{return {status:'invalid_clock'};}
   if(!validTime(claimTime)||claimTime<now)return {status:'invalid_clock'};
-  const leaseId=deps.newLeaseId();
+  try{leaseId=deps.newLeaseId();}catch{return {status:'invalid_lease'};}
   if(typeof leaseId!=='string'||!uuid.test(leaseId))return {status:'invalid_lease'};
   const claim={type:'claim',ownerId:candidate.ownerId,expectedVersion:candidate.version,leaseId:leaseId.toLowerCase(),leaseUntil:claimTime+60000};
   const expected={...candidate,status:'running',version:candidate.version+1,leaseId:claim.leaseId,leaseUntil:claim.leaseUntil};
