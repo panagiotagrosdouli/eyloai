@@ -1,6 +1,6 @@
 {
-  "source_commit": "1146d685cd38da92a7b497a5f1322b698977db62",
-  "scope": "source inventory, not functional acceptance",
+  "source_commit": "2666956556e3af7821c176b655726741f2872827",
+  "scope": "Source inventory reviewed against the specified commit; mapped files and route presence are not functional acceptance",
   "product_count": 77,
   "public_routes": [
     "/",
@@ -31,6 +31,7 @@
     "/calendar",
     "/challenges",
     "/collaboration/:tool",
+    "/cv-builder",
     "/documents/:id",
     "/documents/new",
     "/dreamteam",
@@ -79,6 +80,7 @@
     "/research-gaps",
     "/research-journey",
     "/researchers",
+    "/roadmap",
     "/settings",
     "/study-planner",
     "/time-tracker",
@@ -246,17 +248,16 @@
         {
           "path": "/home",
           "source": "src/pages/Home.jsx"
-        },
-        {
-          "path": "/search",
-          "source": "src/pages/Home.jsx"
         }
       ],
       "source_files": [
         "src/components/dashboard/PersonalizedDashboard.jsx",
+        "src/lib/workspace-dashboard.mjs",
         "src/pages/Home.jsx"
       ],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/workspace-dashboard.test.mjs"
+      ],
       "acceptance": "NOT_RUN"
     },
     {
@@ -406,16 +407,18 @@
       "implementation_status": "Partially implemented",
       "declared_routes": [
         {
-          "path": "/profile",
-          "source": "src/pages/Profile.jsx"
+          "path": "/cv-builder",
+          "source": "src/pages/CvBuilder.jsx"
         }
       ],
       "source_files": [
+        "src/pages/CvBuilder.jsx",
+        "src/lib/cv-builder.mjs",
         "src/lib/cv-extraction.js",
-        "src/lib/profile-merge.mjs",
-        "src/pages/Profile.jsx"
+        "src/lib/profile-merge.mjs"
       ],
       "automated_test_files": [
+        "tests/cv-builder.test.mjs",
         "tests/profile-merge.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -527,9 +530,19 @@
         }
       ],
       "source_files": [
-        "src/pages/PitchDeckBuilder.jsx"
+        "src/pages/PitchDeckBuilder.jsx",
+        "src/lib/pitch-deck-edit.mjs",
+        "src/lib/pitch-deck-evidence.mjs",
+        "src/lib/pitch-deck-pptx.mjs",
+        "src/lib/pitch-deck-report-import.mjs"
       ],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/pitch-deck-edit.test.mjs",
+        "tests/pitch-deck-evidence.test.mjs",
+        "tests/pitch-deck-pptx.test.mjs",
+        "tests/pitch-deck-report-import.test.mjs",
+        "tests/pitch-deck-source-export.test.mjs"
+      ],
       "acceptance": "NOT_RUN"
     },
     {
@@ -751,7 +764,9 @@
       "source_files": [
         "src/pages/VoiceAssistant.jsx"
       ],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/voice-workspace-lifecycle.test.mjs"
+      ],
       "acceptance": "NOT_RUN"
     },
     {
@@ -1156,11 +1171,20 @@
       "id": 45,
       "name": "EYLO Onboarding",
       "implementation_status": "Partially implemented",
-      "declared_routes": [],
-      "source_files": [
-        "src/components/eyra/UserTypeOnboarding.jsx"
+      "declared_routes": [
+        {
+          "path": "/home",
+          "source": "src/pages/Home.jsx"
+        }
       ],
-      "automated_test_files": [],
+      "source_files": [
+        "src/components/dashboard/PersonalizedOnboarding.jsx",
+        "src/services/onboarding-goals.js",
+        "src/pages/Home.jsx"
+      ],
+      "automated_test_files": [
+        "tests/personalized-onboarding.test.mjs"
+      ],
       "acceptance": "NOT_RUN"
     },
     {
