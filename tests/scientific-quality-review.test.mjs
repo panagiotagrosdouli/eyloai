@@ -13,7 +13,8 @@ test('review discovery connects all five saved research artifact types without m
   const rows = collectScientificReviewItems(project);
   assert.deepEqual(rows.map(row => row.artifact_label), SCIENTIFIC_ARTIFACTS.map(item => item.label));
   assert.ok(rows.every(row => row.assessment === 'not_yet_reviewed'));
-  assert.equal(rows[0].evidence_scope, 'abstract_only');
+  assert.equal(rows[0].recorded_evidence_scope, 'abstract_only');
+  assert.equal(rows[0].evidence_scope, 'none');
   assert.ok(rows[1].automated_findings.some(item => item.includes('metadata')));
 });
 

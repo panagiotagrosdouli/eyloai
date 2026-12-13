@@ -58,7 +58,8 @@ export function collectScientificReviewItems(project = {}) {
       return {
         id, artifact_key: key, artifact_label: label, claim: row.text, claim_binding: binding,
         source_ids: row.sources, recorded_evidence_scope: scope,
-        evidence_scope: EVIDENCE_SCOPES.includes(review.evidence_scope) ? review.evidence_scope : scope,
+        // Source availability is not a record of human inspection.
+        evidence_scope: EVIDENCE_SCOPES.includes(review.evidence_scope) ? review.evidence_scope : 'none',
         automated_findings: [
           ...(missingSources ? ['No linked source identifiers were recorded for this claim.'] : []),
           ...(scope === 'metadata_only' ? ['Only bibliographic metadata is recorded; semantic support has not been established.'] : []),
