@@ -1,6 +1,6 @@
 {
-  "source_commit": "2666956556e3af7821c176b655726741f2872827",
-  "scope": "Source inventory reviewed against the specified commit; mapped files and route presence are not functional acceptance",
+  "source_commit": "0676423ce8e45219c92d720f6987a2f868712d9f",
+  "scope": "Source inventory reviewed against the specified commit; product mappings and auxiliary route classifications do not establish functional acceptance",
   "product_count": 77,
   "public_routes": [
     "/",
@@ -557,6 +557,10 @@
         {
           "path": "/tools/:tool",
           "source": "src/pages/ProductTools.jsx"
+        },
+        {
+          "path": "/projects/:id/spreadsheet",
+          "source": "src/components/products/PersonalTools.jsx"
         }
       ],
       "source_files": [
@@ -710,6 +714,10 @@
         {
           "path": "/projects/:id/workbench/:tool",
           "source": "src/pages/ProductWorkbench.jsx"
+        },
+        {
+          "path": "/automations",
+          "source": "src/pages/TaskAutomations.jsx"
         }
       ],
       "source_files": [
@@ -717,7 +725,8 @@
         "src/lib/product-operation-recovery.mjs",
         "src/lib/product-workbench.mjs",
         "src/pages/ProductTools.jsx",
-        "src/pages/ProductWorkbench.jsx"
+        "src/pages/ProductWorkbench.jsx",
+        "src/pages/TaskAutomations.jsx"
       ],
       "automated_test_files": [
         "tests/complete-products.test.mjs",
@@ -963,6 +972,10 @@
         {
           "path": "/discover",
           "source": "src/pages/PublicDiscovery.jsx"
+        },
+        {
+          "path": "/workspace/literature-search",
+          "source": "src/pages/Home.jsx"
         }
       ],
       "source_files": [
@@ -1278,13 +1291,22 @@
         {
           "path": "/labs/team",
           "source": "src/pages/DreamTeam.jsx"
+        },
+        {
+          "path": "/academics",
+          "source": "src/pages/PublicResearchers.jsx"
+        },
+        {
+          "path": "/find-researchers",
+          "source": "src/pages/PublicResearchers.jsx"
         }
       ],
       "source_files": [
         "src/lib/researcher-query-plan.mjs",
         "src/lib/researcher-shortlist.mjs",
         "src/pages/DreamTeam.jsx",
-        "src/pages/Researchers.jsx"
+        "src/pages/Researchers.jsx",
+        "src/pages/PublicResearchers.jsx"
       ],
       "automated_test_files": [
         "tests/researcher-shortlist.test.mjs",
@@ -1906,9 +1928,15 @@
       "id": 74,
       "name": "Project Templates",
       "implementation_status": "Partially implemented",
-      "declared_routes": [],
+      "declared_routes": [
+        {
+          "path": "/projects",
+          "source": "src/pages/Projects.jsx"
+        }
+      ],
       "source_files": [
-        "src/components/projects/ProjectTemplates.jsx"
+        "src/components/projects/ProjectTemplates.jsx",
+        "src/pages/Projects.jsx"
       ],
       "automated_test_files": [
         "tests/project-budget.test.mjs",
@@ -1993,5 +2021,206 @@
       "acceptance": "NOT_RUN"
     }
   ],
-  "additional_inventory_review": "NOT_RUN"
+  "additional_inventory_review": "NOT_RUN",
+  "auxiliary_routes": [
+    {
+      "path": "/",
+      "source": "src/pages/Landing.jsx",
+      "kind": "platform",
+      "purpose": "Public entry"
+    },
+    {
+      "path": "/auth/callback",
+      "source": "src/pages/AuthCallback.jsx",
+      "kind": "authentication",
+      "purpose": "Authentication callback"
+    },
+    {
+      "path": "/company",
+      "source": "src/pages/CompanyPage.jsx",
+      "kind": "platform",
+      "purpose": "Company information"
+    },
+    {
+      "path": "/company/:section",
+      "source": "src/pages/CompanyPage.jsx",
+      "kind": "platform",
+      "purpose": "Company information sections"
+    },
+    {
+      "path": "/contact",
+      "source": "src/pages/Contact.jsx",
+      "kind": "platform",
+      "purpose": "Contact surface"
+    },
+    {
+      "path": "/forgot-password",
+      "source": "src/pages/ForgotPassword.jsx",
+      "kind": "authentication",
+      "purpose": "Password recovery"
+    },
+    {
+      "path": "/login",
+      "source": "src/pages/Login.jsx",
+      "kind": "authentication",
+      "purpose": "Sign-in"
+    },
+    {
+      "path": "/register",
+      "source": "src/pages/Register.jsx",
+      "kind": "authentication",
+      "purpose": "Account registration"
+    },
+    {
+      "path": "/reset-password",
+      "source": "src/pages/ResetPassword.jsx",
+      "kind": "authentication",
+      "purpose": "Password reset"
+    },
+    {
+      "path": "/plans",
+      "source": "src/components/marketing/PublicPlans.jsx",
+      "kind": "platform",
+      "purpose": "Public plan information"
+    },
+    {
+      "path": "/start",
+      "source": "src/pages/GettingStarted.jsx",
+      "kind": "platform",
+      "purpose": "Getting started"
+    },
+    {
+      "path": "/find-phd",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Career search alias",
+      "target": "/careers"
+    },
+    {
+      "path": "/battlefield",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Research landscape alias",
+      "target": "/labs/research-landscape"
+    },
+    {
+      "path": "/dreamteam",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Team matching alias",
+      "target": "/labs/team"
+    },
+    {
+      "path": "/future",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Scenario simulator alias",
+      "target": "/labs/scenario"
+    },
+    {
+      "path": "/futureme",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Professional path alias",
+      "target": "/labs/professional-path"
+    },
+    {
+      "path": "/impact",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Impact simulator alias",
+      "target": "/labs/impact"
+    },
+    {
+      "path": "/voice",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Voice alias",
+      "target": "/labs/voice"
+    },
+    {
+      "path": "/briefing",
+      "source": "src/pages/ExecutiveBriefing.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Executive briefing"
+    },
+    {
+      "path": "/challenges",
+      "source": "src/pages/Challenges.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Challenges"
+    },
+    {
+      "path": "/grant-builder",
+      "source": "src/pages/GrantBuilder.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Grant proposal builder"
+    },
+    {
+      "path": "/history",
+      "source": "src/pages/History.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Search history"
+    },
+    {
+      "path": "/ideas",
+      "source": "src/pages/IdeaVault.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Idea vault"
+    },
+    {
+      "path": "/labs/impact",
+      "source": "src/pages/ImpactPredictor.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Impact predictor"
+    },
+    {
+      "path": "/labs/research-landscape",
+      "source": "src/pages/ResearchBattlefield.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Research landscape"
+    },
+    {
+      "path": "/labs/scenario",
+      "source": "src/pages/FutureSimulator.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Scenario simulator"
+    },
+    {
+      "path": "/library",
+      "source": "src/pages/Library.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Saved research library"
+    },
+    {
+      "path": "/opportunities",
+      "source": "src/pages/Opportunities.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Opportunity discovery"
+    },
+    {
+      "path": "/pricing",
+      "source": "src/pages/Pricing.jsx",
+      "kind": "platform",
+      "purpose": "Authenticated plan management"
+    },
+    {
+      "path": "/profile",
+      "source": "src/pages/Profile.jsx",
+      "kind": "platform",
+      "purpose": "Account profile"
+    },
+    {
+      "path": "/research-journey",
+      "source": "src/pages/ResearchJourney.jsx",
+      "kind": "adjacent_feature",
+      "purpose": "Research journey"
+    },
+    {
+      "path": "/roadmap",
+      "source": "src/pages/MasterDevelopmentRoadmap.jsx",
+      "kind": "platform",
+      "purpose": "Development roadmap"
+    }
+  ]
 }

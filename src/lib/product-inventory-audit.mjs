@@ -39,9 +39,26 @@ export function auditProductInventory(matrix, routes, trackedFiles, names) {
       unknown_routes: unknownRoutes, gaps, functional_acceptance: 'NOT_EVALUATED' };
   });
   const mappedRoutes = new Set(products.flatMap(row => row.declared_routes));
+  const auxiliary = Array.isArray(matrix?.auxiliary_routes) ? matrix.auxiliary_routes : [];
+  const auxiliaryPaths = new Set();
+  const validKinds = ['platform', 'authentication', 'redirect', 'adjacent_feature'];
+  for (const row of auxiliary) {
+    if (!row || !allRoutes.has(row.path) || mappedRoutes.has(row.path) || auxiliaryPaths.has(row.path)
+      || typeof row.source !== 'string' || !files.has(row.source)
+      || !validKinds.includes(row.kind) || typeof row.purpose !== 'string' || !row.purpose.trim()
+      || (row.kind === 'redirect' && (!allRoutes.has(row.target) || row.target === row.path))
+      || (row.kind !== 'redirect' && row.target !== undefined)) {
+      issues.push('Invalid auxiliary route classification: ' + String(row?.path ?? 'unknown'));
+      continue;
+    }
+    auxiliaryPaths.add(row.path);
+  }
+  const unclassified = [...allRoutes].filter(path => !mappedRoutes.has(path) && !auxiliaryPaths.has(path)).sort();
+  if (unclassified.length) issues.push('Unclassified routes: ' + unclassified.join(', '));
   return { scope: 'source-inventory-only', product_count: names.length,
     public_route_count: routes.public_routes.length, private_route_count: routes.private_routes.length,
     products, routes_without_product_mapping: [...allRoutes].filter(path => !mappedRoutes.has(path)).sort(),
+    auxiliary_route_count: auxiliaryPaths.size, unclassified_routes: unclassified,
     decision: issues.length ? 'INVENTORY_GAPS' : 'INVENTORY_MAPPED',
     functional_acceptance_proven: false, production_authorized: false, issues };
 }
