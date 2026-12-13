@@ -27,3 +27,12 @@ test('project changes cancel pending analysis and stale model results cannot upd
   assert.match(source, /controller\.signal\.aborted \|\| analysisControllerRef\.current !== controller/);
   assert.match(source, /analysisControllerRef\.current = null;\s+activeController\?\.abort\(\)/);
 });
+
+test('public search is separate from private question and owner-bound writes', () => {
+  assert.match(source,/const query = publicQuery.trim\(\)/);
+  assert.match(source,/expected_user_id: ownerId/);
+  assert.match(source,/expectedOwnerId: ownerId/);
+  assert.match(source,/updateIfUnchanged\(project.id, \{ evidence_matrix \}, baseVersion, ownerId\)/);
+  assert.match(source,/setSavePaused\(true\)/);
+  assert.match(source,/Some selected publications are not loaded/);
+});
