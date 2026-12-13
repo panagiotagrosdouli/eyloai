@@ -42,7 +42,8 @@ export function buildResearchToProductContext(project, selection = {}) {
   return { context, serialized, included: Object.keys(context) };
 }
 
-export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext, retrievalStatus = 'Not recorded' }) {
+/** @param {{project: any, papers: any[], funding: any[], selectedContext: string, retrievalStatus?: Record<string, unknown>}} input */
+export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext, retrievalStatus = { public_search: 'not_recorded' } }) {
   const title = projectPath(project?.title) || "Untitled project";
   const goal = projectPath(project?.goal);
   const description = projectPath(project?.description);
@@ -77,7 +78,8 @@ export function assertProductProjectSnapshot(project, owner, expectedVersion = p
   if (!expectedVersion || project.updated_date !== expectedVersion) throw new Error("The saved project changed. Reload before transferring research context.");
   return project;
 }
-export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding, retrievalStatus = 'Not recorded' }) {
+/** @param {any} project @param {string} owner @param {{plan: string, selection: Record<string, boolean>, selected: {context: object}, sources: any[], funding: any[], retrievalStatus?: Record<string, unknown>}} input */
+export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding, retrievalStatus = { public_search: 'not_recorded' } }) {
   assertProductProjectSnapshot(project, owner);
   validateProductPlanText(plan, sources, funding);
   return { version: 1, project_id: project.id, source_project_version: project.updated_date, status: "eyra_draft_hypothesis", plan, selection: { ...selection }, selected_context: selected.context, sources, funding, retrieval_status: retrievalStatus };

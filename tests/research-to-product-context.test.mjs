@@ -74,3 +74,16 @@ test("product plan checks citation identity, public query and exact saved receip
  assert.match(ui,/expected_user_id: owner/);
  assert.match(ui,/setSavePaused\(true\)/);
 });
+
+test("structured retrieval coverage survives the prompt and saved hypothesis", async () => {
+  const {createProductPlanArtifact}=await import("../src/lib/research-to-product-context.mjs");
+  const project={id:"p",user_id:"owner-a",updated_date:"v1",title:"Study"};
+  const retrievalStatus={scholarly:[{id:"crossref",status:"unavailable"}],funding:"unavailable"};
+  const prompt=buildStartupHypothesisPrompt({project,papers:[],funding:[],selectedContext:"{}",retrievalStatus});
+  assert.match(prompt, /"crossref"/);
+  assert.match(prompt, /"funding":"unavailable"/);
+  const artifact=createProductPlanArtifact(project,"owner-a",{plan:"Hypothesis",selection:{},selected:{context:{}},sources:[],funding:[],retrievalStatus});
+  assert.deepEqual(artifact.retrieval_status,retrievalStatus);
+  const empty=createProductPlanArtifact(project,"owner-a",{plan:"Hypothesis",selection:{},selected:{context:{}},sources:[],funding:[]});
+  assert.deepEqual(empty.retrieval_status,{public_search:"not_recorded"});
+});

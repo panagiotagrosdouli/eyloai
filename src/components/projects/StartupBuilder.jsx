@@ -45,10 +45,10 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
       assertProductProjectSnapshot(project, owner);
       const selected = buildResearchToProductContext(project, contextSelection);
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: owner });
-      if (session.user.id !== owner || requestId !== generation.current) return;
+      if (session.user.id !== owner || controller.signal.aborted || requestId !== generation.current) return;
       const latest = await base44.entities.Project.get(project.id, owner);
       assertProductProjectSnapshot(latest, owner, project.updated_date);
-      if (requestId !== generation.current) return;
+      if (controller.signal.aborted || requestId !== generation.current) return;
       const intake = { ...project, title: editable?.title ?? project.title, goal: editable?.goal ?? project.goal, description: editable?.description ?? project.description };
       const searchQuery = normalizeProductPublicQuery(publicQuery);
       const [paperResult, fundingResponse] = searchQuery ? await Promise.allSettled([
@@ -64,7 +64,7 @@ function StartupWorkspace({ project, editable, owner, onSaved }) {
       };
       if (requestId !== generation.current) return;
       await getUsableSession({ required: true, validate: true, expectedUserId: owner });
-      if (requestId !== generation.current) return;
+      if (controller.signal.aborted || requestId !== generation.current) return;
       const sources = papers.slice(0, 8).map((p,i) => ({ id: "P"+(i+1), title: String(p.title || "").slice(0,500), authors: String(p.authors || "").slice(0,500), year: p.year || null, url: safeResearchSourceUrl(p).slice(0,1200) }));
       const funding = fundingResult.items.slice(0,5).map((p,i) => ({ id: "F"+(i+1), title: String(p.title || "").slice(0,500), agency: String(p.agency || "").slice(0,300), deadline: p.deadline || null, source_url: safeResearchSourceUrl({url:p.source_url}).slice(0,1200) }));
       const result = await base44.integrations.Core.InvokeLLM({ expected_user_id: owner, signal:controller.signal, prompt: buildStartupHypothesisPrompt({ project: intake, papers: sources, funding, selectedContext: selected.serialized, retrievalStatus }) });
