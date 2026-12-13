@@ -734,6 +734,7 @@ Rules:
             onPapersChanged={setSavedPapers}
           />
           <ResearchMethodologyStudio
+            ownerId={ownerId}
             key={`${id}-research-methodology`}
             project={project}
             savedPapers={savedPapers}
