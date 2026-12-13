@@ -705,6 +705,7 @@ Rules:
             </section>
           )}
           <EvidenceMatrixStudio
+            ownerId={ownerId}
             key={id}
             project={project}
             savedPapers={savedPapers}
