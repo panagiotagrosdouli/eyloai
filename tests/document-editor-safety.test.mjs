@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ensureMarkdownFilename, readEditableDocumentVersion } from '../src/lib/document-markdown.mjs';
+import { ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft } from '../src/lib/document-markdown.mjs';
 
 test('document filenames always retain Markdown extension within storage bounds', () => {
   for (const name of ['x'.repeat(240), 'x'.repeat(300) + '.md']) {
@@ -41,4 +41,23 @@ test('document editor operations are bound to owner and serialize save versus ve
   assert.match(page, /disabled=\{saving \|\| restoring\}/);
   assert.equal((page.match(/operationRef\.current = operation/g) || []).length, 2);
   assert.equal((page.match(/operationRef\.current === operation/g) || []).length, 2);
+});
+
+test('document recovery requires review for stale, legacy and uncertain drafts', () => {
+  const draft = {name:'Research.md',body:'Draft',baseVersionId:'v1'};
+  assert.deepEqual(recoverDocumentDraft(draft,'v1'), {name:'Research.md',body:'Draft',requiresReview:false,uncertain:false});
+  assert.equal(recoverDocumentDraft(draft,'v2').requiresReview,true);
+  assert.equal(recoverDocumentDraft({name:'Legacy',body:'Draft'},'v1').requiresReview,true);
+  assert.equal(recoverDocumentDraft({...draft,uncertain:true},'v1').requiresReview,true);
+  assert.equal(recoverDocumentDraft({...draft,uncertain:true},'v1').uncertain,true);
+  assert.equal(recoverDocumentDraft({...draft,baseVersionId:null},null).requiresReview,false);
+  for (const bad of [null, [], {...draft,name:'x'.repeat(241)}, {...draft,body:123}, {...draft,body:'long'}]) assert.equal(recoverDocumentDraft(bad,'v1',3),null);
+});
+test('editor pauses uncertain or stale recovery writes and offers review and discard', () => {
+  const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
+  assert.match(page,/!dirty \|\| requiresReview \|\| uncertainSave/);
+  assert.match(page,/dispatched = true;[\s\S]*?uncertain: true[\s\S]*?await files.upload/);
+  assert.match(page,/if \(dispatched\) \{\s*setUncertainSave\(true\);\s*setRequiresReview\(true\)/);
+  assert.match(page,/Review the currently loaded saved document/);
+  assert.match(page,/Discard local draft/);
 });

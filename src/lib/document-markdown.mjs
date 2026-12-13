@@ -31,3 +31,16 @@ export async function readEditableDocumentVersion(version, download, maxLength =
   if (typeof body !== 'string' || body.length > maxLength) throw new Error('This document version is larger than the editor limit.');
   return body;
 }
+
+/** Recover only bounded text and distinguish stale/unknown drafts from the
+ * version that is now saved. Legacy drafts deliberately require review. */
+export function recoverDocumentDraft(value, latestVersionId, maxLength = 200000) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || typeof value.name !== 'string' || value.name.length > 240
+    || typeof value.body !== 'string' || value.body.length > maxLength) return null;
+  const knownBase = Object.hasOwn(value, 'baseVersionId')
+    && (value.baseVersionId === null || (typeof value.baseVersionId === 'string' && value.baseVersionId.length > 0));
+  const sameBase = knownBase && value.baseVersionId === latestVersionId;
+  return { name: value.name, body: value.body, requiresReview: !sameBase || value.uncertain === true,
+    uncertain: value.uncertain === true };
+}
