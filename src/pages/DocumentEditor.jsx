@@ -3,7 +3,7 @@ import { ArrowLeft, Download, FilePlus2, Loader2, RotateCcw, Save } from 'lucide
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
-import { formatMarkdownSelection, ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft } from '@/lib/document-markdown.mjs';
+import { formatMarkdownSelection, ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft, assertDocumentSaveBase } from '@/lib/document-markdown.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -170,6 +170,11 @@ function OwnedDocumentEditor({ user }) {
       const filename = ensureMarkdownFilename(name);
       if (body.length > MAX_DOCUMENT_CHARACTERS) throw new Error('The document exceeds the editor’s 200,000 character limit.');
       const payload = new File([body], filename, { type: 'text/markdown' });
+      if (!isNew) {
+        const current = await files.get(id, ownerId);
+        if (generation !== loadGeneration.current || operationRef.current !== operation) return;
+        assertDocumentSaveBase(current, { fileId: id, ownerId, baseVersionId: file?.latest_version_id });
+      }
       dispatched = true;
       // Persist the uncertainty before dispatch; a reload cannot silently retry.
       try { sessionStorage.setItem(key, JSON.stringify({ name, body, baseVersionId: file?.latest_version_id ?? null, uncertain: true })); } catch { /* Optional storage. */ }
@@ -197,7 +202,10 @@ function OwnedDocumentEditor({ user }) {
         setUncertainSave(true);
         setRequiresReview(true);
         setError('The save could not be confirmed. Check EYLO Files and version history before retrying. Your draft is retained.');
-      } else setError(cause?.message || 'Your changes could not be saved. The draft is still available in this tab.');
+      } else {
+        if (cause?.code === 'DOCUMENT_BASE_UNCONFIRMED') setRequiresReview(true);
+        setError(cause?.message || 'Your changes could not be saved. The draft is still available in this tab.');
+      }
       toast({ title: 'Save not confirmed', description: 'Your draft remains in this tab.', variant: 'destructive' });
     } finally {
       if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
@@ -282,6 +290,12 @@ function OwnedDocumentEditor({ user }) {
         <p role="status">{uncertainSave ? 'A previous save may already exist. Check EYLO Files and its version history before retrying.' : requiresReview ? 'The recovered draft may be based on an older or unknown saved version. Review the current saved content before creating a new version.' : 'Unsaved changes were recovered for this account and document.'}</p>
         {requiresReview && !isNew && savedSnapshot && <details><summary className="cursor-pointer">Review the currently loaded saved document</summary><p className="mt-2 break-words font-medium">{savedSnapshot.name}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">{savedSnapshot.body}</pre></details>}
         <div className="flex flex-wrap gap-2">
+          {requiresReview && !isNew && <button type="button" disabled={saving || restoring} onClick={() => {
+            try {
+              sessionStorage.setItem(key, JSON.stringify({ name, body, uncertain: uncertainSave }));
+              void loadDocument();
+            } catch { setError('Browser recovery storage is unavailable. Export your draft before reloading.'); }
+          }} className="min-h-11 rounded-lg border border-border px-3 font-semibold">Reload saved version and review draft</button>}
           {requiresReview && <button type="button" disabled={saving || restoring} onClick={reviewRecoveredDraft} className="min-h-11 rounded-lg border border-border px-3 font-semibold">{uncertainSave ? 'I checked the previous save' : 'Keep draft after review'}</button>}
           <button type="button" disabled={saving || restoring} onClick={discardRecoveredDraft} className="min-h-11 rounded-lg border border-border px-3">Discard local draft</button>
           {uncertainSave && <a href="/files" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-3 text-primary underline">Check EYLO Files</a>}

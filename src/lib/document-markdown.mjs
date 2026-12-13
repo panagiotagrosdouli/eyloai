@@ -44,3 +44,15 @@ export function recoverDocumentDraft(value, latestVersionId, maxLength = 200000)
   return { name: value.name, body: value.body, requiresReview: !sameBase || value.uncertain === true,
     uncertain: value.uncertain === true };
 }
+
+/** A pre-write observation, not an atomic compare-and-set. */
+export function assertDocumentSaveBase(current, { fileId, ownerId, baseVersionId }) {
+  if (typeof fileId !== 'string' || !fileId || typeof ownerId !== 'string' || !ownerId
+    || typeof baseVersionId !== 'string' || !baseVersionId
+    || current?.id !== fileId || current.user_id !== ownerId
+    || current.latest_version_id !== baseVersionId || !Array.isArray(current.versions)
+    || current.versions[0]?.id !== baseVersionId
+    || current.versions[0]?.file_id !== fileId || current.versions[0]?.user_id !== ownerId) {
+    throw Object.assign(new Error('The saved document version changed or could not be verified. Reload and review your retained draft before saving.'), { code: 'DOCUMENT_BASE_UNCONFIRMED' });
+  }
+}

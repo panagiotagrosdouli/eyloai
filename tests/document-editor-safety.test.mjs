@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft } from '../src/lib/document-markdown.mjs';
+import { ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft, assertDocumentSaveBase } from '../src/lib/document-markdown.mjs';
 
 test('document filenames always retain Markdown extension within storage bounds', () => {
   for (const name of ['x'.repeat(240), 'x'.repeat(300) + '.md']) {
@@ -60,4 +60,21 @@ test('editor pauses uncertain or stale recovery writes and offers review and dis
   assert.match(page,/if \(dispatched\) \{\s*setUncertainSave\(true\);\s*setRequiresReview\(true\)/);
   assert.match(page,/Review the currently loaded saved document/);
   assert.match(page,/Discard local draft/);
+});
+
+test('document save preflight rejects stale or unverified owner and version identities', () => {
+  const expected = { fileId: 'file-a', ownerId: 'owner-a', baseVersionId: 'v1' };
+  const version = { id: 'v1', file_id: 'file-a', user_id: 'owner-a' };
+  const current = { id: 'file-a', user_id: 'owner-a', latest_version_id: 'v1', versions: [version] };
+  assert.doesNotThrow(() => assertDocumentSaveBase(current, expected));
+  for (const bad of [null, { ...current, id: 'other' }, { ...current, user_id: 'other' },
+    { ...current, latest_version_id: 'v2' }, { ...current, versions: [] },
+    { ...current, versions: [{ ...version, file_id: 'other' }] },
+    { ...current, versions: [{ ...version, user_id: 'other' }] }]) {
+    assert.throws(() => assertDocumentSaveBase(bad, expected), /changed or could not be verified/);
+  }
+  assert.throws(() => assertDocumentSaveBase(current, { ...expected, baseVersionId: null }), /changed or could not be verified/);
+  const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
+  assert.ok(page.indexOf('assertDocumentSaveBase(current,') < page.indexOf('dispatched = true;'));
+  assert.match(page, /Reload saved version and review draft/);
 });
