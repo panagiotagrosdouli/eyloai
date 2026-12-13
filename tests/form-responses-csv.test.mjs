@@ -42,3 +42,17 @@ test('response draft is bound to the exact form identity and definition', () => 
   assert.throws(() => applyPrivateFormResponse({...doc,records:[]},target,{field_0:'Alice'},id,date),/form changed/);
   assert.throws(() => applyPrivateFormResponse(next,target,{field_0:'Alice'},id,date),/unique IDs/);
 });
+
+test('new responses require a real UTC timestamp without rewriting legacy records', () => {
+  const record = form(), doc = { version: 1, records: [record] };
+  const target = { id: record.id, definition: record.definition };
+  const legacy = { id: 'aaaaaaaa-0000-4000-8000-000000000001', definition: record.definition, answers: { field_0: 'Legacy' } };
+  record.responses.push(legacy);
+  for (const date of [null, '', 'not-a-date', '2026-02-30T10:00:00Z', '2026-12-13T24:00:00Z', '2026-12-13T10:00:00+02:00']) {
+    assert.throws(() => applyPrivateFormResponse(doc, target, { field_0: 'Alice' }, id, date), /UTC creation timestamp/);
+  }
+  const next = applyPrivateFormResponse(doc, target, { field_0: 'Alice' }, id, '2026-12-13T10:00:00.123Z');
+  assert.deepEqual(next.records[0].responses[0], legacy);
+  assert.equal(next.records[0].responses[1].created_at, '2026-12-13T10:00:00.123Z');
+  assert.throws(() => applyPrivateFormResponse(next, target, { field_0: 'Alice' }, legacy.id.toUpperCase(), '2026-12-13T10:00:00Z'), /unique IDs/);
+});
