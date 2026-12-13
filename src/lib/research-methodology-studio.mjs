@@ -1,5 +1,6 @@
 import { buildAuthorizedResearchContext, stableProposalStringify } from './research-proposal-studio.mjs';
 
+export const MAX_METHODOLOGY_SOURCES = 20;
 export const METHODOLOGY_SECTIONS = [
   { id: 'research_approach', label: 'Research approach' },
   { id: 'study_design', label: 'Study design' },
@@ -63,6 +64,8 @@ export const METHODOLOGY_DISCIPLINES = [
 ];
 
 export function buildMethodologyPrompt({ question, discipline, papers, project, contextSelection }) {
+  if (typeof question !== 'string' || !question.trim() || question.length > 1200 || !METHODOLOGY_DISCIPLINES.some(item => item.id === discipline)) throw new Error('Invalid methodology research context.');
+  if (!Array.isArray(papers) || papers.length > MAX_METHODOLOGY_SOURCES || papers.some(paper => typeof paper?.id !== 'string' || !paper.id) || new Set(papers.map(paper => paper.id)).size !== papers.length) throw new Error('Choose at most 20 distinct scholarly records.');
   const context = buildAuthorizedResearchContext({
     papers,
     project,
@@ -93,7 +96,7 @@ function validateMethodClaims(claims, allowedIds, sectionId) {
     if (!claim || Object.keys(claim).some(key => !['heading', 'text', 'kind', 'source_ids'].includes(key))
       || typeof claim.heading !== 'string' || claim.heading.length > 180
       || typeof claim.text !== 'string' || !claim.text.trim() || claim.text.length > 8000
-      || !METHOD_CLAIM_KINDS.includes(claim.kind) || !Array.isArray(claim.source_ids)) {
+      || !METHOD_CLAIM_KINDS.includes(claim.kind) || !Array.isArray(claim.source_ids) || claim.source_ids.some(id => typeof id !== 'string')) {
       throw new Error(`${sectionId} contains an invalid methodology statement.`);
     }
     const sourceIds = claim.source_ids.map(String);
@@ -112,7 +115,8 @@ export function validateMethodologyDraft(result, papers) {
     || Object.keys(result.topics).length !== METHODOLOGY_SECTIONS.length) {
     throw new Error('EYRA returned an incomplete methodology plan.');
   }
-  const allowedIds = new Set(papers.map(paper => String(paper.id)));
+  if (!Array.isArray(papers) || papers.some(paper => typeof paper?.id !== 'string' || !paper.id) || new Set(papers.map(paper => paper.id)).size !== papers.length) throw new Error('Invalid scholarly records.');
+  const allowedIds = new Set(papers.map(paper => paper.id));
   const topics = {};
   for (const section of METHODOLOGY_SECTIONS) {
     const field = result.topics[section.id];
@@ -192,4 +196,35 @@ export function hasMethodologyDraft({ aiDraft, savedTopics, topics, topicNotes }
     const topic = topics?.[section.id];
     return Boolean(topic && (topic.status !== 'needs_input' || (Array.isArray(topic.claims) && topic.claims.length)));
   });
+}
+
+/** Validate retained sources and human/AI provenance before persisting a plan. */
+export function assertMethodologyArtifact({ question, discipline, selectedIds, papers, topics, topicNotes = {}, aiDraft }) {
+  if (typeof question !== 'string' || !question.trim() || question.length > 1200 || !METHODOLOGY_DISCIPLINES.some(item => item.id === discipline)) throw new Error('Invalid methodology research context.');
+  const available = new Set(papers.map(paper => paper.id));
+  if (!Array.isArray(selectedIds) || new Set(selectedIds).size !== selectedIds.length || selectedIds.some(id => typeof id !== 'string' || !available.has(id))) throw new Error('Some selected scholarly records are not loaded. Restore them before saving or exporting.');
+  const selected = new Set(selectedIds);
+  const known = new Set(METHODOLOGY_SECTIONS.map(section => section.id));
+  if (!topics || Object.keys(topics).length !== known.size || Object.keys(topics).some(id => !known.has(id))) throw new Error('Invalid methodology sections.');
+  if (!topicNotes || typeof topicNotes !== 'object' || Array.isArray(topicNotes) || Object.entries(topicNotes).some(([id,note]) => !known.has(id) || typeof note !== 'string' || note.length > 4000)) throw new Error('Invalid or oversized researcher note.');
+  for (const [id, topic] of Object.entries(topics)) {
+    if (!topic || !METHOD_STATUSES.includes(topic.status) || !METHOD_IMPLEMENTATION_STATES.includes(topic.implementation_state) || !['researcher','eyra'].includes(topic.implementation_state_origin) || (topic.implementation_state !== 'proposed' && topic.implementation_state_origin !== 'researcher') || !Array.isArray(topic.claims) || topic.claims.length > 12) throw new Error('Invalid methodology state for ' + id + '.');
+    for (const claim of topic.claims) {
+      if (!claim || !['researcher','eyra'].includes(claim.origin)) throw new Error('Invalid statement provenance.');
+      const {origin, ...fields} = claim;
+      validateMethodClaims([fields], selected, id);
+    }
+  }
+  if (aiDraft) {
+    if (!aiDraft.topics || Object.keys(aiDraft.topics).length !== known.size) throw new Error('Invalid retained EYRA draft.');
+    const raw = {topics: Object.fromEntries(Object.entries(aiDraft.topics).map(([id,topic]) => {
+      if (topic.implementation_state !== 'proposed' || topic.implementation_state_origin !== 'eyra' || topic.claims.some(claim => claim.origin !== 'eyra')) throw new Error('Invalid retained EYRA provenance.');
+      return [id,{status:topic.status,claims:topic.claims.map(({origin,...fields}) => fields)}];
+    }))};
+    validateMethodologyDraft(raw, papers.filter(paper => selected.has(paper.id)));
+  }
+}
+
+export function methodologyContextKey({question,discipline,selectedIds,contextSelection}) {
+  return stableProposalStringify({question:question.trim(),discipline,selectedIds:[...selectedIds].sort(),contextSelection});
 }

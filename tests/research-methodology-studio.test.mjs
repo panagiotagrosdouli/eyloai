@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   METHODOLOGY_SECTIONS, RESEARCH_METHODOLOGY_SCHEMA, buildMethodologyPrompt,
-  validateMethodologyDraft, methodologySaveReceipt, methodologyErrorMessage, methodologyMarkdown, hasMethodologyDraft,
+  validateMethodologyDraft, methodologySaveReceipt, methodologyErrorMessage, methodologyMarkdown, hasMethodologyDraft, assertMethodologyArtifact, methodologyContextKey,
 } from '../src/lib/research-methodology-studio.mjs';
 
 const paper = { id: 'paper-1', project_id: 'project-1', title: 'A study', authors: 'A. Author', year: '2024', doi: '10.1234/example', url: 'https://doi.org/10.1234/example', summary: 'Abstract only.' };
@@ -84,4 +84,22 @@ test('Markdown export contains all sections and verified DOI links with unverifi
   assert.match(markdown, /https:\/\/doi\.org\/10\.1234\/example/);
   assert.match(markdown, /not independently verified/);
   assert.match(markdown, /Researcher edit/);
+});
+
+test('methodology persistence rejects missing sources and AI-reported validation', () => {
+  const validated=validateMethodologyDraft(draft(),[paper]);
+  const state={question:'Q',discipline:'quantitative',selectedIds:[paper.id],papers:[paper],topics:validated.topics,topicNotes:{},aiDraft:validated};
+  assert.doesNotThrow(()=>assertMethodologyArtifact(state));
+  assert.throws(()=>assertMethodologyArtifact({...state,papers:[]}),/not loaded/);
+  const invalid={...state,topics:{...state.topics,study_design:{...state.topics.study_design,implementation_state:'researcher_reported_validated'}}};
+  assert.throws(()=>assertMethodologyArtifact(invalid),/Invalid methodology state/);
+  assert.throws(()=>assertMethodologyArtifact({...state,topicNotes:{study_design:'x'.repeat(4001)}}),/oversized/);
+});
+test('AI source identifiers are exact and research context is order independent',()=>{
+  const result=draft();result.topics.study_design.claims=[{heading:'',text:'Proposed method',kind:'proposal',source_ids:[1]}];
+  assert.throws(()=>validateMethodologyDraft(result,[paper]),/invalid methodology statement/);
+  const context={question:'Q',discipline:'quantitative',selectedIds:['a','b'],contextSelection:{project_objectives:true}};
+  assert.equal(methodologyContextKey(context),methodologyContextKey({...context,selectedIds:['b','a']}));
+  assert.notEqual(methodologyContextKey(context),methodologyContextKey({...context,question:'Different'}));
+  assert.throws(()=>buildMethodologyPrompt({question:'Q',discipline:'quantitative',papers:Array(21).fill(paper)}),/at most 20/);
 });
