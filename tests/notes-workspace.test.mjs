@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote,
+  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt,
 } from '../src/lib/notes-domain.mjs';
 import { splitPayload } from '../src/services/entity-serialization.js';
 
@@ -98,4 +98,17 @@ test('auto-save is limited to already-created, dirty and unpaused notes', () => 
   assert.match(page, /dispatched = true;[\s\S]*?uncertain: true[\s\S]*?await base44.entities.Note.updateIfUnchanged/);
   assert.match(page, /if \(dispatched\) \{\s*pauseSaving\(true\)/);
   assert.match(page, /Reload latest saved note for comparison/);
+});
+
+test('note save receipts must confirm exact persisted fields before recovery is cleared', () => {
+  const intended = normalizeNote({ title: ' Draft ', content: 'Research', tags: 'Methods', project_id: '' });
+  const saved = { ...intended, id: 'note-a', version: 2, updated_date: '2026-12-13T10:00:00Z' };
+  assert.equal(verifyNoteSaveReceipt(saved, intended, 'note-a'), saved);
+  assert.equal(verifyNoteSaveReceipt(saved, intended), saved);
+  for (const patch of [{ id: 'note-b' }, { title: 'Other' }, { content: '' }, { tags: [] }, { project_id: 'other' }, { version: 0 }, { updated_date: 'invalid' }]) {
+    assert.throws(() => verifyNoteSaveReceipt({ ...saved, ...patch }, intended, 'note-a'), /could not be confirmed/);
+  }
+  assert.throws(() => verifyNoteSaveReceipt(null, intended), /could not be confirmed/);
+  assert.ok(page.indexOf('verifyNoteSaveReceipt(saved, savePayload, targetId)') < page.indexOf('if (!newerEditsExist)'));
+  assert.match(page, /else if \(automatic\) \{\s*pauseSaving\(true\)/);
 });

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parseNoteRecovery, canAutoSaveNote } from '@/lib/notes-domain.mjs';
+import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt } from '@/lib/notes-domain.mjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
@@ -319,7 +319,7 @@ function OwnedNotes({ user }) {
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
-      if (typeof saved?.id !== 'string' || !saved.id || (targetId && saved.id !== targetId)) throw new Error('Note save could not be confirmed. Your draft remains here.');
+      verifyNoteSaveReceipt(saved, savePayload, targetId);
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
       const sameTarget = sameNoteSelection(selectedRef.current, targetId, selectionEpochRef.current, targetEpoch);
       if (sameTarget) {
@@ -367,6 +367,9 @@ function OwnedNotes({ user }) {
       if (dispatched) {
         pauseSaving(true);
         setNotice('Auto-save is paused. The previous save may already exist. Review the saved note before retrying; your draft remains here.');
+      } else if (automatic) {
+        pauseSaving(true);
+        setNotice('Auto-save is paused because the draft could not be validated. Correct it and save manually.');
       }
     } finally {
       if (savingRef.current === operation) { savingRef.current = false; setSaving(false); }

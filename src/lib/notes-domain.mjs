@@ -90,3 +90,17 @@ export function parseNoteRecovery(value) {
 export function canAutoSaveNote({ noteId, dirty, paused, saving, title }) {
   return Boolean(noteId && dirty && !paused && !saving && typeof title === 'string' && title.trim());
 }
+
+/** Verify the stored note before removing its recoverable editor draft. */
+export function verifyNoteSaveReceipt(saved, intended, targetId = null) {
+  if (!saved || typeof saved.id !== 'string' || !saved.id
+    || (targetId && saved.id !== targetId)
+    || !Number.isSafeInteger(saved.version) || saved.version < 1
+    || typeof saved.updated_date !== 'string' || !Number.isFinite(Date.parse(saved.updated_date))
+    || saved.title !== intended.title || saved.content !== intended.content
+    || !Array.isArray(saved.tags) || JSON.stringify(saved.tags) !== JSON.stringify(intended.tags)
+    || saved.project_id !== intended.project_id) {
+    throw new Error('Note save could not be confirmed. Your draft remains here.');
+  }
+  return saved;
+}
