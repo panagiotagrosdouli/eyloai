@@ -780,6 +780,7 @@ Rules:
             }}
           />
           <ScientificQualityReview
+            ownerId={ownerId}
             key={`${id}-scientific-quality-review`}
             project={project}
             savedPapers={savedPapers}
