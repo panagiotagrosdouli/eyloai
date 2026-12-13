@@ -19,3 +19,13 @@ test('account preference writes are serialized and device exports omit account c
   assert.match(source, /JSON.stringify\(confirmed\) !== JSON.stringify\(notifications_by_type\)/);
   assert.match(source, /preferences: selectDevicePreferences\(loadPreferences\(\),/);
 });
+
+test('workspace export is cancellable and checks owner throughout the export', () => {
+  assert.match(source, /const operation = new AbortController\(\); exportOperation.current = operation/);
+  assert.match(source, /exportOperation.current\?\.abort\(\); exportOperation.current = null/);
+  assert.match(source, /client.auth.onAuthStateChange/);
+  assert.match(source, /fetchPage: async \(table, page\) => \{\s*const current = await getUsableSession\(\{ required: true, expectedUserId: ownerId, signal \}\)/);
+  assert.match(source, /signal.throwIfAborted\(\);\s*assertWorkspaceExportOwner\(userId, currentSession\?\.user\)/);
+  assert.match(source, /subscription\?\.unsubscribe\(\)/);
+  assert.match(source, /Cancel export/);
+});
