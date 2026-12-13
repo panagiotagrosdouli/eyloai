@@ -23,11 +23,22 @@ export function emptyReproducibilityReview() {
 export function validateReproducibilityReview(input = {}) {
   const errors = [];
   const entries = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input) || (input.version !== undefined && input.version !== 1)) errors.push('Unsupported checklist format.');
+  if (input?.entries !== undefined && (!input.entries || typeof input.entries !== 'object' || Array.isArray(input.entries))) errors.push('Invalid checklist entries.');
+  for (const [field, max] of [['manuscript_reference', 400], ['scope_notes', 2000], ['updated_at', 40]]) {
+    if (input?.[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > max)) errors.push('Invalid or oversized ' + field + '.');
+  }
+  if (input?.updated_at && !Number.isFinite(Date.parse(input.updated_at))) errors.push('Invalid checklist timestamp.');
   const raw = input?.entries && typeof input.entries === 'object' && !Array.isArray(input.entries) ? input.entries : {};
   if (Object.keys(raw).some(key => !validIds.has(key))) errors.push('Unknown assessment item.');
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const source = raw[id] || {};
-    const status = source.status || 'not_assessed';
+    const source = Object.hasOwn(raw, id) ? raw[id] : {};
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      errors.push('Invalid entry for ' + id + '.');
+      continue;
+    }
+    const status = source.status === undefined ? 'not_assessed' : source.status;
+    if (source.evidence !== undefined && (typeof source.evidence !== 'string' || source.evidence.length > 1200)) errors.push('Invalid or oversized evidence for ' + id + '.');
     if (!REPRODUCIBILITY_STATUSES.includes(status)) {
       errors.push(`Invalid status for ${id}.`);
       continue;
@@ -78,4 +89,18 @@ export function reproducibilityReviewSnapshot(project, review, exportedAt) {
     summary: reproducibilityDocumentationSummary(result.value),
     limitation: 'Self-reported source locations have not been independently validated; no rerun or reproducibility verification was performed.',
   };
+}
+
+/** The receipt must contain the actual submitted review, not merely a project ID. */
+export function verifyReproducibilitySave(saved, projectId, intended) {
+  const review = saved?.reproducibility_review;
+  const result = validateReproducibilityReview(review);
+  const expected = validateReproducibilityReview(intended);
+  if (saved?.id !== projectId || !projectId || typeof saved.updated_date !== 'string'
+      || !Number.isFinite(Date.parse(saved.updated_date)) || review?.version !== 1
+      || !result.ok || !expected.ok || !expected.value.updated_at
+      || JSON.stringify(result.value) !== JSON.stringify(expected.value)) {
+    throw new Error('Saved checklist could not be verified. Reload before retrying.');
+  }
+  return result.value;
 }
