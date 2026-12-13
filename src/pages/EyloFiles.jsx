@@ -132,7 +132,7 @@ function OwnedEyloFiles({ ownerId }) {
     } catch (cause) {
       if (!active.current) return;
       setError(cause?.message || 'The file could not be saved.');
-      toast({ title: 'File was not saved', description: cause?.message || 'Please try again.', variant: 'destructive' });
+      toast({ title: 'File save not confirmed', description: cause?.message || 'Check EYLO Files before retrying.', variant: 'destructive' });
     } finally {
       setBusyId('');
       operationRef.current = false;
