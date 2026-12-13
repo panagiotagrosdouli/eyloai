@@ -1,17 +1,29 @@
-const OPENALEX_ENTITY = /^https:\/\/openalex\.org\/([WATPI]\d+)$/i;
 const OPENALEX_AUTHOR = /^https:\/\/openalex\.org\/A\d+$/i;
 const OPENALEX_INSTITUTION = /^https:\/\/openalex\.org\/I\d+$/i;
 const OPENALEX_TOPIC = /^https:\/\/openalex\.org\/T\d+$/i;
-const OPENALEX_WORK = /^https:\/\/openalex\.org\/W\d+$/i;
 const MAX_SAVED_RECORDS = 250;
 
 function safeExternalUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    return url.protocol === 'https:' ? url.href : '';
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
   } catch {
     return '';
   }
+}
+
+/** Accept exact OpenAlex work IDs, never a DOI or an inferred title match. */
+export function canonicalOpenAlexWorkId(value) {
+  if (typeof value !== 'string') return '';
+  const match = /^(?:https:\/\/openalex\.org\/)?(W\d+)$/i.exec(value.trim());
+  return match ? 'https://openalex.org/' + match[1].toUpperCase() : '';
+}
+
+export function recordedOpenAlexWorkId(paper) {
+  if (!paper || paper.metadata_conflict) return '';
+  const candidates = new Set([paper.id, paper.source_id, paper.openalex_id, paper.url]
+    .map(canonicalOpenAlexWorkId).filter(Boolean));
+  return candidates.size === 1 ? [...candidates][0] : '';
 }
 
 function stableRecordId(value) {
@@ -112,10 +124,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     const recordId = stableRecordId(paper?.id) || stableRecordId(paper?.source_id);
     if (!recordId) continue;
     const nodeId = `paper:${recordId}`;
-    const rawWorkId = String(paper.source_id || paper.openalex_id || '').trim();
-    const workId = rawWorkId.match(OPENALEX_ENTITY)?.[1] || rawWorkId.match(/^(W\d+)$/i)?.[1];
-    const normalizedWorkId = workId && workId.startsWith('W') ? `https://openalex.org/${workId}` : '';
-    const openalexId = normalizedWorkId || (OPENALEX_WORK.test(String(paper.source_id || '')) ? String(paper.source_id) : '');
+    const openalexId = recordedOpenAlexWorkId(paper);
     const sourceUrl = safeExternalUrl(paper.url) || openalexId;
     addNode(nodes, {
       id: nodeId,
@@ -295,15 +304,20 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     }
   }
 
-  const openAlexPapers = new Map([...paperNodes.entries()]
-    .filter(([, row]) => row.openalexId)
-    .map(([nodeId, row]) => [row.openalexId, { nodeId, paper: row.paper }]));
+  const openAlexPapers = new Map();
+  const ambiguousWorkIds = new Set();
+  for (const [nodeId, row] of paperNodes) {
+    if (!row.openalexId) continue;
+    if (openAlexPapers.has(row.openalexId)) ambiguousWorkIds.add(row.openalexId);
+    else openAlexPapers.set(row.openalexId, { nodeId, paper: row.paper });
+  }
 
   for (const [nodeId, { paper, openalexId }] of paperNodes) {
-    if (openalexId) {
+    if (openalexId && !ambiguousWorkIds.has(openalexId)) {
       for (const referencedWorkId of listOf(paper.referenced_work_ids).slice(0, 100)) {
-        if (!OPENALEX_WORK.test(String(referencedWorkId))) continue;
-        const cited = openAlexPapers.get(String(referencedWorkId));
+        const canonical = canonicalOpenAlexWorkId(referencedWorkId);
+        if (!canonical || canonical === openalexId || ambiguousWorkIds.has(canonical)) continue;
+        const cited = openAlexPapers.get(canonical);
         if (!cited) continue;
         addEdge(edges, {
           from: nodeId,
@@ -360,6 +374,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       files: [...nodes.values()].filter(node => node.type === 'document').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
       citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
+      ambiguousCitationIdentities: ambiguousWorkIds.size,
       inferredTopicLinks: [...edges.values()].filter(edge => edge.inferred).length,
     },
   };
@@ -406,4 +421,10 @@ export function getRelatedKnowledgeNodes(graph, nodeId) {
     const node = nodes.get(relatedId);
     return node ? [{ node, edge }] : [];
   });
+}
+
+/** The selected node's relationship to the other record, not a reversed citation. */
+export function describeRelatedKnowledgeEdge(edge, selectedId) {
+  if (edge?.kind === 'citation') return edge.from === selectedId ? 'Cites' : 'Cited by';
+  return edge?.label || '';
 }
