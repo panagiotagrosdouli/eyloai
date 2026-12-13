@@ -23,7 +23,7 @@ import {
   PRACTICE_QUESTIONS,
   previewWorkbenchRecord,
   readWorkbench,
-  validateFormAnswers,
+  applyPrivateFormResponse,
   validateWorkbenchRecord,
   workbenchPatch,
 } from "@/lib/product-workbench.mjs";
@@ -118,7 +118,7 @@ function Editor({
     feedbackOperation = useRef(null);
   const [row, setRow] = useState(null),
     [answers, setAnswers] = useState({}),
-    [formId, setFormId] = useState(""),
+    [formTarget, setFormTarget] = useState(null),
     [acting, setActing] = useState(false),
     [timerRunning, setTimerRunning] = useState(false),
     [ai, setAi] = useState(""),
@@ -133,9 +133,9 @@ function Editor({
     };
   }, []);
   useEffect(() => {
-    setPendingDraft(Boolean(row));
+    setPendingDraft(Boolean(row || formTarget));
     return () => setPendingDraft(false);
-  }, [row, setPendingDraft]);
+  }, [row, formTarget, setPendingDraft]);
   const resetPracticeTimer = () => { start.current = null; setTimerRunning(false); };
   const changeField = (key, value) => {
     if (busy || acting || feedbackOperation.current) return;
@@ -148,7 +148,9 @@ function Editor({
   };
   const open = (record) => {
     if (busy || acting || feedbackOperation.current) return;
+    if (formTarget && !window.confirm("Discard the open form response?")) return;
     if (!row || window.confirm("Discard the open record draft?")) {
+      setFormTarget(null); setAnswers({});
       setRow(structuredClone(record));
       setAi("");
       setAnalysisId("");
@@ -290,21 +292,10 @@ function Editor({
     }
   };
   const submitResponse = () => {
+    if (busy || acting || row || !formTarget) return;
     try {
-      const record = draft.records.find((r) => r.id === formId);
-      const response = {
-        id: crypto.randomUUID(),
-        definition: record.definition,
-        answers: validateFormAnswers(record.definition, answers),
-        created_at: new Date().toISOString(),
-      };
-      const updated = { ...record, responses: [...record.responses, response] };
-      validateWorkbenchRecord(tool, updated);
-      setDraft({
-        ...draft,
-        records: draft.records.map((r) => (r.id === record.id ? updated : r)),
-      });
-      setFormId("");
+      setDraft(applyPrivateFormResponse(draft, formTarget, answers, crypto.randomUUID(), new Date().toISOString()));
+      setFormTarget(null);
       setAnswers({});
       setNotice("Response added to draft. Save Smart Forms to persist it.");
     } catch (f) {
@@ -576,11 +567,13 @@ function Editor({
                   window.confirm(
                     "Remove this record from the draft? Save to persist removal.",
                   )
-                )
+                ) {
+                  if (formTarget?.id === record.id) { setFormTarget(null); setAnswers({}); }
                   setDraft({
                     ...draft,
                     records: draft.records.filter((r) => r.id !== record.id),
                   });
+                }
               }}
             >
               Remove record
@@ -672,7 +665,8 @@ function Editor({
                 className={button}
                 disabled={busy || Boolean(row)}
                 onClick={() => {
-                  setFormId(record.id);
+                  if (formTarget && !window.confirm("Discard the open form response?")) return;
+                  setFormTarget({ id: record.id, definition: record.definition });
                   setAnswers({});
                 }}
               >
@@ -680,13 +674,14 @@ function Editor({
               </button>
             )}
           </div>
-          {tool === "forms" && formId === record.id && (
+          {tool === "forms" && formTarget?.id === record.id && (
             <div className="space-y-3 rounded-lg bg-secondary p-3">
               <p className="text-xs">
                 Private responses remain in this project; this form is not
                 published.
               </p>
-              {parseFormDefinition(record.definition).map((f) => (
+              {formTarget.definition !== record.definition && <p role="alert">This form changed. Cancel and reopen it before applying a response.</p>}
+              {parseFormDefinition(formTarget.definition).map((f) => (
                 <label className="block text-sm" key={f.id}>
                   {f.label}
                   {f.required ? " *" : ""}
@@ -708,11 +703,12 @@ function Editor({
               ))}
               <button
                 className={button}
-                disabled={busy}
+                disabled={busy || acting || Boolean(row) || formTarget.definition !== record.definition}
                 onClick={submitResponse}
               >
                 Apply private response to draft
               </button>
+              <button type="button" className={button} disabled={busy} onClick={() => { setFormTarget(null); setAnswers({}); }}>Cancel response</button>
             </div>
           )}
         </article>
