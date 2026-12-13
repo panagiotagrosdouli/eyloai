@@ -306,3 +306,24 @@ test('SDK export queries forward the abort signal and skip pre-cancelled request
   assert.throws(() => fetchWorkspaceExportPage(query,'projects',{userId:owner,offset:0,limit:10,signal:controller.signal}),/Export cancelled/);
   assert.equal(calls.length,count);
 });
+
+test('export collector rejects foreign or malformed profiles before any collection reads', async () => {
+  let reads = 0;
+  const fetchPage = async () => { reads++; return { data: [] }; };
+  for (const profile of [{ user_id: 'foreign' }, {}, [], false]) {
+    await assert.rejects(collectWorkspaceExport({ userId: owner, profile, fetchPage }), /profile ownership/);
+  }
+  assert.equal(reads, 0);
+  const profile = { user_id: owner, data: { display_name: 'Fixture' } };
+  const result = await collectWorkspaceExport({ userId: owner, profile, fetchPage });
+  assert.deepEqual(result.profile, profile);
+  assert.equal(reads, WORKSPACE_EXPORT_TABLES.length);
+});
+
+test('cancellation during final export assembly prevents returning a download payload', async () => {
+  const controller = new AbortController();
+  await assert.rejects(collectWorkspaceExport({
+    userId: owner, signal: controller.signal, fetchPage: async () => ({ data: [] }),
+    exportedAt: () => { controller.abort(new Error('Cancelled during assembly')); return '2026-12-13T00:00:00Z'; },
+  }), /Cancelled during assembly/);
+});

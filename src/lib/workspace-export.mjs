@@ -94,6 +94,9 @@ export async function collectWorkspaceExport({
     throw new RangeError('Invalid export byte safety limit.');
   }
   signal?.throwIfAborted();
+  if (profile !== null && (!profile || typeof profile !== 'object' || Array.isArray(profile) || profile.user_id !== userId)) {
+    throw new Error('Workspace export profile ownership validation failed.');
+  }
   const readPage = async (table, page) => {
     signal?.throwIfAborted();
     const result = await fetchPage(table, { ...page, ...(signal ? { signal } : {}) });
@@ -194,6 +197,7 @@ export async function collectWorkspaceExport({
   if (encoder.encode(JSON.stringify(result, null, 2)).byteLength > maxExportBytes) {
     throw new WorkspaceExportSizeError();
   }
+  signal?.throwIfAborted();
   return result;
 }
 
