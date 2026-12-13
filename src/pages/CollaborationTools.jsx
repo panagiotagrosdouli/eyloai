@@ -272,9 +272,8 @@ function Workspace({ tool, ownerId }) {
   const reviewSubmission = (data.eylo_peer_submissions || []).find(row => row.id === review?.submission_id);
   const reviewAuthorized = canReviewSnapshot(reviewSubmission, connections, ownerId);
   const openReview = row => {
-    if (!canReviewSnapshot(row, connections, ownerId) || mutationRef.current) return;
+    if (reviewPaused || !canReviewSnapshot(row, connections, ownerId) || mutationRef.current || loadingRef.current) return;
     if (review && !window.confirm("Close the current review editor and discard any unsaved changes?")) return;
-    setReviewPaused(false);
     setReview((data.eylo_peer_reviews || []).find(r => r.submission_id === row.id && r.user_id === ownerId) || { submission_id: row.id, summary: "", strengths: "", concerns: "", status: "draft" });
   };
   const saveReview = async status => {
@@ -361,6 +360,7 @@ function Workspace({ tool, ownerId }) {
           {error}
         </p>
       )}
+      {reviewPaused && <p role="alert" className="text-sm text-destructive">Review save not confirmed. Reload saved records before opening or submitting another review.</p>}
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Loading or saving…</p>}
       <div className="flex flex-wrap gap-2">
@@ -975,7 +975,7 @@ function Workspace({ tool, ownerId }) {
                     </p>
                   </details>
                   {canReviewSnapshot(row, connections, ownerId) && (
-                    <button className={button} onClick={() => openReview(row)}>Write / open my review</button>
+                    <button className={button} disabled={reviewPaused} onClick={() => openReview(row)}>Write / open my review</button>
                   )}
                   {(data.eylo_peer_reviews || [])
                     .filter((r) => r.submission_id === row.id)
@@ -1008,14 +1008,14 @@ function Workspace({ tool, ownerId }) {
                 <section className="space-y-3 rounded-xl border border-border p-4">
                   <h2 className="font-semibold">My review · {reviewSubmission?.title || "Unavailable manuscript"}</h2>
                   {(!reviewAuthorized || reviewPaused) && <p role="alert" className="text-sm text-destructive">Review access or the previous save could not be confirmed. Copy your feedback and reload saved records before retrying.</p>}
-                  <button type="button" className={button} onClick={() => { if (window.confirm("Close this review and discard any unsaved edits?")) { setReview(null); setReviewPaused(false); } }}>Close review</button>
+                  <button type="button" className={button} onClick={() => { if (window.confirm("Close this review and discard any unsaved edits?")) { setReview(null); } }}>Close review</button>
                   {["summary", "strengths", "concerns"].map((key) => (
                     <label className="block text-sm" key={key}>
                       {key}
                       <textarea
                         className={input}
                         maxLength={key === "summary" ? 6000 : 4000}
-                        disabled={review.status === "submitted" || reviewPaused || !reviewAuthorized}
+                        readOnly={review.status === "submitted" || reviewPaused || !reviewAuthorized}
                         value={review[key]}
                         onChange={(e) =>
                           setReview({ ...review, [key]: e.target.value })
