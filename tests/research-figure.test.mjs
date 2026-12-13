@@ -76,3 +76,10 @@ test('row identity and file order must be unambiguous in figures', () => {
   }
   assert.match(buildResearchFigureSvg('score',[{row:2,value:1},{row:8,value:5}]),/Observed row \(file order\)/);
 });
+
+test('sparse observation arrays cannot silently produce invalid chart geometry', () => {
+  for (const rows of [Array(1), [{ row: 1, value: 1 }, , { row: 3, value: 2 }]]) {
+    assert.throws(() => researchFigureScale(rows), /row number/);
+    assert.throws(() => buildResearchFigureSvg('score', rows), /row number/);
+  }
+});

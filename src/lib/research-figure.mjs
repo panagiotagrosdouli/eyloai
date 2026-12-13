@@ -7,7 +7,7 @@ function xml(value) {
 function finiteRows(rows) {
   if (!Array.isArray(rows) || rows.length > 80) throw new Error('Figures support at most 80 plotted rows.');
   let previous = 0;
-  return rows.map(item => {
+  return Array.from(rows, item => {
     const { row, value } = item ?? {};
     if (!Number.isSafeInteger(row) || row < 1 || !Number.isFinite(value)) throw new Error('Figure rows must contain a positive row number and a finite value.');
     if (row <= previous) throw new Error('Figure row numbers must be unique and in increasing file order.');
