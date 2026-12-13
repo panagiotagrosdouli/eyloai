@@ -28,3 +28,8 @@ test('CSV export preserves quotes and escapes spreadsheet formulas', () => {
   assert.match(csv, /"Uses ""matched"" controls"/);
   assert.equal(NOTE_FIELDS.length, 4);
 });
+
+test('CSV protects formula prefixes after BOM and line breaks', () => {
+  const csv=exportEvidenceMatrixCsv(getEvidenceMatrixRows(papers,['a'],{a:{findings:'\uFEFF\n=1+1'}}));
+  assert.ok(csv.includes('"\'\uFEFF\n=1+1"'));
+});

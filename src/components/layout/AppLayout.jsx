@@ -108,11 +108,12 @@ const FEATURED_TOOL_GROUPS = TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
 
-function ToolLink({ item, active }) {
+function ToolLink({ item, active, onNavigate }) {
   const Icon = item.icon;
   return (
     <Link
       to={item.path}
+      onClick={onNavigate}
       className={`group flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
         active ? 'border-primary/15 bg-secondary/60' : 'border-transparent hover:bg-secondary/50'
       }`}
@@ -152,6 +153,7 @@ export default function AppLayout() {
   const toolsRef = useRef(null);
   const mobilePanelRef = useRef(null);
   const mobileToggleRef = useRef(null);
+  const desktopToolsToggleRef = useRef(null);
   const { data: capabilities, loading: capabilitiesLoading } = useCapabilities();
   const aiAvailable = !capabilitiesLoading && capabilities.ai;
 
@@ -174,6 +176,11 @@ export default function AppLayout() {
     }
   };
 
+  const closeMobileNavigation = () => {
+    setMobileOpen(false);
+    setToolsOpen(false);
+    setToolQuery('');
+  };
   const isWorkspaceHome = location.pathname === '/home';
   const isActive = path => location.pathname === path || (path !== '/life' && location.pathname.startsWith(`${path}/`));
   const toolsActive = ALL_TOOLS.some(item => isActive(item.path)) && !PRIMARY_NAV.some(item => isActive(item.path));
@@ -189,6 +196,8 @@ export default function AppLayout() {
     };
     const closeWithKeyboard = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) {
+        if (mobileOpen) mobileToggleRef.current?.focus();
+        else if (toolsOpen) desktopToolsToggleRef.current?.focus();
         setToolsOpen(false);
         setMobileOpen(false);
       }
@@ -199,6 +208,25 @@ export default function AppLayout() {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', closeWithKeyboard);
     };
+  }, [commandOpen, eyraOpen, mobileOpen, toolsOpen]);
+
+  // Do not keep a hidden mobile disclosure open when crossing the desktop breakpoint.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const resetNavigation = () => {
+      setMobileOpen(false);
+      setToolsOpen(false);
+      setToolQuery('');
+    };
+    desktop.addEventListener('change', resetNavigation);
+    return () => desktop.removeEventListener('change', resetNavigation);
+  }, []);
+
+  useEffect(() => {
+    if (commandOpen || eyraOpen) {
+      setMobileOpen(false);
+      setToolsOpen(false);
+    }
   }, [commandOpen, eyraOpen]);
 
   useEffect(() => {
@@ -266,7 +294,7 @@ export default function AppLayout() {
             })}
 
             <div ref={toolsRef} className="relative">
-              <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen}
+              <button ref={desktopToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen}
                 className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${toolsActive ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'}`}>
                 <LayoutGrid size={14} aria-hidden="true" />All tools<ChevronDown size={12} className={`transition-transform ${toolsOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -310,35 +338,35 @@ export default function AppLayout() {
             </button>
           </div>
 
-          <button ref={mobileToggleRef} type="button" onClick={() => setMobileOpen(value => !value)} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
-            className="ml-auto rounded-xl p-2.5 text-muted-foreground hover:bg-secondary hover:text-foreground lg:hidden">
+          <button ref={mobileToggleRef} type="button" onClick={() => { if (mobileOpen) closeMobileNavigation(); else setMobileOpen(true); }} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
+            className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:hidden">
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
 
         {mobileOpen && (
-          <div ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setToolsOpen(false); setMobileOpen(false); mobileToggleRef.current?.focus(); } }} className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-border bg-background px-4 py-4 lg:hidden">
+          <div ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) { event.preventDefault(); setToolsOpen(false); setMobileOpen(false); mobileToggleRef.current?.focus(); } }} className="max-h-[max(0px,calc(100dvh-4.75rem-6rem-env(safe-area-inset-bottom,0px)))] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 py-4 lg:hidden">
             <div className="mx-auto max-w-xl">
               <div className="grid grid-cols-2 gap-2">
                 {PRIMARY_NAV.map(item => {
                   const Icon = item.icon;
                   const active = primaryActive(item);
-                  return <Link key={item.path} to={item.path} className={`flex items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
+                  return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
                 })}
               </div>
-              <Link to="/tools" className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
+              <Link to="/tools" onClick={closeMobileNavigation} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
                 <LayoutGrid size={17} aria-hidden="true" />
                 <span className="flex-1">Browse all tools<span className="mt-0.5 block text-xs font-normal text-muted-foreground">See every feature and what it does</span></span>
               </Link>
               <div className="my-4 flex items-center justify-end gap-3"><ThemeToggle variant="workspace" /><ServiceStatus /></div>
               <button type="button" onClick={() => setCommandOpen(true)} className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Search size={16} />Search everything <span className="ml-auto text-xs text-muted-foreground">⌘/Ctrl K</span></button>
               <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls="mobile-tool-directory" className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-3 text-sm font-semibold"><span>All tools</span><ChevronDown size={16} className={toolsOpen ? 'rotate-180' : ''} /></button>
-              {toolsOpen && <div id="mobile-tool-directory" className="mt-3 max-h-[55dvh] space-y-4 overflow-y-auto rounded-2xl border border-border/70 bg-card p-3">
-                <label className="block"><span className="sr-only">Find a tool</span><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} placeholder="What do you want to do?…" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
+              {toolsOpen && <div id="mobile-tool-directory" className="mt-3 space-y-4 rounded-2xl border border-border/70 bg-card p-3">
+                <label className="block"><span className="sr-only">Find a tool</span><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} placeholder="What do you want to do?…" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base" /></label>
                 {menuGroups.map(group => (
                   <section key={group.section}>
                     <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
-                    <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} />)}</div>
+                    <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div>
                   </section>
                 ))}
                 {!menuGroups.length && <p className="text-sm text-muted-foreground">No matching tools.</p>}
@@ -356,7 +384,7 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA is unavailable right now. You can still search research and use your workspace.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-9 rounded-lg border border-border px-3">Dismiss</button></div>}
-      <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100vh-4.75rem)] pb-24 lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
         if (selectedDestination) {
@@ -370,14 +398,14 @@ export default function AppLayout() {
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
           {PRIMARY_NAV.slice(0, 2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
-            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+            return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
-          <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex flex-col items-center gap-1 text-[10px] font-semibold text-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
+          <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex min-h-12 flex-col items-center gap-1 rounded-xl text-[10px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
             <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
           </button>
           {PRIMARY_NAV.slice(2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
-            return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
+            return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
         </div>
       </nav>

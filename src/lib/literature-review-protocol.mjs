@@ -4,6 +4,7 @@ export const REVIEW_PROTOCOL_VERSION = 1;
 export const REVIEW_TYPES = Object.freeze(['scoping', 'systematic', 'narrative']);
 export const SCREENING_DECISIONS = Object.freeze(['undecided', 'include', 'exclude']);
 export const REVIEW_SCREENING_LIMIT = 100;
+export const REVIEW_FIELD_LIMITS = Object.freeze({ question: 500, search_databases: 1000, search_strings: 6000, search_date: 20, inclusion_criteria: 4000, exclusion_criteria: 4000, methods_notes: 4000 });
 
 function clean(value, limit = 6000) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -31,6 +32,13 @@ export function emptyReviewProtocol() {
  */
 export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['Invalid protocol format.'], protocol: emptyReviewProtocol() };
+  if (input.version !== undefined && input.version !== REVIEW_PROTOCOL_VERSION) errors.push('Unsupported protocol version.');
+  if (input.review_type !== undefined && !REVIEW_TYPES.includes(input.review_type)) errors.push('Invalid review type.');
+  if (input.screening !== undefined && !Array.isArray(input.screening)) errors.push('Invalid screening log.');
+  for (const [field, limit] of Object.entries(REVIEW_FIELD_LIMITS)) {
+    if (input[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > limit)) errors.push('Invalid or oversized ' + field + '.');
+  }
   const validIds = new Set(authorizedPaperIds.map(String));
   const result = {
     version: REVIEW_PROTOCOL_VERSION,
@@ -64,7 +72,8 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   const records = Array.isArray(input.screening) ? input.screening : [];
   if (records.length > REVIEW_SCREENING_LIMIT) errors.push(`Screen a maximum of ${REVIEW_SCREENING_LIMIT} saved papers per protocol.`);
   for (const item of records.slice(0, REVIEW_SCREENING_LIMIT)) {
-    const paperId = clean(item?.paper_id, 150);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.paper_id !== 'string' || item.paper_id.length > 150 || item.paper_id !== item.paper_id.trim()) { errors.push('Invalid screening record identifier.'); continue; }
+    const paperId = item.paper_id;
     if (!paperId || !validIds.has(paperId)) {
       errors.push('One screening record is not in your authorized saved Library.');
       continue;
@@ -74,7 +83,9 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
       continue;
     }
     seen.add(paperId);
-    const decision = SCREENING_DECISIONS.includes(item?.decision) ? item.decision : 'undecided';
+    if (!SCREENING_DECISIONS.includes(item.decision)) { errors.push('Invalid screening decision.'); continue; }
+    const decision = item.decision;
+    if (item.reason !== undefined && (typeof item.reason !== 'string' || item.reason.length > 500)) errors.push('Invalid or oversized screening reason.');
     const reason = clean(item?.reason, 500);
     if (decision === 'exclude' && !reason) errors.push('Record a reason for each excluded study.');
     result.screening.push({ paper_id: paperId, decision, reason });
@@ -103,7 +114,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
       paper_id: record.paper_id,
       title: paper.title || '',
       doi: paper.doi || '',
-      url: paper.url || '',
+      url: isSafeLiteratureSourceUrl(paper.url) ? paper.url : '',
       year: paper.year || null,
       decision: record.decision,
       reason: record.reason,
@@ -172,4 +183,15 @@ export function screeningLogCsv(snapshot) {
   };
   const rows = Array.isArray(snapshot?.protocol?.screening) ? snapshot.protocol.screening : [];
   return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(row?.[key])).join(','))].join('\r\n') + '\r\n';
+}
+
+/** Confirm the saved protocol, including the exact submitted revision timestamp. */
+export function verifyReviewProtocolSave(saved, projectId, intended, authorizedPaperIds) {
+  const actual = validateReviewProtocol(saved?.review_protocol, authorizedPaperIds);
+  if (!projectId || saved?.id !== projectId || !Number.isFinite(Date.parse(saved.updated_date))
+      || !actual.ok || saved.review_protocol.version !== REVIEW_PROTOCOL_VERSION
+      || !intended.updated_at || saved.review_protocol.updated_at !== intended.updated_at
+      || reviewProtocolDraftKey(actual.protocol) !== reviewProtocolDraftKey(intended)) {
+    throw new Error('Saved protocol could not be verified.');
+  }
 }

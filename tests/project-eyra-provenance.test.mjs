@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProjectEyraReport } from '../src/lib/project-eyra-provenance.mjs';
+import { validateProjectEyraReport, normalizeProjectPublicQuery, appendProjectEyraSources } from '../src/lib/project-eyra-provenance.mjs';
 import { readFileSync } from 'node:fs';
 
 const live = {
@@ -39,4 +39,23 @@ test('Project Detail validates citations before the persisted project write', ()
   const save = source.indexOf('id, { eyra_analysis: result }, analysisProjectVersion');
   assert.ok(save > 0, 'EYRA report must use the starting project version');
   assert.ok(validation > 0 && save > validation);
+});
+
+test('public query is explicit and bounded, never derived from project fields', () => {
+  assert.equal(normalizeProjectPublicQuery('  '),'');
+  assert.equal(normalizeProjectPublicQuery(' climate adaptation '),'climate adaptation');
+  assert.throws(()=>normalizeProjectPublicQuery('x'.repeat(201)),/at most 200/);
+  const source=readFileSync(new URL('../src/pages/ProjectDetail.jsx',import.meta.url),'utf8');
+  assert.match(source,/const query = normalizeProjectPublicQuery\(publicQuery\)/);
+  assert.match(source,/expected_user_id: ownerId/);
+  assert.match(source,/analysisProjectVersion, ownerId/);
+  assert.match(source,/if \(!active\(\)\) return/);
+});
+test('source appendix uses actual retrieved records and omits unsafe URLs', () => {
+  const report=appendProjectEyraSources('Claim [P1]',{papers:[{title:'Study A',url:'https://example.org/a'},{title:'<img> Study B',url:'https://user:secret@example.com/b'}],researchers:[{name:'Author',profile_url:'javascript:alert(1)'}]});
+  assert.match(report,/\[P1\] Study A — https:\/\/example.org\/a/);
+  assert.match(report,/\[P2\] &lt;img&gt; Study B — no validated source link/);
+  assert.match(report,/\[R1\] Author — no validated source link/);
+  assert.doesNotMatch(report,/secret|javascript:|<img>/);
+  assert.match(appendProjectEyraSources('Draft',{}),/No live records were retrieved/);
 });

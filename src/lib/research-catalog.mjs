@@ -78,6 +78,14 @@ export function verifyResearchCatalogSave(saved, expected) {
   return entry;
 }
 
+/** A refreshed entry must match both the receipt identity and its metadata. */
+export function verifyResearchCatalogRefresh(rows, saved) {
+  const entries = verifyResearchCatalogRows(rows);
+  const matching = entries.find(entry => entry.id === saved?.id);
+  if (!matching) throw new Error('Saved entry was not found in the loaded catalog.');
+  return verifyResearchCatalogSave(matching, saved);
+}
+
 export function verifyResearchCatalogDelete(receipt, id) {
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || receipt.id !== id) {
     throw new Error('Catalog deletion could not be verified. Reload before retrying.');

@@ -24,7 +24,7 @@ export function getEvidenceMatrixRows(papers, selectedPaperIds, annotations = {}
 function csvCell(value) {
   let text = value == null || value === '' ? 'Not recorded' : String(value);
   // Protect CSV exports opened in spreadsheet software from formula execution.
-  if (/^[\t ]*[=+@-]/.test(text)) text = `'${text}`;
+  if (/^[\s\uFEFF]*[=+@\-\t\r]/u.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }
 

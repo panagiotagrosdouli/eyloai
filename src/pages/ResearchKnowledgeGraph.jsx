@@ -8,6 +8,7 @@ import { createEyloFilesService } from '@/services/eylo-files.mjs';
 import { loadResearchGraphCollections } from '@/lib/research-graph-collections.mjs';
 import {
   buildResearchKnowledgeGraph,
+  describeRelatedKnowledgeEdge,
   filterResearchKnowledgeGraph,
   getRelatedKnowledgeNodes,
   selectResearchGraphNodes,
@@ -40,7 +41,7 @@ const TYPE_COLORS = {
 };
 
 const TYPE_LABELS = Object.fromEntries(NODE_TYPES);
-const GRAPH_BOUNDS = { width: 1000, height: 700 };
+const GRAPH_BOUNDS = { width: 1000, height: 1000 };
 const MAX_DRAWN_NODES = 120;
 
 function graphLayout(nodes) {
@@ -133,6 +134,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const [partialNotice, setPartialNotice] = useState('');
   const [query, setQuery] = useState('');
   const [types, setTypes] = useState(null);
+  const [citationsOnly, setCitationsOnly] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -168,7 +170,13 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
   useEffect(() => { void loadGraph(); return () => { generation.current += 1; }; }, [loadGraph]);
 
-  const filtered = useMemo(() => filterResearchKnowledgeGraph(graph, { query, types }), [graph, query, types]);
+  const filtered = useMemo(() => {
+    const view = filterResearchKnowledgeGraph(graph, { query, types });
+    if (!citationsOnly) return view;
+    const edges = view.edges.filter(edge => edge.kind === 'citation');
+    const ids = new Set(edges.flatMap(edge => [edge.from, edge.to]));
+    return { nodes: view.nodes.filter(node => ids.has(node.id)), edges };
+  }, [graph, query, types, citationsOnly]);
   const drawnNodes = useMemo(() => selectResearchGraphNodes(filtered.nodes, MAX_DRAWN_NODES), [filtered.nodes]);
   const drawnIds = useMemo(() => new Set(drawnNodes.map(node => node.id)), [drawnNodes]);
   const drawnEdges = useMemo(() => filtered.edges.filter(edge => drawnIds.has(edge.from) && drawnIds.has(edge.to)), [filtered.edges, drawnIds]);
@@ -221,6 +229,8 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
         </button>
       </header>
 
+      <label className="mb-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={citationsOnly} onChange={event => { setCitationsOnly(event.target.checked); setSelectedNode(null); }} /> Citation Network only (recorded citation links)</label>
+      {graph.coverage.ambiguousCitationIdentities > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Citation links involving {graph.coverage.ambiguousCitationIdentities} duplicate OpenAlex work identities were withheld. Review duplicate Library records.</p>}
       {partialNotice && <p role="status" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">{partialNotice}</p>}
       {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"><span>{loadError}</span><button type="button" onClick={loadGraph} className="font-semibold text-primary underline">Retry</button></div>}
 
@@ -281,7 +291,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
                 onPointerUp={finishPan}
                 onPointerCancel={finishPan}
               >
-                <g transform={`translate(${pan.x} ${pan.y}) translate(500 350) scale(${zoom}) translate(-500 -350)`}>
+                <g transform={`translate(${pan.x} ${pan.y}) translate(500 500) scale(${zoom}) translate(-500 -500)`}>
                   {drawnEdges.map(edge => <EdgeLine key={edge.id} edge={edge} positions={positions} />)}
                   {drawnNodes.map(node => <NodeGlyph key={node.id} node={node} position={positions.get(node.id)} selected={selected?.id === node.id} onSelect={setSelectedNode} />)}
                 </g>
@@ -316,14 +326,14 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
                 {selected.type === 'project' && <Link to={`/projects/${encodeURIComponent(selected.entity_id)}`} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open project</Link>}
                 {selected.href && <Link to={selected.href} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">{selected.type === 'note' ? 'Open note' : selected.type === 'document' ? 'Open private file' : 'Open task'}</Link>}
                 <h3 className="mt-5 border-t border-border pt-4 text-xs font-semibold">Related records <span className="text-muted-foreground">({related.length})</span></h3>
-                {related.length ? <ul className="mt-2 space-y-1">{related.slice(0, 12).map(({ node, edge }) => <li key={`${edge.id}:${node.id}`}><button type="button" onClick={() => setSelectedNode(node)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-xs hover:bg-secondary"><span className="min-w-0"><span className="block truncate font-medium text-foreground">{node.label}</span><span className={edge.inferred ? 'text-amber-700' : 'text-muted-foreground'}>{edge.label}</span></span><span className="shrink-0 text-muted-foreground">Explore</span></button></li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">No recorded links for this node.</p>}
+                {related.length ? <ul className="mt-2 space-y-1">{related.slice(0, 12).map(({ node, edge }) => <li key={`${edge.id}:${node.id}`}><button type="button" onClick={() => setSelectedNode(node)} className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-xs hover:bg-secondary"><span className="min-w-0"><span className="block truncate font-medium text-foreground">{node.label}</span><span className={edge.inferred ? 'text-amber-700' : 'text-muted-foreground'}>{describeRelatedKnowledgeEdge(edge, selected.id)}</span></span><span className="shrink-0 text-muted-foreground">Explore</span></button></li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">No recorded links for this node.</p>}
               </> : <div className="py-6 text-center"><AlertTriangle size={19} className="mx-auto text-muted-foreground" aria-hidden="true" /><h2 id="selected-node-title" className="mt-3 text-sm font-semibold">Select a node</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Inspect its source, project link and related records here.</p></div>}
             </aside>
           </div>
 
           <section className="mt-4 rounded-xl border border-border bg-card p-4" aria-labelledby="graph-limits-title">
             <h2 id="graph-limits-title" className="text-xs font-semibold">Coverage and interpretation</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">This is a view of your saved collection, not a comprehensive map of a research field. Citation links appear only when OpenAlex reference IDs connect papers saved in your Library. Dashed amber links are inferred from shared OpenAlex topics and do not indicate citation, agreement, or evidence strength. Notes and task links reflect stored project associations, not scientific citations or verified progress. Private files contribute metadata only; document contents are not extracted here. Unsupported metadata is left unconnected.</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">This is a view of your saved collection, not a comprehensive map of a research field. Citation links appear only when OpenAlex reference IDs connect unambiguous works saved in your Library. Legacy DOI-only records may lack the OpenAlex identifier; these links are not reconstructed by guessing. Dashed amber links are inferred from shared OpenAlex topics and do not indicate citation, agreement, or evidence strength. Notes and task links reflect stored project associations, not scientific citations or verified progress. Private files contribute metadata only; document contents are not extracted here. Unsupported metadata is left unconnected.</p>
           </section>
         </>
       )}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectScientificReviewItems, SCIENTIFIC_ARTIFACTS, updateScientificReview } from '../src/lib/scientific-quality-review.mjs';
+import { collectScientificReviewItems, SCIENTIFIC_ARTIFACTS, updateScientificReview, verifyScientificReviewReceipt } from '../src/lib/scientific-quality-review.mjs';
 
 test('review discovery connects all five saved research artifact types without manufacturing assessments', () => {
   const project = {
@@ -13,7 +13,8 @@ test('review discovery connects all five saved research artifact types without m
   const rows = collectScientificReviewItems(project);
   assert.deepEqual(rows.map(row => row.artifact_label), SCIENTIFIC_ARTIFACTS.map(item => item.label));
   assert.ok(rows.every(row => row.assessment === 'not_yet_reviewed'));
-  assert.equal(rows[0].evidence_scope, 'abstract_only');
+  assert.equal(rows[0].recorded_evidence_scope, 'abstract_only');
+  assert.equal(rows[0].evidence_scope, 'none');
   assert.ok(rows[1].automated_findings.some(item => item.includes('metadata')));
 });
 
@@ -47,4 +48,29 @@ test('saving a structural citation link never creates an automated support verdi
   assert.deepEqual(item.source_ids, ['valid-id']);
   assert.equal(item.assessment, 'not_yet_reviewed');
   assert.ok(item.automated_findings.length);
+});
+
+test('review binding includes exact claim, sources and recorded evidence scope; legacy assessments never transfer', () => {
+  const project={literature_review:{sections:[{claims:[{text:'Claim',source_ids:['a'],evidence_scope:'abstract_only'}]}]}};
+  const [item]=collectScientificReviewItems(project);
+  const review=updateScientificReview(project,item.id,{assessment:'partially_supported',evidence_scope:'full_text',annotation:'Inspected text',claim_binding:item.claim_binding});
+  const saved={...project,scientific_quality_review:review};
+  const [loaded]=collectScientificReviewItems(saved);
+  assert.equal(loaded.assessment,'partially_supported');
+  assert.equal(loaded.evidence_scope,'full_text');
+  assert.equal(loaded.recorded_evidence_scope,'abstract_only');
+  const changed={...saved,literature_review:{sections:[{claims:[{text:'Claim',source_ids:['b'],evidence_scope:'abstract_only'}]}]}};
+  assert.equal(collectScientificReviewItems(changed)[0].assessment,'not_yet_reviewed');
+  const legacy={...saved,scientific_quality_review:{[item.id]:{assessment:'partially_supported'}}};
+  assert.equal(collectScientificReviewItems(legacy)[0].assessment,'not_yet_reviewed');
+  assert.throws(()=>updateScientificReview(legacy,item.id,{assessment:'not_yet_reviewed'}),/conflicting review identity/);
+  assert.throws(()=>updateScientificReview(project,item.id,{claim_binding:'other'}),/claim changed/);
+  assert.throws(()=>updateScientificReview(project,item.id,{annotation:'x'.repeat(2001)}),/oversized/);
+});
+test('scientific review receipt matches content regardless of JSONB object-key order',()=>{
+  const intended={a:{assessment:'not_yet_reviewed',annotation:'Note'}};
+  const saved={id:'p',updated_date:'2026-12-13T10:00:00Z',scientific_quality_review:{a:{annotation:'Note',assessment:'not_yet_reviewed'}}};
+  assert.doesNotThrow(()=>verifyScientificReviewReceipt(saved,'p',intended));
+  assert.throws(()=>verifyScientificReviewReceipt({...saved,id:'other'},'p',intended),/could not be verified/);
+  assert.throws(()=>verifyScientificReviewReceipt({...saved,scientific_quality_review:{}},'p',intended),/could not be verified/);
 });
