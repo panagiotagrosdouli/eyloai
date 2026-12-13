@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ensureMarkdownFilename, readEditableDocumentVersion } from '../src/lib/document-markdown.mjs';
+import { ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft, assertDocumentSaveBase } from '../src/lib/document-markdown.mjs';
 
 test('document filenames always retain Markdown extension within storage bounds', () => {
   for (const name of ['x'.repeat(240), 'x'.repeat(300) + '.md']) {
@@ -41,4 +41,40 @@ test('document editor operations are bound to owner and serialize save versus ve
   assert.match(page, /disabled=\{saving \|\| restoring\}/);
   assert.equal((page.match(/operationRef\.current = operation/g) || []).length, 2);
   assert.equal((page.match(/operationRef\.current === operation/g) || []).length, 2);
+});
+
+test('document recovery requires review for stale, legacy and uncertain drafts', () => {
+  const draft = {name:'Research.md',body:'Draft',baseVersionId:'v1'};
+  assert.deepEqual(recoverDocumentDraft(draft,'v1'), {name:'Research.md',body:'Draft',requiresReview:false,uncertain:false});
+  assert.equal(recoverDocumentDraft(draft,'v2').requiresReview,true);
+  assert.equal(recoverDocumentDraft({name:'Legacy',body:'Draft'},'v1').requiresReview,true);
+  assert.equal(recoverDocumentDraft({...draft,uncertain:true},'v1').requiresReview,true);
+  assert.equal(recoverDocumentDraft({...draft,uncertain:true},'v1').uncertain,true);
+  assert.equal(recoverDocumentDraft({...draft,baseVersionId:null},null).requiresReview,false);
+  for (const bad of [null, [], {...draft,name:'x'.repeat(241)}, {...draft,body:123}, {...draft,body:'long'}]) assert.equal(recoverDocumentDraft(bad,'v1',3),null);
+});
+test('editor pauses uncertain or stale recovery writes and offers review and discard', () => {
+  const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
+  assert.match(page,/!dirty \|\| requiresReview \|\| uncertainSave/);
+  assert.match(page,/dispatched = true;[\s\S]*?uncertain: true[\s\S]*?await files.upload/);
+  assert.match(page,/if \(dispatched\) \{\s*setUncertainSave\(true\);\s*setRequiresReview\(true\)/);
+  assert.match(page,/Review the currently loaded saved document/);
+  assert.match(page,/Discard local draft/);
+});
+
+test('document save preflight rejects stale or unverified owner and version identities', () => {
+  const expected = { fileId: 'file-a', ownerId: 'owner-a', baseVersionId: 'v1' };
+  const version = { id: 'v1', file_id: 'file-a', user_id: 'owner-a' };
+  const current = { id: 'file-a', user_id: 'owner-a', latest_version_id: 'v1', versions: [version] };
+  assert.doesNotThrow(() => assertDocumentSaveBase(current, expected));
+  for (const bad of [null, { ...current, id: 'other' }, { ...current, user_id: 'other' },
+    { ...current, latest_version_id: 'v2' }, { ...current, versions: [] },
+    { ...current, versions: [{ ...version, file_id: 'other' }] },
+    { ...current, versions: [{ ...version, user_id: 'other' }] }]) {
+    assert.throws(() => assertDocumentSaveBase(bad, expected), /changed or could not be verified/);
+  }
+  assert.throws(() => assertDocumentSaveBase(current, { ...expected, baseVersionId: null }), /changed or could not be verified/);
+  const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
+  assert.ok(page.indexOf('assertDocumentSaveBase(current,') < page.indexOf('dispatched = true;'));
+  assert.match(page, /Reload saved version and review draft/);
 });
