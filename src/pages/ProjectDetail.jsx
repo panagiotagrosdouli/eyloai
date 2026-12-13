@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import {
   ArrowLeft, Sparkles, Save, Loader2, FileText, Users, Brain, Clock, Video,
   Target, RefreshCw, Award, ExternalLink
@@ -60,6 +61,12 @@ const STATUS_COLORS = {
 
 export default function ProjectDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private project.</div>;
+  return <OwnedProjectDetail key={JSON.stringify([user.id, id])} id={id} ownerId={user.id} />;
+}
+
+function OwnedProjectDetail({ id, ownerId }) {
   const [project, setProject] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
@@ -122,14 +129,14 @@ export default function ProjectDetail() {
     setWorkplanError('');
     setSavingWorkplan(false);
     const [projectResult, papersResult, researchersResult, opportunitiesResult, meetingsResult] = await Promise.allSettled([
-      base44.entities.Project.get(id),
+      base44.entities.Project.get(id, ownerId),
       // Query the links in Postgres, rather than fetching an arbitrary top 100
       // saved records and filtering client-side. Older project evidence must
       // remain visible even when the Library grows.
-      base44.entities.SavedPaper.filter({ project_id: id }, '-created_date', 100),
-      base44.entities.SavedResearcher.filter({ project_id: id }, '-created_date', 100),
-      base44.entities.SavedOpportunity.filter({ project_id: id }, '-created_date', 100),
-      base44.entities.Meeting.filter({ project_id: id }, '-date', 20),
+      base44.entities.SavedPaper.filter({ project_id: id }, '-created_date', 100, ownerId),
+      base44.entities.SavedResearcher.filter({ project_id: id }, '-created_date', 100, ownerId),
+      base44.entities.SavedOpportunity.filter({ project_id: id }, '-created_date', 100, ownerId),
+      base44.entities.Meeting.filter({ project_id: id }, '-date', 20, ownerId),
     ]);
     if (loadGenerationRef.current !== generation) return;
     if (projectResult.status !== 'fulfilled' || !projectResult.value || projectResult.value.id !== id) {
@@ -168,7 +175,7 @@ export default function ProjectDetail() {
     const generation = loadGenerationRef.current;
     setCheckingConflict(true);
     try {
-      const latest = await base44.entities.Project.get(id);
+      const latest = await base44.entities.Project.get(id, ownerId);
       if (loadGenerationRef.current !== generation) return;
       if (latest?.id !== id) throw new Error('The latest project could not be verified.');
       setProjectConflict({ base, latest });
@@ -191,7 +198,7 @@ export default function ProjectDetail() {
     const generation = loadGenerationRef.current;
     setCheckingConflict(true);
     try {
-      const latest = await base44.entities.Project.get(id);
+      const latest = await base44.entities.Project.get(id, ownerId);
       if (loadGenerationRef.current !== generation) return;
       if (latest?.id !== id) throw new Error('Unexpected project identity.');
       setProjectConflict(previous => previous ? { ...previous, latest } : null);
@@ -673,7 +680,7 @@ Rules:
 
       {activeTab === 'reproducibility' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <ReproducibilityReview project={project} onSaved={acceptProjectSave} />
+          <ReproducibilityReview key={project.id} project={project} ownerId={ownerId} onSaved={acceptProjectSave} />
         </motion.div>
       )}
 
