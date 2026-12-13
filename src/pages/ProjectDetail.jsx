@@ -713,6 +713,7 @@ Rules:
             onPapersChanged={setSavedPapers}
           />
           <LiteratureReviewBuilder
+            ownerId={ownerId}
             key={`${id}-literature-review`}
             project={project}
             savedPapers={savedPapers}
