@@ -49,7 +49,28 @@ test("owner and stale snapshot checks fail closed before product transfer", asyn
  assert.throws(()=>assertProductProjectSnapshot(project,"owner-a","v2"),/changed/);
  const artifact = createProductPlanArtifact(project,"owner-a",{plan:"Hypothesis",selection:{},selected:{context:{}},sources:[],funding:[]});
  assert.equal(artifact.source_project_version,"v1");
- assert.equal(artifact.status,"researcher_reviewed_hypothesis");
+ assert.equal(artifact.status,"eyra_draft_hypothesis");
  const page = readFileSync(new URL("../src/pages/ProjectDetail.jsx",import.meta.url),"utf8");
  assert.match(page, /StartupBuilder project=\{project\} editable=\{editing\}/);
+});
+
+test("product plan checks citation identity, public query and exact saved receipt", async () => {
+ const {validateProductPlanText,normalizeProductPublicQuery,verifyProductPlanReceipt}=await import("../src/lib/research-to-product-context.mjs");
+ const sources=[{id:"P1",title:"Paper"}],funding=[{id:"F1",title:"Call"}];
+ assert.equal(validateProductPlanText("Hypothesis [P1], lead [F1]",sources,funding),"Hypothesis [P1], lead [F1]");
+ assert.throws(()=>validateProductPlanText("Invented [P2]",sources,funding),/unknown/);
+ assert.throws(()=>validateProductPlanText("Invented [F1]",[],[]),/unknown/);
+ assert.throws(()=>validateProductPlanText("Hypothesis",[{id:"P2"}],[]),/source register/);
+ assert.equal(normalizeProductPublicQuery("  "),"");
+ assert.equal(normalizeProductPublicQuery(" public topic "),"public topic");
+ assert.throws(()=>normalizeProductPublicQuery("x".repeat(201)),/at most 200/);
+ const artifact={plan:"Hypothesis",status:"researcher_reviewed_hypothesis"};
+ const row={id:"p",user_id:"a",updated_date:"2026-12-13T10:00:00Z",startup_plan:{status:artifact.status,plan:artifact.plan}};
+ assert.doesNotThrow(()=>verifyProductPlanReceipt(row,"p","a",artifact));
+ assert.throws(()=>verifyProductPlanReceipt({...row,user_id:"b"},"p","a",artifact),/could not be verified/);
+ assert.throws(()=>verifyProductPlanReceipt({...row,startup_plan:{...artifact,sources:[]}},"p","a",artifact),/could not be verified/);
+ const ui=readFileSync(new URL("../src/components/projects/StartupBuilder.jsx",import.meta.url),"utf8");
+ assert.match(ui,/const searchQuery = normalizeProductPublicQuery\(publicQuery\)/);
+ assert.match(ui,/expected_user_id: owner/);
+ assert.match(ui,/setSavePaused\(true\)/);
 });

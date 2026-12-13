@@ -1,5 +1,6 @@
 import { readResearchRecords } from "./research-records.mjs";
 import { normalizeDecisionList, validateDecision } from "./decision-workspace.mjs";
+import { checkEyraCitationIds } from "./eyra-citation-ids.mjs";
 
 function projectPath(value) {
   return typeof value === "string" ? value.slice(0, 8000) : "";
@@ -41,7 +42,7 @@ export function buildResearchToProductContext(project, selection = {}) {
   return { context, serialized, included: Object.keys(context) };
 }
 
-export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext }) {
+export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext, retrievalStatus = 'Not recorded' }) {
   const title = projectPath(project?.title) || "Untitled project";
   const goal = projectPath(project?.goal);
   const description = projectPath(project?.description);
@@ -59,13 +60,16 @@ PROJECT
 EXPLICITLY SELECTED SAVED PROJECT RECORDS
 <project_records>${selectedContext || "{}"}</project_records>
 
+RETRIEVAL COVERAGE (not an exhaustive search)
+${JSON.stringify(retrievalStatus)}
+
 RETRIEVED SCHOLARLY RECORDS
 <papers>${sources || "No matching records were retrieved."}</papers>
 
 RETRIEVED FUNDING RECORDS
 <funding>${grants || "No matching funding records were retrieved."}</funding>
 
-Return a concise markdown product hypothesis with sections: Problem hypothesis; Proposed solution; Target user hypotheses; Evidence and its limits; Evidence-linked product requirements; Experiments to test the problem and solution; Business model assumptions; Competitive alternatives; Team requirements; MVP roadmap; Funding strategy; Go-to-market assumptions; Risks; Next researcher actions. For each proposed experiment include a question, observable measure and a decision rule to be set by the researcher. Separate retrieved evidence, user-authored records, assumptions and recommendations. Do not imply any experiment or market test has already been run.`;
+Return a concise markdown product hypothesis with sections: Problem hypothesis; Proposed solution; Target user hypotheses; Evidence and its limits; Evidence-linked product requirements; Experiments to test the problem and solution; Business model assumptions; Competitive alternatives; Team requirements; MVP roadmap; Funding strategy; Go-to-market assumptions; Risks; Next researcher actions. For each proposed experiment include a question, observable measure and a decision rule to be set by the researcher. Separate retrieved evidence, user-authored records, assumptions and recommendations. Do not imply any experiment or market test has already been run. Never infer absence of competitors or funding from unavailable providers. Use source IDs, not generated external links or images.`;
 }
 
 export function assertProductProjectSnapshot(project, owner, expectedVersion = project?.updated_date) {
@@ -73,8 +77,24 @@ export function assertProductProjectSnapshot(project, owner, expectedVersion = p
   if (!expectedVersion || project.updated_date !== expectedVersion) throw new Error("The saved project changed. Reload before transferring research context.");
   return project;
 }
-export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding }) {
+export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding, retrievalStatus = 'Not recorded' }) {
   assertProductProjectSnapshot(project, owner);
+  validateProductPlanText(plan, sources, funding);
+  return { version: 1, project_id: project.id, source_project_version: project.updated_date, status: "eyra_draft_hypothesis", plan, selection: { ...selection }, selected_context: selected.context, sources, funding, retrieval_status: retrievalStatus };
+}
+
+export function validateProductPlanText(plan, sources, funding) {
   if (typeof plan !== "string" || !plan.trim() || plan.length > 64000) throw new Error("A bounded product hypothesis is required.");
-  return { version: 1, project_id: project.id, source_project_version: project.updated_date, status: "researcher_reviewed_hypothesis", plan, selection: { ...selection }, selected_context: selected.context, sources, funding };
+  if (!Array.isArray(sources) || !Array.isArray(funding) || sources.length > 8 || funding.length > 5
+    || sources.some((row,i)=>row?.id !== "P"+(i+1)) || funding.some((row,i)=>row?.id !== "F"+(i+1))) throw new Error("Invalid product hypothesis source register.");
+  if (!checkEyraCitationIds(plan,[...sources,...funding]).valid) throw new Error("The hypothesis cites an unknown or ambiguous retrieved source.");
+  return plan;
+}
+export function normalizeProductPublicQuery(value) {
+  if (typeof value !== "string" || value.length > 200) throw new Error("Public search query must be at most 200 characters.");
+  return value.trim();
+}
+export function verifyProductPlanReceipt(saved, projectId, owner, intended) {
+  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
+  if (saved?.id !== projectId || saved.user_id !== owner || typeof saved.updated_date !== "string" || !Number.isFinite(Date.parse(saved.updated_date)) || JSON.stringify(stable(saved.startup_plan)) !== JSON.stringify(stable(intended))) throw new Error("The saved hypothesis receipt could not be verified.");
 }
