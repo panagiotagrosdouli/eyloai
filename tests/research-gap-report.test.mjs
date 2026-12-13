@@ -23,3 +23,10 @@ test('candidate persistence binds owner and checks exact receipt',async()=>{
   input.entities.Project.updateIfUnchanged=async()=>row;
   await assert.rejects(()=>saveResearchGapCandidate(input),/not confirmed/);
 });
+test('candidate prose rejects unknown citation identifiers even with valid source arrays',()=>{
+  const supported={...gap,explanation:'Limited evidence [P1]',counterevidence:'Contrary evidence [P2]',counterevidence_papers:['P2']};
+  assert.deepEqual(validateGapReport({gaps:[supported]},papers),[supported]);
+  for(const field of ['question','explanation','counterevidence','limitations','uncertainty','proposed_question','methodology']) {
+    for(const citation of ['[P9]','[P0]','[R1]','[F1]']) assert.throws(()=>validateGapReport({gaps:[{...supported,[field]:'Unknown '+citation}]},papers),/source reference/);
+  }
+});

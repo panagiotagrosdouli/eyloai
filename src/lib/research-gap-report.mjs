@@ -7,12 +7,14 @@ const fields={question:500,explanation:2000,counterevidence:2000,limitations:200
 export function validateGapReport(report,papers) {
   validateGapSourceSet(papers);
   if (!report || !Array.isArray(report.gaps) || report.gaps.length>10) throw new Error('Invalid candidate gap report.');
-  const valid=new Set(papers.map((_,i)=>'P'+(i+1)));
+  const sources=papers.map((_,i)=>({id:'P'+(i+1)}));
+  const valid=new Set(sources.map(source=>source.id));
   return report.gaps.map(gap=>{
     if (!gap || typeof gap!=='object' || Array.isArray(gap)) throw new Error('Invalid gap candidate.');
     const result={};
     for (const [key,max] of Object.entries(fields)) {
       if(typeof gap[key]!=='string'||!gap[key].trim()||gap[key].length>max) throw new Error('Missing or oversized candidate '+key+'.');
+      if (!checkEyraCitationIds(gap[key],sources).valid) throw new Error('Invalid candidate '+key+' source reference.');
       result[key]=gap[key].trim();
     }
     for (const key of ['supporting_papers','counterevidence_papers']) {
