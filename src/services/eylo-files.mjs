@@ -53,6 +53,23 @@ async function requireUser(client, expectedOwnerId = null) {
   return data.user;
 }
 
+function verifyVersionReceipt(row, expected) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)
+      || Object.keys(expected).some(key => row[key] !== expected[key])) {
+    throw new Error('File version receipt could not be verified.');
+  }
+}
+function uncertainVersionWrite(error) {
+  return Object.assign(new Error('The version save could not be confirmed. File bytes were retained. Reload EYLO Files and check version history before retrying.'), {
+    code: 'FILE_VERSION_UNCONFIRMED', cause: error,
+  });
+}
+function metadataFailure(error) {
+  return Object.assign(new Error('The new version was stored, but file details or the active account could not be confirmed. Reload and verify the version before retrying.'), {
+    code: 'FILE_VERSION_METADATA_FAILED', cause: error,
+  });
+}
+
 function makeId() {
   if (!globalThis.crypto?.randomUUID) throw new Error('This browser cannot create secure file identifiers. Update your browser and try again.');
   return globalThis.crypto.randomUUID();
@@ -134,6 +151,8 @@ export function createEyloFilesService(client) {
       const storagePath = `${user.id}/${id}/${versionId}_${safeStorageFilename(details.name)}`;
       let uploaded = false;
       let recordCreated = false;
+      let versionDispatched = false;
+      let versionCreated = false;
       try {
         const { data: record, error: recordError } = await supabase.from('eylo_files').insert({
           id, user_id: user.id, project_id: projectId || null, name: details.name,
@@ -142,20 +161,31 @@ export function createEyloFilesService(client) {
         }).select('*').single();
         raise(recordError);
         recordCreated = true;
+        if (record?.id !== id || record.user_id !== user.id) throw new Error('File receipt could not be verified.');
+        await requireUser(supabase, user.id);
         const { error: uploadError } = await supabase.storage.from(EYLO_FILE_BUCKET)
           .upload(storagePath, file, { contentType: details.mimeType, upsert: false });
         raise(uploadError);
         uploaded = true;
-        const { data: version, error: versionError } = await supabase.from('eylo_file_versions').insert({
-          id: versionId, file_id: id, user_id: user.id, storage_path: storagePath,
-          version_number: 1, mime_type: details.mimeType, size_bytes: details.sizeBytes,
-        }).select('*').single();
+        await requireUser(supabase, user.id);
+        const expected = { id: versionId, file_id: id, user_id: user.id, storage_path: storagePath,
+          version_number: 1, mime_type: details.mimeType, size_bytes: details.sizeBytes };
+        // Once the insert is dispatched, a lost response cannot establish rollback.
+        versionDispatched = true;
+        const { data: version, error: versionError } = await supabase.from('eylo_file_versions').insert(expected).select('*').single();
         raise(versionError);
-        const { error: updateError } = await supabase.from('eylo_files').update({ updated_at: new Date().toISOString() })
+        verifyVersionReceipt(version, expected);
+        versionCreated = true;
+        await requireUser(supabase, user.id);
+        const { data: updated, error: updateError } = await supabase.from('eylo_files').update({ updated_at: new Date().toISOString() })
           .eq('id', id).eq('user_id', user.id).select('id').single();
         raise(updateError);
+        if (updated?.id !== id) throw new Error('File metadata receipt could not be verified.');
+        await requireUser(supabase, user.id);
         return { ...record, latest_version_id: version.id, versions: [version] };
       } catch (error) {
+        if (versionCreated) throw metadataFailure(error);
+        if (versionDispatched) throw uncertainVersionWrite(error);
         if (uploaded) await supabase.storage.from(EYLO_FILE_BUCKET).remove([storagePath]).catch(() => {});
         if (recordCreated) await supabase.from('eylo_files').delete().eq('id', id).eq('user_id', user.id);
         throw error;
@@ -169,41 +199,44 @@ export function createEyloFilesService(client) {
       const { data: current, error: currentError } = await supabase.from('eylo_files').select('*')
         .eq('id', fileId).eq('user_id', user.id).single();
       raise(currentError);
+      if (current?.id !== fileId || current.user_id !== user.id) throw new Error('File was not found or access was denied.');
       const { data: latest, error: latestError } = await supabase.from('eylo_file_versions').select('version_number')
-        .eq('file_id', fileId).order('version_number', { ascending: false }).limit(1).maybeSingle();
+        .eq('file_id', fileId).eq('user_id', user.id).order('version_number', { ascending: false }).limit(1).maybeSingle();
       raise(latestError);
       const versionId = makeId();
       const storagePath = `${user.id}/${fileId}/${versionId}_${safeStorageFilename(details.name)}`;
       let uploaded = false;
       let versionCreated = false;
+      let versionDispatched = false;
       try {
+        await requireUser(supabase, user.id);
         const { error: uploadError } = await supabase.storage.from(EYLO_FILE_BUCKET)
           .upload(storagePath, file, { contentType: details.mimeType, upsert: false });
         raise(uploadError);
         uploaded = true;
-        const { data: version, error: versionError } = await supabase.from('eylo_file_versions').insert({
-          id: versionId, file_id: fileId, user_id: user.id, storage_path: storagePath,
+        await requireUser(supabase, user.id);
+        const expected = { id: versionId, file_id: fileId, user_id: user.id, storage_path: storagePath,
           version_number: Number(latest?.version_number || 0) + 1,
-          mime_type: details.mimeType, size_bytes: details.sizeBytes,
-        }).select('*').single();
+          mime_type: details.mimeType, size_bytes: details.sizeBytes };
+        versionDispatched = true;
+        const { data: version, error: versionError } = await supabase.from('eylo_file_versions').insert(expected).select('*').single();
         raise(versionError);
+        verifyVersionReceipt(version, expected);
         versionCreated = true;
-        const { error: updateError } = await supabase.from('eylo_files').update({
+        await requireUser(supabase, user.id);
+        const { data: updated, error: updateError } = await supabase.from('eylo_files').update({
           mime_type: details.mimeType, size_bytes: details.sizeBytes,
           updated_at: new Date().toISOString(),
           name: details.name,
         }).eq('id', fileId).eq('user_id', user.id).select('id').single();
         raise(updateError);
+        if (updated?.id !== fileId) throw new Error('File metadata receipt could not be verified.');
+        await requireUser(supabase, user.id);
         return { ...current, latest_version_id: version.id, name: details.name,
           mime_type: details.mimeType, size_bytes: details.sizeBytes, versions: [version] };
       } catch (error) {
-        if (versionCreated) {
-          // Version rows are immutable and cannot be deleted by this role.
-          // Preserve their bytes when the subsequent metadata update fails.
-          throw Object.assign(new Error('The new version was stored, but file details could not be updated. Reload and verify the version before retrying.'), {
-            code: 'FILE_VERSION_METADATA_FAILED', cause: error,
-          });
-        }
+        if (versionCreated) throw metadataFailure(error);
+        if (versionDispatched) throw uncertainVersionWrite(error);
         if (uploaded) await supabase.storage.from(EYLO_FILE_BUCKET).remove([storagePath]).catch(() => {});
         throw error;
       }
