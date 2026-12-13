@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star } from "lucide-react";
+import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
@@ -43,6 +43,7 @@ const CATEGORY_COPY = {
 function ToolDirectory() {
   const { user } = useAuth();
   const [query, setQuery] = useState('');
+  const searchInput = useRef(null);
   const [category, setCategory] = useState('All');
   const [preferences, setPreferences] = useState(EMPTY_DIRECTORY_STATE);
   const [preferenceOwner, setPreferenceOwner] = useState(null);
@@ -68,10 +69,16 @@ function ToolDirectory() {
     savePreferences(toggleFavoriteTool(ownPreferences, item.slug));
   };
   const openTool = item => savePreferences(recordRecentTool(ownPreferences, item.slug));
-  const matches = useMemo(() => DIRECTORY.filter(item =>
-    (category === 'All' || item.category === category)
-    && matchesIntent(item, query)
-  ), [query, category]);
+  const searchMatches = useMemo(() => DIRECTORY.filter(item => matchesIntent(item, query)), [query]);
+  const categoryCounts = useMemo(() => {
+    const counts = new Map(CATEGORIES.map(name => [name, 0]));
+    counts.set('All', searchMatches.length);
+    for (const item of searchMatches) counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    return counts;
+  }, [searchMatches]);
+  const matches = useMemo(() => searchMatches.filter(item =>
+    category === 'All' || item.category === category
+  ), [searchMatches, category]);
   const groupedMatches = useMemo(() => CATEGORIES.slice(1).map(name => ({
     name,
     ...CATEGORY_VISUALS[name],
@@ -88,20 +95,21 @@ function ToolDirectory() {
       <div className="eylo-tools-hero relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-5 shadow-sm sm:px-7 sm:py-6">
         <p className="eylo-tools-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-primary"><Shapes size={13} aria-hidden="true" /> Tool directory</p>
         <h1 className="eylo-page-heading">What would you like to do?</h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Search or choose a workflow.</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Search or choose a workflow across {DIRECTORY.length} tools.</p>
       </div>
       <section aria-label="Browse EYLO tools" className="eylo-tools-browser mt-5">
       <div className="eylo-tools-search-wrap">
         <label htmlFor="tool-directory-search" className="mb-3 block text-sm font-semibold text-foreground">Find a tool or task</label>
         <div className="eylo-tools-search relative">
           <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input id="tool-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
-            placeholder="Try literature review, study plan, funding…" className="min-h-12 w-full rounded-2xl border border-border bg-card pl-12 pr-5 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10" />
+          <input ref={searchInput} id="tool-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
+            placeholder="Try literature review, study plan, funding…" className="min-h-12 w-full rounded-2xl border border-border bg-card pl-12 pr-14 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden" />
+          {query && <button type="button" aria-label="Clear tool search" onClick={() => { setQuery(''); searchInput.current?.focus(); }} className="absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={18} aria-hidden="true" /></button>}
         </div>
       </div>
       <div role="group" aria-label="Tool category" className="eylo-tools-categories mt-3 flex flex-wrap gap-2">
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
-          className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}</button>)}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-4 ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}<span className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">{categoryCounts.get(name) || 0}</span></button>)}
       </div>
       {showPersonalSections && <div className="mt-5 space-y-5">
         {recentItems.length > 0 && <section aria-labelledby="recent-tools-heading">
@@ -142,14 +150,17 @@ function ToolDirectory() {
   );
 }
 
-function ToolCard({ item, tone = 'specialized', Icon = Shapes, onOpen, favorite, onFavorite }) {
+function ToolCard({ item, tone, Icon, onOpen, favorite, onFavorite }) {
+  const visual = CATEGORY_VISUALS[item.category];
+  const CardIcon = Icon || visual?.Icon || Shapes;
+  const cardTone = tone || visual?.tone || 'specialized';
   return (
-    <article data-tool-category={tone} className="eylo-tool-card group flex min-h-[148px] flex-col rounded-xl border border-border/80 bg-card p-4 shadow-sm transition-all">
+    <article data-tool-category={cardTone} className="eylo-tool-card group flex min-h-[148px] flex-col rounded-xl border border-border/80 bg-card p-4 shadow-sm transition-all">
       <div className="eylo-tool-card-top flex items-center justify-between gap-3">
-        <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><Icon size={20} strokeWidth={1.8} /></span>
-        <div className="flex items-center gap-2">
+        <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><CardIcon size={20} strokeWidth={1.8} /></span>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <span className="eylo-tool-category rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]">{item.category}</span>
-          <button type="button" aria-label={`${favorite ? 'Remove' : 'Add'} ${item.title} ${favorite ? 'from' : 'to'} favorites`} aria-pressed={favorite} onClick={event => onFavorite(event, item)} className="grid min-h-10 min-w-10 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <button type="button" aria-label={`${favorite ? 'Remove' : 'Add'} ${item.title} ${favorite ? 'from' : 'to'} favorites`} aria-pressed={favorite} onClick={event => onFavorite(event, item)} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             <Star size={16} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
           </button>
         </div>
