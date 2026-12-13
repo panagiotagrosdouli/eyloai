@@ -58,3 +58,36 @@ export function exportResearchCatalogJson(entries) {
     scope: 'User-scoped EYLO cloud catalog metadata and optional SHA-256 fingerprints; source rows are never stored or included.',
   }, null, 2);
 }
+
+/** Validate the bounded catalog before presenting it as saved metadata. */
+export function verifyResearchCatalogRows(rows) {
+  if (!Array.isArray(rows) || rows.length > RESEARCH_CATALOG_LIMIT) throw new Error('Catalog response could not be verified.');
+  const entries = rows.map(row => normalizeResearchCatalogEntry({ ...row, addedAt: row?.addedAt || row?.created_date }));
+  if (new Set(entries.map(row => row.id)).size !== entries.length) throw new Error('Catalog response contains duplicate identifiers.');
+  return entries;
+}
+
+/** Generic entity creation assigns a database ID; compare the submitted metadata, not the temporary ID. */
+export function verifyResearchCatalogSave(saved, expected) {
+  const [entry] = verifyResearchCatalogRows([saved]);
+  const intended = normalizeResearchCatalogEntry(expected);
+  for (const key of ['fileName', 'sha256', 'byteLength', 'rowCount', 'columnCount']) {
+    if (entry[key] !== intended[key]) throw new Error('Catalog save could not be verified. Reload before retrying.');
+  }
+  if (Date.parse(entry.addedAt) !== Date.parse(intended.addedAt)) throw new Error('Catalog save timestamp could not be verified. Reload before retrying.');
+  return entry;
+}
+
+/** A refreshed entry must match both the receipt identity and its metadata. */
+export function verifyResearchCatalogRefresh(rows, saved) {
+  const entries = verifyResearchCatalogRows(rows);
+  const matching = entries.find(entry => entry.id === saved?.id);
+  if (!matching) throw new Error('Saved entry was not found in the loaded catalog.');
+  return verifyResearchCatalogSave(matching, saved);
+}
+
+export function verifyResearchCatalogDelete(receipt, id) {
+  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || receipt.id !== id) {
+    throw new Error('Catalog deletion could not be verified. Reload before retrying.');
+  }
+}

@@ -32,7 +32,7 @@ import {
 import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data-wilcoxon.mjs';
 import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
-import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '@/lib/research-catalog.mjs';
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
 import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
 
@@ -388,6 +388,11 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
 
 export default function ResearchDataLab() {
   const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private research data lab.</main>;
+  return <OwnedResearchDataLab key={user.id} user={user} />;
+}
+
+function OwnedResearchDataLab({ user }) {
   const inputRef = useRef(null);
   const loadGenerationRef = useRef(0);
   useEffect(() => () => { loadGenerationRef.current += 1; }, []);
@@ -412,27 +417,46 @@ export default function ResearchDataLab() {
   const [confirmCatalogClear, setConfirmCatalogClear] = useState(false);
   const catalogOwner = user?.id || '';
   const catalogEntries = getResearchCatalogEntriesForOwner(catalogSnapshot, catalogOwner);
-  const [catalogLoading, setCatalogLoading] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setCatalogStatus('');
-    setCatalogError('');
-    setConfirmCatalogClear(false);
-    if (!catalogOwner) {
-      setCatalogError('Sign in to access your cloud catalog.');
-      return () => { active = false; };
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const catalogOperation = useRef(null);
+  const catalogAlive = useRef(true);
+  const activeCatalogOperation = operation => catalogAlive.current && catalogOperation.current === operation;
+  const beginCatalogOperation = () => {
+    if (!catalogOwner || !catalogAlive.current || catalogOperation.current) return null;
+    const operation = {};
+    catalogOperation.current = operation;
+    setCatalogLoading(true); setCatalogError(''); setCatalogStatus('');
+    return operation;
+  };
+  const finishCatalogOperation = operation => {
+    if (!activeCatalogOperation(operation)) return;
+    catalogOperation.current = null;
+    setCatalogLoading(false);
+  };
+  const refreshCatalog = async operation => {
+    const rows = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
+    const entries = verifyResearchCatalogRows(rows);
+    if (activeCatalogOperation(operation)) {
+      setCatalogSnapshot({ owner: catalogOwner, entries });
+      setCatalogReady(true);
     }
-    setCatalogLoading(true);
-    base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner)
-      .then((rows) => {
-        if (active) setCatalogSnapshot({
-          owner: catalogOwner,
-          entries: rows.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })),
-        });
-      })
-      .catch((cause) => { if (active) setCatalogError(cause.message || 'The cloud catalog could not be loaded.'); })
-      .finally(() => { if (active) setCatalogLoading(false); });
-    return () => { active = false; };
+    return entries;
+  };
+  const reloadCatalog = async () => {
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    setCatalogReady(false); setConfirmCatalogClear(false);
+    try { await refreshCatalog(operation); }
+    catch (cause) { if (activeCatalogOperation(operation)) setCatalogError(cause?.message || 'Catalog could not be loaded.'); }
+    finally { finishCatalogOperation(operation); }
+  };
+  useEffect(() => {
+    catalogAlive.current = true;
+    void reloadCatalog();
+    return () => { catalogAlive.current = false; catalogOperation.current = null; };
+    // Owner-keyed workspace; mount and explicit reload own the catalog lifecycle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogOwner]);
   const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize, confidenceLevel }), [dataset, minimumCellSize, confidenceLevel]);
   const quality = useMemo(() => dataset ? auditResearchDataQuality(dataset) : null, [dataset]);
@@ -599,62 +623,69 @@ export default function ResearchDataLab() {
   };
 
   const saveToCatalog = async () => {
-    if (!dataset || loading) return;
-    if (!catalogOwner) { setCatalogError('Sign in before saving dataset metadata.'); return; }
-    const entry = normalizeResearchCatalogEntry({
-      id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
-      byteLength: fileBytes, rowCount: dataset.rows.length, columnCount: dataset.headers.length,
-      addedAt: new Date().toISOString(),
-    });
+    if (!dataset || loading || !catalogReady) return;
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    let entry;
     try {
+      entry = normalizeResearchCatalogEntry({
+        id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
+        byteLength: fileBytes, rowCount: dataset.rows.length, columnCount: dataset.headers.length,
+        addedAt: new Date().toISOString(),
+      });
       const saved = await base44.entities.ResearchDataset.create(entry, catalogOwner);
-      const savedEntry = normalizeResearchCatalogEntry({ ...saved, addedAt: saved.addedAt || saved.created_date });
-      setCatalogSnapshot((current) => ({
-        owner: catalogOwner,
-        entries: [ ...(current.owner === catalogOwner ? current.entries : []), savedEntry ].slice(0, 100),
-      }));
-      setCatalogError('');
+      if (!activeCatalogOperation(operation)) return;
+      const verified = verifyResearchCatalogSave(saved, entry);
+      const refreshed = await refreshCatalog(operation);
+      if (!activeCatalogOperation(operation)) return;
+      verifyResearchCatalogRefresh(refreshed, verified);
       setCatalogStatus('Dataset metadata saved to your EYLO workspace.');
     } catch (cause) {
-      if (cause?.code === '23505' && entry.sha256) {
+      if (!activeCatalogOperation(operation)) return;
+      setCatalogReady(false);
+      if (cause?.code === '23505' && entry?.sha256) {
         try {
-          const current = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
-          setCatalogSnapshot({
-            owner: catalogOwner,
-            entries: current.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })),
-          });
-        } catch { /* Preserve the verified unique-conflict result when refresh is unavailable. */ }
-        setCatalogStatus('This exact file fingerprint is already in your catalog.');
-        return;
+          const refreshed = await refreshCatalog(operation);
+          if (!activeCatalogOperation(operation)) return;
+          if (refreshed.some(row => row.sha256 === entry.sha256)) {
+            setCatalogStatus('This exact file fingerprint is already in your loaded catalog.');
+            return;
+          }
+        } catch { /* Do not claim a duplicate without a matching record. */ }
+        if (!activeCatalogOperation(operation)) return;
       }
-      setCatalogError(cause.message || 'The cloud catalog could not save this entry.');
-    }
+      setCatalogReady(false);
+      setCatalogError('Catalog save could not be confirmed. Reload the catalog and check saved entries before retrying.');
+    } finally { finishCatalogOperation(operation); }
   };
 
-  const deleteCatalogEntry = async (id) => {
+  const deleteCatalogEntries = async ids => {
+    if (!catalogReady || !ids.length) return;
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    setConfirmCatalogClear(false);
     try {
-      await base44.entities.ResearchDataset.delete(id, catalogOwner);
-      setCatalogSnapshot((current) => current.owner === catalogOwner
-        ? { owner: catalogOwner, entries: current.entries.filter((item) => item.id !== id) }
-        : current);
-      setCatalogError('');
-      setCatalogStatus('Catalog entry removed from your EYLO workspace.');
-    } catch (cause) { setCatalogError(cause.message || 'The catalog entry could not be removed.'); }
+      for (const id of ids) {
+        if (!activeCatalogOperation(operation)) return;
+        const receipt = await base44.entities.ResearchDataset.delete(id, catalogOwner);
+        if (!activeCatalogOperation(operation)) return;
+        verifyResearchCatalogDelete(receipt, id);
+      }
+      const refreshed = await refreshCatalog(operation);
+      if (!activeCatalogOperation(operation)) return;
+      if (refreshed.some(row => ids.includes(row.id))) throw new Error('Deleted entries still appear in the catalog.');
+      setCatalogStatus(ids.length === 1 ? 'Selected metadata entry removed.' : 'Selected loaded metadata entries removed. Older entries may remain.');
+    } catch {
+      if (!activeCatalogOperation(operation)) return;
+      setCatalogReady(false);
+      setCatalogError('Catalog deletion could not be confirmed completely. Reload to review remaining entries before retrying.');
+    } finally { finishCatalogOperation(operation); }
   };
-
-  const deleteCatalog = async () => {
-    try {
-      for (const entry of catalogEntries) await base44.entities.ResearchDataset.delete(entry.id, catalogOwner);
-      setCatalogSnapshot((current) => current.owner === catalogOwner
-        ? { owner: catalogOwner, entries: [] }
-        : current);
-      setCatalogError('');
-      setCatalogStatus('Cloud catalog cleared.');
-      setConfirmCatalogClear(false);
-    } catch (cause) { setCatalogError(cause.message || 'The cloud catalog could not be cleared completely. Reload to see saved entries.'); }
-  };
+  const deleteCatalogEntry = id => deleteCatalogEntries([id]);
+  const deleteCatalog = () => deleteCatalogEntries(catalogEntries.map(entry => entry.id));
 
   const exportCatalog = () => {
+    if (!catalogReady || catalogOperation.current) return;
     try {
       const blob = new Blob([exportResearchCatalogJson(catalogEntries)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -727,7 +758,7 @@ export default function ResearchDataLab() {
               It is not a scientific validation or a digital signature. Private, predictable datasets may be identifiable from their hash. Aggregate exports are not guaranteed to be anonymous.
               The optional fingerprint is included in the aggregate JSON report.
             </p>
-            <button type="button" onClick={saveToCatalog} disabled={loading} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+            <button type="button" onClick={saveToCatalog} disabled={loading || catalogLoading || !catalogReady} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
               <Database size={15} aria-hidden="true" /> Save metadata to Data Catalog
             </button>
           </div>
@@ -741,25 +772,27 @@ export default function ResearchDataLab() {
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Opt in to save a dataset name, dimensions, file size, saved date and optional SHA-256 fingerprint to your private EYLO workspace. Metadata syncs across devices. CSV contents and column values remain in this browser session only; reselect the original file to analyze it again after leaving this page. Names and hashes can still be sensitive; catalog exports do not guarantee anonymity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportCatalog} disabled={!catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={exportCatalog} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
               <Download size={15} aria-hidden="true" /> Export catalog metadata
             </button>
-            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={!catalogOwner || (!catalogEntries.length && !catalogError)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
-              <Trash2 size={15} aria-hidden="true" /> Clear catalog
+            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+              <Trash2 size={15} aria-hidden="true" /> Remove loaded entries
             </button>
           </div>
         </div>
+        <button type="button" disabled={catalogLoading} onClick={() => void reloadCatalog()} className="mt-3 min-h-10 rounded-lg border border-border px-3 text-sm">Reload catalog</button>
+        {catalogEntries.length >= 100 && <p role="note" className="mt-3 text-xs text-muted-foreground">Showing up to 100 recent entries. Older metadata may exist. Export and removal cover only the loaded entries.</p>}
         {confirmCatalogClear && <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3" role="alertdialog" aria-labelledby="clear-catalog-title" aria-describedby="clear-catalog-description">
-          <h3 id="clear-catalog-title" className="text-sm font-semibold">Clear all catalog metadata?</h3>
-          <p id="clear-catalog-description" className="mt-1 text-sm text-muted-foreground">This removes {catalogEntries.length} cloud metadata entries for this account. It does not affect source files or analysis data.</p>
+          <h3 id="clear-catalog-title" className="text-sm font-semibold">Remove the loaded catalog entries?</h3>
+          <p id="clear-catalog-description" className="mt-1 text-sm text-muted-foreground">This removes {catalogEntries.length} loaded cloud metadata entries for this account. Older entries may remain. Source files and analysis data are unchanged.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setConfirmCatalogClear(false)} className="min-h-10 rounded-lg border border-border px-3 text-sm">Cancel</button>
-            <button type="button" onClick={deleteCatalog} className="min-h-10 rounded-lg bg-destructive px-3 text-sm font-semibold text-destructive-foreground">Confirm clear catalog</button>
+            <button type="button" onClick={deleteCatalog} disabled={catalogLoading || !catalogReady} className="min-h-10 rounded-lg bg-destructive px-3 text-sm font-semibold text-destructive-foreground">Confirm removal</button>
           </div>
         </div>}
         {catalogError && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{catalogError}</p>}
         {catalogStatus && <p role="status" className="mt-3 text-sm text-muted-foreground">{catalogStatus}</p>}
-        {catalogLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your cloud catalog…</p> : catalogEntries.length ? (
+        {catalogLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your cloud catalog…</p> : !catalogReady ? <p className="mt-3 text-sm">Reload the catalog before making changes or exporting metadata.</p> : catalogEntries.length ? (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {catalogEntries.map((entry) => (
               <li key={entry.id} className="min-w-0 rounded-xl border border-border p-3">
@@ -771,7 +804,7 @@ export default function ResearchDataLab() {
                     {entry.sha256 && <code className="mt-2 block break-all text-[11px] text-muted-foreground">SHA-256 · {entry.sha256}</code>}
                     {!entry.sha256 && <p className="mt-2 text-[11px] text-muted-foreground">File fingerprint unavailable when saved.</p>}
                   </div>
-                  <button type="button" onClick={() => deleteCatalogEntry(entry.id)} aria-label={`Remove ${entry.fileName} from catalog`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-xs hover:bg-secondary">
+                  <button type="button" onClick={() => deleteCatalogEntry(entry.id)} disabled={catalogLoading || !catalogReady} aria-label={`Remove ${entry.fileName} from catalog`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-xs hover:bg-secondary">
                     <Trash2 size={14} aria-hidden="true" /> Remove
                   </button>
                 </div>
