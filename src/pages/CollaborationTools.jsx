@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
-import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions } from "@/lib/supervision-revisions.mjs";
+import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions, prepareSupervisionAttempt } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
 import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
 import {
@@ -54,6 +54,8 @@ function Workspace({ tool, ownerId }) {
   const pagingRef = useRef(false);
   const loadEpoch = useRef(0);
   const submissionRequestId = useRef(null);
+  const submissionAttempt = useRef(null);
+  const [pendingSubmission, setPendingSubmission] = useState(null);
   const [body, setBody] = useState(""),
     [name, setName] = useState(""),
     [about, setAbout] = useState(""),
@@ -67,6 +69,12 @@ function Workspace({ tool, ownerId }) {
     [submissionContent, setSubmissionContent] = useState("");
   const [supervisionMode, setSupervisionMode] = useState(false);
   const [reviewPaused, setReviewPaused] = useState(false);
+  useEffect(() => {
+    if (!pendingSubmission) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pendingSubmission]);
   const load = useCallback(async () => {
     const epoch = ++loadEpoch.current;
     loadingRef.current = true;
@@ -326,7 +334,8 @@ function Workspace({ tool, ownerId }) {
         aria-label="Member"
         className={input}
         value={target}
-        onChange={(e) => { submissionRequestId.current = null; setTarget(e.target.value); }}
+        disabled={tool === 'peer-review' && Boolean(pendingSubmission)}
+        onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setTarget(e.target.value); }}
       >
         <option value="">Choose a consenting directory member</option>
         {people.map((p) => (
@@ -866,14 +875,16 @@ function Workspace({ tool, ownerId }) {
                 submitted. Disconnecting revokes access to shared manuscripts after the authorization migration is deployed; reconnecting does not renew old grants.
               </p>
               {personSelect}
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supervisionMode} onChange={event => { submissionRequestId.current = null; setSupervisionMode(event.target.checked); }} /> Academic supervision revision</label>
-              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbers are proposed from loaded snapshots and checked by the database when shared. Reload if another revision was submitted first.</p>}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={Boolean(pendingSubmission)} checked={supervisionMode} onChange={event => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSupervisionMode(event.target.checked); }} /> Academic supervision revision</label>
+              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {pendingSubmission ? parseSupervisionRevisionTitle(pendingSubmission.title)?.version : supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbers are proposed from loaded snapshots and checked by the database when shared. Reload if another revision was submitted first.</p>}
               <label className="block text-sm">
                 Copy from my Note
                 <select
                   className={input}
                   value={noteId}
+                  disabled={Boolean(pendingSubmission)}
                   onChange={(e) => {
+                    if (submissionAttempt.current) return;
                     const note = (data.notes || []).find(
                       (n) => n.id === e.target.value,
                     );
@@ -900,7 +911,8 @@ function Workspace({ tool, ownerId }) {
                   className={input}
                   maxLength={supervisionMode ? 160 : 200}
                   value={submissionTitle}
-                  onChange={(e) => { submissionRequestId.current = null; setSubmissionTitle(e.target.value); }}
+                  readOnly={Boolean(pendingSubmission)}
+                  onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSubmissionTitle(e.target.value); }}
                 />
               </label>
               <label className="block text-sm">
@@ -910,35 +922,50 @@ function Workspace({ tool, ownerId }) {
                   maxLength={50000}
                   rows={8}
                   value={submissionContent}
-                  onChange={(e) => { submissionRequestId.current = null; setSubmissionContent(e.target.value); }}
+                  readOnly={Boolean(pendingSubmission)}
+                  onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSubmissionContent(e.target.value); }}
                 />
               </label>
+              {pendingSubmission && <div role="status" className="space-y-2 rounded-lg border border-border p-3 text-sm">
+                <p>Submission awaiting confirmation: {pendingSubmission.title}. Retry sends the identical request, even if the proposed revision changed. Your title, recipient and manuscript are locked until resolved.</p>
+                <p className="text-xs text-muted-foreground">Keep this workspace open. The retry identity is held only in this page, not across a reload of the browser. Reload workspace records using the button above, not the browser.</p>
+                <button type="button" className={button} disabled={busy} onClick={() => {
+                  if (mutationRef.current || loadingRef.current || !window.confirm("Have you checked saved snapshots? Abandoning this request ID cannot undo a possibly committed share. A new submission may create another snapshot.")) return;
+                  submissionAttempt.current = null; submissionRequestId.current = null; setPendingSubmission(null);
+                }}>Abandon pending request after checking snapshots</button>
+              </div>}
               <button
                 className={button}
-                disabled={
-                  busy ||
-                  !accepted.includes(target) ||
-                  !submissionTitle.trim() ||
-                  !submissionContent.trim() ||
-                  (supervisionMode && (supervisionVersion > 100 || submissionTitle.trim().length > 160))
-                }
+                disabled={busy || !accepted.includes(target) || (!pendingSubmission && (
+                  !submissionTitle.trim() || !submissionContent.trim() || submissionContent.length > 50000 ||
+                  submissionTitle.length > (supervisionMode ? 160 : 200) ||
+                  (supervisionMode && supervisionVersion > 100)
+                ))}
                 onClick={() => {
-                  if (!accepted.includes(target)) return;
+                  if (mutationRef.current || loadingRef.current || !accepted.includes(target)) return;
                   void (async () => {
-                    let title;
+                    let attempt;
                     try {
-                      title = supervisionMode ? formatSupervisionRevisionTitle(submissionTitle, supervisionVersion) : submissionTitle;
+                      attempt = submissionAttempt.current || prepareSupervisionAttempt({
+                        requestId: submissionRequestId.current || crypto.randomUUID(),
+                        reviewerId: target,
+                        title: supervisionMode ? formatSupervisionRevisionTitle(submissionTitle, supervisionVersion) : submissionTitle,
+                        content: submissionContent,
+                      }, ownerId);
                     } catch (cause) {
-                      setError(cause.message || "Invalid revision title.");
+                      setError(cause.message || "Invalid manuscript.");
                       return;
                     }
-                    if (!window.confirm("Share this exact title and text with the selected accepted connection?\n" + title)) return;
+                    if (!window.confirm("Share this exact title and text with the selected accepted connection?\n" + attempt.title)) return;
                     await perform(async () => {
-                      const requestId = submissionRequestId.current || crypto.randomUUID();
-                      submissionRequestId.current = requestId;
-                      await submitSupervisionSnapshot({ requestId, reviewerId: target, title, content: submissionContent }, ownerId);
-                      submissionRequestId.current = null;
+                      submissionRequestId.current = attempt.requestId;
+                      submissionAttempt.current = attempt;
+                      setPendingSubmission(attempt);
+                      await submitSupervisionSnapshot(attempt, ownerId);
                       if (alive.current) {
+                        submissionAttempt.current = null;
+                        submissionRequestId.current = null;
+                        setPendingSubmission(null);
                         setSubmissionTitle("");
                         setSubmissionContent("");
                         setNoteId("");
@@ -947,7 +974,7 @@ function Workspace({ tool, ownerId }) {
                   })();
                 }}
               >
-                Share review snapshot
+                {pendingSubmission ? "Retry exact submission" : "Share review snapshot"}
               </button>
               {(data.eylo_peer_submissions || []).map((row) => (
                 <article
@@ -956,7 +983,8 @@ function Workspace({ tool, ownerId }) {
                 >
                   <h2 className="font-semibold">{row.title}</h2>
                   {row.user_id === ownerId && !accepted.includes(row.reviewer_id) && <p className="text-sm text-muted-foreground">Connection inactive. Reviewer authorization is revoked by the database after the authorization migration is deployed. Your snapshot and submitted feedback are retained.</p>}
-                  {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy} onClick={() => {
+                  {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy || Boolean(pendingSubmission)} onClick={() => {
+                    if (submissionAttempt.current) return;
                     if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;
                     setTarget(row.reviewer_id);
                     submissionRequestId.current = null;
