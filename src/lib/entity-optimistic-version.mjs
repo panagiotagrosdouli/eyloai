@@ -29,3 +29,13 @@ export function requireVersionedWriteResult(result, expected = {}) {
   }
   return result.data;
 }
+
+/** Reject a stale or unexpected record before preparing a conditional write.
+ * Preserve the database timestamp exactly, including sub-millisecond precision. */
+export function assertVersionedWriteBase(existing, entityId, expectedVersion) {
+  requireEntityVersion(expectedVersion);
+  if (typeof entityId !== 'string' || !entityId || existing?.id !== entityId
+      || existing.updated_date !== expectedVersion) {
+    throw Object.assign(new Error('The saved record changed. Reload before saving.'), { code: 'ENTITY_CONFLICT' });
+  }
+}
