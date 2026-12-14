@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { useNavigate } from 'react-router-dom';
-import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
+import { DIRECTORY, toolHref, directoryKeywordsByPath, scoreNavigationSearch } from '@/lib/product-directory.mjs';
 import {
   BookOpen, FolderOpen, History, Lightbulb, Plus, Search,
   Settings, Sparkles, Users, Video, X, Award,
@@ -33,6 +33,8 @@ const COMMANDS = [
 
 // Keep the curated quick actions first; discover the full canonical directory when searching.
 const existingPaths = new Set(COMMANDS.map(item => item.path).filter(Boolean));
+const keywordsByPath = directoryKeywordsByPath(DIRECTORY);
+const commandKeywords = item => [item.keywords, keywordsByPath.get(item.path)].filter(Boolean).join(' ');
 const directoryCommands = DIRECTORY.filter(item => !existingPaths.has(toolHref(item))).map(item => ({
   group: 'Tools', label: String(item.title), path: toolHref(item), action: undefined, icon: BookOpen,
   keywords: [item.category, item.description, item.slug].join(' '),
@@ -100,7 +102,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
             }
           }}>
         <Dialog.Title className="sr-only">EYLO command center</Dialog.Title>
-        <Command label="EYLO command center" loop shouldFilter>
+        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch}>
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             <Command.Input ref={inputRef} value={query} onValueChange={setQuery} placeholder="Search or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
@@ -121,7 +123,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
                 {availableCommands.filter(item => item.group === group).map(item => {
                   const Icon = item.icon;
                   return (
-                    <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${item.keywords}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+                    <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
                       <Icon size={15} className="text-muted-foreground" aria-hidden="true" />
                       <span className="flex-1">{item.label}</span>
                       {item.action === 'eyra' && !aiAvailable && <span className="text-xs text-muted-foreground">Unavailable</span>}
