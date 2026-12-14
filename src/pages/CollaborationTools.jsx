@@ -8,6 +8,7 @@ import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs"
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions, prepareSupervisionAttempt } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
 import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
+import { requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -84,6 +85,7 @@ function Workspace({ tool, ownerId }) {
       const session = await getUsableSession({
         required: true,
         validate: true,
+        expectedUserId: ownerId,
       });
       if (session.user.id !== ownerId) {
         throw new Error("Your account changed. Reload the workspace.");
@@ -118,7 +120,7 @@ function Workspace({ tool, ownerId }) {
       const next = Object.fromEntries(results);
       if (tool === "peer-review")
         next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
-      const current = await getUsableSession({ required: true, validate: true });
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       if (alive.current && epoch === loadEpoch.current) {
         setUser(session.user);
@@ -137,7 +139,10 @@ function Workspace({ tool, ownerId }) {
       }
     } catch (f) {
       if (alive.current && epoch === loadEpoch.current) {
-        if (tool === "peer-review") { setData({}); setUser(null); }
+        setData({}); setUser(null);
+        setCommunityHasMore(false); communityOffset.current = 0;
+        setTeam(""); setTarget(""); setParent(null); setNoteId("");
+        if (tool === "peer-review") setReviewPaused(true);
         setError(
           ["PGRST205", "42P01"].includes(f.code)
             ? "This workspace has not been enabled. Ask the workspace administrator to check its setup."
@@ -156,14 +161,17 @@ function Workspace({ tool, ownerId }) {
     setLoadingOlderPosts(true);
     setError("");
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (session.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       const start = communityOffset.current;
       const { data: rows, error } = await requireSupabase().from("eylo_community_posts")
         .select("*").order("created_date", { ascending: false }).range(start, start + 49);
       if (error) throw error;
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       if (!alive.current || epoch !== loadEpoch.current) return;
-      const page = rows || [];
+      if (!Array.isArray(rows)) throw new Error("Community page could not be verified.");
+      const page = rows;
       communityOffset.current = start + page.length;
       setCommunityHasMore(page.length === 50);
       setData((current) => ({
@@ -191,7 +199,7 @@ function Workspace({ tool, ownerId }) {
     setBusy(true);
     setError("");
     try {
-      const session = await getUsableSession({ required: true, validate: true });
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (!alive.current || session.user.id !== ownerId || user?.id !== ownerId) {
         throw new Error("Your account changed. Reload the workspace.");
       }
@@ -219,9 +227,7 @@ function Workspace({ tool, ownerId }) {
       .insert({ ...payload, user_id: user.id })
       .select("*");
     if (error) throw error;
-    if (rows?.length !== 1 || rows[0].user_id !== ownerId || !rows[0].id)
-      throw new Error("The database did not confirm the new record.");
-    return rows[0];
+    return requireCollaborationInsert(rows, ownerId, payload);
   };
   const update = async (table, row, patch) => {
     const { data: changed, error } = await requireSupabase()
@@ -232,10 +238,7 @@ function Workspace({ tool, ownerId }) {
       .select("*")
       .maybeSingle();
     if (error) throw error;
-    if (!changed || changed.id !== row.id)
-      throw new Error(
-        "Record changed or permission was denied. Your input is retained.",
-      );
+    return requireCollaborationUpdate(changed, row, patch);
   };
   const remove = async (table, row) => {
     if (
@@ -255,7 +258,7 @@ function Workspace({ tool, ownerId }) {
           p_member_user_id: row.user_id,
         });
         if (error) throw error;
-        if (data?.removed !== true) throw new Error("Membership removal was not confirmed.");
+        requireTeamRemovalReceipt(data, row);
         return;
       }
       const { data: rows, error } = await requireSupabase()
@@ -373,7 +376,7 @@ function Workspace({ tool, ownerId }) {
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Loading or saving…</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={busy} onClick={() => {
+        <button className={button} disabled={busy || loadingOlderPosts} onClick={() => {
           if (tool === "peer-review" && review && !window.confirm("Reload saved records and close the review editor? Copy unsaved feedback first.")) return;
           if (tool === "peer-review") { setReview(null); setReviewPaused(false); }
           void load();
@@ -700,12 +703,14 @@ function Workspace({ tool, ownerId }) {
                       onClick={() =>
                         perform(
                           async () => {
-                            const { error } = await requireSupabase().rpc("set_eylo_team_member_role", {
+                            const role = row.role === "admin" ? "member" : "admin";
+                            const { data: receipt, error } = await requireSupabase().rpc("set_eylo_team_member_role", {
                               p_team_id: row.team_id,
                               p_member_user_id: row.user_id,
-                              p_role: row.role === "admin" ? "member" : "admin",
+                              p_role: role,
                             });
                             if (error) throw error;
+                            requireTeamRoleReceipt(receipt, row, role);
                           },
                           "Role updated.",
                         )
