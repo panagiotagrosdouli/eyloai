@@ -315,6 +315,7 @@ try {
       }
       const row = {
         id: randomUUID(),
+        ...(table === "notes" ? {version: 1} : {}),
         created_date: now(),
         updated_date: now(),
         ...(table === "eylo_connections" || table === "eylo_team_invites"
@@ -327,7 +328,7 @@ try {
       rows = [row];
     } else if (req.method() === "PATCH") {
       rows.forEach((row) =>
-        Object.assign(row, req.postDataJSON(), { updated_date: now() }),
+        Object.assign(row, req.postDataJSON(), { updated_date: now(), ...(table === "notes" ? {version: row.version + 1} : {}) }),
       );
     } else if (req.method() === "DELETE")
       tables[table] = tables[table].filter((row) => !matches(row));
@@ -811,7 +812,7 @@ try {
   const failedRequestId = supervisionRpcCalls.at(-1)?.p_request_id;
   assert.match(failedRequestId ?? "", /^[0-9a-f-]{36}$/i, "submission assigned an idempotency key");
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Share review snapshot", exact: true }).click();
+  await page.getByRole("button", { name: "Retry exact submission", exact: true }).click();
   await page.getByText("Review snapshot shared.", { exact: true }).waitFor();
   const retryPayload = supervisionRpcCalls.at(-1);
   assert.equal(retryPayload.p_request_id, failedRequestId,

@@ -450,7 +450,9 @@
         93,
         90
       ],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/workspace-dashboard.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: PARTIAL in main after #396: real authorized project, note, task, calendar, study, saved research, and activity sources with retry/empty states. Next: staging authorization checks, mobile/visual review, and source-level user acceptance.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -785,8 +787,9 @@
         }
       ],
       "backend_apis": [
-        "api/general-jobs.js",
-        "api/euraxess.js"
+        "api/system.js",
+        "server/general-jobs.js",
+        "server/euraxess.js"
       ],
       "supabase_entities": [
         "profiles"
@@ -1150,7 +1153,15 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/pitch-deck-edit.test.mjs",
+        "tests/pitch-deck-evidence.test.mjs",
+        "tests/pitch-deck-operations.test.mjs",
+        "tests/pitch-deck-pptx.test.mjs",
+        "tests/pitch-deck-report-import.test.mjs",
+        "tests/pitch-deck-source-export.test.mjs",
+        "tests/report-citation-boundary.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: Pitch Deck authoring/export exists; a general editable presentation workspace is not complete. Next: verify PPTX export and round-trip editing.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -1764,7 +1775,9 @@
       "migration_files": [],
       "authentication": "Public and/or protected shared surface; see route guards",
       "open_prs": [],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/voice-workspace-lifecycle.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: voice workspace exists; provider readiness, consent and persistent audio workflows require verification. Next: validate enabled speech services and accessible transcripts.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -2285,10 +2298,12 @@
         "tests/discovery-candidate-budget.test.mjs",
         "tests/discovery-gateway-error.test.mjs",
         "tests/discovery-human-benchmark.test.mjs",
+        "tests/discovery-precision-at-10.test.mjs",
         "tests/discovery-proxy-boundary.test.mjs",
         "tests/discovery-proxy.test.mjs",
         "tests/discovery-ranking.test.mjs",
         "tests/discovery-rate-limit.test.mjs",
+        "tests/discovery-snapshot.test.mjs",
         "tests/discovery-source-status.test.mjs",
         "tests/discovery-workspace-signup.test.mjs",
         "tests/integration/discovery-quota-postgres.sql",
@@ -2746,7 +2761,8 @@
         91
       ],
       "automated_test_files": [
-        "tests/e2e-auth.mjs"
+        "tests/e2e-auth.mjs",
+        "tests/premium-mobile-navigation.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Current main includes the selected shared public day/night design, canonical preferences, keyboard controls, storage-denial behavior and responsive public/Auth layouts; local browser and read-only published-theme checks pass. Remaining: Full accessibility conformance audit, screen-reader/manual testing and acceptance across authenticated product surfaces.",
       "workflow_entry_path": "/settings",
@@ -3414,7 +3430,8 @@
         "tests/project-tasks.test.mjs",
         "tests/project-versioned-saves.test.mjs",
         "tests/project-workplan.test.mjs",
-        "tests/projects-loading-vs-create-error.test.mjs"
+        "tests/projects-loading-vs-create-error.test.mjs",
+        "tests/report-citation-boundary.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Project EYRA tab now provides a deterministic saved-record summary for workplan completion/overdue/blocked tasks, experiments, self-reported publications and integer-cent budgets. Source workspaces are linked; malformed modules are reported independently; unsaved edits are retained but excluded. Remaining: Hosted project acceptance, user assessment of risk/progress interpretation, full project intelligence scope and actual source-grounded AI acceptance. No scientific success score is claimed.",
       "workflow_entry_path": "/projects",
@@ -3640,7 +3657,9 @@
         "tests/project-tasks.test.mjs",
         "tests/project-versioned-saves.test.mjs",
         "tests/project-workplan.test.mjs",
-        "tests/projects-loading-vs-create-error.test.mjs"
+        "tests/projects-loading-vs-create-error.test.mjs",
+        "tests/report-citation-boundary.test.mjs",
+        "tests/research-to-product-context.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: project startup/product concept tooling exists; commercial validation is not established. Next: tie problem and experiment planning to recorded evidence.",
       "workflow_entry_path": null,
@@ -3737,11 +3756,13 @@
         "tests/discovery-source-status.test.mjs",
         "tests/discovery-workspace-signup.test.mjs",
         "tests/integration/discovery-quota-postgres.sql",
+        "tests/report-citation-boundary.test.mjs",
         "tests/research-gap-candidate-save.test.mjs",
         "tests/research-gap-candidates.test.mjs",
         "tests/research-gap-context.test.mjs",
         "tests/research-gap-live-search.test.mjs",
         "tests/research-gap-project-flow.test.mjs",
+        "tests/research-gap-report.test.mjs",
         "tests/scholarly-record-identity.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Current scholarly integration preserves source identities, abstracts and explicit unavailable-source reporting; two fresh real-provider runs pass5/5 unchanged heuristic gates, while hosted proxy failure is separately retained. Remaining: Hosted quota/backend acceptance, independent human relevance/citation review and representative end-to-end research workflows.",
@@ -6050,5 +6071,11 @@
       "merged_into": "fix/discovery-project-idempotency candidate #898, not main",
       "current_candidate_status": "its source patch is included in #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2"
     }
+  },
+  "verification_20261214": {
+    "base": "8c1e5d0fc38f2a60e3a72582a438529b97f02b80",
+    "report": "docs/integration/verification-20261214.md",
+    "decision": "NO-GO",
+    "scope": "Local source and test mappings plus read-only schema comparison. Historical verification fields refer to earlier commits. No product status promoted."
   }
 }
