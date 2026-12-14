@@ -14,7 +14,7 @@ async function readJson(fetchImpl, url, path, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok || (response.url && new URL(response.url).origin !== url.origin) ||
-      !/^application\\/json(?:\\s*;|\\s*$)/i.test(String(response.headers?.get?.('content-type') || ''))) {
+      !/^application[/]json(?:\s*;|\s*$)/i.test(String(response.headers?.get?.('content-type') || ''))) {
     await response.body?.cancel().catch(() => {});
     throw new Error('Invalid public response');
   }
