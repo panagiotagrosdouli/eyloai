@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, Gr
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
-import { CATEGORIES, DIRECTORY, matchesIntent, toolHref } from "@/lib/product-directory.mjs";
+import { CATEGORIES, DIRECTORY, rankDirectoryTools, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import {
@@ -69,7 +69,7 @@ function ToolDirectory() {
     savePreferences(toggleFavoriteTool(ownPreferences, item.slug));
   };
   const openTool = item => savePreferences(recordRecentTool(ownPreferences, item.slug));
-  const searchMatches = useMemo(() => DIRECTORY.filter(item => matchesIntent(item, query)), [query]);
+  const searchMatches = useMemo(() => rankDirectoryTools(DIRECTORY, query), [query]);
   const categoryCounts = useMemo(() => {
     const counts = new Map(CATEGORIES.map(name => [name, 0]));
     counts.set('All', searchMatches.length);
@@ -103,7 +103,7 @@ function ToolDirectory() {
         <div className="eylo-tools-search relative">
           <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input ref={searchInput} id="tool-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
-            placeholder="Try literature review, study plan, funding…" className="min-h-12 w-full rounded-2xl border border-border bg-card pl-12 pr-14 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden" />
+            placeholder="Try literature review, funding, βιβλιογραφία…" className="min-h-12 w-full rounded-2xl border border-border bg-card pl-12 pr-14 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden" />
           {query && <button type="button" aria-label="Clear tool search" onClick={() => { setQuery(''); searchInput.current?.focus(); }} className="absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={18} aria-hidden="true" /></button>}
         </div>
       </div>
