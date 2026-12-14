@@ -15,7 +15,7 @@ export async function saveOnboardingGoal(goal, expectedOwnerId) {
     throw Object.assign(new Error('Your account changed while saving. Reload onboarding before retrying.'), { code: 'ENTITY_OWNER_CHANGED' });
   }
   const row = Array.isArray(data) && data.length === 1 ? data[0] : data;
-  if (!row?.id || row.user_id !== expectedOwnerId || row.data?.title !== String(goal.title || '').trim()) {
+  if (!row?.id || row.user_id !== expectedOwnerId || row.data?.title !== String(goal.title || '').trim() || row.data?.area !== goal.area) {
     throw new Error('The saved goal could not be verified. Reload onboarding before retrying.');
   }
   return row;
