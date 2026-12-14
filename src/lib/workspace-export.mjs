@@ -84,7 +84,7 @@ export async function collectWorkspaceExport({
   if (typeof userId !== 'string' || !userId.trim()) throw new Error('Authenticated user identity is required.');
   if (typeof fetchPage !== 'function') throw new TypeError('Read-only page fetcher is required.');
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) throw new RangeError('Invalid export page size.');
-  if (!Number.isInteger(maxRowsPerTable) || maxRowsPerTable < pageSize) {
+  if (!Number.isSafeInteger(maxRowsPerTable) || maxRowsPerTable < pageSize) {
     throw new RangeError('Invalid export maximum.');
   }
   if (!Number.isSafeInteger(maxTotalRows) || maxTotalRows < pageSize) {
@@ -117,7 +117,8 @@ export async function collectWorkspaceExport({
     let offset = 0;
     let unavailable = false;
     while (true) {
-      const { data, error } = await readPage(table, { offset, limit: pageSize, userId });
+      const limit = Math.min(pageSize, maxRowsPerTable - results.length);
+      const { data, error } = await readPage(table, { offset, limit, userId });
       if (error && offset === 0 && results.length === 0 && unavailableOptionalCollection(table, error)) {
         // Do not present a missing collection as an empty one. Only the
         // well-known missing-schema codes are tolerated, on optional tables,
@@ -128,9 +129,12 @@ export async function collectWorkspaceExport({
       }
       if (error) throw new Error(`Cannot export ${table}: database read failed.`);
       if (!Array.isArray(data)) throw new Error(`Cannot export ${table}: invalid database response.`);
-      if (data.length > pageSize) throw new Error(`Cannot export ${table}: unexpected page length.`);
+      if (data.length > limit) throw new Error(`Cannot export ${table}: unexpected page length.`);
+      // A server-side row cap may be smaller than our requested range.
+      // Only an empty page proves that no further rows were returned.
+      if (data.length === 0) break;
       for (const row of data) {
-        if (!row || row.user_id !== userId || typeof row[key] !== 'string' || !row[key]) {
+        if (!row || row.user_id !== userId || typeof row[key] !== 'string' || !row[key].trim()) {
           throw new Error(`Cannot export ${table}: row ownership or identifier validation failed.`);
         }
         if (seen.has(row[key])) throw new Error(`Cannot export ${table}: unstable pagination returned a duplicate.`);
@@ -151,18 +155,16 @@ export async function collectWorkspaceExport({
         }
         results.push(exportedRow);
       }
-      if (results.length > maxRowsPerTable) throw new Error(`Cannot export ${table}: safety limit exceeded.`);
-      if (data.length < pageSize) break;
+      offset += data.length;
       if (results.length === maxRowsPerTable) {
-        // A full final page might be truncated at the configured ceiling.
-        // Prefer an explicit failure over silently exporting an incomplete set.
-        const extra = await readPage(table, { offset: offset + pageSize, limit: 1, userId });
+        // Probe the next unread row, including when a short page reaches
+        // the ceiling. Never advance by the requested range length.
+        const extra = await readPage(table, { offset, limit: 1, userId });
         if (extra.error || !Array.isArray(extra.data) || extra.data.length) {
           throw new Error(`Cannot export ${table}: dataset exceeds export safety limit.`);
         }
         break;
       }
-      offset += pageSize;
     }
     collections[table] = unavailable ? null : results;
     totals[table] = unavailable ? null : results.length;
