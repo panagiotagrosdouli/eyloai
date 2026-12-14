@@ -1,32 +1,62 @@
 import { stableProposalStringify } from './research-proposal-studio.mjs';
 
+const checkpointError = (code, message) => Object.assign(new Error(message), { code });
+const validVersion = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+
 /** Persist only the proposal checkpoint over the latest owner-visible artifact. */
 export async function persistAutonomousProposalCheckpoint({ entities, project, run, ownerId, getSession, createArtifact, artifactKey = 'research_proposal', runKey = 'autonomous_run', maxConflicts = 2 }) {
-  if (!entities?.Project || !project?.id || !ownerId || !run?.run_id || typeof createArtifact !== 'function') {
+  if (!entities?.Project || typeof project?.id !== 'string' || !project.id.trim() ||
+      typeof ownerId !== 'string' || !ownerId.trim() || typeof run?.run_id !== 'string' || !run.run_id.trim() ||
+      !validVersion(run.updated_at) || typeof getSession !== 'function' || typeof createArtifact !== 'function' ||
+      !Number.isSafeInteger(maxConflicts) || maxConflicts < 0 || maxConflicts > 2) {
     throw new Error('A verified project, account and proposal checkpoint are required.');
   }
+  const projectId = project.id;
+  const assertOwner = async () => {
+    const session = await getSession(ownerId);
+    if (session?.user?.id !== ownerId) throw checkpointError('ACCOUNT_CHANGED', 'The signed-in account changed during proposal generation.');
+  };
+  const requireProject = current => {
+    if (current?.id !== projectId || !validVersion(current?.updated_date)) {
+      throw checkpointError('PROJECT_RELOAD_FAILED', 'The project identity or version could not be verified. Reload before continuing.');
+    }
+  };
   let current = project;
   for (let attempt = 0; attempt <= maxConflicts; attempt += 1) {
-    const session = await getSession(ownerId);
-    if (session?.user?.id !== ownerId) throw Object.assign(new Error('The signed-in account changed during proposal generation.'), { code: 'ACCOUNT_CHANGED' });
+    requireProject(current);
+    await assertOwner();
     const previous = current[artifactKey] && typeof current[artifactKey] === 'object' ? current[artifactKey] : {};
     const artifact = createArtifact(previous);
+    // Capture the intended payload before awaiting the write, so later
+    // mutation cannot change the comparison used for the receipt.
+    const expectedArtifact = stableProposalStringify(artifact);
+    if (!artifact || artifact[runKey]?.run_id !== run.run_id || artifact[runKey]?.updated_at !== run.updated_at) {
+      throw checkpointError('CHECKPOINT_UNVERIFIED', 'The intended proposal checkpoint is invalid.');
+    }
+    await assertOwner();
     let saved;
     try {
-      saved = await entities.Project.updateIfUnchanged(current.id, { [artifactKey]: artifact }, current.updated_date);
+      // The repository binds its conditional update to this exact account.
+      saved = await entities.Project.updateIfUnchanged(projectId, { [artifactKey]: artifact }, current.updated_date, ownerId);
     } catch (failure) {
       if (failure?.code !== 'ENTITY_CONFLICT' || attempt === maxConflicts) throw failure;
-      current = await entities.Project.get(current.id);
-      if (!current || String(current.id) !== String(project.id)) throw Object.assign(new Error('The project changed and could not be reloaded.'), { code: 'PROJECT_RELOAD_FAILED' });
+      // Only an explicit version conflict may trigger a reload and retry.
+      await assertOwner();
+      current = await entities.Project.get(projectId, ownerId);
+      requireProject(current);
+      await assertOwner();
       continue;
     }
-    if (String(saved?.id) !== String(current.id)
-      || String(saved?.[artifactKey]?.[runKey]?.run_id) !== String(run.run_id)
+    if (saved?.id !== projectId || !validVersion(saved?.updated_date)
+      || saved?.[artifactKey]?.[runKey]?.run_id !== run.run_id
       || saved[artifactKey][runKey].updated_at !== run.updated_at
-      || stableProposalStringify(saved[artifactKey]) !== stableProposalStringify(artifact)) {
-      throw Object.assign(new Error('The proposal checkpoint could not be verified as saved.'), { code: 'CHECKPOINT_UNVERIFIED' });
+      || stableProposalStringify(saved[artifactKey]) !== expectedArtifact) {
+      throw checkpointError('CHECKPOINT_UNVERIFIED', 'The proposal checkpoint could not be verified as saved. Reload before retrying.');
     }
+    // A write may have committed; never re-dispatch it if the account changed
+    // while awaiting its receipt, or return its private contents to a new session.
+    await assertOwner();
     return saved;
   }
-  throw Object.assign(new Error('The project changed repeatedly while saving a proposal checkpoint.'), { code: 'ENTITY_CONFLICT' });
+  throw checkpointError('ENTITY_CONFLICT', 'The project changed repeatedly while saving a proposal checkpoint.');
 }
