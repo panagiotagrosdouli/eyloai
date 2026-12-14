@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { useNavigate } from 'react-router-dom';
 import { DIRECTORY, toolHref, directoryKeywordsByPath, scoreNavigationSearch } from '@/lib/product-directory.mjs';
+import { selectCommandReturnFocus } from '@/lib/navigation/command-focus.mjs';
 import {
   BookOpen, FolderOpen, History, Lightbulb, Plus, Search,
   Settings, Sparkles, Users, Video, X, Award,
@@ -81,7 +82,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
         <Dialog.Content aria-modal="true" aria-describedby={undefined}
-          className="fixed left-1/2 top-[12vh] z-[101] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50"
+          className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-[101] flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px))-max(0.75rem,env(safe-area-inset-bottom,0px)))] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50 sm:top-[min(12dvh,6rem)] sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)]"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
             closeReasonRef.current = 'dismiss';
@@ -93,22 +94,22 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
           onCloseAutoFocus={event => {
             event.preventDefault();
             if (closeReasonRef.current === 'handoff') return;
-            const opener = returnFocusRef.current;
-            if (closeReasonRef.current === 'dismiss' && opener instanceof HTMLElement
-                && opener.isConnected && opener.getClientRects().length) {
-              opener.focus({ preventScroll: true });
-            } else {
-              document.getElementById('main-content')?.focus({ preventScroll: true });
-            }
+            const target = selectCommandReturnFocus({
+              reason: closeReasonRef.current,
+              opener: returnFocusRef.current,
+              triggers: Array.from(document.querySelectorAll('[data-eylo-command-trigger]')),
+              main: document.getElementById('main-content'),
+            });
+            target?.focus({ preventScroll: true });
           }}>
         <Dialog.Title className="sr-only">EYLO command center</Dialog.Title>
-        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch}>
-          <div className="flex items-center gap-3 border-b border-border px-4">
+        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="flex min-h-0 flex-col">
+          <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             <Command.Input ref={inputRef} value={query} onValueChange={setQuery} placeholder="Search or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
-            <Dialog.Close type="button" aria-label="Close command center" className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"><X size={15} aria-hidden="true" /></Dialog.Close>
+            <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
-          <Command.List className="max-h-[min(65vh,32rem)] overflow-y-auto p-2">
+          <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</Command.Empty>
             {searchActions.length > 0 && (
               <Command.Group heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
@@ -133,7 +134,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
               </Command.Group>
             ))}
           </Command.List>
-          <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <div className="hidden shrink-0 items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:flex">
             <span>Move with ↑ ↓ · Open with ↵</span><span className="font-mono">ESC</span>
           </div>
         </Command>
