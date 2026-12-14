@@ -88,7 +88,7 @@ const GREEK_ALIASES = Object.freeze({
   'workspace-search': 'αναζήτηση προσωπικού χώρου εργασίας',
   'researchers': 'ερευνητές συνεργάτες επιβλέποντες',
 });
-const SEARCH_STOPWORDS = new Set(['i','a','an','the','to','for','my','me','want','need','would','like','how','do','can','please','help','with','some','and','of','on','in','θελω','να','μου','για','το','τη','την','και','πως','που','ενα','μια']);
+const SEARCH_STOPWORDS = new Set(['i','a','an','the','to','for','my','me','want','need','would','like','how','do','can','please','help','with','some','and','of','on','in','θελω','να','μου','για','το','τη','την','και','πως','που','ενα','μια','κανω','βρω']);
 
 /** Shared accent-insensitive search for the directory and command center. */
 export function normalizeNavigationText(value) {

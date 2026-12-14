@@ -7,7 +7,7 @@ test('Greek accents, final sigma, capitalization and punctuation normalize consi
   assert.equal(normalizeNavigationText(null), '');
 });
 test('bilingual aliases and multiword intent find the corresponding saved tools', () => {
-  for (const [query, slug] of [['βιβλιογραφική ανασκόπηση', 'literature-review'], ['θέλω να κάνω στατιστική ανάλυση'.replace('κάνω ', ''), 'data-lab'], ['ερευνητικό κενό', 'research-gaps'], ['ΧΡΗΜΑΤΟΔΌΤΗΣΗ', 'funding'], ['study plan', 'study-planner'], ['PRISMA', 'literature-review']]) {
+  for (const [query, slug] of [['βιβλιογραφική ανασκόπηση', 'literature-review'], ['θέλω να κάνω στατιστική ανάλυση', 'data-lab'], ['ερευνητικό κενό', 'research-gaps'], ['ΧΡΗΜΑΤΟΔΌΤΗΣΗ', 'funding'], ['study plan', 'study-planner'], ['PRISMA', 'literature-review']]) {
     assert.ok(rankDirectoryTools(DIRECTORY, query).some(item => item.slug === slug), query);
   }
   assert.equal(rankDirectoryTools(DIRECTORY, 'nonexistentxyz').length, 0);
