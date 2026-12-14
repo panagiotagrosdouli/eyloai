@@ -35,7 +35,7 @@ test('exports all user-owned collections, including records beyond the first pag
   assert.equal(result.scope, 'authenticated-workspace-only');
   assert.ok(result.limitations.some(s => s.includes('Not a complete')));
   assert.deepEqual(new Set(Object.keys(result.collections)), new Set(WORKSPACE_EXPORT_TABLES));
-  assert.deepEqual(fetcher.calls.filter(call => call.table === 'saved_papers').map(c => c.offset), [0, 2]);
+  assert.deepEqual(fetcher.calls.filter(call => call.table === 'saved_papers').map(c => c.offset), [0, 2, 3]);
 });
 
 test('aborts on any cross-account record instead of exporting it', async () => {
@@ -199,9 +199,9 @@ test('unavailable optional schema tables are reported as missing, never as empty
   const optional = new Set(OPTIONAL_WORKSPACE_EXPORT_TABLES);
   const response = await collectWorkspaceExport({
     userId: owner,
-    fetchPage: async table => optional.has(table)
+    fetchPage: async (table, { offset }) => optional.has(table)
       ? { data: null, error: { code: 'PGRST205', message: 'Table absent from schema cache' } }
-      : { data: table === 'projects' ? [row('projects', 1)] : [], error: null },
+      : { data: table === 'projects' && offset === 0 ? [row('projects', 1)] : [], error: null },
   });
   assert.equal(response.completeness, 'partial-optional-collections-unavailable');
   assert.deepEqual(response.unavailable_collections, OPTIONAL_WORKSPACE_EXPORT_TABLES);
@@ -326,4 +326,50 @@ test('cancellation during final export assembly prevents returning a download pa
     userId: owner, signal: controller.signal, fetchPage: async () => ({ data: [] }),
     exportedAt: () => { controller.abort(new Error('Cancelled during assembly')); return '2026-12-13T00:00:00Z'; },
   }), /Cancelled during assembly/);
+});
+
+test('server row caps below the requested page size do not silently omit records', async () => {
+  const records = Array.from({length: 7}, (_, i) => row('projects', i));
+  const offsets = [];
+  const result = await collectWorkspaceExport({
+    userId: owner, pageSize: 5,
+    fetchPage: async (table, {offset, limit}) => {
+      if (table !== 'projects') return {data:[]};
+      offsets.push(offset);
+      return {data:records.slice(offset, offset + Math.min(limit, 2))};
+    },
+  });
+  assert.deepEqual(result.collections.projects, records);
+  assert.deepEqual(offsets, [0,2,4,6,7]);
+  assert.equal(result.record_counts.projects,7);
+});
+test('a short page at a non-multiple row ceiling probes the exact next unread row', async () => {
+  const records = Array.from({length: 5}, (_, i) => row('projects', i));
+  const calls = [];
+  const result = await collectWorkspaceExport({
+    userId:owner, pageSize:3, maxRowsPerTable:5,
+    fetchPage:async (table,{offset,limit}) => {
+      if(table !== 'projects') return {data:[]};
+      calls.push([offset,limit]);
+      return {data:records.slice(offset,offset+Math.min(limit,2))};
+    },
+  });
+  assert.deepEqual(result.collections.projects,records);
+  assert.deepEqual(calls,[[0,3],[2,3],[4,1],[5,1]]);
+  records.push(row('projects',5));
+  await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:3,maxRowsPerTable:5,fetchPage:makeFetcher({projects:records}).fetchPage}), /safety limit/);
+});
+test('a read failure after a short page aborts rather than emitting a misleading export', async () => {
+  for (const code of ['42P01','42501','PGRST000']) {
+    await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:5,
+      fetchPage:async(table,{offset}) => table !== 'eyra_messages' ? {data:[]} :
+        offset === 0 ? {data:[row(table,1)]} : {data:null,error:{code}},
+    }), /database read failed/);
+  }
+});
+test('pages larger than the remaining per-table budget and blank identifiers are rejected', async () => {
+  await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:3,maxRowsPerTable:4,
+    fetchPage:async(table,{offset})=>({data:table!=='projects'?[]:offset===0?[row(table,1),row(table,2),row(table,3)]:[row(table,4),row(table,5)]}),
+  }), /unexpected page length/);
+  await assert.rejects(collectWorkspaceExport({userId:owner,fetchPage:makeFetcher({projects:[{id:'  ',user_id:owner}]}).fetchPage}),/identifier validation/);
 });
