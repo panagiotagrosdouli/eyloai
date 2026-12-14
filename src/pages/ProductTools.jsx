@@ -150,7 +150,7 @@ function ToolDirectory() {
   );
 }
 
-function ToolCard({ item, tone, Icon, onOpen, favorite, onFavorite }) {
+function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, onFavorite }) {
   const visual = CATEGORY_VISUALS[item.category];
   const CardIcon = Icon || visual?.Icon || Shapes;
   const cardTone = tone || visual?.tone || 'specialized';

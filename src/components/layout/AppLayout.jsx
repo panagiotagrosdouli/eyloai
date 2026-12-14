@@ -108,7 +108,7 @@ const FEATURED_TOOL_GROUPS = TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
 
-function ToolLink({ item, active, onNavigate }) {
+function ToolLink({ item, active, onNavigate = undefined }) {
   const Icon = item.icon;
   return (
     <Link
@@ -226,12 +226,13 @@ export default function AppLayout() {
   }, []);
 
   useEffect(() => {
-    if (commandOpen || eyraOpen) {
+    // Keep the mobile search opener mounted until a destination is selected.
+    if (eyraOpen) {
       setMobileOpen(false);
       setToolsOpen(false);
       setToolQuery('');
     }
-  }, [commandOpen, eyraOpen]);
+  }, [eyraOpen]);
 
   useEffect(() => {
     const open = event => {

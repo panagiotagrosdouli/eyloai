@@ -23,9 +23,9 @@ export function emptyReproducibilityReview() {
 export function validateReproducibilityReview(input = {}) {
   const errors = [];
   const entries = {};
-  if (!input || typeof input !== 'object' || Array.isArray(input) || (input.version !== undefined && input.version !== 1)) errors.push('Unsupported checklist format.');
+  if (!input || typeof input !== 'object' || Array.isArray(input) || ('version' in input && input.version !== undefined && input.version !== 1)) errors.push('Unsupported checklist format.');
   if (input?.entries !== undefined && (!input.entries || typeof input.entries !== 'object' || Array.isArray(input.entries))) errors.push('Invalid checklist entries.');
-  for (const [field, max] of [['manuscript_reference', 400], ['scope_notes', 2000], ['updated_at', 40]]) {
+  for (const [field, max] of /** @type {const} */ ([['manuscript_reference', 400], ['scope_notes', 2000], ['updated_at', 40]])) {
     if (input?.[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > max)) errors.push('Invalid or oversized ' + field + '.');
   }
   if (input?.updated_at && !Number.isFinite(Date.parse(input.updated_at))) errors.push('Invalid checklist timestamp.');

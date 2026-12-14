@@ -1,6 +1,6 @@
 import { readResearchRecords } from "./research-records.mjs";
 import { normalizeDecisionList, validateDecision } from "./decision-workspace.mjs";
-import { checkEyraCitationIds } from "./eyra-citation-ids.mjs";
+import { checkReportCitationIds } from "./eyra-citation-ids.mjs";
 
 function projectPath(value) {
   return typeof value === "string" ? value.slice(0, 8000) : "";
@@ -89,7 +89,7 @@ export function validateProductPlanText(plan, sources, funding) {
   if (typeof plan !== "string" || !plan.trim() || plan.length > 64000) throw new Error("A bounded product hypothesis is required.");
   if (!Array.isArray(sources) || !Array.isArray(funding) || sources.length > 8 || funding.length > 5
     || sources.some((row,i)=>row?.id !== "P"+(i+1)) || funding.some((row,i)=>row?.id !== "F"+(i+1))) throw new Error("Invalid product hypothesis source register.");
-  if (!checkEyraCitationIds(plan,[...sources,...funding]).valid) throw new Error("The hypothesis cites an unknown or ambiguous retrieved source.");
+  if (!checkReportCitationIds(plan,[...sources,...funding]).valid) throw new Error("The hypothesis cites an unknown or ambiguous retrieved source.");
   return plan;
 }
 export function normalizeProductPublicQuery(value) {

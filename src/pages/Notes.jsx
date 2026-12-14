@@ -97,7 +97,7 @@ function OwnedNotes({ user }) {
   useWorkspaceSyncRefresh(user?.id, ['notes', 'projects'], () => {
     if (dirty || saving || savingRef.current) {
       pauseSaving(true);
-      setNotice('Workspace data changed in another tab. Auto-save is paused. Review the latest saved note before saving.');
+      setNotice('Workspace data changed in another tab. Your unsaved note remains here. Auto-save is paused. Review the latest saved note before saving.');
       return;
     }
     void loadWorkspace(ownerRef.current);
