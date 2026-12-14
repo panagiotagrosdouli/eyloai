@@ -54,3 +54,11 @@ This is **schema illustration, not real retrieved evidence**. In actual runs use
 
 ## Publication readiness
 Publishing a scientific comparison requires real independent annotations, a frozen baseline and retrieval configuration, detailed error analysis, appropriate uncertainty estimates, provenance, and a replicable artifact. Until then label all outputs as engineering diagnostics, not peer-reviewed scientific findings.
+
+## Capture and replay
+
+Set `EYLO_LIVE_BASE_URL` to an approved gateway origin. Run `node scripts/capture-discovery.mjs snapshot.json COM-01 COM-02` with explicit bank IDs. Each query uses the application ranking pipeline and requests up to five providers. The command stops on HTTP 429 or total unavailability, writes diagnostics to a new file and exits nonzero. Inspect the provider status before interpreting coverage. A partial query set cannot be scored. A completed query with partial provider availability may be analyzed with that limitation disclosed.
+
+Generate a fresh template for each snapshot. Keep the SHA-256 field through adjudication. It hashes the parsed snapshot serialized with JSON.stringify, including order and settings. This binds the inputs but cannot authenticate reviewers. For legacy labels, regenerate and manually reconcile before scoring. Reported latencies include retrieval and local ranking. Percentiles use nearest rank, missing measurements are excluded, and provider availability is the mean fraction of enabled providers returning successfully per measured query. Source diversity counts distinct primary labels in the top ten.
+
+The 2026-12-14 COM-01 pilot uses the candidate client with the public gateway. A separate identity probe observed deployment bf0698555f1391cd73729952004a9abbd25fe45f, different from the source baseline. Four providers responded successfully and Semantic Scholar returned HTTP 429. The fixture has ten unjudged records. No human relevance score or release decision follows from this sample.
