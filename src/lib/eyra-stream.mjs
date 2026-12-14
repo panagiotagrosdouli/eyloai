@@ -32,10 +32,10 @@ export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) 
   } finally {
     signal?.removeEventListener('abort', abortRead);
     if (!ended) {
-      const cancellation = reader.cancel().catch(() => {});
-      // An underlying source can leave its cancel promise pending. User abort
-      // must release the reader without waiting for remote acknowledgement.
-      if (!signal?.aborted) await cancellation;
+      // Cancellation closes the reader synchronously, but the underlying
+      // source may never acknowledge it. Completion, protocol errors and
+      // early consumer exit must not wait for that acknowledgement.
+      void reader.cancel().catch(() => {});
     }
     reader.releaseLock();
   }
