@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildResearchKnowledgeGraph } from '../src/lib/research-knowledge-graph.mjs';
 
 const oa = id => 'https://openalex.org/' + id;
@@ -39,4 +40,11 @@ test('duplicate identities beyond the display bound are withheld and invalid IDs
   assert.equal(graph.coverage.projects,250);
   assert.equal(graph.nodes.some(node=>node.id==='project:ambiguous'),false);
   assert.equal(graph.nodes.some(node=>node.id==='project:42'||node.id==='project:[object Object]'),false);
+});
+
+test('graph inspector exposes each affiliation evidence work and reports withheld identities',()=>{
+  const source=readFileSync(new URL('../src/pages/ResearchKnowledgeGraph.jsx',import.meta.url),'utf8');
+  assert.match(source,/Evidence work:/);
+  assert.match(source,/work.id === edge.evidence_work/);
+  assert.match(source,/graph.coverage.ambiguousSavedIdentities > 0/);
 });
