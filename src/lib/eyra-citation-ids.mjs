@@ -1,31 +1,59 @@
+const CITATION_ID = /^(?:P|R|I|F)[1-9]\d{0,2}$/;
+
+/** Count ambiguity before filtering unsafe links or limiting the visible list. */
+export function uniqueEyraSourceRecords(sources) {
+  const records = Array.isArray(sources) ? sources : [];
+  const counts = new Map();
+  for (const source of records) {
+    if (typeof source?.id === 'string' && CITATION_ID.test(source.id)) {
+      counts.set(source.id, (counts.get(source.id) || 0) + 1);
+    }
+  }
+  return records.filter(source => counts.get(source?.id) === 1 && isSafeEyraSourceUrl(source.url));
+}
+
 /**
- * A model-generated [P#], [R#], [I#] or [F#] reference must resolve to a
- * retrieved record. A source chip denotes a citation, not a fabricated source.
- * This checks identifier integrity, not whether an abstract supports a claim.
+ * Check reference identifiers, not scientific claim support.
+ * Accept individual IDs and comma/semicolon-separated groups of full IDs.
+ * Citation-like ranges or malformed groups are rejected rather than guessed.
  */
 export function checkEyraCitationIds(answer, sources = []) {
-  // Malformed retrieval entries must not crash answer validation. Duplicate
-  // identifiers are ambiguous: never attach either record to that citation.
-  const records = Array.isArray(sources) ? sources.filter(source =>
-    source && typeof source.id === 'string' && /^(?:P|R|I|F)\d+$/.test(source.id)
-  ) : [];
-  const counts = new Map();
-  for (const source of records) counts.set(source.id, (counts.get(source.id) || 0) + 1);
-  const allowed = new Set(records.filter(source => counts.get(source.id) === 1).map(source => source.id));
-  const citedIds = [...new Set(String(answer || '').match(/\[(?:P|R|I|F)\d+\]/g) || [])].map(id => id.slice(1, -1));
-  const invalidIds = citedIds.filter(id => !allowed.has(id));
+  const records = uniqueEyraSourceRecords(sources);
+  const allowed = new Set(records.map(source => source.id));
+  const cited = new Set();
+  const invalid = new Set();
+  const text = typeof answer === 'string' ? answer : '';
+  for (const match of text.matchAll(/\[([^\[\]\r\n]*)\]/g)) {
+    // Escaped brackets in provider metadata are literal text, not citations.
+    let slashes = 0;
+    for (let i = match.index - 1; i >= 0 && text[i] === '\\'; i--) slashes++;
+    if (slashes % 2) continue;
+    const token = match[1].trim();
+    if (!/^[PRIF]\d/i.test(token)) continue;
+    const parts = token.split(/[,;]/).map(part => part.trim());
+    if (parts.some(part => !CITATION_ID.test(part))) {
+      invalid.add(token);
+      continue;
+    }
+    for (const id of parts) {
+      cited.add(id);
+      if (!allowed.has(id)) invalid.add(id);
+    }
+  }
+  const citedIds = [...cited];
   return {
-    valid: invalidIds.length === 0,
-    invalidIds,
+    valid: invalid.size === 0,
+    invalidIds: [...invalid],
     citedIds,
-    citedSources: records.filter(source => allowed.has(source.id) && citedIds.includes(source.id)),
+    citedSources: records.filter(source => cited.has(source.id)),
   };
 }
 
 /** External source navigation never uses javascript:, data:, file: or URL credentials. */
 export function isSafeEyraSourceUrl(input) {
+  if (typeof input !== 'string' || !input || input.length > 2000 || /[\u0000-\u0020\u007f\\]/u.test(input)) return false;
   try {
-    const url = new URL(String(input || ''));
+    const url = new URL(input);
     return (url.protocol === 'https:' || url.protocol === 'http:')
       && !url.username && !url.password
       && Boolean(url.hostname);
