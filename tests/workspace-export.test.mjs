@@ -199,9 +199,9 @@ test('unavailable optional schema tables are reported as missing, never as empty
   const optional = new Set(OPTIONAL_WORKSPACE_EXPORT_TABLES);
   const response = await collectWorkspaceExport({
     userId: owner,
-    fetchPage: async table => optional.has(table)
+    fetchPage: async (table, { offset }) => optional.has(table)
       ? { data: null, error: { code: 'PGRST205', message: 'Table absent from schema cache' } }
-      : { data: table === 'projects' ? [row('projects', 1)] : [], error: null },
+      : { data: table === 'projects' && offset === 0 ? [row('projects', 1)] : [], error: null },
   });
   assert.equal(response.completeness, 'partial-optional-collections-unavailable');
   assert.deepEqual(response.unavailable_collections, OPTIONAL_WORKSPACE_EXPORT_TABLES);
