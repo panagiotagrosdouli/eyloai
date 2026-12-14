@@ -93,7 +93,7 @@ export function searchWorkspaceRecords(collections, query, sourceFilter = 'all')
   if (term.length < 2) return [];
   const results = [];
   for (const [source, records] of Object.entries(collections || {})) {
-    const config = SOURCE_CONFIG[source];
+    const config = Object.hasOwn(SOURCE_CONFIG, source) ? SOURCE_CONFIG[source] : null;
     if (!config || (sourceFilter !== 'all' && sourceFilter !== source)) continue;
     for (const item of Array.isArray(records) ? records : []) {
       const values = valuesFor(item, config.fields);
