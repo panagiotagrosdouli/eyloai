@@ -1,4 +1,4 @@
-import { isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
+import { uniqueEyraSourceRecords } from './eyra-citation-ids.mjs';
 import { describeEyraFailure, isEyraSessionFailure, isEyraToolOutcomeUncertain } from './eyra-failure-guidance.mjs';
 
 // Retrieved provider metadata is not an independently authenticated publication
@@ -9,8 +9,7 @@ const safeMarkdownText = value => String(value ?? '')
   .slice(0, 420);
 
 export function buildEvidenceOnlyFallback(evidence, error) {
-  const records = Array.isArray(evidence?.sources) ? evidence.sources : [];
-  const sources = records.filter(source => source && isSafeEyraSourceUrl(source.url));
+  const sources = uniqueEyraSourceRecords(evidence?.sources);
   // Never infer an authentication failure from untrusted provider free text.
   const authIssue = isEyraSessionFailure(error);
   const uncertainAction = isEyraToolOutcomeUncertain(error);
