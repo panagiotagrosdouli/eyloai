@@ -1,4 +1,7 @@
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { environment } from '@/lib/config/env';
+import { sessionRequest, readProtectedJson } from './auth/sessionRequest.mjs';
+import { saveEyraSnapshotForOwner } from './eyra-snapshot-owner.mjs';
+import { getUsableSession, invalidateAuthentication, requireSupabase } from '@/lib/supabaseClient';
 import { restoreEyraConversationMessages } from './eyra-cloud-history-restore.mjs';
 import { snapshotPayload } from './eyra-snapshot.mjs';
 import { safeEyraCloudHistoryError } from './eyra-cloud-history.mjs';
@@ -15,16 +18,14 @@ export async function listEyraConversations(expectedOwnerId = null) {
   return data;
 }
 export async function saveEyraConversation(title, messages, snapshotId, expectedOwnerId = null) {
-  const { client } = await authenticatedClient(expectedOwnerId);
-  const { data, error } = await client.rpc('save_eyra_conversation_snapshot', { ...snapshotPayload(title, messages), p_snapshot_id: snapshotId }).abortSignal(AbortSignal.timeout(15000));
-  if (error) {
-    if (['PGRST202', '42883', 'PGRST205', '42P01'].includes(String(error.code || ''))) {
-      throw safeEyraCloudHistoryError(error, 'Cloud history is not activated.');
-    }
-    throw new Error('Save was not confirmed. Retry without editing to reuse the same snapshot ID.');
-  }
-  if (!data || data.id !== snapshotId) throw new Error('Save confirmation did not match this snapshot. Retry to verify.');
-  return data;
+  return saveEyraSnapshotForOwner({
+    ownerId: expectedOwnerId, snapshotId, payload: snapshotPayload(title, messages),
+    config: environment, signal: AbortSignal.timeout(15000),
+    request: (url, init, expectedUserId) => sessionRequest(url, init, {
+      auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
+    }),
+    readJson: readProtectedJson,
+  });
 }
 export async function renameEyraConversation(id, expectedVersion, requestedTitle, expectedOwnerId = null) {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
