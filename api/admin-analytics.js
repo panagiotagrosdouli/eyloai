@@ -1,5 +1,5 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
-import { analyticsEnabled, validWorkspaceAnalyticsPayload } from '../src/lib/analytics-readiness.mjs';
+import { analyticsEnabled, validWorkspaceAnalyticsPayload, projectWorkspaceAnalytics } from '../src/lib/analytics-readiness.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 
 function configuredSupabaseAnalytics() {
@@ -50,6 +50,7 @@ export default async function handler(request, response) {
       },
       body: '{}',
       cache: 'no-store',
+      redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
     const result = await upstream.json().catch(() => null);
@@ -68,7 +69,7 @@ export default async function handler(request, response) {
       });
     }
 
-    return response.status(200).json(result);
+    return response.status(200).json(projectWorkspaceAnalytics(result));
   } catch (error) {
     const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
     console.error('Workspace analytics failed', {
