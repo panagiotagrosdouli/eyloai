@@ -1,3 +1,4 @@
+import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { buildScholarlyQuery } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
@@ -10,25 +11,6 @@ import { mergeScholarlyRecords } from './scholarly-record-identity.mjs';
 const OPENALEX_BASE = 'https://api.openalex.org';
 const RESEARCH_CONTACT_EMAIL = String(import.meta.env?.VITE_RESEARCH_CONTACT_EMAIL || '').trim();
 const OPENALEX_CONTACT = RESEARCH_CONTACT_EMAIL ? `&mailto=${encodeURIComponent(RESEARCH_CONTACT_EMAIL)}` : '';
-// Allow the discovery proxy to return HTTP status for a slow scholarly source.
-const SOURCE_TIMEOUT_MS = 18_000;
-
-async function fetchWithTimeout(url, options = {}) {
-  const controller = new AbortController();
-  const externalSignal = options.signal;
-  const abortFromExternalSignal = () => controller.abort(externalSignal.reason);
-  if (externalSignal?.aborted) abortFromExternalSignal();
-  else externalSignal?.addEventListener('abort', abortFromExternalSignal, { once: true });
-  const timeout = setTimeout(() => controller.abort(new DOMException('The request timed out.', 'TimeoutError')), SOURCE_TIMEOUT_MS);
-  try {
-    const { signal: _externalSignal, ...fetchOptions } = options;
-    return await fetch(url, { ...fetchOptions, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-    externalSignal?.removeEventListener('abort', abortFromExternalSignal);
-  }
-}
-
 function emptyOrThrow(error, options = {}) {
   if (options.throwOnError) throw error;
   return [];
@@ -676,6 +658,7 @@ export function rankPaperRecords(records, query, options = {}) {
 
 // Retrieve broadly, preserve source health, deduplicate, then rank for the user's level and goal.
 export async function searchAllPapersWithStatus(query, options = {}) {
+  options.signal?.throwIfAborted();
   const normalizedProfile = normalizeRankingProfile(query, options);
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
@@ -708,13 +691,14 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
     && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
   const settled = await Promise.allSettled(enabled.map(source => source.load()));
+  options.signal?.throwIfAborted();
   const sourceStatus = settled.map((result, sourceIndex) => ({
     id: enabled[sourceIndex].id,
     label: enabled[sourceIndex].label,
     status: result.status === 'fulfilled' ? 'available' : 'unavailable',
     count: result.status === 'fulfilled' ? result.value.length : 0,
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
-    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED'].includes(result.reason?.code) ? result.reason.code : null,
+    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED'].includes(result.reason?.code) ? result.reason.code : null,
   }));
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({
