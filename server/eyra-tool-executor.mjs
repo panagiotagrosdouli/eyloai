@@ -1,3 +1,4 @@
+import { verifyApprovedWriteRow } from './eyra-approved-write-row.mjs';
 import { billingActive } from './eyra-auth-boundary.mjs';
 import { usageState } from './eyra-usage-boundary.mjs';
 import { validatedEyraToolArguments, boundedJsonResponse } from './eyra-tool-contract.mjs';
@@ -111,6 +112,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
     };
   }
   const url = `${identity.supabaseUrl}/rest/v1/projects`;
+  const exactApproval = identity.exactFieldApproval === true;
+  const writeFields = exactApproval ? 'id,user_id,data,created_date,updated_date' : 'id,data,created_date,updated_date';
   const headers = {
     apikey: identity.publicKey,
     authorization: identity.bearer,
@@ -462,14 +465,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
       tasks: String(args.tasks || '').trim().slice(0, 6000),
       status: 'planning',
     };
-    const result = await fetch(`${url}?select=id,data,created_date,updated_date`, {
-      method: 'POST', headers,
+    const result = await fetch(`${url}?select=${writeFields}`, {
+      method: 'POST', headers, redirect: 'error',
       body: JSON.stringify({ user_id: identity.user.id, data: project }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!result.ok) throw new Error(`Project creation failed (${result.status}).`);
     const rows = await result.json();
-    const created = entityFromRow(Array.isArray(rows) ? rows[0] : null);
+    const created = entityFromRow(exactApproval ? verifyApprovedWriteRow(rows, identity.user.id, project) : Array.isArray(rows) ? rows[0] : null);
     if (created.title !== title) throw new Error('Project persistence could not be verified.');
     return { ...created, verified: true };
   }
@@ -507,10 +510,10 @@ export async function executeProjectTool(name, rawArguments, identity) {
 
     const papersUrl = `${identity.supabaseUrl}/rest/v1/saved_papers`;
     const duplicateQuery = new URLSearchParams({
-      select: 'id,data,created_date,updated_date',
+      select: writeFields,
       user_id: `eq.${identity.user.id}`,
       'data->>doi': `eq.${doi}`,
-      limit: '1',
+      limit: exactApproval ? '2' : '1',
     });
     const duplicateResponse = await fetch(`${papersUrl}?${duplicateQuery}`, {
       headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
@@ -518,7 +521,15 @@ export async function executeProjectTool(name, rawArguments, identity) {
     if (!duplicateResponse.ok) throw new Error(`Library duplicate check failed (${duplicateResponse.status}).`);
     const duplicates = await duplicateResponse.json();
     if (!Array.isArray(duplicates)) throw new Error('Library duplicate check returned an invalid result.');
-    if (duplicates.length) return { ...entityFromRow(duplicates[0]), verified: true, already_saved: true };
+    if (duplicates.length) {
+      // Existing records may contain user-edited metadata. Verify identity and
+      // DOI, rather than rewriting the existing record to match this proposal.
+      const existing = exactApproval ? verifyApprovedWriteRow(duplicates, identity.user.id, { doi }) : duplicates[0];
+      if (exactApproval && normalizeTitle(existing.data.title) !== normalizeTitle(verifiedTitle)) {
+        throw new Error('Existing paper receipt could not be verified. Inspect the library before retrying.');
+      }
+      return { ...entityFromRow(existing), verified: true, already_saved: true };
+    }
 
     const authorNames = (metadata.author || []).slice(0, 40).map((author) => [author.given, author.family].filter(Boolean).join(' ')).filter(Boolean);
     const publishedParts = metadata.published?.['date-parts']?.[0]
@@ -535,14 +546,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
       url: `https://doi.org/${doi}`,
       summary: '',
     };
-    const saveResponse = await fetch(`${papersUrl}?select=id,data,created_date,updated_date`, {
-      method: 'POST', headers,
+    const saveResponse = await fetch(`${papersUrl}?select=${writeFields}`, {
+      method: 'POST', headers, redirect: 'error',
       body: JSON.stringify({ user_id: identity.user.id, data: record }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!saveResponse.ok) throw new Error(`Library save failed (${saveResponse.status}).`);
     const savedRows = await saveResponse.json();
-    const saved = entityFromRow(Array.isArray(savedRows) ? savedRows[0] : null);
+    const saved = entityFromRow(exactApproval ? verifyApprovedWriteRow(savedRows, identity.user.id, record) : Array.isArray(savedRows) ? savedRows[0] : null);
     if (saved.doi !== doi || saved.title !== record.title) throw new Error('Library persistence could not be verified.');
     return { ...saved, verified: true, already_saved: false };
   }
