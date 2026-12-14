@@ -192,7 +192,10 @@ export default function AppLayout() {
 
   useEffect(() => {
     const close = event => {
-      if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) setToolsOpen(false);
+      if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) {
+        setToolsOpen(false);
+        setToolQuery('');
+      }
     };
     const closeWithKeyboard = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) {
@@ -226,6 +229,7 @@ export default function AppLayout() {
     if (commandOpen || eyraOpen) {
       setMobileOpen(false);
       setToolsOpen(false);
+      setToolQuery('');
     }
   }, [commandOpen, eyraOpen]);
 
@@ -293,14 +297,14 @@ export default function AppLayout() {
               );
             })}
 
-            <div ref={toolsRef} className="relative">
+            <div ref={toolsRef}>
               <button ref={desktopToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen}
                 className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${toolsActive ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'}`}>
                 <LayoutGrid size={14} aria-hidden="true" />All tools<ChevronDown size={12} className={`transition-transform ${toolsOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {toolsOpen && (
-                <div className="absolute left-0 top-full mt-3 w-[min(43rem,calc(100vw-2rem))] rounded-[24px] border border-border/80 bg-popover p-5 shadow-2xl shadow-primary/10" role="region" aria-label="All tools quick finder">
+                <div className="absolute left-1/2 top-[4.75rem] mt-3 w-[min(43rem,calc(100vw-2rem))] -translate-x-1/2 rounded-[24px] border border-border/80 bg-popover p-5 shadow-2xl shadow-primary/10" role="region" aria-label="All tools quick finder">
                   <label className="relative block">
                     <span className="sr-only">Search EYLO tools</span>
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -324,7 +328,7 @@ export default function AppLayout() {
           </nav>
 
           <div className="ml-auto hidden items-center gap-2 md:flex">
-            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
+            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
@@ -338,8 +342,12 @@ export default function AppLayout() {
             </button>
           </div>
 
+          <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger
+            className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:ml-0 lg:hidden">
+            <Search size={19} aria-hidden="true" />
+          </button>
           <button ref={mobileToggleRef} type="button" onClick={() => { if (mobileOpen) closeMobileNavigation(); else setMobileOpen(true); }} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls="mobile-navigation-panel"
-            className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:hidden">
+            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:hidden">
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
@@ -359,7 +367,7 @@ export default function AppLayout() {
                 <span className="flex-1">Browse all tools<span className="mt-0.5 block text-xs font-normal text-muted-foreground">See every feature and what it does</span></span>
               </Link>
               <div className="my-4 flex items-center justify-end gap-3"><ThemeToggle variant="workspace" /><ServiceStatus /></div>
-              <button type="button" onClick={() => setCommandOpen(true)} className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Search size={16} />Search everything <span className="ml-auto text-xs text-muted-foreground">⌘/Ctrl K</span></button>
+              <button type="button" onClick={() => setCommandOpen(true)} aria-haspopup="dialog" className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium"><Search size={16} />Search everything <span className="ml-auto text-xs text-muted-foreground">⌘/Ctrl K</span></button>
               <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls="mobile-tool-directory" className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-3 text-sm font-semibold"><span>All tools</span><ChevronDown size={16} className={toolsOpen ? 'rotate-180' : ''} /></button>
               {toolsOpen && <div id="mobile-tool-directory" className="mt-3 space-y-4 rounded-2xl border border-border/70 bg-card p-3">
                 <label className="block"><span className="sr-only">Find a tool</span><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} placeholder="What do you want to do?…" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base" /></label>
