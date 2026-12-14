@@ -1,3 +1,4 @@
+import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -338,7 +339,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             {results.length} verified records
           </span>
           <span>Source: {sourceMeta.source}</span>
-          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success.</span>
+          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success. Deadline filters use UTC calendar dates, not official closing times. Check the notice and current status before applying.</span>
           {sourceMeta.partial_results && <span className="text-amber-300">One official provider was unavailable; results may be incomplete.</span>}
           <span>Retrieved {new Date(sourceMeta.retrieved_at).toLocaleString()}</span>
         </div>
@@ -346,7 +347,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
       {hasSearched && !loading && results.length > 0 && <div className="mb-4 grid gap-2 sm:grid-cols-3">
         <select value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} aria-label="Filter calls by deadline" className="min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm text-foreground">
-          <option value="all">All deadlines</option><option value="active">Not expired / deadline unknown</option><option value="expired">Expired</option>
+          <option value="all">All deadlines</option><option value="active">Date today or later (UTC)</option><option value="expired">Date passed (UTC)</option><option value="unknown">Unknown / ambiguous date</option>
         </select>
         <input value={fieldFilter} onChange={(event) => setFieldFilter(event.target.value)} placeholder="Filter by research field" aria-label="Filter by research field" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
         <input value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} placeholder="Filter by country or eligibility" aria-label="Filter by country" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
@@ -453,7 +454,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             {opp.difficulty === 'Unranked' ? 'Difficulty unranked' : `AI difficulty estimate: ${opp.difficulty}`}
                           </span>
                         )}
-                        {opp.deadline_days !== null && opp.deadline_days < 0 && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Expired</span>}
+                        {fundingDeadlineState(opp).dateState === 'expired' && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Date passed</span>}
                         {opp.country && <span className="text-[10px] text-muted-foreground">{opp.country}</span>}
                       </div>
                       <h4 className="font-semibold text-sm text-foreground mb-1">{opp.title}</h4>

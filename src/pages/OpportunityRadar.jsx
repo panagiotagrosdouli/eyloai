@@ -1,3 +1,4 @@
+import { fundingDateSignals } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { savedChallengeKey } from '@/lib/challenge-records.mjs';
@@ -313,7 +314,8 @@ Rules:
     }
   };
 
-  const filteredFeed = feed.filter(o => {
+  const datedFeed = feed.map(o => ({ ...o, ...fundingDateSignals(o) }));
+  const filteredFeed = datedFeed.filter(o => {
     if (filter === 'All') return true;
     if (filter === 'New') return o.is_new;
     if (filter === 'Expiring') return o.is_expiring;
@@ -369,6 +371,8 @@ Rules:
           </span>
           <span>{sourceMeta.source}</span>
           <span>Retrieved {new Date(sourceMeta.retrieved_at).toLocaleString()}</span>
+          {sourceMeta.partial_results && <span>One official provider was unavailable; coverage is incomplete.</span>}
+          <span>Date signals use UTC calendar days and retrieved status, not verified closing times or eligibility.</span>
         </div>
       )}
 
@@ -404,8 +408,8 @@ Rules:
         {[
           { label: 'Opportunities Found', value: feed.length, icon: Award, color: 'text-primary' },
           { label: 'High relevance (80+)', value: feed.filter(o => o.match_score >= 80).length, icon: Star, color: 'text-amber-400' },
-          { label: 'Expiring Soon', value: feed.filter(o => o.is_expiring).length, icon: Clock, color: 'text-red-400' },
-          { label: 'New This Week', value: feed.filter(o => o.is_new).length, icon: Zap, color: 'text-green-400' },
+          { label: 'Open / due within 60 days', value: datedFeed.filter(o => o.is_expiring).length, icon: Clock, color: 'text-red-400' },
+          { label: 'Opened in last 7 days', value: datedFeed.filter(o => o.is_new).length, icon: Zap, color: 'text-green-400' },
         ].map(s => {
           const Icon = s.icon;
           return (
@@ -505,8 +509,8 @@ Rules:
                   {f}
                   {f !== 'All' && (
                     <span className="ml-1.5 opacity-50">
-                      {f === 'New' ? feed.filter(o => o.is_new).length :
-                       f === 'Expiring' ? feed.filter(o => o.is_expiring).length :
+                      {f === 'New' ? datedFeed.filter(o => o.is_new).length :
+                       f === 'Expiring' ? datedFeed.filter(o => o.is_expiring).length :
                        f === 'High relevance' ? feed.filter(o => o.match_score >= 80).length :
                        f === 'Grants' ? feed.filter(o => o.type === 'grant').length :
                        feed.filter(o => o.type === 'call').length}
@@ -530,9 +534,7 @@ Rules:
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1 ${cfg.color}`}>
                             <Icon size={9} /> {cfg.label}
                           </span>
-                          {opp.priority === 'high' && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 font-semibold">High Priority</span>
-                          )}
+
                           {opp.is_new && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 font-semibold">New</span>
                           )}
@@ -620,13 +622,13 @@ Rules:
             </div>
 
             {/* Top 3 urgent */}
-            {feed.filter(o => o.is_expiring || o.priority === 'high').length > 0 && (
+            {datedFeed.filter(o => o.is_expiring).length > 0 && (
               <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-400 mb-2 flex items-center gap-1.5">
                   <AlertCircle size={10} /> Act Now
                 </p>
                 <div className="space-y-2">
-                  {feed.filter(o => o.is_expiring || o.priority === 'high').slice(0, 3).map((o, i) => (
+                  {datedFeed.filter(o => o.is_expiring).slice(0, 3).map((o, i) => (
                     <div key={i} className="p-2 rounded-lg bg-amber-500/5 border border-amber-500/10">
                       <p className="text-xs font-medium">{o.title}</p>
                       <p className="text-[10px] text-muted-foreground">{o.deadline} · {o.amount}</p>
