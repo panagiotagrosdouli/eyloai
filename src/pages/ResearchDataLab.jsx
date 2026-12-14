@@ -30,7 +30,7 @@ import {
   summarizeResearchNumericByCategory,
 } from '@/lib/research-data.mjs';
 import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data-wilcoxon.mjs';
-import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
+import { auditResearchDataQuality, prepareQualityAuditExport } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
 import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '@/lib/research-catalog.mjs';
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
@@ -595,14 +595,17 @@ function OwnedResearchDataLab({ user }) {
     if (!quality) return;
     // Only aggregate counts and column names are included; never raw rows.
     const blob = new Blob([JSON.stringify({
-      format: 'eylo-local-data-quality-v1',
+      format: 'eylo-local-data-quality-v2',
       generated_at: new Date().toISOString(),
       file_name: filename,
       disclosure: {
         minimum_cell_size: minimumCellSize,
+        count_masking: 'Positive counts or their complements below k are null; associated missing percentages are null.',
+        flags_and_notes_omitted: minimumCellSize > 1,
+        file_dimensions_and_column_names_unmasked: true,
         aggregate_only_output_guarantees_anonymity: false,
       },
-      audit: quality,
+      audit: prepareQualityAuditExport(quality, minimumCellSize),
       provenance: fileDigest && dataset
         ? buildResearchDataProvenance({
           fileName: filename, byteLength: fileBytes, sha256: fileDigest,
@@ -882,7 +885,7 @@ function OwnedResearchDataLab({ user }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="data-quality-title" className="text-lg font-semibold">Missing-data and consistency audit</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Descriptive, local-only review. No missing values are imputed and identical rows are not automatically deleted.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Descriptive, local-only review. No missing values are imputed and identical rows are not automatically deleted. This on-device table shows exact counts.</p>
                 </div>
                 <button type="button" onClick={exportQualityReport}
                   className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
@@ -927,7 +930,7 @@ function OwnedResearchDataLab({ user }) {
                   {quality.notes.map(note => <li key={note}>{note}</li>)}
                 </ul>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">{quality.disclaimer} The JSON export includes column names and aggregates but no raw dataset rows.</p>
+              <p className="mt-3 text-xs text-muted-foreground">{quality.disclaimer} The JSON export includes column names and aggregates but no raw dataset rows. At k={minimumCellSize}, positive counts and their complements below k are masked, along with associated missing percentages. Flags and notes are omitted when k is greater than 1. File dimensions, names and fingerprints can still be sensitive; this is not anonymization.</p>
             </section>
           )}
 
