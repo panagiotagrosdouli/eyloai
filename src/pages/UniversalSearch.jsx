@@ -4,34 +4,39 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { UNIVERSAL_SEARCH_PAGE_SIZE, UNIVERSAL_SEARCH_SOURCES } from '@/lib/universal-search-domain.mjs';
 import { searchWorkspaceSource } from '@/services/universal-search';
+import { currentSearchSnapshot } from '@/lib/workspace-search-session.mjs';
 
 const LABELS = { all: 'All sources', Project: 'Projects', Note: 'Notes', LifeTask: 'Tasks and study', LifeGoal: 'Goals', FlashcardDeck: 'Flashcards', LearningCourse: 'Learning courses', LearningLesson: 'Learning lessons', CalendarEvent: 'Calendar', SavedPaper: 'Saved research', Idea: 'Ideas', EyloFile: 'EYLO Files' };
 
 export default function UniversalSearch() {
   const { user } = useAuth();
-  const generation = useRef(0);
-  const [sourcePages, setSourcePages] = useState({});
   const [searchParams] = useSearchParams();
   const incomingQuery = searchParams.get('q') || '';
+  return user?.id ? <OwnedUniversalSearch key={JSON.stringify([user.id, incomingQuery])} ownerId={user.id} incomingQuery={incomingQuery} /> : null;
+}
+
+function OwnedUniversalSearch({ ownerId, incomingQuery }) {
+  const generation = useRef(0);
+  const [snapshot, setSnapshot] = useState(null);
   const [query, setQuery] = useState(incomingQuery);
-  useEffect(() => { setQuery(incomingQuery); setPages({}); }, [incomingQuery]);
   const [source, setSource] = useState('all');
   const [pages, setPages] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState([]);
+  const activeSnapshot = currentSearchSnapshot(snapshot, query, source, pages);
+  const sourcePages = activeSnapshot?.sourcePages || {};
+  const failed = activeSnapshot?.failed || [];
+  const loading = query.trim().length >= 2 && query.trim().length <= 200 && !activeSnapshot;
   const eligibleSources = source === 'all' ? UNIVERSAL_SEARCH_SOURCES : [source];
 
   useEffect(() => {
     generation.current += 1;
-    setSourcePages({}); setFailed([]);
+    setSnapshot(null);
     const currentGeneration = generation.current;
     const term = query.trim();
-    if (!user?.id || term.length < 2 || term.length > 200) { setLoading(false); return undefined; }
+    if (term.length < 2 || term.length > 200) return undefined;
     const controller = new AbortController();
-    setLoading(true);
     const timer = setTimeout(async () => {
       const results = await Promise.allSettled(eligibleSources.map(name => searchWorkspaceSource({
-        source: name, query: term, page: pages[name] || 1, pageSize: UNIVERSAL_SEARCH_PAGE_SIZE, signal: controller.signal,
+        ownerId, source: name, query: term, page: pages[name] || 1, pageSize: UNIVERSAL_SEARCH_PAGE_SIZE, signal: controller.signal,
       })));
       if (currentGeneration !== generation.current || controller.signal.aborted) return;
       const next = {};
@@ -40,10 +45,10 @@ export default function UniversalSearch() {
         if (result.status === 'fulfilled') next[eligibleSources[index]] = result.value;
         else failures.push(eligibleSources[index]);
       });
-      setSourcePages(next); setFailed(failures); setLoading(false);
+      setSnapshot({ query, source, pages, sourcePages: next, failed: failures });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [user?.id, query, source, pages]);
+  }, [ownerId, query, source, pages]);
 
   const availableTotal = Object.values(sourcePages).reduce((sum, result) => sum + result.total, 0);
 
