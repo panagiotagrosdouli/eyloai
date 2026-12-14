@@ -230,6 +230,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
       </header>
 
       <label className="mb-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={citationsOnly} onChange={event => { setCitationsOnly(event.target.checked); setSelectedNode(null); }} /> Citation Network only (recorded citation links)</label>
+      {graph.coverage.ambiguousSavedIdentities > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Withheld {graph.coverage.ambiguousSavedIdentities} ambiguous saved record identities in the loaded collections. Their links are not shown; refresh and review duplicate records.</p>}
       {graph.coverage.ambiguousCitationIdentities > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Citation links involving {graph.coverage.ambiguousCitationIdentities} duplicate OpenAlex work identities were withheld. Review duplicate Library records.</p>}
       {partialNotice && <p role="status" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">{partialNotice}</p>}
       {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"><span>{loadError}</span><button type="button" onClick={loadGraph} className="font-semibold text-primary underline">Retry</button></div>}
