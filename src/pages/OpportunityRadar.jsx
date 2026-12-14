@@ -534,9 +534,7 @@ Rules:
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1 ${cfg.color}`}>
                             <Icon size={9} /> {cfg.label}
                           </span>
-                          {opp.priority === 'high' && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 font-semibold">High Priority</span>
-                          )}
+
                           {opp.is_new && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 font-semibold">New</span>
                           )}

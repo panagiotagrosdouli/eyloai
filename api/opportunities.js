@@ -75,7 +75,7 @@ async function fetchGrantDetail(hit) {
       categories: (record.fundingActivityCategories || []).map((item) => item.description).filter(Boolean),
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      ...fundingDateSignals({ deadline, open_date: openDate, status }),
+      ...fundingDateSignals({ deadline, open_date: openDate, status, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   } catch {
@@ -95,7 +95,7 @@ async function fetchGrantDetail(hit) {
       categories: [],
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      ...fundingDateSignals({ deadline: hit.closeDate, open_date: hit.openDate, status: hit.oppStatus }),
+      ...fundingDateSignals({ deadline: hit.closeDate, open_date: hit.openDate, status: hit.oppStatus, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   }
