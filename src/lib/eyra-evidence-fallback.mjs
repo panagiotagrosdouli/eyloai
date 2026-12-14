@@ -1,5 +1,5 @@
 import { isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
-import { describeEyraFailure } from './eyra-failure-guidance.mjs';
+import { describeEyraFailure, isEyraSessionFailure, isEyraToolOutcomeUncertain } from './eyra-failure-guidance.mjs';
 
 // Retrieved provider metadata is not an independently authenticated publication
 // or verification of the scientific claims in its abstract.
@@ -11,7 +11,9 @@ const safeMarkdownText = value => String(value ?? '')
 export function buildEvidenceOnlyFallback(evidence, error) {
   const records = Array.isArray(evidence?.sources) ? evidence.sources : [];
   const sources = records.filter(source => source && isSafeEyraSourceUrl(source.url));
-  const authIssue = error?.status === 401 || /auth|session|sign in/i.test(error?.message || '');
+  // Never infer an authentication failure from untrusted provider free text.
+  const authIssue = isEyraSessionFailure(error);
+  const uncertainAction = isEyraToolOutcomeUncertain(error);
   // Do not claim that evidence was retrieved for a greeting or failed search.
   if (!sources.length) {
     return [
@@ -22,8 +24,10 @@ export function buildEvidenceOnlyFallback(evidence, error) {
       describeEyraFailure(error),
       '',
       evidence?.attempted
-        ? 'No usable source records were returned. Retrieval failure and absence of results must not be confused; retry or inspect a provider directly.'
-        : 'No external retrieval was requested. Retry after the service is available; no evidence-based answer is available.',
+        ? 'No usable source records were returned. Retrieval failure and absence of results must not be confused; inspect a provider directly.'
+        : uncertainAction
+          ? 'No external retrieval was requested. Inspect saved records before requesting another workspace action.'
+          : 'No external retrieval was requested. No evidence-based answer is available.',
       ...(authIssue ? ['Refresh your secure session before requesting a new AI synthesis.'] : []),
     ].join('\n');
   }
