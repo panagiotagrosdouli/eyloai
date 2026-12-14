@@ -37,7 +37,7 @@ export function createEyraMemoryForOwner({ ownerId, config, request, readJson, s
   return {
     async read() {
       const preference = await send('eyra_memory_preferences', { ...ownerFilter, select: 'user_id,long_term_memory_enabled', limit: '2' });
-      if (!Array.isArray(preference) || preference.length > 1) throw uncertain();
+      if (!Array.isArray(preference) || preference.length > 1 || (preference.length === 1 && !preference[0])) throw uncertain();
       const saved = await send('eyra_memories', { ...ownerFilter, select: fields, order: 'updated_date.desc,id.desc', limit: String(MEMORY_LIST_LIMIT) });
       return verifyMemoryView(preference[0] ?? null, saved, ownerId);
     },

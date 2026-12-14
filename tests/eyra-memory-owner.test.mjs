@@ -33,6 +33,7 @@ test('read uses explicit owner filters and a bounded list, including disabled me
   assert.equal(f.calls[1].url.searchParams.get('limit'), '50');
   for (const saved of [[row,row], [{...row,user_id:other}], null]) await assert.rejects(fixture([[preference],saved]).api.read());
   await assert.rejects(fixture([[preference, preference]]).api.read());
+  await assert.rejects(fixture([[null]]).api.read());
 });
 test('consent requires verified matching owner and boolean', async () => {
   const f = fixture([preference]);
