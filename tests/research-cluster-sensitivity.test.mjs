@@ -17,3 +17,10 @@ test('unavailable scenario remains explicit alongside feasible scenario', () => 
   assert.equal(rows[0].totalParticipants,undefined);
   assert.equal(rows[1].available,true);
 });
+
+test('whole-cluster attrition is held fixed across ICC sensitivity scenarios', () => {
+  const rows=planClusterIccSensitivity({...base,clusterAttritionBasisPoints:2000,iccText:'0.1\n0\n0.05'});
+  assert.deepEqual(rows.map(row=>[row.clustersPerArm,row.recruitedClustersPerArm,row.totalParticipantsToRecruit]),[[12,15,300],[7,9,180],[10,13,260]]);
+  assert.ok(rows.every(row=>row.clusterAttritionBasisPoints===2000));
+  assert.throws(()=>planClusterIccSensitivity({...base,clusterAttritionBasisPoints:9501,iccText:'0\n.1'}));
+});

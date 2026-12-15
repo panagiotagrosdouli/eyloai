@@ -92,6 +92,30 @@ export async function listDueQueueIntents(identity, now, limit = 5) {
   return jobs.sort((a,b) => a.notBefore - b.notBefore || a.requestId.localeCompare(b.requestId));
 }
 
+/** Read expired running leases without dispatch, retry, or mutation.
+ * All rows must validate before a recovery caller may attempt a transition.
+ */
+export async function listExpiredQueueIntents(identity, now, limit = 5) {
+  const owner = ownerId(identity);
+  if (!integer(now) || now > Number.MAX_SAFE_INTEGER - 60000 || !Number.isInteger(limit) || limit < 1 || limit > 8) throw new Error('QUEUE_INVALID_EXPIRY_QUERY');
+  const rows = await request(identity, 'GET', {
+    user_id: 'eq.' + owner, status: 'eq.running', lease_until_ms: 'lte.' + now,
+    select: FIELDS, order: 'lease_until_ms.asc,request_id.asc', limit: String(limit),
+  });
+  if (rows.length > limit) throw new Error('QUEUE_INVALID_RECEIPT');
+  const seen = new Set(), jobs = [];
+  for (const row of rows) {
+    const job = fromRow(row);
+    if (job.ownerId !== owner || job.requestId !== job.requestId.toLowerCase() || seen.has(job.requestId)
+      || job.status !== 'running' || job.leaseId !== job.leaseId?.toLowerCase()
+      || job.leaseUntil > now || job.leaseUntil <= job.notBefore
+      || job.version < 2 || job.version >= Number.MAX_SAFE_INTEGER) throw new Error('QUEUE_INVALID_RECEIPT');
+    seen.add(job.requestId);
+    jobs.push(job);
+  }
+  return jobs.sort((a,b) => a.leaseUntil - b.leaseUntil || a.requestId.localeCompare(b.requestId));
+}
+
 export async function persistQueueTransition(identity, requestId, event, now, expectedJob = null) {
   const owner = ownerId(identity);
   if (event?.ownerId!==owner) throw new Error('QUEUE_IDENTITY_REQUIRED');
