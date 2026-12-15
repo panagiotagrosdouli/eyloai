@@ -240,14 +240,15 @@ export function buildResearchProposalPrompt({ question, researchType, papers, pr
 
 function validateClaims(claims, allowedIds, label) {
   if (!Array.isArray(claims) || claims.length > 10) throw new Error(`${label} has an invalid claim list.`);
-  return claims.map(claim => {
+  return Array.from(claims, claim => {
     if (!claim || Object.keys(claim).some(key => !['heading', 'text', 'kind', 'source_ids'].includes(key))
       || typeof claim.heading !== 'string' || typeof claim.text !== 'string' || !claim.text.trim()
       || claim.heading.length > 180 || claim.text.length > 8000
       || !PROPOSAL_CLAIM_KINDS.includes(claim.kind) || !Array.isArray(claim.source_ids)) {
       throw new Error(`${label} contains an invalid statement.`);
     }
-    const ids = claim.source_ids.map(String);
+    const ids = Array.from(claim.source_ids);
+    if (ids.some(id => typeof id !== 'string' || !id.trim())) throw new Error(`${label} contains an invalid source identifier.`);
     if (new Set(ids).size !== ids.length || ids.some(id => !allowedIds.has(id))) throw new Error(`${label} cites a source that is not selected in this project.`);
     if (['source_fact', 'interpretation'].includes(claim.kind) && ids.length === 0) throw new Error(`${label} has a source-based claim without a citation.`);
     return { heading: claim.heading.trim(), text: claim.text.trim(), kind: claim.kind, source_ids: ids, origin: 'eyra' };
@@ -269,7 +270,10 @@ export function validateResearchProposalDraft(result, papers) {
     || !result.methodology_plan || Object.keys(result.methodology_plan).length !== METHODOLOGY_TOPICS.length) {
     throw new Error('EYRA returned an incomplete proposal structure.');
   }
-  const allowedIds = new Set(papers.map(paper => String(paper.id)));
+  const allowedIds = new Set(papers.filter(paper => paper && (
+    (typeof paper.id === 'string' && paper.id.trim()) ||
+    (typeof paper.id === 'number' && Number.isFinite(paper.id))
+  )).map(paper => String(paper.id)));
   const byId = new Map();
   for (const section of result.sections) {
     const validated = validateSection(section, allowedIds);

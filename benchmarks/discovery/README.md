@@ -38,9 +38,9 @@ This is **schema illustration, not real retrieved evidence**. In actual runs use
 1. Freeze retrieval snapshots before seeing or changing relevance grades.
 2. Run `node scripts/evaluate-discovery.mjs template path/to/results.json path/to/labels.json`. The command refuses to overwrite an existing annotation file.
 3. Have independent reviewers inspect the actual paper title/abstract and source page; assign each label a grade `0`, `1`, or `2`, an annotator identifier, and short justification. The template's `null` grade **must be replaced**. Avoid recording personally identifying information in reviewer identifiers.
-4. Adjudicate conflicting ratings to one final, versioned label per query/record; keep raw independent ratings separately. Include all top-10 results and any additional judged pooled records in the final judgment file.
+4. Adjudicate conflicting ratings to one final, versioned label per query/record; keep raw independent ratings separately. Include exactly the frozen candidate records in the final judgment file (see pool protocols below).
 5. Run `node scripts/evaluate-discovery.mjs evaluate path/to/results.json path/to/adjudicated-labels.json path/to/report.json`.
-6. Review results manually and report uncertainty intervals (e.g. query-level bootstrap 95% confidence intervals), per-domain performance, examples of false positives, duplicate records, source downtime, and limitations. Baseline comparisons should use paired query-level tests.
+6. The report writer refuses to overwrite an existing report, retrieval snapshot or label file. Choose a new output filename. Review results manually and report uncertainty intervals (e.g. query-level bootstrap 95% confidence intervals), per-domain performance, examples of false positives, duplicate records, source downtime, and limitations. Baseline comparisons should use paired query-level tests.
 
 ## Metrics and safeguards
 - **Precision@5** uses binary relevant = grade 2. The denominator is 5 even when fewer results appear.
@@ -82,8 +82,12 @@ node scripts/discovery-review.mjs finalize snapshot.json a.json b.json adjudicat
 node scripts/evaluate-discovery.mjs evaluate snapshot.json final.json report.json
 ```
 
-The final file is compatible with the existing scorer. Retain the raw review and adjudication files privately. Hashes bind the inputs, but cannot prove human independence or reviewer identity. This workflow covers the deduplicated top-ten record pool of one snapshot; pooled multi-system comparisons and actual reviewer recruitment remain separate work. No human grades have been collected by this implementation.
+The final file is compatible with the existing scorer. The scorer also checks the frozen query/title/year/URL fields and a nonempty justification; do not edit metadata when grading. Retain the raw review and adjudication files privately. Hashes bind the inputs, but cannot prove human independence or reviewer identity. This workflow covers either deduplicated top-ten records or an explicitly frozen comparative candidate pool. Automatic construction of a multi-system pool, paired analysis and actual reviewer recruitment remain separate work. No human grades have been collected by this implementation.
 
 ## Query-level uncertainty
 
 The evaluation command includes seeded 95% percentile bootstrap intervals for mean Precision@5, Precision@10, nDCG@10 and duplicate rate. The default is 2,000 replicates, sampling entire queries with replacement (not individual papers). The seed and sample size are recorded. With a single query, intervals are null. These descriptive intervals are conditional on the judged pool and do not account for reviewer uncertainty, representativeness or multiple comparisons. No human relevance labels are generated.
+
+## Explicit judgment-pool protocols
+
+Default snapshots score only unique retrieved top-10 records. For comparative evaluation, put a **unique** array of canonical candidate records in each query's `candidate_pool` before freezing and hashing the snapshot. Include all retrieved top-10 identities plus independently selected comparator records. Use the same frozen union for each compared system. Both template generators review the entire declared pool; the scorer rejects missing and foreign labels, duplicate pool identities, and retrieved records missing from the pool. nDCG's ideal ranking uses all grades in that declared pool; duplicate retrieved positions still earn zero additional gain. Do not mix protocols within an aggregate report or compare their nDCG values as if they shared a denominator. The current CLI scores one snapshot at a time; it does not automatically pool systems or calculate paired significance. Reports identify the protocol and include query-bootstrap intervals in both JSON and console output. No human grades are inferred.
