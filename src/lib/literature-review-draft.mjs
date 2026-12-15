@@ -1,4 +1,4 @@
-import { isSafeLiteratureSourceUrl } from './literature-review-protocol.mjs';
+import { isSafeLiteratureSourceUrl, validateBiasAppraisal } from './literature-review-protocol.mjs';
 
 function plain(value, limit = 6000) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
@@ -26,6 +26,7 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
     .map(paper => [String(paper.id), paper]));
   const included = [];
   const fullTextById = new Map();
+  const biasById = new Map();
   const seen = new Set();
   for (const screening of Array.isArray(protocol?.screening) ? protocol.screening : []) {
     const id = String(screening?.paper_id || '');
@@ -35,6 +36,8 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
     seen.add(id);
     included.push(paper);
     fullTextById.set(id, screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() ? 'Included after researcher full-text review' : 'Not assessed — candidate only');
+    const appraisal = validateBiasAppraisal(screening.bias_appraisal);
+    if (screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() && appraisal.ok) biasById.set(id, appraisal.value);
     if (included.length >= 100) break;
   }
   if (!included.length) throw new Error('Include at least one saved paper in the screening log before preparing an evidence outline.');
@@ -79,7 +82,11 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
       : '- Recorded source: No validated HTTP(S) URL available');
     lines.push('- Full-text status: ' + fullTextById.get(String(paper.id)));
     lines.push('- Extracted findings: **Not provided — review the original study**');
-    lines.push('- Methodological quality / bias: **Not assessed**');
+    const appraisal = biasById.get(String(paper.id));
+    if (appraisal) {
+      lines.push('- Risk of bias: researcher-authored appraisal, not independently verified');
+      for (const [label, value] of [['Instrument and version', appraisal.instrument], ['Scope', appraisal.scope], ['Judgment', appraisal.judgment], ['Rationale and source locations', appraisal.rationale]]) lines.push('  - ' + label + ': ' + markdown(value));
+    } else lines.push('- Methodological quality / bias: **Not assessed**');
     lines.push('');
   }
 
