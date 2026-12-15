@@ -799,8 +799,8 @@ try {
   const reviewProject = {
     id: 'graph-project-1',
     user_id: testUser.id,
-    created_at: '2026-11-10T00:00:00.000Z',
-    updated_at: '2026-11-10T00:00:00.000Z',
+    created_date: '2026-11-10T00:00:00.000Z',
+    updated_date: '2026-11-10T00:00:00.000Z',
     data: { title: 'Graph project' },
   };
   let protocolSaves = 0;
@@ -822,7 +822,10 @@ try {
       const patch = request.postDataJSON();
       assert.equal(url.searchParams.get('id'), 'eq.graph-project-1');
       assert.equal(patch.data.review_protocol.question, 'How do graph-based evidence tools support source tracing?');
+      assert.equal(url.searchParams.get('user_id'), `eq.${testUser.id}`);
+      assert.equal(url.searchParams.get('updated_date'), `eq.${reviewProject.updated_date}`);
       reviewProject.data = { ...reviewProject.data, ...patch.data };
+      reviewProject.updated_date = new Date(Date.parse(reviewProject.updated_date) + 1000).toISOString();
       protocolSaves++;
       await sendAuthJson(route, reviewProject);
       return;
@@ -1124,7 +1127,7 @@ try {
   let workplanData = { title: 'Workplan E2E project', goal: 'Verify project task persistence', status: 'active', plan_items: [] };
   let workplanVersion = '2026-11-12T00:00:00.000Z';
   const workplanRow = () => ({
-    id: workplanId, user_id: testUser.id, created_at: '2026-11-11T00:00:00.000Z', updated_at: workplanVersion,
+    id: workplanId, user_id: testUser.id, created_date: '2026-11-11T00:00:00.000Z', updated_date: workplanVersion,
     data: workplanData,
   });
   let workplanWrites = 0;
