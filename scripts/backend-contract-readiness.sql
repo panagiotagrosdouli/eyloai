@@ -11,7 +11,8 @@ WITH expected(signature) AS (VALUES
  ('public.search_learning_records(text,text,integer,integer)'),
  ('public.submit_supervision_snapshot(uuid,uuid,text,text)')
 ), rpc AS (
- SELECT signature, to_regprocedure(signature) AS oid FROM expected
+ SELECT signature, p.oid FROM expected
+ LEFT JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(signature) AND p.prokind='f'
 ), memory(name) AS (VALUES ('public.eyra_memory_preferences'),('public.eyra_memories')),
 memory_status AS (
  SELECT name, to_regclass(name) AS oid FROM memory
@@ -23,10 +24,14 @@ SELECT jsonb_build_object(
    'authenticated_execute',coalesce(has_function_privilege('authenticated',oid,'EXECUTE'),false),
    'anon_execute',coalesce(has_function_privilege('anon',oid,'EXECUTE'),false))) FROM rpc),
  'memory_tables', (SELECT jsonb_object_agg(name,jsonb_build_object(
-   'present',m.oid IS NOT NULL,
-   'rls_enabled',coalesce(c.relrowsecurity,false))) FROM memory_status m LEFT JOIN pg_class c ON c.oid=m.oid),
+   'present',c.oid IS NOT NULL,
+   'rls_enabled',coalesce(c.relrowsecurity,false))) FROM memory_status m
+   LEFT JOIN pg_catalog.pg_class c ON c.oid=m.oid AND c.relkind IN ('r','p')),
  'supervision_columns', (SELECT jsonb_object_agg(name,exists(
-   SELECT 1 FROM information_schema.columns WHERE table_schema='public'
-   AND table_name='eylo_peer_submissions' AND column_name=name))
+   SELECT 1 FROM pg_catalog.pg_class c
+   JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+   JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+   WHERE n.nspname='public' AND c.relname='eylo_peer_submissions'
+   AND c.relkind IN ('r','p') AND a.attname=name AND a.attnum>0 AND NOT a.attisdropped))
    FROM (VALUES ('authorization_connection_id'),('request_id')) AS expected_columns(name))
 ) AS backend_contract_report;
