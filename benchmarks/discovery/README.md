@@ -83,3 +83,7 @@ node scripts/evaluate-discovery.mjs evaluate snapshot.json final.json report.jso
 ```
 
 The final file is compatible with the existing scorer. Retain the raw review and adjudication files privately. Hashes bind the inputs, but cannot prove human independence or reviewer identity. This workflow covers the deduplicated top-ten record pool of one snapshot; pooled multi-system comparisons and actual reviewer recruitment remain separate work. No human grades have been collected by this implementation.
+
+## Query-level uncertainty
+
+The evaluation command includes seeded 95% percentile bootstrap intervals for mean Precision@5, Precision@10, nDCG@10 and duplicate rate. The default is 2,000 replicates, sampling entire queries with replacement (not individual papers). The seed and sample size are recorded. With a single query, intervals are null. These descriptive intervals are conditional on the judged pool and do not account for reviewer uncertainty, representativeness or multiple comparisons. No human relevance labels are generated.
