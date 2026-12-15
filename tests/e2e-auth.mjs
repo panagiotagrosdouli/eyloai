@@ -333,11 +333,17 @@ try {
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 1,
     'Replacing the active file must not silently erase its separately saved catalog metadata');
   await dataLab.getByRole('button', { name: 'Remove study.csv from catalog' }).click();
+  // The list is temporarily hidden while the mutation is pending. Wait for the
+  // verified deletion receipt and refresh, not merely for the item to disappear.
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
   await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).waitFor({ state: 'detached' });
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 0,
     'Removing a catalog entry must remove its saved fingerprint');
   assert.equal(catalogRows.length, 0, 'Removing a catalog entry must delete its cloud metadata');
   await dataLab.getByRole('button', { name: 'Save metadata to Data Catalog' }).click();
+  await dataLab.getByRole('status').filter({ hasText: 'Dataset metadata saved to your EYLO workspace.' }).waitFor();
+  assert.equal(catalogRows.length, 1, 'The modified dataset must be saved before bulk removal');
+  assert.ok(JSON.stringify(catalogRows).includes(digestOf(modifiedCsv)));
   await dataLab.getByRole('button', { name: 'Remove loaded entries' }).click();
   await dataLab.getByRole('alertdialog', { name: 'Remove the loaded catalog entries?' }).getByRole('button', { name: 'Confirm removal' }).click();
   await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
