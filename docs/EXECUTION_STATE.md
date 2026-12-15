@@ -220,3 +220,7 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 
 - #1047 merged externally; pinned main c8639cc60d957d94cdbd9ba6c54f5042bd0f5db6. #1049 adds exact registry metadata and 53 local SQL fingerprints: 2 exact, 19 alias candidates with identical content, 1 same-name divergent SQL, 3 restore entries without local content match. 32 local files lack matching remote fingerprints; legacy duplicate version 20260803. 44 historical hashes reused only for identical Git blobs; 9 newly computed. No schema equivalence, history repair or migration execution. Native CLI and isolated staging remain unverified.
 - #1046 is a parallel TEST ONLY aggregate for #1037/#1044/#1045; do not merge. Reconcile CI before individual changes. Release remains NO-GO.
+
+### Benchmark evidence integrity follow-up — 2026-12-15
+
+- #1044 latest head f157a0b01a798a2ac4ff35d126ebb9c14faa1baa: direct scoring binds query/title/year/URL to the frozen candidate metadata, requires judgment justification, rejects empty snapshots and refuses to overwrite inputs or existing reports. New CLI integration tests exercise direct and independent/adjudicated workflows and invalid inputs. Native Node 22.16.0 16/16 passed (13 scorer + 3 CLI tests); nine involved Git blob hashes verified against exact head tree. Synthetic cases, not human validation. #1046 is pinned to older #1044 head; combined validation must account for the newer commit. No merge or deployment. Local PostgreSQL/psql/Docker/Supabase CLI unavailable; staging remains unverified.
