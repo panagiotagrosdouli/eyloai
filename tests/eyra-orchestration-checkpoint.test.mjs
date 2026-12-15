@@ -37,10 +37,10 @@ test('every unsuccessful terminal state halts any new approval suggestions',()=>
  assert.equal(check([run(1,'running')],[action(1,'failed')]).status,'needs_review');
 });
 test('foreign, mismatched and duplicate run receipts fail closed',()=>{
- for(const rows of [[{...run(1),user_id:id(99)}],[{...run(1),request_hash:'a'.repeat(64)}],[{...run(1),request_id:id(90)}],[{...run(1),id:[id(11)]}],[run(1),run(1)],[run(1),{...run(3),id:run(1).id}],Array(1),[{...run(1),status:'unknown'}]]) assert.throws(()=>check(rows),/INVALID_RUN_RECEIPT/);
+ for(const rows of [[{...run(1),user_id:id(99)}],[{...run(1),request_hash:'a'.repeat(64)}],[{...run(1),request_id:id(90)}],[{...run(1),id:[id(11)]}],[run(1),run(1)],[run(1),{...run(3),id:run(1).id}],Array(1),[{...run(1),status:'unknown'}]]) assert.throws(()=>check(rows),/INVALID_RUN_RECEIPT|INVALID_LEDGER_SNAPSHOT/);
 });
 test('foreign, orphaned, mismatched and duplicated action receipts fail closed',()=>{
- for(const rows of [[{...action(1),user_id:id(99)}],[{...action(1),run_id:id(90)}],[{...action(1),tool_name:'project.create'}],[{...action(1),call_id:'different'}],[{...action(1),arguments_hash:'f'.repeat(64)}],[action(1),action(1)],[action(1),{...action(3),id:action(1).id}],Array(1),[{...action(1),status:'unknown'}]]) assert.throws(()=>check([run(1),run(3)],rows),/INVALID_ACTION_RECEIPT/);
+ for(const rows of [[{...action(1),user_id:id(99)}],[{...action(1),run_id:id(90)}],[{...action(1),tool_name:'project.create'}],[{...action(1),call_id:'different'}],[{...action(1),arguments_hash:'f'.repeat(64)}],[action(1),action(1)],[action(1),{...action(3),id:action(1).id}],Array(1),[{...action(1),status:'unknown'}]]) assert.throws(()=>check([run(1),run(3)],rows),/INVALID_ACTION_RECEIPT|INVALID_LEDGER_SNAPSHOT/);
 });
 test('completed or running work with unfulfilled prerequisites is inconsistent',()=>{
  for(const status of ['running','completed','failed']) assert.throws(()=>check([run(2,status)],[action(2)]),/DEPENDENCY_STATE_CONFLICT/);
@@ -51,4 +51,28 @@ test('all bound successful receipts finish plan without exposing response or act
 });
 test('missing or oversized snapshot cannot masquerade as an empty successful read',()=>{
  for(const snapshot of [null,{}, {runs:[],actions:null},{runs:Array(4).fill(run(1)),actions:[]}]) assert.throws(()=>reconcileOrchestrationCheckpoint(owner,input(),manifest.planHash,snapshot),/INVALID_LEDGER_SNAPSHOT/);
+});
+
+test('receipt fields must be explicit own data and getters cannot participate in reconciliation',()=>{
+ let touched=0;
+ const getterRun={...run(1)};
+ Object.defineProperty(getterRun,'status',{enumerable:true,get(){touched++;return 'completed';}});
+ const getterAction={...action(1)};
+ Object.defineProperty(getterAction,'status',{enumerable:true,get(){touched++;return 'succeeded';}});
+ assert.throws(()=>check([Object.create(run(1))],[action(1)]),/INVALID_RUN_RECEIPT/);
+ assert.throws(()=>check([getterRun],[action(1)]),/INVALID_RUN_RECEIPT/);
+ assert.throws(()=>check([run(1)],[Object.create(action(1))]),/INVALID_ACTION_RECEIPT/);
+ assert.throws(()=>check([run(1)],[getterAction]),/INVALID_ACTION_RECEIPT/);
+ const disguised=[];Object.defineProperty(disguised,'0',{enumerable:true,get(){touched++;return run(1);}});
+ assert.throws(()=>check(disguised,[action(1)]),/INVALID_LEDGER_SNAPSHOT/);
+ const snapshot={actions:[]};Object.defineProperty(snapshot,'runs',{enumerable:true,get(){touched++;return [];}});
+ assert.throws(()=>reconcileOrchestrationCheckpoint(owner,input(),manifest.planHash,snapshot),/INVALID_LEDGER_SNAPSHOT/);
+ assert.equal(touched,0);
+});
+test('extra receipt metadata does not leak or override the exact owner and tool binding',()=>{
+ const r=check([Object.assign(Object.create(null),run(1),{response_text:'private'})],[Object.assign(Object.create(null),action(1),{outcome:{private:'secret'}})]);
+ assert.deepEqual(r.completed,['projects']);
+ assert.doesNotMatch(JSON.stringify(r),/private|secret/);
+ const decorated=[run(1)];decorated.untrusted=true;
+ assert.throws(()=>check(decorated,[action(1)]),/INVALID_LEDGER_SNAPSHOT/);
 });
