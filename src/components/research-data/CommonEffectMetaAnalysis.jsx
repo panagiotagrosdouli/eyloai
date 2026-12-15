@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import ResearchForestPlot from './ResearchForestPlot.jsx';
-import { researchCommonEffectMetaAnalysis } from '@/lib/research-data-meta-analysis.mjs';
+import ResearchFunnelPlot from './ResearchFunnelPlot.jsx';
+import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity } from '@/lib/research-data-meta-analysis.mjs';
 
 export default function CommonEffectMetaAnalysis({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
   const [study, setStudy] = useState('');
@@ -10,6 +11,9 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
   const [confirmedDataset, setConfirmedDataset] = useState(null);
   const confirmed = Boolean(dataset && confirmedDataset === dataset);
   const result = useMemo(() => researchCommonEffectMetaAnalysis(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }), [dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
+  const [sensitivityContext, setSensitivityContext] = useState(null);
+  const showSensitivity = Boolean(sensitivityContext && sensitivityContext.dataset === dataset && sensitivityContext.study === study && sensitivityContext.effect === effect && sensitivityContext.se === se && sensitivityContext.model === model && sensitivityContext.minimumCellSize === minimumCellSize && sensitivityContext.confidenceLevel === confidenceLevel && confirmed);
+  const sensitivity = useMemo(() => showSensitivity ? researchMetaAnalysisSensitivity(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }) : null, [showSensitivity, dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
   const fmt = value => new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 }).format(value);
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="meta-analysis-title">
@@ -21,7 +25,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
           { label: 'Effect estimate', value: effect, setter: setEffect, columns: numericColumns },
           { label: 'Standard error', value: se, setter: setSe, columns: numericColumns },
         ].map(({ label, value, setter, columns }) => <label key={label} className="text-sm font-medium">{label}
-          <select value={columns.includes(value) ? value : ''} onChange={event => { setter(event.target.value); setConfirmedDataset(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
+          <select value={columns.includes(value) ? value : ''} onChange={event => { setter(event.target.value); setConfirmedDataset(null); setSensitivityContext(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
             <option value="">Choose column</option>
             {columns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
@@ -33,7 +37,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
           <option value="random-dl">Random effects (DerSimonian–Laird, normal CI)</option>
         </select>
       </label>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedDataset(event.target.checked ? dataset : null)} />I confirm that rows represent independent studies, estimates use the same scale and the selected synthesis model is scientifically appropriate.</label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => { setConfirmedDataset(event.target.checked ? dataset : null); setSensitivityContext(null); }} />I confirm that rows represent independent studies, estimates use the same scale and the selected synthesis model is scientifically appropriate.</label>
       {result.available ? <>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[['Studies', result.studies], ['Pooled effect', result.effect], ['Standard error', result.standardError], ['Cochran Q', result.q], ['Degrees of freedom', result.df], ['I² (%)', result.iSquared], ...(result.tauSquared === null ? [] : [['Between-study variance τ²', result.tauSquared]])].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold">{fmt(value)}</dd></div>)}
@@ -42,6 +46,16 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
         <p className="text-sm">{Math.round(confidenceLevel * 100)}% normal confidence interval: {fmt(result.lower)} to {fmt(result.upper)} (input effect scale).</p>
         <p className="text-xs leading-5 text-muted-foreground">{result.limitation}</p>
         <ResearchForestPlot dataset={dataset} effectColumn={effect} seColumn={se} result={result} />
+        <ResearchFunnelPlot dataset={dataset} studyColumn={study} effectColumn={effect} seColumn={se} result={result} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} model={model} />
+        <section className="space-y-2 rounded-lg border border-border p-3" aria-labelledby="meta-sensitivity-title">
+          <h3 id="meta-sensitivity-title" className="font-semibold">Leave-one-study-out sensitivity</h3>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={showSensitivity} onChange={event => setSensitivityContext(event.target.checked ? { dataset, study, effect, se, model, minimumCellSize, confidenceLevel } : null)} />Calculate sensitivity locally. I understand aggregate results may reveal individual-study information.</label>
+          {sensitivity && (sensitivity.available ? <div role="status" className="space-y-1 text-sm">
+            <p>{sensitivity.analyses} reduced analyses; pooled effect range: {fmt(sensitivity.minimumEffect)} to {fmt(sensitivity.maximumEffect)}.</p>
+            <p>Largest absolute change from full synthesis: {fmt(sensitivity.maxAbsoluteShift)}.</p>
+            <p className="text-xs text-muted-foreground">{sensitivity.limitation} These values are not included in the aggregate export.</p>
+          </div> : <p role="status" className="text-sm text-muted-foreground">{sensitivity.reason}</p>)}
+        </section>
         <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm" onClick={() => {
           const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
           const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'research-meta-analysis.json'; document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);

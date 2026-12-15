@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
-import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch } from '@/lib/research-records.mjs';
+import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory } from '@/lib/research-records.mjs';
 
 const input = 'w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50';
@@ -64,6 +64,7 @@ function Workspace({ id, kind, ownerId }) {
       link.href = url; link.download = `eylo-${kind}-${id}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) { setError(failure.message); }
   };
+  const deadlines = project && !loading ? researchDeadlineInventory(kind, project) : null;
   return <main className="eylo-page mx-auto max-w-5xl space-y-5">
     <Link to={`/projects/${id}`} onClick={event => { if (!discard()) event.preventDefault(); }} className="inline-flex min-h-11 items-center text-sm text-primary">Back to {project?.title || 'project'}</Link>
     <header><p className="text-xs uppercase tracking-wider text-primary">EYLO project workspace</p><h1 className="mt-2 text-2xl font-bold">{config.title}</h1><p className="mt-2 text-sm text-muted-foreground">{config.description}</p><p className="mt-2 text-xs text-muted-foreground">Private project records. Source links are supplied by you and are not independently verified. Do not store participant identifiers or sensitive participant data here.</p></header>
@@ -75,6 +76,15 @@ function Workspace({ id, kind, ownerId }) {
       <button className={button} disabled={!project || busy || loading} onClick={download}>Export saved records</button>
       <button className={button} disabled={busy || loading} onClick={load}>Reload latest project</button>
     </div>
+    {deadlines && <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-labelledby="research-deadlines">
+      <h2 id="research-deadlines" className="font-semibold">Recorded deadline overview</h2>
+      <p className="text-xs text-muted-foreground">Reference: {deadlines.today} (UTC calendar date). These are your recorded dates, not publisher or funder confirmation. No reminders are scheduled.</p>
+      <p className="text-sm">{deadlines.overdue.length} overdue · {deadlines.upcoming.length} upcoming (including today) · {deadlines.withoutDeadline} open records without a date · {deadlines.closedRecords} terminal records omitted.</p>
+      {[{label:'Overdue',items:deadlines.overdue},{label:'Upcoming',items:deadlines.upcoming}].map(({label, items}) => <div key={label} className="space-y-1">
+        <h3 className="text-sm font-medium">{label}</h3>
+        {items.length ? <ul className="max-h-48 overflow-auto space-y-1 text-sm">{items.map(item => <li key={item.id} className="break-words">{item.title} — {item.dueDate} ({item.days === 0 ? 'today' : item.days < 0 ? Math.abs(item.days) + ' days overdue' : item.days + ' days ahead'})</li>)}</ul> : <p className="text-xs text-muted-foreground">None recorded.</p>}
+      </div>)}
+    </section>}
     {draft && <form aria-label={`Edit ${config.singular}`} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" onSubmit={event => { event.preventDefault(); void write(draft); }}>
       {stale && <div role="alert" className="space-y-2">
         <p>This record changed or was deleted. Review the saved records below. Keep your draft as a separate record or cancel it.</p>

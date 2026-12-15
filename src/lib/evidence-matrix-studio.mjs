@@ -101,3 +101,31 @@ export function exportEvidenceMatrixStudioCsv({ question, draftQuestion, rows, a
   ]);
   return [headers, ...records].map(row => row.map(csvCell).join(',')).join('\r\n');
 }
+
+/** Record coverage, not an assessment of evidence quality or human verification. */
+export function evidenceMatrixCoverage(rows, selectedIds) {
+  const ids = Array.isArray(selectedIds) ? selectedIds.filter(id => typeof id === 'string' && id) : [];
+  const selected = new Set(ids);
+  const loaded = new Map();
+  const ambiguous = new Set();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const id = row?.paper?.id;
+    if (!selected.has(id)) continue;
+    if (loaded.has(id)) ambiguous.add(id);
+    else loaded.set(id, row);
+  }
+  for (const id of ambiguous) loaded.delete(id);
+  const fields = EVIDENCE_MATRIX_FIELDS.map(([field, label]) => {
+    let researcherNotes = 0, draftFields = 0, explicitlyNotReported = 0;
+    for (const row of loaded.values()) {
+      if (typeof row.notes?.[field] === 'string' && row.notes[field].trim()) researcherNotes++;
+      const draft = typeof row.draft?.[field] === 'string' ? row.draft[field].trim() : '';
+      if (draft) draftFields++;
+      if (/^Not reported in the available record\.?$/i.test(draft)) explicitlyNotReported++;
+    }
+    return { field, label, researcherNotes, draftFields, explicitlyNotReported };
+  });
+  return { selected: selected.size, loaded: loaded.size, unresolved: selected.size - loaded.size, ambiguous: ambiguous.size,
+    abstractsAvailable: [...loaded.values()].filter(row => typeof row.paper.summary === 'string' && row.paper.summary.trim()).length,
+    fields, limitation: 'Recorded field and abstract coverage only. Notes and AI drafts are not proof of full-text extraction, quality, or independent verification.' };
+}

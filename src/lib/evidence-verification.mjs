@@ -7,6 +7,14 @@
 const MAX_PAPERS = 12;
 const MIN_QUOTE_LENGTH = 20;
 
+function safeEvidenceUrl(value) {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
+  } catch { return ''; }
+}
+
 function normalized(value) {
   return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -69,7 +77,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     if (accepted.has(review.claim_id)) continue;
     accepted.set(review.claim_id, {
       source_id: reference,
-      source_url: typeof paper.url === 'string' && /^https:\/\//i.test(paper.url) ? paper.url : '',
+      source_url: safeEvidenceUrl(paper.url),
       source_excerpt: quote,
       evidence_review_label: 'AI-reviewed excerpt (not independent verification)',
     });
@@ -93,6 +101,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
       claims_checked: candidates.length,
       claims_retained: accepted.size,
       claims_with_conflicting_evidence: disputed.size,
+      claims_without_accepted_excerpt: candidates.length - accepted.size - disputed.size,
       limitation: 'Source excerpts were checked against retrieved abstracts and assessed by a model; this is not peer review or independent scientific verification.',
     },
   };

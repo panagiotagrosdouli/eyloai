@@ -5,7 +5,7 @@ import { environment } from '@/lib/config/env';
 import { sessionRequest, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
 import { createEyraMemoryForOwner } from '@/lib/eyra-memory-owner.mjs';
 
-import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT } from '@/lib/eyra-memory-view.mjs';
+import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT, filterMemoryView } from '@/lib/eyra-memory-view.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUTTON = 'min-h-11 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 const INPUT = 'min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm';
@@ -36,6 +36,9 @@ function MemoryForAccount({ accountId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [memoryQuery, setMemoryQuery] = useState('');
+  const [memoryCategory, setMemoryCategory] = useState('all');
+  const [memoryExpiry, setMemoryExpiry] = useState('all');
 
   const ownerSession = useCallback(async (signal) => {
     if (!accountId) throw new Error('Authentication required.');
@@ -65,7 +68,7 @@ function MemoryForAccount({ accountId }) {
       if (!signal.aborted) {
         if (resetOnFailure) {
           setOwnerId(null); setEnabled(false); setMemories([]);
-          setContent(''); setEditingId(null);
+          setContent(''); setEditingId(null); setMemoryQuery(''); setMemoryCategory('all'); setMemoryExpiry('all');
         }
         setError(safeError(cause));
       }
@@ -140,6 +143,7 @@ function MemoryForAccount({ accountId }) {
     }, { resetOnFailure: true });
   }
 
+  const visibleMemories = ownerId === accountId ? filterMemoryView(memories, ownerId, { query: memoryQuery, category: memoryCategory, expiry: memoryExpiry }) : [];
   return (
     <section aria-labelledby="eyra-long-term-memory" className="space-y-4 rounded-xl border border-border p-4">
       <div>
@@ -168,8 +172,18 @@ function MemoryForAccount({ accountId }) {
         </div>
       </form>
       {ownerId === accountId && memories.length >= MEMORY_LIST_LIMIT && <p role="status" className="text-xs text-muted-foreground">Showing the latest 50 memory entries. Older entries may exist.</p>}
+      {ownerId === accountId && memories.length > 0 && <div className="space-y-2 rounded-lg border border-border p-3">
+        <h3 className="font-semibold text-sm">Find saved memories</h3>
+        <p className="text-xs text-muted-foreground">Search is local to the loaded entries, not semantic retrieval by EYRA. Disabled or expired entries may still be inspected and deleted here.</p>
+        <label className="block text-xs font-medium">Search content<input type="search" className={INPUT} maxLength={200} value={memoryQuery} onChange={event => setMemoryQuery(event.target.value)} /></label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block text-xs font-medium">Filter category<select className={INPUT} value={memoryCategory} onChange={event => setMemoryCategory(event.target.value)}><option value="all">All categories</option>{CATEGORIES.map(value => <option key={value} value={value}>{value.replace('_',' ')}</option>)}</select></label>
+          <label className="block text-xs font-medium">Expiry<select className={INPUT} value={memoryExpiry} onChange={event => setMemoryExpiry(event.target.value)}><option value="all">All entries</option><option value="active">Not expired</option><option value="expired">Expired</option></select></label>
+        </div>
+        <p role="status" className="text-xs text-muted-foreground">{visibleMemories.length} of {memories.length} loaded entries match.</p>
+      </div>}
       <ul className="space-y-3">
-        {ownerId === accountId && memories.map(row => (
+        {visibleMemories.map(row => (
           <li key={row.id} className="space-y-2 rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{row.category.replace('_', ' ')} · user assertion · expires {new Date(row.expires_at).toLocaleDateString()}</p>
             <p className="whitespace-pre-wrap text-sm">{row.content}</p>
