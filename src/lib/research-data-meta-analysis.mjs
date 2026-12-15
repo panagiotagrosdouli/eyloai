@@ -77,3 +77,60 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
     limitation: model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
   };
 }
+
+/** Bounded, aggregate leave-one-study-out sensitivity on the original input scale.
+ * No individual study IDs or omitted-study estimates are returned.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
+ */
+export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColumn, seColumn, options = {}) {
+  const full = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!full.available) return unavailable(full.reason);
+  const threshold = options.minimumCellSize ?? 5;
+  if (full.studies < Math.max(3, threshold + 1)) return unavailable('Leave-one-out requires at least three studies and every reduced analysis must meet the disclosure threshold.');
+  if (full.studies > 100) return unavailable('Leave-one-out is limited to 100 studies in this browser.');
+  let min = Infinity, max = -Infinity, maxAbsoluteShift = 0;
+  for (let omitted = 0; omitted < dataset.rows.length; omitted++) {
+    const reduced = researchCommonEffectMetaAnalysis({ headers: dataset.headers, rows: dataset.rows.filter((_, index) => index !== omitted) }, studyColumn, effectColumn, seColumn, options);
+    if (!reduced.available) return unavailable('At least one reduced synthesis could not be calculated; no partial sensitivity summary is reported.');
+    const shift = Math.abs(reduced.effect - full.effect);
+    if (!Number.isFinite(shift)) return unavailable('Sensitivity exceeds the supported numerical range.');
+    min = Math.min(min, reduced.effect);
+    max = Math.max(max, reduced.effect);
+    maxAbsoluteShift = Math.max(maxAbsoluteShift, shift);
+  }
+  return {
+    available: /** @type {const} */ (true),
+    analyses: full.studies, minimumEffect: min, maximumEffect: max, maxAbsoluteShift,
+    limitation: 'The chosen model is refitted after each study is omitted. This is a descriptive influence check, not a significance test, publication-bias assessment, or basis for excluding studies. Even aggregate sensitivity results can reveal information about individual studies.',
+  };
+}
+
+/** Descriptive funnel coordinates; only for explicitly approved local study-level display.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean}} options
+ */
+export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn, options = {}) {
+  if (options.showStudyLevel !== true) return unavailable('Confirm individual study-level display first.');
+  const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!fit.available) return unavailable(fit.reason);
+  if (fit.studies < 10 || fit.studies > 100) return unavailable('This exploratory funnel plot requires 10–100 studies.');
+  const effectIndex = dataset.headers.indexOf(effectColumn), seIndex = dataset.headers.indexOf(seColumn);
+  const values = dataset.rows.map(row => ({ effect: number(row[effectIndex]), se: number(row[seIndex]) }));
+  const minimumEffect = Math.min(fit.effect, ...values.map(row => row.effect));
+  const maximumEffect = Math.max(fit.effect, ...values.map(row => row.effect));
+  const span = maximumEffect - minimumEffect;
+  const maximumSe = Math.max(...values.map(row => row.se));
+  const minimumSe = Math.min(...values.map(row => row.se));
+  if (!Number.isFinite(span) || !(span > 0) || minimumSe === maximumSe) return unavailable('Study effects and standard errors must span distinguishable ranges.');
+  const points = values.map(({ effect, se }, index) => ({ label: 'Study ' + (index + 1), effect, se, x: (effect - minimumEffect) / span, y: se / maximumSe }));
+  if (points.some(row => !Number.isFinite(row.x) || !Number.isFinite(row.y) || !(row.y > 0))) return unavailable('Plot exceeds the supported numerical range.');
+  return { available: /** @type {const} */ (true), points, minimumEffect, maximumEffect, maximumSe, referenceX: (fit.effect - minimumEffect) / span, referenceEffect: fit.effect, model: fit.model,
+    limitation: 'Exploratory plot only: asymmetry can arise from heterogeneity, study design, chance or selective reporting. Symmetry does not rule out publication bias. No formal test or bias adjustment is performed. Individual study values are sensitive and are not exported.' };
+}

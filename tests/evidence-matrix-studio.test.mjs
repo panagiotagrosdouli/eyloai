@@ -6,6 +6,7 @@ import {
   exportEvidenceMatrixStudioCsv,
   hasEvidenceMatrixSaveReceipt,
   validateEvidenceMatrixDraft,
+  evidenceMatrixCoverage,
 } from '../src/lib/evidence-matrix-studio.mjs';
 
 const selected = [
@@ -65,4 +66,18 @@ test('AI evidence validation rejects empty, oversized and non-string source iden
   assert.throws(() => buildEvidenceMatrixPrompt('Question',Array(21).fill(selected[0])),/1 to 20/);
   const csv=exportEvidenceMatrixStudioCsv({question:'Question',rows:[{paper:selected[0],notes:{findings:'\uFEFF\n=1+1'}}]});
   assert.ok(csv.includes('"\'\uFEFF\n=1+1"'));
+});
+
+test('extraction coverage counts notes, drafts and unavailable fields separately', () => {
+  const r=evidenceMatrixCoverage([
+    {paper:selected[0],notes:{findings:'Read source'},draft:{findings:'Not reported in the available record.'}},
+    {paper:selected[1],notes:{findings:' '},draft:{findings:'Drafted'}},
+  ],['paper-1','paper-2','not-loaded']);
+  assert.equal(r.selected,3); assert.equal(r.loaded,2); assert.equal(r.unresolved,1); assert.equal(r.abstractsAvailable,1);
+  assert.deepEqual(r.fields.find(item=>item.field==='findings'),{field:'findings',label:'Key findings',researcherNotes:1,draftFields:2,explicitlyNotReported:1});
+  assert.match(r.limitation,/not proof/);
+});
+test('coverage excludes ambiguous selected records and unrelated rows', () => {
+  const r=evidenceMatrixCoverage([{paper:selected[0]},{paper:selected[0]},{paper:selected[1]}],['paper-1','paper-1']);
+  assert.equal(r.selected,1); assert.equal(r.loaded,0); assert.equal(r.ambiguous,1); assert.equal(r.unresolved,1);
 });

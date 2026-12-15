@@ -106,3 +106,13 @@ export function validateResearchCatalogDeletionIds(ids) {
 export function verifyResearchCatalogAbsence(rows) {
   if (!Array.isArray(rows) || rows.length !== 0) throw new Error('Catalog deletion could not be confirmed by exact identifier readback.');
 }
+
+/** Compare local file identity with one validated catalog record; filenames are not identity. */
+export function compareResearchCatalogFingerprint(entry, local) {
+  let saved;
+  try { saved = normalizeResearchCatalogEntry(entry); } catch { return 'unavailable'; }
+  if (!saved.sha256 || !/^[a-f0-9]{64}$/.test(local?.sha256 || '') || !Number.isSafeInteger(local?.byteLength) || local.byteLength < 0) return 'unavailable';
+  if (saved.sha256 !== local.sha256) return 'different';
+  if (saved.byteLength !== local.byteLength) return 'inconsistent';
+  return 'match';
+}

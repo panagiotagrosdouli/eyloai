@@ -52,3 +52,27 @@ test('empty or undecided screening is not treated as completed decisions', () =>
   assert.equal(result.screenedDecisions, 0);
   assert.ok(result.warnings.some(message => /No include or exclude/.test(message)));
 });
+
+test('counts only recorded title/abstract exclusions by exact trimmed reason', () => {
+  const r = auditReviewMethods({screening:[
+    {paper_id:'a',decision:'exclude',reason:' Wrong population '},
+    {paper_id:'b',decision:'exclude',reason:'Wrong population'},
+    {paper_id:'c',decision:'exclude',reason:'Wrong design'},
+    {paper_id:'d',decision:'include',reason:'Wrong design'},
+    {paper_id:'e',decision:'exclude',reason:' '},
+  ]});
+  assert.equal(r.exclusionReasonsAvailable,true);
+  assert.deepEqual(r.exclusionReasons,[{reason:'Wrong population',count:2},{reason:'Wrong design',count:1}]);
+  assert.equal(r.exclusionsWithoutReason,1);
+});
+test('duplicate or malformed screening logs do not produce misleading reason totals', () => {
+  for (const screening of [
+    [{paper_id:'a',decision:'exclude',reason:'Wrong design'},{paper_id:'a',decision:'exclude',reason:'Wrong design'}],
+    [{decision:'exclude',reason:'Wrong design'}],
+    [{paper_id:'a',decision:'unknown'}],
+  ]) {
+    const r = auditReviewMethods({screening});
+    assert.equal(r.exclusionReasonsAvailable,false);
+    assert.deepEqual(r.exclusionReasons,[]);
+  }
+});

@@ -1,0 +1,71 @@
+# EYLO research operating system — execution backlog
+
+Scope requested 2026-12-15. Extend existing product surfaces before creating parallel tools. Baseline 2c1b0ebfb81fe6faa56bc85e26c2ad5cfda3060c. Status: candidate, not release approval. Existing master roadmap, 77-product verification and launch gate remain authoritative.
+
+| Workstream | Scope and acceptance gate | Status |
+| --- | --- | --- |
+| Scientific synthesis | Systematic review: register protocols, search provenance, deduplication, independent title/abstract and full-text screening, reconciliation, extraction, flow counts and exports; compare with real reviewer records. Meta-analysis: effect measures, forest plots, heterogeneity, sensitivity, justified small-study-effect diagnostics, validated reference calculations. | Existing partial; candidate adds exclusion-reason counts and leave-one-out sensitivity. |
+| Statistics / Compute | Extend Data Lab, validate against independent R/Python references, analysis assumptions and missingness; isolate arbitrary Python/R execution with no default network, secrets or cross-account access, quotas and cancellation. | Pending |
+| ELN / reproducibility | Versioned protocols, immutable audit events, experiment/data links and hashes, environment and analysis manifests, controlled corrections and reproducible export. | Pending |
+| Figures / writing / publishing | Accessible editable figures and unit checks; citation-linked claims, BibTeX/LaTeX, versioned manuscripts, journal templates and publication tracker; never imply submission without provider receipt. | Pending |
+| Peer review | Role-bound blind review, pinned manuscript versions, inline notes, consent and multiple rounds with cross-account tests. | Pending |
+| Funding / proposals | Official European and global sources with dated provenance and terms; improve existing research/grant proposal builders with independent scientific review and export verification. | Pending |
+| EYRA | Consent-based semantic memory and deletion; bounded durable research agents with approval/cancellation/receipts; claim-to-source support checks with uncertainty; typed knowledge graph edges; proactive alerts with quotas and opt-out. | Pending |
+| Integrations / datasets / patents | Zotero, GitHub, Drive and ORCID with scoped OAuth/revocation; dataset and patent indexes with attribution, terms, provenance and coverage limitations. | Pending |
+| Mobile / browser / marketplace | Validate responsive existing workspace first; native iOS/Android, browser capture with consent and limited permissions; template/workflow marketplace with moderation, permissions and safe import. | Pending |
+| Commercial readiness | Reconcile hosted DB only after backup, isolated staging and owner-approved migration plan; two-account RLS, CI exact-head, provider reliability, Stripe test mode, GDPR/counsel, real research pilots. | Blocked / NO-GO per existing release gate |
+ 
+## Candidate boundaries
+
+- No new production services, billing activation, migrations or paid infrastructure requested.
+- No claims of PRISMA compliance, scientific correctness, publication bias detection or production completeness from these changes.
+- Leave-one-study-out refits the existing model, requires explicit confirmation, respects minimum-cell settings, caps work at 100 studies and returns only a range and largest absolute shift. Aggregates are not guaranteed anonymous; the optional sensitivity result is not exported.
+- Exclusion-reason counts are based solely on recorded title/abstract decisions, group exact trimmed text and suppress misleading totals if log entries are malformed or duplicated.
+- Full browser, exact-head CI, independent statistical reference and researcher acceptance remain required before release.
+
+## Dependency order
+
+1. Recover CI and establish an authorized isolated staging target; validate DB contract, restore, RLS and real user journeys.
+2. Finish evidence provenance, screening, statistical validation and proposal integrity on existing surfaces.
+3. Strengthen EYRA durable orchestration and scoped memory, then connect projects, files, evidence and approvals.
+4. Add new external providers, sandbox compute and integrations only after threat-model and cost/consent review.
+5. Pilot usability, scientific workflows and payment lifecycle; then consider wider deployment and new product families.
+
+References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verification](integration/verification-20261214.md), [launch gate](LAUNCH_READINESS_GATE.md).
+
+## Candidate batch 2
+
+- Added opt-in local descriptive funnel plot for 10–100 independent estimates on a common scale, with numeric table, selected-model reference and explicit limitations. No formal publication-bias test or adjustment; no individual values in exports.
+- Added checklist-derived reproducibility follow-ups on the existing project surface; no schema or persistence contract change, no reproducibility certification.
+- Added an evidence-review count for candidates without accepted excerpts, separate from conflicting and retained candidates, and rejected malformed/credential-bearing/non-HTTPS evidence links. This is still model assessment of abstracts, not independent full-text fact checking.
+- Existing BibTeX/RIS export, forest plots, Data Lab regression and proposal builders were found in source and were not duplicated. Hosted acceptance remains open.
+
+## Candidate batch 3
+
+- Added extraction coverage in Evidence Matrix Studio: loaded versus selected sources, recorded abstracts, human note counts and explicitly unavailable AI draft fields. Duplicate selected source records are excluded from coverage. This is not a full-text extraction or quality certification.
+- Existing funding API already contains EU Funding & Tenders and Grants.gov integration. Tightened EU topic identity, official links and duplicate-record handling; dropped or ambiguous records trigger partial retrieval, and an entirely invalid provider response is not a successful empty search. Live provider acceptance remains outstanding.
+- Added regression cases and explicit type documentation for optional meta-analysis settings. No new provider keys or infrastructure were provisioned.
+
+## Candidate batch 4
+
+- Proposal QC now rejects ambiguous duplicate source IDs and malformed reference lists, counts claims without resolved citations, and explicitly reports when the bounded contradiction screen is incomplete. This is structural review, not semantic scientific validation.
+- EYRA's existing explicit owner-scoped memory manager now has local accent-insensitive content/category/expiry filtering of its latest 50 verified records. No query leaves the device; this is not semantic retrieval, and no new memory is captured or enabled. Full semantic recall, pagination and hosted acceptance remain pending.
+
+## Candidate batch 5
+
+- Data Lab now compares a current local CSV fingerprint and file size to the loaded private catalog records. File identity is not data correctness or independent reproduction.
+- Added first-page public dataset DOI metadata discovery through DataCite's documented public REST endpoint (https://support.datacite.org/docs/api-queries). Explicit search only, credentials omitted, no local data sent, no automatic downloading or license claims. Browser cross-origin access and live provider acceptance still require validation. Invalid or duplicate records are suppressed and partial coverage labeled.
+- Added a UTC-calendar deadline overview for existing journal, experiment and publication records. Dates are user-supplied; no notifications, external submission, or publisher integration were added.
+
+## Candidate batch 6
+
+- Added development-preview Chromium extension at extensions/eylo-browser, with temporary activeTab permission, local reference JSON and explicit public EYLO search. It does not import into the authenticated Library, store browsing history or run background capture. Browser installation, manual security/privacy checks and store review remain outstanding.
+
+## Targeted native test checkpoint
+
+At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git blobs for dataset discovery and browser capture source/tests and verified them with git hash-object (8a100332268c2794c0f968906f74befb75b73cc4, 830c0c773adaf2cfc710169f00a3b6d402bc42c6, 5cc18d1f90ff75a90ac690e0cc3da03910ddd4ec, 21ad069d6021c0c2ea8c1ef3ff676d06985ec04e). Native Node v22.16.0: 7 passed, 0 failed. These are reruns of targeted cases, not additional distinct tests. No real DataCite request, extension installation or full build was executed. Full Git checkout still failed because github.com could not be resolved. Added dedicated EU-provider and extension manifest regression tests; these new test files are pending native CI execution. Release remains NO-GO.
+
+## Candidate batch 7
+
+- Added Jupyter notebook export to Data Lab: an unexecuted local Python 3 starter with exact SHA-256/size checks, CSV dimension checks and user-selected descriptive statistics. No raw data, original filename, column names or execution output is embedded. Explicit fingerprint disclosure required. This is not a cloud Python/R runtime or exact replication of EYLO analysis.
+- Added local RIS preview in Library for Zotero and other compatible managers. Bounded to 256 KiB and 100 records, with duplicate DOI warnings, no imported link trust or automatic save. Users explicitly open public scholarly search to locate records. OAuth connectors and actual reference synchronization remain pending.

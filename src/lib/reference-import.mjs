@@ -1,0 +1,53 @@
+const MAX_BYTES=256*1024;
+const MAX_RECORDS=100;
+const doiPattern=/^10\.\d{4,9}\/[A-Z0-9._;()/:+-]+$/i;
+const clean=(value,max)=>value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
+function validDoi(value){
+  const doi=value.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,'').toLowerCase();
+  return doi.length<=300&&doiPattern.test(doi)&&!doi.split('/').some(part=>part==='.'||part==='..')?doi:'';
+}
+/** Bounded RIS subset. Never evaluate content or trust imported links. */
+export function parseReferenceRis(input) {
+  if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('RIS file exceeds the 256 KiB preview limit.');
+  const records=[];let current=null;let skipped=0;let previous='';
+  for(const line of input.replace(/^\uFEFF/,'').split(/\r?\n|\r/)){
+    if(!line.trim())continue;
+    const match=/^([A-Z0-9]{2})  -\s?(.*)$/.exec(line);
+    if(!match){
+      // A continuation is accepted only for title text in an open record.
+      if(current&&['TI','T1'].includes(previous)&&/^\s+\S/.test(line))current.title=clean(current.title+' '+line.trim(),500);
+      else if(!/^\s+/.test(line))throw new Error('Unrecognized RIS line; check the file format.');
+      continue;
+    }
+    const [,tag,value]=match;
+    if(tag==='TY'){
+      if(current)throw new Error('RIS record has no closing ER tag.');
+      current={title:'',authors:[],year:'',doi:'',type:clean(value,30)};previous='';continue;
+    }
+    if(!current)throw new Error('RIS field appeared outside a record.');
+    if(tag==='ER'){
+      if(records.length+skipped>=MAX_RECORDS)throw new Error('Preview supports at most 100 records.');
+      if(current.title)records.push(current);else skipped++;
+      current=null;previous='';continue;
+    }
+    if((tag==='TI'||tag==='T1')&&!current.title)current.title=clean(value,500);
+    if((tag==='AU'||tag==='A1')&&current.authors.length<30){const author=clean(value,160);if(author)current.authors.push(author);}
+    if((tag==='PY'||tag==='Y1')&&!current.year){const m=/^(\d{4})(?:$|[\/\-])/.exec(value.trim());if(m)current.year=m[1];}
+    if(tag==='DO'){
+      const doi=validDoi(value);
+      if(current.doi&&doi!==current.doi)throw new Error('Conflicting DOI fields in a record.');
+      current.doi=doi;
+    }
+    previous=tag;
+  }
+  if(current)throw new Error('Incomplete RIS record; missing ER tag.');
+  if(!records.length)throw new Error('No titled RIS records could be previewed.');
+  const counts=new Map();
+  for(const row of records)if(row.doi)counts.set(row.doi,(counts.get(row.doi)||0)+1);
+  return {records:records.map(row=>({...row,duplicateDoi:Boolean(row.doi&&counts.get(row.doi)>1)})),skipped};
+}
+export function importedReferenceSearchPath(record){
+  const query=validDoi(typeof record?.doi==='string'?record.doi:'')||clean(typeof record?.title==='string'?record.title:'',240);
+  if(!query)throw new Error('A title or DOI is required.');
+  return '/discover?q='+encodeURIComponent(query.slice(0,240));
+}
