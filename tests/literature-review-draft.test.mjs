@@ -82,3 +82,11 @@ test('outline records researcher appraisal without scoring it or inventing evide
   assert.match(draft.body,/Some concerns/);
   assert.match(draft.body,/Extracted findings: \*\*Not provided/);
 });
+
+
+test('evidence outline preserves researcher-transcribed result and source without claiming independent validation', () => {
+  const draft=createReviewEvidenceOutline({project,papers,protocol:{...protocol,screening:[{paper_id:'saved-1',decision:'include',full_text_decision:'include',full_text_reason:'Read',data_extraction:{study_design:'Trial',population:'Adults',results:[{outcome:'Outcome A',timepoint:'12 weeks',comparison:'A vs B',reported_result:'Reported estimate',source_location:'Table 2'}]}}]}});
+  assert.match(draft.body,/researcher-transcribed, not independently verified/);
+  assert.match(draft.body,/Reported estimate/);
+  assert.match(draft.body,/Table 2/);
+});
