@@ -1,0 +1,5 @@
+# Discovery snapshot capture — output safety
+
+Base main `efc5c71c9614b538ac8430e2f6e62d4f945ed012` includes merged PR #1021 (source diagnostics and timings) and #1023 (citation metadata boundaries). The capture command now reserves an exclusive new output file before contacting the gateway. Existing files are not overwritten and invalid paths fail before consuming quota. If retrieval unexpectedly throws, the command writes completed queries and an explicit capture_error with failed query ID, then fails; no fabricated result is inserted. Requested IDs remain present, so the existing evaluator rejects incomplete captures. This is not a crash-durable checkpoint; forced termination or disk failure can still leave an unreadable or empty reserved file. Use a new destination for a new run.
+
+Regression test covers existing destination and invalid path, no provider calls, and preservation of existing bytes. Status IMPLEMENTED; full CI, fresh hosted benchmark and human evaluation remain outstanding. Prior #1021 and #1023 were merged with owner authorization while CI was pending and Vercel reported build-rate-limit failure; production acceptance remains NO-GO.

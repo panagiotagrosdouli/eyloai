@@ -81,3 +81,23 @@ test('availability and nearest-rank percentiles omit missing measurements and re
   assert.throws(() => evaluateQuery({ ...base, judgments: [{ record_id: 'id:a', grade: [2] }] }), /Grades/);
   assert.equal(canonicalRecordId({ doi: 'invalid', id: 'X' }), 'id:x');
 });
+
+
+test('capture reserves a new destination before making any gateway requests', async t => {
+  const path = join(await dir(t), 'existing.json');
+  const original = '{"existing":true}\n';
+  await writeFile(path, original);
+  let calls = 0;
+  const server = createServer((req, res) => {
+    calls++;
+    res.writeHead(429, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ code: 'DISCOVERY_RATE_LIMITED' }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const env = { ...process.env, EYLO_LIVE_BASE_URL: 'http://127.0.0.1:' + server.address().port };
+  await assert.rejects(run(process.execPath, ['scripts/capture-discovery.mjs', path, 'COM-01'], { env }), /EEXIST/);
+  assert.equal(await readFile(path, 'utf8'), original);
+  await assert.rejects(run(process.execPath, ['scripts/capture-discovery.mjs', join(path, 'nested.json'), 'COM-01'], { env }), /ENOTDIR/);
+  assert.equal(calls, 0);
+});
