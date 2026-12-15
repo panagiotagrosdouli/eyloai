@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import {
@@ -75,7 +75,13 @@ function OwnedProjectDetail({ id, ownerId }) {
   const analysisOperation = useRef(null);
   const [saving, setSaving] = useState(false);
   const [savingGapReview, setSavingGapReview] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.find(tab => tab.key === params.get('tab'))?.key || 'overview';
+  const setActiveTab = tab => setParams(current => {
+    const next = new URLSearchParams(current);
+    next.set('tab', tab);
+    return next;
+  }, { preventScrollReset: true });
   const [editing, setEditing] = useState(/** @type {any} */ ({}));
   const [projectConflict, setProjectConflict] = useState(/** @type {any} */ (null));
   const [checkingConflict, setCheckingConflict] = useState(false);
@@ -601,6 +607,7 @@ Rules:
           return (
             <button
               key={tab.key}
+              aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px whitespace-nowrap ${
                 activeTab === tab.key

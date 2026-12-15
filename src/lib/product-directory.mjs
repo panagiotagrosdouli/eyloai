@@ -1,8 +1,12 @@
+import { PROJECT_DESTINATIONS, productNames } from './product-destinations.mjs';
 import { PRODUCT_TOOLS } from "./product-registry.mjs";
 
 export const DIRECT_TOOLS = [
   { slug: 'research-journey', title: 'Research journey', description: 'Connect a question, saved evidence, review methods and thesis writing.', href: '/research-journey', category: 'Research' },
-  { slug: 'thesis-studio', title: 'Organize my thesis', description: 'Open a research project to plan thesis writing and evidence.', href: '/projects', category: 'Research' },
+  ...PROJECT_DESTINATIONS,
+  { slug: 'home', title: 'Personal dashboard', description: 'Return to your workspace and daily priorities.', href: '/home', category: 'Workspace' },
+  { slug: 'eyra', title: 'Ask EYRA', description: 'Open your research assistant when available.', href: '/home?eyra=open', category: 'Research' },
+  { slug: 'cv-builder', title: 'CV Builder', description: 'Prepare an academic CV for research roles.', href: '/cv-builder', category: 'Learning', keywords: 'βιογραφικό' },
   { slug: 'paper-summary', title: 'Understand a scientific paper', description: 'Open saved publications and request evidence-aware help from EYRA.', href: '/library', category: 'Research' },
   { slug: 'study-plan-goal', title: 'Make a study plan', description: 'Schedule courses, reading and exam preparation.', href: '/study-planner', category: 'Learning' },
   { slug: 'document-editor', title: 'Create document', description: 'Write and save a research document.', href: '/documents/new', category: 'Workspace' },
@@ -100,7 +104,7 @@ export function normalizeNavigationText(value) {
 
 export function directorySearchText(item) {
   const slug = item?.slug;
-  return [item?.title, item?.description, item?.category, slug,
+  return [item?.title, item?.description, item?.category, slug, item?.keywords, ...productNames(slug),
     Object.hasOwn(INTENT_ALIASES, slug) ? INTENT_ALIASES[slug] : '',
     Object.hasOwn(GREEK_ALIASES, slug) ? GREEK_ALIASES[slug] : ''].filter(value => typeof value === 'string').join(' ');
 }
@@ -128,7 +132,8 @@ export function rankDirectoryTools(items, rawQuery) {
     const score = scoreNavigationSearch(directorySearchText(item), query);
     const title = normalizeNavigationText(item.title);
     const slug = normalizeNavigationText(item.slug);
-    const bonus = title === query || slug === query ? 3 : title.includes(query) ? 2 : 0;
+    const exactName = productNames(item.slug).some(name => normalizeNavigationText(name) === query);
+    const bonus = exactName ? 4 : title === query || slug === query ? 3 : title.includes(query) ? 2 : 0;
     return { item, index, score: score ? score + bonus : 0 };
   }).filter(entry => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index).map(entry => entry.item);

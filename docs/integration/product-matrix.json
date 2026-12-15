@@ -10,6 +10,7 @@
   "products": [
     {
       "id": 1,
+      "directory_slug": "life-tasks",
       "name": "EYLO Life",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Life tasks support the existing owner-scoped workflow; graph task nodes now open the exact saved task editor without a competing task store. Remaining: Full recurrence/goals/habits acceptance, hosted cross-account persistence and representative user workflows.",
@@ -76,6 +77,7 @@
     },
     {
       "id": 2,
+      "directory_slug": "calendar",
       "name": "EYLO Calendar",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Calendar now preserves and edits all-day UTC-midnight floating dates with an exclusive end, labels single/multi-day events, selects local timed events at month boundaries and shows cross-day spans. Impossible calendar dates are rejected; valid leap dates retained. Remaining: Hosted timezone/DST acceptance, reminder delivery, external calendar synchronization and full product acceptance.",
@@ -127,6 +129,7 @@
     },
     {
       "id": 3,
+      "directory_slug": "notes",
       "name": "EYLO Notes",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Notes editing/version storage is reused by exact graph deep links; active Notes use explicit project links and archived Notes are omitted from the graph. Remaining: Hosted persistence/version restoration/conflict acceptance and complete Notes product criteria.",
@@ -181,6 +184,7 @@
     },
     {
       "id": 4,
+      "directory_slug": "spaces",
       "name": "EYLO Spaces",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Private project collections with owner-checked references,20 projects per collection and50 distinct references per workspace. Remaining: Shared/team spaces and hierarchical permissions.",
@@ -254,6 +258,7 @@
     },
     {
       "id": 5,
+      "directory_slug": "memory",
       "name": "EYLO Memory",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Permission-scoped retrieval from actual Notes, projects and saved EYRA messages, exact source IDs, all-word matching and bounded loaded coverage; no new memory store. Remaining: Semantic retrieval, full-source pagination and independent relevance acceptance.",
@@ -331,6 +336,7 @@
     },
     {
       "id": 6,
+      "directory_slug": "notifications",
       "name": "EYLO Notifications",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: in-app notifications and a bell exist. This candidate adds account-synced per-type high-priority alert controls for papers, researchers, institutions and funding; all discoveries remain stored, and muted discoveries are not backfilled after re-enabling. Browser delivery and hosted acceptance remain incomplete.",
@@ -400,6 +406,7 @@
     },
     {
       "id": 7,
+      "directory_slug": "home",
       "name": "EYLO Personal Dashboard",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in main after #396: real authorized project, note, task, calendar, study, saved research, and activity sources with retry/empty states. Next: staging authorization checks, mobile/visual review, and source-level user acceptance.",
@@ -473,6 +480,7 @@
     },
     {
       "id": 8,
+      "directory_slug": "learn",
       "name": "EYLO Learn",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical courses, manually authored lessons, quiz links, enrollment and saved progress are integrated; fixture browser and PostgreSQL checks pass. Remaining: Hosted course/progress/assessment isolation, real AI generation and full learning acceptance.",
@@ -529,6 +537,7 @@
     },
     {
       "id": 9,
+      "directory_slug": "study-planner",
       "name": "EYLO Study Planner",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: subjects, exam dates, measurable session goals, rescheduling, 7/3/1-day revision planning, completion, and saved history.",
@@ -583,6 +592,7 @@
     },
     {
       "id": 10,
+      "directory_slug": "flashcards",
       "name": "EYLO Flashcards",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: manual creation/editing, named collections, authorized note import, review outcomes, and SM-2 scheduling.",
@@ -633,6 +643,7 @@
     },
     {
       "id": 11,
+      "directory_slug": "quiz-generator",
       "name": "EYLO Quiz Generator",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical quiz authoring, saved questions, attempts and server grading integrate with courses and manual workflows; browser and SQL checks pass. Remaining: Hosted attempts/permission acceptance, actual AI generation and complete quiz product criteria.",
@@ -686,6 +697,7 @@
     },
     {
       "id": 12,
+      "directory_slug": "skills",
       "name": "EYLO Skills",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved0–5 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
@@ -759,6 +771,7 @@
     },
     {
       "id": 13,
+      "directory_slug": "careers",
       "name": "EYLO Career",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: career opportunity discovery and profile-linked CV support exist; verified opportunity completeness is not claimed. Next: track user-owned goals and portfolio progress.",
@@ -829,6 +842,7 @@
     },
     {
       "id": 14,
+      "directory_slug": "cv-builder",
       "name": "EYLO CV Builder",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: CV data and local document parsing exist; template editing and verified exports need acceptance. Next: validate saved versions and DOCX/PDF output.",
@@ -882,6 +896,7 @@
     },
     {
       "id": 15,
+      "directory_slug": "interview",
       "name": "EYLO Interview Simulator",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Timed supplied-question practice, recorded answers/durations and optional authenticated EYRA answer feedback with cancellation; no invented hiring score. Remaining: Live-provider evaluation, multi-round coaching and human acceptance.",
@@ -958,6 +973,7 @@
     },
     {
       "id": 16,
+      "directory_slug": "files",
       "name": "EYLO Files",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -1009,6 +1025,7 @@
     },
     {
       "id": 17,
+      "directory_slug": "document-editor",
       "name": "EYLO Create",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -1062,6 +1079,7 @@
     },
     {
       "id": 18,
+      "directory_slug": "document-editor",
       "name": "EYLO Document Editor",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -1115,6 +1133,7 @@
     },
     {
       "id": 19,
+      "directory_slug": "pitch-deck",
       "name": "EYLO Presentations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Pitch Deck authoring/export exists; a general editable presentation workspace is not complete. Next: verify PPTX export and round-trip editing.",
@@ -1183,6 +1202,7 @@
     },
     {
       "id": 20,
+      "directory_slug": "spreadsheets",
       "name": "EYLO Spreadsheets",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved100-row/12-column workbook, editable cells, bounded SUM/AVERAGE/MIN/MAX range formulas, cycle/reference/effort errors, CSV import and formula-safe exports. Remaining: Multi-sheet/XLSX roundtrip and broader formula coverage.",
@@ -1252,6 +1272,7 @@
     },
     {
       "id": 21,
+      "directory_slug": "workspace-search",
       "name": "EYLO Universal Search",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical permission-aware paginated search covers9 record types including private Files, with exact record links and partial-failure reporting; fixture regression passes. Remaining: Hosted RPC authorization, scale and additional product-source coverage.",
@@ -1324,6 +1345,7 @@
     },
     {
       "id": 22,
+      "directory_slug": "translate",
       "name": "EYLO Translate",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Authenticated EYRA Responses stream, cancel/timeout, bounded source/language selection and explicitly reviewed idempotent saving to canonical Notes. Saving additionally fails closed if supported numeric bracket citations, DOI identifiers, URLs or their repeated counts change. Remaining: Real-provider translation quality and multilingual/source review; author/year prose reference checks are manual. Numeric reference integrity is not semantic or scholarly truth verification.",
@@ -1388,6 +1410,7 @@
     },
     {
       "id": 23,
+      "directory_slug": "knowledge-graph",
       "name": "EYLO Knowledge Graph",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Source-backed graph now joins canonical active Notes/tasks to owned project IDs, opens exact editors, reads five expected-owner collections, discloses250-record caps/partial failures and balances its120-node canvas. Foreign raw-owner collections fail closed; same-route two-account fixture clears old nodes before delayed results. Remaining: Hosted two-account RLS, full cross-product entity coverage, graph scale and human relationship/provenance acceptance.",
@@ -1457,6 +1480,7 @@
     },
     {
       "id": 24,
+      "directory_slug": "eyra",
       "name": "EYLO Agent",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Authenticated EYRA streaming, user context, explicit authorized tools and canonical immutable conversation snapshots remain integrated and pass fixture/API tests. Remaining: Durable multi-step agent runs, cancellation/outcome audit, actual hosted OpenAI execution and complete Agent acceptance.",
@@ -1537,6 +1561,7 @@
     },
     {
       "id": 25,
+      "directory_slug": "workflows",
       "name": "EYLO Workflow Builder",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved20-task plans, preview/confirmation, atomic canonical LifeTask creation, stable operation recovery across reload, confirmed run history and server-side daily quotas. Remaining: Conditional branches, scheduled/durable non-task workflows and cancellation orchestration.",
@@ -1611,6 +1636,7 @@
     },
     {
       "id": 26,
+      "directory_slug": "meeting-workflows",
       "name": "EYLO Automations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Manual-triggered saved task automations now execute atomically, support idempotent recovery and show confirmed run history, using the same canonical Workflow Builder contract. Existing scheduled scholarly monitoring is preserved. Remaining: User-defined schedules, durable cancellation and non-task orchestration. No separate automation database was added.",
@@ -1694,6 +1720,7 @@
     },
     {
       "id": 27,
+      "directory_slug": "opportunity-radar",
       "name": "EYLO Research Radar",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: scholarly watchlists and scheduled source monitoring exist; alert coverage and user controls need verification. Next: validate source deduplication, persistence and delivery.",
@@ -1756,6 +1783,7 @@
     },
     {
       "id": 28,
+      "directory_slug": "voice-workspace",
       "name": "EYLO Voice",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: voice workspace exists; provider readiness, consent and persistent audio workflows require verification. Next: validate enabled speech services and accessible transcripts.",
@@ -1797,6 +1825,7 @@
     },
     {
       "id": 29,
+      "directory_slug": "careers",
       "name": "EYLO Smart Import",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: supported CV/file parsing exists; no universal preview/mapping/rollback import flow. Next: build format validation and import history.",
@@ -1829,6 +1858,7 @@
     },
     {
       "id": 30,
+      "directory_slug": "evidence-ledger",
       "name": "EYLO AI Verification",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: citation/reference validation and source provenance checks exist; this is not general truth verification. Next: add claim-to-source comparison and human review.",
@@ -1870,6 +1900,7 @@
     },
     {
       "id": 31,
+      "directory_slug": "settings",
       "name": "EYLO Export Center",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Settings portable workspace v3 paginates41 collections, including authored collaboration data and own memberships; uses directory user_id primary key, validates owner and revalidates account before download. Token metadata only; digest/raw secret excluded by projection and sanitization. Settings now links the implemented reauthenticated, leased/receipt-resumable isolated-staging deletion flow; confirmed same-owner deletion clears owned browser drafts and cascades cloud catalog rows. Remaining: Hosted file-byte/Auth/privacy acceptance, MFA/passwordless and billing lifecycle, full DSAR/processor/log/backup retention review; no production activation.",
@@ -1999,6 +2030,7 @@
     },
     {
       "id": 32,
+      "directory_slug": "teams",
       "name": "EYLO Teams",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Explicit team creation,7-day consenting-directory invitations, acceptance, owner/admin/member privileges, one-use join consent and immediate membership revocation. Remaining: Granular shared project/file access; joining a team does not share private records.",
@@ -2059,6 +2091,7 @@
     },
     {
       "id": 33,
+      "directory_slug": "meetings",
       "name": "EYLO Meetings AI",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: meetings, project links and action/follow-up records exist; transcription/recording require configured consent and provider verification. Next: validate the complete authorized meeting journey.",
@@ -2122,6 +2155,7 @@
     },
     {
       "id": 34,
+      "directory_slug": "connect",
       "name": "EYLO Connect",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Opt-in authenticated directory, mutual connection requests, accept/decline and disconnect; hiding a public profile does not erase an accepted connection. Remaining: Messaging, blocking/reporting and moderation/trust workflows.",
@@ -2181,6 +2215,7 @@
     },
     {
       "id": 35,
+      "directory_slug": "community",
       "name": "EYLO Community",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Deliberate signed-in community publication and replies, authored deletion and a database-enforced20/day quota that deletion cannot refund. Remaining: Moderation, abuse response, policy/legal and community pilot acceptance.",
@@ -2239,6 +2274,7 @@
     },
     {
       "id": 36,
+      "directory_slug": "research-discovery",
       "name": "EYLO Discover",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed.",
@@ -2334,6 +2370,7 @@
     },
     {
       "id": 37,
+      "directory_slug": "studio",
       "name": "EYLO Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Creative briefs with audience/purpose/authored content, explicit atomic/idempotent canonical Note creation and result history. Remaining: Linked media assets and advanced presentation/media authoring.",
@@ -2408,6 +2445,7 @@
     },
     {
       "id": 38,
+      "directory_slug": "activity",
       "name": "EYLO Activity History",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: metadata-only owner-scoped records for supported writes; coverage is not a complete security audit trail. Next: verify transactional event coverage and retention in staging.",
@@ -2453,6 +2491,7 @@
     },
     {
       "id": 39,
+      "directory_slug": "admin",
       "name": "EYLO Admin Operations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Fresh Auth role checks, current trusted database admin metadata/active session/account status, configuration flags, private feedback queue and version-checked triage. Remaining: Hosted operational monitoring, audit/retention policy and approved rollout tools; configuration flags are not health proof.",
@@ -2510,6 +2549,7 @@
     },
     {
       "id": 40,
+      "directory_slug": "for-you",
       "name": "EYLO Feature Health",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: service status reporting exists, but it does not verify every dependency or operational readiness. Next: replace hardcoded/partial states with real dependency checks and staging verification.",
@@ -2547,6 +2587,7 @@
     },
     {
       "id": 41,
+      "directory_slug": "notes",
       "name": "EYLO Auto-Save",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in main for Notes: autosave, session recovery, versioning and conflict protection; no shared save service for all products. Next: exercise reload/network/conflict flows in staging and add other editors only with recovery guarantees.",
@@ -2601,6 +2642,7 @@
     },
     {
       "id": 42,
+      "directory_slug": "self-healing",
       "name": "EYLO Self-Healing",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Read-only diagnostics with bounded retries, cancellation, JSON/HTML-fallback detection and an exported actual-result report. Remaining: Server-side remediation, durable repair jobs and rollback approval; this implementation recovers client read attempts only.",
@@ -2672,6 +2714,7 @@
     },
     {
       "id": 43,
+      "directory_slug": "offline",
       "name": "EYLO Offline",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Opt-in AES-GCM encrypted read-only snapshots with PBKDF2, passphrase not persisted, owner/account boundary cleanup, bounded static-only service-worker cache and tested production offline reload. Confirmed same-owner account deletion clears its local vault and browser session; cache-owner boundaries isolate old unowned derived caches. Remaining: Hosted privacy acceptance, offline writes/sync/conflicts and cross-device key/backup recovery.",
@@ -2737,6 +2780,7 @@
     },
     {
       "id": 44,
+      "directory_slug": "home",
       "name": "EYLO Accessibility",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Current main includes the selected shared public day/night design, canonical preferences, keyboard controls, storage-denial behavior and responsive public/Auth layouts; local browser and read-only published-theme checks pass. Remaining: Full accessibility conformance audit, screen-reader/manual testing and acceptance across authenticated product surfaces.",
@@ -2781,6 +2825,7 @@
     },
     {
       "id": 45,
+      "directory_slug": "home",
       "name": "EYLO Onboarding",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: /home onboarding supports account role selection, optional first-goal creation in the canonical private Life Goals store, explicit skip, and owner-verified idempotent goal persistence. Remaining: connect goal completion to a first real task, verify cross-device completion behavior, and run hosted cross-account/RLS acceptance.",
@@ -2836,6 +2881,7 @@
     },
     {
       "id": 46,
+      "directory_slug": "feedback",
       "name": "EYLO Feedback",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved owner feedback receipts/category/status, authored deletion, shared atomic publishing budgets and privileged triage through Admin Operations. Remaining: Support notifications, service-level workflow and hosted operator acceptance.",
@@ -2894,6 +2940,7 @@
     },
     {
       "id": 47,
+      "directory_slug": "eyra",
       "name": "EYLO AI Workspace Command Center",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: The existing authenticated EYRA command surface uses canonical context/tools and explicit saved conversation snapshots. Remaining: Durable execution tracking, cancellation/completion evidence and real hosted AI acceptance.",
@@ -2962,6 +3009,7 @@
     },
     {
       "id": 48,
+      "directory_slug": "evidence-ledger",
       "name": "Evidence Ledger",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project evidence matrix and source-linked records exist; no append-only claim/evidence ledger. Next: add traceable claims and contradictory-source review.",
@@ -3031,6 +3079,7 @@
     },
     {
       "id": 49,
+      "directory_slug": "reproducibility",
       "name": "Research Reproducibility Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project protocol/provenance review exists; it does not capture a full software/data environment or reproduce analyses. Next: extend traceable protocol, analysis and environment records.",
@@ -3086,6 +3135,7 @@
     },
     {
       "id": 50,
+      "directory_slug": "researchers",
       "name": "Research Collaboration Matcher",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: researcher matching/discovery exists; availability and willingness are not verified. Next: retain only public evidence and state matching limits.",
@@ -3163,6 +3213,7 @@
     },
     {
       "id": 51,
+      "directory_slug": "evidence-ledger",
       "name": "Academic Writing Assistant",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: EYRA and project writing assistance exist; complete source-grounded drafting/revision workflow is unverified. Next: add citation-linked editing with provenance and export.",
@@ -3233,6 +3284,7 @@
     },
     {
       "id": 52,
+      "directory_slug": "methodology",
       "name": "Methodology Coach",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved question/objective/proposed method/limitations and deterministic input-based review checklists; no fabricated citations or causal certification. Remaining: Expert/human review and richer method/analysis planning.",
@@ -3305,6 +3357,7 @@
     },
     {
       "id": 53,
+      "directory_slug": "peer-review",
       "name": "Peer Review Workspace",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Explicit manuscript snapshots shared only to accepted connections, reviewer-only drafts, submitted review visibility, final-review immutability and version checks. Reviewer deletion now detaches the reviewer rather than cascading into another author manuscript; actual disposable SQL verifies preservation. Remaining: Hosted consent/revocation/deletion acceptance, blind/multi-round review, inline annotations and pinned versions.",
@@ -3365,6 +3418,7 @@
     },
     {
       "id": 54,
+      "directory_slug": "project-intelligence",
       "name": "Project Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project EYRA tab now provides a deterministic saved-record summary for workplan completion/overdue/blocked tasks, experiments, self-reported publications and integer-cent budgets. Source workspaces are linked; malformed modules are reported independently; unsaved edits are retained but excluded. Remaining: Hosted project acceptance, user assessment of risk/progress interpretation, full project intelligence scope and actual source-grounded AI acceptance. No scientific success score is claimed.",
@@ -3454,6 +3508,7 @@
     },
     {
       "id": 55,
+      "directory_slug": "project-timeline",
       "name": "Knowledge Timeline",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project timeline surface and saved dates exist; it is not a cross-workspace knowledge history. Next: connect source records and decision history with provenance.",
@@ -3533,6 +3588,7 @@
     },
     {
       "id": 56,
+      "directory_slug": "decisions",
       "name": "Decision Workspace",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in draft PR #397: project-scoped alternatives, criteria, sources, choice, rationale, review date and outcome with compare-and-set saves. No score is fabricated. Next: staging persistence, concurrency, permission and mobile acceptance.",
@@ -3593,6 +3649,7 @@
     },
     {
       "id": 57,
+      "directory_slug": "project-overview",
       "name": "Research-to-Product Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project startup/product concept tooling exists; commercial validation is not established. Next: tie problem and experiment planning to recorded evidence.",
@@ -3682,6 +3739,7 @@
     },
     {
       "id": 58,
+      "directory_slug": "research-discovery",
       "name": "Research Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Current scholarly integration preserves source identities, abstracts and explicit unavailable-source reporting; two fresh real-provider runs pass5/5 unchanged heuristic gates, while hosted proxy failure is separately retained. Remaining: Hosted quota/backend acceptance, independent human relevance/citation review and representative end-to-end research workflows.",
@@ -3786,6 +3844,7 @@
     },
     {
       "id": 59,
+      "directory_slug": "thesis-studio",
       "name": "Thesis Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Notes-backed ordered chapter outlines now optionally pin an exact saved Note version. Compilation reads the exact owner-scoped canonical history row, preserves version/archive provenance, rejects pruned/deleted/foreign/moved sources without substituting latest content, and supports explicit repinning. Legacy unpinned chapters follow latest saved content. Remaining: Hosted owner/isolation/persistence/history-retention acceptance, durable retention beyond the canonical last50 versions, real academic workflow acceptance and publication-grade document formatting.",
@@ -3852,6 +3911,7 @@
     },
     {
       "id": 60,
+      "directory_slug": "experiments",
       "name": "Experiment Lab",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned hypothesis, method, observed-result and limitations records; completion requires a result. Local fixtures/SQL verified. Remaining: hosted persistence, user acceptance, experiment/data attachment and analysis execution; no reproducibility claim.",
@@ -3914,6 +3974,7 @@
     },
     {
       "id": 61,
+      "directory_slug": "business",
       "name": "Business Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Actual recent-project budget/time/workplan reporting, separate currency totals, explicit missing budgets and coverage; no guessed revenue/profit/forecasts. Remaining: Accounting connectors, longitudinal analysis and human business acceptance.",
@@ -3983,6 +4044,7 @@
     },
     {
       "id": 62,
+      "directory_slug": "literature-review",
       "name": "Literature Review Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: protocol and screening workflows exist; completeness and PRISMA compliance are not claimed. Next: verify search/import/dedup/screening and evidence extraction in staging.",
@@ -4054,6 +4116,7 @@
     },
     {
       "id": 63,
+      "directory_slug": "knowledge-graph",
       "name": "Citation Network",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: research knowledge graph and citation metadata paths exist; coverage gaps remain. Next: validate provider identity and expose citation coverage limits.",
@@ -4108,6 +4171,7 @@
     },
     {
       "id": 64,
+      "directory_slug": "ethics",
       "name": "Research Ethics",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved participant/data-sensitivity/consent/review-reference/retention plans; declared approval requires a supplied HTTPS reference and is not certification. Remaining: Institutional ethics approval, document verification and regulated review acceptance.",
@@ -4180,6 +4244,7 @@
     },
     {
       "id": 65,
+      "directory_slug": "data-lab",
       "name": "Scientific Figures",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Research Data Lab plots local user datasets; it is not a general editable figure editor. Next: validate units, labels, calculations and export integrity.",
@@ -4226,6 +4291,7 @@
     },
     {
       "id": 66,
+      "directory_slug": "journal",
       "name": "Research Journal",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL verified. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
@@ -4288,6 +4354,7 @@
     },
     {
       "id": 67,
+      "directory_slug": "researchers",
       "name": "Academic Supervisor",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states.",
@@ -4354,6 +4421,7 @@
     },
     {
       "id": 68,
+      "directory_slug": "conferences",
       "name": "Conference Hub",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: User-supplied official URL/date/deadline/location/fee records with date validation and atomic/idempotent canonical UTC Calendar deadline creation. Canonical Calendar editing/rendering now preserves its floating deadline date across timezones. Impossible calendar dates are rejected; valid leap dates retained. Remaining: Real conference-provider discovery, currency confirmation and hosted acceptance.",
@@ -4428,6 +4496,7 @@
     },
     {
       "id": 69,
+      "directory_slug": "publications",
       "name": "Publication Tracker",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned manuscripts, venues, supplied references, self-reported lifecycle status and deadlines; local fixtures/SQL verified. Remaining: hosted persistence/user acceptance and configured reminders or publisher integration; no publisher status verification.",
@@ -4490,6 +4559,7 @@
     },
     {
       "id": 70,
+      "directory_slug": "research-budget",
       "name": "Research Budget",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Single-currency allocated/planned/actual expense planning with exact minor-unit arithmetic, category totals and safe saved CSV/JSON export. Local browser/SQL verified. Remaining: hosted acceptance, accounting integration and multi-currency workflows; no payments or banking connection.",
@@ -4552,6 +4622,7 @@
     },
     {
       "id": 71,
+      "directory_slug": "forms",
       "name": "Smart Forms",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Private project form definitions with20 typed required/optional fields, validated responses, immutable definitions after responses, bounded saved records and JSON export. Saved responses export typed-field order and stable response IDs to quoted CSV with formula-prefix protection; unsaved draft changes excluded. Remaining: Public/team response collection, broader field types and hosted collection acceptance.",
@@ -4624,6 +4695,7 @@
     },
     {
       "id": 72,
+      "directory_slug": "data-lab",
       "name": "Survey Analytics",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: local Research Data Lab can analyze user-provided numeric data; survey-specific privacy/statistics workflows are absent. Next: validate authorized survey data handling and disclosure safeguards.",
@@ -4670,6 +4742,7 @@
     },
     {
       "id": 73,
+      "directory_slug": "data-lab",
       "name": "Data Catalog",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Candidate adds a private Supabase metadata catalog with account RLS, server-enforced bounds, per-user fingerprint uniqueness, workspace export and account-deletion cascade. CSV bytes and values remain page-memory-only and are never uploaded. Hosted staging, cloud Storage integration, data-governance review and full product acceptance remain open.",
@@ -4720,6 +4793,7 @@
     },
     {
       "id": 74,
+      "directory_slug": "projects",
       "name": "Project Templates",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project templates create project drafts; broader linked-task/workflow creation remains. Next: validate resulting records and permissions.",
@@ -4787,6 +4861,7 @@
     },
     {
       "id": 75,
+      "directory_slug": "time-tracker",
       "name": "Time Tracker",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical project/Life task timer start, reload, stop and CSV export are integrated with persisted entries; browser and PostgreSQL checks pass. Remaining: Hosted concurrent timer/account isolation and representative work-session acceptance.",
@@ -4851,6 +4926,7 @@
     },
     {
       "id": 76,
+      "directory_slug": "developer",
       "name": "API & Developer Hub",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Cryptographically random read-only personal tokens, SHA-256 digest storage, owned-project scopes, expiry/revocation/account-ban checks, bounded/paginated project/Note API and one shared atomic quota store. Remaining: Hosted token lifecycle/provider configuration, organizational keys, SDK/webhook and write APIs.",
@@ -4924,6 +5000,7 @@
     },
     {
       "id": 77,
+      "directory_slug": "institution",
       "name": "Institutional Portal",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: institutional analytics/admin surface exists; organization membership, delegated roles and privacy boundaries remain incomplete. Next: enforce institution roles without exposing personal records.",

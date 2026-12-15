@@ -497,7 +497,7 @@ function OwnedNotes({ user }) {
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
       <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="rounded-xl border border-border bg-card p-3" aria-label="Your notes">
+        <aside className="min-w-0 rounded-xl border border-border bg-card p-3" aria-label="Your notes">
           <div className="flex items-center justify-between px-2 pb-3">
             <h2 className="text-sm font-semibold">Your notes</h2>
             <span className="text-xs text-muted-foreground">{visibleNotes.length}</span>
