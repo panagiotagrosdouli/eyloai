@@ -183,7 +183,9 @@ test('acceptance timestamps must include time and zone and must not normalize in
   ]) {
     const input = reviewedFixture();
     input.checks.ci.executed_at = date;
-    assert.equal(evaluateReleaseReadiness(input, {expectedCommit: commit, now: clock}).decision, 'NO-GO');
+    const result = evaluateReleaseReadiness(input, {expectedCommit: commit, now: clock});
+    assert.equal(result.checks.find(check => check.id === 'ci').status, 'BLOCKED');
+    assert.match(result.checks.find(check => check.id === 'ci').reasons.join(' '), /missing, stale or dated in the future/);
   }
   for (const date of ['2026-11-13T12:00:00.123Z', '2026-11-13T14:00:00+02:00']) {
     const input = reviewedFixture();
