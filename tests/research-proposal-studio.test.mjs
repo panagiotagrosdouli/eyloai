@@ -40,11 +40,11 @@ test('proposal authorization includes only papers linked to the current project'
 
 test('proposal schema requires all sections, methodology topics and typed, traceable claims', () => {
   assert.deepEqual(RESEARCH_PROPOSAL_SCHEMA.required, ['sections', 'methodology_plan']);
-  assert.equal(PROPOSAL_SECTIONS.length, 23);
+  assert.equal(PROPOSAL_SECTIONS.length, 35);
   assert.equal(Object.keys(RESEARCH_PROPOSAL_SCHEMA.properties.methodology_plan.properties).length, METHODOLOGY_TOPICS.length);
   assert.deepEqual(PROPOSAL_CLAIM_KINDS, ['source_fact', 'interpretation', 'proposal', 'open_question']);
   const checked = validateResearchProposalDraft(validProposal(), [papers[0]]);
-  assert.equal(checked.sections.length, 23);
+  assert.equal(checked.sections.length, 35);
   assert.deepEqual(Object.keys(checked.methodology_plan), METHODOLOGY_TOPICS.map(topic => topic.id));
 });
 
@@ -142,4 +142,30 @@ test('marking a section or methodology topic not applicable suppresses its prese
   const methodologyPlan = { ...checked.methodology_plan, approach: { status: 'not_applicable', claims: [{ heading: '', text: 'Hidden proposed approach', kind: 'proposal', source_ids: [] }] } };
   const markdown = exportResearchProposalMarkdown({ question: 'Question', researchType: 'other', sections, methodologyPlan, bibliography: [] });
   assert.doesNotMatch(markdown, /Hidden until status changes|Hidden proposed approach/);
+});
+
+test('expanded proposal requires all 35 unique sections and retains historical section identifiers', () => {
+  const ids = PROPOSAL_SECTIONS.map(section => section.id);
+  const added = ["theoretical_framework","sample_size_justification","variables_and_instruments","validation_methods","reproducibility","budget","work_packages","deliverables","milestones","impact","dissemination","appendices"];
+  assert.equal(new Set(ids).size, 35);
+  for (const id of [...added, 'conceptual_framework', 'data_management_reproducibility']) assert.ok(ids.includes(id), id);
+  const draft = validProposal();
+  draft.sections = draft.sections.filter(section => !added.includes(section.section_id));
+  assert.equal(draft.sections.length, 23);
+  assert.throws(() => validateResearchProposalDraft(draft, [papers[0]]), /omitted a required/);
+});
+
+test('export of legacy proposals preserves old text and marks missing new sections as requiring input', () => {
+  const added = ["theoretical_framework","sample_size_justification","variables_and_instruments","validation_methods","reproducibility","budget","work_packages","deliverables","milestones","impact","dissemination","appendices"];
+  const legacy = validProposal().sections.filter(section => !added.includes(section.section_id));
+  legacy.find(section => section.section_id === 'conceptual_framework').claims = [
+    { heading: '', text: 'Original researcher framework', kind: 'proposal', source_ids: [], origin: 'researcher' }
+  ];
+  const markdown = exportResearchProposalMarkdown({ question: 'Legacy question', researchType: 'other', sections: legacy, methodologyPlan: validProposal().methodology_plan, bibliography: [] });
+  assert.match(markdown, /Original researcher framework/);
+  for (const id of added) {
+    const label = PROPOSAL_SECTIONS.find(section => section.id === id).label;
+    assert.ok(markdown.includes('## ' + label + '\n\n_Requires researcher input._'), id);
+  }
+  assert.equal(legacy.length, 23);
 });
