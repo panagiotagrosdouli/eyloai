@@ -41,3 +41,28 @@ test('degenerate agreement leaves kappa undefined rather than fabricating a scor
   const grades = { 'id:a': 2, 'id:b': 2, 'id:c': 2 };
   assert.equal(compareReviews(snapshot, review('r1', grades), review('r2', grades)).agreement.quadratic_weighted_kappa, null);
 });
+
+test('rejects altered displayed evidence even if the snapshot hash and record IDs match', () => {
+  for (const [field, value] of [['query', 'different question'], ['title', 'different paper'], ['year', 2025], ['url', 'https://example.test/other']]) {
+    const changed = { ...b, judgments: b.judgments.map((row, i) => i === 0 ? { ...row, [field]: value } : row) };
+    assert.throws(() => compareReviews(snapshot, a, changed), /Altered review record metadata/);
+  }
+  const missing = { ...b, judgments: b.judgments.map((row, i) => {
+    if (i !== 0) return row;
+    const copy = { ...row };
+    delete copy.title;
+    return copy;
+  }) };
+  assert.throws(() => compareReviews(snapshot, a, missing), /Altered review record metadata/);
+  assert.doesNotThrow(() => compareReviews(snapshot, a, { ...b, judgments: [...b.judgments].reverse() }));
+});
+
+test('rejects reserved and case-equivalent reviewer identities', () => {
+  assert.throws(() => independentTemplate(snapshot, 'agreement'), /reviewer ID/);
+  assert.throws(() => independentTemplate(snapshot, 'Agreement'), /reviewer ID/);
+  const same = review('R1', { 'id:a': 2, 'id:b': 1, 'id:c': 0 });
+  assert.throws(() => compareReviews(snapshot, a, same), /distinct/);
+  const comparison = compareReviews(snapshot, a, b);
+  const adjudication = { snapshot_sha256: comparison.snapshot_sha256, review_sha256: comparison.review_sha256, adjudicator: 'R1', judgments: [{ query_id: 'q1', record_id: 'id:b', grade: 1, note: 'Synthetic decision' }] };
+  assert.throws(() => finalizeReviews(snapshot, a, b, adjudication), /adjudicator/);
+});
