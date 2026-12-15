@@ -589,6 +589,7 @@ try {
     await page.getByRole("heading", { name: "Notes", exact: true }).waitFor();
     await page.getByLabel("Note title", { exact: true }).fill("First save fixture note");
     await page.getByLabel("Note content", { exact: true }).fill("First revision");
+    await page.getByPlaceholder("methods, grant, reading").fill("portable-fixture");
     await page.getByRole("button", { name: "Save note", exact: true }).click();
     await page.getByRole("heading", { name: "Version history", exact: true }).waitFor();
     const firstSavedNote = tables.notes.find(row => row.data?.title === "First save fixture note");
@@ -603,6 +604,33 @@ try {
     await page.getByRole("button", { name: /First save fixture note/ }).click();
     assert.equal(await page.getByLabel("Note content", { exact: true }).inputValue(), "Second revision");
     console.log("PASS fixture: Notes first-save receipt adopts the saved record, next edit updates that record, and reload restores its content.");
+    // Export only the saved note selected by the visible tag filter.
+    await page.getByRole("button",{name:"portable-fixture",exact:true}).click();
+    const notesExportButton=page.getByRole("button",{name:"Export visible saved notes (.json)",exact:true});
+    await notesExportButton.waitFor();
+    assert.equal(await notesExportButton.isEnabled(),true);
+    page.once("dialog",dialog=>dialog.dismiss());
+    await notesExportButton.click();
+    assert.equal(await page.getByText("Local download requested. No notes changed.",{exact:true}).count(),0);
+    const notesDownloadEvent=page.waitForEvent("download");
+    page.once("dialog",dialog=>dialog.accept());
+    await notesExportButton.click();
+    const notesDownload=await notesDownloadEvent;
+    assert.equal(notesDownload.suggestedFilename(),"eylo-notes-snapshot.json");
+    const notesStream=await notesDownload.createReadStream();
+    assert.ok(notesStream);
+    const noteChunks=[];
+    for await(const chunk of notesStream)noteChunks.push(chunk);
+    const portableNotes=JSON.parse(Buffer.concat(noteChunks).toString("utf8"));
+    assert.equal(portableNotes.format,"eylo-notes-snapshot-v1");
+    assert.equal(portableNotes.count,1);
+    assert.deepEqual(portableNotes.notes,[{title:"First save fixture note",content:"Second revision",tags:["portable-fixture"],version:tables.notes.find(row=>row.id===firstSavedId).version,updatedAt:new Date(tables.notes.find(row=>row.id===firstSavedId).updated_date).toISOString()}]);
+    assert.ok(!JSON.stringify(portableNotes).includes(user.id));
+    assert.ok(!JSON.stringify(portableNotes).includes(firstSavedId));
+    assert.ok(!JSON.stringify(portableNotes).includes("Private offline memory canary supplied by user."));
+    assert.equal(tables.notes.find(row=>row.id===firstSavedId).data.content,"Second revision");
+    console.log("PASS fixture: Notes confirms local export, respects a visible tag filter and downloads exact saved content without other note or account IDs.");
+
     await page.goto(host + "/tools/memory");
     await page.getByRole("button", { name: "Load my saved sources" }).click();
     await page
