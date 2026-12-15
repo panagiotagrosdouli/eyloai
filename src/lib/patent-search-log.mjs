@@ -38,3 +38,30 @@ export function buildPatentSearchLog({provider,query,searchDate,publicationNumbe
   if(Object.keys(record).length&&!reference)throw new Error('Enter a publication number before recording patent metadata.');
   return {format:'eylo-patent-search-log-v1',source:{id:source.id,label:source.label,url:source.url},searchDate,query:bounded(query,500,'recorded search query',true),publicationNumber:reference,...(Object.keys(record).length?{record:{...record,provenance:'User-transcribed metadata; not independently verified.'}}:{}),notes:bounded(notes,4000,'notes'),provenance:'User-entered record of external search; no provider results were retrieved or verified by EYLO.',disclaimer:'Not a patentability, novelty, validity, ownership, or freedom-to-operate opinion. Search coverage and legal status must be checked independently.'};
 }
+
+/** Restore only bounded local exports; do not restore imported provenance or identity.
+ * @param {string} text
+ */
+export function restorePatentSearchLog(text) {
+  if(typeof text!=='string'||!text.length||text.length>65536)throw new Error('Patent log must be at most 64 KiB.');
+  let bytes=0;
+  for(const char of text){const cp=char.codePointAt(0);bytes+=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;}
+  if(bytes>65536)throw new Error('Patent log must be at most 64 KiB.');
+  let value;
+  try { value=JSON.parse(text); } catch { throw new Error('Patent log is not valid JSON.'); }
+  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  if(!object(value)||value.format!=='eylo-patent-search-log-v1'||!object(value.source))throw new Error('Unsupported patent log format.');
+  const source=PATENT_SEARCH_SOURCES.find(item=>item.id===value.source.id);
+  if(!source||value.source.url!==source.url||value.source.label!==source.label)throw new Error('Patent log source does not match the official entry.');
+  if(value.record!==undefined&&!object(value.record))throw new Error('Invalid patent metadata.');
+  const fields=['publicationDate','statusAsOf',...PATENT_RECORD_FIELDS.map(field=>field.key)];
+  for(const key of fields){
+    if(value.record&&Object.hasOwn(value.record,key)&&typeof value.record[key]!=='string')throw new Error('Invalid patent metadata.');
+  }
+  if(typeof value.publicationNumber!=='string'||typeof value.notes!=='string')throw new Error('Incomplete patent log.');
+  const draft={provider:source.id,query:value.query,searchDate:value.searchDate,publicationNumber:value.publicationNumber,notes:value.notes,
+    ...Object.fromEntries(fields.map(key=>[key,value.record?.[key]??'']))};
+  const checked=buildPatentSearchLog(draft);
+  return {provider:source.id,query:checked.query,searchDate:checked.searchDate,publicationNumber:checked.publicationNumber,notes:checked.notes,
+    ...Object.fromEntries(fields.map(key=>[key,checked.record?.[key]??'']))};
+}
