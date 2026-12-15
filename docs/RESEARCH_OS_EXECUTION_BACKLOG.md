@@ -82,3 +82,8 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 ## Candidate batch 10
 
 - Added a base-relative web app manifest, a square vector icon derived from the existing EYLO brand mark, and device installation guidance in Settings. No automatic registration of the offline worker, permission prompts or cache behavior changes. This is a web installation candidate, not native iOS/Android, an App Store release, or evidence of browser installability. Raster fallback and real Chrome/Safari device installation/launch tests remain pending.
+
+## Candidate batch 11
+
+- Manual watchlist retrieval now consumes scholarly source availability and funding partial coverage rather than treating provider failures as empty results. Strict author/institution requests, owner-bound funding lookup, serialized checks within a batch, and separate latest attempt status versus last successful time. Funding partial coverage is a warning, not an exact failed-provider count. Scheduled execution and cross-tab concurrency still need hosted testing; no new scheduling service added.
+- EYRA run ledger now groups recorded action receipts into succeeded, failed and unresolved, suppresses ambiguous counts, and warns against automatic replay. No new autonomous permissions or backend mutations were added.
