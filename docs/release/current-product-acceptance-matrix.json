@@ -1,6 +1,6 @@
 {
-  "source_commit": "cd3c27abc7a4577b31b7cabccf4ca29ec40cc76c",
-  "scope": "Source inventory checked against the specified main commit, with recent source/test mappings refreshed for 19 products. Structural coverage only; no functional acceptance, staging or production approval.",
+  "source_commit": "0f0e6cb7f91729976255f7a1ba97df6cca89d8fb",
+  "scope": "Exact-main source mapping refreshed for merged research, proposal, paper intelligence, learning and scientific-analysis code. Structural coverage only; no functional acceptance, hosted staging or production approval. Historical evidence and implementation status remain unchanged.",
   "product_count": 77,
   "public_routes": [
     "/",
@@ -288,6 +288,7 @@
         "src/pages/Learn.jsx"
       ],
       "automated_test_files": [
+        "tests/e2e-learning-integration.mjs",
         "tests/integration/learning-time-postgres.sql",
         "tests/learn-data.test.mjs"
       ],
@@ -397,7 +398,7 @@
       "declared_routes": [
         {
           "path": "/workspace/careers",
-          "source": "src/pages/PublicCareers.jsx"
+          "source": "src/pages/Careers.jsx"
         },
         {
           "path": "/labs/professional-path",
@@ -684,6 +685,9 @@
       "implementation_status": "Partially implemented",
       "declared_routes": [],
       "source_files": [
+        "server/eyra-hybrid-memory-ranking.mjs",
+        "server/eyra-memory-embedding-lifecycle.mjs",
+        "server/eyra-orchestration-checkpoint.mjs",
         "src/components/eyra/EyraAgentRunHistory.jsx",
         "src/components/eyra/EyraCommandCenter.jsx",
         "src/lib/eyra-conversation.mjs",
@@ -693,6 +697,9 @@
       ],
       "automated_test_files": [
         "tests/eyra-boundaries.test.mjs",
+        "tests/eyra-hybrid-memory-ranking.test.mjs",
+        "tests/eyra-memory-embedding-lifecycle.test.mjs",
+        "tests/eyra-orchestration-checkpoint.test.mjs",
         "tests/eyra-project-tools.test.mjs",
         "tests/eyra-run-review.test.mjs",
         "tests/eyra-stream-api.test.mjs",
@@ -839,11 +846,15 @@
       "source_files": [
         "src/lib/citation-verification.mjs",
         "src/lib/evidence-verification.mjs",
+        "src/lib/paper-evidence-scope.mjs",
+        "src/lib/paper-summary.mjs",
         "src/lib/proposal-quality-review.mjs"
       ],
       "automated_test_files": [
         "tests/citation-verification.test.mjs",
         "tests/evidence-verification.test.mjs",
+        "tests/paper-evidence-scope.test.mjs",
+        "tests/paper-summary.test.mjs",
         "tests/proposal-quality-review.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -1005,7 +1016,7 @@
         },
         {
           "path": "/search",
-          "source": "src/pages/Home.jsx"
+          "source": "src/pages/PublicDiscovery.jsx"
         },
         {
           "path": "/foryou",
@@ -1301,11 +1312,13 @@
       "source_files": [
         "src/lib/evidence-matrix-studio.mjs",
         "src/lib/evidence-matrix.mjs",
+        "src/lib/paper-summary.mjs",
         "src/pages/ProjectDetail.jsx"
       ],
       "automated_test_files": [
         "tests/evidence-matrix-studio.test.mjs",
-        "tests/evidence-matrix.test.mjs"
+        "tests/evidence-matrix.test.mjs",
+        "tests/paper-summary.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -1318,10 +1331,12 @@
         "src/components/projects/ReproducibilityReview.jsx",
         "src/components/research-data/ResearchNotebookExport.jsx",
         "src/lib/reproducibility-review.mjs",
+        "src/lib/research-data-power.mjs",
         "src/lib/research-notebook.mjs"
       ],
       "automated_test_files": [
         "tests/reproducibility-review.test.mjs",
+        "tests/research-data-power.test.mjs",
         "tests/research-notebook.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -1372,11 +1387,16 @@
         }
       ],
       "source_files": [
+        "src/components/projects/ResearchProposalBuilder.jsx",
+        "src/lib/research-proposal-formatted-export.mjs",
+        "src/lib/research-proposal-studio.mjs",
         "src/pages/ProjectDetail.jsx"
       ],
       "automated_test_files": [
         "tests/project-eyra-evidence.test.mjs",
-        "tests/project-eyra-provenance.test.mjs"
+        "tests/project-eyra-provenance.test.mjs",
+        "tests/research-proposal-formatted-export.test.mjs",
+        "tests/research-proposal-studio.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -1453,11 +1473,21 @@
         }
       ],
       "source_files": [
+        "src/components/projects/GrantProposalBuilder.jsx",
         "src/components/projects/RecordedProjectSignals.jsx",
+        "src/components/projects/ResearchProposalBuilder.jsx",
+        "src/lib/autonomous-proposal-checkpoint.mjs",
+        "src/lib/autonomous-proposal-engine.mjs",
+        "src/lib/entity-optimistic-version.mjs",
+        "src/lib/grant-proposal-workflow.mjs",
         "src/lib/project-recorded-signals.mjs",
         "src/pages/ProjectDetail.jsx"
       ],
       "automated_test_files": [
+        "tests/autonomous-proposal-checkpoint.test.mjs",
+        "tests/autonomous-proposal-engine.test.mjs",
+        "tests/entity-optimistic-version.test.mjs",
+        "tests/grant-proposal-workflow.test.mjs",
         "tests/project-budget.test.mjs",
         "tests/project-conflict-recovery.test.mjs",
         "tests/project-detail-stale-navigation.test.mjs",
@@ -1575,7 +1605,7 @@
         },
         {
           "path": "/search",
-          "source": "src/pages/Home.jsx"
+          "source": "src/pages/PublicDiscovery.jsx"
         },
         {
           "path": "/research-gaps",
@@ -1584,8 +1614,13 @@
       ],
       "source_files": [
         "src/components/discovery/DiscoveryResults.jsx",
+        "src/components/eyra/PaperSummary.jsx",
+        "src/lib/paper-evidence-scope.mjs",
+        "src/lib/paper-summary-persistence.js",
+        "src/lib/paper-summary.mjs",
         "src/lib/scholarly-record-identity.mjs",
         "src/pages/Home.jsx",
+        "src/pages/PublicDiscovery.jsx",
         "src/pages/ResearchGaps.jsx"
       ],
       "automated_test_files": [
@@ -1599,6 +1634,9 @@
         "tests/discovery-source-status.test.mjs",
         "tests/discovery-workspace-signup.test.mjs",
         "tests/integration/discovery-quota-postgres.sql",
+        "tests/paper-evidence-scope.test.mjs",
+        "tests/paper-summary-persistence.test.mjs",
+        "tests/paper-summary.test.mjs",
         "tests/research-gap-candidate-save.test.mjs",
         "tests/research-gap-candidates.test.mjs",
         "tests/research-gap-context.test.mjs",
@@ -1690,13 +1728,20 @@
         }
       ],
       "source_files": [
+        "src/components/projects/ReviewDataExtraction.jsx",
+        "src/lib/literature-review-draft.mjs",
+        "src/lib/literature-review-extraction.mjs",
         "src/lib/literature-review-methods-audit.mjs",
         "src/lib/literature-review-protocol.mjs",
+        "src/lib/literature-review-sources.mjs",
         "src/pages/LiteratureReview.jsx"
       ],
       "automated_test_files": [
+        "tests/literature-review-draft.test.mjs",
+        "tests/literature-review-duplicates-ui.test.mjs",
         "tests/literature-review-methods-audit.test.mjs",
-        "tests/literature-review-protocol.test.mjs"
+        "tests/literature-review-protocol.test.mjs",
+        "tests/literature-review-sources.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -1763,7 +1808,10 @@
         }
       ],
       "source_files": [
+        "src/components/research-data/ResearchFunnelPlot.jsx",
+        "src/components/research-data/ResearchPowerPlanner.jsx",
         "src/lib/research-data-meta-analysis.mjs",
+        "src/lib/research-data-power.mjs",
         "src/lib/research-data-provenance.mjs",
         "src/lib/research-data-quality.mjs",
         "src/lib/research-data.mjs",
@@ -1772,6 +1820,7 @@
       "automated_test_files": [
         "tests/research-data-comparison.test.mjs",
         "tests/research-data-meta-analysis.test.mjs",
+        "tests/research-data-power.test.mjs",
         "tests/research-data-provenance.test.mjs",
         "tests/research-data-quality-ui.test.mjs",
         "tests/research-data-quality.test.mjs",
@@ -1890,11 +1939,13 @@
       ],
       "source_files": [
         "src/components/projects/ProjectDocumentWorkspace.jsx",
+        "src/lib/grant-proposal-workflow.mjs",
         "src/lib/project-budget.mjs",
         "src/pages/ResearchBudget.jsx"
       ],
       "automated_test_files": [
         "tests/e2e-learning-integration.mjs",
+        "tests/grant-proposal-workflow.test.mjs",
         "tests/project-budget.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -1968,6 +2019,7 @@
       "source_files": [
         "src/components/research-data/DatasetDiscovery.jsx",
         "src/lib/dataset-discovery.mjs",
+        "src/lib/entity-optimistic-version.mjs",
         "src/lib/research-catalog.mjs",
         "src/lib/workspace-export.mjs",
         "src/pages/ResearchDataLab.jsx",
@@ -1976,6 +2028,7 @@
       "automated_test_files": [
         "tests/dataset-discovery.test.mjs",
         "tests/e2e-auth.mjs",
+        "tests/entity-optimistic-version.test.mjs",
         "tests/integration/research-catalog-postgres.sql",
         "tests/research-catalog.test.mjs"
       ],
@@ -2281,5 +2334,6 @@
       "kind": "platform",
       "purpose": "Development roadmap"
     }
-  ]
+  ],
+  "source_inventory_evidence": "docs/release/evidence/2026-12-15-source-inventory-0f0e6cb7.json"
 }
