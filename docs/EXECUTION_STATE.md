@@ -188,3 +188,5 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - PR #1018 adds query-level bootstrap reporting; CI queued when inspected. Human grades, hosted acceptance, catalog deletion failure investigation and full product integration remain open.
 
 - Exact Git blob copies verified locally: `f3891808b7d322333085fd55b243f3b06ddd0fd1` (helper), `d8c10f11050393d415fa153a048f36388a1ea0c8` (tests). Node v22.16.0 `node --test tests/offline-shell.test.mjs`: 4 passed, 0 failed. These are isolated synthetic tests, not the Node 24 repository suite or an actual offline reload. PR #1019 remains draft pending CI.
+
+- Follow-up PR #1020 (`e8ad392d03b40abb8c7b95d1441046a6bee63a49`) adds exact owner-scoped Data Catalog deletion readback with session revalidation and corrected browser fixture. Exact-blob isolated catalog tests 6/6 passed on Node 22. PR #1018 exact-blob isolated bootstrap tests 4/4 passed on Node 22. Neither browser failure has been established resolved; all full Node 24 CI and hosted acceptance remain pending. No production operation was performed.
