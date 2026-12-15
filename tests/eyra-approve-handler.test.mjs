@@ -66,11 +66,11 @@ function mockBackend(events, replay = false) {
     }
     if (path === '/rest/v1/eyra_agent_actions' && method === 'PATCH') {
       assert.equal(JSON.parse(options.body).status, 'succeeded');
-      return respond([{ id: actionId, status: 'succeeded' }]);
+      return respond([{ id: actionId, user_id: owner, status: 'succeeded' }]);
     }
     if (path === '/rest/v1/eyra_agent_runs' && method === 'PATCH') {
       assert.equal(JSON.parse(options.body).status, 'completed');
-      return respond([{ id: runId, status: 'completed' }]);
+      return respond([{ id: runId, user_id: owner, status: 'completed' }]);
     }
     if (path === '/rest/v1/projects' && method === 'POST') {
       const row = JSON.parse(options.body);
@@ -213,13 +213,13 @@ test('ambiguous post-write transport loss triggers needs_review and never retrie
       const body = JSON.parse(options.body);
       events.push({ path, method: 'PATCH', body });
       assert.equal(body.status, 'needs_review');
-      return respond([{ id: actionId, status: 'needs_review' }]);
+      return respond([{ id: actionId, user_id: owner, status: 'needs_review' }]);
     }
     if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') {
       const body = JSON.parse(options.body);
       events.push({ path, method: 'PATCH', body });
       assert.equal(body.status, 'needs_review');
-      return respond([{ id: runId, status: 'needs_review' }]);
+      return respond([{ id: runId, user_id: owner, status: 'needs_review' }]);
     }
     return normal(url, options);
   };
@@ -248,11 +248,11 @@ test('approved writes stop if the run enters manual review after reservation', a
   globalThis.fetch = async (url, options = {}) => {
     const path = new URL(String(url)).pathname;
     if (path === '/rest/v1/eyra_agent_runs' && options.method === 'GET') {
-      return respond([{ id: runId, status: ++checks === 1 ? 'running' : 'needs_review' }]);
+      return respond([{ id: runId, user_id: owner, status: ++checks === 1 ? 'running' : 'needs_review' }]);
     }
     if (path === '/rest/v1/eyra_agent_actions' && options.method === 'PATCH') {
       assert.equal(JSON.parse(options.body).status, 'failed');
-      return respond([{ id: actionId, status: 'failed' }]);
+      return respond([{ id: actionId, user_id: owner, status: 'failed' }]);
     }
     if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') return respond([]);
     return normal(url, options);
@@ -306,7 +306,7 @@ test('mismatched action arguments fingerprint cannot authorize the workspace wri
     }
     if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') {
       assert.equal(JSON.parse(options.body).status, 'failed');
-      return respond([{ id: runId, status: 'failed' }]);
+      return respond([{ id: runId, user_id: owner, status: 'failed' }]);
     }
     return normal(url, options);
   };
@@ -354,7 +354,7 @@ test('approval rejects a mismatched action receipt without executing the signed 
     }
     if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') {
       assert.equal(JSON.parse(options.body).status, 'failed');
-      return respond([{ id: runId, status: 'failed' }]);
+      return respond([{ id: runId, user_id: owner, status: 'failed' }]);
     }
     return normal(url, options);
   };
