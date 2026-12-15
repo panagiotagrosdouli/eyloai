@@ -17,7 +17,20 @@ function safeEvidenceUrl(value) {
   } catch { return ''; }
 }
 
+// A matching excerpt cannot validate a claim that also cites a nonexistent
+// or noncanonical paper ID. Keep review semantics abstract-level only.
+function referencesAreInSample(evidence, sample) {
+  const references = [...evidence.matchAll(/\[P(\d+)\]/g)];
+  return references.length > 0 && references.every(([, digits]) => {
+    const index = Number(digits);
+    return Number.isSafeInteger(index) && index >= 1 && String(index) === digits
+      && index <= sample.length && sample[index - 1] !== null
+      && typeof sample[index - 1] === 'object' && !Array.isArray(sample[index - 1]);
+  });
+}
+
 export function reviewableClaims(analysis = {}) {
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return [];
   const result = [];
   for (const [field, contentField, prefix] of [
     ['key_findings', 'finding', 'F'],
@@ -39,13 +52,14 @@ export function reviewableClaims(analysis = {}) {
   // retrieval sample. Require the same cited-abstract review as other claims.
   const gaps = Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [];
   gaps.forEach((gap, index) => {
-    if (typeof gap !== 'string' || !gap.trim() || !/\[P\d+\]/.test(gap)) return;
+    if (typeof gap !== 'string' || !gap.trim() || !/\[P[1-9]\d*\]/.test(gap)) return;
     result.push({ id: 'G' + index, claim: gap, evidence: gap });
   });
   return result;
 }
 
 export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []) {
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) analysis = {};
   const paperSample = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS);
   const candidates = reviewableClaims(analysis);
   const byId = new Map(candidates.map(claim => [claim.id, claim]));
@@ -56,6 +70,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     if (!review || typeof review !== 'object' || !['supported', 'contradicted'].includes(review.verdict)) continue;
     const original = byId.get(review.claim_id);
     if (!original || !isReviewableClaimInput(original) || typeof review.source_id !== 'string' || typeof review.quote !== 'string') continue;
+    if (!referencesAreInSample(original.evidence, paperSample)) continue;
     const sourceMatch = /^P([1-9]\d*)$/.exec(review.source_id);
     if (!sourceMatch) continue;
     const sourceNumber = Number(sourceMatch[1]);
