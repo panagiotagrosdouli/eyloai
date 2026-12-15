@@ -4,7 +4,7 @@ import {
   emptyReviewProtocol,
   validateReviewProtocol,
   REVIEW_SCREENING_LIMIT,
-  screeningCounts,
+  screeningCounts, fullTextScreeningCounts,
   reviewProtocolSnapshot,
   isSafeLiteratureSourceUrl,
   hasUnsavedReviewChanges,
@@ -162,4 +162,30 @@ test('protocol export does not emit credential-bearing source URLs', () => {
   const snapshot=reviewProtocolSnapshot({id:'project-a'},full,[{id:'paper-a',url:'https://user:secret@example.com/paper'},{id:'paper-b',url:'https://doi.org/10.1234/example'}],'2026-12-13T10:00:00Z');
   assert.equal(snapshot.protocol.screening[0].url,'');
   assert.equal(snapshot.protocol.screening[1].url,'https://doi.org/10.1234/example');
+});
+
+
+test('full-text assessment remains separate, is exported and is covered by save receipts', () => {
+  const input = {...full,screening:[{...full.screening[0],full_text_decision:'include',full_text_reason:'Methods p. 3'},full.screening[1]]};
+  const checked=validateReviewProtocol(input,['paper-a','paper-b']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(fullTextScreeningCounts(checked.protocol),{eligible:1,included:1,excluded:0,not_retrieved:0,not_assessed:0});
+  assert.equal(hasUnsavedReviewChanges(input,full),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'},{id:'paper-b'}],'now');
+  assert.equal(snapshot.protocol.screening[0].full_text_reason,'Methods p. 3');
+  assert.equal(snapshot.full_text_counts.included,1);
+  assert.match(screeningLogCsv(snapshot),/full_text_decision,full_text_reason/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:full.screening}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a','paper-b']),/could not be verified/);
+});
+test('full-text decisions need title inclusion, valid status and a recorded reason', () => {
+  for(const record of [
+    {...full.screening[1],full_text_decision:'include',full_text_reason:'Read'},
+    {...full.screening[0],full_text_decision:'exclude'},
+    {...full.screening[0],full_text_decision:'invented',full_text_reason:'Read'},
+    {...full.screening[0],full_text_decision:'not_retrieved',full_text_reason:123},
+  ]) assert.equal(validateReviewProtocol({...full,screening:[record]},['paper-a','paper-b']).ok,false);
+  assert.equal(fullTextScreeningCounts(full).not_assessed,1);
+  assert.equal(validateReviewProtocol(full,['paper-a','paper-b']).ok,true);
 });

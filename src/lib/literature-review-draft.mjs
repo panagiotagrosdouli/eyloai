@@ -25,14 +25,16 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
     .filter(paper => paper?.id != null)
     .map(paper => [String(paper.id), paper]));
   const included = [];
+  const fullTextById = new Map();
   const seen = new Set();
   for (const screening of Array.isArray(protocol?.screening) ? protocol.screening : []) {
     const id = String(screening?.paper_id || '');
-    if (screening?.decision !== 'include' || seen.has(id)) continue;
+    if (screening?.decision !== 'include' || ['exclude', 'not_retrieved'].includes(screening.full_text_decision) || seen.has(id)) continue;
     const paper = allowedPapers.get(id);
     if (!paper) continue;
     seen.add(id);
     included.push(paper);
+    fullTextById.set(id, screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() ? 'Included after researcher full-text review' : 'Not assessed — candidate only');
     if (included.length >= 100) break;
   }
   if (!included.length) throw new Error('Include at least one saved paper in the screening log before preparing an evidence outline.');
@@ -75,6 +77,7 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
     lines.push(isSafeLiteratureSourceUrl(link)
       ? `- Recorded source: [Open publication](<${link.replaceAll('>', '%3E')}>)`
       : '- Recorded source: No validated HTTP(S) URL available');
+    lines.push('- Full-text status: ' + fullTextById.get(String(paper.id)));
     lines.push('- Extracted findings: **Not provided — review the original study**');
     lines.push('- Methodological quality / bias: **Not assessed**');
     lines.push('');

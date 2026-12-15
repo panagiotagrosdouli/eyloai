@@ -3,6 +3,7 @@
 export const REVIEW_PROTOCOL_VERSION = 1;
 export const REVIEW_TYPES = Object.freeze(['scoping', 'systematic', 'narrative']);
 export const SCREENING_DECISIONS = Object.freeze(['undecided', 'include', 'exclude']);
+export const FULL_TEXT_DECISIONS = Object.freeze(['not_assessed', 'include', 'exclude', 'not_retrieved']);
 export const REVIEW_SCREENING_LIMIT = 100;
 export const REVIEW_FIELD_LIMITS = Object.freeze({ question: 500, search_databases: 1000, search_strings: 6000, search_date: 20, inclusion_criteria: 4000, exclusion_criteria: 4000, methods_notes: 4000 });
 
@@ -88,7 +89,17 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
     if (item.reason !== undefined && (typeof item.reason !== 'string' || item.reason.length > 500)) errors.push('Invalid or oversized screening reason.');
     const reason = clean(item?.reason, 500);
     if (decision === 'exclude' && !reason) errors.push('Record a reason for each excluded study.');
-    result.screening.push({ paper_id: paperId, decision, reason });
+    const fullTextDecision = item.full_text_decision === undefined ? 'not_assessed' : item.full_text_decision;
+    const fullTextReason = clean(item.full_text_reason, 500);
+    if (!FULL_TEXT_DECISIONS.includes(fullTextDecision)) errors.push('Invalid full-text decision.');
+    if (item.full_text_reason !== undefined && (typeof item.full_text_reason !== 'string' || item.full_text_reason.length > 500)) errors.push('Invalid or oversized full-text reason.');
+    if (fullTextDecision !== 'not_assessed') {
+      if (decision !== 'include') errors.push('Full-text assessment requires title and abstract inclusion.');
+      if (!fullTextReason) errors.push('Record a reason or source location for each full-text decision.');
+    } else if (fullTextReason) errors.push('Choose a full-text decision for the recorded reason.');
+    result.screening.push({ paper_id: paperId, decision, reason,
+      ...(fullTextDecision !== 'not_assessed' ? { full_text_decision: fullTextDecision, full_text_reason: fullTextReason } : {}),
+    });
   }
 
   return { ok: errors.length === 0, errors, protocol: result };
@@ -102,6 +113,21 @@ export function screeningCounts(protocol) {
     excluded: records.filter(item => item.decision === 'exclude').length,
     undecided: records.filter(item => item.decision === 'undecided').length,
   };
+}
+
+/** Separate record-level counts; no inference of unique studies or PRISMA flow. */
+export function fullTextScreeningCounts(protocol) {
+  const records = (Array.isArray(protocol?.screening) ? protocol.screening : []).filter(row => row?.decision === 'include');
+  const counts = { eligible: records.length, included: 0, excluded: 0, not_retrieved: 0, not_assessed: 0 };
+  for (const row of records) {
+    const status = row.full_text_decision;
+    const reasonValid = typeof row.full_text_reason === 'string' && row.full_text_reason.length <= 500 && row.full_text_reason.trim();
+    if (reasonValid && status === 'include') counts.included++;
+    else if (reasonValid && status === 'exclude') counts.excluded++;
+    else if (reasonValid && status === 'not_retrieved') counts.not_retrieved++;
+    else counts.not_assessed++;
+  }
+  return counts;
 }
 
 /** Export only human-reviewed records and known saved publication metadata. */
@@ -118,6 +144,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
       year: paper.year || null,
       decision: record.decision,
       reason: record.reason,
+      ...(record.full_text_decision && record.full_text_decision !== 'not_assessed' ? { full_text_decision: record.full_text_decision, full_text_reason: record.full_text_reason } : {}),
     }];
   });
   return {
@@ -128,6 +155,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
     project_title: project.title || '',
     protocol: { ...protocol, screening },
     counts: screeningCounts({ screening }),
+    full_text_counts: fullTextScreeningCounts({ screening }),
     reporting_note: 'Researcher-authored protocol and screening log. Not a PRISMA-compliant systematic review or evidence-synthesis certification.',
   };
 }
@@ -160,6 +188,8 @@ export function reviewProtocolDraftKey(input = {}) {
         paper_id: String(item?.paper_id ?? ''),
         decision: item?.decision ?? 'undecided',
         reason: item?.reason ?? '',
+        full_text_decision: item?.full_text_decision ?? 'not_assessed',
+        full_text_reason: item?.full_text_reason ?? '',
       }))
       .sort((a, b) => a.paper_id.localeCompare(b.paper_id)),
   });
@@ -182,6 +212,7 @@ export function screeningLogCsv(snapshot) {
     return '"' + content.replaceAll('"', '""') + '"';
   };
   const rows = Array.isArray(snapshot?.protocol?.screening) ? snapshot.protocol.screening : [];
+  if (rows.some(row => row?.full_text_decision && row.full_text_decision !== 'not_assessed')) fields.push('full_text_decision', 'full_text_reason');
   return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(row?.[key])).join(','))].join('\r\n') + '\r\n';
 }
 
