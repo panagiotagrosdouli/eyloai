@@ -91,3 +91,5 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 ## Candidate batch 12 — platform-wide engineering visibility
 
 - Master development roadmap now separates recorded implementation stage from release blockers, shows historical inventory counts, flags missing IDs, rejects ambiguous/malformed inventory rows, and filters blocked products. The word incomplete cannot be mistaken for complete. The 77-product inventory and hosted acceptance gate remain unchanged; no live CI or production readiness is inferred.
+
+- Full-platform release compatibility validator now refuses owner-review readiness when a product is marked COMPLETE but still has recorded blockers or malformed explicit blocker metadata. Added synthetic regression tests. This is a conservative evidence gate, not a new acceptance result.
