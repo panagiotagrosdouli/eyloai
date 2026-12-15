@@ -12,6 +12,7 @@ import {
   filterResearchKnowledgeGraph,
   getRelatedKnowledgeNodes,
   selectResearchGraphNodes,
+  scopeResearchKnowledgeGraph,
 } from '@/lib/research-knowledge-graph.mjs';
 
 const NODE_TYPES = [
@@ -133,6 +134,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const [loadError, setLoadError] = useState('');
   const [partialNotice, setPartialNotice] = useState('');
   const [query, setQuery] = useState('');
+  const [projectScope, setProjectScope] = useState('');
   const [types, setTypes] = useState(null);
   const [citationsOnly, setCitationsOnly] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -170,19 +172,21 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
   useEffect(() => { void loadGraph(); return () => { generation.current += 1; }; }, [loadGraph]);
 
+  const projectOptions = useMemo(() => graph.nodes.filter(node => node.type === 'project'), [graph]);
+  const scopedGraph = useMemo(() => scopeResearchKnowledgeGraph(graph, projectScope), [graph, projectScope]);
   const filtered = useMemo(() => {
-    const view = filterResearchKnowledgeGraph(graph, { query, types });
+    const view = filterResearchKnowledgeGraph(scopedGraph, { query, types });
     if (!citationsOnly) return view;
     const edges = view.edges.filter(edge => edge.kind === 'citation');
     const ids = new Set(edges.flatMap(edge => [edge.from, edge.to]));
     return { nodes: view.nodes.filter(node => ids.has(node.id)), edges };
-  }, [graph, query, types, citationsOnly]);
+  }, [scopedGraph, query, types, citationsOnly]);
   const drawnNodes = useMemo(() => selectResearchGraphNodes(filtered.nodes, MAX_DRAWN_NODES), [filtered.nodes]);
   const drawnIds = useMemo(() => new Set(drawnNodes.map(node => node.id)), [drawnNodes]);
   const drawnEdges = useMemo(() => filtered.edges.filter(edge => drawnIds.has(edge.from) && drawnIds.has(edge.to)), [filtered.edges, drawnIds]);
   const positions = useMemo(() => graphLayout(drawnNodes), [drawnNodes]);
-  const selected = selectedNode ? graph.nodes.find(node => node.id === selectedNode.id) || null : null;
-  const related = selected ? getRelatedKnowledgeNodes(graph, selected.id) : [];
+  const selected = selectedNode ? scopedGraph.nodes.find(node => node.id === selectedNode.id) || null : null;
+  const related = selected ? getRelatedKnowledgeNodes(scopedGraph, selected.id) : [];
   const hasSources = graph.nodes.length > 0;
 
   const changeType = (type, checked) => {
@@ -249,7 +253,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
       {!loading && graph.nodes.length > 0 && (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-3" aria-label="Graph source coverage">
+          <div className="mb-4 grid gap-3 sm:grid-cols-3" aria-label="All loaded graph source coverage">
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Saved publications</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.papers}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Saved researchers</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.researchers}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Projects</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.projects}</p></div>
@@ -259,6 +263,14 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
           </div>
 
           <section className="eylo-surface mb-4 p-4 sm:p-5" aria-label="Knowledge graph filters">
+            <label className="mb-4 block max-w-lg text-xs font-semibold">Project scope
+              <select value={projectScope} onChange={event => { setProjectScope(event.target.value); setSelectedNode(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                <option value="">All saved research</option>
+                {projectScope && !projectOptions.some(node => node.id === projectScope) && <option value={projectScope}>Previously selected project (not loaded)</option>}
+                {projectOptions.map(node => <option key={node.id} value={node.id}>{node.label}</option>)}
+              </select>
+            </label>
+            {projectScope && <p role="status" className="mb-3 text-xs text-muted-foreground">Project view: {scopedGraph.nodes.length} nodes and {scopedGraph.edges.length} links. Only explicitly linked records and their recorded source context. Coverage totals above refer to all loaded collections.</p>}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block text-xs font-semibold text-foreground">Find a node</span>
