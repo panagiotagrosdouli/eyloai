@@ -62,3 +62,24 @@ Set `EYLO_LIVE_BASE_URL` to an approved gateway origin. Run `node scripts/captur
 Generate a fresh template for each snapshot. Keep the SHA-256 field through adjudication. It hashes the parsed snapshot serialized with JSON.stringify, including order and settings. This binds the inputs but cannot authenticate reviewers. For legacy labels, regenerate and manually reconcile before scoring. Reported latencies include retrieval and local ranking. Percentiles use nearest rank, missing measurements are excluded, and provider availability is the mean fraction of enabled providers returning successfully per measured query. Source diversity counts distinct primary labels in the top ten.
 
 The 2026-12-14 COM-01 pilot uses the candidate client with the public gateway. A separate identity probe observed deployment bf0698555f1391cd73729952004a9abbd25fe45f, different from the source baseline. Four providers responded successfully and Semantic Scholar returned HTTP 429. The fixture has ten unjudged records. No human relevance score or release decision follows from this sample.
+
+## Independent reviewer workflow
+
+For a frozen snapshot, create separate pseudonymous review packets:
+
+```sh
+node scripts/discovery-review.mjs template snapshot.json reviewer-a a.json
+node scripts/discovery-review.mjs template snapshot.json reviewer-b b.json
+node scripts/discovery-review.mjs compare snapshot.json a.json b.json agreement.json
+```
+
+The packet order is deterministically shuffled by snapshot and reviewer identifier. It omits original rank and source-index fields; source URLs can still reveal identity. Two real reviewers must independently fill all grades and short notes. Comparison records the confusion matrix, exact agreement and quadratic-weighted Cohen's kappa (null for a degenerate denominator). It does not average disagreements.
+
+Create an adjudication JSON with `snapshot_sha256` and `review_sha256` copied from agreement.json, a distinct pseudonymous `adjudicator`, and `judgments` containing only disputed records with `query_id`, `record_id`, integer `grade` and nonempty `note`. For no disagreements use an empty array. Then:
+
+```sh
+node scripts/discovery-review.mjs finalize snapshot.json a.json b.json adjudication.json final.json
+node scripts/evaluate-discovery.mjs evaluate snapshot.json final.json report.json
+```
+
+The final file is compatible with the existing scorer. Retain the raw review and adjudication files privately. Hashes bind the inputs, but cannot prove human independence or reviewer identity. This workflow covers the deduplicated top-ten record pool of one snapshot; pooled multi-system comparisons and actual reviewer recruitment remain separate work. No human grades have been collected by this implementation.
