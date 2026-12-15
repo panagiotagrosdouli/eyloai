@@ -35,6 +35,7 @@ import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-
 import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '@/lib/research-catalog.mjs';
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
 import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
+import CommonEffectMetaAnalysis from '@/components/research-data/CommonEffectMetaAnalysis.jsx';
 
 import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '@/lib/research-figure.mjs';
 
@@ -984,6 +985,7 @@ function OwnedResearchDataLab({ user }) {
           <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <LinearRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <LogisticRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} datasetFingerprint={fileDigest} />
+          <CommonEffectMetaAnalysis key={filename + ':' + (fileDigest || '')} dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
