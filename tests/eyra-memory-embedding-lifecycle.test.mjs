@@ -61,8 +61,8 @@ test('atomic persistence conflict is not reported as stored and receipt mismatch
 test('successful lifecycle revision binds ranking candidate; edited content loses semantic rank',async()=>{
   const f=fixture();const stored=await embedMemoryIfCurrent(options,f.adapters);assert.equal(stored.status,'stored');assert.deepEqual(f.calls,['read','embed','read','persist']);
   const memory=snapshot().memory;
-  const row={...memory,revision:stored.revision,lexicalScore:0,embedding:{model:stored.model,revision:stored.revision,vector:[1,0]}};
-  const rank=candidates=>rankHybridMemory({ownerId,memoryConsent:true,semanticConsent:true,candidates,queryEmbedding:{model:stored.model,vector:[1,0]},minCosine:0.5,now:clock});
+  const row={...memory,revision:stored.revision,lexicalScore:0,embedding:{model:stored.model,consentEpoch:stored.consentEpoch,revision:stored.revision,vector:[1,0]}};
+  const rank=candidates=>rankHybridMemory({ownerId,memoryConsent:true,semanticConsent:true,consentEpoch:epoch,candidates,queryEmbedding:{model:stored.model,consentEpoch:epoch,vector:[1,0]},minCosine:0.5,now:clock});
   assert.equal(rank([row]).matches[0].id,memoryId);
   assert.deepEqual(rank([{...row,revision:memoryEmbeddingInput({...memory,content:'changed'}).revision}]).matches,[]);
   assert.doesNotMatch(JSON.stringify(stored),/Ρομποτική|vector/);

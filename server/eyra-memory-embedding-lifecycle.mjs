@@ -64,5 +64,5 @@ export async function embedMemoryIfCurrent({ ownerId, memoryId, model, dimension
     || receipt.revision !== before.revision || receipt.model !== model || receipt.dimensions !== dimensions) {
     throw new Error('Unverified memory embedding receipt.');
   }
-  return { status: 'stored', memoryId, revision: before.revision, model };
+  return { status: 'stored', memoryId, consentEpoch: before.epoch, revision: before.revision, model };
 }

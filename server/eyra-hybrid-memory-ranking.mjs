@@ -41,14 +41,15 @@ function ranked(items, key) {
  * Scores are ranking signals, not confidence or scientific evidence.
  * minCosine is an explicit, caller-calibrated policy; do not infer it from a model name.
  */
-export function rankHybridMemory({ ownerId, memoryConsent, semanticConsent = false, candidates = [], queryEmbedding = null, minCosine = null, limit = 5, now = Date.now() }) {
+export function rankHybridMemory({ ownerId, memoryConsent, semanticConsent = false, consentEpoch = null, candidates = [], queryEmbedding = null, minCosine = null, limit = 5, now = Date.now() }) {
   if (!isId(ownerId) || typeof memoryConsent !== 'boolean' || typeof semanticConsent !== 'boolean'
     || !Number.isInteger(limit) || limit < 1 || limit > 5 || !Number.isFinite(now)) throw new Error('Invalid memory ranking policy.');
   if (!memoryConsent) return { mode: 'disabled', matches: [], omitted: { expired: 0, unusableEmbedding: 0 } };
   if (!Array.isArray(candidates) || candidates.length > MAX_CANDIDATES) throw new Error('Invalid memory candidate pool.');
   let query = null;
   if (semanticConsent && queryEmbedding !== null) {
-    if (!isModel(queryEmbedding?.model) || !Number.isFinite(minCosine) || minCosine <= 0 || minCosine > 1
+    if (!isId(consentEpoch) || queryEmbedding?.consentEpoch !== consentEpoch
+      || !isModel(queryEmbedding?.model) || !Number.isFinite(minCosine) || minCosine <= 0 || minCosine > 1
       || !(query = unitVector(queryEmbedding.vector))) throw new Error('Invalid semantic query policy.');
   }
   const seen = new Set();
@@ -65,7 +66,7 @@ export function rankHybridMemory({ ownerId, memoryConsent, semanticConsent = fal
     let semantic = null;
     if (query) {
       const emb = row.embedding;
-      const vector = emb?.model === queryEmbedding.model && emb.revision === row.revision ? unitVector(emb.vector) : null;
+      const vector = emb?.model === queryEmbedding.model && emb.revision === row.revision && emb.consentEpoch === consentEpoch ? unitVector(emb.vector) : null;
       if (!vector || vector.length !== query.length) omitted.unusableEmbedding++;
       else {
         const score = cosine(query, vector);
