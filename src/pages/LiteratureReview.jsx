@@ -7,6 +7,7 @@ import { findLiteratureDuplicateCandidates } from '@/lib/literature-duplicates.m
 import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
 import ReviewDataExtraction from '@/components/projects/ReviewDataExtraction';
+import ReviewScreeningFlow from '@/components/projects/ReviewScreeningFlow';
 import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
 import {
   emptyReviewProtocol,
@@ -403,6 +404,8 @@ function OwnedLiteratureReview({ user }) {
               </label>
             ))}
           </section>
+
+          <ReviewScreeningFlow protocol={protocol} authorizedPaperIds={papers.map(paper => String(paper.id))} />
 
           <section className="mb-6 rounded-xl border border-border bg-card p-5" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>
