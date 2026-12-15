@@ -9,6 +9,20 @@
   ],
   "variables": [
     {
+      "name": "EYRA_ORCHESTRATION_STORAGE_ENABLED",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging",
+        "test"
+      ],
+      "required": false,
+      "description": "Explicit opt-in for immutable EYRA orchestration plan storage after reviewed migration and isolated staging acceptance. Disabled by default; does not authorize dispatch."
+    },
+    {
       "name": "EYRA_QUEUE_STORAGE_ENABLED",
       "class": "Server-only configuration",
       "kind": "optional integration",

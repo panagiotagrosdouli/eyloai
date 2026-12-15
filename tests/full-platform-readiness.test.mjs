@@ -18,7 +18,7 @@ const actors = [
   '00000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000002',
 ];
-const evidence = 'https://github.com/example/fixture/actions/runs/123';
+const evidence = 'https://github.com/panagiotagrosdouli/eyloai/actions/runs/123';
 const pass = assertions => ({
   status: 'PASS', scope: 'hosted-staging', commit, deployment_sha: commit,
   supabase_ref: ref, vercel_project_id: project, vercel_deployment_id: deployment,
@@ -260,5 +260,21 @@ test('malformed explicit blocker inventory cannot pass full-platform release rev
     const result = evaluate(input);
     assert.equal(result.decision, 'NO-GO');
     assert.match(result.products[0].reasons.join(' '), /blocker inventory is malformed/);
+  }
+});
+
+test('full-platform hosted reports apply the same evidence provenance and timestamp rules as the workspace gate', () => {
+  for (const [field, value] of [
+    ['evidence', 'https://github.com/example/fixture/actions/runs/123'],
+    ['evidence', ['https://github.com/panagiotagrosdouli/eyloai/actions/runs/123']],
+    ['executed_at', '2026-11-16'],
+    ['executed_at', '2026-11-16T16:59:00'],
+  ]) {
+    const input = fixture();
+    input.fullEvidence.products['1'][field] = value;
+    const result = evaluate(input);
+    assert.equal(result.underlying_workspace_decision, 'READY_FOR_OWNER_REVIEW');
+    assert.equal(result.products[0].status, 'BLOCKED');
+    assert.equal(result.decision, 'NO-GO');
   }
 });
