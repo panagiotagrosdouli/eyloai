@@ -12,6 +12,7 @@ import {
   exportEvidenceMatrixStudioCsv,
   hasEvidenceMatrixSaveReceipt,
   validateEvidenceMatrixDraft,
+  evidenceMatrixCoverage,
 } from '@/lib/evidence-matrix-studio.mjs';
 
 function errorMessage(error, fallback) {
@@ -233,6 +234,16 @@ export default function EvidenceMatrixStudio({ project, ownerId, savedPapers, on
         {savedPapers.length ? <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-border p-2">{savedPapers.map(paper => { const paperId = String(paper.id); return <li key={paperId}><label className="flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-sm hover:bg-secondary/60"><input type="checkbox" disabled={saving || analyzing || Boolean(addingPaperId)} checked={selectedPaperIds.includes(paperId)} onChange={event => setSelectedPaperIds(previous => event.target.checked ? [...new Set([...previous, paperId])] : previous.filter(value => value !== paperId))} className="mt-1 accent-primary" /><span className="min-w-0"><span className="block line-clamp-2 font-medium">{paper.title || 'Untitled publication'}</span><span className="text-xs text-muted-foreground">{paper.authors || 'Authors not recorded'}{paper.year ? ` · ${paper.year}` : ''}</span></span></label></li>; })}</ul> : <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Search the scholarly indexes above and add records to this project to begin.</p>}
       </section>
 
+      {selectedPaperIds.length > 0 && (() => {
+        const coverage = evidenceMatrixCoverage(matrixRows, selectedPaperIds);
+        return <section className="space-y-2 rounded-xl border border-border p-3" aria-labelledby="evidence-coverage">
+          <h4 id="evidence-coverage" className="font-semibold">Extraction coverage</h4>
+          <p className="text-sm">{coverage.loaded} of {coverage.selected} selected publications loaded · {coverage.abstractsAvailable} with recorded abstracts · {coverage.unresolved} unresolved.</p>
+          {coverage.unresolved > 0 && <p role="status" className="text-xs text-muted-foreground">Reload unresolved selections before interpreting coverage or saving.</p>}
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><caption className="sr-only">Evidence matrix recorded field coverage</caption><thead><tr>{['Field','Researcher notes','Draft fields','Draft says not reported'].map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead><tbody>{coverage.fields.map(item => <tr key={item.field} className="border-t border-border"><th scope="row" className="p-2">{item.label}</th><td className="p-2">{item.researcherNotes}</td><td className="p-2">{item.draftFields}</td><td className="p-2">{item.explicitlyNotReported}</td></tr>)}</tbody></table></div>
+          <p className="text-xs text-muted-foreground">{coverage.limitation}</p>
+        </section>;
+      })()}
       {matrixRows.length > 0 && <section className="space-y-3" aria-labelledby="evidence-table-title"><div><h4 id="evidence-table-title" className="font-semibold">Editable evidence matrix</h4><p className="mt-1 text-xs leading-5 text-muted-foreground">EYRA fields are preliminary summaries of the available record. Researcher notes stay separate. Verify each statement against the linked source before using it in scholarly work.</p></div>
         <div className="space-y-4">{matrixRows.map(({ paper, notes, draft }) => {
           const sourceUrl = isSafeLiteratureSourceUrl(paper.url) ? paper.url : '';

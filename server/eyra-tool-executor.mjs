@@ -3,6 +3,7 @@ import { billingActive } from './eyra-auth-boundary.mjs';
 import { usageState } from './eyra-usage-boundary.mjs';
 import { validatedEyraToolArguments, boundedJsonResponse } from './eyra-tool-contract.mjs';
 import { UUID as RUN_UUID } from './eyra-run-ledger.mjs';
+import { validateMemorySearchRows } from './eyra-memory-retrieval.mjs';
 
 /** Owner-scoped agent tools. Writes retain explicit server-side permission checks. */
 function entityFromRow(row) {
@@ -241,22 +242,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
     });
     if (!upstream.ok) throw new Error('Consented EYRA memory is unavailable. Check memory settings and try again.');
     const rows = await boundedJsonResponse(upstream);
-    if (!Array.isArray(rows) || rows.length > 5) throw new Error('EYRA memory search returned invalid results.');
-    return rows.map(row => {
-      if (!RUN_UUID.test(row?.id || '')
-        || !['preference', 'interest', 'goal', 'project_context', 'other'].includes(row.category)
-        || row.provenance !== 'user_asserted' || typeof row.content !== 'string'
-        || row.content.length > 2000 || !Number.isFinite(row.relevance)
-        || !Number.isFinite(Date.parse(row.expires_at))) {
-        throw new Error('EYRA memory search returned an invalid record.');
-      }
-      return {
-        id: row.id, category: row.category, content: row.content,
-        provenance: 'user_asserted_not_verified_scientific_evidence',
-        relevance: Math.max(0, Math.min(1, row.relevance)),
-        expires_at: row.expires_at,
-      };
-    });
+    // Keep user_asserted_not_verified_scientific_evidence distinct from publications.
+    return validateMemorySearchRows(rows);
   }
   if (name === 'time.list_entries') {
     const params = new URLSearchParams({
