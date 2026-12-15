@@ -1,0 +1,63 @@
+// Staging-only storage contract for immutable read-only orchestration plans.
+// Not wired to a public API, scheduler or worker. A saved plan is not approval.
+import { validateOrchestrationPlan } from './eyra-orchestration-policy.mjs';
+import { prepareOrchestrationCheckpoint } from './eyra-orchestration-checkpoint.mjs';
+import { UUID } from './eyra-run-ledger.mjs';
+
+const TABLE='eyra_orchestration_plans';
+const FIELDS='user_id,plan_id,plan_hash,plan_input';
+function owner(identity){
+  if(typeof identity?.user?.id!=='string'||!UUID.test(identity.user.id)||typeof identity.serverKey!=='string'||!identity.serverKey||typeof identity.supabaseUrl!=='string'||!identity.supabaseUrl)throw Error('ORCHESTRATION_IDENTITY_REQUIRED');
+  return identity.user.id.toLowerCase();
+}
+function canonicalInput(ownerId,input){
+  const plan=validateOrchestrationPlan(ownerId,input);
+  return {planId:plan.planId,steps:plan.steps.map(({stepId,requestId,role,dependsOn})=>({stepId,requestId,role,dependsOn}))};
+}
+function rowFor(ownerId,input){
+  const canonical=canonicalInput(ownerId,input);
+  const manifest=prepareOrchestrationCheckpoint(ownerId,canonical);
+  return {user_id:ownerId,plan_id:manifest.planId,plan_hash:manifest.planHash,plan_input:canonical};
+}
+function verifyRow(row,ownerId,planId){
+  if(!row||typeof row!=='object'||Array.isArray(row)||row.user_id!==ownerId||row.plan_id!==planId||typeof row.plan_hash!=='string'||!/^[a-f0-9]{64}$/.test(row.plan_hash))throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  let expected;
+  try{expected=rowFor(ownerId,row.plan_input);}catch{throw Error('ORCHESTRATION_INVALID_RECEIPT');}
+  if(expected.plan_id!==planId||expected.plan_hash!==row.plan_hash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  return expected;
+}
+async function request(identity,method,params,body){
+  owner(identity);
+  if(process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED!=='true')throw Error('ORCHESTRATION_STORAGE_DISABLED');
+  const url=new URL(identity.supabaseUrl+'/rest/v1/'+TABLE);
+  for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
+  const key=identity.serverKey;
+  const response=await fetch(url,{method,headers:{apikey:key,accept:'application/json','content-type':'application/json',
+    ...(key.startsWith('sb_')?{}:{authorization:'Bearer '+key}),
+    ...(method==='POST'?{prefer:'resolution=ignore-duplicates,return=representation'}:{})},
+    ...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('ORCHESTRATION_STORAGE_UNAVAILABLE');
+  const rows=await response.json();
+  if(!Array.isArray(rows))throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  return rows;
+}
+/** Insert once, never overwrite. Duplicates or uncertain results require an explicit read. */
+export async function insertOrchestrationPlan(identity,input){
+  const ownerId=owner(identity);
+  const expected=rowFor(ownerId,input);
+  const rows=await request(identity,'POST',{on_conflict:'user_id,plan_id',select:FIELDS},expected);
+  if(rows.length!==1)throw Error('ORCHESTRATION_WRITE_UNCONFIRMED');
+  const actual=verifyRow(rows[0],ownerId,expected.plan_id);
+  if(actual.plan_hash!==expected.plan_hash)throw Error('ORCHESTRATION_WRITE_UNCONFIRMED');
+  return actual;
+}
+/** Return validated immutable input and fingerprint, not a dispatch capability. */
+export async function readOrchestrationPlan(identity,planId){
+  const ownerId=owner(identity);
+  if(typeof planId!=='string'||!UUID.test(planId))throw Error('ORCHESTRATION_INVALID_ID');
+  const id=planId.toLowerCase();
+  const rows=await request(identity,'GET',{user_id:'eq.'+ownerId,plan_id:'eq.'+id,select:FIELDS,limit:'2'});
+  if(rows.length===0)return null;
+  if(rows.length!==1)throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  return verifyRow(rows[0],ownerId,id);
+}
