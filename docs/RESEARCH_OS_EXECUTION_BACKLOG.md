@@ -64,3 +64,8 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 ## Targeted native test checkpoint
 
 At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git blobs for dataset discovery and browser capture source/tests and verified them with git hash-object (8a100332268c2794c0f968906f74befb75b73cc4, 830c0c773adaf2cfc710169f00a3b6d402bc42c6, 5cc18d1f90ff75a90ac690e0cc3da03910ddd4ec, 21ad069d6021c0c2ea8c1ef3ff676d06985ec04e). Native Node v22.16.0: 7 passed, 0 failed. These are reruns of targeted cases, not additional distinct tests. No real DataCite request, extension installation or full build was executed. Full Git checkout still failed because github.com could not be resolved. Added dedicated EU-provider and extension manifest regression tests; these new test files are pending native CI execution. Release remains NO-GO.
+
+## Candidate batch 7
+
+- Added Jupyter notebook export to Data Lab: an unexecuted local Python 3 starter with exact SHA-256/size checks, CSV dimension checks and user-selected descriptive statistics. No raw data, original filename, column names or execution output is embedded. Explicit fingerprint disclosure required. This is not a cloud Python/R runtime or exact replication of EYLO analysis.
+- Added local RIS preview in Library for Zotero and other compatible managers. Bounded to 256 KiB and 100 records, with duplicate DOI warnings, no imported link trust or automatic save. Users explicitly open public scholarly search to locate records. OAuth connectors and actual reference synchronization remain pending.
