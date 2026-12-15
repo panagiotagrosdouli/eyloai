@@ -1,0 +1,34 @@
+# EYLO research operating system — execution backlog
+
+Scope requested 2026-12-15. Extend existing product surfaces before creating parallel tools. Baseline 2c1b0ebfb81fe6faa56bc85e26c2ad5cfda3060c. Status: candidate, not release approval. Existing master roadmap, 77-product verification and launch gate remain authoritative.
+
+| Workstream | Scope and acceptance gate | Status |
+| --- | --- | --- |
+| Scientific synthesis | Systematic review: register protocols, search provenance, deduplication, independent title/abstract and full-text screening, reconciliation, extraction, flow counts and exports; compare with real reviewer records. Meta-analysis: effect measures, forest plots, heterogeneity, sensitivity, justified small-study-effect diagnostics, validated reference calculations. | Existing partial; candidate adds exclusion-reason counts and leave-one-out sensitivity. |
+| Statistics / Compute | Extend Data Lab, validate against independent R/Python references, analysis assumptions and missingness; isolate arbitrary Python/R execution with no default network, secrets or cross-account access, quotas and cancellation. | Pending |
+| ELN / reproducibility | Versioned protocols, immutable audit events, experiment/data links and hashes, environment and analysis manifests, controlled corrections and reproducible export. | Pending |
+| Figures / writing / publishing | Accessible editable figures and unit checks; citation-linked claims, BibTeX/LaTeX, versioned manuscripts, journal templates and publication tracker; never imply submission without provider receipt. | Pending |
+| Peer review | Role-bound blind review, pinned manuscript versions, inline notes, consent and multiple rounds with cross-account tests. | Pending |
+| Funding / proposals | Official European and global sources with dated provenance and terms; improve existing research/grant proposal builders with independent scientific review and export verification. | Pending |
+| EYRA | Consent-based semantic memory and deletion; bounded durable research agents with approval/cancellation/receipts; claim-to-source support checks with uncertainty; typed knowledge graph edges; proactive alerts with quotas and opt-out. | Pending |
+| Integrations / datasets / patents | Zotero, GitHub, Drive and ORCID with scoped OAuth/revocation; dataset and patent indexes with attribution, terms, provenance and coverage limitations. | Pending |
+| Mobile / browser / marketplace | Validate responsive existing workspace first; native iOS/Android, browser capture with consent and limited permissions; template/workflow marketplace with moderation, permissions and safe import. | Pending |
+| Commercial readiness | Reconcile hosted DB only after backup, isolated staging and owner-approved migration plan; two-account RLS, CI exact-head, provider reliability, Stripe test mode, GDPR/counsel, real research pilots. | Blocked / NO-GO per existing release gate |
+ 
+## Candidate boundaries
+
+- No new production services, billing activation, migrations or paid infrastructure requested.
+- No claims of PRISMA compliance, scientific correctness, publication bias detection or production completeness from these changes.
+- Leave-one-study-out refits the existing model, requires explicit confirmation, respects minimum-cell settings, caps work at 100 studies and returns only a range and largest absolute shift. Aggregates are not guaranteed anonymous; the optional sensitivity result is not exported.
+- Exclusion-reason counts are based solely on recorded title/abstract decisions, group exact trimmed text and suppress misleading totals if log entries are malformed or duplicated.
+- Full browser, exact-head CI, independent statistical reference and researcher acceptance remain required before release.
+
+## Dependency order
+
+1. Recover CI and establish an authorized isolated staging target; validate DB contract, restore, RLS and real user journeys.
+2. Finish evidence provenance, screening, statistical validation and proposal integrity on existing surfaces.
+3. Strengthen EYRA durable orchestration and scoped memory, then connect projects, files, evidence and approvals.
+4. Add new external providers, sandbox compute and integrations only after threat-model and cost/consent review.
+5. Pilot usability, scientific workflows and payment lifecycle; then consider wider deployment and new product families.
+
+References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verification](integration/verification-20261214.md), [launch gate](LAUNCH_READINESS_GATE.md).

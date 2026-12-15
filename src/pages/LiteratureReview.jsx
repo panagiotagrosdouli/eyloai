@@ -415,6 +415,14 @@ function OwnedLiteratureReview({ user }) {
                 </li>
               ))}
             </ul>
+            <div className="mt-4 rounded-lg border border-border p-3">
+              <h3 className="text-sm font-semibold">Recorded title/abstract exclusion reasons</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Counts group exact researcher-entered reasons after trimming whitespace. They are not full-text exclusion counts or a PRISMA flow.</p>
+              {!methodsAudit.exclusionReasonsAvailable ? <p className="mt-2 text-xs">Correct the screening log to view totals.</p> : <>
+                {methodsAudit.exclusionReasons.length > 0 ? <dl className="mt-2 space-y-1 text-sm">{methodsAudit.exclusionReasons.map(item => <div key={item.reason} className="flex items-start justify-between gap-3"><dt className="break-all">{item.reason}</dt><dd className="tabular-nums">{item.count}</dd></div>)}</dl> : <p className="mt-2 text-xs">No recorded reasons.</p>}
+                <p className="mt-2 text-xs">Excluded records without a reason: {methodsAudit.exclusionsWithoutReason}</p>
+              </>}
+            </div>
             {methodsAudit.warnings.length > 0 && (
               <ul role="status" className="mt-3 space-y-1 text-xs text-amber-600 dark:text-amber-400">
                 {methodsAudit.warnings.map(warning => <li key={warning}>{warning}</li>)}

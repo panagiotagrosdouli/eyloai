@@ -77,3 +77,29 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
     limitation: model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
   };
 }
+
+/** Bounded, aggregate leave-one-study-out sensitivity on the original input scale.
+ * No individual study IDs or omitted-study estimates are returned.
+ */
+export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColumn, seColumn, options = {}) {
+  const full = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!full.available) return unavailable(full.reason);
+  const threshold = options.minimumCellSize ?? 5;
+  if (full.studies < Math.max(3, threshold + 1)) return unavailable('Leave-one-out requires at least three studies and every reduced analysis must meet the disclosure threshold.');
+  if (full.studies > 100) return unavailable('Leave-one-out is limited to 100 studies in this browser.');
+  let min = Infinity, max = -Infinity, maxAbsoluteShift = 0;
+  for (let omitted = 0; omitted < dataset.rows.length; omitted++) {
+    const reduced = researchCommonEffectMetaAnalysis({ headers: dataset.headers, rows: dataset.rows.filter((_, index) => index !== omitted) }, studyColumn, effectColumn, seColumn, options);
+    if (!reduced.available) return unavailable('At least one reduced synthesis could not be calculated; no partial sensitivity summary is reported.');
+    const shift = Math.abs(reduced.effect - full.effect);
+    if (!Number.isFinite(shift)) return unavailable('Sensitivity exceeds the supported numerical range.');
+    min = Math.min(min, reduced.effect);
+    max = Math.max(max, reduced.effect);
+    maxAbsoluteShift = Math.max(maxAbsoluteShift, shift);
+  }
+  return {
+    available: /** @type {const} */ (true),
+    analyses: full.studies, minimumEffect: min, maximumEffect: max, maxAbsoluteShift,
+    limitation: 'The chosen model is refitted after each study is omitted. This is a descriptive influence check, not a significance test, publication-bias assessment, or basis for excluding studies. Even aggregate sensitivity results can reveal information about individual studies.',
+  };
+}
