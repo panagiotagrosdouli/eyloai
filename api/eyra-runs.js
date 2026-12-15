@@ -4,6 +4,7 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { durableRunsEnabled, UUID } from '../server/eyra-run-ledger.mjs';
+import { staleReviewMode, STALE_REVIEW_CODE } from '../server/eyra-stale-review-policy.mjs';
 
 function fail(res, status, code, error) { return res.status(status).json({ code, error }); }
 function serverKey() { return process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY; }
@@ -94,37 +95,36 @@ export default async function handler(request, response) {
         // or proof about external writes. Only runs silent for >30 minutes
         // can move from running to needs_review.
         const owned = await db('eyra_agent_runs', 'GET', {
-          select: 'id,status,updated_at',
+          select: 'id,status,updated_at,error_code',
           id: 'eq.' + id, user_id: 'eq.' + owner, limit: '1',
         });
         if (owned.length !== 1 || owned[0].id !== id) {
           return fail(response, 404, 'RUN_NOT_FOUND', 'Agent run not found.');
         }
         const run = owned[0];
-        if (run.status !== 'running') {
-          return fail(response, 409, 'RUN_NOT_STALE', 'Only running agent executions may be marked for review.');
-        }
-        const observedUpdatedAt = run.updated_at;
-        const updatedTime = typeof observedUpdatedAt === 'string' ? Date.parse(observedUpdatedAt) : NaN;
-        if (!Number.isFinite(updatedTime)
-          || Date.now() - updatedTime < 30 * 60 * 1000) {
+        const mode = staleReviewMode(run);
+        if (mode === 'reject') {
           return fail(response, 409, 'RUN_NOT_STALE',
-            'The agent run is too recent or its last activity cannot be verified.');
+            'Only stale running executions or previously marked stale runs may be reconciled.');
         }
-        const transition = await db('eyra_agent_runs', 'PATCH', {
-          select: 'id,status', id: 'eq.' + id, user_id: 'eq.' + owner,
-          status: 'eq.running', updated_at: 'eq.' + observedUpdatedAt,
-        }, {
-          status: 'needs_review',
-          updated_at: new Date().toISOString(),
-          finished_at: new Date().toISOString(),
-          error_code: 'STALE_RUN_REQUIRES_MANUAL_REVIEW',
-        }, { prefer: 'return=representation' });
-        if (transition.length !== 1 || transition[0].id !== id
-          || transition[0].status !== 'needs_review') {
-          return fail(response, 409, 'RUN_CHANGED',
-            'The agent run changed while it was being marked for review. Reload its status.');
+        if (mode === 'transition') {
+          const transition = await db('eyra_agent_runs', 'PATCH', {
+            select: 'id,status', id: 'eq.' + id, user_id: 'eq.' + owner,
+            status: 'eq.running', updated_at: 'eq.' + run.updated_at,
+          }, {
+            status: 'needs_review',
+            updated_at: new Date().toISOString(),
+            finished_at: new Date().toISOString(),
+            error_code: STALE_REVIEW_CODE,
+          }, { prefer: 'return=representation' });
+          if (transition.length !== 1 || transition[0]?.id !== id
+            || transition[0].status !== 'needs_review') {
+            return fail(response, 409, 'RUN_CHANGED',
+              'The agent run changed while it was being marked for review. Reload its status.');
+          }
         }
+        // A previous partial reconciliation may be retried without changing
+        // the parent or re-executing any external tool.
         // Preserve any confirmed succeeded or failed outcomes. Pending actions
         // are explicitly uncertain; never execute them again.
         try {

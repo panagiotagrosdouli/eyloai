@@ -349,3 +349,48 @@ test('stale reconciliation rejects corrupt receipts and remaining started action
     }
   } finally { globalThis.fetch = previousFetch; }
 });
+
+
+test('partial stale reconciliation can be retried without rewriting the parent or replaying tools', async t => {
+  const previous = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previous; });
+  let actionAttempts = 0, parentWrites = 0;
+  let parent = { id: runId, status: 'running', updated_at: new Date(Date.now() - 3600000).toISOString() };
+  globalThis.fetch = async (url, options = {}) => {
+    const u = new URL(String(url));
+    if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+    assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
+    if (u.pathname === '/rest/v1/eyra_agent_runs') {
+      if (options.method === 'GET') return reply([parent]);
+      assert.equal(options.method, 'PATCH');
+      parentWrites++;
+      parent = { ...parent, ...JSON.parse(options.body) };
+      return reply([parent]);
+    }
+    assert.equal(u.pathname, '/rest/v1/eyra_agent_actions');
+    assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
+    assert.equal(u.searchParams.get('status'), 'eq.started');
+    if (options.method === 'PATCH') {
+      actionAttempts++;
+      return actionAttempts === 1 ? reply({}, 503) : reply([]);
+    }
+    assert.equal(options.method, 'GET');
+    return reply([]);
+  };
+  const request = { method: 'POST', body: { id: runId, action: 'review_stale' }, headers: { authorization: 'Bearer fixture' } };
+  const first = responseMock();
+  await handler(request, first);
+  assert.equal(first.statusCode, 503);
+  assert.equal(first.payload.code, 'ACTION_REVIEW_INCOMPLETE');
+  const second = responseMock();
+  await handler(request, second);
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.payload.recovery, 'manual_inspection_only');
+  assert.equal(parentWrites, 1);
+  assert.equal(actionAttempts, 2);
+  parent.error_code = 'OTHER_FAILURE';
+  const third = responseMock();
+  await handler(request, third);
+  assert.equal(third.statusCode, 409);
+  assert.equal(actionAttempts, 2);
+});
