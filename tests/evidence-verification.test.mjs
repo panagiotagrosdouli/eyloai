@@ -173,3 +173,28 @@ test('rejects unseen, case-changed, whitespace-changed and coerced quotations', 
   assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'x'.repeat(451),evidence:'[P1]'}]},[review],[paper]).key_findings.length,0);
   assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'Claim',evidence:['[P1]']}]},[review],[paper]).key_findings.length,0);
 });
+
+
+test('a real supporting excerpt cannot hide additional invalid paper references', () => {
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[P0]', '[P01]', '[P3]', '[P999999999999999999999]', '[P13]']) {
+    const result = selectExcerptSupportedClaims({ key_findings: [{ finding: 'Claim', evidence: '[P1] ' + citation }] }, [review], papers);
+    assert.equal(result.key_findings.length, 0, citation);
+    assert.equal(result.evidence_review.claims_without_accepted_excerpt, 1);
+  }
+  const input = { key_findings: [{ finding: 'Claim', evidence: '[P1] [P2]' }] };
+  assert.equal(selectExcerptSupportedClaims(input, [review], [papers[0], null]).key_findings.length, 0);
+  assert.equal(selectExcerptSupportedClaims(input, [review], papers).key_findings.length, 1);
+});
+
+test('malformed analysis payloads fail closed and research gaps require positive canonical paper IDs', () => {
+  for (const input of [null, [], 42, 'invalid']) {
+    assert.deepEqual(reviewableClaims(input), []);
+    const result = selectExcerptSupportedClaims(input, [], papers);
+    assert.deepEqual(result.key_findings, []);
+    assert.deepEqual(result.trends, []);
+    assert.deepEqual(result.research_gaps, []);
+    assert.equal(result.evidence_review.claims_checked, 0);
+  }
+  assert.deepEqual(reviewableClaims({ research_gaps: ['Invalid [P0]', 'Invalid [P01]'] }), []);
+});
