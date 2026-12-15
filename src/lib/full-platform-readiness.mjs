@@ -75,6 +75,17 @@ function verifyReport(report, assertions, { commit, ref, project, deploymentId, 
   return reasons;
 }
 
+function validEntityList(value) {
+  return Array.isArray(value) && value.length === new Set(value).size
+    && value.every(name => typeof name === 'string' && /^[a-z][a-z0-9_]{0,62}$/.test(name));
+}
+
+function exactReportKeys(value, expected) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length === expected.length && expected.every(key => Object.hasOwn(value, key));
+}
+
 function inventoryProblems(inventory) {
   const issues = [];
   const products = inventory?.products;
@@ -92,12 +103,13 @@ function inventoryProblems(inventory) {
     if (product.name !== REQUIRED_PRODUCT_NAMES[product.id - 1]) {
       issues.push(`Canonical name mismatch for product ${product.id}.`);
     }
+    if (!validEntityList(product.supabase_entities)) issues.push(`Missing or malformed schema entity inventory for product ${product.id}.`);
   }
   if (ids.size !== 77) issues.push('At least one mandatory product ID is missing.');
   if (!Array.isArray(inventory?.additional_features)) {
     issues.push('Additional existing and advertised feature inventory must be explicitly audited.');
   }
-  if (!Array.isArray(inventory?.additional_entities)) {
+  if (!validEntityList(inventory?.additional_entities)) {
     issues.push('Additional database entity inventory must be explicitly audited.');
   }
   return issues;
@@ -120,6 +132,12 @@ export function evaluateFullPlatformReadiness({
   if (typeof expectedCommit !== 'string' || !SHA.test(expectedCommit) || fullEvidence?.commit !== expectedCommit) {
     issues.push('Full-platform evidence must match exact source SHA.');
   }
+  if (!exactReportKeys(fullEvidence?.products, REQUIRED_PRODUCT_NAMES.map((_, index) => String(index + 1)))) {
+    issues.push('Product acceptance report inventory must contain exactly the 77 canonical IDs.');
+  }
+  if (!exactReportKeys(fullEvidence?.workflows, REQUIRED_WORKFLOWS)) {
+    issues.push('Cross-product workflow report inventory must contain exactly the required workflow IDs.');
+  }
   if (fullEvidence?.schema_version !== 1 || fullEvidence?.scope !== 'full-platform-77') {
     issues.push('Invalid full-platform evidence schema or scope.');
   }
@@ -138,6 +156,7 @@ export function evaluateFullPlatformReadiness({
     const report = fullEvidence?.products?.[String(id)];
     const reasons = [];
     if (!ids.has(id) || row?.name !== name) reasons.push('Required product inventory entry missing or mismatched.');
+    if (!validEntityList(row?.supabase_entities)) reasons.push('Explicit product schema entity inventory is missing or malformed.');
     if (String(row?.status || '').trim().toUpperCase() !== 'COMPLETE') {
       reasons.push('Current implementation matrix has not marked the product complete.');
     }
@@ -182,6 +201,10 @@ export function evaluateFullPlatformReadiness({
     }
   }
   const fullSiteReasons = verifyReport(fullEvidence?.site, SITE_ACCEPTANCE, context);
+  if (Array.isArray(sourceRoutes?.public_routes) && Array.isArray(sourceRoutes?.private_routes)
+    && sourceRoutes.public_routes.some(path => sourceRoutes.private_routes.includes(path))) {
+    fullSiteReasons.push('A route cannot be classified as both public and private.');
+  }
   const siteCoverage = fullEvidence?.site?.coverage || {};
   const routeTypes = [
     ['public_routes', sourceRoutes?.public_routes, fullEvidence?.site?.tested_public_routes],

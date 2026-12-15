@@ -278,3 +278,40 @@ test('full-platform hosted reports apply the same evidence provenance and timest
     assert.equal(result.decision, 'NO-GO');
   }
 });
+
+test('a missing or malformed per-product entity inventory blocks acceptance instead of silently omitting tables', () => {
+  for (const entities of [undefined, null, 'life_tasks', ['life_tasks', 'life_tasks'], ['invalid-name'], ['x'.repeat(64)]]) {
+    const input = fixture();
+    input.inventory.products[1].supabase_entities = entities;
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.equal(result.products[1].status, 'BLOCKED');
+    assert.match(result.products[1].reasons.join(' '), /schema entity inventory/);
+  }
+  const input = fixture();
+  input.inventory.additional_entities = ['life_tasks','life_tasks'];
+  assert.equal(evaluate(input).decision, 'NO-GO');
+});
+test('unknown or noncanonical acceptance report keys block owner review', () => {
+  for (const modify of [
+    input => { input.fullEvidence.products['78'] = pass(PRODUCT_ACCEPTANCE); },
+    input => { input.fullEvidence.products['01'] = pass(PRODUCT_ACCEPTANCE); },
+    input => { input.fullEvidence.workflows.uninventoried = pass(WORKFLOW_ACCEPTANCE); },
+    input => { input.fullEvidence.products = Object.values(input.fullEvidence.products); },
+  ]) {
+    const input = fixture();
+    modify(input);
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.match(result.identity_issues.join(' '), /report inventory/);
+  }
+});
+test('overlapping public and private route classifications cannot establish site acceptance', () => {
+  const input = fixture();
+  input.sourceRoutes.private_routes[0] = '/';
+  input.fullEvidence.site.tested_private_routes = [...input.sourceRoutes.private_routes];
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.site.status, 'BLOCKED');
+  assert.match(result.site.reasons.join(' '), /both public and private/);
+});
