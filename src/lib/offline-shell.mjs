@@ -7,7 +7,8 @@ export async function prepareOfflineShell({
   createChannel = () => new MessageChannel(), timeoutMs = 15000,
 }) {
   let timer;
-  let channel;
+  /** @type {{ channel: MessageChannel | null }} */
+  const resources = { channel: null };
   let finished = false;
   const checkActive = () => {
     if (finished || !isCurrent()) throw new Error('Offline shell preparation cancelled.');
@@ -20,7 +21,8 @@ export async function prepareOfflineShell({
     const worker = ready?.active;
     if (!worker || new URL(worker.scriptURL).pathname !== '/sw-offline.js') throw new Error('Offline shell worker is unavailable.');
     return new Promise((resolve, reject) => {
-      channel = createChannel();
+      const channel = createChannel();
+      resources.channel = channel;
       channel.port1.onmessage = event => {
         if (event.data?.cached === true) resolve(true);
         else reject(new Error('Offline shell preparation was incomplete. Retry while online.'));
@@ -38,6 +40,7 @@ export async function prepareOfflineShell({
   } finally {
     finished = true;
     clearTimeout(timer);
+    const channel = resources.channel;
     if (channel) {
       channel.port1.onmessage = null;
       channel.port1.onmessageerror = null;
