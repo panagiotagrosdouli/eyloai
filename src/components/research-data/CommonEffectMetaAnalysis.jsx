@@ -5,13 +5,14 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
   const [study, setStudy] = useState('');
   const [effect, setEffect] = useState('');
   const [se, setSe] = useState('');
+  const [model, setModel] = useState('common');
   const [confirmedDataset, setConfirmedDataset] = useState(null);
   const confirmed = Boolean(dataset && confirmedDataset === dataset);
-  const result = useMemo(() => researchCommonEffectMetaAnalysis(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed }), [dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed]);
+  const result = useMemo(() => researchCommonEffectMetaAnalysis(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }), [dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
   const fmt = value => new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 }).format(value);
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="meta-analysis-title">
-      <h2 id="meta-analysis-title" className="text-lg font-semibold">Common-effect meta-analysis</h2>
+      <h2 id="meta-analysis-title" className="text-lg font-semibold">Study-level meta-analysis</h2>
       <p className="text-sm text-muted-foreground">Use a study-level CSV with one independent effect estimate and its standard error per study, on the same scale (for example log odds ratios, not raw odds ratios). All rows must be valid.</p>
       <div className="grid gap-3 sm:grid-cols-3">
         {[
@@ -25,11 +26,18 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
           </select>
         </label>)}
       </div>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedDataset(event.target.checked ? dataset : null)} />I confirm that rows represent independent studies, estimates use the same scale and a common-effect model is scientifically appropriate.</label>
+      <label className="block max-w-lg text-sm font-medium">Synthesis model
+        <select value={model} onChange={event => { setModel(event.target.value); setConfirmedDataset(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
+          <option value="common">Common effect (inverse variance)</option>
+          <option value="random-dl">Random effects (DerSimonian–Laird, normal CI)</option>
+        </select>
+      </label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedDataset(event.target.checked ? dataset : null)} />I confirm that rows represent independent studies, estimates use the same scale and the selected synthesis model is scientifically appropriate.</label>
       {result.available ? <>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[['Studies', result.studies], ['Pooled effect', result.effect], ['Standard error', result.standardError], ['Cochran Q', result.q], ['Degrees of freedom', result.df], ['I² (%)', result.iSquared]].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold">{fmt(value)}</dd></div>)}
+          {[['Studies', result.studies], ['Pooled effect', result.effect], ['Standard error', result.standardError], ['Cochran Q', result.q], ['Degrees of freedom', result.df], ['I² (%)', result.iSquared], ...(result.tauSquared === null ? [] : [['Between-study variance τ²', result.tauSquared]])].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold">{fmt(value)}</dd></div>)}
         </dl>
+        <p className="text-sm font-medium">{result.method}</p>
         <p className="text-sm">{Math.round(confidenceLevel * 100)}% normal confidence interval: {fmt(result.lower)} to {fmt(result.upper)} (input effect scale).</p>
         <p className="text-xs leading-5 text-muted-foreground">{result.limitation}</p>
         <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm" onClick={() => {
