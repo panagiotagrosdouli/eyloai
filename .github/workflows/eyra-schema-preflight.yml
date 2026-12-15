@@ -85,7 +85,14 @@ jobs:
           echo "PASS: isolated database step completed."
 
       - name: Verify the exact orchestration schema proposal in disposable PostgreSQL
-        run: python3 scripts/integration/test-eyra-orchestration-postgres.py
+        shell: bash
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            python3 scripts/integration/test-eyra-orchestration-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated orchestration database step completed."
 
   full-local-supabase-acceptance:
     # GitHub-hosted runners provide disposable Docker; this job never links a hosted project.
