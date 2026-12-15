@@ -18,6 +18,34 @@ export function selectNewMonitoringDiscoveries(candidates, existing = []) {
   });
 }
 
+/** Return unsent high-priority discoveries that should be remembered as
+ * intentionally muted while their category is disabled. */
+export function selectHighPriorityNotificationSuppressions(discoveries, notifications = [], pendingWrites = [], disabledTypes = []) {
+  const disabled = new Set(Array.isArray(disabledTypes) ? disabledTypes : []);
+  const notifiedDiscoveryIds = new Set(
+    (Array.isArray(notifications) ? notifications : [])
+      .map(item => item?.discoveryId).filter(value => typeof value === 'string' && value),
+  );
+  const queuedDiscoveryIds = new Set(
+    (Array.isArray(pendingWrites) ? pendingWrites : [])
+      .filter(item => item?.bucket === 'notifications' && item?.operation === 'create')
+      .map(item => item?.payload?.discoveryId)
+      .filter(value => typeof value === 'string' && value),
+  );
+  const seen = new Set();
+  return (Array.isArray(discoveries) ? discoveries : [])
+    .filter(item => {
+      const discoveryId = item?.id;
+      if (item?.priority !== 'HIGH' || !disabled.has(item?.type)
+          || item?.notificationSuppressed === true || typeof discoveryId !== 'string'
+          || seen.has(discoveryId) || notifiedDiscoveryIds.has(discoveryId)
+          || queuedDiscoveryIds.has(discoveryId)) return false;
+      seen.add(discoveryId);
+      return true;
+    })
+    .map(item => item.id);
+}
+
 /** Recover notifications for saved discoveries when a previous local/remote
  * notification write failed. A stable notification ID is stored on the
  * discovery before persistence, so retries use the same idempotency key. */
@@ -46,7 +74,7 @@ export function selectMissingHighPriorityNotifications(discoveries, notification
   return (Array.isArray(discoveries) ? discoveries : [])
     .filter(item => {
       const discoveryId = item?.id;
-      if (item?.priority !== 'HIGH' || !item?.notificationId
+      if (item?.priority !== 'HIGH' || item?.notificationSuppressed === true || !item?.notificationId
           || typeof discoveryId !== 'string' || seen.has(discoveryId)
           || notifiedDiscoveryIds.has(discoveryId) || existingNotificationIds.has(item.notificationId)
           || queuedDiscoveryIds.has(discoveryId) || queuedNotificationIds.has(item.notificationId)) return false;

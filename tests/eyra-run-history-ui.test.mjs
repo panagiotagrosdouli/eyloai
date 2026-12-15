@@ -12,9 +12,9 @@ test('EYRA exposes operator run history, details, cancellation and deletion cont
   assert.match(viewer, /Agent run history/);
   assert.match(ui, /Agent runs/);
   assert.match(ui, /<EyraAgentRunHistory/);
-  assert.match(ui, /loadEyraAgentRun\(id\)/);
-  assert.match(ui, /cancelEyraAgentRun\(id\)/);
-  assert.match(ui, /deleteEyraAgentRun\(id\)/);
+  assert.match(ui, /loadEyraAgentRun\(id, owner, request.signal\)/);
+  assert.match(ui, /cancelEyraAgentRun\(id, owner, request.signal\)/);
+  assert.match(ui, /deleteEyraAgentRun\(id, owner, request.signal\)/);
   assert.match(ui, /window\.confirm\('Request cancellation/);
   assert.match(ui, /window\.confirm\('Permanently delete this completed agent run/);
   assert.match(viewer, /inspect the saved record before retrying/);
@@ -28,10 +28,21 @@ test('run UI does not silently claim in-flight action cancellation is atomic', (
 });
 
 test('run history uses verified auth, bounded result sets and rejects disabled feature', () => {
-  assert.match(client, /getUsableSession\(\{ required: true, validate: true \}\)/);
-  assert.match(client, /authorization: 'Bearer ' \+ session\.access_token/);
+  assert.match(client, /protectedApiFetch\(url.pathname \+ url.search/);
+  assert.match(client, /\}, owner\)/);
+  assert.match(client, /readProtectedJson\(response\)/);
   assert.match(client, /Run history is not activated in this environment/);
   assert.match(client, /result\.runs\.length > 20/);
   assert.match(client, /result\.actions\.length > 8/);
   assert.doesNotMatch(client, /SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('agent history binds requests and UI receipts to the initiating account and operation', () => {
+  assert.match(ui, /agentRunRequestRef.current === request && !request.signal.aborted/);
+  assert.match(ui, /agentRunRequestRef.current\?\.abort\(\); agentRunRequestRef.current = null/);
+  assert.match(ui, /listEyraAgentRuns\(owner, request.signal\)/);
+  assert.match(ui, /reviewStaleEyraAgentRun\(id, owner, request.signal\)/);
+  assert.match(ui, /showAgentRuns && conversationOwner === user\?\.id/);
+  assert.match(ui, /Refresh and inspect the run before retrying/);
+  assert.match(client, /if \(!owner\) throw new SessionChangedError/);
 });

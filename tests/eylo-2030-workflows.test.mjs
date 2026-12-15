@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { DIRECTORY, toolHref } from '../src/lib/product-directory.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../src/components/dashboard/EyraHome.jsx');
@@ -29,6 +30,21 @@ test('directory contains major research and workspace workflows and a keyboard-a
   assert.match(tools, /aria-pressed=\{category === name\}/);
   assert.match(tools, /No tools found/);
   assert.match(directory, /PRODUCT_TOOLS\.map/);
+});
+
+test('every displayed directory destination resolves to a registered application route', () => {
+  const routes = [...app.matchAll(/<Route\s+path=["']([^"']+)["']/g)].map(match => match[1]);
+  const hasRoute = pathname => routes.some(route => {
+    const routeParts = route.split('/');
+    const pathParts = pathname.split('/');
+    if (route.endsWith('/*')) return pathname.startsWith(route.slice(0, -1));
+    if (routeParts.length !== pathParts.length) return false;
+    return routeParts.every((part, index) => part.startsWith(':') || part === pathParts[index]);
+  });
+  for (const item of DIRECTORY) {
+    const pathname = toolHref(item).split('?')[0];
+    assert.ok(hasRoute(pathname), `${item.title} points to unregistered route ${pathname}`);
+  }
 });
 
 test('breadcrumb navigation has a current-page indication and a Home return link', () => {

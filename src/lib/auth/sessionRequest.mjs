@@ -6,11 +6,34 @@ export class SessionChangedError extends Error {
   }
 }
 
+// Native Response.json()/text() may replace a stream error with TypeError in
+// browsers. Keep the originating cancellation reason outside the response body.
+/** @type {WeakMap<Response, AbortSignal>} */
+const responseSignals = new WeakMap();
+
+/** @param {Response} response */
+export function assertProtectedResponseActive(response) {
+  responseSignals.get(response)?.throwIfAborted();
+}
+
+/** Read JSON without losing an account boundary or caller cancellation. */
+/** @param {Response} response */
+export async function readProtectedJson(response) {
+  try {
+    const result = await response.json();
+    assertProtectedResponseActive(response);
+    return result;
+  } catch {
+    assertProtectedResponseActive(response);
+    return {};
+  }
+}
+
 /** Keep a request and its one authentication retry within the initiating account.
  * Auth event callbacks stay synchronous and never call back into the Auth SDK.
  */
 export async function sessionRequest(url, options, {
-  auth, getUsableSession, invalidateAuthentication, fetchImpl = fetch,
+  auth, getUsableSession, invalidateAuthentication, fetchImpl = fetch, expectedUserId = undefined,
 }) {
   options?.signal?.throwIfAborted();
   const controller = new AbortController();
@@ -64,6 +87,9 @@ export async function sessionRequest(url, options, {
   try {
     const initial = await currentSession();
     ownerId = initial?.user?.id;
+    if (expectedUserId !== undefined && (!expectedUserId || ownerId !== expectedUserId)) {
+      throw new SessionChangedError();
+    }
     // Let the existing session path report a missing session consistently.
     if (!ownerId) {
       await getUsableSession({ required: true, validate: true });
@@ -106,7 +132,9 @@ export async function sessionRequest(url, options, {
       cancel(reason) { cleanup(); return reader.cancel(reason); },
     });
     bodyGuardActive = true;
-    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+    const guardedResponse = new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+    responseSignals.set(guardedResponse, signal);
+    return guardedResponse;
   } finally {
     if (!bodyGuardActive) cleanup();
   }

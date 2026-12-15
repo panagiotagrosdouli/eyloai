@@ -32,8 +32,8 @@ test('reject duplicate IDs, unsafe links and malformed citations without renderi
     { id: 'P3', title: 'Credentials', url: 'https://user:password@publisher.org' },
     { id: 'X1', title: 'Fabricated', url: 'https://example.org' },
   ]);
-  assert.deepEqual(result.items.map(item => item.id), ['P1']);
-  assert.equal(result.hiddenCount, 4);
+  assert.deepEqual(result.items, []);
+  assert.equal(result.hiddenCount, 5);
 });
 
 test('source labels are bounded and missing records do not imply verification', () => {
@@ -71,4 +71,18 @@ test('retrieval warning applies only to source-backed requests with no linked re
   assert.match(timeline, /msg\.retrievalAttempted && citedEvidence\?\.items\.length === 0/);
   assert.match(timeline, /No retrieved records are linked to this answer/);
   assert.match(source, /retrievalAttempted: evidence\.attempted/);
+});
+
+test('ambiguous citations remain hidden even when the conflicting record is outside the visible limit', () => {
+  const source = {id:'P1',title:'Paper',url:'https://example.org/paper'};
+  const rows = [source, ...Array.from({length:80},(_,i)=>({id:'R'+(i+1),url:'https://example.org/profile/'+i})), {id:'P1',url:'javascript:alert(1)'}];
+  const result = describeEyraCitedEvidence(rows);
+  assert.equal(result.items.some(item=>item.id==='P1'),false);
+  assert.equal(result.hiddenCount,2);
+});
+test('history cannot erase a duplicate or unsafe citation by filtering it first', () => {
+  const source = {id:'P1',title:'Paper',url:'https://example.org/paper'};
+  for (const sources of [[source,{id:'P1',url:'javascript:alert(1)'}],[{id:'P1'}]]) {
+    assert.throws(()=>normalizeEyraConversation([{role:'eyra',content:'Evidence [P1]',sources}]),/outside its saved source set/);
+  }
 });

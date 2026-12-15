@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { Link } from 'react-router-dom';
 import {
   User, Palette, Bell, Brain, Mic, Shield, CreditCard,
@@ -7,6 +8,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
+import { clearPendingMonitoringNotificationPreferences, DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, MONITORING_NOTIFICATION_TYPES, readPendingMonitoringNotificationPreferences, savePendingMonitoringNotificationPreferences } from '@/lib/notification-preferences.mjs';
+import { readAccountMonitoringNotificationPreferences, saveAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
 import { MAX_DEVICE_PREFERENCES_BYTES, parseDevicePreferencesImport, selectDevicePreferences } from '@/lib/device-preferences-import.mjs';
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
@@ -79,15 +82,66 @@ function SectionHeader({ title, desc = '' }) {
 }
 
 export default function Settings() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private settings.</div>;
+  return <OwnedSettings key={user.id} ownerId={user.id} />;
+}
+
+function OwnedSettings({ ownerId }) {
+  const alive = useRef(true);
+  const exportOperation = useRef(null);
   const [active, setActive] = useState('profile');
   const [prefs, setPrefs] = useState(loadPreferences);
+  const [notificationPreferencesLoading, setNotificationPreferencesLoading] = useState(true);
+  const notificationPreferencesOwner = useRef(null);
+  const [notificationPreferencesReady, setNotificationPreferencesReady] = useState(false);
+  const [notificationPreferencesError, setNotificationPreferencesError] = useState('');
+  const [notificationRetry, setNotificationRetry] = useState(0);
+  const notificationPreferencesDraft = useRef(DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
+  const notificationPreferencesWrite = useRef(null);
+  const [notificationSaving, setNotificationSaving] = useState(false);
   const [user, setUser] = useState(null);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
   const [importKeys, setImportKeys] = useState([]);
   const [importError, setImportError] = useState('');
   const importEpoch = useRef(0);
-  useEffect(() => () => { importEpoch.current += 1; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; importEpoch.current += 1; exportOperation.current?.abort(); exportOperation.current = null; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    setNotificationPreferencesLoading(true);
+    setNotificationPreferencesReady(false);
+    setNotificationPreferencesError('');
+    notificationPreferencesOwner.current = null;
+    readAccountMonitoringNotificationPreferences().then(async ({ userId, hasPreferences, preferences }) => {
+      if (!active || !alive.current) return;
+      if (userId !== ownerId) throw new Error('Notification preference owner could not be verified.');
+      notificationPreferencesOwner.current = ownerId;
+      const pendingPreferences = readPendingMonitoringNotificationPreferences(localStorage, ownerId);
+      const effective = pendingPreferences || (hasPreferences ? preferences : DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
+      notificationPreferencesDraft.current = effective;
+      setPrefs(savePreferences({ notifications_by_type: effective }));
+      setNotificationPreferencesReady(true);
+      // Replay only this owner's explicitly queued changes; opening Settings
+      // does not initialize an account from another user's device preferences.
+      if (pendingPreferences) {
+        try {
+          await saveAccountMonitoringNotificationPreferences(pendingPreferences, ownerId);
+          clearPendingMonitoringNotificationPreferences(localStorage, ownerId, pendingPreferences);
+        } catch {
+          if (active && alive.current) setNotificationPreferencesError('Account sync could not be confirmed. Your pending choice is retained for retry.');
+        }
+      }
+    }).catch(() => {
+      if (active && alive.current) setNotificationPreferencesError('Account notification preferences could not be verified. Retry before changing them.');
+    }).finally(() => {
+      if (active && alive.current) setNotificationPreferencesLoading(false);
+    });
+    return () => { active = false; };
+  }, [ownerId, notificationRetry]);
   const readPreferenceFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -109,8 +163,10 @@ export default function Settings() {
   const { toast } = useToast();
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => setUser(null));
-  }, []);
+    let active = true;
+    base44.auth.me().then(profile => { if (active && profile?.id === ownerId) setUser(profile); }).catch(() => { if (active) setUser(null); });
+    return () => { active = false; };
+  }, [ownerId]);
 
   const savePrefs = (newPrefs) => {
     const updated = savePreferences(newPrefs);
@@ -123,7 +179,7 @@ export default function Settings() {
       type: 'eylo-device-preferences',
       version: 1,
       exported_at: new Date().toISOString(),
-      preferences: loadPreferences(),
+      preferences: selectDevicePreferences(loadPreferences(), ['language', 'theme', 'accent', 'voice_style', 'ai_response_style', 'accessibility']),
     };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -138,18 +194,26 @@ export default function Settings() {
   };
 
   const exportCloudWorkspace = async () => {
-    if (exportingWorkspace) return;
+    if (!alive.current || exportOperation.current) return;
+    const operation = new AbortController(); exportOperation.current = operation;
+    const signal = operation.signal;
+    let subscription;
     setExportingWorkspace(true);
     try {
       // Verify the identity with Supabase Auth; never trust the Settings
       // component's cached profile, a local-storage user ID or a form value.
-      const session = await getUsableSession({ required: true, validate: true });
       const client = requireSupabase();
+      // Stop an in-flight export even if another account signs in and back out before the next page.
+      subscription = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || (event !== 'INITIAL_SESSION' && session?.user?.id !== ownerId)) operation.abort();
+      }).data.subscription;
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       const userId = session.user.id;
       const profileResponse = await client.from('profiles')
         .select('user_id,data,created_date,updated_date')
         .eq('user_id', userId)
-        .maybeSingle();
+        .abortSignal(signal).maybeSingle();
+      signal.throwIfAborted();
       if (profileResponse.error) throw new Error('Could not load your workspace profile.');
       if (profileResponse.data && profileResponse.data.user_id !== userId) {
         throw new Error('Unexpected profile ownership. No file was created.');
@@ -160,13 +224,20 @@ export default function Settings() {
         email: session.user.email || '',
         userMetadata: session.user.user_metadata || null,
         profile: profileResponse.data || null,
-        fetchPage: (table, page) => fetchWorkspaceExportPage(client, table, page),
+        signal,
+        fetchPage: async (table, page) => {
+          const current = await getUsableSession({ required: true, expectedUserId: ownerId, signal });
+          assertWorkspaceExportOwner(userId, current?.user);
+          return fetchWorkspaceExportPage(client, table, page);
+        },
       });
       // A shared browser can switch accounts while this potentially long
       // export is collecting pages. Revalidate the current server-confirmed
       // account before any personal-data file is generated or downloaded.
-      const currentSession = await getUsableSession({ required: true, validate: true });
+      const currentSession = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      signal.throwIfAborted();
       assertWorkspaceExportOwner(userId, currentSession?.user);
+      if (!alive.current || exportOperation.current !== operation || userId !== ownerId) return;
 
       // Only construct/download the file after every table has been read.
       // A failed or interrupted export never downloads a misleading partial file.
@@ -193,7 +264,7 @@ export default function Settings() {
             description: 'Your saved research records were exported to this device. Keep the JSON file private.',
           });
     } catch (error) {
-      toast({
+      if (alive.current && exportOperation.current === operation && !signal.aborted) toast({
         title: 'Workspace export could not be completed',
         description: error?.code === 'WORKSPACE_EXPORT_SIZE_LIMIT'
           ? 'The export exceeds the 50 MiB safety limit. Contact support for another way to access your data. No partial file was downloaded.'
@@ -201,7 +272,8 @@ export default function Settings() {
         variant: 'destructive',
       });
     } finally {
-      setExportingWorkspace(false);
+      subscription?.unsubscribe();
+      if (exportOperation.current === operation) { exportOperation.current = null; if (alive.current) setExportingWorkspace(false); }
     }
   };
 
@@ -215,12 +287,43 @@ export default function Settings() {
       return;
     }
     const permission = await Notification.requestPermission();
+    if (!alive.current) return;
     if (permission === 'granted') {
       savePrefs({ notifications_browser: true });
       new Notification('EYLO alerts enabled', { body: 'High-priority watchlist findings can now appear on this device.' });
     } else {
       savePrefs({ notifications_browser: false });
       toast({ title: 'Permission was not granted', description: 'You can still see every alert inside EYLO.' });
+    }
+  };
+
+  const toggleMonitoringNotificationType = async (type) => {
+    if (!alive.current || notificationPreferencesLoading || !notificationPreferencesReady || notificationPreferencesOwner.current !== ownerId || notificationPreferencesWrite.current) return;
+    if (!MONITORING_NOTIFICATION_TYPES.some(item => item.id === type)) return;
+    const operation = {}; notificationPreferencesWrite.current = operation;
+    setNotificationSaving(true); setNotificationPreferencesError('');
+    const notifications_by_type = {
+      ...notificationPreferencesDraft.current,
+      [type]: !notificationPreferencesDraft.current?.[type],
+    };
+    try {
+      if (!savePendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type)) {
+        throw new Error('Pending preference could not be saved on this device. No account change was sent.');
+      }
+      notificationPreferencesDraft.current = notifications_by_type;
+      setPrefs(savePreferences({ notifications_by_type }));
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (!alive.current || notificationPreferencesWrite.current !== operation) return;
+      const confirmed = await saveAccountMonitoringNotificationPreferences(notifications_by_type, ownerId);
+      if (JSON.stringify(confirmed) !== JSON.stringify(notifications_by_type)) throw new Error('Account preference receipt did not match.');
+      clearPendingMonitoringNotificationPreferences(localStorage, ownerId, notifications_by_type);
+    } catch (error) {
+      if (alive.current) setNotificationPreferencesError(error?.message || 'Account sync could not be confirmed. Retry to verify pending choices.');
+    } finally {
+      if (notificationPreferencesWrite.current === operation) {
+        notificationPreferencesWrite.current = null;
+        if (alive.current) setNotificationSaving(false);
+      }
     }
   };
 
@@ -236,13 +339,13 @@ export default function Settings() {
         return (
           <div>
             <SectionHeader title="Profile" desc="Your identity on EYLO. A complete profile helps EYRA personalize everything." />
-            <div className="p-5 rounded-xl border border-border bg-card flex items-center gap-4">
+            <div className="p-5 rounded-xl border border-border bg-card flex flex-wrap items-center gap-4">
               <div className="w-14 h-14 rounded-2xl eyra-gradient flex items-center justify-center flex-shrink-0">
                 <span className="text-white text-2xl font-bold">{(user?.full_name || user?.email || 'U')[0].toUpperCase()}</span>
               </div>
               <div>
-                <p className="font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
+                <p className="break-words font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
+                <p className="break-all text-xs text-muted-foreground">{user?.email}</p>
               </div>
               <Link to="/profile" className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-xs font-medium hover:bg-secondary transition-colors">
                 Edit Profile <ChevronRight size={12} />
@@ -378,6 +481,34 @@ export default function Settings() {
           <div>
             <SectionHeader title="Notifications" desc="Control verified in-app and browser alerts from your watchlists." />
             <div className="space-y-3">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <h3 className="text-sm font-semibold text-foreground">Watchlist alert categories</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Choose which high-priority findings can create alerts. These choices are saved in this browser and sync to your account when signed in. Discoveries remain available; changing a category does not create alerts for earlier findings.
+                </p>
+                <div className="mt-3 space-y-2">
+                    {notificationPreferencesError && <p role="alert" className="text-xs text-destructive">{notificationPreferencesError} <button type="button" disabled={notificationPreferencesLoading || notificationSaving} onClick={() => { if (!notificationPreferencesWrite.current) setNotificationRetry(value => value + 1); }} className="underline">Retry</button></p>}
+                  {MONITORING_NOTIFICATION_TYPES.map(({ id, label }) => {
+                    const checked = prefs.notifications_by_type?.[id] !== false;
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-4 rounded-lg border border-border/70 px-3 py-2.5">
+                        <span className="text-sm text-foreground">{label}</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label={`${label} alerts`}
+                          aria-checked={checked}
+                          disabled={notificationPreferencesLoading || notificationSaving || !notificationPreferencesReady}
+                          onClick={() => toggleMonitoringNotificationType(id)}
+                          className={`w-10 h-6 rounded-full transition-all flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${checked ? 'bg-primary' : 'bg-border'}`}
+                        >
+                          <span className={`block w-4 h-4 rounded-full bg-white mx-1 transition-transform ${checked ? 'translate-x-4' : 'translate-x-0'}`} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-border bg-card">
                 <div>
                   <p className="text-sm font-semibold text-foreground">Browser Notifications</p>
@@ -491,6 +622,7 @@ export default function Settings() {
                   <Download size={14} aria-hidden="true" />
                   {exportingWorkspace ? 'Preparing your workspace…' : 'Download saved workspace'}
                 </button>
+                {exportingWorkspace && <button type="button" className="ml-2 min-h-10 rounded-lg border border-border px-3 text-xs" onClick={() => { exportOperation.current?.abort(); toast({ title: 'Workspace export cancelled', description: 'No workspace file was downloaded.' }); }}>Cancel export</button>}
               </div>
               <Link to="/account-deletion" className="block rounded-xl border border-destructive/30 p-4 text-sm font-semibold text-destructive">Review permanent account deletion</Link>
               <div className="rounded-xl border border-border bg-secondary/20 p-4 text-xs leading-6 text-muted-foreground">

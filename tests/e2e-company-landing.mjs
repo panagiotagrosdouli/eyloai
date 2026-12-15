@@ -138,6 +138,21 @@ try {
     await page.locator('link[rel="canonical"]').getAttribute("href"),
     "https://panagiotagrosdouli.github.io/eyloai/",
   );
+  const sitemap = await page.request.get(base + "sitemap.xml");
+  assert.equal(sitemap.ok(), true);
+  const sitemapBody = await sitemap.text();
+  assert.match(sitemapBody, /<loc>https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/academics\/<\/loc>/);
+  assert.doesNotMatch(sitemapBody, /eyloai\.vercel\.app/);
+  const routeHtml = await page.request.get(base + "company/vision/");
+  assert.equal(routeHtml.ok(), true);
+  assert.match(await routeHtml.text(), /<title>Our vision \| EYLO<\/title>/);
+  const robots = await page.request.get(base + "robots.txt");
+  assert.match(await robots.text(), /Sitemap: https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/sitemap\.xml/);
+  const favicon = page.locator('link[rel="icon"]');
+  assert.equal(await favicon.getAttribute("href"), "/eyloai/brand/eylo-mark.svg");
+  const iconResponse = await page.request.get(new URL("/eyloai/brand/eylo-mark.svg", base).href);
+  assert.equal(iconResponse.ok(), true);
+  assert.match(await iconResponse.text(), /<svg[\s\S]*<title id="title">EYLO<\/title>/);
   for (const heading of [
     "Find it. Think it through. Move it forward.",
     "Explore the EYLO ecosystem.",
@@ -212,9 +227,15 @@ try {
   assert.equal(await question.evaluate((el) => el.parentElement.open), false);
   assert.equal(authRequests, 0, "public company landing never calls Auth");
   await screenshot(page, "company-landing-desktop");
-  // A first-time visitor can choose an appearance without signing in.
-  await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).waitFor();
-  await page.getByRole("button", { name: "Light", exact: true }).click();
+  // First visits have no fixed appearance chooser covering the research UI.
+  assert.equal(await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(), 0);
+  // Respect the current system preference and let the visitor switch explicitly.
+  const dayToggle = page.getByRole("button", { name: "Switch to day mode", exact: true });
+  if (await dayToggle.count()) await dayToggle.click();
+  else {
+    await page.getByRole("button", { name: "Switch to night mode", exact: true }).click();
+    await dayToggle.click();
+  }
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains("light")), true);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("eylo_prefs")).theme), "light");
   assert.equal(await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(), 0);
@@ -328,11 +349,42 @@ try {
     .click();
   for (const width of [1920, 1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const horizontalLayout = await page.evaluate(() => ({
+      innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      overflowingElements: [...document.querySelectorAll("body *")]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            id: element.id || undefined,
+            className:
+              typeof element.className === "string"
+                ? element.className.slice(0, 120)
+                : undefined,
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          };
+        })
+        .filter(
+          (element) =>
+            element.right > innerWidth + 1 ||
+            element.left < -1 ||
+            element.scrollWidth > element.clientWidth + 1,
+        )
+        .slice(0, 12),
+    }));
     assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-      "no root overflow at " + width,
+      horizontalLayout.documentWidth <= horizontalLayout.innerWidth + 1,
+      "no root overflow at " + width + ": " + JSON.stringify(horizontalLayout),
     );
   }
   for (const width of [1024, 768, 390, 320]) {

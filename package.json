@@ -40,6 +40,7 @@
     "test:e2e:products": "node tests/e2e-products.mjs",
     "test:e2e:landing": "node tests/e2e-company-landing.mjs",
     "test:e2e:discovery-gateway": "node tests/e2e-discovery-gateway.mjs",
+    "db:backend-contract": "node scripts/check-backend-contract-readiness.mjs",
     "db:review-plan": "node scripts/review-migration-plan.mjs",
     "db:reconcile-manifest": "node scripts/verify-supabase-reconciliation-manifest.mjs",
     "test:e2e:ux": "node tests/e2e-eylo-2030.mjs"
@@ -74,6 +75,8 @@
     "@radix-ui/react-toggle": "^1.2.1",
     "@radix-ui/react-toggle-group": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
+    "@stdlib/math-base-special-betainc": "0.2.3",
+    "@stdlib/math-base-special-gammainc": "0.3.1",
     "@stdlib/stats-base-dists-t-cdf": "0.2.3",
     "@stdlib/stats-base-dists-t-quantile": "0.2.3",
     "@stripe/react-stripe-js": "^7.1.0",

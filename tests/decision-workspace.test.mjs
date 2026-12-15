@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createDecisionDraft, normalizeDecision, normalizeDecisionList, validateDecision,
+  createDecisionDraft, normalizeDecision, normalizeDecisionList, validateDecision, readDecisionCollection, verifyDecisionReceipt, isSafeDecisionSourceUrl,
 } from '../src/lib/decision-workspace.mjs';
 
 function validDecision(overrides = {}) {
@@ -45,4 +45,24 @@ test('normalization keeps only supported fields, bounded rows, and valid source 
   assert.deepEqual(normalizeDecisionList(null), []);
   assert.equal(normalizeDecisionList([null, [], validDecision()]).length, 1);
   assert.equal(normalizeDecisionList(Array.from({ length: 105 }, (_, index) => validDecision({ id: String(index) }))).length, 105);
+});
+
+test('decision collection rejects duplicate records and duplicate editor row IDs',()=>{
+  const row=validDecision();
+  assert.throws(()=>readDecisionCollection([row,row]),/need review/);
+  assert.throws(()=>readDecisionCollection([null]),/need review/);
+  assert.equal(validateDecision(validDecision({alternatives:[{id:'a',text:'One'},{id:'a',text:'Two'}]})).valid,false);
+  assert.deepEqual(readDecisionCollection([row]),[row]);
+});
+test('source links exclude credentials and executable URLs',()=>{
+  assert.equal(isSafeDecisionSourceUrl('https://example.org/paper'),true);
+  for(const url of ['https://user:pass@example.org/paper','javascript:alert(1)','https://example.org/a b','https://example.org/<x>']) assert.equal(isSafeDecisionSourceUrl(url),false);
+});
+test('decision receipt confirms exact project, owner and full record collection',()=>{
+  const intended=[validDecision()];
+  const receipt={id:'p',user_id:'owner',updated_date:'2026-12-13T10:00:00Z',decision_records:intended};
+  assert.doesNotThrow(()=>verifyDecisionReceipt(receipt,'p','owner',intended));
+  assert.throws(()=>verifyDecisionReceipt({...receipt,user_id:'other'},'p','owner',intended),/could not be verified/);
+  assert.throws(()=>verifyDecisionReceipt({...receipt,decision_records:[]},'p','owner',intended),/could not be verified/);
+  assert.throws(()=>verifyDecisionReceipt({...receipt,updated_date:null},'p','owner',intended),/could not be verified/);
 });

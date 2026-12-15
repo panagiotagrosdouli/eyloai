@@ -31,7 +31,7 @@ import { listEyraConversations, saveEyraConversation, loadEyraConversation, rena
 
 import { snapshotPayload, snapshotIdentity, conversationExport } from '@/lib/eyra-snapshot.mjs';
 import { requestedEyraWrites } from '@/lib/eyra-write-intent.mjs';
-import { formatUnverifiedEyraToolAction, hasEyraWriteReceipt, formatEyraToolFailure } from '@/lib/eyra-tool-outcome.mjs';
+import { formatUnverifiedEyraToolAction, hasEyraWriteReceipt, formatEyraToolFailure, formatEyraMemoryReceipt } from '@/lib/eyra-tool-outcome.mjs';
 import { buildEyraConversationContext } from '@/lib/eyra-conversation-context.mjs';
 import { listEyraAgentRuns, loadEyraAgentRun, cancelEyraAgentRun, reviewStaleEyraAgentRun, deleteEyraAgentRun } from '@/lib/eyra-run-history';
 
@@ -80,6 +80,7 @@ function formatEyraToolActions(actions) {
   return actions.map(action => {
     if (!action || typeof action !== 'object') return formatUnverifiedEyraToolAction(action);
     if (['project.create', 'library.save_paper'].includes(action.tool) && !hasEyraWriteReceipt(action)) return formatUnverifiedEyraToolAction(action);
+    if (action.tool === 'memory.search') return formatEyraMemoryReceipt(action) || formatEyraToolFailure(action);
     if (action.status === 'succeeded' && action.tool === 'project.create') {
       const p = action.result || {};
       return `- Created and verified project **${p.title || 'Untitled'}** (ID: \`${p.id || 'unavailable'}\`).`;
@@ -157,6 +158,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [selectedAgentRun, setSelectedAgentRun] = useState(null);
   const [agentRunsBusy, setAgentRunsBusy] = useState(false);
   const [agentRunsError, setAgentRunsError] = useState('');
+  const agentRunRequestRef = useRef(null);
   const historyEpochRef = useRef(0);
   const historyRestoreRef = useRef(null);
   const snapshotRequestRef = useRef(null);
@@ -187,7 +189,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const recognitionRef = useRef(null);
   const dialogRef = useRef(null);
   const activeRequestRef = useRef(null);
-  useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
+  useEffect(() => () => { activeRequestRef.current?.abort(); agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null; }, []);
 
   useEffect(() => {
     activeRequestRef.current?.abort(); activeRequestRef.current = null;
@@ -199,6 +201,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     historyEpochRef.current += 1; snapshotRequestRef.current = null; historyWriteLockRef.current = false; setHistoryBusy(false);
     setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError(''); setProviderNotice(null);
     setCloudHistoryState({ ownerId: user?.id ?? null, status: 'checking' });
+    agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null;
     setShowAgentRuns(false); setAgentRuns([]); setSelectedAgentRun(null);
     setAgentRunsBusy(false); setAgentRunsError('');
   }, [user?.id]);
@@ -517,6 +520,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         tool_intent: review.content,
         enable_project_tools: true,
         preview_write_actions: true,
+        expected_user_id: owner,
         stream: false,
         signal: controller.signal,
       });
@@ -563,6 +567,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     try {
       const result = await approveEyraWrite({
         request: review.content, approvalToken: preview.approvalToken, signal: controller.signal,
+        expectedUserId: owner, expectedTool: preview.proposals[0]?.tool,
       });
       controller.signal.throwIfAborted();
       if (ownerRef.current !== owner) return;
@@ -573,7 +578,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         { role: 'user', content: review.content, timestamp: Date.now() },
         {
           role: 'eyra', content: `Approved exact-field action completed. Execution ID: \`${result.run_id}\`.
-The saved record was returned by the server. Check the workspace for the final record.`,
+The server confirmed the approved action and returned a record ID. Check the workspace for the final record.`,
           timestamp: Date.now() + 1, mode: activeMode, sources: [],
         },
       ]);
@@ -594,93 +599,102 @@ The saved record was returned by the server. Check the workspace for the final r
 
   const refreshAgentRuns = async () => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      const rows = await listEyraAgentRuns();
-      if (ownerRef.current !== owner) return;
+      const rows = await listEyraAgentRuns(owner, request.signal);
+      if (!current()) return;
       setAgentRuns(rows);
       setShowAgentRuns(true);
       setSelectedAgentRun(null);
     } catch (error) {
-      if (ownerRef.current === owner) {
+      if (current()) {
         setAgentRunsError(error?.message || 'Agent runs could not be loaded.');
         setShowAgentRuns(true);
       }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const inspectAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      const result = await loadEyraAgentRun(id);
-      if (ownerRef.current === owner) setSelectedAgentRun(result);
+      const result = await loadEyraAgentRun(id, owner, request.signal);
+      if (current()) setSelectedAgentRun(result);
     } catch (error) {
-      if (ownerRef.current === owner) {
+      if (current()) {
         setAgentRunsError(error?.message || 'Agent run details could not be loaded.');
       }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const cancelAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Request cancellation of this agent run? A write already in progress might still finish.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await cancelEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await cancelEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.map(item => item.id === id
         ? { ...item, status: 'cancelled' } : item));
       setSelectedAgentRun(previous => previous?.run?.id === id
         ? { ...previous, run: { ...previous.run, status: 'cancelled' } } : previous);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Cancellation was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Cancellation was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const markAgentRunForReview = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Mark this stale execution for manual review? This never retries or reverses a previously started write.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await reviewStaleEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await reviewStaleEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.map(item => item.id === id
         ? { ...item, status: 'needs_review' } : item));
-      setSelectedAgentRun(previous => previous?.run?.id === id
-        ? { ...previous, run: { ...previous.run, status: 'needs_review' } }
-        : previous);
+      // Action records may have changed too; reopen the run for fresh details.
+      setSelectedAgentRun(null);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Stale run review was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Stale run review was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const removeAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Permanently delete this completed agent run and its action history? This cannot be undone.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await deleteEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await deleteEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.filter(item => item.id !== id));
       setSelectedAgentRun(previous => previous?.run?.id === id ? null : previous);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Deletion was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Deletion was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
@@ -975,7 +989,7 @@ The saved record was returned by the server. Check the workspace for the final r
                       <span><span className="font-semibold">Allow authorized workspace and research tools for this request</span><span className="block text-muted-foreground">Optional · private workspace actions require authorization and review.</span></span>
                     </label>
                     <EyraAgentRunHistory
-                      open={showAgentRuns} runs={agentRuns} selected={selectedAgentRun}
+                      open={showAgentRuns && conversationOwner === user?.id && Boolean(user?.id)} runs={agentRuns} selected={selectedAgentRun}
                       busy={agentRunsBusy} error={agentRunsError}
                       onRefresh={() => void refreshAgentRuns()}
                       onInspect={id => void inspectAgentRun(id)}

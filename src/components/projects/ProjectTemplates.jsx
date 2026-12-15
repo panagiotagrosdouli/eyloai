@@ -155,21 +155,24 @@ export const TEMPLATES = [
   },
 ];
 
-export default function ProjectTemplates({ onSelect, onClose }) {
+export default function ProjectTemplates({ onSelect, onClose, disabled = false }) {
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Choose a template to pre-fill</p>
-        <button onClick={onClose} className="text-[10px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+        <button type="button" disabled={disabled} onClick={onClose} className="text-[10px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
           <X size={11} /> Skip
         </button>
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">Editable planning prompts, not completed tasks, ethics approval, or verified research outcomes. Adapt to your study and applicable requirements.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {TEMPLATES.map(t => {
           const Icon = t.icon;
           return (
             <button
               key={t.id}
+              type="button"
+              disabled={disabled}
               onClick={() => onSelect(t)}
               className={`flex flex-col items-start gap-2 p-3 rounded-xl border text-left transition-all hover:opacity-90 ${t.color}`}
             >

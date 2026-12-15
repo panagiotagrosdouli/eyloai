@@ -3,7 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
-import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage } from '@/lib/eyra-agent-evidence.mjs';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
+import EyraAgentTaskDraft from './EyraAgentTaskDraft';
+import { verifyAgentWriteReceipt } from '@/lib/eyra-agent-write-receipt.mjs';
+import { buildAgentNote } from '@/lib/eyra-agent-note.mjs';
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
+import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage, validateEyraAgentAnswer } from '@/lib/eyra-agent-evidence.mjs';
 import ReactMarkdown from 'react-markdown';
 import {
   X, Sparkles, Loader2, FileText, Users, Award, Rocket,
@@ -240,10 +246,21 @@ Think like a seasoned partner at a top venture firm — be honest and specific.`
   },
 ];
 
-export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
+export default function EyraAgentPanel(props) {
+  const { user } = useAuth();
+  if (!user?.id) return null;
+  return <OwnedEyraAgentPanel key={user.id} {...props} ownerId={user.id} />;
+}
+function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
   const [activeAgent, setActiveAgent] = useState(null);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
+  const [resultQuery, setResultQuery] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [noteStatus, setNoteStatus] = useState('idle');
+  const noteLock = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [sources, setSources] = useState([]);
@@ -266,7 +283,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
 
   const handleRun = async () => {
     const topic = query.trim();
-    if (!activeAgent || !topic || loading) return;
+    if (!activeAgent || !topic || loading || abortRef.current || noteLock.current) return;
     if (topic.length > 500 || (activeAgent === 'funding' && topic.length > 240)) {
       setErrorMessage(activeAgent === 'funding'
         ? 'Enter up to 240 characters for funding search. Your question was not shortened.'
@@ -275,6 +292,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     }
     const agent = AGENTS.find(a => a.key === activeAgent);
     if (!agent) return;
+    if ((activeAgent === 'research' || activeAgent === 'funding') && !window.confirm('Send these public search terms to external scholarly or funding indexes? Do not include private project details.')) return;
     const version = ++requestVersion.current;
     const controller = new AbortController();
     abortRef.current?.abort();
@@ -282,11 +300,15 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
     setLoading(true);
     setErrorMessage('');
     setResult(null);
+    setNoteStatus('idle');
+    setExportError('');
     setSources([]);
     setSourceNotice('');
     setStage('retrieving');
     let sourceRetrievalComplete = false;
     try {
+      await getUsableSession({required:true,validate:true,expectedUserId:ownerId});
+      if (controller.signal.aborted || requestVersion.current !== version) return;
       let evidence = { status: 'planning_only', context: '', records: [] };
       if (activeAgent === 'research') {
         const bundle = await searchAllPapersWithStatus(topic, {
@@ -300,7 +322,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
         }
         if (!evidence.records.length) throw new Error('NO_VERIFIED_AGENT_SOURCES');
       } else if (activeAgent === 'funding') {
-        const funding = await searchFundingOpportunities(topic, 8, { signal: controller.signal });
+        const funding = await searchFundingOpportunities(topic, 8, { signal: controller.signal }, ownerId);
         if (controller.signal.aborted || requestVersion.current !== version) return;
         evidence = buildEyraAgentEvidence('funding', funding.items);
         if (funding.partial_results) {
@@ -315,13 +337,15 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
       setStage('analyzing');
       const prompt = buildEyraAgentPrompt(agent.prompt(topic), activeAgent, evidence);
       const answer = await base44.integrations.Core.InvokeLLM({
-        prompt, signal: controller.signal,
+        prompt, signal: controller.signal, expected_user_id: ownerId,
       });
       if (controller.signal.aborted || requestVersion.current !== version) return;
       if (typeof answer !== 'string' || !answer.trim()) {
         throw new Error('EMPTY_AGENT_RESPONSE');
       }
-      setResult(answer);
+      const checked = validateEyraAgentAnswer(answer, activeAgent, evidence);
+      setResultQuery(topic);
+      setResult(checked.answer);
     } catch (error) {
       if (controller.signal.aborted || requestVersion.current !== version) return;
       if (error?.message === 'NO_VERIFIED_AGENT_SOURCES') {
@@ -345,25 +369,62 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
   };
 
   const handleAgentSelect = key => {
+    if (noteLock.current) return;
     cancelPending();
     setActiveAgent(key);
     setResult(null);
+    setExportError('');
     setErrorMessage('');
     setSourceNotice('');
     setSources([]);
-    if (contextHint && !query) setQuery(contextHint.slice(0, 500));
+    if (key === 'research' || key === 'funding') setQuery('');
+    else if (contextHint && !query) setQuery(contextHint.slice(0, 500));
   };
 
   const reset = () => {
+    if (noteLock.current) return;
     cancelPending();
     setResult(null);
+    setExportError('');
     setQuery('');
     setErrorMessage('');
     setSourceNotice('');
     setSources([]);
   };
 
+  const exportResult = () => {
+    if (!result || loading) return;
+    try {
+      const checked = validateEyraAgentAnswer(result, activeAgent, { records: sources });
+      downloadResearchReport({ tool: 'eyra-agent-' + activeAgent, query: resultQuery, analysis: { markdown: checked.answer, cited_ids: checked.citedIds }, sources, caveat: 'Retrieved source identifiers are checked, not scientific claims. Planning-only agents do not verify external facts.' });
+      setExportError('');
+    } catch { setExportError('The report could not be exported. Your result remains available.'); }
+  };
+
+  const saveReportNote = async () => {
+    if (!result || loading || noteLock.current || noteStatus !== 'idle') return;
+    let payload;
+    try { payload = buildAgentNote({kind:activeAgent, query:resultQuery, answer:result, sources, notice:sourceNotice}); }
+    catch { setExportError('The report exceeds the Note limits or has invalid references. Use JSON export instead.'); return; }
+    if (!window.confirm('Save this AI draft and retrieved source metadata as a new private Note?')) return;
+    noteLock.current = true;
+    setNoteStatus('saving');
+    setExportError('');
+    try {
+      await getUsableSession({ required:true, validate:true, expectedUserId:ownerId });
+      if (!alive.current) return;
+      const saved = await base44.entities.Note.create(payload, ownerId);
+      await getUsableSession({ required:true, validate:true, expectedUserId:ownerId });
+      verifyAgentWriteReceipt(saved,ownerId,payload);
+      if (alive.current) setNoteStatus('saved');
+    } catch {
+      // A network failure may occur after the insert. Do not retry blindly.
+      if (alive.current) setNoteStatus('uncertain');
+    } finally { noteLock.current = false; }
+  };
+
   const closePanel = () => {
+    if (noteLock.current) return;
     cancelPending();
     onClose();
   };
@@ -449,12 +510,14 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
                 <textarea
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  maxLength={500}
+                  disabled={loading}
+                  maxLength={activeAgent === 'funding' ? 240 : 500}
                   aria-label="EYRA agent research question"
                   placeholder={selectedAgent.placeholder}
                   rows={3}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 resize-none mb-3"
                 />
+                {(activeAgent === 'research' || activeAgent === 'funding') && <p className="mb-2 text-xs text-muted-foreground">Public search terms only. Your query is sent to external source indexes.</p>}
                 <button
                   onClick={handleRun}
                   disabled={!query.trim() || loading}
@@ -503,6 +566,7 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
                 </div>
                 <p className="text-sm font-semibold text-foreground">{selectedAgent.label} is operating...</p>
                 <p className="text-xs text-muted-foreground">{stage === 'retrieving' ? 'Retrieving real source records…' : 'Analyzing retrieved evidence and drafting a response…'}</p>
+                <button type="button" className="min-h-11 text-sm underline" onClick={cancelPending}>Cancel analysis</button>
                 <div className="flex gap-1.5 mt-2">
                   {[0, 1, 2, 3, 4].map(i => (
                     <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: `${i * 0.1}s` }} />
@@ -537,7 +601,14 @@ export default function EyraAgentPanel({ open, onClose, contextHint = '' }) {
                   </div>
                 </div>
                 <div className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-bold prose-headings:text-sm prose-p:text-muted-foreground prose-li:text-muted-foreground prose-strong:text-foreground prose-p:my-1.5 prose-ul:my-1.5 prose-headings:mt-4 prose-headings:mb-2">
-                  <ReactMarkdown>{result}</ReactMarkdown>
+                  <button type="button" onClick={exportResult} className="mb-3 min-h-11 rounded-lg border border-border px-3 text-xs font-semibold">Export agent report (JSON)</button>
+                  {exportError && <p role="alert">{exportError}</p>}
+                  <button type="button" disabled={noteStatus !== 'idle'} onClick={saveReportNote} className="mb-3 ml-2 min-h-11 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50">Save to private Notes</button>
+                  {noteStatus === 'saving' && <p role="status">Saving report…</p>}
+                  {noteStatus === 'saved' && <p role="status">Report saved. Open Notes to review it.</p>}
+                  {noteStatus === 'uncertain' && <p role="alert">Save could not be confirmed. Check Notes before attempting another save to avoid duplicates.</p>}
+                  <EyraAgentTaskDraft key={requestVersion.current} answer={result} kind={activeAgent} query={resultQuery} ownerId={ownerId} operationLock={noteLock} />
+                  <ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
               </motion.div>

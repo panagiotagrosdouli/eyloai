@@ -1,10 +1,12 @@
 import { searchAllPapers, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
 import { supabaseEntities } from '@/services/supabase-entities';
 import { searchFundingOpportunities } from '@/lib/funding-api';
-import { loadPreferences } from '@/lib/preferences';
+import { loadPreferences, savePreferences } from '@/lib/preferences';
+import { readAccountMonitoringNotificationPreferences } from '@/lib/notification-preferences.js';
+import { readPendingMonitoringNotificationPreferences } from '@/lib/notification-preferences.mjs';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { RADAR_OWNER_KEY, isRadarCacheOwner } from '@/lib/auth/privateRadarCache.mjs';
-import { safeMonitoringSourceUrl, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
+import { safeMonitoringSourceUrl, selectHighPriorityNotificationSuppressions, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries } from '@/lib/monitoring-records.mjs';
 import {
   enqueueMonitoringWrite, flushMonitoringWrites, nextMonitoringRetryAt, pendingMonitoringWrites,
   overlayPendingMonitoringWrites, monitoringOutboxStatus,
@@ -17,7 +19,7 @@ const EVENT = 'eylo:monitoring-updated';
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
 const write = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent(EVENT)); return value; };
 const id = () => globalThis.crypto.randomUUID();
-let hydrationPromise;
+const hydrationPromises = new Map();
 let persistenceQueue = Promise.resolve();
 const queueFailures = new Set();
 
@@ -70,10 +72,11 @@ function enqueueWrite(bucket, itemId, operation, values = {}) {
   }
 }
 
-async function hydrateFromSupabase() {
+async function hydrateFromSupabase(expectedOwnerId) {
   try {
     const initialSession = await getUsableSession({ required: true, validate: true });
     const ownerId = initialSession.user.id;
+    if (ownerId !== expectedOwnerId || !notificationCacheMatchesOwner(ownerId)) return;
     await flushPendingWrites(ownerId);
     const [watchlists, discoveries, notifications] = await Promise.all([
       repositories.watchlists.list('-updated_date', 100, ownerId),
@@ -95,9 +98,15 @@ async function hydrateFromSupabase() {
   }
 }
 
-function hydrate() {
-  hydrationPromise ||= hydrateFromSupabase().finally(() => { hydrationPromise = null; });
-  return hydrationPromise;
+function hydrate(expectedOwnerId = null) {
+  let ownerId;
+  try { ownerId = expectedOwnerId || localStorage.getItem(RADAR_OWNER_KEY); } catch { return Promise.resolve(); }
+  if (!notificationCacheMatchesOwner(ownerId)) return Promise.resolve();
+  if (!hydrationPromises.has(ownerId)) {
+    const task = hydrateFromSupabase(ownerId).finally(() => { if (hydrationPromises.get(ownerId) === task) hydrationPromises.delete(ownerId); });
+    hydrationPromises.set(ownerId, task);
+  }
+  return hydrationPromises.get(ownerId);
 }
 
 function persistCreate(bucket, itemId, payload) { enqueueWrite(bucket, itemId, 'create', { payload }); }
@@ -110,6 +119,10 @@ function persistUpdate(bucket, itemId, patch) {
 function persistDelete(bucket, itemId) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(itemId))) return;
   enqueueWrite(bucket, itemId, 'delete');
+}
+
+function notificationCacheMatchesOwner(ownerId) {
+  try { return isRadarCacheOwner(localStorage, ownerId); } catch { return false; }
 }
 
 export const monitoringStore = {
@@ -138,7 +151,7 @@ export const monitoringStore = {
       localStorageAvailable: outbox.available,
     };
   },
-  subscribe(callback) { window.addEventListener(EVENT, callback); void hydrate(); return () => window.removeEventListener(EVENT, callback); },
+  subscribe(callback, expectedOwnerId = null) { window.addEventListener(EVENT, callback); void hydrate(expectedOwnerId); return () => window.removeEventListener(EVENT, callback); },
   addWatchlist(input) {
     const item = { id: id(), type: input.type || 'topic', query: input.query.trim(), active: true, createdAt: new Date().toISOString(), lastCheckedAt: null };
     const result = write(KEYS.watchlists, [item, ...read(KEYS.watchlists)]);
@@ -147,8 +160,22 @@ export const monitoringStore = {
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   deleteWatchlist(itemId) { persistDelete('watchlists', itemId); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },
+  markNotification(itemId, patch, expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const current = items.find(item => item.id === itemId);
+    if (!current || Object.entries(patch).every(([key, value]) => current[key] === value)) return items;
+    persistUpdate('notifications', itemId, patch);
+    return write(KEYS.notifications, items.map(item => item.id === itemId ? { ...item, ...patch } : item));
+  },
+  markAllRead(expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const unread = items.filter(item => !item.dismissed && !item.read);
+    if (!unread.length) return items;
+    unread.forEach(item => persistUpdate('notifications', item.id, { read: true }));
+    return write(KEYS.notifications, items.map(item => !item.dismissed && !item.read ? { ...item, read: true } : item));
+  },
 };
 
 function signalStrength(entity, kind) {
@@ -238,14 +265,56 @@ export async function runWatchlist(watchlist) {
   }
   const existing = read(KEYS.discoveries);
   const fresh = selectNewMonitoringDiscoveries(candidates, existing);
-  fresh.forEach(item => {
-    if (item.priority === 'HIGH' && !item.notificationId) item.notificationId = id();
-  });
-  write(KEYS.discoveries, [...fresh, ...existing].slice(0, 300));
-  fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
+  let notificationPreferences = loadPreferences().notifications_by_type;
+  const pendingNotificationPreferences = readPendingMonitoringNotificationPreferences(localStorage, ownerId);
+  if (pendingNotificationPreferences) notificationPreferences = pendingNotificationPreferences;
+  let preferencesOwnerVerified = false;
+  try {
+    const accountPreferences = await readAccountMonitoringNotificationPreferences();
+    if (accountPreferences.userId !== ownerId) {
+      throw Object.assign(new Error('The signed-in account changed during the watchlist check.'), { code: 'ENTITY_OWNER_CHANGED' });
+    }
+    preferencesOwnerVerified = true;
+    if (!pendingNotificationPreferences && accountPreferences.hasPreferences) {
+      notificationPreferences = accountPreferences.preferences;
+      savePreferences({ notifications_by_type: notificationPreferences });
+    }
+  } catch (error) {
+    if (error?.code === 'ENTITY_OWNER_CHANGED') {
+      throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    }
+    // Keep device preferences available for offline scans; account sync is handled in Settings.
+  }
+  if (!isRadarCacheOwner(localStorage, ownerId)) {
+    throw new Error('Watchlist check was canceled because the signed-in account changed.');
+  }
+  if (!preferencesOwnerVerified) {
+    const currentSession = await getUsableSession({ required: true, validate: true });
+    if (currentSession.user.id !== ownerId) {
+      throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    }
+  }
+  const disabledTypes = Object.entries(notificationPreferences || {})
+    .filter(([, enabled]) => enabled === false).map(([type]) => type);
   const currentNotifications = read(KEYS.notifications);
+  const pendingWrites = pendingMonitoringWrites(localStorage, ownerId);
+  const suppressedIds = new Set(selectHighPriorityNotificationSuppressions(
+    [...fresh, ...existing], currentNotifications, pendingWrites, disabledTypes,
+  ));
+  fresh.forEach(item => {
+    if (suppressedIds.has(item.id)) item.notificationSuppressed = true;
+    else if (item.priority === 'HIGH' && !item.notificationId) item.notificationId = id();
+  });
+  const discoveries = [...fresh, ...existing].map(item => (
+    suppressedIds.has(item.id) ? { ...item, notificationSuppressed: true } : item
+  ));
+  write(KEYS.discoveries, discoveries.slice(0, 300));
+  fresh.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('discoveries', temporaryId, payload); });
+  existing.filter(item => suppressedIds.has(item.id)).forEach(item => {
+    monitoringStore.updateDiscovery(item.id, { notificationSuppressed: true });
+  });
   const notifications = selectMissingHighPriorityNotifications(
-    [...fresh, ...existing], currentNotifications, pendingMonitoringWrites(localStorage, ownerId),
+    discoveries, currentNotifications, pendingWrites,
   );
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);

@@ -6,10 +6,11 @@
   "scope": "Integration candidate branch, not a claim of complete main or deployed product acceptance",
   "intended_eylo_supabase_ref": "kbzjngpzxpniaumlupaa",
   "live_access": "Owner identified this ref as live EYLO; unrelated connected project is forbidden for staging. Separate staging identity and access remain required.",
-  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 current PR heads. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json and batch-13-thesis-source-versions.json for bounded execution evidence.",
+  "inventory_method": "Explicit tracker ID mapping to tracked source files, route declarations, table references, tests and 66 PR heads in the historical inventory; current GitHub inventory is 57 open PRs as of 2026-12-09. Changed/new heads use current tree comparisons; unchanged heads reuse historical patch inventory. Related file presence and a combined passing suite are not full per-product acceptance. See verification.json, batch-12-core-acceptance.json, batch-13-thesis-source-versions.json and phase6_execution_refresh for bounded execution evidence.",
   "products": [
     {
       "id": 1,
+      "directory_slug": "life-tasks",
       "name": "EYLO Life",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Life tasks support the existing owner-scoped workflow; graph task nodes now open the exact saved task editor without a competing task store. Remaining: Full recurrence/goals/habits acceptance, hosted cross-account persistence and representative user workflows.",
@@ -76,6 +77,7 @@
     },
     {
       "id": 2,
+      "directory_slug": "calendar",
       "name": "EYLO Calendar",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Calendar now preserves and edits all-day UTC-midnight floating dates with an exclusive end, labels single/multi-day events, selects local timed events at month boundaries and shows cross-day spans. Impossible calendar dates are rejected; valid leap dates retained. Remaining: Hosted timezone/DST acceptance, reminder delivery, external calendar synchronization and full product acceptance.",
@@ -127,6 +129,7 @@
     },
     {
       "id": 3,
+      "directory_slug": "notes",
       "name": "EYLO Notes",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Notes editing/version storage is reused by exact graph deep links; active Notes use explicit project links and archived Notes are omitted from the graph. Remaining: Hosted persistence/version restoration/conflict acceptance and complete Notes product criteria.",
@@ -181,6 +184,7 @@
     },
     {
       "id": 4,
+      "directory_slug": "spaces",
       "name": "EYLO Spaces",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Private project collections with owner-checked references,20 projects per collection and50 distinct references per workspace. Remaining: Shared/team spaces and hierarchical permissions.",
@@ -254,6 +258,7 @@
     },
     {
       "id": 5,
+      "directory_slug": "memory",
       "name": "EYLO Memory",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Permission-scoped retrieval from actual Notes, projects and saved EYRA messages, exact source IDs, all-word matching and bounded loaded coverage; no new memory store. Remaining: Semantic retrieval, full-source pagination and independent relevance acceptance.",
@@ -301,7 +306,10 @@
         "supabase/migrations/20261114063216_account_deletion_lifecycle.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
+      "open_prs": [
+        892,
+        896
+      ],
       "automated_test_files": [
         "tests/complete-products.test.mjs",
         "tests/e2e-products.mjs",
@@ -328,22 +336,39 @@
     },
     {
       "id": 6,
+      "directory_slug": "notifications",
       "name": "EYLO Notifications",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: in-app notifications and a bell exist; event coverage, preference controls and delivery are incomplete. Next: verify read/unread and preference persistence.",
+      "tracker_statement": "PARTIAL: in-app notifications and a bell exist. This candidate adds account-synced per-type high-priority alert controls for papers, researchers, institutions and funding; all discoveries remain stored, and muted discoveries are not backfilled after re-enabling. Browser delivery and hosted acceptance remain incomplete.",
       "source_files": [
         "src/components/monitoring/NotificationsBell.jsx",
-        "src/pages/Notifications.jsx"
+        "src/pages/Notifications.jsx",
+        "src/pages/Settings.jsx",
+        "src/lib/preferences.js",
+        "src/lib/notification-preferences.mjs",
+        "src/lib/notification-preferences.js",
+        "src/lib/monitoring-records.mjs",
+        "src/lib/monitoring-service.js",
+        "src/services/supabase-entities.js",
+        "supabase/functions/_shared/notification-preferences.mjs",
+        "supabase/functions/scheduled-monitoring/index.ts"
       ],
       "frontend_routes": [
         {
           "path": "/notifications",
           "source": "src/pages/Notifications.jsx"
+        },
+        {
+          "path": "/settings",
+          "source": "src/pages/Settings.jsx"
         }
       ],
-      "backend_apis": [],
+      "backend_apis": [
+        "supabase/functions/scheduled-monitoring/index.ts"
+      ],
       "supabase_entities": [
-        "notifications"
+        "notifications",
+        "profiles"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_monitoring_entities.sql",
@@ -355,9 +380,13 @@
         391
       ],
       "automated_test_files": [
-        "tests/scheduled-monitoring.test.mjs"
+        "tests/monitoring-records.test.mjs",
+        "tests/notification-sync-status.test.mjs",
+        "tests/scheduled-monitoring.test.mjs",
+        "tests/entity-ownership.test.mjs",
+        "tests/e2e-learning-integration.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "PARTIAL: in-app notifications and a bell exist; event coverage, preference controls and delivery are incomplete. Next: verify read/unread and preference persistence.",
+      "user_workflow_and_remaining_acceptance": "PARTIAL: category preference behavior passes local unit coverage and all 1,983 repository tests/build checks. Pending local changes win over stale account reads; later profile edits preserve notification settings. An authenticated browser fixture exercises profile persistence, but its browser execution is unavailable in this workspace; exact-head CI, live RLS, scheduled production behavior and hosted acceptance remain unverified.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
       "workflow_acceptance": "Not established; tracker statement describes remaining work",
@@ -377,6 +406,7 @@
     },
     {
       "id": 7,
+      "directory_slug": "home",
       "name": "EYLO Personal Dashboard",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in main after #396: real authorized project, note, task, calendar, study, saved research, and activity sources with retry/empty states. Next: staging authorization checks, mobile/visual review, and source-level user acceptance.",
@@ -427,7 +457,9 @@
         93,
         90
       ],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/workspace-dashboard.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: PARTIAL in main after #396: real authorized project, note, task, calendar, study, saved research, and activity sources with retry/empty states. Next: staging authorization checks, mobile/visual review, and source-level user acceptance.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -448,6 +480,7 @@
     },
     {
       "id": 8,
+      "directory_slug": "learn",
       "name": "EYLO Learn",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical courses, manually authored lessons, quiz links, enrollment and saved progress are integrated; fixture browser and PostgreSQL checks pass. Remaining: Hosted course/progress/assessment isolation, real AI generation and full learning acceptance.",
@@ -504,6 +537,7 @@
     },
     {
       "id": 9,
+      "directory_slug": "study-planner",
       "name": "EYLO Study Planner",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: subjects, exam dates, measurable session goals, rescheduling, 7/3/1-day revision planning, completion, and saved history.",
@@ -558,6 +592,7 @@
     },
     {
       "id": 10,
+      "directory_slug": "flashcards",
       "name": "EYLO Flashcards",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: manual creation/editing, named collections, authorized note import, review outcomes, and SM-2 scheduling.",
@@ -608,6 +643,7 @@
     },
     {
       "id": 11,
+      "directory_slug": "quiz-generator",
       "name": "EYLO Quiz Generator",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical quiz authoring, saved questions, attempts and server grading integrate with courses and manual workflows; browser and SQL checks pass. Remaining: Hosted attempts/permission acceptance, actual AI generation and complete quiz product criteria.",
@@ -661,9 +697,10 @@
     },
     {
       "id": 12,
+      "directory_slug": "skills",
       "name": "EYLO Skills",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: Saved0\u20135 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
+      "tracker_statement": "PARTIAL: Saved0–5 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
       "source_files": [
         "src/lib/product-registry.mjs",
         "src/lib/product-workbench.mjs",
@@ -714,7 +751,7 @@
         "tests/integration/complete-products-postgres.sql",
         "tests/product-api.test.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "Saved0\u20135 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
+      "user_workflow_and_remaining_acceptance": "Saved0–5 self-assessment baselines/current/target, practice logs and derived change/target gap. Remaining: Verified competence assessment and links to learning outcomes.",
       "workflow_entry_path": "/tools/skills",
       "workflow_project_path": "/projects/:id/workbench/skills",
       "workflow_acceptance": "Scoped local workflow verified; full product acceptance remains unestablished",
@@ -734,6 +771,7 @@
     },
     {
       "id": 13,
+      "directory_slug": "careers",
       "name": "EYLO Career",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: career opportunity discovery and profile-linked CV support exist; verified opportunity completeness is not claimed. Next: track user-owned goals and portfolio progress.",
@@ -762,8 +800,9 @@
         }
       ],
       "backend_apis": [
-        "api/general-jobs.js",
-        "api/euraxess.js"
+        "api/system.js",
+        "server/general-jobs.js",
+        "server/euraxess.js"
       ],
       "supabase_entities": [
         "profiles"
@@ -803,6 +842,7 @@
     },
     {
       "id": 14,
+      "directory_slug": "cv-builder",
       "name": "EYLO CV Builder",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: CV data and local document parsing exist; template editing and verified exports need acceptance. Next: validate saved versions and DOCX/PDF output.",
@@ -856,6 +896,7 @@
     },
     {
       "id": 15,
+      "directory_slug": "interview",
       "name": "EYLO Interview Simulator",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Timed supplied-question practice, recorded answers/durations and optional authenticated EYRA answer feedback with cancellation; no invented hiring score. Remaining: Live-provider evaluation, multi-round coaching and human acceptance.",
@@ -932,6 +973,7 @@
     },
     {
       "id": 16,
+      "directory_slug": "files",
       "name": "EYLO Files",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -983,6 +1025,7 @@
     },
     {
       "id": 17,
+      "directory_slug": "document-editor",
       "name": "EYLO Create",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -1036,6 +1079,7 @@
     },
     {
       "id": 18,
+      "directory_slug": "document-editor",
       "name": "EYLO Document Editor",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Existing private Files and Markdown Document Editor workflows are integrated on current main: upload/version metadata, project links, exact file reads, saved draft/version workflows and canonical file search; fixture browser and PostgreSQL checks pass. Remaining: Hosted Storage bytes/authorization/quota, recovery and full product acceptance. Latest PR395 tree comparison does not replace main exact-ID and generation safeguards.",
@@ -1089,6 +1133,7 @@
     },
     {
       "id": 19,
+      "directory_slug": "pitch-deck",
       "name": "EYLO Presentations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Pitch Deck authoring/export exists; a general editable presentation workspace is not complete. Next: verify PPTX export and round-trip editing.",
@@ -1127,7 +1172,15 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/pitch-deck-edit.test.mjs",
+        "tests/pitch-deck-evidence.test.mjs",
+        "tests/pitch-deck-operations.test.mjs",
+        "tests/pitch-deck-pptx.test.mjs",
+        "tests/pitch-deck-report-import.test.mjs",
+        "tests/pitch-deck-source-export.test.mjs",
+        "tests/report-citation-boundary.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: Pitch Deck authoring/export exists; a general editable presentation workspace is not complete. Next: verify PPTX export and round-trip editing.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -1149,6 +1202,7 @@
     },
     {
       "id": 20,
+      "directory_slug": "spreadsheets",
       "name": "EYLO Spreadsheets",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved100-row/12-column workbook, editable cells, bounded SUM/AVERAGE/MIN/MAX range formulas, cycle/reference/effort errors, CSV import and formula-safe exports. Remaining: Multi-sheet/XLSX roundtrip and broader formula coverage.",
@@ -1218,6 +1272,7 @@
     },
     {
       "id": 21,
+      "directory_slug": "workspace-search",
       "name": "EYLO Universal Search",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical permission-aware paginated search covers9 record types including private Files, with exact record links and partial-failure reporting; fixture regression passes. Remaining: Hosted RPC authorization, scale and additional product-source coverage.",
@@ -1290,6 +1345,7 @@
     },
     {
       "id": 22,
+      "directory_slug": "translate",
       "name": "EYLO Translate",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Authenticated EYRA Responses stream, cancel/timeout, bounded source/language selection and explicitly reviewed idempotent saving to canonical Notes. Saving additionally fails closed if supported numeric bracket citations, DOI identifiers, URLs or their repeated counts change. Remaining: Real-provider translation quality and multilingual/source review; author/year prose reference checks are manual. Numeric reference integrity is not semantic or scholarly truth verification.",
@@ -1354,6 +1410,7 @@
     },
     {
       "id": 23,
+      "directory_slug": "knowledge-graph",
       "name": "EYLO Knowledge Graph",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Source-backed graph now joins canonical active Notes/tasks to owned project IDs, opens exact editors, reads five expected-owner collections, discloses250-record caps/partial failures and balances its120-node canvas. Foreign raw-owner collections fail closed; same-route two-account fixture clears old nodes before delayed results. Remaining: Hosted two-account RLS, full cross-product entity coverage, graph scale and human relationship/provenance acceptance.",
@@ -1423,6 +1480,7 @@
     },
     {
       "id": 24,
+      "directory_slug": "eyra",
       "name": "EYLO Agent",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Authenticated EYRA streaming, user context, explicit authorized tools and canonical immutable conversation snapshots remain integrated and pass fixture/API tests. Remaining: Durable multi-step agent runs, cancellation/outcome audit, actual hosted OpenAI execution and complete Agent acceptance.",
@@ -1503,6 +1561,7 @@
     },
     {
       "id": 25,
+      "directory_slug": "workflows",
       "name": "EYLO Workflow Builder",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved20-task plans, preview/confirmation, atomic canonical LifeTask creation, stable operation recovery across reload, confirmed run history and server-side daily quotas. Remaining: Conditional branches, scheduled/durable non-task workflows and cancellation orchestration.",
@@ -1577,6 +1636,7 @@
     },
     {
       "id": 26,
+      "directory_slug": "meeting-workflows",
       "name": "EYLO Automations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Manual-triggered saved task automations now execute atomically, support idempotent recovery and show confirmed run history, using the same canonical Workflow Builder contract. Existing scheduled scholarly monitoring is preserved. Remaining: User-defined schedules, durable cancellation and non-task orchestration. No separate automation database was added.",
@@ -1660,6 +1720,7 @@
     },
     {
       "id": 27,
+      "directory_slug": "opportunity-radar",
       "name": "EYLO Research Radar",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: scholarly watchlists and scheduled source monitoring exist; alert coverage and user controls need verification. Next: validate source deduplication, persistence and delivery.",
@@ -1722,6 +1783,7 @@
     },
     {
       "id": 28,
+      "directory_slug": "voice-workspace",
       "name": "EYLO Voice",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: voice workspace exists; provider readiness, consent and persistent audio workflows require verification. Next: validate enabled speech services and accessible transcripts.",
@@ -1741,7 +1803,9 @@
       "migration_files": [],
       "authentication": "Public and/or protected shared surface; see route guards",
       "open_prs": [],
-      "automated_test_files": [],
+      "automated_test_files": [
+        "tests/voice-workspace-lifecycle.test.mjs"
+      ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: voice workspace exists; provider readiness, consent and persistent audio workflows require verification. Next: validate enabled speech services and accessible transcripts.",
       "workflow_entry_path": null,
       "workflow_project_path": null,
@@ -1761,6 +1825,7 @@
     },
     {
       "id": 29,
+      "directory_slug": "careers",
       "name": "EYLO Smart Import",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: supported CV/file parsing exists; no universal preview/mapping/rollback import flow. Next: build format validation and import history.",
@@ -1793,6 +1858,7 @@
     },
     {
       "id": 30,
+      "directory_slug": "evidence-ledger",
       "name": "EYLO AI Verification",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: citation/reference validation and source provenance checks exist; this is not general truth verification. Next: add claim-to-source comparison and human review.",
@@ -1834,6 +1900,7 @@
     },
     {
       "id": 31,
+      "directory_slug": "settings",
       "name": "EYLO Export Center",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Settings portable workspace v3 paginates41 collections, including authored collaboration data and own memberships; uses directory user_id primary key, validates owner and revalidates account before download. Token metadata only; digest/raw secret excluded by projection and sanitization. Settings now links the implemented reauthenticated, leased/receipt-resumable isolated-staging deletion flow; confirmed same-owner deletion clears owned browser drafts and cascades cloud catalog rows. Remaining: Hosted file-byte/Auth/privacy acceptance, MFA/passwordless and billing lifecycle, full DSAR/processor/log/backup retention review; no production activation.",
@@ -1963,6 +2030,7 @@
     },
     {
       "id": 32,
+      "directory_slug": "teams",
       "name": "EYLO Teams",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Explicit team creation,7-day consenting-directory invitations, acceptance, owner/admin/member privileges, one-use join consent and immediate membership revocation. Remaining: Granular shared project/file access; joining a team does not share private records.",
@@ -2023,6 +2091,7 @@
     },
     {
       "id": 33,
+      "directory_slug": "meetings",
       "name": "EYLO Meetings AI",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: meetings, project links and action/follow-up records exist; transcription/recording require configured consent and provider verification. Next: validate the complete authorized meeting journey.",
@@ -2086,6 +2155,7 @@
     },
     {
       "id": 34,
+      "directory_slug": "connect",
       "name": "EYLO Connect",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Opt-in authenticated directory, mutual connection requests, accept/decline and disconnect; hiding a public profile does not erase an accepted connection. Remaining: Messaging, blocking/reporting and moderation/trust workflows.",
@@ -2145,6 +2215,7 @@
     },
     {
       "id": 35,
+      "directory_slug": "community",
       "name": "EYLO Community",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Deliberate signed-in community publication and replies, authored deletion and a database-enforced20/day quota that deletion cannot refund. Remaining: Moderation, abuse response, policy/legal and community pilot acceptance.",
@@ -2203,10 +2274,12 @@
     },
     {
       "id": 36,
+      "directory_slug": "research-discovery",
       "name": "EYLO Discover",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed.",
+      "tracker_statement": "PARTIAL: Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: On 2026-12-15 one hosted search returned 24 papers from three indexes. Verify sustained gateway availability, provider quotas and independent relevance and citation quality in staging.",
       "source_files": [
+        "src/lib/discovery-source-session.mjs",
         "src/lib/eyra-api.js",
         "src/lib/scholarly-query.mjs",
         "src/pages/ForYou.jsx",
@@ -2258,14 +2331,17 @@
         89
       ],
       "automated_test_files": [
+        "tests/discovery-source-session.test.mjs",
         "tests/arxiv-feed.test.mjs",
         "tests/discovery-candidate-budget.test.mjs",
         "tests/discovery-gateway-error.test.mjs",
         "tests/discovery-human-benchmark.test.mjs",
+        "tests/discovery-precision-at-10.test.mjs",
         "tests/discovery-proxy-boundary.test.mjs",
         "tests/discovery-proxy.test.mjs",
         "tests/discovery-ranking.test.mjs",
         "tests/discovery-rate-limit.test.mjs",
+        "tests/discovery-snapshot.test.mjs",
         "tests/discovery-source-status.test.mjs",
         "tests/discovery-workspace-signup.test.mjs",
         "tests/integration/discovery-quota-postgres.sql",
@@ -2275,7 +2351,7 @@
         "tests/scholarly-resilience.test.mjs",
         "tests/scholarly-work-attribution.test.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed.",
+      "user_workflow_and_remaining_acceptance": "Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: On 2026-12-15 one hosted search returned 24 papers from three indexes. Verify sustained gateway availability, provider quotas and independent relevance and citation quality in staging.",
       "workflow_entry_path": "/discover",
       "workflow_project_path": null,
       "workflow_acceptance": "Scoped local workflow verified; full product acceptance remains unestablished",
@@ -2296,6 +2372,7 @@
     },
     {
       "id": 37,
+      "directory_slug": "studio",
       "name": "EYLO Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Creative briefs with audience/purpose/authored content, explicit atomic/idempotent canonical Note creation and result history. Remaining: Linked media assets and advanced presentation/media authoring.",
@@ -2370,6 +2447,7 @@
     },
     {
       "id": 38,
+      "directory_slug": "activity",
       "name": "EYLO Activity History",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: metadata-only owner-scoped records for supported writes; coverage is not a complete security audit trail. Next: verify transactional event coverage and retention in staging.",
@@ -2415,6 +2493,7 @@
     },
     {
       "id": 39,
+      "directory_slug": "admin",
       "name": "EYLO Admin Operations",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Fresh Auth role checks, current trusted database admin metadata/active session/account status, configuration flags, private feedback queue and version-checked triage. Remaining: Hosted operational monitoring, audit/retention policy and approved rollout tools; configuration flags are not health proof.",
@@ -2472,6 +2551,7 @@
     },
     {
       "id": 40,
+      "directory_slug": "for-you",
       "name": "EYLO Feature Health",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: service status reporting exists, but it does not verify every dependency or operational readiness. Next: replace hardcoded/partial states with real dependency checks and staging verification.",
@@ -2509,6 +2589,7 @@
     },
     {
       "id": 41,
+      "directory_slug": "notes",
       "name": "EYLO Auto-Save",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in main for Notes: autosave, session recovery, versioning and conflict protection; no shared save service for all products. Next: exercise reload/network/conflict flows in staging and add other editors only with recovery guarantees.",
@@ -2563,6 +2644,7 @@
     },
     {
       "id": 42,
+      "directory_slug": "self-healing",
       "name": "EYLO Self-Healing",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Read-only diagnostics with bounded retries, cancellation, JSON/HTML-fallback detection and an exported actual-result report. Remaining: Server-side remediation, durable repair jobs and rollback approval; this implementation recovers client read attempts only.",
@@ -2634,6 +2716,7 @@
     },
     {
       "id": 43,
+      "directory_slug": "offline",
       "name": "EYLO Offline",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Opt-in AES-GCM encrypted read-only snapshots with PBKDF2, passphrase not persisted, owner/account boundary cleanup, bounded static-only service-worker cache and tested production offline reload. Confirmed same-owner account deletion clears its local vault and browser session; cache-owner boundaries isolate old unowned derived caches. Remaining: Hosted privacy acceptance, offline writes/sync/conflicts and cross-device key/backup recovery.",
@@ -2699,6 +2782,7 @@
     },
     {
       "id": 44,
+      "directory_slug": "home",
       "name": "EYLO Accessibility",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Current main includes the selected shared public day/night design, canonical preferences, keyboard controls, storage-denial behavior and responsive public/Auth layouts; local browser and read-only published-theme checks pass. Remaining: Full accessibility conformance audit, screen-reader/manual testing and acceptance across authenticated product surfaces.",
@@ -2723,7 +2807,8 @@
         91
       ],
       "automated_test_files": [
-        "tests/e2e-auth.mjs"
+        "tests/e2e-auth.mjs",
+        "tests/premium-mobile-navigation.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Current main includes the selected shared public day/night design, canonical preferences, keyboard controls, storage-denial behavior and responsive public/Auth layouts; local browser and read-only published-theme checks pass. Remaining: Full accessibility conformance audit, screen-reader/manual testing and acceptance across authenticated product surfaces.",
       "workflow_entry_path": "/settings",
@@ -2742,16 +2827,25 @@
     },
     {
       "id": 45,
+      "directory_slug": "home",
       "name": "EYLO Onboarding",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: account/profile onboarding exists; goal-personalized first-task activation is not complete. Next: add user-selected goals and progress to a first real task.",
+      "tracker_statement": "PARTIAL: /home onboarding supports account role selection, optional first-goal creation in the canonical private Life Goals store, explicit skip, and owner-verified idempotent goal persistence. Remaining: connect goal completion to a first real task, verify cross-device completion behavior, and run hosted cross-account/RLS acceptance.",
       "source_files": [
-        "src/components/eyra/UserTypeOnboarding.jsx"
+        "src/pages/Home.jsx",
+        "src/components/dashboard/PersonalizedOnboarding.jsx",
+        "src/services/onboarding-goals.js"
       ],
-      "frontend_routes": [],
+      "frontend_routes": [
+        {
+          "path": "/home",
+          "source": "src/pages/Home.jsx"
+        }
+      ],
       "backend_apis": [],
       "supabase_entities": [
-        "profiles"
+        "profiles",
+        "life_goals"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_core_entities.sql",
@@ -2759,19 +2853,24 @@
         "supabase/migrations/20260817090500_security_hardening.sql",
         "supabase/migrations/20260817090600_analytics_rpc_boundary.sql",
         "supabase/migrations/20260817090700_analytics_smoke_verification.sql",
-        "supabase/migrations/20261114063216_account_deletion_lifecycle.sql"
+        "supabase/migrations/20261114063216_account_deletion_lifecycle.sql",
+        "supabase/migrations/20261204170000_personalized_onboarding_goals.sql"
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
-      "open_prs": [],
-      "automated_test_files": [],
-      "user_workflow_and_remaining_acceptance": "PARTIAL: account/profile onboarding exists; goal-personalized first-task activation is not complete. Next: add user-selected goals and progress to a first real task.",
-      "workflow_entry_path": null,
+      "open_prs": [
+        894
+      ],
+      "automated_test_files": [
+        "tests/personalized-onboarding.test.mjs"
+      ],
+      "user_workflow_and_remaining_acceptance": "PARTIAL: /home onboarding supports account role selection, optional first-goal creation in the canonical private Life Goals store, explicit skip, and owner-verified idempotent goal persistence. Remaining: connect goal completion to a first real task, verify cross-device completion behavior, and run hosted cross-account/RLS acceptance.",
+      "workflow_entry_path": "/home",
       "workflow_project_path": null,
-      "workflow_acceptance": "Not established; tracker statement describes remaining work",
+      "workflow_acceptance": "Mapped local contract tests and disposable PostgreSQL idempotency/owner assertions; hosted onboarding and cross-account acceptance remain unverified.",
       "implementation_commit": "dcc38409ec1762bcaaa42d5f3acaad1840ef59fd",
-      "automated_test_status": "No dedicated test evidence mapped",
+      "automated_test_status": "Dedicated node:test contract checks and disposable PostgreSQL acceptance assertions are mapped; no fresh per-product execution in this structural audit.",
       "automated_test_source_commit": null,
-      "integration_test_status": "Not independently verified per product",
+      "integration_test_status": "Mapped local test and disposable PostgreSQL assertions; not executed as a standalone product acceptance in this audit. Hosted Auth/RLS and two-account workflows remain unverified.",
       "staging_verification": "NOT_RUN: intended EYLO staging is not connected",
       "production_verification": "No private product acceptance. Public identity/capabilities GETs only; see deployment-probe.json.",
       "deployment_dependencies": [
@@ -2784,6 +2883,7 @@
     },
     {
       "id": 46,
+      "directory_slug": "feedback",
       "name": "EYLO Feedback",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved owner feedback receipts/category/status, authored deletion, shared atomic publishing budgets and privileged triage through Admin Operations. Remaining: Support notifications, service-level workflow and hosted operator acceptance.",
@@ -2842,6 +2942,7 @@
     },
     {
       "id": 47,
+      "directory_slug": "eyra",
       "name": "EYLO AI Workspace Command Center",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: The existing authenticated EYRA command surface uses canonical context/tools and explicit saved conversation snapshots. Remaining: Durable execution tracking, cancellation/completion evidence and real hosted AI acceptance.",
@@ -2910,6 +3011,7 @@
     },
     {
       "id": 48,
+      "directory_slug": "evidence-ledger",
       "name": "Evidence Ledger",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project evidence matrix and source-linked records exist; no append-only claim/evidence ledger. Next: add traceable claims and contradictory-source review.",
@@ -2979,6 +3081,7 @@
     },
     {
       "id": 49,
+      "directory_slug": "reproducibility",
       "name": "Research Reproducibility Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project protocol/provenance review exists; it does not capture a full software/data environment or reproduce analyses. Next: extend traceable protocol, analysis and environment records.",
@@ -3034,6 +3137,7 @@
     },
     {
       "id": 50,
+      "directory_slug": "researchers",
       "name": "Research Collaboration Matcher",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: researcher matching/discovery exists; availability and willingness are not verified. Next: retain only public evidence and state matching limits.",
@@ -3111,6 +3215,7 @@
     },
     {
       "id": 51,
+      "directory_slug": "evidence-ledger",
       "name": "Academic Writing Assistant",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: EYRA and project writing assistance exist; complete source-grounded drafting/revision workflow is unverified. Next: add citation-linked editing with provenance and export.",
@@ -3181,6 +3286,7 @@
     },
     {
       "id": 52,
+      "directory_slug": "methodology",
       "name": "Methodology Coach",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved question/objective/proposed method/limitations and deterministic input-based review checklists; no fabricated citations or causal certification. Remaining: Expert/human review and richer method/analysis planning.",
@@ -3253,6 +3359,7 @@
     },
     {
       "id": 53,
+      "directory_slug": "peer-review",
       "name": "Peer Review Workspace",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Explicit manuscript snapshots shared only to accepted connections, reviewer-only drafts, submitted review visibility, final-review immutability and version checks. Reviewer deletion now detaches the reviewer rather than cascading into another author manuscript; actual disposable SQL verifies preservation. Remaining: Hosted consent/revocation/deletion acceptance, blind/multi-round review, inline annotations and pinned versions.",
@@ -3288,6 +3395,7 @@
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [],
       "automated_test_files": [
+        "tests/integration/pre-contract-snapshots-postgres.sql",
         "tests/complete-products.test.mjs",
         "tests/e2e-products.mjs",
         "tests/integration/complete-products-postgres.sql",
@@ -3313,6 +3421,7 @@
     },
     {
       "id": 54,
+      "directory_slug": "project-intelligence",
       "name": "Project Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project EYRA tab now provides a deterministic saved-record summary for workplan completion/overdue/blocked tasks, experiments, self-reported publications and integer-cent budgets. Source workspaces are linked; malformed modules are reported independently; unsaved edits are retained but excluded. Remaining: Hosted project acceptance, user assessment of risk/progress interpretation, full project intelligence scope and actual source-grounded AI acceptance. No scientific success score is claimed.",
@@ -3353,12 +3462,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        392,
-        332,
-        331,
-        94,
+        90,
         93,
-        90
+        94,
+        331,
+        332,
+        392,
+        892,
+        893,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/project-budget.test.mjs",
@@ -3374,7 +3487,8 @@
         "tests/project-tasks.test.mjs",
         "tests/project-versioned-saves.test.mjs",
         "tests/project-workplan.test.mjs",
-        "tests/projects-loading-vs-create-error.test.mjs"
+        "tests/projects-loading-vs-create-error.test.mjs",
+        "tests/report-citation-boundary.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Project EYRA tab now provides a deterministic saved-record summary for workplan completion/overdue/blocked tasks, experiments, self-reported publications and integer-cent budgets. Source workspaces are linked; malformed modules are reported independently; unsaved edits are retained but excluded. Remaining: Hosted project acceptance, user assessment of risk/progress interpretation, full project intelligence scope and actual source-grounded AI acceptance. No scientific success score is claimed.",
       "workflow_entry_path": "/projects",
@@ -3397,6 +3511,7 @@
     },
     {
       "id": 55,
+      "directory_slug": "project-timeline",
       "name": "Knowledge Timeline",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project timeline surface and saved dates exist; it is not a cross-workspace knowledge history. Next: connect source records and decision history with provenance.",
@@ -3476,6 +3591,7 @@
     },
     {
       "id": 56,
+      "directory_slug": "decisions",
       "name": "Decision Workspace",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: PARTIAL in draft PR #397: project-scoped alternatives, criteria, sources, choice, rationale, review date and outcome with compare-and-set saves. No score is fabricated. Next: staging persistence, concurrency, permission and mobile acceptance.",
@@ -3536,6 +3652,7 @@
     },
     {
       "id": 57,
+      "directory_slug": "project-overview",
       "name": "Research-to-Product Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project startup/product concept tooling exists; commercial validation is not established. Next: tie problem and experiment planning to recorded evidence.",
@@ -3600,7 +3717,9 @@
         "tests/project-tasks.test.mjs",
         "tests/project-versioned-saves.test.mjs",
         "tests/project-workplan.test.mjs",
-        "tests/projects-loading-vs-create-error.test.mjs"
+        "tests/projects-loading-vs-create-error.test.mjs",
+        "tests/report-citation-boundary.test.mjs",
+        "tests/research-to-product-context.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: project startup/product concept tooling exists; commercial validation is not established. Next: tie problem and experiment planning to recorded evidence.",
       "workflow_entry_path": null,
@@ -3623,6 +3742,7 @@
     },
     {
       "id": 58,
+      "directory_slug": "research-discovery",
       "name": "Research Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Current scholarly integration preserves source identities, abstracts and explicit unavailable-source reporting; two fresh real-provider runs pass5/5 unchanged heuristic gates, while hosted proxy failure is separately retained. Remaining: Hosted quota/backend acceptance, independent human relevance/citation review and representative end-to-end research workflows.",
@@ -3675,14 +3795,16 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
-        379,
-        331,
-        321,
-        315,
-        203,
-        94,
+        90,
         93,
-        90
+        94,
+        203,
+        315,
+        321,
+        331,
+        379,
+        895,
+        896
       ],
       "automated_test_files": [
         "tests/discovery-candidate-budget.test.mjs",
@@ -3695,11 +3817,13 @@
         "tests/discovery-source-status.test.mjs",
         "tests/discovery-workspace-signup.test.mjs",
         "tests/integration/discovery-quota-postgres.sql",
+        "tests/report-citation-boundary.test.mjs",
         "tests/research-gap-candidate-save.test.mjs",
         "tests/research-gap-candidates.test.mjs",
         "tests/research-gap-context.test.mjs",
         "tests/research-gap-live-search.test.mjs",
         "tests/research-gap-project-flow.test.mjs",
+        "tests/research-gap-report.test.mjs",
         "tests/scholarly-record-identity.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "Current scholarly integration preserves source identities, abstracts and explicit unavailable-source reporting; two fresh real-provider runs pass5/5 unchanged heuristic gates, while hosted proxy failure is separately retained. Remaining: Hosted quota/backend acceptance, independent human relevance/citation review and representative end-to-end research workflows.",
@@ -3723,6 +3847,7 @@
     },
     {
       "id": 59,
+      "directory_slug": "thesis-studio",
       "name": "Thesis Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical Notes-backed ordered chapter outlines now optionally pin an exact saved Note version. Compilation reads the exact owner-scoped canonical history row, preserves version/archive provenance, rejects pruned/deleted/foreign/moved sources without substituting latest content, and supports explicit repinning. Legacy unpinned chapters follow latest saved content. Remaining: Hosted owner/isolation/persistence/history-retention acceptance, durable retention beyond the canonical last50 versions, real academic workflow acceptance and publication-grade document formatting.",
@@ -3789,6 +3914,7 @@
     },
     {
       "id": 60,
+      "directory_slug": "experiments",
       "name": "Experiment Lab",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned hypothesis, method, observed-result and limitations records; completion requires a result. Local fixtures/SQL verified. Remaining: hosted persistence, user acceptance, experiment/data attachment and analysis execution; no reproducibility claim.",
@@ -3851,6 +3977,7 @@
     },
     {
       "id": 61,
+      "directory_slug": "business",
       "name": "Business Intelligence",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Actual recent-project budget/time/workplan reporting, separate currency totals, explicit missing budgets and coverage; no guessed revenue/profit/forecasts. Remaining: Accounting connectors, longitudinal analysis and human business acceptance.",
@@ -3920,6 +4047,7 @@
     },
     {
       "id": 62,
+      "directory_slug": "literature-review",
       "name": "Literature Review Studio",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: protocol and screening workflows exist; completeness and PRISMA compliance are not claimed. Next: verify search/import/dedup/screening and evidence extraction in staging.",
@@ -3962,8 +4090,9 @@
       ],
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [
+        331,
         332,
-        331
+        896
       ],
       "automated_test_files": [
         "tests/literature-review-methods-audit.test.mjs",
@@ -3990,6 +4119,7 @@
     },
     {
       "id": 63,
+      "directory_slug": "knowledge-graph",
       "name": "Citation Network",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: research knowledge graph and citation metadata paths exist; coverage gaps remain. Next: validate provider identity and expose citation coverage limits.",
@@ -4044,6 +4174,7 @@
     },
     {
       "id": 64,
+      "directory_slug": "ethics",
       "name": "Research Ethics",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Saved participant/data-sensitivity/consent/review-reference/retention plans; declared approval requires a supplied HTTPS reference and is not certification. Remaining: Institutional ethics approval, document verification and regulated review acceptance.",
@@ -4116,6 +4247,7 @@
     },
     {
       "id": 65,
+      "directory_slug": "data-lab",
       "name": "Scientific Figures",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Research Data Lab plots local user datasets; it is not a general editable figure editor. Next: validate units, labels, calculations and export integrity.",
@@ -4162,6 +4294,7 @@
     },
     {
       "id": 66,
+      "directory_slug": "journal",
       "name": "Research Journal",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL verified. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
@@ -4224,6 +4357,7 @@
     },
     {
       "id": 67,
+      "directory_slug": "researchers",
       "name": "Academic Supervisor",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states.",
@@ -4267,6 +4401,7 @@
         93
       ],
       "automated_test_files": [
+        "tests/integration/pre-contract-snapshots-postgres.sql",
         "tests/supervisor-meetings.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states.",
@@ -4290,6 +4425,7 @@
     },
     {
       "id": 68,
+      "directory_slug": "conferences",
       "name": "Conference Hub",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: User-supplied official URL/date/deadline/location/fee records with date validation and atomic/idempotent canonical UTC Calendar deadline creation. Canonical Calendar editing/rendering now preserves its floating deadline date across timezones. Impossible calendar dates are rejected; valid leap dates retained. Remaining: Real conference-provider discovery, currency confirmation and hosted acceptance.",
@@ -4364,6 +4500,7 @@
     },
     {
       "id": 69,
+      "directory_slug": "publications",
       "name": "Publication Tracker",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Project-owned manuscripts, venues, supplied references, self-reported lifecycle status and deadlines; local fixtures/SQL verified. Remaining: hosted persistence/user acceptance and configured reminders or publisher integration; no publisher status verification.",
@@ -4426,6 +4563,7 @@
     },
     {
       "id": 70,
+      "directory_slug": "research-budget",
       "name": "Research Budget",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Single-currency allocated/planned/actual expense planning with exact minor-unit arithmetic, category totals and safe saved CSV/JSON export. Local browser/SQL verified. Remaining: hosted acceptance, accounting integration and multi-currency workflows; no payments or banking connection.",
@@ -4488,6 +4626,7 @@
     },
     {
       "id": 71,
+      "directory_slug": "forms",
       "name": "Smart Forms",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Private project form definitions with20 typed required/optional fields, validated responses, immutable definitions after responses, bounded saved records and JSON export. Saved responses export typed-field order and stable response IDs to quoted CSV with formula-prefix protection; unsaved draft changes excluded. Remaining: Public/team response collection, broader field types and hosted collection acceptance.",
@@ -4560,6 +4699,7 @@
     },
     {
       "id": 72,
+      "directory_slug": "data-lab",
       "name": "Survey Analytics",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: local Research Data Lab can analyze user-provided numeric data; survey-specific privacy/statistics workflows are absent. Next: validate authorized survey data handling and disclosure safeguards.",
@@ -4606,6 +4746,7 @@
     },
     {
       "id": 73,
+      "directory_slug": "data-lab",
       "name": "Data Catalog",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Candidate adds a private Supabase metadata catalog with account RLS, server-enforced bounds, per-user fingerprint uniqueness, workspace export and account-deletion cascade. CSV bytes and values remain page-memory-only and are never uploaded. Hosted staging, cloud Storage integration, data-governance review and full product acceptance remain open.",
@@ -4656,6 +4797,7 @@
     },
     {
       "id": 74,
+      "directory_slug": "projects",
       "name": "Project Templates",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: project templates create project drafts; broader linked-task/workflow creation remains. Next: validate resulting records and permissions.",
@@ -4723,6 +4865,7 @@
     },
     {
       "id": 75,
+      "directory_slug": "time-tracker",
       "name": "Time Tracker",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Canonical project/Life task timer start, reload, stop and CSV export are integrated with persisted entries; browser and PostgreSQL checks pass. Remaining: Hosted concurrent timer/account isolation and representative work-session acceptance.",
@@ -4787,6 +4930,7 @@
     },
     {
       "id": 76,
+      "directory_slug": "developer",
       "name": "API & Developer Hub",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: Cryptographically random read-only personal tokens, SHA-256 digest storage, owned-project scopes, expiry/revocation/account-ban checks, bounded/paginated project/Note API and one shared atomic quota store. Remaining: Hosted token lifecycle/provider configuration, organizational keys, SDK/webhook and write APIs.",
@@ -4860,6 +5004,7 @@
     },
     {
       "id": 77,
+      "directory_slug": "institution",
       "name": "Institutional Portal",
       "status": "Partially implemented",
       "tracker_statement": "PARTIAL: institutional analytics/admin surface exists; organization membership, delegated roles and privacy boundaries remain incomplete. Next: enforce institution roles without exposing personal records.",
@@ -4910,5 +5055,1108 @@
         "Authorized staging access and test accounts missing"
       ]
     }
-  ]
+  ],
+  "scoped_refresh": {
+    "date": "2026-12-06",
+    "base_main_commit": "7ce0be375a2ce2413de87ec2b0fce8a6b1ad7026",
+    "scope": "Structural existence check for mapped source files, route sources and automated test files across all 77 records; refreshed product 45 after detecting a stale onboarding source path.",
+    "results": {
+      "products_checked": 77,
+      "mapped_source_file_references_after_refresh": 215,
+      "mapped_route_references_after_refresh": 122,
+      "mapped_test_file_references_after_refresh": 271,
+      "missing_mapped_paths_after_refresh": 0,
+      "refreshed_product_ids": [
+        45
+      ],
+      "product_statuses_changed": 0
+    },
+    "limitations": "This is not a behavioral, security, accessibility, performance, hosted-acceptance or competitive-capability audit. All 77 products remain classified Partially implemented; manual roadmap criteria are unchanged."
+  },
+  "current_pr_inventory": {
+    "snapshot_date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "open_pr_count": 56,
+    "scope": "Current GitHub inventory; source-review classification is bounded and does not imply review of all 57.",
+    "prior_snapshot_open_pr_count": 57,
+    "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+    "note": "Current GitHub REST inventory: 56 open PRs = 22 exact-head full functional source reviews, 6 partial, 27 without attributable functional review, and draft docs-only #902. #901 is closed as merged into candidate #898 (not main). Seven unmapped historical claims remain non-additive."
+  },
+  "phase6_execution_refresh": {
+    "date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "scope": "Exact-head CI and deployment evidence for #896/#894/#897/#898; #894 deployment source identity; current open-PR count; bounded eight-PR cleanup review; functional Discovery workflow patch. No hosted migration or 77-product behavior re-audit.",
+    "exact_head_candidates": [
+      {
+        "pr": 894,
+        "head": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+        "checks": {
+          "build": {
+            "id": 48154512529,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48154512546,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48154512442,
+            "result": "PASS"
+          },
+          "disposable_postgres_supabase": {
+            "id": 48154512743,
+            "result": "PASS"
+          }
+        },
+        "deployment": {
+          "status_context": "success",
+          "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+          "deployment_source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "deployment_state": "CANCELED",
+          "ready_state": "CANCELED",
+          "reason": "ignored-build-step; not a usable Preview"
+        },
+        "acceptance": "hosted staging migration and two-account acceptance NOT RUN"
+      },
+      {
+        "pr": 896,
+        "head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+        "checks": {
+          "build": {
+            "id": 48161978401,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48161978290,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48161978279,
+            "result": "PASS"
+          }
+        },
+        "local": "npm run check reported 2,013 passing tests",
+        "deployment": "Vercel FAILURE (deployment rate limit); no usable Preview",
+        "acceptance": "synthetic browser fixtures only; hosted two-account acceptance NOT RUN"
+      },
+      {
+        "pr": 897,
+        "head": "facf73f2cdd5bc50e53fd9f9493a548fd58d98b2",
+        "checks": {
+          "build": {
+            "id": 48285063995,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48285064128,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48285064179,
+            "result": "PASS"
+          }
+        },
+        "base_main": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+        "status": "open draft; docs-only evidence update; no merge authorization"
+      },
+      {
+        "pr": 898,
+        "head": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+        "base_main": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+        "checks": {
+          "build": {
+            "id": 48289824662,
+            "result": "PASS"
+          },
+          "quality_gate": {
+            "id": 48289826082,
+            "result": "PASS"
+          },
+          "product_quality": {
+            "id": 48289824677,
+            "result": "PASS"
+          },
+          "disposable_postgres_supabase": {
+            "id": 48289824650,
+            "result": "PASS"
+          }
+        },
+        "local": "npm run check passed after final source/test edit: 2,018 tests, imports, both typechecks, lint, production build and chunk budget; git diff --check passed. Local Playwright blocked by missing Chromium.",
+        "changes": "7 intended paths compared with current main; duplicate project lock and owner/query replay; exact owner + canonical payload replay checked before free-plan quota; synthetic browser regression waits for project link and counts one insert.",
+        "prior_ci_failure": "Predecessor head 8baf645 Product Quality failed on exact success-toast text; condition-based owner-scoped Open Project assertion on current head passes.",
+        "deployment": {
+          "status_context": "failure",
+          "reason": "build-rate-limit",
+          "deployment_records_for_exact_sha": 0
+        },
+        "acceptance": "CI synthetic fixtures and disposable PostgreSQL only; hosted two-account/provider acceptance NOT RUN",
+        "product_quality_browser": "PASS: authenticated browser workflow and synthetic Discovery double-click fixture asserted one owner-scoped project insert."
+      }
+    ],
+    "staging_identity": {
+      "verified": false,
+      "reason": "Read-only Supabase list exposes only live EYLO kbzjngpzxpniaumlupaa and unrelated inactive job eqgukmgmmbpxjstleipe. Org ygpcvnqrewkjjxtkyvvv is Free; no separate staging ref."
+    },
+    "local_migration_plan": {
+      "verified": true,
+      "remote_application_authorized": false,
+      "remote_history_verified": false,
+      "selected": 46,
+      "excluded": 6,
+      "plan_issues": 0,
+      "history_risks": 4
+    },
+    "pr_audit": {
+      "current_open_count": 56,
+      "partially_reviewed": [
+        {
+          "pr": 814,
+          "review_sha": "3a91480e339a98e6f459658e5f5c5cdedef21081"
+        },
+        {
+          "pr": 660,
+          "review_sha": "2b4de6f096d299cad5fdcf10252593a985e14217"
+        },
+        {
+          "pr": 199,
+          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515"
+        },
+        {
+          "pr": 209,
+          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee"
+        },
+        {
+          "pr": 117,
+          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd"
+        },
+        {
+          "pr": 197,
+          "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0"
+        }
+      ],
+      "historical_unmapped_claims": {
+        "reported_count": 7,
+        "source": "earlier 20/54 report",
+        "state": "requires revalidation; PR numbers and SHAs not retained; not counted or subtracted because they may overlap identified reviews."
+      },
+      "open_without_recorded_review_evidence": 27,
+      "note": "Current GitHub inventory reconciled in Phase 8: 56 open PRs = 22 fully reviewed exact heads + 6 partial + 27 without attributable functional review + 1 docs-only #902. Cumulative full manifest has 24 unique PRs, including merged #896 and #901 merged into candidate #898 (not main). Seven older unmapped claims remain historical/non-additive.",
+      "review_records": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b",
+          "assessment": "EYRA Memory cancellation is scoped to the initiating account; disabled controls persist while cancellation completes."
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a",
+          "assessment": "Atomic project creation receipts compare embedded evidence metadata and EYRA analysis with returned saved-paper rows."
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf",
+          "assessment": "Discovery project/evidence writes are bound to initiating owner and report confirmed links, conflicts, failures and account changes."
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+          "assessment": "Frozen integration candidate: source changes from #892/#893/#895 plus institution source provenance and synthetic browser fixtures; exact-head workflows pass."
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+          "assessment": "Expected-owner RPC migration, safe cross-version failures, grants, retry idempotency and disposable Supabase acceptance; no hosted migration."
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8",
+          "assessment": "Resize/overflow browser instrumentation is already represented on current main; PR base is stale."
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4",
+          "assessment": "Tracker content is superseded by later tracker history already on main."
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861",
+          "assessment": "@types/node update: Build and Quality pass on stale base; Product Quality fails an offline-shell text timeout."
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a",
+          "assessment": "lucide-react package/lock update; all recorded workflows green on stale base."
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d",
+          "assessment": "TypeScript 7 removes baseUrl; Quality and Product Quality fail until tsconfig compatibility is addressed."
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e",
+          "assessment": "Vite 8 conflicts with plugin-react 4.7 peer range; npm ci fails."
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386",
+          "assessment": "Grouped development dependency update; recorded workflows green on stale base."
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49",
+          "assessment": "upload-artifact v4 to v7 workflow-only change; recorded workflows green on stale base."
+        },
+        {
+          "pr": 490,
+          "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689",
+          "assessment": "Source-to-main comparison: current fail-closed full-platform readiness validator, route inventory, matrix, CLI and tests represent the PR; command name evolved to release:full-platform."
+        },
+        {
+          "pr": 528,
+          "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e",
+          "assessment": "Source-to-main comparison: manual Task Automations, bounded auth requests, EYRA provider recovery, safe monitoring records and export reporting are present in current modules/tests."
+        },
+        {
+          "pr": 597,
+          "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92",
+          "assessment": "Source-to-main comparison: guarded two-account Files runner/tests and non-billing probe exist; fixture tests are not hosted acceptance."
+        },
+        {
+          "pr": 621,
+          "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5",
+          "assessment": "Source-to-main comparison: call-grounded grant proposal workflow, persistence/version checks and tests are represented by current grant modules and integration commits."
+        },
+        {
+          "pr": 384,
+          "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996",
+          "assessment": "Source-to-main comparison: exact release SHA provenance and fail-closed capability/billing checks exist in evolved form; test billing remains deliberately disabled pending isolated staging acceptance."
+        },
+        {
+          "pr": 898,
+          "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+          "assessment": "Exact head 88b935c38d074fde73d203c414bd801100a53bd2 re-reviewed: synchronously locked creation; owner/query id persists across browser restart; replay requires exact owner and canonical payload before quota. Includes the source-reviewed #901 expected-operation cleanup guard and ambiguous post-commit browser recovery regression. All four exact-head workflows pass; no usable Vercel Preview.",
+          "previous_review_sha": "8c43501b8b5605b9b5fee047921cef8f1c0b47d4",
+          "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
+        },
+        {
+          "pr": 323,
+          "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260",
+          "assessment": "Main pins canonical EYLO production Supabase tenant in frontend and server configuration."
+        },
+        {
+          "pr": 324,
+          "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2",
+          "assessment": "Main safeRedirect allow-lists private workflow routes and authenticated routing tests."
+        },
+        {
+          "pr": 320,
+          "review_sha": "74d7154ade466b91301c48318589d49103548699",
+          "assessment": "Main includes guarded native-meeting staging E2E target validation and opt-in acceptance tests."
+        },
+        {
+          "pr": 319,
+          "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46",
+          "assessment": "Earlier native-meeting E2E harness is superseded by #320 and current main test files."
+        },
+        {
+          "pr": 199,
+          "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515",
+          "assessment": "Broad accumulated diff; most API/EYRA/security behavior exists on main, while bundled RLS/discovery evaluation checks are not wholly equivalent."
+        },
+        {
+          "pr": 209,
+          "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee",
+          "assessment": "Main has hardened deletion lifecycle but lacks this distinct owner-only request-intake endpoint/policy/migration."
+        },
+        {
+          "pr": 117,
+          "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd",
+          "assessment": "Owner console, owner-status API and platform-owner migration remain absent from main."
+        },
+        {
+          "pr": 197,
+          "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0",
+          "assessment": "Main has adjacent EYRA human-evaluation/evidence-verification primitives but lacks dedicated benchmark and annotation reconciliation scripts."
+        },
+        {
+          "pr": 901,
+          "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+          "assessment": "Reviewed exact head a039ca79de37b77085fa1cb42d5181a6baf14a21; expected-operation compare-before-clear preserves a newer pending retry. Merged into candidate #898 head 88b935c38d074fde73d203c414bd801100a53bd2; not merged into main."
+        }
+      ],
+      "backlog_cleanup_review": {
+        "source_to_main_reviewed": [
+          {
+            "pr": 868,
+            "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8",
+            "recommendation": "Close as superseded after owner review.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "tests/e2e-company-landing.mjs",
+              "docs/EYLO_MASTER_EXECUTION_TRACKER.md"
+            ],
+            "remaining_unique_changes": "None; only overflow test instrumentation and tracker edits are present in its source diff.",
+            "supporting_source_evidence": "GitHub compare main..a7e8e714: 3 changed files; current main test contains the landing viewport/overflow checks."
+          },
+          {
+            "pr": 830,
+            "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4",
+            "recommendation": "Close as superseded after owner review.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "docs/EYLO_MASTER_EXECUTION_TRACKER.md",
+              "docs/integration/product-matrix.json"
+            ],
+            "remaining_unique_changes": "None; the initial tracker document has been replaced by canonical execution history.",
+            "supporting_source_evidence": "GitHub compare main..664a8bef: one added tracker file; current main has the later canonical tracker and product matrix."
+          },
+          {
+            "pr": 490,
+            "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689",
+            "recommendation": "Close as represented after owner review.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "src/lib/full-platform-readiness.mjs",
+              "src/lib/route-source-inventory.mjs",
+              "scripts/check-full-platform-readiness.mjs",
+              "tests/full-platform-readiness.test.mjs",
+              "tests/route-source-inventory.test.mjs"
+            ],
+            "remaining_unique_changes": "No unique functional implementation; historical evidence is superseded and CLI naming evolved to release:full-platform.",
+            "supporting_source_evidence": "GitHub compare main..ef6ea666 listed the readiness library, CLI, route inventory and tests; all equivalent paths exist on main."
+          },
+          {
+            "pr": 528,
+            "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e",
+            "recommendation": "Close as represented after owner review.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "src/pages/TaskAutomations.jsx",
+              "src/lib/auth/authRequestDeadline.mjs",
+              "src/lib/eyra-provider-recovery.mjs",
+              "src/lib/monitoring-records.mjs",
+              "src/lib/workspace-export.mjs",
+              "tests/auth-request-deadline.test.mjs",
+              "tests/eyra-provider-recovery.test.mjs",
+              "tests/task-automation-overview.test.mjs"
+            ],
+            "remaining_unique_changes": "None found in functional source review.",
+            "supporting_source_evidence": "GitHub compare main..d971c6cb listed the listed modules/tests; all equivalents exist on main."
+          },
+          {
+            "pr": 597,
+            "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92",
+            "recommendation": "Close as represented after owner review; preserve guarded runner.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "scripts/files-hosted-ab-core.mjs",
+              "scripts/files-hosted-ab.mjs",
+              "tests/files-hosted-ab.test.mjs",
+              "src/lib/deployment-probe.mjs"
+            ],
+            "remaining_unique_changes": "No unique runner code; hosted two-account execution is still required and is not proven by fixtures.",
+            "supporting_source_evidence": "GitHub compare main..d02c4f26 included the acceptance runner, probe and tests; equivalent files exist on main."
+          },
+          {
+            "pr": 621,
+            "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5",
+            "recommendation": "Close as represented after owner review.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "src/lib/grant-proposal-workflow.mjs",
+              "src/components/projects/ResearchProposalBuilder.jsx",
+              "tests/grant-proposal-workflow.test.mjs"
+            ],
+            "remaining_unique_changes": "No unique source implementation found; hosted provider/persistence acceptance remains unperformed.",
+            "supporting_source_evidence": "GitHub compare main..a4e81739 listed the proposal workflow, builder and test; equivalents exist on main."
+          },
+          {
+            "pr": 384,
+            "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996",
+            "recommendation": "Conditionally close after owner accepts the evolved staging-gated replacement.",
+            "main_comparison_sha": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+            "equivalent_main_paths": [
+              "scripts/stamp-release.mjs",
+              "src/lib/deployment-probe.mjs",
+              "src/lib/analytics-readiness.mjs",
+              "src/lib/contact-readiness.mjs",
+              "src/lib/stripe-readiness.mjs",
+              "tests/release-stamp.test.mjs"
+            ],
+            "remaining_unique_changes": "No unique safe release-identity/readiness implementation; hosted billing remains disabled pending staging.",
+            "supporting_source_evidence": "GitHub compare main..03367583 listed capability, release identity, tests and config edits; the current main modules exist and enforce fail-closed gates."
+          }
+        ],
+        "conditional_after_pr_896_integration": [
+          892,
+          893,
+          895
+        ],
+        "closures_performed": [],
+        "source_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+        "recommended_disposition": "Source changes are represented in merged #896 at 1aa51a7c74f340cd160d555c57d4ea38fcc93d1d. Prepare owner closure for #892/#893/#895 after hosted Preview and two-account acceptance; do not close automatically."
+      },
+      "batch_2026_12_09": {
+        "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+        "fully_reviewed": [
+          323,
+          324,
+          320,
+          319
+        ],
+        "partially_reviewed": [
+          199,
+          209,
+          117,
+          197
+        ],
+        "closure_recommendations": {
+          "117": "Keep for explicit owner/security review and migration acceptance.",
+          "197": "Keep or extract dedicated EYRA human-evidence benchmark tooling.",
+          "199": "Keep or split/rebase residual RLS and discovery evaluation scripts.",
+          "209": "Keep for distinct deletion-request intake security/privacy review.",
+          "319": "Close as superseded by #320/main after owner confirmation.",
+          "320": "Close as represented after confirming main test target policy.",
+          "323": "Close as represented after owner confirms tenant configuration.",
+          "324": "Close as represented after owner review."
+        }
+      },
+      "prior_snapshot_open_count": 57,
+      "open_fully_reviewed_count": 22,
+      "merged_since_snapshot": [
+        896
+      ],
+      "closed_and_reopened_unmerged": [
+        892,
+        893
+      ],
+      "closures_performed": [],
+      "current_open_fully_reviewed_exact_sha": 22,
+      "current_open_previously_reviewed_sha_requires_revalidation": [],
+      "cumulative_fully_reviewed_at_recorded_shas": 24,
+      "cumulative_partially_reviewed": 6,
+      "not_reviewed_current_open": 27,
+      "fully_reviewed_at_recorded_shas": [
+        {
+          "pr": 892,
+          "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b"
+        },
+        {
+          "pr": 893,
+          "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a"
+        },
+        {
+          "pr": 895,
+          "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf"
+        },
+        {
+          "pr": 896,
+          "review_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd"
+        },
+        {
+          "pr": 894,
+          "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f"
+        },
+        {
+          "pr": 868,
+          "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8"
+        },
+        {
+          "pr": 830,
+          "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4"
+        },
+        {
+          "pr": 785,
+          "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861"
+        },
+        {
+          "pr": 784,
+          "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a"
+        },
+        {
+          "pr": 783,
+          "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d"
+        },
+        {
+          "pr": 782,
+          "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e"
+        },
+        {
+          "pr": 781,
+          "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386"
+        },
+        {
+          "pr": 780,
+          "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49"
+        },
+        {
+          "pr": 490,
+          "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689"
+        },
+        {
+          "pr": 528,
+          "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e"
+        },
+        {
+          "pr": 597,
+          "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92"
+        },
+        {
+          "pr": 621,
+          "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5"
+        },
+        {
+          "pr": 384,
+          "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996"
+        },
+        {
+          "pr": 898,
+          "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+          "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+          "reviewed_at": "2026-12-09",
+          "prior_candidate_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
+        },
+        {
+          "pr": 323,
+          "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260"
+        },
+        {
+          "pr": 324,
+          "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2"
+        },
+        {
+          "pr": 320,
+          "review_sha": "74d7154ade466b91301c48318589d49103548699"
+        },
+        {
+          "pr": 319,
+          "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
+        },
+        {
+          "pr": 901,
+          "review_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+          "base_pr": 898
+        }
+      ]
+    },
+    "product_statuses_changed": 0,
+    "products_remain_partially_implemented": 77,
+    "limitations": [
+      "No verified hosted staging identity or remote migration-history review",
+      "Vercel success context for #894 points to a canceled deployment",
+      "No source-matched READY Preview for #896",
+      "No authorized two-account hosted acceptance",
+      "No product promoted to staging or production verified"
+    ],
+    "current_main_after_merge": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+    "hosted_changes": "PR #896 merged as 1aa51a7c74f340cd160d555c57d4ea38fcc93d1d; no hosted migration or production database write. GitHub Pages deployment passed, but Vercel produced no deployment for the merge SHA. No PR closure remains.",
+    "pr_896_merge": {
+      "source_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+      "merge_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "post_merge_checks": {
+        "build": 48282586902,
+        "quality_gate": 48282586939,
+        "product_quality": 48282586893,
+        "github_pages_deploy": 48282586946,
+        "result": "PASS"
+      },
+      "vercel": {
+        "status": "FAILURE",
+        "reason": "build-rate-limit",
+        "deployment_records_for_merge_sha": 0
+      },
+      "state": "MERGED"
+    },
+    "pr_896_checks": {
+      "build": 48161978401,
+      "quality_gate": 48161978290,
+      "product_quality": 48161978279,
+      "result": "PASS"
+    },
+    "pr_896_source_candidate_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+    "pr_896_status": "MERGED",
+    "pr_896_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "merge_sha": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "deployment_records_for_merge_sha": 0,
+      "usable_preview": false
+    },
+    "closure_pending_hosted_acceptance": [
+      892,
+      893,
+      895
+    ],
+    "current_main_commit": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+  },
+  "phase6_workflow_review": {
+    "workflow": "Discovery → Library → Projects → EYRA",
+    "source_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "source_evidence": [
+      "src/components/discovery/DiscoveryResults.jsx",
+      "src/lib/research-gap-literature-save.mjs",
+      "src/lib/library-view.mjs",
+      "src/pages/Library.jsx",
+      "src/pages/Projects.jsx",
+      "src/pages/ProjectDetail.jsx",
+      "tests/e2e-auth.mjs"
+    ],
+    "confirmed_correction": {
+      "branch": "fix/discovery-project-idempotency",
+      "change": "synchronous project-creation lock; stable owner/query idempotency replay; retry recovery before plan limit; account-pinned project/evidence operations",
+      "test": "tests/project-creation-lock.test.mjs",
+      "pr": 898,
+      "head": "12845c61c8420368f5de0e9bb7a70f8ecdacd7b2",
+      "browser_test": "tests/e2e-auth.mjs",
+      "ci_runs": {
+        "build": 48177291458,
+        "quality_gate": 48177291618,
+        "product_quality": 48177291447,
+        "disposable_supabase_postgres": 48177291555,
+        "browser_auth_regression": "PASS",
+        "result": "PASS"
+      }
+    },
+    "acceptance_limitations": [
+      "provider-shaped and PostgREST fixtures do not establish hosted provider availability or production RLS",
+      "hosted two-account acceptance and real hosted recovery after a browser-session restart remain NOT_RUN",
+      "Vercel has no deployment record for the reviewed exact SHA, so no source-matched Preview is available",
+      "PR #896 has integrated the owner-binding change on main; hosted two-account acceptance remains NOT_RUN. PR #898 remains an independent open candidate."
+    ],
+    "production_status_promoted": false,
+    "current_main_after_integration": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d"
+  },
+  "phase7_execution_refresh": {
+    "date": "2026-12-09",
+    "base_main_commit": "f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755",
+    "pr_896_frozen_head": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+    "pr_896_checks": {
+      "build": 48161978401,
+      "quality_gate": 48161978290,
+      "product_quality": 48161978279,
+      "result": "PASS"
+    },
+    "pr_894_head": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+    "pr_894_checks": {
+      "build": 48154512529,
+      "quality_gate": 48154512546,
+      "product_quality": 48154512442,
+      "disposable_postgres_supabase": 48154512743,
+      "result": "PASS"
+    },
+    "pr_894_vercel": {
+      "status_context": "SUCCESS",
+      "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+      "source_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+      "state": "CANCELED",
+      "usable_preview": false,
+      "actual_ready_state": "CANCELED",
+      "target": null,
+      "deployment_identity": "Exact repository, branch and source SHA match df064e37eb77a04a8fd21a446b5fbcf0c6f3695f; Vercel deployment is canceled and has no target."
+    },
+    "pr_897_head": "7d38db80dae9dfdcc3bc46d0c8d1340d00aea58b",
+    "pr_897_checks": {
+      "build": 48291529839,
+      "quality_gate": 48291529914,
+      "product_quality": 48291529826,
+      "result": "PASS"
+    },
+    "pr_898_head": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
+    "pr_898_checks": {
+      "build": 48303839955,
+      "quality_gate": 48303839921,
+      "product_quality": 48303839936,
+      "disposable_supabase_postgres": 48303839977,
+      "result": "PASS"
+    },
+    "discovery_double_submit": "PASS on exact head 03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc: synthetic provider/PostgREST browser test waits for the owner-scoped Open Project link and asserts exactly one insert. Focused Node test simulates restart with durable storage (5/5); not hosted acceptance.",
+    "release_gates": {
+      "source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
+      "release_readiness": "NO-GO",
+      "full_platform": "NO-GO"
+    },
+    "hosted_changes": "No hosted migration, database write or production deployment. #896 and docs-only #897/#899 are merged; #898 remains open pending hosted acceptance. No backlog PR closure or hosted mutation was performed.",
+    "vercel_project": "eyloai (project prj_yiujFufSKIRnlmZUr9WG7jgf7qKL) in team/account team_IUkyJtLhpTRBaUikmCSYHBDn; latest listed deployment CANCELED; SSO protection enabled for generated deployments.",
+    "supabase_inventory": "Only live EYLO project and unrelated inactive job project are visible; neither is staging. Organization Free. Read-only branch listing found live-attached development branch main (9a412cfd-0ad7-4202-a0ad-c573004a87f7) in MIGRATIONS_FAILED; do not use it as staging.",
+    "owner_prerequisites": {
+      "staging": "Owner must decide/provision a separate isolated project or approve the free local/GitHub Actions disposable path; no billing plan change authorized.",
+      "auth_email": [
+        "SUPABASE_URL",
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_ANON_KEY",
+        "SUPABASE_SECRET_KEY",
+        "Auth site URL/redirect allow-list",
+        "verified SMTP/provider and sender"
+      ],
+      "openai": [
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "budget/usage cap"
+      ],
+      "stripe": [
+        "EYLO_BILLING_TEST_ENABLED=1",
+        "STRIPE_SECRET_KEY (test-mode)",
+        "STRIPE_WEBHOOK_SECRET",
+        "STRIPE_PRO_PRICE_ID / STRIPE_FOUNDER_PRICE_ID",
+        "HTTPS staging webhook URL"
+      ],
+      "supabase_failed_branch": "Do not reset or reuse the existing live-attached MIGRATIONS_FAILED branch. Obtain a distinct isolated project or remain on local/GitHub Actions disposable database acceptance."
+    },
+    "pr_898_vercel": {
+      "status_context": "FAILURE",
+      "reason": "build-rate-limit",
+      "deployment_records_for_exact_sha": 0,
+      "source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
+      "usable_preview": false
+    },
+    "discovery_workflow_fixes": [
+      "synchronous useRef lock blocks same-turn duplicate project creation",
+      "stable owner/query operation UUID persists across browser-session restarts in localStorage; storage key is owner-scoped and contains a SHA-256 query digest, not raw query text",
+      "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
+      "Discovery project/evidence reads and writes stay bound to the initiating owner; account changes suppress stale project context"
+    ],
+    "pr_898_audit_source_sha": "03ed1a18e97efcb1ac7910abdcf6dbdc02ba64dc",
+    "pr_897_head_note": "The recorded PR #897 head/checks are the prior docs-only refresh; this final evidence update is the current pending docs commit and does not self-record its own CI.",
+    "current_open_pr_audit": {
+      "open_count": 55,
+      "fully_reviewed_exact_sha": 22,
+      "partially_reviewed": 6,
+      "without_recorded_review": 27,
+      "unmapped_historical_claims": 7,
+      "unmapped_claims_additive": false,
+      "snapshot": "2026-12-09 before #901 and #902 opened"
+    },
+    "current_main_after_merge": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
+    "pr_897_merge_sha": "7fbb6c9c281f0c4f4a12a39a409584ac798f0326",
+    "pr_899_merge_sha": "54b1e2a39623abd0057807ac4c5abe0d75eb66f2",
+    "pr_899_checks": {
+      "build": 48293378303,
+      "quality_gate": 48293378367,
+      "product_quality": 48293378283,
+      "result": "PASS"
+    },
+    "main_after_pr_899_checks": {
+      "build": 48294717052,
+      "quality_gate": 48294716966,
+      "product_quality": 48294717244,
+      "github_pages": 48294717171,
+      "result": "PASS"
+    }
+  },
+  "discovery_workflow_fixes": [
+    "synchronous useRef lock blocks same-turn duplicate project creation",
+    "stable owner/query operation UUID is retained in localStorage to recover pending project creation after reload or browser-session restart; the query-derived SHA-256 key is pseudonymous, not anonymous, and low-entropy queries may be guessed offline",
+    "server replay requires exact owner and canonical project payload and is checked before free-plan project counting",
+    "Discovery project and evidence operations remain pinned to the initiating owner; account changes suppress stale project context",
+    "browser regression models ambiguous failure after project commit, then restores auth/localStorage into a fresh browser context and verifies the exact owner-scoped project is recovered without a second insert; synthetic fixtures only",
+    "stale completion cleanup compares the completed UUID before deleting the owner/query localStorage operation key, so an older asynchronous completion does not erase a newer pending retry (candidate #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2)"
+  ],
+  "phase8_execution_refresh": {
+    "date": "2026-12-09",
+    "current_main_commit": "20bdca0d57eb4a27d4ac6bbc8de36def76bce87a",
+    "open_pr_snapshot": {
+      "count": 56,
+      "fully_reviewed_exact_head": 22,
+      "partially_reviewed_exact_head": 6,
+      "not_reviewed_functional": 27,
+      "documentation_only": 1,
+      "previously_reviewed_requires_revalidation": 0,
+      "unmapped_historical_20_of_54_claims": 7,
+      "unmapped_claims_additive": false
+    },
+    "fully_reviewed_current_open_prs": [
+      {
+        "pr": 892,
+        "review_sha": "ef43e6dc277a550bedebb7b43b57cd610ad3af5b"
+      },
+      {
+        "pr": 893,
+        "review_sha": "72a08733bee388fed84f19c2bd118359405a8c2a"
+      },
+      {
+        "pr": 895,
+        "review_sha": "1210a20448ead2bdf1ddfc6d06a087e3d21b56cf"
+      },
+      {
+        "pr": 894,
+        "review_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f"
+      },
+      {
+        "pr": 868,
+        "review_sha": "a7e8e714071398a157f2d85febbb495bc6e627a8"
+      },
+      {
+        "pr": 830,
+        "review_sha": "664a8bef005808cbc7aadd550d3962db9de982e4"
+      },
+      {
+        "pr": 785,
+        "review_sha": "c59d635b807ad240d88c60a7cfdbe39a6ce4d861"
+      },
+      {
+        "pr": 784,
+        "review_sha": "6e493b54ca35625c5bc45af40cb562ddabe6423a"
+      },
+      {
+        "pr": 783,
+        "review_sha": "b25b275d817e80d3b302313474fcb22635388f3d"
+      },
+      {
+        "pr": 782,
+        "review_sha": "89a8b2e6806c1740143b5ca54b98c8550c42311e"
+      },
+      {
+        "pr": 781,
+        "review_sha": "c98d029ff089bc926283fb5862e44b126f2a4386"
+      },
+      {
+        "pr": 780,
+        "review_sha": "bada3b91bbb1b572b2c898ac7ad9aa1c686d8b49"
+      },
+      {
+        "pr": 490,
+        "review_sha": "ef6ea666ad13620ced81c60a14597744d9b71689"
+      },
+      {
+        "pr": 528,
+        "review_sha": "d971c6cb4a11e2f2194029274a11c43b6fb7ad1e"
+      },
+      {
+        "pr": 597,
+        "review_sha": "d02c4f268011c5d47a957bad16b34997e57d7b92"
+      },
+      {
+        "pr": 621,
+        "review_sha": "a4e8173988bdd493fef20e1355abf245082966d5"
+      },
+      {
+        "pr": 384,
+        "review_sha": "033675836ced7a5eb9d1fb86827359c1fe976996"
+      },
+      {
+        "pr": 898,
+        "review_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+        "prior_review_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+        "prior_candidate_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9"
+      },
+      {
+        "pr": 323,
+        "review_sha": "8d73f60bffe2840f9f8a0e398f51624d61001260"
+      },
+      {
+        "pr": 324,
+        "review_sha": "b4b89613da6db56060b52e9f3920860d9e9509f2"
+      },
+      {
+        "pr": 320,
+        "review_sha": "74d7154ade466b91301c48318589d49103548699"
+      },
+      {
+        "pr": 319,
+        "review_sha": "2c219d179f1ae617d957654f669ecec34cb70d46"
+      }
+    ],
+    "partially_reviewed_current_open_prs": [
+      {
+        "pr": 814,
+        "review_sha": "3a91480e339a98e6f459658e5f5c5cdedef21081"
+      },
+      {
+        "pr": 660,
+        "review_sha": "2b4de6f096d299cad5fdcf10252593a985e14217"
+      },
+      {
+        "pr": 209,
+        "review_sha": "dcd5c08cf03f8828ef53f38ba3585c64711a3eee"
+      },
+      {
+        "pr": 199,
+        "review_sha": "505d017dd8cea8a4b19a334f24351cff6e9c6515"
+      },
+      {
+        "pr": 197,
+        "review_sha": "ee2a9b26960a533f8dfdab0691f54be37b9b8be0"
+      },
+      {
+        "pr": 117,
+        "review_sha": "ed3370063bfc40d0e7cf151cfe673aadefcf93bd"
+      }
+    ],
+    "not_reviewed_current_open_prs": [
+      627,
+      619,
+      473,
+      471,
+      443,
+      436,
+      429,
+      400,
+      393,
+      391,
+      390,
+      387,
+      386,
+      331,
+      322,
+      318,
+      315,
+      311,
+      210,
+      203,
+      141,
+      100,
+      93,
+      91,
+      90,
+      89,
+      86
+    ],
+    "superseded_disposition": [
+      868,
+      830
+    ],
+    "incorporated_into_merged_896": [
+      892,
+      893,
+      895
+    ],
+    "pr_896": {
+      "head_sha": "8750a2aeb353f0cba6cc7439fde999bf1110bfbd",
+      "merge_sha": "1aa51a7c74f340cd160d555c57d4ea38fcc93d1d",
+      "post_merge_runs": {
+        "build": 48282586902,
+        "quality_gate": 48282586939,
+        "product_quality": 48282586893,
+        "github_pages": 48282586946
+      },
+      "all_pass": true,
+      "vercel_merge_sha_deployments": 0,
+      "owner_authorized_merge": true
+    },
+    "pr_894": {
+      "head_sha": "df064e37eb77a04a8fd21a446b5fbcf0c6f3695f",
+      "runs": {
+        "build": 48154512529,
+        "quality_gate": 48154512546,
+        "product_quality": 48154512442,
+        "disposable_postgres": 48154512743
+      },
+      "all_pass": true,
+      "vercel_status": "SUCCESS but source-matched deployment is CANCELED and target=null",
+      "deployment_id": "dpl_7zAbVo42WdgWxT6SGyviXtCt3sdF",
+      "usable_preview": false,
+      "hosted_migration_executed": false
+    },
+    "pr_898": {
+      "head_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+      "branch": "fix/discovery-project-idempotency",
+      "state": "open",
+      "draft": false,
+      "mergeable": true,
+      "runs": {
+        "build": 48316967022,
+        "quality_gate": 48316967033,
+        "product_quality": 48316967059,
+        "disposable_postgres": 48316967040
+      },
+      "build_quality_gate_disposable_postgres": "PASS",
+      "product_quality_at_snapshot": "PASS in exact-head run 48316967059",
+      "vercel_exact_sha_deployment_count": 0,
+      "local_checks": {
+        "npm_run_check": "PASS on d5feaf501928edf5a66aaa0727285af8324cd9e9 (2,018 tests); exact new head 88b935c38d074fde73d203c414bd801100a53bd2 passes all four GitHub workflows",
+        "db_review_plan": "46 selected, 6 excluded, 0 plan issues, 4 history risks",
+        "release_readiness": "NO-GO",
+        "release_full_platform": "NO-GO"
+      },
+      "browser_test": {
+        "name": "ambiguous create failure then fresh browser-context replay",
+        "fixture_scope": true,
+        "local_execution": "not run: no working Playwright Chromium binary in environment",
+        "github_actions_run": 48316967059,
+        "github_actions_result": "PASS"
+      },
+      "privacy_review": "SHA-256 query key avoids raw query text in localStorage key but is deterministic pseudonymization, not anonymity or encryption; predictable terms can be dictionary-guessed",
+      "vercel_status": "FAILURE (Vercel status: Deployment rate limited — retry in 24 hours; commit status 2026-12-09T13:51:21Z); exact-SHA deployment listing returned zero records",
+      "previous_exact_head": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+      "exact_head_change": "Incorporates the source-reviewed #901 stale-operation cleanup fix by feature-branch merge; source comparison d5feaf501928edf5a66aaa0727285af8324cd9e9..88b935c38d074fde73d203c414bd801100a53bd2 changes only DiscoveryResults.jsx, project-creation-lock.mjs and its test."
+    },
+    "supabase_inventory": {
+      "live_project": {
+        "ref": "kbzjngpzxpniaumlupaa",
+        "status": "ACTIVE_HEALTHY"
+      },
+      "other_project": {
+        "ref": "eqgukmgmmbpxjstleipe",
+        "status": "INACTIVE",
+        "authorized_for_staging": false
+      },
+      "branches": [
+        {
+          "name": "main",
+          "id": "9a412cfd-0ad7-4202-a0ad-c573004a87f7",
+          "attached_ref": "kbzjngpzxpniaumlupaa",
+          "status": "MIGRATIONS_FAILED",
+          "is_isolated_staging": false
+        }
+      ],
+      "remote_migration_history_entries": 25,
+      "isolated_staging_available": false,
+      "hosted_migration_executed": false
+    },
+    "release_blockers": {
+      "staging_identity_and_access": "missing separate verified staging project/ref; active main branch is attached to live EYLO",
+      "history": "live branch marked MIGRATIONS_FAILED; reconcile before applying reviewed migration",
+      "vercel_preview": "no READY source-matched Preview for #894 or #898",
+      "auth_email": "owner must configure staging Site URL, redirect allow-list and verified email provider/sender",
+      "openai": "owner must supply OPENAI_API_KEY and OPENAI_MODEL with approved budget for AI acceptance",
+      "stripe": "owner must enable test-only billing flag and provide test-mode key, webhook secret, test price IDs and HTTPS webhook URL",
+      "free_alternative": "local disposable PostgreSQL and fixture-backed CI are free but cannot establish hosted auth/RLS/Preview acceptance"
+    },
+    "no_hosted_migrations_or_production_changes": true,
+    "documentation_only_current_open_prs": [
+      {
+        "pr": 902,
+        "branch": "docs/phase8-audit-reconciliation-20261209",
+        "state": "open",
+        "draft": true,
+        "scope": "canonical tracker and product-matrix evidence only; not counted as functional source review"
+      }
+    ],
+    "pr_901": {
+      "head_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+      "base_branch": "fix/discovery-project-idempotency",
+      "base_sha": "d5feaf501928edf5a66aaa0727285af8324cd9e9",
+      "state": "closed",
+      "draft": true,
+      "changed_files": 3,
+      "patch_additions": 22,
+      "patch_deletions": 4,
+      "source_review": "PASS: compare-and-remove only when stored operation ID equals the completing operation ID; stale completion therefore cannot erase a newer pending retry",
+      "exact_head_product_quality_run": 48314987920,
+      "product_quality_at_snapshot": "PASS in run 48314987920",
+      "merge_recommendation": "No open PR remains; keep the merged code under #898 exact-head CI and hosted acceptance gates.",
+      "exact_head_product_quality_result": "PASS",
+      "vercel_preview_comments_check": "SUCCESS, but not a deployment readiness signal",
+      "vercel_deployment": {
+        "id": "dpl_A2m4xfFU78DBVntpZorhxkMJj3rj",
+        "source_sha": "a039ca79de37b77085fa1cb42d5181a6baf14a21",
+        "state": "CANCELED",
+        "target": null,
+        "usable_preview": false
+      },
+      "supabase_preview": "SKIPPED",
+      "merged": true,
+      "closed_at": "2026-12-09T13:51:18Z",
+      "merge_commit_sha": "88b935c38d074fde73d203c414bd801100a53bd2",
+      "merged_into": "fix/discovery-project-idempotency candidate #898, not main",
+      "current_candidate_status": "its source patch is included in #898 exact head 88b935c38d074fde73d203c414bd801100a53bd2"
+    }
+  },
+  "verification_20261214": {
+    "base": "8c1e5d0fc38f2a60e3a72582a438529b97f02b80",
+    "report": "docs/integration/verification-20261214.md",
+    "decision": "NO-GO",
+    "scope": "Local source and test mappings plus read-only schema comparison. Historical verification fields refer to earlier commits. No product status promoted."
+  }
 }

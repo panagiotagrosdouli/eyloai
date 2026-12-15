@@ -86,6 +86,7 @@ const PitchDeckBuilder = lazy(() => import('@/pages/PitchDeckBuilder'));
 const GrantBuilder = lazy(() => import('@/pages/GrantBuilder'));
 const InstitutionAdmin = lazy(() => import('@/pages/InstitutionAdmin'));
 const ResearchDataLab = lazy(() => import('@/pages/ResearchDataLab'));
+const MasterDevelopmentRoadmap = lazy(() => import('@/pages/MasterDevelopmentRoadmap'));
 const ResearchKnowledgeGraph = lazy(() => import('@/pages/ResearchKnowledgeGraph'));
 
 const AiTool = ({ minimum, children }) => (
@@ -153,6 +154,7 @@ const AuthenticatedApp = () => {
               <Route path="/research-journey" element={<ResearchJourney />} />
           <Route path="/literature-review" element={<LiteratureReview />} />
           <Route path="/labs/data" element={<ResearchDataLab />} />
+          <Route path="/roadmap" element={<MasterDevelopmentRoadmap />} />
           <Route path="/knowledge-graph" element={<ResearchKnowledgeGraph />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/automations" element={<TaskAutomations />} />

@@ -8,6 +8,7 @@ const SECTIONS = Object.freeze({
  '/habits':['Habits','/learn'], '/flashcards':['Flashcards','/learn'],
  '/quiz-generator':['Quizzes','/learn'], '/learn':['Learn','/home'],
  '/tools':['All tools','/home'], '/automations':['Task automations','/tools'],
+ '/roadmap':['Master roadmap','/tools'],
  '/research-journey':['Research journey','/tools'],
  '/research-gaps':['Research gap finder','/tools'],
  '/literature-review':['Literature review','/tools'],

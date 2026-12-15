@@ -60,3 +60,11 @@ test('volatile EYRA caches refresh replaced values and evict oldest entries at t
   assert.deepEqual([...cache.entries()], [['a', 3], ['c', 4]]);
   assert.throws(() => rememberEyraCacheValue(cache, 'd', 5, 0), /between 1 and 100/);
 });
+
+test('invalid next identity clears previous account cache before rejecting', () => {
+  for (const identity of [null, undefined, '', '   ', 123]) {
+    const cache = new Map([['user-a-key', 'private result']]);
+    assert.throws(() => resetEyraCacheForOwner(cache, 'user-a', identity), /user ID/);
+    assert.equal(cache.size, 0);
+  }
+});

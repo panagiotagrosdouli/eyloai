@@ -1,7 +1,7 @@
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 
 export async function saveOnboardingGoal(goal, expectedOwnerId) {
-  const session = await getUsableSession({ required: true, validate: true });
+  const session = await getUsableSession({ required: true, validate: true, expectedUserId: expectedOwnerId });
   if (!session?.user?.id || session.user.id !== expectedOwnerId) {
     throw Object.assign(new Error('Your account changed. Reload onboarding before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
   }
@@ -10,8 +10,12 @@ export async function saveOnboardingGoal(goal, expectedOwnerId) {
     p_area: goal.area,
   });
   if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.id || row.user_id !== expectedOwnerId || row.data?.title !== String(goal.title || '').trim()) {
+  const confirmedSession = await getUsableSession({ required: true, validate: true, expectedUserId: expectedOwnerId });
+  if (confirmedSession?.user?.id !== expectedOwnerId) {
+    throw Object.assign(new Error('Your account changed while saving. Reload onboarding before retrying.'), { code: 'ENTITY_OWNER_CHANGED' });
+  }
+  const row = Array.isArray(data) && data.length === 1 ? data[0] : data;
+  if (!row?.id || row.user_id !== expectedOwnerId || row.data?.title !== String(goal.title || '').trim() || row.data?.area !== goal.area) {
     throw new Error('The saved goal could not be verified. Reload onboarding before retrying.');
   }
   return row;
