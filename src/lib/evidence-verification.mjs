@@ -1,4 +1,4 @@
-import { reviewAbstractExcerpt, isReviewableClaimInput } from './eyra-evidence-budget.mjs';
+import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl } from './eyra-evidence-budget.mjs';
 
 /**
  * Evidence review is a conservative, AI-assisted abstract-level check.
@@ -8,14 +8,6 @@ import { reviewAbstractExcerpt, isReviewableClaimInput } from './eyra-evidence-b
  */
 const MAX_PAPERS = 12;
 const MIN_QUOTE_LENGTH = 20;
-
-function safeEvidenceUrl(value) {
-  if (typeof value !== 'string') return '';
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
-  } catch { return ''; }
-}
 
 // A matching excerpt cannot validate a claim that also cites a nonexistent
 // or noncanonical paper ID. Keep review semantics abstract-level only.
@@ -96,7 +88,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     if (accepted.has(review.claim_id)) continue;
     accepted.set(review.claim_id, {
       source_id: reference,
-      source_url: safeEvidenceUrl(paper.url),
+      source_url: exactEvidenceSourceUrl(paper.url),
       source_excerpt: quote,
       evidence_review_label: 'AI-reviewed excerpt (not independent verification)',
     });

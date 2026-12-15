@@ -198,3 +198,26 @@ test('malformed analysis payloads fail closed and research gaps require positive
   }
   assert.deepEqual(reviewableClaims({ research_gaps: ['Invalid [P0]', 'Invalid [P01]'] }), []);
 });
+
+
+test('retained evidence links preserve the exact bounded source URL supplied to analysis', async () => {
+  const { buildEyraAnalysisEvidence } = await import('../src/lib/eyra-evidence-budget.mjs');
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  const exact = 'HTTPS://EXAMPLE.org/article%20name?version=2#abstract';
+  const boundary = 'https://example.org/' + 'a'.repeat(160);
+  for (const url of [exact, boundary]) {
+    const paper = { ...papers[0], url };
+    assert.ok(buildEyraAnalysisEvidence([paper]).paperContext.includes('Record: ' + url + '\n'));
+    const output = selectExcerptSupportedClaims(analysis, [review], [paper]);
+    assert.equal(output.key_findings[0].source_url, url);
+  }
+  for (const url of [boundary + 'a', ' https://example.org/paper', 'https:///example.org/paper',
+    'https://user:pass@example.org/paper', 'https://example.org/a b',
+    'https://example.org/a\\b', 'https://example.org/a\nb', [exact]]) {
+    const paper = { ...papers[0], url };
+    assert.ok(buildEyraAnalysisEvidence([paper]).paperContext.includes('Record: Not provided\n'));
+    const output = selectExcerptSupportedClaims(analysis, [review], [paper]);
+    assert.equal(output.key_findings[0].source_url, '');
+    assert.equal(output.key_findings[0].source_excerpt, papers[0].summary);
+  }
+});
