@@ -355,6 +355,11 @@ try {
   // Wait for the actual authenticated navigation; click completion does not
   // wait for asynchronous Supabase sign-in/session persistence.
   await page.waitForURL(url => url.pathname !== "/login");
+  if (process.env.EYLO_DIRECTORY_ROUTES === "1") {
+    const { verifyDirectoryRoutes, verifyResearchRecords } = await import("./fixtures/directory-routes.mjs");
+    await verifyResearchRecords(page, host, tables.projects[0].id);
+    await verifyDirectoryRoutes(page, host, tables.projects[0].id);
+  }
   await page.goto(host + "/tools");
   // Regression: outside-click handling must not dismiss the mobile directory
   // while a keyboard or touch user focuses and types into its search.

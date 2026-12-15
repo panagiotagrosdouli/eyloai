@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '../src/lib/research-journey.mjs';
+import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '../src/lib/research-journey.mjs';
 
 const project = { id: 'p one/unsafe?', title: 'Coastal methods', goal: 'Review coastal evidence' };
 const read = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
@@ -71,8 +71,8 @@ test('research journey is protected and discoverable across existing workflows',
 
 test('research journey handles read errors without inventing results or mutating projects', () => {
   const page = read('pages/ResearchJourney.jsx');
-  assert.ok(page.includes('base44.entities.Project.get(selectedId)'));
-  assert.ok(page.includes('base44.entities.SavedPaper.filter({ project_id: chosen.id }'));
+  assert.ok(page.includes('base44.entities.Project.get(selectedId, ownerId)'));
+  assert.ok(page.includes("base44.entities.SavedPaper.filter({ project_id: chosen.id }, '-created_date', 100, ownerId)"));
   assert.ok(page.includes('Project papers could not be loaded'));
   assert.ok(page.includes('No conclusion about evidence availability'));
   assert.ok(page.includes('role="alert"'));
@@ -121,4 +121,18 @@ test('the next step reflects recorded method and author-controlled writing', () 
   assert.equal(researchJourneyNextAction(withChapters).label, 'Review your scientific evidence');
   assert.match(researchJourneyNextAction(withChapters).description, /do not certify completion/);
   assert.equal(researchJourneyNextAction([]), null);
+});
+
+test('optional project records isolate malformed data from other counts and report documented evidence only', () => {
+  const project = { id: 'p1', research_journal: [null], experiment_records: null,
+    reproducibility_review: { version: 1, manuscript_reference: 'Protocol A',
+      entries: { analysis: { status: 'documented', evidence: 'Appendix A' } } } };
+  const cards = projectResearchInventory(project);
+  assert.match(cards[0].summary, /unavailable/);
+  assert.match(cards[1].summary, /unavailable/);
+  assert.equal(cards[2].summary, '0 saved records');
+  assert.equal(cards[3].summary, '1 of 8 items documented');
+  assert.equal(cards[3].href, '/projects/p1?tab=reproducibility');
+  assert.match(projectResearchInventory({ id: 'p1', reproducibility_review: {} })[3].summary, /unavailable/);
+  assert.deepEqual(projectResearchInventory({ id: '../p1' }), []);
 });
