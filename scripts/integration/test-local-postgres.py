@@ -196,6 +196,7 @@ try:
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
                 sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
                 print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
+        sql((ROOT / 'tests/integration/membership-peer-cascade-postgres.sql').read_text())
         sql((ROOT / 'tests/integration/workspace-foreign-key-indexes-postgres.sql').read_text())
         print('PASS: thirteen valid workspace foreign-key covering indexes with exact ordered keys.', flush=True)
         sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
@@ -263,7 +264,7 @@ try:
             begin;
             set local role authenticated;
             set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-            select (public.save_onboarding_life_goal('00000000-0000-0000-0000-000000000001', '{onboarding_title}', 'research')->>'id');
+            select (public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000001', '{onboarding_title}', 'research')->>'id');
             select pg_sleep(0.4);
             commit;
             """

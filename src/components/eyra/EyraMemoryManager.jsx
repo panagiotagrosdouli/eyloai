@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { getUsableSession, invalidateAuthentication, requireSupabase } from '@/lib/supabaseClient';
+import { environment } from '@/lib/config/env';
+import { sessionRequest, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
+import { createEyraMemoryForOwner } from '@/lib/eyra-memory-owner.mjs';
 
-const CATEGORIES = ['preference', 'interest', 'goal', 'project_context', 'other'];
+import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT, filterMemoryView } from '@/lib/eyra-memory-view.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUTTON = 'min-h-11 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 const INPUT = 'min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm';
@@ -33,13 +36,23 @@ function MemoryForAccount({ accountId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [memoryQuery, setMemoryQuery] = useState('');
+  const [memoryCategory, setMemoryCategory] = useState('all');
+  const [memoryExpiry, setMemoryExpiry] = useState('all');
 
   const ownerSession = useCallback(async (signal) => {
     if (!accountId) throw new Error('Authentication required.');
     const session = await getUsableSession({ required: true, validate: true, expectedUserId: accountId, signal });
     signal.throwIfAborted();
     if (session.user.id !== accountId) throw new Error('Account changed.');
-    return { owner: session.user.id, client: requireSupabase() };
+    const memory = createEyraMemoryForOwner({
+      ownerId: accountId, config: environment, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      request: (url, init, expectedUserId) => sessionRequest(url, init, {
+        auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
+      }),
+      readJson: readProtectedJson,
+    });
+    return { owner: session.user.id, memory };
   }, [accountId]);
 
   const run = useCallback(async (work, { resetOnFailure = false } = {}) => {
@@ -55,7 +68,7 @@ function MemoryForAccount({ accountId }) {
       if (!signal.aborted) {
         if (resetOnFailure) {
           setOwnerId(null); setEnabled(false); setMemories([]);
-          setContent(''); setEditingId(null);
+          setContent(''); setEditingId(null); setMemoryQuery(''); setMemoryCategory('all'); setMemoryExpiry('all');
         }
         setError(safeError(cause));
       }
@@ -67,23 +80,13 @@ function MemoryForAccount({ accountId }) {
     }
   }, [accountId, ownerSession]);
 
-  const readMemory = useCallback(async ({ owner, client }, signal) => {
-    const [preference, saved] = await Promise.all([
-      client.from('eyra_memory_preferences').select('user_id,long_term_memory_enabled').eq('user_id', owner).maybeSingle(),
-      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).limit(50),
-    ]);
+  const readMemory = useCallback(async ({ owner, memory }, signal) => {
+    const verified = await memory.read();
     await ownerSession(signal);
     signal.throwIfAborted();
-    if (preference.error) throw preference.error;
-    if (saved.error) throw saved.error;
-    if (preference.data && preference.data.user_id !== owner) throw new Error('Memory settings could not be verified.');
-    if (!Array.isArray(saved.data) || saved.data.some(row => row.user_id !== owner || !UUID.test(row.id)
-      || !CATEGORIES.includes(row.category) || row.provenance !== 'user_asserted')) {
-      throw new Error('Saved memory records could not be verified.');
-    }
     setOwnerId(owner);
-    setEnabled(preference.data?.long_term_memory_enabled === true);
-    setMemories(saved.data);
+    setEnabled(verified.enabled);
+    setMemories(verified.rows);
   }, [ownerSession]);
 
   const load = useCallback(() => run(readMemory, { resetOnFailure: true }), [run, readMemory]);
@@ -98,13 +101,10 @@ function MemoryForAccount({ accountId }) {
 
   async function changeConsent(next) {
     if (ownerId !== accountId) return;
-    await run(async ({ owner, client }, signal) => {
-      const { data, error: rpcError } = await client.rpc('set_eyra_memory_consent', { p_enabled: next });
+    await run(async ({ memory }, signal) => {
+      await memory.consent(next);
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (rpcError) throw rpcError;
-      const receipt = Array.isArray(data) ? data[0] : data;
-      if (!receipt || receipt.user_id !== owner || receipt.long_term_memory_enabled !== next) throw new Error('Consent change was not confirmed.');
       setEnabled(next);
       if (!next) { setContent(''); setEditingId(null); }
       setNotice(next
@@ -120,20 +120,12 @@ function MemoryForAccount({ accountId }) {
     if (!trimmed || trimmed.length > 2000 || !CATEGORIES.includes(category)) {
       setError('Choose a category and enter 1–2,000 characters.'); return;
     }
-    await run(async ({ owner, client }, signal) => {
-      const query = editingId
-        ? client.from('eyra_memories').update({ category, content: trimmed }).eq('id', editingId).eq('user_id', owner)
-        : client.from('eyra_memories').insert({ user_id: owner, category, content: trimmed });
-      const { data, error: writeError } = await query.select('id,user_id,category,content,provenance,created_date,expires_at').single();
+    await run(async ({ owner, memory }, signal) => {
+      await memory.save({ id: editingId, category, content: trimmed });
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (writeError) throw writeError;
-      if (!data || data.user_id !== owner || !UUID.test(data.id) || (editingId && data.id !== editingId)
-        || data.category !== category || data.content !== trimmed || data.provenance !== 'user_asserted') {
-        throw new Error('Memory save was not confirmed.');
-      }
       setContent(''); setEditingId(null);
-      await readMemory({ owner, client }, signal);
+      await readMemory({ owner, memory }, signal);
       signal.throwIfAborted();
       setNotice('Memory saved with user-asserted provenance.');
     }, { resetOnFailure: true });
@@ -141,22 +133,22 @@ function MemoryForAccount({ accountId }) {
 
   async function remove(id) {
     if (!UUID.test(id || '') || ownerId !== accountId) return;
-    await run(async ({ owner, client }, signal) => {
-      const { data, error: deleteError } = await client.from('eyra_memories').delete().eq('user_id', owner).eq('id', id).select('id');
+    await run(async ({ memory }, signal) => {
+      await memory.remove(id);
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (deleteError || !Array.isArray(data) || data.length !== 1 || data[0].id !== id) throw new Error('Memory deletion was not confirmed.');
       setMemories(rows => rows.filter(row => row.id !== id));
       if (editingId === id) { setEditingId(null); setContent(''); }
-      setNotice('Memory permanently deleted.');
+      setNotice('Memory entry deleted from saved memory. This does not remove conversation text.');
     }, { resetOnFailure: true });
   }
 
+  const visibleMemories = ownerId === accountId ? filterMemoryView(memories, ownerId, { query: memoryQuery, category: memoryCategory, expiry: memoryExpiry }) : [];
   return (
     <section aria-labelledby="eyra-long-term-memory" className="space-y-4 rounded-xl border border-border p-4">
       <div>
         <h2 id="eyra-long-term-memory" className="font-semibold">Optional long-term EYRA memory</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Entries are saved only when you write them here. They are your assertions, not verified facts or scientific evidence. Active entries expire after 90 days.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Entries are saved only when you write them here. They are your assertions, not verified facts or scientific evidence. Entries are excluded from retrieval after their expiry date (90 days by default). Expired entries remain stored until deleted.</p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -167,7 +159,7 @@ function MemoryForAccount({ accountId }) {
       <button type="button" className={BUTTON} disabled={busy || !accountId} onClick={load}>Reload memory</button>
       <form className="space-y-3" onSubmit={save}>
         <label className="block text-sm">Category
-          <select className={INPUT} value={category} onChange={event => setCategory(event.target.value)} disabled={busy}>
+          <select className={INPUT} value={category} onChange={event => setCategory(event.target.value)} disabled={busy || !enabled || ownerId !== accountId}>
             {CATEGORIES.map(value => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}
           </select>
         </label>
@@ -179,8 +171,19 @@ function MemoryForAccount({ accountId }) {
           {editingId && <button className={BUTTON} type="button" disabled={busy} onClick={() => { setEditingId(null); setContent(''); }}>Cancel edit</button>}
         </div>
       </form>
+      {ownerId === accountId && memories.length >= MEMORY_LIST_LIMIT && <p role="status" className="text-xs text-muted-foreground">Showing the latest 50 memory entries. Older entries may exist.</p>}
+      {ownerId === accountId && memories.length > 0 && <div className="space-y-2 rounded-lg border border-border p-3">
+        <h3 className="font-semibold text-sm">Find saved memories</h3>
+        <p className="text-xs text-muted-foreground">Search is local to the loaded entries, not semantic retrieval by EYRA. Disabled or expired entries may still be inspected and deleted here.</p>
+        <label className="block text-xs font-medium">Search content<input type="search" className={INPUT} maxLength={200} value={memoryQuery} onChange={event => setMemoryQuery(event.target.value)} /></label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block text-xs font-medium">Filter category<select className={INPUT} value={memoryCategory} onChange={event => setMemoryCategory(event.target.value)}><option value="all">All categories</option>{CATEGORIES.map(value => <option key={value} value={value}>{value.replace('_',' ')}</option>)}</select></label>
+          <label className="block text-xs font-medium">Expiry<select className={INPUT} value={memoryExpiry} onChange={event => setMemoryExpiry(event.target.value)}><option value="all">All entries</option><option value="active">Not expired</option><option value="expired">Expired</option></select></label>
+        </div>
+        <p role="status" className="text-xs text-muted-foreground">{visibleMemories.length} of {memories.length} loaded entries match.</p>
+      </div>}
       <ul className="space-y-3">
-        {ownerId === accountId && memories.map(row => (
+        {visibleMemories.map(row => (
           <li key={row.id} className="space-y-2 rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{row.category.replace('_', ' ')} · user assertion · expires {new Date(row.expires_at).toLocaleDateString()}</p>
             <p className="whitespace-pre-wrap text-sm">{row.content}</p>

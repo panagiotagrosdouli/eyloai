@@ -1,9 +1,11 @@
 import { getBillingStatus } from '@/lib/billing';
+import { validateResearchCatalogDeletionIds, verifyResearchCatalogAbsence } from '@/lib/research-catalog.mjs';
+import { clearOwnedActivityHistory } from '@/lib/activity-history-clear.mjs';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { mergeWorkspaceProfile, assertCanonicalProfileWrite } from '@/lib/profile-merge.mjs';
 import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/legacy-profile-schema.mjs';
-import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
+import { requireEntityVersion, requireVersionedWriteResult, assertVersionedWriteBase } from '@/lib/entity-optimistic-version.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
 import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
@@ -336,15 +338,18 @@ function entityRepository({ table }) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
       const existing = await this.get(entityId, user.id);
+      assertVersionedWriteBase(existing, entityId, version);
       const { id: _id, created_date: _created, updated_date: _updated, ...current } = existing;
       const write = splitPayload({ ...current, ...patch });
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       const result = await requireSupabase().from(table).update(write)
         .eq('id', entityId)
         .eq('user_id', user.id)
         .eq('updated_date', version)
         .select('*')
         .maybeSingle();
-      const row = requireVersionedWriteResult(result);
+      const row = requireVersionedWriteResult(result, { entityId, ownerId: user.id });
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       if (table === 'projects' && containsSavedEyraOutput(patch)) {
         trackEyraFollowthrough('project');
       }
@@ -386,13 +391,29 @@ function entityRepository({ table }) {
       workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
       return { id: entityId };
     },
-    async clear() {
-      if (table !== 'activity_events') throw new Error('Bulk clear is only available for activity history.');
+    async verifyDeletedResearchDatasets(ids, expectedOwnerId) {
+      if (table !== 'research_datasets' || !expectedOwnerId) throw new Error('A catalog owner is required.');
+      const selectedIds = validateResearchCatalogDeletionIds(ids);
       const user = await currentUser();
-      const { error } = await requireSupabase().from(table).delete().eq('user_id', user.id);
+      if (user.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
+      const { data, error } = await requireSupabase().from(table).select('id')
+        .eq('user_id', user.id).in('id', selectedIds).limit(selectedIds.length);
       if (error) throw workspaceDataError(error);
-      workspaceSync.publish({ ownerId: user.id, table, operation: 'clear' });
-      return { cleared: true };
+      const after = await currentUser();
+      if (after.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
+      verifyResearchCatalogAbsence(data);
+    },
+    async clear(expectedOwnerId) {
+      if (table !== 'activity_events') throw new Error('Bulk clear is only available for activity history.');
+      return clearOwnedActivityHistory({
+        expectedOwnerId,
+        getCurrentUser: currentUser,
+        deleteForOwner: async ownerId => {
+          const { error } = await requireSupabase().from(table).delete().eq('user_id', ownerId);
+          if (error) throw workspaceDataError(error);
+        },
+        publish: ownerId => workspaceSync.publish({ ownerId, table, operation: 'clear' }),
+      });
     },
   };
 }
@@ -445,16 +466,11 @@ export const supabaseProfile = {
   async updateMe(patch, { expectedUserId, syncAuthMetadata = true } = {}) {
     const client = requireSupabase();
     const user = await currentUser();
-    if (expectedUserId && user.id !== expectedUserId) {
-      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
-    }
+    if (expectedUserId && user.id !== expectedUserId) throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
     const current = await this.me();
-    if (expectedUserId && current.id !== expectedUserId) {
-      throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
-    }
-    const next = pickProfileFields({ ...current, ...patch });
+    if (expectedUserId && current.id !== expectedUserId) throw Object.assign(new Error('The signed-in account changed. Reload before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
     const storedProfile = await client.from('profiles')
-      .select('user_id,data')
+      .select('user_id,data,updated_date')
       .eq('user_id', user.id)
       .maybeSingle();
     if (storedProfile.error && !isLegacyProfileShapeError(storedProfile.error)) {
@@ -465,18 +481,34 @@ export const supabaseProfile = {
     }
     const existingData = storedProfile.data?.data && typeof storedProfile.data.data === 'object'
       ? storedProfile.data.data : {};
+    const next = pickProfileFields({ ...current, ...existingData, ...patch });
     const profileRow = { user_id: user.id, data: { ...existingData, ...next } };
 
     // The saved profiles row is the canonical workspace source. Confirm it
     // before attempting the secondary authentication-metadata compatibility update.
-    let profileWrite = await client
-      .from('profiles')
-      .upsert(profileRow, { onConflict: 'user_id' })
-      .select('data')
-      .maybeSingle();
+    if (expectedUserId) await getUsableSession({ required: true, validate: true, expectedUserId });
+    let profileWrite;
+    if (expectedUserId && !storedProfile.error) {
+      if (storedProfile.data) {
+        const version = storedProfile.data.updated_date;
+        if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw new Error('Profile version unavailable. Reload before saving.');
+        profileWrite = await client.from('profiles').update({ data: profileRow.data })
+          .eq('user_id', user.id).eq('updated_date', version).select('user_id,data').maybeSingle();
+      } else {
+        // A concurrent first save must not overwrite an existing profile.
+        profileWrite = await client.from('profiles').insert(profileRow).select('user_id,data').maybeSingle();
+      }
+      if (!profileWrite.error && !profileWrite.data) throw Object.assign(new Error('Profile changed in another tab. Retry to save your edits.'), { code: 'ENTITY_CONFLICT' });
+      if (!profileWrite.error && profileWrite.data?.user_id !== expectedUserId) throw new Error('Profile receipt owner could not be verified.');
+      // Do not retry a rejected conditional write through an unconditional upsert.
+      if (profileWrite.error) throw workspaceDataError(profileWrite.error);
+    } else {
+      profileWrite = await client.from('profiles').upsert(profileRow, { onConflict: 'user_id' }).select('data').maybeSingle();
+    }
     if (profileWrite.error && isLegacyProfileShapeError(profileWrite.error)) {
       // Original schema uses id = auth.uid() and owner-scoped RLS. Preserve
       // all other legacy columns; never retry auth/permission failures.
+      if (expectedUserId) await getUsableSession({ required: true, validate: true, expectedUserId });
       const legacyWrite = await client.from('profiles')
         .upsert({ id: user.id, email: user.email, ...next }, { onConflict: 'id' })
         .select(PROFILE_FIELDS.join(','))
@@ -484,7 +516,11 @@ export const supabaseProfile = {
       profileWrite = normalizeLegacyProfileWrite(legacyWrite);
     }
     const savedProfile = assertCanonicalProfileWrite(profileWrite);
-    const authWrite = syncAuthMetadata
+    if (expectedUserId) {
+      await getUsableSession({ required: true, validate: true, expectedUserId });
+      if (Object.entries(pickProfileFields(patch)).some(([key, value]) => savedProfile[key] !== value)) throw new Error('Profile save could not be confirmed.');
+    }
+    const authWrite = syncAuthMetadata && !expectedUserId
       ? await client.auth.updateUser({ data: next })
       : { data: null, error: null };
     if (authWrite.error) {

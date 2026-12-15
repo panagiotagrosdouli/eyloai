@@ -58,3 +58,61 @@ export function exportResearchCatalogJson(entries) {
     scope: 'User-scoped EYLO cloud catalog metadata and optional SHA-256 fingerprints; source rows are never stored or included.',
   }, null, 2);
 }
+
+/** Validate the bounded catalog before presenting it as saved metadata. */
+export function verifyResearchCatalogRows(rows) {
+  if (!Array.isArray(rows) || rows.length > RESEARCH_CATALOG_LIMIT) throw new Error('Catalog response could not be verified.');
+  const entries = rows.map(row => normalizeResearchCatalogEntry({ ...row, addedAt: row?.addedAt || row?.created_date }));
+  if (new Set(entries.map(row => row.id)).size !== entries.length) throw new Error('Catalog response contains duplicate identifiers.');
+  return entries;
+}
+
+/** Generic entity creation assigns a database ID; compare the submitted metadata, not the temporary ID. */
+export function verifyResearchCatalogSave(saved, expected) {
+  const [entry] = verifyResearchCatalogRows([saved]);
+  const intended = normalizeResearchCatalogEntry(expected);
+  for (const key of ['fileName', 'sha256', 'byteLength', 'rowCount', 'columnCount']) {
+    if (entry[key] !== intended[key]) throw new Error('Catalog save could not be verified. Reload before retrying.');
+  }
+  if (Date.parse(entry.addedAt) !== Date.parse(intended.addedAt)) throw new Error('Catalog save timestamp could not be verified. Reload before retrying.');
+  return entry;
+}
+
+/** A refreshed entry must match both the receipt identity and its metadata. */
+export function verifyResearchCatalogRefresh(rows, saved) {
+  const entries = verifyResearchCatalogRows(rows);
+  const matching = entries.find(entry => entry.id === saved?.id);
+  if (!matching) throw new Error('Saved entry was not found in the loaded catalog.');
+  return verifyResearchCatalogSave(matching, saved);
+}
+
+export function verifyResearchCatalogDelete(receipt, id) {
+  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || receipt.id !== id) {
+    throw new Error('Catalog deletion could not be verified. Reload before retrying.');
+  }
+}
+
+/** A bounded, unique canonical ID set for the exact deletion readback. */
+export function validateResearchCatalogDeletionIds(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > RESEARCH_CATALOG_LIMIT ||
+      ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(ids.map(id => id.toLowerCase())).size !== ids.length) {
+    throw new Error('Catalog deletion identifiers could not be verified.');
+  }
+  return [...ids];
+}
+
+/** An exact owner-and-ID read must return an empty array, never a partial list. */
+export function verifyResearchCatalogAbsence(rows) {
+  if (!Array.isArray(rows) || rows.length !== 0) throw new Error('Catalog deletion could not be confirmed by exact identifier readback.');
+}
+
+/** Compare local file identity with one validated catalog record; filenames are not identity. */
+export function compareResearchCatalogFingerprint(entry, local) {
+  let saved;
+  try { saved = normalizeResearchCatalogEntry(entry); } catch { return 'unavailable'; }
+  if (!saved.sha256 || !/^[a-f0-9]{64}$/.test(local?.sha256 || '') || !Number.isSafeInteger(local?.byteLength) || local.byteLength < 0) return 'unavailable';
+  if (saved.sha256 !== local.sha256) return 'different';
+  if (saved.byteLength !== local.byteLength) return 'inconsistent';
+  return 'match';
+}

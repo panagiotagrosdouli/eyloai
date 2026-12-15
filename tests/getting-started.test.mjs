@@ -6,7 +6,7 @@ test('getting started is public and independent of AI and sign-in',()=>{
  const app=source('App.jsx'),start=source('pages/GettingStarted.jsx');
  assert.match(app,/path="\/start" element=\{<GettingStarted \/>}/);
  assert.match(start,/You do not need research or technical experience/);
- for(const route of ['/search','/academics','/careers','/projects','/library','/company']) {
+ for(const route of ['/discover','/academics','/careers','/projects','/library','/company']) {
    assert.ok(start.includes("path:'"+route+"'") || start.includes('to="'+route+'"'),route);
  }
  assert.match(start,/No account needed to search/);

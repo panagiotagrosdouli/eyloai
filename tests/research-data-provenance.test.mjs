@@ -50,3 +50,11 @@ test('late fingerprint promises cannot repopulate an intentionally cleared datas
   assert.match(ui, /const clearData = \(\) => \{\s*loadGenerationRef\.current \+= 1/);
   assert.match(ui, /useEffect\(\(\) => \(\) => \{ loadGenerationRef\.current \+= 1; \}, \[\]\)/);
 });
+
+
+test('digest provenance never accepts coercible identities or malformed digest responses', async () => {
+  const shape={fileName:'data.csv',byteLength:8,rowCount:1,columnCount:2};
+  for (const sha256 of [['a'.repeat(64)], {toString:()=> 'a'.repeat(64)}]) assert.throws(()=>buildResearchDataProvenance({...shape,sha256}),/verified SHA-256 digest/);
+  const bytes=new Uint8Array([1,2,3]);
+  await assert.rejects(()=>sha256ResearchFile(bytes,{digest:async()=>new ArrayBuffer(31)}),error=>error.code==='RESEARCH_DIGEST_INVALID');
+});

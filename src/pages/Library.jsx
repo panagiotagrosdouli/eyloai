@@ -8,6 +8,8 @@ import {
 import EyraResearchCompanion from '@/components/eyra/EyraResearchCompanion';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import CitationVerification from '@/components/library/CitationVerification';
+import { citationVerificationScopeKey } from '@/lib/citation-verification-scope.mjs';
+import ReferenceImportPreview from '@/components/library/ReferenceImportPreview.jsx';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
@@ -399,6 +401,7 @@ export default function Library() {
           {/* Papers */}
           {tab === 'papers' && (
             <div className="space-y-3">
+              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
               {!failedCollections.includes('papers') && filteredPapers.length > 0 && (
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3" aria-label="Export saved publications">
                   <p className="text-xs leading-5 text-muted-foreground">
@@ -434,7 +437,7 @@ export default function Library() {
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}
                         {p.doi && <p className="mt-1 text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
-                        <CitationVerification paper={p} />
+                        <CitationVerification key={citationVerificationScopeKey(user?.id, p)} paper={p} />
                         {p.summary && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{p.summary}</p>}
                         <EyraResearchCompanion paper={p} />
                         <PaperSummary paper={p} projectId={p.project_id || ''} />

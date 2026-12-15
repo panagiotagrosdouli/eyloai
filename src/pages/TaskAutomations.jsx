@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
+import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { summarizeTaskAutomations } from '@/lib/task-automation-overview.mjs';
 
 export default function TaskAutomations() {
@@ -10,6 +11,7 @@ export default function TaskAutomations() {
   const ownerId = user?.id ?? null;
   const [revision, setRevision] = useState(0);
   const [view, setView] = useState({ ownerId: null, loading: true, data: null, error: '' });
+  useWorkspaceSyncRefresh(ownerId, ['projects'], () => setRevision(value => value + 1));
   useEffect(() => {
     let cancelled = false;
     setView({ ownerId, loading: true, data: null, error: '' });
@@ -53,6 +55,8 @@ export default function TaskAutomations() {
         <span className="rounded-lg border border-border px-4 py-3"><strong>{data.projects.length}</strong> projects with workflow history</span>
       </div>
       {data.truncated && <p role="status" className="text-sm text-muted-foreground">Only the 1,000 most recently updated projects were inspected. Older projects may not appear.</p>}
+      {data.ignoredRuns > 0 && <p role="status" className="text-sm text-muted-foreground">{data.ignoredRuns} invalid or duplicate run record(s) were excluded from confirmed history.</p>}
+      {data.truncatedRuns > 0 && <p role="status" className="text-sm text-muted-foreground">Showing at most the 50 newest confirmed runs per project. {data.truncatedRuns} older run(s) are not displayed.</p>}
       {data.unreadableProjects > 0 && <p role="alert" className="text-sm text-destructive">{data.unreadableProjects} project(s) contain invalid workflow records. Open the affected project to review them.</p>}
       {data.projects.length === 0 && <section className="rounded-xl border border-dashed border-border p-8">
         <h2 className="font-semibold">No saved task workflows yet</h2>

@@ -94,11 +94,23 @@ jobs:
       - name: Run deterministic relevance benchmark
         run: npm run benchmark:relevance
 
+      # Screenshots are diagnostic evidence, not the result of browser assertions.
+      # Preserve failed test steps while allowing a storage-quota outage to be
+      # reported separately from the functional quality gate.
       - name: Upload real-browser synthetic-fixture screenshots
-        if: always()
+        id: screenshots
+        if: always() && !cancelled()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: eylo-browser-screenshots-${{ github.sha }}
           path: ${{ runner.temp }}/eylo-e2e-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 1
+
+      - name: Report unavailable browser screenshot artifacts
+        if: always() && steps.screenshots.outcome == 'failure'
+        run: |
+          echo "::warning::Browser screenshot artifact upload failed; review the upload step. Functional test outcomes are unchanged."
+          echo "### Browser screenshot evidence unavailable" >> "$GITHUB_STEP_SUMMARY"
+          echo "The artifact upload failed. Review the upload step for the reason; this does not change any failed functional checks." >> "$GITHUB_STEP_SUMMARY"

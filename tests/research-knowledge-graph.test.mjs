@@ -6,6 +6,7 @@ import {
   filterResearchKnowledgeGraph,
   getRelatedKnowledgeNodes,
   selectResearchGraphNodes,
+  canonicalOpenAlexWorkId, recordedOpenAlexWorkId, describeRelatedKnowledgeEdge,
 } from '../src/lib/research-knowledge-graph.mjs';
 import { loadResearchGraphCollections } from '../src/lib/research-graph-collections.mjs';
 import { searchOpenAlexWorks } from '../src/lib/eyra-api.js';
@@ -50,28 +51,29 @@ test('bounded graph selection preserves rare record types instead of hiding them
 
 test('graph collection reads bind the expected owner, bound coverage and report partial failure', async () => {
   const calls = [];
-  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async (...args) => { calls.push([name, ...args]); if (name === 'LifeTask') throw new Error('private upstream detail'); return Array.from({ length: name === 'Note' ? 251 : 1 }, (_, i) => ({ id: name + i })); } }]));
+  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask', 'SavedOpportunity'].map(name => [name, { list: async (...args) => { calls.push([name, ...args]); if (name === 'LifeTask') throw new Error('private upstream detail'); return Array.from({ length: name === 'Note' ? 251 : 1 }, (_, i) => ({ id: name + i })); } }]));
   let fileRead;
   const files = { listMetadata: async options => { fileRead = options; return [{ id: 'file-1' }]; } };
   const result = await loadResearchGraphCollections({ entities, files, ownerId: 'owner-a' });
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.ok(calls.every(call => call[2] === 251 && call[3] === 'owner-a'));
   assert.equal(result.collections.notes.length, 250);
   assert.deepEqual(fileRead, { limit: 251, expectedOwnerId: 'owner-a' });
   assert.equal(result.collections.files.length, 1);
+  assert.equal(result.collections.opportunities.length, 1);
   assert.deepEqual(result.unavailable, ['tasks']);
   assert.deepEqual(result.truncated, ['notes']);
   assert.equal(result.allUnavailable, false);
   assert.equal(JSON.stringify(result).includes('private upstream detail'), false);
   await assert.rejects(loadResearchGraphCollections({ entities, ownerId: '' }), /Sign in/);
-  assert.equal(calls.length, 5, 'missing identity does not read any collections');
+  assert.equal(calls.length, 6, 'missing identity does not read any collections');
 });
 
 test('invalid and unavailable collections never produce fake empty-success coverage', async () => {
-  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async () => name === 'Note' ? { html: 'SPA fallback' } : Promise.reject(new Error('offline')) }]));
+  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask', 'SavedOpportunity'].map(name => [name, { list: async () => name === 'Note' ? { html: 'SPA fallback' } : Promise.reject(new Error('offline')) }]));
   const result = await loadResearchGraphCollections({ entities, files: { listMetadata: async () => { throw new Error('offline'); } }, ownerId: 'owner-a' });
   assert.equal(result.allUnavailable, true);
-  assert.equal(result.unavailable.length, 6);
+  assert.equal(result.unavailable.length, 7);
   assert.ok(Object.values(result.collections).every(rows => rows.length === 0));
 });
 
@@ -185,4 +187,42 @@ test('Knowledge Graph is routed behind authentication and available in the works
   assert.match(app, /<Route path="\/knowledge-graph" element=\{<ResearchKnowledgeGraph \/>\} \/>/);
   assert.match(layout, /label: 'Knowledge graph', path: '\/knowledge-graph'/);
   assert.match(app, /<Route element=\{<ProtectedRoute \/>\}>[\s\S]*<Route element=\{<AppLayout \/>\}>/);
+});
+
+test('DOI-keyed records retain explicit OpenAlex identity and citations preserve direction', () => {
+  const data = fixture();
+  data.papers[0].source_id = 'doi:10.1234/one';
+  data.papers[0].openalex_id = 'https://openalex.org/w1';
+  data.papers[1].source_id = 'doi:10.1234/two';
+  data.papers[1].openalex_id = 'W2';
+  const graph = buildResearchKnowledgeGraph(data);
+  const edge = graph.edges.find(edge => edge.kind === 'citation');
+  assert.equal(edge.from, 'paper:paper-1');
+  assert.equal(edge.to, 'paper:paper-2');
+  assert.equal(describeRelatedKnowledgeEdge(edge,edge.from),'Cites');
+  assert.equal(describeRelatedKnowledgeEdge(edge,edge.to),'Cited by');
+  assert.equal(canonicalOpenAlexWorkId('https://openalex.org/W2?x=1'),'');
+  assert.equal(recordedOpenAlexWorkId({source_id:'doi:10.1234/two',openalex_id:'W2'}),openAlex('W2'));
+});
+test('ambiguous and conflicting work identities never produce citation edges', () => {
+  const duplicate = fixture();
+  duplicate.papers.push({...duplicate.papers[1],id:'duplicate'});
+  const graph = buildResearchKnowledgeGraph(duplicate);
+  assert.equal(graph.coverage.citationLinks,0);
+  assert.equal(graph.coverage.ambiguousCitationIdentities,1);
+  const conflict = fixture();
+  conflict.papers[1].openalex_id = 'W3';
+  assert.equal(buildResearchKnowledgeGraph(conflict).coverage.citationLinks,0);
+  conflict.papers[1].openalex_id = 'W2';
+  conflict.papers[1].metadata_conflict = true;
+  assert.equal(buildResearchKnowledgeGraph(conflict).coverage.citationLinks,0);
+  assert.equal(recordedOpenAlexWorkId({source_id:'doi:10.1234/test',title:'Known paper'}),'');
+});
+test('credential-bearing saved source URLs are not emitted and new Library records preserve work identity', () => {
+  const data=fixture();
+  data.papers[0].url='https://user:secret@example.com/paper';
+  const graph=buildResearchKnowledgeGraph(data);
+  assert.equal(JSON.stringify(graph).includes('secret'),false);
+  assert.match(read('src/lib/research-gap-literature-save.mjs'),/openalex_id: recordedOpenAlexWorkId\(paper\)/);
+  assert.match(read('src/pages/ResearchKnowledgeGraph.jsx'),/Citation Network only/);
 });

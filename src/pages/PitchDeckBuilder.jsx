@@ -3,7 +3,9 @@ import { editPitchDeckSlide } from '@/lib/pitch-deck-edit.mjs';
 import { createPitchDeckPptx } from '@/lib/pitch-deck-pptx.mjs';
 import { assertPitchDeckEvidenceReferences, pitchDeckSourceRecords } from '@/lib/pitch-deck-evidence.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { createPitchDeckOperationGate } from '@/lib/pitch-deck-operations.mjs';
 import { jsPDF } from 'jspdf';
 import {
   Download, ExternalLink, FileText, Loader2, Sparkles,
@@ -36,7 +38,20 @@ const SLIDE_SCHEMA = {
 };
 
 export default function PitchDeckBuilder() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private presentation workspace.</div>;
+  return <OwnedPitchDeckBuilder key={user.id} ownerId={user.id} />;
+}
+
+function OwnedPitchDeckBuilder({ ownerId }) {
+  const gate = useRef(null);
+  if (!gate.current) gate.current = createPitchDeckOperationGate();
+  useEffect(() => {
+    const current = gate.current;
+    return () => { current.cancel(); };
+  }, []);
   const [idea, setIdea] = useState('');
+  const [publicQuery, setPublicQuery] = useState('');
   const [audience, setAudience] = useState('research funders and innovation partners');
   const [ask, setAsk] = useState('');
   const [deck, setDeck] = useState(null);
@@ -58,18 +73,24 @@ export default function PitchDeckBuilder() {
 
   const generate = async (event) => {
     event.preventDefault();
-    if (loading || importing || editing || !idea.trim()) return;
+    if (gate.current.busy() || loading || importing || editing || !idea.trim()) return;
+    if (deck && edited && !window.confirm('Replace this edited presentation with a new generated deck? Export your current changes first if needed.')) return;
+    const operation = gate.current.begin();
+    if (!operation) return;
     const submittedIdea = idea.trim();
+    const submittedQuery = publicQuery.trim();
     const submittedAudience = audience.trim();
     const submittedAsk = ask.trim();
     setLoading(true);
     setError('');
 
     try {
+      // Never use the private concept, audience or ask as public search terms.
       const [papersResult, fundingResult] = await Promise.allSettled([
-        searchAllPapers(submittedIdea),
-        searchFundingOpportunities(submittedIdea, 8),
+        submittedQuery ? searchAllPapers(submittedQuery, { signal: operation.signal }) : Promise.resolve([]),
+        submittedQuery ? searchFundingOpportunities(submittedQuery, 8, { signal: operation.signal }, ownerId) : Promise.resolve({ items: [] }),
       ]);
+      if (!gate.current.isCurrent(operation)) return;
       const papers = papersResult.status === 'fulfilled' ? papersResult.value.slice(0, 10) : [];
       const funding = fundingResult.status === 'fulfilled' ? fundingResult.value.items.slice(0, 8) : [];
 
@@ -104,7 +125,10 @@ Rules:
 - A funding slide may mention only supplied F records and must say eligibility requires official verification.
 - Keep bullets concise and speaker notes practical.`,
         response_json_schema: SLIDE_SCHEMA,
+        signal: operation.signal,
+        expected_user_id: ownerId,
       });
+      if (!gate.current.isCurrent(operation)) return;
       const validatedDeck = assertPitchDeckEvidenceReferences(result, papers, funding);
       setDeck(validatedDeck);
       setEditing(null);
@@ -114,36 +138,41 @@ Rules:
       setDeckContext({ audience: submittedAudience, ask: submittedAsk });
       // Do not persist private draft content in a shared browser key. Use explicit exports.
     } catch (generationError) {
-      setError(generationError?.message || 'The pitch deck could not be generated.');
+      if (gate.current.isCurrent(operation)) setError(generationError?.message || 'The pitch deck could not be generated.');
     } finally {
-      setLoading(false);
+      if (gate.current.finish(operation)) setLoading(false);
     }
   };
 
   const importReport = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || loading || importing || editing) return;
+    if (!file || gate.current.busy() || loading || importing || editing) return;
     if (deck && !window.confirm('Replace the displayed presentation with this JSON report? Export your current changes first if needed.')) return;
+    const operation = gate.current.begin();
+    if (!operation) return;
     setImporting(true);
     try {
       if (file.size > MAX_PITCH_REPORT_BYTES) throw new Error('Presentation report exceeds 1 MB.');
-      const restored = parsePitchDeckReport(await file.text());
+      const text = await file.text();
+      if (!gate.current.isCurrent(operation)) return;
+      const restored = parsePitchDeckReport(text);
       setDeck(restored.deck);
       setSources(restored.sources);
       setDeckQuery(restored.query);
       setDeckContext(restored.context);
       setIdea(restored.query);
+      setPublicQuery('');
       setAudience(restored.context.audience);
       setAsk(restored.context.ask);
       setEdited(true);
       setError('');
-    } catch (failure) { setError(failure?.message || 'Presentation report could not be opened.'); }
-    finally { setImporting(false); }
+    } catch (failure) { if (gate.current.isCurrent(operation)) setError(failure?.message || 'Presentation report could not be opened.'); }
+    finally { if (gate.current.finish(operation)) setImporting(false); }
   };
 
   const applySlideEdit = () => {
-    if (!editing || loading) return;
+    if (!editing || gate.current.busy() || loading || importing) return;
     try {
       const updated = editPitchDeckSlide(deck, editing.index, { ...editing, bullets: editing.bulletText.split('\n').map(line => line.trim()).filter(Boolean) }, sources.papers, sources.funding);
       setDeck(updated);
@@ -245,6 +274,10 @@ Rules:
           <label className="mb-2 block text-xs font-semibold">Concept, project or research venture</label>
           <textarea value={idea} onChange={event => setIdea(event.target.value)} rows={5} className="w-full rounded-xl border border-border bg-secondary/40 p-4 text-sm outline-none focus:border-primary/40" placeholder="Describe the problem, proposed solution, evidence you already have and what must still be validated…" />
         </div>
+        <label className="sm:col-span-2 block text-sm font-medium">Public evidence search keywords (optional)
+          <input value={publicQuery} maxLength={200} onChange={event => setPublicQuery(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm" placeholder="e.g. renewable energy storage" />
+          <span className="mt-1 block text-xs text-muted-foreground">Only these keywords are sent to external research and funding search services. Leave blank to draft without retrieved sources.</span>
+        </label>
         <div>
           <label className="mb-2 block text-xs font-semibold">Audience</label>
           <input value={audience} onChange={event => setAudience(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" />
@@ -253,11 +286,13 @@ Rules:
           <label className="mb-2 block text-xs font-semibold">The ask</label>
           <input value={ask} onChange={event => setAsk(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" placeholder="Pilot partners, €250k grant, research collaboration…" />
         </div>
+        <p className="text-xs text-muted-foreground sm:col-span-2">Generating sends your concept, audience, ask and any retrieved metadata to EYRA AI. Do not include confidential information unless you intend to share it with the AI service.</p>
         <button disabled={loading || importing || Boolean(editing) || !idea.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:col-span-2">
           {loading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-          {loading ? 'Retrieving evidence and drafting…' : 'Generate sourced deck'}
+          {loading ? 'Retrieving evidence and drafting…' : 'Generate deck with EYRA'}
         </button>
       </form>
+      {(loading || importing) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3" role="status"><p className="text-sm text-muted-foreground">{loading ? 'Preparing a sourced presentation…' : 'Opening presentation…'}</p><button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium" onClick={() => { gate.current.cancel(); setLoading(false); setImporting(false); setError(''); }}>Cancel {loading ? 'generation' : 'import'}</button></div>}
 
       <div className="mt-4 rounded-xl border border-border p-3">
         <label className="block text-sm font-semibold">Open saved EYLO presentation (JSON)

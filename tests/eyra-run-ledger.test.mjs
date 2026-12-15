@@ -52,7 +52,7 @@ test('run identity is reserved once; duplicate, foreign and conflicting IDs neve
       assert.equal(body.user_id, owner);
       assert.equal(body.request_id, requestId);
       assert.equal(body.request_hash, hash);
-      return respond(insertions === 1 ? [{ id: runId, user_id: owner, request_id: requestId }] : []);
+      return respond(insertions === 1 ? [{ id: runId, user_id: owner, request_id: requestId, request_hash: hash, status: 'running' }] : []);
     }
     assert.equal(options.method, 'GET');
     assert.equal(parsed.searchParams.get('user_id'), 'eq.' + owner);
@@ -92,14 +92,14 @@ test('action is reserved only once before a side effect; uncertain result never 
       assert.equal(JSON.parse(options.body).user_id, owner);
       return respond(actionInserts === 1 ? [{
         id: actionId, run_id: runId, user_id: owner,
-        call_id: 'call_1', status: 'started',
+        call_id: 'call_1', status: 'started', tool_name: 'project.create', arguments_hash: JSON.parse(options.body).arguments_hash,
       }] : []);
     }
     assert.equal(options.method, 'PATCH');
     assert.equal(parsed.searchParams.get('user_id'), 'eq.' + owner);
     assert.equal(parsed.searchParams.get('status'), 'eq.started');
     assert.equal(JSON.parse(options.body).status, 'needs_review');
-    return respond([{ id: actionId, status: 'needs_review' }]);
+    return respond([{ id: actionId, user_id: owner, status: 'needs_review' }]);
   };
   try {
     const hash = requestFingerprint({ args: '{}' });
@@ -127,7 +127,7 @@ test('successful completion must be confirmed with owner predicate and running-s
     assert.equal(body.status, 'completed');
     assert.equal(body.action_summary[0].record_id, 'project-1');
     assert.equal(body.response_text, 'Project created.');
-    return respond([{ id: runId, status: 'completed' }]);
+    return respond([{ id: runId, user_id: owner, status: 'completed' }]);
   };
   try {
     await finalizeAgentRun(identity, runId, 'completed', 'Project created.', [{
@@ -145,7 +145,7 @@ test('cancellation and malformed durable IDs fail closed', async () => {
     const u = new URL(String(url));
     assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
     assert.equal(options.method, 'GET');
-    return respond([{ id: runId, status: 'cancelled' }]);
+    return respond([{ id: runId, user_id: owner, status: 'cancelled' }]);
   };
   try {
     assert.equal(await isAgentRunCancelled(identity, runId), true);
@@ -171,10 +171,86 @@ test('only a confirmed running state permits another agent tool action', async (
   const previousFetch = globalThis.fetch;
   try {
     for (const status of ['running', 'cancelled', 'needs_review', 'completed', 'failed', 'partial', 'unknown', null]) {
-      globalThis.fetch = async () => respond([{ id: runId, status }]);
+      globalThis.fetch = async () => respond([{ id: runId, user_id: owner, status }]);
       assert.equal(await isAgentRunCancelled(identity, runId), status !== 'running');
     }
     globalThis.fetch = async () => respond([]);
     await assert.rejects(() => isAgentRunCancelled(identity, runId), /state unavailable/);
   } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('new run reservation binds the returned fingerprint and running status', async t => {
+  const hash = requestFingerprint({ prompt: 'test' });
+  const row = { id: runId, user_id: owner, request_id: requestId, request_hash: hash, status: 'running' };
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [null, { ...row, request_hash: 'b'.repeat(64) }, { ...row, status: 'completed' }, { ...row, id: [runId] }]) {
+    globalThis.fetch = async () => respond([bad]);
+    await assert.rejects(startAgentRun(identity, requestId, hash, 'test'), /ownership confirmation failed/);
+  }
+  globalThis.fetch = async () => respond([row]);
+  assert.equal((await startAgentRun(identity, requestId, hash, 'test')).created, true);
+});
+
+test('action reservation binds exact tool name and argument fingerprint', async t => {
+  const hash = requestFingerprint({ call: 1 });
+  const row = { id: actionId, user_id: owner, run_id: runId, call_id: 'call_1', status: 'started', tool_name: 'project.create', arguments_hash: hash };
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [null, { ...row, tool_name: 'tasks.create' }, { ...row, arguments_hash: 'b'.repeat(64) }, { ...row, id: [actionId] }]) {
+    globalThis.fetch = async () => respond([bad]);
+    assert.deepEqual(await reserveAgentAction(identity, runId, 'call_1', 'project.create', hash), { reserved: false });
+  }
+  globalThis.fetch = async (url) => {
+    assert.match(new URL(url).searchParams.get('select'), /tool_name,arguments_hash/);
+    return respond([row]);
+  };
+  assert.deepEqual(await reserveAgentAction(identity, runId, 'call_1', 'project.create', hash), { reserved: true, id: actionId });
+});
+
+test('malformed replay receipt and coerced input fingerprints fail closed', async t => {
+  const hash = requestFingerprint({ prompt: 'test' });
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [{ request_hash: null, status: 'running' }, { request_hash: hash, status: 'unknown' }]) {
+    globalThis.fetch = async (_url, options) => respond(options.method === 'POST' ? [] : [{ id: runId, user_id: owner, request_id: requestId, ...bad }]);
+    await assert.rejects(startAgentRun(identity, requestId, hash, 'test'), /could not be verified/);
+  }
+  globalThis.fetch = async () => { throw Error('unexpected network call'); };
+  await assert.rejects(startAgentRun(identity, requestId, [hash], 'test'), /Invalid durable run identity/);
+  await assert.rejects(reserveAgentAction(identity, [runId], 'call_1', 'project.create', hash), /Invalid agent action identity/);
+  await assert.rejects(reserveAgentAction(identity, runId, 'call_1', 'project.create', [hash]), /Invalid agent action identity/);
+});
+
+test('completion and running-state receipts must confirm exact authenticated ownership', async t => {
+  const prior = globalThis.fetch;
+  t.after(() => { globalThis.fetch = prior; });
+  for (const [run, status, invoke] of [
+    [runId,'running',()=>isAgentRunCancelled(identity,runId)],
+    [runId,'completed',()=>finalizeAgentRun(identity,runId,'completed','Done')],
+    [actionId,'succeeded',()=>completeAgentAction(identity,actionId,'succeeded',{})],
+  ]) {
+    for (const bad of [null,{id:run,status},{id:run,user_id:foreign,status},{id:[run],user_id:owner,status}]) {
+      globalThis.fetch=async (url,options)=>{
+        const params=new URL(url).searchParams;
+        assert.equal(params.get('user_id'),'eq.'+owner);
+        assert.equal(params.get('select'),'id,user_id,status');
+        return respond([bad]);
+      };
+      await assert.rejects(invoke,/state unavailable|completion could not be verified/);
+    }
+    globalThis.fetch=async()=>respond([{id:run,user_id:owner,status}]);
+    await invoke();
+  }
+});
+test('coercible durable run and action IDs never reach ledger storage', async t => {
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior;});
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw Error('unexpected network call');};
+  await assert.rejects(()=>isAgentRunCancelled(identity,[runId]),/Invalid agent run identity/);
+  await assert.rejects(()=>finalizeAgentRun(identity,[runId],'completed','Done'),/Invalid agent run terminal status/);
+  await assert.rejects(()=>completeAgentAction(identity,[actionId],'succeeded',{}),/Invalid agent action completion/);
+  assert.equal(calls,0);
 });

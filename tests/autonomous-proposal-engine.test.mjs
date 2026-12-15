@@ -1,3 +1,4 @@
+import { PROPOSAL_PURPOSES, isProposalPurposeForMode, proposalPurposeLabel } from '../src/lib/proposal-purpose.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -83,7 +84,7 @@ test('complete proposal orchestration checkpoints stages, saves authentic source
   });
   assert.equal(result.run.status, 'complete');
   assert.deepEqual(result.run.selected_paper_ids, ['record-1']);
-  assert.equal(result.run.proposal_draft.sections.length, 23);
+  assert.equal(result.run.proposal_draft.sections.length, 65);
   assert.ok(result.run.search_queries.length <= 3);
   assert.equal(new Set(result.run.search_queries).size, result.run.search_queries.length);
   assert.equal(result.run.bibliography[0].doi, '10.1000/alpha');
@@ -256,4 +257,31 @@ test('provider errors expose no raw details and cancellation has a recoverable m
   assert.match(autonomousProposalErrorMessage('provider_timeout'), /checkpoint is saved/);
   assert.match(autonomousProposalErrorMessage('cancelled'), /resume it/);
   assert.doesNotMatch(autonomousProposalErrorMessage('provider_failed'), /credential|token|provider detail/i);
+});
+
+test('proposal purpose catalog covers 21 purposes independently of methodology and grant authorization', () => {
+  assert.equal(PROPOSAL_PURPOSES.length,21);
+  assert.equal(new Set(PROPOSAL_PURPOSES.map(item=>item.id)).size,21);
+  assert.equal(isProposalPurposeForMode('doctoral_research','academic_proposal'),true);
+  assert.equal(isProposalPurposeForMode('european_grant','academic_proposal'),false);
+  assert.equal(isProposalPurposeForMode('european_grant','grant_proposal'),true);
+  assert.equal(isProposalPurposeForMode('unspecified','grant_proposal'),true);
+  assert.equal(isProposalPurposeForMode('unknown','academic_proposal'),false);
+  assert.equal(proposalPurposeLabel('unknown'),'Not specified');
+});
+test('selected purpose is checkpointed, included in prompts, and cannot change on resume', async () => {
+  const deps=adapters();
+  const prompts=[];
+  const base={idea:'Study urban tree shade and pedestrian heat exposure',discipline:'environmental',language:'en',project,savedPapers:[source],...deps};
+  const result=await runAutonomousProposal({...base,proposalPurpose:'doctoral_research',invoke:async request=>{prompts.push(request.prompt);return deps.invoke(request);}});
+  assert.equal(result.run.proposal_purpose,'doctoral_research');
+  assert.equal(result.run.generation_context.proposal_purpose,'doctoral_research');
+  assert.match(prompts[0],/Doctoral research proposal/);
+  assert.match(prompts.at(-1),/Doctoral research proposal/);
+  assert.ok(deps.checkpoints.every(run=>run.proposal_purpose==='doctoral_research'));
+  const paused={...result.run,status:'paused',stage:'draft'};
+  await assert.rejects(()=>runAutonomousProposal({...base,resumeRun:paused,proposalPurpose:'master_thesis'}),/proposal_resume_mismatch/);
+  await assert.rejects(()=>runAutonomousProposal({...base,proposalPurpose:'european_grant'}),/proposal_purpose_invalid/);
+  const markdown=exportResearchProposalMarkdown({question:'Question',researchType:'other',sections:[],methodologyPlan:{},bibliography:[],proposalPurpose:'doctoral_research'});
+  assert.match(markdown,/Proposal purpose:\*\* Doctoral research proposal/);
 });

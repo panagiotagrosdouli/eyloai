@@ -1,0 +1,5 @@
+# EYRA stale run reconciliation retry
+
+Base main `bf7063e8687f2408168a9cc70337e1a722e6293b` includes merged #1031. Previously a successful parent transition followed by a failed action update could not be reconciled again through the same endpoint. The candidate permits a retry only for a parent already marked needs_review with the exact stale-run error code, or a fresh stale-running transition using the existing compare-and-swap. It repeats only owner-scoped updates of started action records and the existing pending-action probe. No tool replay, automatic resume, database schema change or flag activation. Concurrent external writes remain possible and require manual inspection.
+
+Node 22.16.0: 3/3 policy tests passed on exact blobs `1498b49bcf16bf0332a656d9a16b28df6099e879` and `b33d6149d4ad44266f8ed864f2b4de8059cfd88d`. Added API-level regression but not executed locally because full checkout DNS is unavailable. Full CI and isolated staging acceptance remain required. Status IMPLEMENTED with limited policy-level test evidence.

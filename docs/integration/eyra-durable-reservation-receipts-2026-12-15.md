@@ -1,0 +1,5 @@
+# EYRA durable reservation receipts
+
+Base main `5fb470258897c3fe680b35c220a0ec887a2f8d25`. The ledger now verifies exact request fingerprint and running state on new run inserts, validates replay receipt status/hash, and requires exact tool name and argument fingerprint in action reservation receipts. Rejects malformed or coerced identifiers before permitting work. Updated unit and API mocks to reflect the returned database columns. Existing conflict-safe insertion, owner filters and conservative no-retry behavior are unchanged.
+
+Local Node 22.16.0: 15/15 independent focused scenarios passed against source blob `8f994208c69c56f1578f1569576e7461fa4d5113` (git hash-object matched). These used mocked fetch, not the full checked-in test suite or real PostgREST. Status IMPLEMENTED with focused local evidence. No hosted database migration, feature activation, production deployment or automatic task resume. Full CI and isolated staging verification remain required. Cancellation races and atomic reservation with parent state are not solved by this change.

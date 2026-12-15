@@ -6,6 +6,7 @@ const SOURCES = [
   ["notes", "Note", "-updated_date"],
   ["tasks", "LifeTask", "-updated_date"],
   ["files", "EyloFile", "-updated_at"],
+  ["opportunities", "SavedOpportunity", "-created_date"],
 ];
 
 /** Read-only canonical collections. The repository validates the expected owner

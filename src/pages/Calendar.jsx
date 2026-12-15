@@ -1,3 +1,4 @@
+import CalendarInterchange from '@/components/calendar/CalendarInterchange.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -26,6 +27,11 @@ function defaultEditor() {
 
 export default function Calendar() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private calendar.</div>;
+  return <OwnedCalendar key={user.id} user={user} />;
+}
+
+function OwnedCalendar({ user }) {
   const owner = useRef(user?.id || null);
   const operationRef = useRef(null);
   const loadEpoch = useRef(0);
@@ -51,7 +57,7 @@ export default function Calendar() {
   });
 
   const load = async (ownerId = owner.current) => {
-    if (!ownerId || ownerId !== owner.current) return;
+    if (!ownerId || ownerId !== owner.current || operationRef.current) return;
     const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
     const [eventResult, projectResult] = await Promise.allSettled([
@@ -75,6 +81,7 @@ export default function Calendar() {
     setEvents([]); setProjects([]); setSelected(null); setEditor(defaultEditor()); setBaseline(defaultEditor());
     setError(''); setNotice('');
     if (user?.id) void load(user.id); else setLoading(false);
+    return () => { owner.current = null; loadEpoch.current += 1; operationRef.current = null; };
   }, [user?.id]);
 
   const monthEvents = useMemo(() => eventsForMonth(events, viewDate.getFullYear(), viewDate.getMonth()), [events, viewDate]);
@@ -100,7 +107,7 @@ export default function Calendar() {
     if (match) { focusedEventRef.current = true; chooseRef.current(match); }
   }, [events]);
   const save = async e => {
-    e.preventDefault(); const userId = owner.current; if (!userId || operationRef.current) return;
+    e.preventDefault(); const userId = owner.current; if (!userId || operationRef.current || loading || !dirty) return;
     const operation = {};
     operationRef.current = operation;
     setSaving(true); setError(''); setNotice('');
@@ -110,6 +117,7 @@ export default function Calendar() {
       const data = { ...payload, project_title: project?.title || '' };
       const saved = selected ? await base44.entities.CalendarEvent.updateIfUnchanged(selected.id, data, selected.updated_date, userId) : await base44.entities.CalendarEvent.create(data, userId);
       if (userId !== owner.current || operationRef.current !== operation) return;
+      if (typeof saved?.id !== 'string' || !saved.id || (selected && saved.id !== selected.id)) throw new Error('Event save could not be confirmed. Your edits are still here.');
       setEvents(current => [...current.filter(item => item.id !== saved.id), saved].sort((a, b) => a.start_at.localeCompare(b.start_at)));
       const value = copy(saved); setSelected(saved); setEditor(value); setBaseline(value); setNotice('Event saved.');
     } catch (saveError) {
@@ -117,16 +125,16 @@ export default function Calendar() {
     } finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
   const remove = async () => {
-    if (operationRef.current || !selected || !window.confirm(`Delete “${selected.title}”?`)) return;
+    if (operationRef.current || loading || dirty || !selected || !window.confirm(`Delete “${selected.title}”?`)) return;
     const userId = owner.current;
     if (!userId) return;
     const operation = {}; operationRef.current = operation; setSaving(true);
-    try { await base44.entities.CalendarEvent.delete(selected.id, userId); if (userId !== owner.current || operationRef.current !== operation) return; setEvents(items => items.filter(item => item.id !== selected.id)); const value = defaultEditor(); setSelected(null); setEditor(value); setBaseline(value); setNotice('Event deleted.'); }
+    try { const receipt = await base44.entities.CalendarEvent.delete(selected.id, userId); if (userId !== owner.current || operationRef.current !== operation) return; if (receipt?.id !== selected.id) throw new Error('Event deletion could not be confirmed.'); setEvents(items => items.filter(item => item.id !== selected.id)); const value = defaultEditor(); setSelected(null); setEditor(value); setBaseline(value); setNotice('Event deleted.'); }
     catch (removeError) { if (operationRef.current === operation) setError(removeError?.message || 'Event could not be deleted.'); }
     finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
   };
   const scheduleNext = async () => {
-    if (operationRef.current || !selected || selected.recurrence === 'none') return;
+    if (operationRef.current || loading || dirty || !selected || selected.recurrence === 'none') return;
     const userId = owner.current; if (!userId) return;
     const operation = {}; operationRef.current = operation; setSaving(true); setError('');
     try {
@@ -134,7 +142,8 @@ export default function Calendar() {
       const duration = Date.parse(selected.end_at) - Date.parse(selected.start_at);
       const next = await base44.entities.CalendarEvent.create({ ...selected, id: undefined, start_at: start, end_at: new Date(Date.parse(start) + duration).toISOString(), reminder_at: null }, userId);
       if (userId !== owner.current || operationRef.current !== operation) return;
-      setEvents(items => [...items, next].sort((a, b) => a.start_at.localeCompare(b.start_at)));
+      if (typeof next?.id !== 'string' || !next.id || next.id === selected.id) throw new Error('Next occurrence could not be confirmed.');
+      setEvents(items => [...items.filter(item => item.id !== next.id), next].sort((a, b) => a.start_at.localeCompare(b.start_at)));
       setNotice('Next occurrence added to your calendar.');
     } catch (nextError) { if (operationRef.current === operation) setError(nextError?.message || 'Next occurrence could not be created.'); }
     finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
@@ -142,7 +151,7 @@ export default function Calendar() {
 
   return <div className="eylo-page max-w-7xl">
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Personal workspace</p><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Create private events, connect them to projects, and keep deadlines visible. Reminders are saved with each event; external calendar sync is not connected.</p></div><button type="button" onClick={create} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={16}/>New event</button></header>
-    {error && <div role="alert" className="mb-4 flex justify-between gap-3 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => void load()} className="underline">Reload</button></div>}
+    {error && <div role="alert" className="mb-4 flex justify-between gap-3 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => void load()} disabled={saving} className="underline">Reload</button></div>}
     {events.length >= 1000 && <p role="status" className="mb-4 text-xs text-muted-foreground">Showing up to 1,000 recently updated events. Calendar coverage may be incomplete.</p>}
     {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
@@ -150,11 +159,13 @@ export default function Calendar() {
         <div className="mb-4 flex items-center justify-between"><button type="button" aria-label="Previous month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border"><ChevronLeft size={17}/></button><h2 className="font-semibold">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewDate)}</h2><button type="button" aria-label="Next month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border"><ChevronRight size={17}/></button></div>
         <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => <div key={day} className="py-2">{day}</div>)}</div>
         <div className="grid grid-cols-7 gap-1">{Array.from({ length: startMonth }, (_, i) => <span key={`empty-${i}`} aria-hidden="true"/>)}{Array.from({ length: days }, (_, i) => { const day = i + 1; const count = monthEvents.filter(event => eventOccursOnDay(event, viewDate.getFullYear(), viewDate.getMonth(), day)).length; return <button key={day} type="button" onClick={() => { const event = monthEvents.find(item => eventOccursOnDay(item, viewDate.getFullYear(), viewDate.getMonth(), day)); if (event) choose(event); }} aria-label={`${day}, ${count} events`} className={`min-h-12 rounded-lg border text-sm ${count ? 'border-primary/30 bg-primary/5 font-semibold text-primary' : 'border-transparent hover:border-border'}`}>{day}{count > 0 && <span className="block text-[10px]">{count} event{count === 1 ? '' : 's'}</span>}</button>; })}</div>
+        <CalendarInterchange events={monthEvents} owner={user.id} disabled={loading || saving || Boolean(error)} />
         <h2 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold"><CalendarDays size={15}/>Events this month ({monthEvents.length})</h2>
         {loading ? <p role="status" className="py-5 text-center text-sm text-muted-foreground">Loading events…</p> : monthEvents.length ? <ul className="space-y-2">{monthEvents.map(event => <li key={event.id}><button type="button" onClick={() => choose(event)} className={`w-full rounded-lg border p-3 text-left ${selected?.id === event.id ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-secondary/50'}`}><span className="font-medium">{event.title}</span><span className="mt-1 block text-xs text-muted-foreground">{calendarEventLabel(event)} · {event.project_title || 'Personal'}</span></button></li>)}</ul> : <p className="py-5 text-center text-sm text-muted-foreground">No events in this month.</p>}
       </section>
       <form onSubmit={save} className="space-y-4 rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-semibold">{selected ? 'Edit event' : 'New event'}</h2>
+        <fieldset disabled={saving || loading} className="min-w-0 space-y-4">
         <label className="block text-xs font-medium">Title<input required maxLength={160} value={editor.title} onChange={e => setEditor(v => ({ ...v, title: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"/></label>
         <label className="block text-xs font-medium">Description<textarea maxLength={4000} rows={3} value={editor.description} onChange={e => setEditor(v => ({ ...v, description: e.target.value }))} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.all_day} onChange={e => setEditor(v => ({ ...v, all_day: e.target.checked, start_at: e.target.checked ? v.start_at.slice(0, 10) : `${v.start_at}T00:00`, end_at: e.target.checked ? v.end_at.slice(0, 10) : `${v.end_at}T00:00` }))}/>All-day event</label>
@@ -162,7 +173,9 @@ export default function Calendar() {
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Starts<input type={editor.all_day ? "date" : "datetime-local"} required value={editor.start_at} onChange={e => setEditor(v => ({ ...v, start_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"/></label><label className="text-xs font-medium">Ends<input type={editor.all_day ? "date" : "datetime-local"} required value={editor.end_at} onChange={e => setEditor(v => ({ ...v, end_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"/></label></div>
         <label className="block text-xs font-medium">Reminder time<input type="datetime-local" value={editor.reminder_at} onChange={e => setEditor(v => ({ ...v, reminder_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"/><span className="mt-1 block font-normal text-muted-foreground">Stored on the event; delivery is not configured.</span></label>
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Repeat<select value={editor.recurrence} onChange={e => setEditor(v => ({ ...v, recurrence: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><label className="text-xs font-medium">Project<select value={editor.project_id} onChange={e => setEditor(v => ({ ...v, project_id: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}</select></label></div>
-        <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Save size={15}/>{saving ? 'Saving…' : 'Save event'}</button>{selected && <><button type="button" onClick={() => void scheduleNext()} disabled={saving || selected.recurrence === 'none'} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add next occurrence</button><button type="button" onClick={() => void remove()} disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm text-destructive"><Trash2 size={15}/>Delete</button></>}</div>
+        <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Save size={15}/>{saving ? 'Saving…' : 'Save event'}</button>{selected && <><button type="button" onClick={() => void scheduleNext()} disabled={saving || dirty || selected.recurrence === 'none'} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add next occurrence</button><button type="button" onClick={() => void remove()} disabled={saving || dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm text-destructive"><Trash2 size={15}/>Delete</button></>}</div>
+        {selected && dirty && <p className="text-xs text-muted-foreground">Save or discard your edits before deleting or adding the next occurrence.</p>}
+        </fieldset>
       </form>
     </div>
   </div>;

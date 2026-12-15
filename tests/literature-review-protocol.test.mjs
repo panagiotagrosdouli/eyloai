@@ -4,12 +4,12 @@ import {
   emptyReviewProtocol,
   validateReviewProtocol,
   REVIEW_SCREENING_LIMIT,
-  screeningCounts,
+  screeningCounts, fullTextScreeningCounts,
   reviewProtocolSnapshot,
   isSafeLiteratureSourceUrl,
   hasUnsavedReviewChanges,
   reviewProtocolDraftKey,
-  screeningLogCsv,
+  screeningLogCsv, verifyReviewProtocolSave,
 } from '../src/lib/literature-review-protocol.mjs';
 
 const full = {
@@ -144,4 +144,86 @@ test('CSV also neutralizes leading whitespace or tab before spreadsheet formulas
   }] } });
   assert.ok(csv.includes(`"'\t=1+1"`));
   assert.ok(csv.includes(`"'  +1+1"`));
+});
+
+test('malformed decisions, types and oversized criteria are rejected instead of silently rewritten', () => {
+  for (const patch of [{version:2},{review_type:'unknown'},{question:'x'.repeat(501)},{inclusion_criteria:'x'.repeat(4001)},{screening:{}},{screening:[{paper_id:'paper-a',decision:'unknown'}]},{screening:[{paper_id:'paper-a',decision:'exclude',reason:'x'.repeat(501)}]},{screening:[{paper_id:' paper-a',decision:'include'}]},{screening:[null]}]) {
+    assert.equal(validateReviewProtocol({...full,...patch},['paper-a','paper-b']).ok,false);
+  }
+});
+test('protocol receipt must match project, revision timestamp and screening decisions', () => {
+  const ids=['paper-a','paper-b'];
+  const intended={...validateReviewProtocol(full,ids).protocol,updated_at:'2026-12-13T10:00:00Z'};
+  const saved={id:'project-a',updated_date:'2026-12-13T10:00:01Z',review_protocol:intended};
+  assert.doesNotThrow(()=>verifyReviewProtocolSave(saved,'project-a',intended,ids));
+  for (const bad of [{...saved,id:'other'},{...saved,updated_date:null},{...saved,review_protocol:null},{...saved,review_protocol:{...intended,screening:[]}},{...saved,review_protocol:{...intended,updated_at:'2026-12-13T11:00:00Z'}}]) assert.throws(()=>verifyReviewProtocolSave(bad,'project-a',intended,ids),/could not be verified/);
+});
+test('protocol export does not emit credential-bearing source URLs', () => {
+  const snapshot=reviewProtocolSnapshot({id:'project-a'},full,[{id:'paper-a',url:'https://user:secret@example.com/paper'},{id:'paper-b',url:'https://doi.org/10.1234/example'}],'2026-12-13T10:00:00Z');
+  assert.equal(snapshot.protocol.screening[0].url,'');
+  assert.equal(snapshot.protocol.screening[1].url,'https://doi.org/10.1234/example');
+});
+
+
+test('full-text assessment remains separate, is exported and is covered by save receipts', () => {
+  const input = {...full,screening:[{...full.screening[0],full_text_decision:'include',full_text_reason:'Methods p. 3'},full.screening[1]]};
+  const checked=validateReviewProtocol(input,['paper-a','paper-b']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(fullTextScreeningCounts(checked.protocol),{eligible:1,included:1,excluded:0,not_retrieved:0,not_assessed:0});
+  assert.equal(hasUnsavedReviewChanges(input,full),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'},{id:'paper-b'}],'now');
+  assert.equal(snapshot.protocol.screening[0].full_text_reason,'Methods p. 3');
+  assert.equal(snapshot.full_text_counts.included,1);
+  assert.match(screeningLogCsv(snapshot),/full_text_decision,full_text_reason/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:full.screening}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a','paper-b']),/could not be verified/);
+});
+test('full-text decisions need title inclusion, valid status and a recorded reason', () => {
+  for(const record of [
+    {...full.screening[1],full_text_decision:'include',full_text_reason:'Read'},
+    {...full.screening[0],full_text_decision:'exclude'},
+    {...full.screening[0],full_text_decision:'invented',full_text_reason:'Read'},
+    {...full.screening[0],full_text_decision:'not_retrieved',full_text_reason:123},
+  ]) assert.equal(validateReviewProtocol({...full,screening:[record]},['paper-a','paper-b']).ok,false);
+  assert.equal(fullTextScreeningCounts(full).not_assessed,1);
+  assert.equal(validateReviewProtocol(full,['paper-a','paper-b']).ok,true);
+});
+
+
+test('researcher risk-of-bias appraisal requires full-text inclusion and complete instrument-specific fields', () => {
+  const appraisal={instrument:'Researcher selected tool v1',scope:'Primary outcome',judgment:'Tool-specific concern',rationale:'Methods p. 4'};
+  const row={...full.screening[0],full_text_decision:'include',full_text_reason:'Methods read',bias_appraisal:appraisal};
+  const input={...full,screening:[row]};
+  const checked=validateReviewProtocol(input,['paper-a']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(checked.protocol.screening[0].bias_appraisal,appraisal);
+  assert.equal(hasUnsavedReviewChanges(input,{...input,screening:[{...row,bias_appraisal:null}]}),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'}],'now');
+  assert.deepEqual(snapshot.protocol.screening[0].bias_appraisal,appraisal);
+  assert.match(screeningLogCsv(snapshot),/bias_instrument,bias_scope,bias_judgment,bias_rationale/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:[{...row,bias_appraisal:null}]}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
+  for (const patch of [{full_text_decision:'exclude'},{bias_appraisal:{...appraisal,scope:''}},{bias_appraisal:{...appraisal,rationale:123}},{bias_appraisal:{...appraisal,score:99}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
+});
+
+
+test('researcher extraction stores multiple result scopes, exports source locations and verifies save receipts', () => {
+  const result={outcome:'Primary outcome',timepoint:'12 weeks',comparison:'A versus B',reported_result:'Reported effect estimate: 1.2',source_location:'Table 2'};
+  const data_extraction={study_design:'Randomized trial',population:'Adults',results:[result,{...result,outcome:'Secondary outcome',source_location:'Table 3'}]};
+  const row={...full.screening[0],full_text_decision:'include',full_text_reason:'Read full text',data_extraction};
+  const input={...full,screening:[row]};
+  const checked=validateReviewProtocol(input,['paper-a']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(checked.protocol.screening[0].data_extraction,data_extraction);
+  assert.equal(hasUnsavedReviewChanges(input,{...input,screening:[{...row,data_extraction:null}]}),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'}],'now');
+  assert.deepEqual(snapshot.protocol.screening[0].data_extraction,data_extraction);
+  assert.match(screeningLogCsv(snapshot),/data_extraction_json/);
+  assert.match(screeningLogCsv(snapshot),/Table 3/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:[{...row,data_extraction:null}]}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
+  for(const patch of [{full_text_decision:'exclude'},{data_extraction:{...data_extraction,results:[{...result,source_location:''}]}},{data_extraction:{...data_extraction,results:Array(1)}},{data_extraction:{...data_extraction,results:Array(11).fill(result)}},{data_extraction:{...data_extraction,results:[{...result,reported_result:123}]}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
 });

@@ -6,17 +6,22 @@ import { useAuth } from '@/lib/AuthContext';
 import { findLiteratureDuplicateCandidates } from '@/lib/literature-duplicates.mjs';
 import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
+import ReviewDataExtraction from '@/components/projects/ReviewDataExtraction';
+import ReviewScreeningFlow from '@/components/projects/ReviewScreeningFlow';
+import ReviewSynthesisReadiness from '@/components/projects/ReviewSynthesisReadiness';
+import ReviewResultMatrix from '@/components/projects/ReviewResultMatrix';
+import { buildReviewResultMatrix, reviewResultMatrixCsv } from '@/lib/literature-review-result-matrix.mjs';
 import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
 import {
   emptyReviewProtocol,
   validateReviewProtocol,
   reviewProtocolSnapshot,
   screeningLogCsv,
-  screeningCounts,
+  screeningCounts, fullTextScreeningCounts, BIAS_APPRAISAL_FIELDS,
   REVIEW_TYPES,
   REVIEW_SCREENING_LIMIT,
   isSafeLiteratureSourceUrl,
-  hasUnsavedReviewChanges,
+  hasUnsavedReviewChanges, REVIEW_FIELD_LIMITS, verifyReviewProtocolSave,
 } from '@/lib/literature-review-protocol.mjs';
 
 const FIELD_LABELS = [
@@ -29,8 +34,15 @@ const FIELD_LABELS = [
 ];
 
 export default function LiteratureReview() {
-  const navigate = useNavigate();
   const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private review protocols.</main>;
+  return <OwnedLiteratureReview key={user.id} user={user} />;
+}
+
+function OwnedLiteratureReview({ user }) {
+  const navigate = useNavigate();
+  const saveOperation = useRef(null);
+  const [savePaused, setSavePaused] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const preferredProjectId = searchParams.get('project_id') || '';
   const selectionEpochRef = useRef(0);
@@ -62,6 +74,9 @@ export default function LiteratureReview() {
     selectionEpochRef.current += 1;
     let active = true;
     setLoading(true);
+    saveOperation.current = null;
+    setSaving(false);
+    setSavePaused(false);
     setLoadedForUserId('');
     setProjects([]);
     setPapers([]);
@@ -110,7 +125,7 @@ export default function LiteratureReview() {
         setError('Could not load the requested private project and saved papers. Check access and your connection, then retry.');
       }
     }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; loadEpochRef.current += 1; selectionEpochRef.current += 1; };
+    return () => { active = false; loadEpochRef.current += 1; selectionEpochRef.current += 1; saveOperation.current = null; };
   }, [attempt, preferredProjectId, user?.id]);
 
   const loadMorePapers = async () => {
@@ -174,16 +189,18 @@ export default function LiteratureReview() {
     const saved = selectedProject?.review_protocol;
     const base = emptyReviewProtocol();
     setProtocol(saved && typeof saved === 'object' && !Array.isArray(saved)
-      ? { ...base, ...saved, screening: Array.isArray(saved.screening) ? saved.screening : [] }
+      ? { ...base, ...saved, screening: saved.screening === undefined ? [] : saved.screening }
       : base);
   }, [selectedProject?.id, selectedProject?.review_protocol]);
 
   const updateField = (field, value) => {
+    if (saveOperation.current) return;
     setProtocol(current => ({ ...current, [field]: value }));
     setMessage('');
   };
 
   const updateScreening = (paperId, patch) => {
+    if (saveOperation.current) return;
     setProtocol(current => {
       const screening = Array.isArray(current.screening) ? current.screening : [];
       const previous = screening.find(item => item.paper_id === paperId);
@@ -199,6 +216,7 @@ export default function LiteratureReview() {
   };
 
   const removeScreening = (paperId) => {
+    if (saveOperation.current || !window.confirm('Remove this researcher-authored screening decision?')) return;
     setProtocol(current => ({
       ...current,
       screening: current.screening.filter(item => item.paper_id !== paperId),
@@ -221,23 +239,29 @@ export default function LiteratureReview() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saveOperation.current || savePaused) return;
     const checked = prepare();
     if (!checked) return;
+    const operation = {};
+    saveOperation.current = operation;
     setSaving(true);
     setMessage('');
     const target = selectedProject;
     const epoch = selectionEpochRef.current;
     try {
       const next = { ...checked, updated_at: new Date().toISOString() };
-      const saved = await base44.entities.Project.updateIfUnchanged(target.id, { review_protocol: next }, target.updated_date);
-      if (activeProjectRef.current !== target.id || selectionEpochRef.current !== epoch) return;
+      const saved = await base44.entities.Project.updateIfUnchanged(target.id, { review_protocol: next }, target.updated_date, user.id);
+      if (activeProjectRef.current !== target.id || selectionEpochRef.current !== epoch || saveOperation.current !== operation) return;
+      verifyReviewProtocolSave(saved, target.id, next, papers.map(paper => String(paper.id)));
       setProjects(current => current.map(project => project.id === target.id ? saved : project));
       setMessage('Protocol saved privately in this research project.');
     } catch (failure) {
-      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch) setError(failure?.message || 'The protocol could not be saved. Your changes remain in this editor. Reload before retrying.');
+      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch && saveOperation.current === operation) {
+        setSavePaused(true);
+        setError('Protocol save could not be confirmed. Export your draft and reload saved records before retrying.');
+      }
     } finally {
-      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch) setSaving(false);
+      if (saveOperation.current === operation) { saveOperation.current = null; setSaving(false); }
     }
   };
 
@@ -276,8 +300,24 @@ export default function LiteratureReview() {
     setMessage('Human-reviewed screening log exported. Save separately to persist your decisions in EYLO.');
   };
 
+  const exportResultMatrix = () => {
+    const checked = prepare();
+    if (!checked) return;
+    try {
+      const matrix = buildReviewResultMatrix(checked, papers);
+      const csv = reviewResultMatrixCsv(matrix);
+      const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+      try {
+        const link = document.createElement('a');
+        link.href = url; link.download = 'eylo-extracted-results.csv';
+        document.body.appendChild(link); link.click(); link.remove();
+      } finally { URL.revokeObjectURL(url); }
+      setMessage('Researcher-transcribed result matrix exported. Save separately to persist your decisions in EYLO.');
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Result matrix export failed.'); }
+  };
+
   const startEvidenceOutline = () => {
-    if (!user?.id || loadedForUserId !== user.id || !selectedProject || hasUnsavedChanges) {
+    if (!user?.id || loadedForUserId !== user.id || !selectedProject || hasUnsavedChanges || savePaused || saveOperation.current) {
       setError('Save your review protocol before preparing an editable evidence outline.');
       return;
     }
@@ -293,11 +333,13 @@ export default function LiteratureReview() {
     }
   };
 
-  const screening = Array.isArray(protocol.screening) ? protocol.screening : [];
+  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
+  // Preserve malformed saved logs. Do not treat them as empty or expose numeric totals.
+  const screening = methodsAudit.screeningTotalsAvailable && Array.isArray(protocol.screening) ? protocol.screening : [];
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
+  const fullTextCounts = fullTextScreeningCounts({ screening });
   const duplicateCandidates = findLiteratureDuplicateCandidates(papers);
-  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
   // always use the full screening log rather than the visible subset.
   const visiblePapers = papers.filter(paper => {
@@ -323,7 +365,7 @@ export default function LiteratureReview() {
       </header>
 
       {loading && <p role="status" className="py-8 text-sm text-muted-foreground">Loading your private research workspaces…</p>}
-      {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error} {loading ? null : <button type="button" onClick={() => { if (confirmDiscard()) setAttempt(value => value + 1); }} className="ml-2 underline">Retry load</button>}</p>}
+      {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error} {loading ? null : <button type="button" onClick={() => { if (!saveOperation.current && confirmDiscard()) setAttempt(value => value + 1); }} className="ml-2 underline">Retry load</button>}</p>}
       {pageError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{pageError} Retry the relevant “Load older” control.</p>}
       {hasUnsavedChanges && !loading && <p role="status" className="mb-3 text-xs font-medium text-amber-600 dark:text-amber-400">Unsaved protocol changes — save before leaving this page.</p>}
       {message && <p role="status" className="mb-4 rounded-xl border border-border bg-secondary/40 p-3 text-sm">{message}</p>}
@@ -339,7 +381,7 @@ export default function LiteratureReview() {
             Research project
             <select disabled={saving} aria-label="Select literature review project" value={projectId}
               onChange={event => {
-                if (!confirmDiscard()) return;
+                if (saveOperation.current || !confirmDiscard()) return;
                 const nextProjectId = event.target.value;
                 setProjectId(nextProjectId); setError(''); setMessage('');
                 setSearchParams(current => { const next = new URLSearchParams(current); next.set('project_id', nextProjectId); return next; }, { replace: true });
@@ -370,17 +412,21 @@ export default function LiteratureReview() {
               <label key={field} className={'block text-sm font-medium ' + (type === 'textarea' ? 'sm:col-span-2' : '')}>
                 {label}
                 {type === 'textarea' ? (
-                  <textarea value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
+                  <textarea maxLength={REVIEW_FIELD_LIMITS[field]} value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
                     rows={field === 'search_strings' ? 4 : 3}
                     className="mt-2 block w-full rounded-lg border border-border bg-background p-3 text-sm" />
                 ) : (
-                  <input type="text" value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
+                  <input type="text" maxLength={REVIEW_FIELD_LIMITS[field]} value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
                     className="mt-2 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                 )}
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">{help}</span>
               </label>
             ))}
           </section>
+
+          <ReviewScreeningFlow protocol={protocol} authorizedPaperIds={papers.map(paper => String(paper.id))} />
+          <ReviewResultMatrix key={selectedProject?.id} protocol={protocol} papers={papers} onExport={exportResultMatrix} />
+          {!hasUnsavedChanges && !savePaused && loadedForUserId === user.id && selectedProject?.review_protocol && <ReviewSynthesisReadiness key={selectedProject.id} protocol={savedProtocol} papers={papers} userId={user.id} />}
 
           <section className="mb-6 rounded-xl border border-border bg-card p-5" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>
@@ -396,6 +442,14 @@ export default function LiteratureReview() {
                 </li>
               ))}
             </ul>
+            <div className="mt-4 rounded-lg border border-border p-3">
+              <h3 className="text-sm font-semibold">Recorded title/abstract exclusion reasons</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Counts group exact researcher-entered reasons after trimming whitespace. They are not full-text exclusion counts or a PRISMA flow.</p>
+              {!methodsAudit.exclusionReasonsAvailable ? <p className="mt-2 text-xs">Correct the screening log to view totals.</p> : <>
+                {methodsAudit.exclusionReasons.length > 0 ? <dl className="mt-2 space-y-1 text-sm">{methodsAudit.exclusionReasons.map(item => <div key={item.reason} className="flex items-start justify-between gap-3"><dt className="break-all">{item.reason}</dt><dd className="tabular-nums">{item.count}</dd></div>)}</dl> : <p className="mt-2 text-xs">No recorded reasons.</p>}
+                <p className="mt-2 text-xs">Excluded records without a reason: {methodsAudit.exclusionsWithoutReason}</p>
+              </>}
+            </div>
             {methodsAudit.warnings.length > 0 && (
               <ul role="status" className="mt-3 space-y-1 text-xs text-amber-600 dark:text-amber-400">
                 {methodsAudit.warnings.map(warning => <li key={warning}>{warning}</li>)}
@@ -408,12 +462,17 @@ export default function LiteratureReview() {
               <div>
                 <h2 className="text-base font-semibold"><BookOpen size={16} className="mr-2 inline text-primary" />Title and abstract screening</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided.
-                  These are workspace counts, not a completed PRISMA flow.
+                  {methodsAudit.screeningTotalsAvailable ? <>{counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided. These are workspace counts, not a completed PRISMA flow.</> : 'Screening totals unavailable: the saved log needs correction.'}
                 </p>
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
+            <div className="mt-4 rounded-lg border border-border p-3" aria-label="Full-text assessment totals">
+              <h3 className="text-sm font-semibold">Full-text assessment</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{methodsAudit.screeningTotalsAvailable ? <>Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</> : 'Full-text totals unavailable until the screening log is corrected.'}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Read the original full text before recording eligibility. EYLO does not retrieve or verify the full text here.</p>
+            </div>
+            {methodsAudit.screeningTotalsAvailable ? <>
             <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <label className="block text-sm font-medium" htmlFor="review-paper-search">Find a saved publication
                 <input id="review-paper-search" type="search" value={screeningQuery} onChange={event => setScreeningQuery(event.target.value)}
@@ -474,7 +533,7 @@ export default function LiteratureReview() {
                     ) : (
                       <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-start">
                         <label className="text-xs font-medium">Decision
-                          <select aria-label={`Screening decision for ${paper.title}`} value={record.decision} onChange={event => updateScreening(String(paper.id), { decision: event.target.value })}
+                          <select aria-label={`Screening decision for ${paper.title}`} value={record.decision} disabled={Boolean(record.full_text_decision && record.full_text_decision !== 'not_assessed')} onChange={event => updateScreening(String(paper.id), { decision: event.target.value })}
                             className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-2 text-sm">
                             <option value="undecided">Undecided</option>
                             <option value="include">Include</option>
@@ -482,11 +541,41 @@ export default function LiteratureReview() {
                           </select>
                         </label>
                         <label className="text-xs font-medium">Reason / screening note
-                          <input value={record.reason || ''} onChange={event => updateScreening(String(paper.id), { reason: event.target.value })}
+                          <input maxLength={500} value={record.reason || ''} onChange={event => updateScreening(String(paper.id), { reason: event.target.value })}
                             placeholder={record.decision === 'exclude' ? 'Required reason for exclusion' : 'Human-reviewed note'}
                             className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                         </label>
                         <button type="button" onClick={() => removeScreening(String(paper.id))} aria-label={`Remove ${paper.title || 'publication'} from screening log`} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove</button>
+                        {(record.decision === 'include' || record.full_text_decision) && <div className="space-y-2 rounded-lg border border-border p-3 sm:col-span-3">
+                          <label className="block text-xs font-medium">Full-text decision
+                            <select aria-label={`Full-text decision for ${paper.title}`} value={record.full_text_decision || 'not_assessed'} disabled={Boolean(record.bias_appraisal || record.data_extraction)} onChange={event => {
+                              const next = event.target.value;
+                              if (next === 'not_assessed' && record.full_text_reason && !window.confirm('Clear this full-text assessment and its reason?')) return;
+                              updateScreening(String(paper.id), { full_text_decision: next, full_text_reason: next === 'not_assessed' ? '' : record.full_text_reason || '' });
+                            }} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                              <option value="not_assessed">Not assessed</option>
+                              <option value="include">Include after full-text review</option>
+                              <option value="exclude">Exclude after full-text review</option>
+                              <option value="not_retrieved">Full text not retrieved</option>
+                            </select>
+                          </label>
+                          {record.full_text_decision && record.full_text_decision !== 'not_assessed' && <label className="block text-xs font-medium">Full-text reason or source location (required)
+                            <textarea maxLength={500} rows={2} value={record.full_text_reason || ''} onChange={event => updateScreening(String(paper.id), { full_text_reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/>
+                          </label>}
+                          <p className="text-xs text-muted-foreground">Reset full-text assessment before changing the title/abstract decision. Excluded and not-retrieved records are not included in the editable evidence outline.</p>
+                          {(record.full_text_decision === 'include' || record.data_extraction) && <ReviewDataExtraction value={record.data_extraction} canStart={record.decision === 'include' && record.full_text_decision === 'include' && Boolean(record.full_text_reason?.trim())} onChange={value => updateScreening(String(paper.id), { data_extraction: value })} />}
+                          {(record.full_text_decision === 'include' || record.bias_appraisal) && <div className="space-y-2 border-t border-border pt-3">
+                            <h4 className="text-sm font-semibold">Researcher risk-of-bias appraisal</h4>
+                            <p className="text-xs text-muted-foreground">Record your own assessment with the appropriate instrument and version, outcome or result assessed, tool-specific judgment and source locations. EYLO does not administer or score a validated instrument. One appraisal record per publication; document additional outcomes separately.</p>
+                            {!record.bias_appraisal ? <button type="button" disabled={!record.full_text_reason?.trim()} onClick={() => updateScreening(String(paper.id), { bias_appraisal: { instrument: '', scope: '', judgment: '', rationale: '' } })} className="min-h-11 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add appraisal</button> : <>
+                              {Object.entries({instrument:'Instrument and version',scope:'Outcome or result assessed',judgment:'Tool-specific judgment',rationale:'Domain judgments, rationale and source locations'}).map(([key,label]) => <label key={key} className="block text-xs font-medium">{label}
+                                <textarea rows={key === 'rationale' ? 4 : 2} maxLength={BIAS_APPRAISAL_FIELDS[key]} value={record.bias_appraisal[key] || ''} onChange={event => updateScreening(String(paper.id), {bias_appraisal:{...record.bias_appraisal,[key]:event.target.value}})} className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/>
+                              </label>)}
+                              <button type="button" onClick={() => { if (window.confirm('Remove this researcher-authored risk-of-bias appraisal?')) updateScreening(String(paper.id), { bias_appraisal: null }); }} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove appraisal</button>
+                              <p className="text-xs text-muted-foreground">Remove the appraisal before changing full-text eligibility. All four fields are required to save or export.</p>
+                            </>}
+                          </div>}
+                        </div>}
                       </div>
                     )}
                   </div>
@@ -499,14 +588,15 @@ export default function LiteratureReview() {
                 {loadingMorePapers ? 'Loading older publications…' : 'Load older publications'}
               </button>
             </div>}
+            </> : <p role="alert" className="mt-4 text-sm text-muted-foreground">Screening editing is paused because this log is invalid. No stored decisions have been removed. Reload the saved project or contact support to recover a valid log before saving or exporting.</p>}
           </section>
 
           <div className="mb-8 flex flex-wrap gap-3">
-            <button type="button" disabled={saving || !selectedProject} onClick={save}
+            <button type="button" disabled={saving || savePaused || !selectedProject} onClick={save}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               <Save size={16} aria-hidden="true" />{saving ? 'Saving…' : 'Save protocol to project'}
             </button>
-            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || counts.included === 0} onClick={startEvidenceOutline}
+            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || !methodsAudit.screeningTotalsAvailable || counts.included === 0 || fullTextCounts.included + fullTextCounts.not_assessed === 0} onClick={startEvidenceOutline}
               aria-describedby="review-outline-help"
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-sm font-semibold text-foreground hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
               <BookOpen size={16} aria-hidden="true" />Prepare editable evidence outline
@@ -520,9 +610,9 @@ export default function LiteratureReview() {
               <Download size={16} aria-hidden="true" />Export screening CSV
             </button>
             <p id="review-outline-help" className="basis-full text-xs leading-5 text-muted-foreground">
-              Save a valid protocol with at least one researcher-included publication before preparing a draft. The outline includes recorded source metadata only, opens unsaved in EYLO Create, and requires your review of the original papers.
+              Save a valid protocol with at least one researcher-included publication before preparing a draft. The outline includes recorded source metadata only, excludes full-text exclusions and non-retrieved records, opens unsaved in EYLO Create, and requires your review of the original papers. The CSV includes full-text fields when recorded.
             </p>
-            <button type="button" disabled={saving} onClick={() => { if (confirmDiscard()) setAttempt(value => value + 1); }}
+            <button type="button" disabled={saving} onClick={() => { if (!saveOperation.current && confirmDiscard()) setAttempt(value => value + 1); }}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm">
               <RefreshCw size={15} aria-hidden="true" />Reload saved records
             </button>

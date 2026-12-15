@@ -44,11 +44,13 @@ test('GET private run with owner predicate and private actions', async () => {
     assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
     if (u.pathname === '/rest/v1/eyra_agent_runs') {
       assert.equal(u.searchParams.get('id'), 'eq.' + runId);
-      return reply([{ id: runId, status: 'completed', response_text: 'Done.' }]);
+      assert.match(u.searchParams.get('select'), /user_id/);
+      return reply([{ id: runId, user_id: owner, status: 'completed', response_text: 'Done.' }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
       assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
-      return reply([{ call_id: 'one', status: 'succeeded' }]);
+      assert.match(u.searchParams.get('select'), /user_id,run_id/);
+      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, call_id: 'one', status: 'succeeded' }]);
     }
     throw new Error('Unexpected path ' + u.pathname);
   };
@@ -169,13 +171,17 @@ test('stale running agent run is marked for manual review without replaying tool
       return reply([{ id: runId, status: 'needs_review' }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
-      assert.equal(options.method, 'PATCH');
       assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
       assert.equal(u.searchParams.get('status'), 'eq.started');
+      if (options.method === 'GET') {
+        assert.equal(u.searchParams.get('limit'), '1');
+        return reply([]);
+      }
+      assert.equal(options.method, 'PATCH');
       const body = JSON.parse(options.body);
       assert.equal(body.status, 'needs_review');
       assert.equal(body.error_code, 'STALE_ACTION_OUTCOME_UNVERIFIED');
-      return reply([{ id: 'action-1', status: 'needs_review' }]);
+      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, status: 'needs_review' }]);
     }
     throw new Error('Unexpected URL ' + u);
   };
@@ -190,6 +196,7 @@ test('stale running agent run is marked for manual review without replaying tool
       '/auth/v1/user',
       '/rest/v1/eyra_agent_runs',
       '/rest/v1/eyra_agent_runs',
+      '/rest/v1/eyra_agent_actions',
       '/rest/v1/eyra_agent_actions',
     ]);
     assert.ok(!calls.some(x => x.pathname.includes('/projects') || x.pathname.includes('/openai')));
@@ -299,4 +306,139 @@ test('cancellation and deletion reject mismatched or incomplete mutation receipt
       assert.equal(res.payload.code, expectedCode);
     }
   } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('stale reconciliation rejects corrupt receipts and remaining started actions', async () => {
+  const previousFetch = globalThis.fetch;
+  const actionId = '30000000-0000-4000-8000-000000000001';
+  const good = { id: actionId, user_id: owner, run_id: runId, status: 'needs_review' };
+  try {
+    for (const [receipts, pending, expectProbe] of [
+      [[{ ...good, user_id: runId }], [], false],
+      [[{ ...good, run_id: owner }], [], false],
+      [[{ ...good, status: 'started' }], [], false],
+      [[{ ...good, id: 'invalid' }], [], false],
+      [[good, good], [], false],
+      [[null], [], false],
+      [[], [{ id: actionId }], true],
+      [[good], [{ id: actionId }], true],
+    ]) {
+      let probes = 0;
+      globalThis.fetch = async (url, options = {}) => {
+        const u = new URL(String(url));
+        if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+        assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
+        if (u.pathname === '/rest/v1/eyra_agent_runs') {
+          return reply(options.method === 'GET'
+            ? [{ id: runId, status: 'running', updated_at: new Date(Date.now() - 3600000).toISOString() }]
+            : [{ id: runId, status: 'needs_review' }]);
+        }
+        assert.equal(u.pathname, '/rest/v1/eyra_agent_actions');
+        assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
+        assert.equal(u.searchParams.get('status'), 'eq.started');
+        if (options.method === 'PATCH') return reply(receipts);
+        assert.equal(options.method, 'GET');
+        probes++;
+        return reply(pending);
+      };
+      const res = responseMock();
+      await handler({ method: 'POST', body: { id: runId, action: 'review_stale' },
+        headers: { authorization: 'Bearer fixture' } }, res);
+      assert.equal(res.statusCode, 503);
+      assert.equal(res.payload.code, 'ACTION_REVIEW_INCOMPLETE');
+      assert.equal(probes, expectProbe ? 1 : 0);
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('partial stale reconciliation can be retried without rewriting the parent or replaying tools', async t => {
+  const previous = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previous; });
+  let actionAttempts = 0, parentWrites = 0;
+  let parent = { id: runId, status: 'running', updated_at: new Date(Date.now() - 3600000).toISOString() };
+  globalThis.fetch = async (url, options = {}) => {
+    const u = new URL(String(url));
+    if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+    assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
+    if (u.pathname === '/rest/v1/eyra_agent_runs') {
+      if (options.method === 'GET') return reply([parent]);
+      assert.equal(options.method, 'PATCH');
+      parentWrites++;
+      parent = { ...parent, ...JSON.parse(options.body) };
+      return reply([parent]);
+    }
+    assert.equal(u.pathname, '/rest/v1/eyra_agent_actions');
+    assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
+    assert.equal(u.searchParams.get('status'), 'eq.started');
+    if (options.method === 'PATCH') {
+      actionAttempts++;
+      return actionAttempts === 1 ? reply({}, 503) : reply([]);
+    }
+    assert.equal(options.method, 'GET');
+    return reply([]);
+  };
+  const request = { method: 'POST', body: { id: runId, action: 'review_stale' }, headers: { authorization: 'Bearer fixture' } };
+  const first = responseMock();
+  await handler(request, first);
+  assert.equal(first.statusCode, 503);
+  assert.equal(first.payload.code, 'ACTION_REVIEW_INCOMPLETE');
+  const second = responseMock();
+  await handler(request, second);
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.payload.recovery, 'manual_inspection_only');
+  assert.equal(parentWrites, 1);
+  assert.equal(actionAttempts, 2);
+  parent.error_code = 'OTHER_FAILURE';
+  const third = responseMock();
+  await handler(request, third);
+  assert.equal(third.statusCode, 409);
+  assert.equal(actionAttempts, 2);
+});
+
+test('history rejects ambiguous or foreign run receipts before exposing data or fetching actions', async t => {
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior;});
+  const good={id:runId,user_id:owner,status:'completed',response_text:'private content'};
+  for(const rows of [[null],[{...good,user_id:runId}],[{...good,user_id:undefined}],[{...good,id:owner}],[{...good,id:[runId]}],[good,good]]){
+    let actionReads=0;
+    globalThis.fetch=async url=>{
+      const path=new URL(String(url)).pathname;
+      if(path==='/auth/v1/user')return reply({id:owner});
+      if(path==='/rest/v1/eyra_agent_runs')return reply(rows);
+      actionReads++;return reply([]);
+    };
+    const res=responseMock();
+    await handler({method:'GET',query:{id:runId},headers:{authorization:'Bearer fixture'}},res);
+    assert.equal(res.statusCode,503);
+    assert.equal(res.payload.code,'AGENT_LEDGER_UNAVAILABLE');
+    assert.doesNotMatch(JSON.stringify(res.payload),/private content/);
+    assert.equal(actionReads,0);
+  }
+});
+test('history refuses foreign and duplicate actions and returns only projected public response fields',async t=>{
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior;});
+  const actionId='30000000-0000-4000-8000-000000000001';
+  const good={id:actionId,user_id:owner,run_id:runId,status:'succeeded',call_id:'one',secret:'private metadata'};
+  for(const actions of [[null],[{...good,user_id:runId}],[{...good,run_id:owner}],[{...good,id:undefined}],[good,good],Array(9).fill(good),[good]]){
+    globalThis.fetch=async url=>{
+      const path=new URL(String(url)).pathname;
+      if(path==='/auth/v1/user')return reply({id:owner});
+      if(path==='/rest/v1/eyra_agent_runs')return reply([{id:runId,user_id:owner,status:'completed',secret:'private metadata'}]);
+      return reply(actions);
+    };
+    const res=responseMock();
+    await handler({method:'GET',query:{id:runId},headers:{authorization:'Bearer fixture'}},res);
+    if(actions.length===1&&actions[0]===good){
+      assert.equal(res.statusCode,200);
+      assert.deepEqual(res.payload.run,{id:runId,status:'completed'});
+      assert.deepEqual(res.payload.actions,[{id:actionId,call_id:'one',status:'succeeded'}]);
+    }else{
+      assert.equal(res.statusCode,503);
+      assert.equal(res.payload.code,'AGENT_LEDGER_UNAVAILABLE');
+    }
+    assert.doesNotMatch(JSON.stringify(res.payload),/private metadata/);
+  }
 });

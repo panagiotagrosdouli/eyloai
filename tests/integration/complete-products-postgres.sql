@@ -38,7 +38,11 @@ do $$declare first_goal jsonb;retry_goal jsonb;begin
     perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
     raise exception 'Onboarding RPC accepted a different expected owner';
   exception when insufficient_privilege then null; end;
-  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title'='Wrong owner sentinel'),'mismatched expected owner leaves no goal row');
+  begin
+    perform public.save_onboarding_life_goal(null::uuid,'Null owner sentinel','research');
+    raise exception 'Onboarding RPC accepted a missing expected owner';
+  exception when insufficient_privilege then null; end;
+  perform pg_temp.verify_products((select count(*)=0 from life_goals where data->>'title' in ('Wrong owner sentinel','Null owner sentinel')),'mismatched or missing expected owner leaves no goal row');
   first_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
   retry_goal := public.save_onboarding_life_goal(auth.uid(),'Finish my literature review','research');
   perform pg_temp.verify_products(first_goal->>'id'=retry_goal->>'id','onboarding goal retry returns the canonical goal');

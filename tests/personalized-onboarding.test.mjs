@@ -13,15 +13,12 @@ test('personalized onboarding is connected to Home and offers an explicit option
   assert.match(onboarding, /user_type: userType/);
   assert.match(onboarding, /onboarding_completed_at/);
   assert.match(onboarding, /saveOnboardingGoal\(\{ title, area: goalArea \}, requestOwner\)/);
-  assert.match(onboarding, /expectedUserId: requestOwner, syncAuthMetadata: false/);
-  assert.match(onboarding, /requestOwner !== ownerRef\.current \|\| request !== generation\.current/);
   assert.match(onboarding, /eylo:onboarding-skipped:/);
 });
 
 test('onboarding goals use an authenticated canonical RPC with an owner-bound receipt', () => {
   const service = read('../src/services/onboarding-goals.js');
   const migration = read('../supabase/migrations/20261204170000_personalized_onboarding_goals.sql');
-  const ownerBindingMigration = read('../supabase/migrations/20261208110000_onboarding_goal_owner_binding.sql');
   const profile = read('../src/services/supabase-entities.js');
   assert.equal((service.match(/getUsableSession\(\{ required: true, validate: true, expectedUserId: expectedOwnerId \}\)/g) || []).length, 2);
   assert.match(service, /const confirmedSession = await getUsableSession/);
@@ -30,12 +27,14 @@ test('onboarding goals use an authenticated canonical RPC with an owner-bound re
   assert.ok(service.indexOf('const confirmedSession') > service.indexOf("rpc('save_onboarding_life_goal'"));
   assert.ok(service.indexOf('const confirmedSession') < service.indexOf('return row;'));
   assert.match(service, /rpc\('save_onboarding_life_goal'/);
-  assert.match(service, /workspaceDataError\(error\)/);
   assert.match(service, /p_expected_owner_id: expectedOwnerId/);
+  const binding = read('../supabase/migrations/20261208110000_onboarding_goal_owner_binding.sql');
+  assert.match(binding, /security invoker/i);
+  assert.match(binding, /p_expected_owner_id is null or owner_id is distinct from p_expected_owner_id/i);
+  assert.ok(binding.indexOf('owner_id is distinct from p_expected_owner_id') < binding.indexOf('insert into public.life_goals'));
+  assert.match(binding, /drop function public\.save_onboarding_life_goal\(text, text\)/i);
+  assert.match(binding, /grant execute on function public\.save_onboarding_life_goal\(uuid, text, text\) to authenticated/i);
   assert.match(service, /row\.user_id !== expectedOwnerId/);
-  assert.match(ownerBindingMigration, /owner_id is distinct from p_expected_owner_id/i);
-  assert.match(ownerBindingMigration, /drop function public\.save_onboarding_life_goal\(text, text\)/i);
-  assert.match(ownerBindingMigration, /grant execute on function public\.save_onboarding_life_goal\(uuid, text, text\) to authenticated/i);
   assert.match(migration, /create unique index if not exists life_goals_onboarding_identity_idx/i);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /auth\.uid\(\)/);

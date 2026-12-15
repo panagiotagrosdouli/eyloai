@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords } from '../src/lib/research-records.mjs';
+import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords, researchDeadlineInventory } from '../src/lib/research-records.mjs';
 const id = 'a0000000-0000-4000-8000-000000000001';
 const entry = (kind = 'journal') => ({ ...createResearchRecord(kind, id, '2026-11-13'), title: 'Private record', observation: 'Observed measurements', hypothesis: 'A testable hypothesis', method: 'Predefined comparison', venue: 'User-supplied venue' });
 test('project patches preserve independent workspaces and unknown record metadata', () => {
@@ -38,4 +38,43 @@ test('deletion removes the exact record and portable export is scoped and disclo
  assert.equal('unrelated' in out, false); assert.match(out.disclosure, /not an immutable/);
  assert.deepEqual(readResearchRecords('experiments', project), []);
  assert.throws(() => readResearchRecords('unknown', project));
+});
+
+import { researchDraftChanged, verifiedResearchWrite } from '../src/lib/research-records.mjs';
+
+test('reload detects edits, deletes and insert collisions without depending on JSON key order', () => {
+  const before = { ...entry(), future: { a: 1, b: 2 } };
+  assert.equal(researchDraftChanged([{ ...before, future: { b: 2, a: 1 } }], id, before), false);
+  assert.equal(researchDraftChanged([{ ...before, observation: 'Changed' }], id, before), true);
+  assert.equal(researchDraftChanged([], id, before), true);
+  assert.equal(researchDraftChanged([], id, null), false);
+  assert.equal(researchDraftChanged([before], id, null), true);
+});
+
+test('record confirmations bind the project, owner, version and entire ordered collection', () => {
+  const original = { id: 'one', user_id: 'owner', updated_date: '2026-01-01T00:00:00Z' };
+  const patch = researchRecordPatch('journal', original, entry());
+  const saved = { ...original, ...patch, updated_date: '2026-01-02T00:00:00Z' };
+  const verify = changed => verifiedResearchWrite('journal', original, 'owner', patch, { ...saved, ...changed });
+  assert.deepEqual(verify({}), [entry()]);
+  for (const change of [{ id: 'two' }, { user_id: 'other' }, { updated_date: original.updated_date },
+    { updated_date: 'invalid' }, { research_journal: [] }, { research_journal: [{ ...entry(), title: 'Unexpected' }] }]) {
+    assert.throws(() => verify(change), /could not be confirmed/);
+  }
+  const deletion = researchRecordPatch('journal', saved, entry(), true);
+  assert.throws(() => verifiedResearchWrite('journal', saved, 'owner', deletion, { ...original, updated_date: '2026-01-03T00:00:00Z' }));
+  for (const key of ['constructor', 'toString', '__proto__']) assert.throws(() => readResearchRecords(key, {}));
+});
+
+test('deadline inventory keeps accepted manuscripts actionable and omits terminal records', () => {
+  const records = [
+    {...entry('publications'),status:'revision',due_date:'2026-12-14'},
+    {...entry('publications'),id:'b0000000-0000-4000-8000-000000000001',status:'accepted',due_date:'2026-12-15'},
+    {...entry('publications'),id:'c0000000-0000-4000-8000-000000000001',status:'published',reference:'DOI supplied by user',due_date:'2026-12-16'},
+    {...entry('publications'),id:'d0000000-0000-4000-8000-000000000001',status:'draft',due_date:''},
+  ];
+  const r=researchDeadlineInventory('publications',{publication_records:records},'2026-12-15');
+  assert.equal(r.overdue[0].days,-1);assert.equal(r.upcoming[0].days,0);
+  assert.equal(r.withoutDeadline,1);assert.equal(r.closedRecords,1);
+  assert.throws(()=>researchDeadlineInventory('publications',{publication_records:records},'2026-02-30'),/Invalid reference/);
 });

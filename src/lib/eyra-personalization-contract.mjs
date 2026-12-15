@@ -14,7 +14,7 @@ export function normalizeDailyMission(value) {
     throw new Error('EYRA returned a mission that did not match the required structure. Try again.');
   }
 
-  const tasks = value.tasks.map((task) => {
+  const tasks = Array.from(value.tasks, (task) => {
     const text = boundedText(task?.task, 240);
     if (!text || !MISSION_TYPES.has(task?.type)
       || !Number.isSafeInteger(task?.estimated_minutes)

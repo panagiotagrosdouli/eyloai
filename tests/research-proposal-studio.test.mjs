@@ -4,7 +4,7 @@ import {
   bibliographyForProposal,
   buildResearchProposalPrompt,
   exportResearchProposalMarkdown,
-  hasProposalSaveReceipt,
+  hasProposalSaveReceipt, hasCurrentProposalReview, PROPOSAL_REVIEW_SCHEMA_KEY,
   METHODOLOGY_TOPICS,
   PROPOSAL_CLAIM_KINDS,
   PROPOSAL_SECTIONS,
@@ -40,11 +40,11 @@ test('proposal authorization includes only papers linked to the current project'
 
 test('proposal schema requires all sections, methodology topics and typed, traceable claims', () => {
   assert.deepEqual(RESEARCH_PROPOSAL_SCHEMA.required, ['sections', 'methodology_plan']);
-  assert.equal(PROPOSAL_SECTIONS.length, 23);
+  assert.equal(PROPOSAL_SECTIONS.length, 65);
   assert.equal(Object.keys(RESEARCH_PROPOSAL_SCHEMA.properties.methodology_plan.properties).length, METHODOLOGY_TOPICS.length);
   assert.deepEqual(PROPOSAL_CLAIM_KINDS, ['source_fact', 'interpretation', 'proposal', 'open_question']);
   const checked = validateResearchProposalDraft(validProposal(), [papers[0]]);
-  assert.equal(checked.sections.length, 23);
+  assert.equal(checked.sections.length, 65);
   assert.deepEqual(Object.keys(checked.methodology_plan), METHODOLOGY_TOPICS.map(topic => topic.id));
 });
 
@@ -142,4 +142,92 @@ test('marking a section or methodology topic not applicable suppresses its prese
   const methodologyPlan = { ...checked.methodology_plan, approach: { status: 'not_applicable', claims: [{ heading: '', text: 'Hidden proposed approach', kind: 'proposal', source_ids: [] }] } };
   const markdown = exportResearchProposalMarkdown({ question: 'Question', researchType: 'other', sections, methodologyPlan, bibliography: [] });
   assert.doesNotMatch(markdown, /Hidden until status changes|Hidden proposed approach/);
+});
+
+test('proposal rejects coerced, empty and sparse citation identifiers in sections and methodology', () => {
+  const selected = [{ id: '42' }, { id: 'paper-a' }];
+  const invalid = [[42], [['42']], [true], [null], [''], ['   '], Array(1)];
+  for (const ids of invalid) {
+    const sectionDraft = validProposal();
+    sectionDraft.sections.find(section => section.section_id === 'background').claims[0].source_ids = ids;
+    assert.throws(() => validateResearchProposalDraft(sectionDraft, selected), /invalid source identifier/);
+    const methodDraft = validProposal();
+    methodDraft.methodology_plan.approach = {
+      status: 'drafted',
+      claims: [{ heading: 'Method', text: 'Proposed method', kind: 'proposal', source_ids: ids }],
+    };
+    assert.throws(() => validateResearchProposalDraft(methodDraft, selected), /invalid source identifier/);
+  }
+  assert.deepEqual(validateResearchProposalDraft(validProposal('42'), [{ id: 42 }])
+    .sections.find(section => section.section_id === 'background').claims[0].source_ids, ['42']);
+});
+
+test('missing or malformed selected record IDs cannot authorize generated citations', () => {
+  for (const [id, record] of [['undefined', {}], ['null', { id: null }], ['true', { id: true }], ['42', { id: ['42'] }], ['NaN', { id: NaN }]]) {
+    assert.throws(() => validateResearchProposalDraft(validProposal(id), [record]), /not selected/);
+  }
+});
+
+test('sparse claim lists fail validation rather than surviving as missing statements', () => {
+  const sectionDraft = validProposal();
+  sectionDraft.sections.find(section => section.section_id === 'background').claims = Array(1);
+  assert.throws(() => validateResearchProposalDraft(sectionDraft, [papers[0]]), /invalid statement/);
+  const methodDraft = validProposal();
+  methodDraft.methodology_plan.approach = { status: 'drafted', claims: Array(1) };
+  assert.throws(() => validateResearchProposalDraft(methodDraft, [papers[0]]), /invalid statement/);
+});
+
+const original23SectionIds = ["research_title","abstract","background","problem_statement","research_gap","scientific_rationale","research_objectives","research_questions","hypotheses","literature_context","conceptual_framework","research_methodology","study_design","sampling_and_data_sources","data_collection","data_analysis_plan","ethical_considerations","data_management_reproducibility","expected_contributions","research_limitations","risk_management","research_timeline","bibliography"];
+const previous35SectionIds = ["research_title","abstract","background","problem_statement","research_gap","scientific_rationale","research_objectives","research_questions","hypotheses","literature_context","theoretical_framework","conceptual_framework","research_methodology","study_design","sampling_and_data_sources","sample_size_justification","variables_and_instruments","data_collection","data_analysis_plan","validation_methods","ethical_considerations","data_management_reproducibility","reproducibility","expected_contributions","research_limitations","risk_management","research_timeline","budget","work_packages","deliverables","milestones","impact","dissemination","bibliography","appendices"];
+const master65SectionIds = ["research_title","applicant_details","institutional_information","abstract","executive_summary","keywords","introduction","background","problem_statement","literature_context","state_of_the_art","research_gap","scientific_rationale","research_novelty","research_aim","research_objectives","research_questions","hypotheses","theoretical_framework","conceptual_framework","research_methodology","study_design","study_setting","study_population","sampling_and_data_sources","sample_size_justification","recruitment","variables_and_instruments","measurement_instruments","data_collection","experimental_procedures","data_analysis_plan","qualitative_analysis_plan","validation_methods","quality_assurance","ethical_considerations","consent","privacy","data_management_reproducibility","open_science","reproducibility","expected_contributions","impact","societal_impact","economic_impact","innovation_potential","research_limitations","risk_management","mitigation_measures","research_resources","project_organization","team_responsibilities","work_packages","deliverables","milestones","research_timeline","budget","budget_justification","dissemination","communication","exploitation","sustainability","bibliography","appendices","supporting_documents"];
+
+test('expanded proposal requires all 65 unique sections and retains both historical catalogs', () => {
+  const ids = PROPOSAL_SECTIONS.map(section => section.id);
+  assert.deepEqual(ids, master65SectionIds);
+  assert.equal(new Set(ids).size, 65);
+  for (const prior of [original23SectionIds, previous35SectionIds]) {
+    assert.ok(prior.every(id => ids.includes(id)));
+    const draft = validProposal();
+    draft.sections = draft.sections.filter(section => prior.includes(section.section_id));
+    assert.equal(draft.sections.length, prior.length);
+    assert.throws(() => validateResearchProposalDraft(draft, [papers[0]]), /omitted a required/);
+  }
+  assert.deepEqual(RESEARCH_PROPOSAL_SCHEMA.properties.sections.items.properties.section_id.enum, ids);
+});
+
+test('legacy 23 and 35 section exports retain saved combined text without inventing split content', () => {
+  for (const prior of [original23SectionIds, previous35SectionIds]) {
+    const legacy = validProposal().sections.filter(section => prior.includes(section.section_id));
+    legacy.find(section => section.section_id === 'conceptual_framework').claims = [
+      { heading: '', text: 'Original researcher framework', kind: 'proposal', source_ids: [], origin: 'researcher' }
+    ];
+    legacy.find(section => section.section_id === 'sampling_and_data_sources').claims = [
+      { heading: '', text: 'Original combined sampling and population note', kind: 'proposal', source_ids: [], origin: 'researcher' }
+    ];
+    const markdown = exportResearchProposalMarkdown({ question: 'Legacy question', researchType: 'other', sections: legacy, methodologyPlan: validProposal().methodology_plan, bibliography: [] });
+    assert.match(markdown, /Original researcher framework/);
+    assert.equal(markdown.split('Original combined sampling and population note').length, 2);
+    for (const definition of PROPOSAL_SECTIONS.filter(section => !prior.includes(section.id))) {
+      assert.ok(markdown.includes('## ' + definition.label + '\n\n_Requires researcher input._'), definition.id);
+    }
+    assert.equal(legacy.length, prior.length);
+  }
+});
+
+test('proposal prompt distinguishes general template from official requirements and leaves unknown applicant facts unresolved', () => {
+  const prompt = buildResearchProposalPrompt({ question: 'Question', researchType: 'other', papers: [] });
+  assert.match(prompt, /not an official institution or funding-call checklist/);
+  assert.match(prompt, /Do not invent applicant names, affiliations/);
+  assert.match(prompt, /leave those sections as needs_input/);
+});
+
+test('export approval is valid only for the current proposal contract and exact revision', () => {
+  const review = {approved:true, scope:'export', draft_revision:4, schema_key:PROPOSAL_REVIEW_SCHEMA_KEY};
+  assert.equal(hasCurrentProposalReview(review,4),true);
+  assert.equal(JSON.parse(PROPOSAL_REVIEW_SCHEMA_KEY).sections.length,65);
+  for (const old of [{...review,schema_key:undefined},{...review,schema_key:'legacy-23'},{...review,scope:'preview'},{...review,draft_revision:'4'},{...review,approved:false},null]) assert.equal(hasCurrentProposalReview(old,4),false);
+  const legacy35 = JSON.stringify({ ...JSON.parse(PROPOSAL_REVIEW_SCHEMA_KEY), sections: previous35SectionIds.map(id => [id, PROPOSAL_SECTIONS.find(section => section.id === id).label]) });
+  assert.equal(hasCurrentProposalReview({...review,schema_key:legacy35},4),false);
+  assert.equal(hasCurrentProposalReview(review,5),false);
+  assert.equal(hasCurrentProposalReview({...review,draft_revision:-1},-1),false);
 });

@@ -315,6 +315,7 @@ try {
       }
       const row = {
         id: randomUUID(),
+        ...(table === "notes" ? {version: 1} : {}),
         created_date: now(),
         updated_date: now(),
         ...(table === "eylo_connections" || table === "eylo_team_invites"
@@ -327,7 +328,7 @@ try {
       rows = [row];
     } else if (req.method() === "PATCH") {
       rows.forEach((row) =>
-        Object.assign(row, req.postDataJSON(), { updated_date: now() }),
+        Object.assign(row, req.postDataJSON(), { updated_date: now(), ...(table === "notes" ? {version: row.version + 1} : {}) }),
       );
     } else if (req.method() === "DELETE")
       tables[table] = tables[table].filter((row) => !matches(row));
@@ -354,6 +355,11 @@ try {
   // Wait for the actual authenticated navigation; click completion does not
   // wait for asynchronous Supabase sign-in/session persistence.
   await page.waitForURL(url => url.pathname !== "/login");
+  if (process.env.EYLO_DIRECTORY_ROUTES === "1") {
+    const { verifyDirectoryRoutes, verifyResearchRecords } = await import("./fixtures/directory-routes.mjs");
+    await verifyResearchRecords(page, host, tables.projects[0].id);
+    await verifyDirectoryRoutes(page, host, tables.projects[0].id);
+  }
   await page.goto(host + "/tools");
   // Regression: outside-click handling must not dismiss the mobile directory
   // while a keyboard or touch user focuses and types into its search.
@@ -554,10 +560,14 @@ try {
     await page.getByLabel("Cell A1", { exact: true }).fill("2");
     await page.getByLabel("Cell A2", { exact: true }).fill("3");
     await page.getByLabel("Cell B1", { exact: true }).fill("=SUM(A1:A2)");
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isDisabled(), true);
     await page
       .getByRole("button", { name: "Save Spreadsheets", exact: true })
       .click();
     await page.getByText("Spreadsheets saved.", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isEnabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isEnabled(), true);
     await page.reload();
     assert.equal(
       await page.getByLabel("Cell B1", { exact: true }).inputValue(),
@@ -575,6 +585,52 @@ try {
     console.log(
       "PASS fixture: Spreadsheet real cell editing, saved formula, reload and evaluated aggregate.",
     );
+    await page.goto(host + "/notes");
+    await page.getByRole("heading", { name: "Notes", exact: true }).waitFor();
+    await page.getByLabel("Note title", { exact: true }).fill("First save fixture note");
+    await page.getByLabel("Note content", { exact: true }).fill("First revision");
+    await page.getByPlaceholder("methods, grant, reading").fill("portable-fixture");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.getByRole("heading", { name: "Version history", exact: true }).waitFor();
+    const firstSavedNote = tables.notes.find(row => row.data?.title === "First save fixture note");
+    assert.ok(firstSavedNote, "first save created a canonical note");
+    const firstSavedId = firstSavedNote.id;
+    await page.getByLabel("Note content", { exact: true }).fill("Second revision");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.waitForFunction(() => document.body.innerText.includes("Version history updates when note content changes."));
+    assert.equal(tables.notes.filter(row => row.data?.title === "First save fixture note").length, 1);
+    assert.equal(tables.notes.find(row => row.id === firstSavedId).data.content, "Second revision");
+    await page.reload();
+    await page.getByRole("button", { name: /First save fixture note/ }).click();
+    assert.equal(await page.getByLabel("Note content", { exact: true }).inputValue(), "Second revision");
+    console.log("PASS fixture: Notes first-save receipt adopts the saved record, next edit updates that record, and reload restores its content.");
+    // Export only the saved note selected by the visible tag filter.
+    await page.getByRole("button",{name:"portable-fixture",exact:true}).click();
+    const notesExportButton=page.getByRole("button",{name:"Export visible saved notes (.json)",exact:true});
+    await notesExportButton.waitFor();
+    assert.equal(await notesExportButton.isEnabled(),true);
+    page.once("dialog",dialog=>dialog.dismiss());
+    await notesExportButton.click();
+    assert.equal(await page.getByText("Local download requested. No notes changed.",{exact:true}).count(),0);
+    const notesDownloadEvent=page.waitForEvent("download");
+    page.once("dialog",dialog=>dialog.accept());
+    await notesExportButton.click();
+    const notesDownload=await notesDownloadEvent;
+    assert.equal(notesDownload.suggestedFilename(),"eylo-notes-snapshot.json");
+    const notesStream=await notesDownload.createReadStream();
+    assert.ok(notesStream);
+    const noteChunks=[];
+    for await(const chunk of notesStream)noteChunks.push(chunk);
+    const portableNotes=JSON.parse(Buffer.concat(noteChunks).toString("utf8"));
+    assert.equal(portableNotes.format,"eylo-notes-snapshot-v1");
+    assert.equal(portableNotes.count,1);
+    assert.deepEqual(portableNotes.notes,[{title:"First save fixture note",content:"Second revision",tags:["portable-fixture"],version:tables.notes.find(row=>row.id===firstSavedId).version,updatedAt:new Date(tables.notes.find(row=>row.id===firstSavedId).updated_date).toISOString()}]);
+    assert.ok(!JSON.stringify(portableNotes).includes(user.id));
+    assert.ok(!JSON.stringify(portableNotes).includes(firstSavedId));
+    assert.ok(!JSON.stringify(portableNotes).includes("Private offline memory canary supplied by user."));
+    assert.equal(tables.notes.find(row=>row.id===firstSavedId).data.content,"Second revision");
+    console.log("PASS fixture: Notes confirms local export, respects a visible tag filter and downloads exact saved content without other note or account IDs.");
+
     await page.goto(host + "/tools/memory");
     await page.getByRole("button", { name: "Load my saved sources" }).click();
     await page
@@ -639,6 +695,30 @@ try {
     assert.equal(deadline.data.all_day,true);
     assert.equal(deadline.data.start_at,firstDate+"T00:00:00.000Z");
     assert.equal(deadline.data.end_at,endDate+"T00:00:00.000Z");
+    // Download the saved occurrence, not an unsaved editor draft.
+    await page.getByLabel("Title",{exact:true}).fill("Unsaved calendar draft canary");
+    const calendarExportButton = page.getByRole("button",{name:"Export calendar (.ics)",exact:true});
+    await calendarExportButton.waitFor();
+    assert.equal(await calendarExportButton.isEnabled(),true);
+    const calendarDownloadEvent = page.waitForEvent("download");
+    page.once("dialog", dialog => dialog.accept());
+    await calendarExportButton.click();
+    const calendarDownload = await calendarDownloadEvent;
+    assert.equal(calendarDownload.suggestedFilename(),"eylo-calendar.ics");
+    const calendarStream = await calendarDownload.createReadStream();
+    assert.ok(calendarStream);
+    const calendarChunks = [];
+    for await (const chunk of calendarStream) calendarChunks.push(chunk);
+    const calendarText = Buffer.concat(calendarChunks).toString("utf8");
+    assert.ok(calendarText.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
+    assert.ok(calendarText.includes("DTSTART;VALUE=DATE:"+firstDate.replace(/-/g,"")+"\r\n"));
+    assert.ok(calendarText.includes("DTEND;VALUE=DATE:"+endDate.replace(/-/g,"")+"\r\n"));
+    assert.ok(calendarText.includes("UID:"+deadline.id+"@calendar.eyloai.vercel.app\r\n"));
+    assert.ok(calendarText.includes("SUMMARY:Reviewed floating deadline\r\n"));
+    for (const excluded of ["Unsaved calendar draft canary","Supplied official deadline",user.id,"VALARM","RRULE"]) assert.ok(!calendarText.includes(excluded));
+    assert.equal(deadline.data.title,"Reviewed floating deadline");
+    await page.getByLabel("Title",{exact:true}).fill("Reviewed floating deadline");
+    console.log("PASS fixture: Calendar browser downloads saved iCalendar occurrence with floating dates and omits unsaved text, description and owner ID. External calendar import is not exercised.");
     await capture("calendar-all-day-mobile");
     console.log("PASS fixture: conference all-day date at UTC month boundary stays on day1 and survives Calendar editing in America/Los_Angeles.");
     await page.goto(host + "/tools/self-healing");
@@ -789,7 +869,7 @@ try {
   const failedRequestId = supervisionRpcCalls.at(-1)?.p_request_id;
   assert.match(failedRequestId ?? "", /^[0-9a-f-]{36}$/i, "submission assigned an idempotency key");
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Share review snapshot", exact: true }).click();
+  await page.getByRole("button", { name: "Retry exact submission", exact: true }).click();
   await page.getByText("Review snapshot shared.", { exact: true }).waitFor();
   const retryPayload = supervisionRpcCalls.at(-1);
   assert.equal(retryPayload.p_request_id, failedRequestId,
@@ -858,9 +938,12 @@ try {
     "PASS fixture: Peer Review explicit snapshot sharing to an accepted connection; real draft privacy SQL checked separately.",
   );
   await page.goto(host + "/offline");
-  await page
-    .getByLabel("Offline passphrase")
-    .fill("Fixture offline passphrase");
+  // The account-bound Offline component deliberately remounts on session restoration.
+  // Wait for the authenticated prepare control before entering a private passphrase.
+  const prepareSnapshot = page.getByRole("button", { name: "Prepare encrypted snapshot while online", exact: true });
+  await prepareSnapshot.and(page.locator(":enabled")).waitFor();
+  await page.getByLabel("Offline passphrase").fill("Fixture offline passphrase");
+  assert.equal(await page.getByLabel("Offline passphrase").inputValue(), "Fixture offline passphrase");
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Prepare encrypted snapshot while online" })

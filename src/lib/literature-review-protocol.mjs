@@ -1,12 +1,31 @@
+import { validateReviewExtraction, extractionDraftKey } from './literature-review-extraction.mjs';
+
 // Human-authored protocol, not an AI-generated claim of PRISMA compliance.
 // Persisted as a user-owned Project JSONB field through existing Supabase RLS.
 export const REVIEW_PROTOCOL_VERSION = 1;
 export const REVIEW_TYPES = Object.freeze(['scoping', 'systematic', 'narrative']);
 export const SCREENING_DECISIONS = Object.freeze(['undecided', 'include', 'exclude']);
+export const FULL_TEXT_DECISIONS = Object.freeze(['not_assessed', 'include', 'exclude', 'not_retrieved']);
 export const REVIEW_SCREENING_LIMIT = 100;
+export const REVIEW_FIELD_LIMITS = Object.freeze({ question: 500, search_databases: 1000, search_strings: 6000, search_date: 20, inclusion_criteria: 4000, exclusion_criteria: 4000, methods_notes: 4000 });
 
 function clean(value, limit = 6000) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
+}
+
+// Store the researcher's own tool-specific terminology; do not map unlike
+// appraisal instruments to a shared risk score or infer an overall judgment.
+export const BIAS_APPRAISAL_FIELDS = Object.freeze({ instrument: 200, scope: 500, judgment: 200, rationale: 2000 });
+
+export function validateBiasAppraisal(input) {
+  const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['Invalid risk-of-bias appraisal.'], value: null };
+  if (Object.keys(input).some(key => !Object.hasOwn(BIAS_APPRAISAL_FIELDS, key))) errors.push('Unknown appraisal field.');
+  const value = Object.fromEntries(Object.entries(BIAS_APPRAISAL_FIELDS).map(([field, limit]) => {
+    if (typeof input[field] !== 'string' || !input[field].trim() || input[field].length > limit) errors.push('Record a valid appraisal ' + field + '.');
+    return [field, clean(input[field], limit)];
+  }));
+  return { ok: errors.length === 0, errors, value };
 }
 
 export function emptyReviewProtocol() {
@@ -31,6 +50,13 @@ export function emptyReviewProtocol() {
  */
 export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['Invalid protocol format.'], protocol: emptyReviewProtocol() };
+  if (input.version !== undefined && input.version !== REVIEW_PROTOCOL_VERSION) errors.push('Unsupported protocol version.');
+  if (input.review_type !== undefined && !REVIEW_TYPES.includes(input.review_type)) errors.push('Invalid review type.');
+  if (input.screening !== undefined && !Array.isArray(input.screening)) errors.push('Invalid screening log.');
+  for (const [field, limit] of Object.entries(REVIEW_FIELD_LIMITS)) {
+    if (input[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > limit)) errors.push('Invalid or oversized ' + field + '.');
+  }
   const validIds = new Set(authorizedPaperIds.map(String));
   const result = {
     version: REVIEW_PROTOCOL_VERSION,
@@ -64,7 +90,8 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   const records = Array.isArray(input.screening) ? input.screening : [];
   if (records.length > REVIEW_SCREENING_LIMIT) errors.push(`Screen a maximum of ${REVIEW_SCREENING_LIMIT} saved papers per protocol.`);
   for (const item of records.slice(0, REVIEW_SCREENING_LIMIT)) {
-    const paperId = clean(item?.paper_id, 150);
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.paper_id !== 'string' || item.paper_id.length > 150 || item.paper_id !== item.paper_id.trim()) { errors.push('Invalid screening record identifier.'); continue; }
+    const paperId = item.paper_id;
     if (!paperId || !validIds.has(paperId)) {
       errors.push('One screening record is not in your authorized saved Library.');
       continue;
@@ -74,10 +101,34 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
       continue;
     }
     seen.add(paperId);
-    const decision = SCREENING_DECISIONS.includes(item?.decision) ? item.decision : 'undecided';
+    if (!SCREENING_DECISIONS.includes(item.decision)) { errors.push('Invalid screening decision.'); continue; }
+    const decision = item.decision;
+    if (item.reason !== undefined && (typeof item.reason !== 'string' || item.reason.length > 500)) errors.push('Invalid or oversized screening reason.');
     const reason = clean(item?.reason, 500);
     if (decision === 'exclude' && !reason) errors.push('Record a reason for each excluded study.');
-    result.screening.push({ paper_id: paperId, decision, reason });
+    const fullTextDecision = item.full_text_decision === undefined ? 'not_assessed' : item.full_text_decision;
+    const fullTextReason = clean(item.full_text_reason, 500);
+    if (!FULL_TEXT_DECISIONS.includes(fullTextDecision)) errors.push('Invalid full-text decision.');
+    if (item.full_text_reason !== undefined && (typeof item.full_text_reason !== 'string' || item.full_text_reason.length > 500)) errors.push('Invalid or oversized full-text reason.');
+    if (fullTextDecision !== 'not_assessed') {
+      if (decision !== 'include') errors.push('Full-text assessment requires title and abstract inclusion.');
+      if (!fullTextReason) errors.push('Record a reason or source location for each full-text decision.');
+    } else if (fullTextReason) errors.push('Choose a full-text decision for the recorded reason.');
+    const appraisal = item.bias_appraisal == null ? null : validateBiasAppraisal(item.bias_appraisal);
+    if (appraisal) {
+      if (decision !== 'include' || fullTextDecision !== 'include' || !fullTextReason) errors.push('Risk-of-bias appraisal requires recorded full-text inclusion.');
+      errors.push(...appraisal.errors);
+    }
+    const extraction = item.data_extraction == null ? null : validateReviewExtraction(item.data_extraction);
+    if (extraction) {
+      if (decision !== 'include' || fullTextDecision !== 'include' || !fullTextReason) errors.push('Data extraction requires recorded full-text inclusion.');
+      errors.push(...extraction.errors);
+    }
+    result.screening.push({ paper_id: paperId, decision, reason,
+      ...(fullTextDecision !== 'not_assessed' ? { full_text_decision: fullTextDecision, full_text_reason: fullTextReason } : {}),
+      ...(appraisal?.ok ? { bias_appraisal: appraisal.value } : {}),
+      ...(extraction?.ok ? { data_extraction: extraction.value } : {}),
+    });
   }
 
   return { ok: errors.length === 0, errors, protocol: result };
@@ -93,6 +144,21 @@ export function screeningCounts(protocol) {
   };
 }
 
+/** Separate record-level counts; no inference of unique studies or PRISMA flow. */
+export function fullTextScreeningCounts(protocol) {
+  const records = (Array.isArray(protocol?.screening) ? protocol.screening : []).filter(row => row?.decision === 'include');
+  const counts = { eligible: records.length, included: 0, excluded: 0, not_retrieved: 0, not_assessed: 0 };
+  for (const row of records) {
+    const status = row.full_text_decision;
+    const reasonValid = typeof row.full_text_reason === 'string' && row.full_text_reason.length <= 500 && row.full_text_reason.trim();
+    if (reasonValid && status === 'include') counts.included++;
+    else if (reasonValid && status === 'exclude') counts.excluded++;
+    else if (reasonValid && status === 'not_retrieved') counts.not_retrieved++;
+    else counts.not_assessed++;
+  }
+  return counts;
+}
+
 /** Export only human-reviewed records and known saved publication metadata. */
 export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedAt) {
   const indexed = new Map(savedPapers.map(paper => [String(paper.id), paper]));
@@ -103,10 +169,13 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
       paper_id: record.paper_id,
       title: paper.title || '',
       doi: paper.doi || '',
-      url: paper.url || '',
+      url: isSafeLiteratureSourceUrl(paper.url) ? paper.url : '',
       year: paper.year || null,
       decision: record.decision,
       reason: record.reason,
+      ...(record.full_text_decision && record.full_text_decision !== 'not_assessed' ? { full_text_decision: record.full_text_decision, full_text_reason: record.full_text_reason } : {}),
+      ...(record.decision === 'include' && record.full_text_decision === 'include' && typeof record.full_text_reason === 'string' && record.full_text_reason.trim() && validateBiasAppraisal(record.bias_appraisal).ok ? { bias_appraisal: validateBiasAppraisal(record.bias_appraisal).value } : {}),
+      ...(record.decision === 'include' && record.full_text_decision === 'include' && typeof record.full_text_reason === 'string' && record.full_text_reason.trim() && validateReviewExtraction(record.data_extraction).ok ? { data_extraction: validateReviewExtraction(record.data_extraction).value } : {}),
     }];
   });
   return {
@@ -117,6 +186,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
     project_title: project.title || '',
     protocol: { ...protocol, screening },
     counts: screeningCounts({ screening }),
+    full_text_counts: fullTextScreeningCounts({ screening }),
     reporting_note: 'Researcher-authored protocol and screening log. Not a PRISMA-compliant systematic review or evidence-synthesis certification.',
   };
 }
@@ -149,6 +219,10 @@ export function reviewProtocolDraftKey(input = {}) {
         paper_id: String(item?.paper_id ?? ''),
         decision: item?.decision ?? 'undecided',
         reason: item?.reason ?? '',
+        full_text_decision: item?.full_text_decision ?? 'not_assessed',
+        full_text_reason: item?.full_text_reason ?? '',
+        bias_appraisal: item?.bias_appraisal == null ? null : Object.fromEntries(Object.keys(BIAS_APPRAISAL_FIELDS).map(key => [key, item.bias_appraisal?.[key] ?? ''])),
+        data_extraction: extractionDraftKey(item?.data_extraction),
       }))
       .sort((a, b) => a.paper_id.localeCompare(b.paper_id)),
   });
@@ -171,5 +245,20 @@ export function screeningLogCsv(snapshot) {
     return '"' + content.replaceAll('"', '""') + '"';
   };
   const rows = Array.isArray(snapshot?.protocol?.screening) ? snapshot.protocol.screening : [];
-  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(row?.[key])).join(','))].join('\r\n') + '\r\n';
+  if (rows.some(row => row?.full_text_decision && row.full_text_decision !== 'not_assessed')) fields.push('full_text_decision', 'full_text_reason');
+  const appraisalFields = Object.keys(BIAS_APPRAISAL_FIELDS).map(key => 'bias_' + key);
+  if (rows.some(row => row?.bias_appraisal)) fields.push(...appraisalFields);
+  if (rows.some(row => row?.data_extraction)) fields.push('data_extraction_json');
+  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(key === 'data_extraction_json' ? (row?.data_extraction ? JSON.stringify(row.data_extraction) : '') : appraisalFields.includes(key) ? row?.bias_appraisal?.[key.slice(5)] : row?.[key])).join(','))].join('\r\n') + '\r\n';
+}
+
+/** Confirm the saved protocol, including the exact submitted revision timestamp. */
+export function verifyReviewProtocolSave(saved, projectId, intended, authorizedPaperIds) {
+  const actual = validateReviewProtocol(saved?.review_protocol, authorizedPaperIds);
+  if (!projectId || saved?.id !== projectId || !Number.isFinite(Date.parse(saved.updated_date))
+      || !actual.ok || saved.review_protocol.version !== REVIEW_PROTOCOL_VERSION
+      || !intended.updated_at || saved.review_protocol.updated_at !== intended.updated_at
+      || reviewProtocolDraftKey(actual.protocol) !== reviewProtocolDraftKey(intended)) {
+    throw new Error('Saved protocol could not be verified.');
+  }
 }

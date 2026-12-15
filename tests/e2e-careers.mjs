@@ -34,8 +34,12 @@ try {
       source_url: 'https://euraxess.ec.europa.eu/jobs/search', has_more: index === 0,
     }) });
   });
+  const privateRequests = [];
+  await page.route('**/rest/v1/**', route => { privateRequests.push(new URL(route.request().url()).pathname); return route.abort(); });
   await page.goto(`${origin}/careers`);
   await page.getByRole('textbox', { name: 'Research field or role' }).fill('PhD climate research');
+  assert.equal(await page.locator('#career-plan-title').count(), 0);
+  assert.deepEqual(privateRequests, []);
   await page.getByRole('button', { name: 'Search roles' }).click();
   await page.getByText('Career listings are temporarily unavailable. Please retry.', { exact: true }).waitFor();
   unavailable = false;
@@ -49,8 +53,13 @@ try {
   await page.getByText(/Search coverage is incomplete/).waitFor();
   await page.getByRole('button', { name: 'Load more EURAXESS results' }).click();
   await page.getByRole('heading', { name: 'Doctoral candidate in climate science 1', exact: true }).waitFor();
-  assert.equal(await page.getByRole('link', { name: 'Open original listing' }).count(), 2);
-  assert.equal(await page.getByRole('link', { name: 'Open original listing' }).first().getAttribute('href'), 'https://euraxess.ec.europa.eu/jobs/100');
+  for (const index of [0, 1]) {
+    const title = 'Doctoral candidate in climate science ' + index;
+    const card = page.getByRole('article').filter({ hasText: title });
+    await card.getByText('View role details in EYLO', { exact: true }).click();
+    const source = card.getByRole('link', { name: 'Open original source for ' + title });
+    assert.equal(await source.getAttribute('href'), 'https://euraxess.ec.europa.eu/jobs/' + (100 + index));
+  }
   assert.equal(await page.getByRole('button', { name: 'Load more EURAXESS results' }).count(), 0);
   for (const width of [320, 390, 768, 1365]) {
     await page.setViewportSize({ width, height: 900 });

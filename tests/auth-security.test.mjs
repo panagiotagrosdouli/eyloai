@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { getSafeRedirect } from '../src/lib/auth/safeRedirect.ts';
+import { extractRouteSourceInventory } from '../src/lib/route-source-inventory.mjs';
 import { AppErrorCode, mapSupabaseError } from '../src/lib/supabase/errors.js';
 
 test('safe redirects accept known workspace and Labs destinations', () => {
@@ -190,4 +191,19 @@ test('timed-out account operations show an uncertainty-safe message, not endless
   assert.equal(mapped.code, AppErrorCode.REQUEST_TIMEOUT);
   assert.match(mapped.message, /may still finish/);
   assert.doesNotMatch(mapped.message, /Provider did not settle/);
+});
+
+test('all authored protected routes support a safe login return, including roadmap and voice', async () => {
+  const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const { private_routes } = extractRouteSourceInventory(app);
+  assert.ok(private_routes.includes('/roadmap'));
+  assert.ok(private_routes.includes('/voice'));
+  for (const route of private_routes) {
+    const concrete = route.replace(/:[a-zA-Z_][a-zA-Z0-9_]*/g, 'fixture');
+    const destination = concrete + '?source=return#section';
+    assert.equal(getSafeRedirect(destination), destination, route);
+  }
+  for (const destination of ['/roadmap-evil', '/voice-evil', '//voice.example', '/voice/../../login']) {
+    assert.equal(getSafeRedirect(destination), '/home');
+  }
 });
