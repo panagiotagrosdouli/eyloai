@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
+import { queryBootstrapIntervals } from './lib/discovery-bootstrap.mjs';
 import { canonicalRecordId, evaluateQuery, summarize } from './lib/discovery-metrics.mjs';
 
 const [mode, resultsPath, judgmentsPath, outputPath] = process.argv.slice(2);
@@ -60,6 +61,7 @@ if (mode === 'template') {
     methodology: 'Supplied judgments of top-10 retrieved records; relevance 0,1,2; P@5 grade>=2; nDCG@10 gains=2^grade-1.',
     caution: 'Metrics refer to this labeled pool and retrieval snapshot, not general scientific validity.',
     overall: summarize(rows), by_domain: byDomain, by_intent: byIntent, per_query: rows,
+    uncertainty: queryBootstrapIntervals(rows),
   };
   console.log(JSON.stringify({ overall: report.overall, by_domain: byDomain, by_intent: byIntent }, null, 2));
   if (outputPath) {
