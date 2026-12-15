@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { searchAllPapersWithStatus } from '../src/lib/eyra-api.js';
 
 const configuredBaseUrl = process.env.EYLO_LIVE_BASE_URL || 'https://eyloai.vercel.app';
@@ -66,6 +67,7 @@ function matchesCase(paper, testCase) {
 }
 
 const rows = [];
+const retrievedRecords = [];
 for (const testCase of CASES) {
   const result = await searchAllPapersWithStatus(testCase.query, {
     level: 'researcher',
@@ -82,6 +84,7 @@ for (const testCase of CASES) {
     && result.available_source_count >= 3
     && representedSources.size >= 2;
 
+  retrievedRecords.push({query:testCase.query,papers:top.map(paper=>({id:paper.id,doi:paper.doi||'',title:paper.title,authors:paper.authors,year:paper.year,url:paper.url,primary_index:paper.source_index,indexed_by:paper.indexed_by,source_records:paper.source_records,summary_source:paper.summary_source,query_coverage:paper.query_coverage}))});
   rows.push({
     query: testCase.query,
     records: top.length,
@@ -95,6 +98,8 @@ for (const testCase of CASES) {
     unavailable_source_status: result.source_status
       .filter(source => source.status === 'unavailable')
       .map(source => source.error_status ? `${source.label} HTTP ${source.error_status}` : `${source.label} no HTTP status`),
+    gateway_errors: result.source_status.filter(source => source.error_code).map(source => ({ source: source.label, code: source.error_code, status: source.error_status })),
+    provider_health_evaluated: !result.source_status.every(source => source.error_code === 'DISCOVERY_RATE_LIMIT_UNAVAILABLE' || source.error_code === 'DISCOVERY_RATE_LIMITED'),
     top_result: top[0]?.title || 'No live record',
     source_coverage_sufficient: sourceCoverageSufficient,
     coverage_warning: !sourceCoverageSufficient,
@@ -102,6 +107,7 @@ for (const testCase of CASES) {
   });
 }
 
+if (process.env.EYLO_RETRIEVAL_REPORT_PATH) await writeFile(process.env.EYLO_RETRIEVAL_REPORT_PATH, JSON.stringify({ executed_at: new Date().toISOString(), proxy_target: parsedBaseUrl.origin, human_judged: false, cases: rows, retrieved_records: retrievedRecords }, null, 2) + '\n');
 console.table(rows);
 const sourceCoveredRows = rows.filter(row => row.source_coverage_sufficient);
 const averageAnchorCoverage = sourceCoveredRows.length
@@ -117,7 +123,7 @@ console.log(`Source coverage warnings: ${coverageWarnings.length}/${rows.length}
 console.log(`Proxy target: ${parsedBaseUrl.origin}`);
 console.log('This automated anchor diagnostic is not a human-judged relevance benchmark.');
 
-if (sourceCoveredRows.length < 2 || failedCases.length || averageAnchorCoverage < MIN_AVERAGE_ANCHOR_COVERAGE) {
+if (sourceCoveredRows.length !== CASES.length || failedCases.length || averageAnchorCoverage < MIN_AVERAGE_ANCHOR_COVERAGE) {
   console.error('Live discovery anchor diagnostic failed. Review ranking or source coverage before release.');
   process.exitCode = 1;
 }

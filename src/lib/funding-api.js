@@ -1,4 +1,8 @@
 import { protectedApiFetch } from '@/lib/protected-api';
+import { readProtectedJson } from './auth/sessionRequest.mjs';
+import { applyFundingRanking } from './funding-ranking.mjs';
+
+export { applyFundingRanking } from './funding-ranking.mjs';
 
 export class FundingRequestError extends Error {
   constructor(message, status) {
@@ -8,7 +12,8 @@ export class FundingRequestError extends Error {
   }
 }
 
-export async function searchFundingOpportunities(query, limit = 12, options = {}) {
+
+export async function searchFundingOpportunities(query, limit = 12, options = {}, expectedUserId = undefined) {
   const cleanQuery = String(query || '').trim();
   if (!cleanQuery) throw new FundingRequestError('Describe the funding you want to find.', 400);
 
@@ -17,8 +22,8 @@ export async function searchFundingOpportunities(query, limit = 12, options = {}
     limit: String(Math.min(15, Math.max(1, Number(limit) || 12))),
   });
 
-  const response = await protectedApiFetch(`/api/opportunities?${params}`, options);
-  const result = await response.json().catch(() => ({}));
+  const response = await protectedApiFetch(`/api/opportunities?${params}`, options, expectedUserId);
+  const result = await readProtectedJson(response);
 
   if (!response.ok) {
     throw new FundingRequestError(

@@ -196,6 +196,42 @@ test('promotes review literature as a start-here record for beginners', () => {
   assert.ok(ranked.some(record => record.id === 'survey' && record.discovery_category === 'start_here'));
 });
 
+test('preserves source diversity in the ranked prefix when one index dominates scores', () => {
+  const records = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      id: `openalex-${index}`,
+      title: `Robotics for independent ageing study ${index}`,
+      summary: 'Robotics support for independent ageing and older adults.',
+      year: 2025,
+      cited_by_count: 500 - index,
+      source_index: 'OpenAlex',
+      relevance_score: 1,
+    })),
+    {
+      id: 'arxiv-1',
+      title: 'Robotics for independent ageing: a technical approach',
+      summary: 'Robotics support for independent ageing and older adults.',
+      year: 2024,
+      source_index: 'arXiv',
+      relevance_score: 0.1,
+    },
+    {
+      id: 'crossref-1',
+      title: 'Robotics for independent ageing in the community',
+      summary: 'Robotics support for independent ageing and older adults.',
+      year: 2023,
+      source_index: 'Crossref',
+      relevance_score: 0.1,
+    },
+  ];
+
+  const ranked = rankPaperRecords(records, 'robotics for independent ageing', { ...profile, limit: 6 });
+  assert.equal(ranked.length, 6);
+  assert.deepEqual(new Set(ranked.slice(0, 3).map(record => record.source_index)), new Set([
+    'OpenAlex', 'arXiv', 'Crossref',
+  ]));
+});
+
 test('uses Greek query terms and ignores accent differences when ranking papers', () => {
   const records = [
     {

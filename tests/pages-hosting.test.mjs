@@ -8,16 +8,28 @@ test('GitHub Pages builds from Vite output and verifies deployed release', () =>
   const workflow = read('.github/workflows/deploy-pages.yml');
   assert.match(workflow, /EYLO_GITHUB_PAGES: 'true'/);
   assert.match(workflow, /npm run build/);
-  assert.match(workflow, /upload-pages-artifact@v4/);
+  assert.match(workflow, /upload-pages-artifact@v5/);
   assert.match(workflow, /path: dist/);
-  assert.match(workflow, /actions\/deploy-pages@v4/);
+  assert.match(workflow, /actions\/deploy-pages@v5/);
   assert.match(workflow, /release\.git_commit !== process\.env\.GITHUB_SHA/);
+});
+
+test('Pages deploy credentials are limited to the deployment job', () => {
+  const workflow = read('.github/workflows/deploy-pages.yml');
+  const workflowPermissions = workflow.match(/^permissions:\n((?:  [\w-]+: \w+\n)+)/m)?.[1];
+  assert.equal(workflowPermissions, '  contents: read\n');
+  assert.match(workflow, /      - uses: actions\/checkout@v4\n        with:\n          persist-credentials: false/);
+  assert.match(workflow, /  deploy:\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      pages: write\n      id-token: write/);
 });
 
 test('Client router and brand assets respect /eyloai/ project hosting', () => {
   assert.match(read('vite.config.js'), /base: process\.env\.EYLO_GITHUB_PAGES/);
   assert.match(read('src/App.jsx'), /Router basename=/);
-  assert.match(read('src/components/brand/BrandLogo.jsx'), /import\.meta\.env\.BASE_URL/);
+  const brand = read('src/components/brand/BrandLogo.jsx');
+  assert.match(brand, /import\.meta\.env\.BASE_URL/);
+  assert.match(brand, /brand\/eylo-light\.svg/);
+  assert.match(brand, /brand\/eyra\.png/);
+  // Original logos resolve through Vite's base URL on GitHub Pages and Vercel.
   assert.match(read('src/pages/Landing.jsx'), /import\.meta\.env\.BASE_URL/);
 });
 
@@ -36,12 +48,20 @@ test('Public research discovery remains discipline-neutral', () => {
   for (const content of [landing, discover]) {
     assert.doesNotMatch(content, /Visual[- ]inertial|ORB-SLAM|autonomous vehicles/i);
   }
-  assert.match(landing, /A better way to/);
-  assert.match(landing, /explore research/);
-  assert.match(landing, /source-linked research/i);
-  assert.match(landing, /Enter EYLO AI/);
+  assert.match(landing, /Your research,/);
+  assert.match(landing, /all in one place/);
+  assert.match(landing, /Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing, /Find researchers/);
+  assert.match(landing, /Find opportunities/);
   assert.match(landing, /to="\/discover"/);
-  assert.doesNotMatch(landing, /role="search"/);
+  // The landing form delegates to the canonical discovery route; it must not
+  // implement a separate search backend or introduce a discipline-specific default.
+  assert.match(landing, /role="search"/);
+  assert.match(landing, /type="search"/);
+  assert.match(landing, /researchQuery\.trim\(\)/);
+  assert.match(landing, /if \(q\) navigate\("\/discover\?q=" \+ encodeURIComponent\(q\)\)/);
+  assert.match(discover, /params\.get\('q'\)/);
+  assert.match(discover, /searchAllPapersWithStatus\(initialQuery,/);
   assert.doesNotMatch(landing, /searchOpenAlexWorks/);
 });
 
@@ -124,7 +144,10 @@ test('Public researcher outreach never claims mail app opening sends a message',
   const finder = read('src/pages/PublicResearchers.jsx');
   assert.ok(finder.includes('mailto:'));
   assert.ok(finder.includes('institutionalEmail'));
-  assert.ok(finder.includes('OUTREACH_KEY'));
+  assert.ok(finder.includes("writeDiscoveryBrowserList(scope, 'outreach'"));
+  assert.ok(finder.includes("readDiscoveryBrowserList(scope, 'outreach'"));
+  assert.ok(finder.includes("draftState.scopeKey === scopeKey"));
+  assert.ok(!finder.includes('eylo-outreach-drafts-v1'));
   assert.ok(finder.includes('Opening your email app does not send the message'));
   assert.ok(finder.includes('A meeting is confirmed only when the researcher agrees'));
   assert.ok(finder.includes('Browser storage'));

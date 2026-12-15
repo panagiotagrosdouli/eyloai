@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { searchOpenAlexAuthors } from '../src/lib/eyra-api.js';
+import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '../src/lib/eyra-api.js';
 
 test('discovers real paper authors when a multiword OpenAlex author search is empty', async (t) => {
   const originalFetch = globalThis.fetch;
@@ -63,4 +63,89 @@ test('excludes corporate and consortium author records from researcher profiles'
   const researchers = await searchOpenAlexAuthors('climate change adaptation', 8);
 
   assert.deepEqual(researchers.map(person => person.name), ['Nelly M. Cruz']);
+});
+
+test('cleans doctoral search terms and keeps later publication pages on the configured gateway', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async url => {
+    const parsed = new URL(String(url));
+    requests.push(parsed);
+    return new Response(JSON.stringify({ meta: { count: 51 }, results: [{
+      authorships: [{
+        author: { id: 'https://openalex.org/A5033953081', display_name: 'Nelly M. Cruz' },
+        institutions: [],
+      }],
+    }] }), { status: 200 });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const people = await searchResearchPeopleByPublications('PhD in robotics', 5, {
+    page: 2,
+    proxyBaseUrl: 'https://gateway.example.test',
+  });
+
+  assert.equal(people.length, 1);
+  assert.equal(people.hasMore, true);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].origin, 'https://gateway.example.test');
+  assert.equal(requests[0].pathname, '/api/discovery');
+  assert.equal(requests[0].searchParams.get('provider'), 'openalex_works');
+  assert.equal(requests[0].searchParams.get('q'), 'robotics');
+  assert.equal(requests[0].searchParams.get('page'), '2');
+});
+
+test('all-authors mode retains every individual author on the bounded works page', async (t) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ results: [{
+    authorships: Array.from({ length: 32 }, (_, index) => ({
+      author: {
+        id: `https://openalex.org/A${1000 + index}`,
+        display_name: `Researcher Person ${index + 1}`,
+      },
+      institutions: [],
+    })),
+  }] });
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const people = await searchResearchPeopleByPublications('robotics', 5, {
+    includeAllAuthors: true,
+    proxyBaseUrl: 'https://gateway.example.test',
+  });
+
+  assert.equal(people.length, 32, 'the per-author cap is disabled only for the explicit all-authors request');
+  assert.equal(people[0].name, 'Researcher Person 1');
+  assert.equal(people.at(-1).name, 'Researcher Person 32');
+});
+
+test('doctoral abbreviations and case-insensitive country filters preserve matching second affiliations', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async url => {
+    const requested = new URL(String(url));
+    requests.push(requested);
+    return Response.json({ results: [{
+      authorships: [{
+        author: { id: 'https://openalex.org/A5033953081', display_name: 'Nelly M. Cruz' },
+        institutions: [
+          { display_name: 'First University', country_code: 'GB' },
+          { display_name: 'Second University', country_code: 'us' },
+        ],
+      }, {
+        author: { id: 'https://openalex.org/A5033953082', display_name: 'Other Researcher' },
+        institutions: [{ display_name: 'Other University', country_code: 'DE' }],
+      }],
+    }] });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const researchers = await searchResearchPeopleByPublications('Ph.D. in robotics', 8, {
+    country: 'us', page: 2, proxyBaseUrl: 'https://gateway.example.test',
+  });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].searchParams.get('q'), 'robotics');
+  assert.equal(requests[0].searchParams.get('page'), '2');
+  assert.deepEqual(researchers.map(person => person.name), ['Nelly M. Cruz']);
+  assert.equal(researchers[0].country, 'US');
+  assert.equal(researchers[0].institution, 'Second University');
 });

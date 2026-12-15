@@ -1,0 +1,84 @@
+// Proposed storage adapter. Not wired to an API or worker.
+// Call ONLY from trusted server code after authenticating the actor and
+// authorizing the event (especially approve, claim, complete, fail, expire).
+import { createQueueIntent, transitionQueueIntent } from './eyra-queue-policy.mjs';
+import { UUID } from './eyra-run-ledger.mjs';
+
+const TABLE = 'eyra_queue_jobs';
+const FIELDS = 'user_id,request_id,tool,not_before_ms,status,version,lease_id,lease_until_ms';
+const keys = ['ownerId','requestId','tool','notBefore','status','version','leaseId','leaseUntil'];
+const statuses = new Set(['awaiting_approval','queued','running','cancelled','completed','needs_review']);
+const tools = new Set(['project.list','tasks.list','calendar.list_events','library.list_papers']);
+const uuid = value => typeof value === 'string' && UUID.test(value);
+const integer = value => Number.isSafeInteger(value) && value >= 0;
+
+function fromRow(row) {
+  if (!row || !uuid(row.user_id) || !uuid(row.request_id) || !tools.has(row.tool)
+    || !integer(row.not_before_ms) || !integer(row.version) || !statuses.has(row.status)
+    || (row.status === 'running'
+      ? !uuid(row.lease_id) || !integer(row.lease_until_ms)
+      : row.lease_id !== null || row.lease_until_ms !== null)) throw new Error('QUEUE_INVALID_RECEIPT');
+  return {ownerId:row.user_id,requestId:row.request_id,tool:row.tool,notBefore:row.not_before_ms,
+    status:row.status,version:row.version,leaseId:row.lease_id,leaseUntil:row.lease_until_ms};
+}
+function toRow(job) {
+  return {user_id:job.ownerId,request_id:job.requestId,tool:job.tool,not_before_ms:job.notBefore,
+    status:job.status,version:job.version,lease_id:job.leaseId,lease_until_ms:job.leaseUntil};
+}
+function exact(rows, expected) {
+  if (rows.length !== 1) throw new Error('QUEUE_WRITE_UNCONFIRMED');
+  const actual = fromRow(rows[0]);
+  if (!keys.every(key => actual[key] === expected[key])) throw new Error('QUEUE_WRITE_UNCONFIRMED');
+  return actual;
+}
+function ownerId(identity) {
+  if (!uuid(identity?.user?.id) || !identity?.serverKey || !identity?.supabaseUrl) throw new Error('QUEUE_IDENTITY_REQUIRED');
+  return identity.user.id.toLowerCase();
+}
+async function request(identity, method, params, body) {
+  ownerId(identity);
+  // Gate every access; this feature must remain disabled before staging approval.
+  if (process.env.EYRA_QUEUE_STORAGE_ENABLED !== 'true') throw new Error('QUEUE_STORAGE_DISABLED');
+  const url = new URL(identity.supabaseUrl + '/rest/v1/' + TABLE);
+  for (const [k,v] of Object.entries(params)) url.searchParams.set(k,v);
+  const key = identity.serverKey;
+  const response = await fetch(url,{method,headers:{
+    apikey:key, accept:'application/json','content-type':'application/json',
+    ...(key.startsWith('sb_')?{}:{authorization:'Bearer '+key}),
+    ...(method==='POST'?{prefer:'resolution=ignore-duplicates,return=representation'}:
+      method==='PATCH'?{prefer:'return=representation'}:{}),
+  }, ...(body===undefined?{}:{body:JSON.stringify(body)}), cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if (!response.ok) throw new Error('QUEUE_STORAGE_UNAVAILABLE');
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error('QUEUE_INVALID_RECEIPT');
+  return rows;
+}
+export async function insertQueueIntent(identity, input, now) {
+  const expected = createQueueIntent(ownerId(identity), input, now);
+  const rows = await request(identity,'POST',{on_conflict:'user_id,request_id',select:FIELDS},toRow(expected));
+  // Duplicate / transport uncertainty is not success; caller must inspect.
+  return exact(rows,expected);
+}
+export async function readQueueIntent(identity, requestId) {
+  const owner = ownerId(identity);
+  if (!uuid(requestId)) throw new Error('QUEUE_INVALID_ID');
+  const id = requestId.toLowerCase();
+  const rows = await request(identity,'GET',{user_id:'eq.'+owner,request_id:'eq.'+id,select:FIELDS,limit:'2'});
+  if (rows.length===0) return null;
+  if (rows.length!==1) throw new Error('QUEUE_INVALID_RECEIPT');
+  const job = fromRow(rows[0]);
+  if (job.ownerId!==owner || job.requestId!==id) throw new Error('QUEUE_INVALID_RECEIPT');
+  return job;
+}
+export async function persistQueueTransition(identity, requestId, event, now) {
+  const owner = ownerId(identity);
+  if (event?.ownerId!==owner) throw new Error('QUEUE_IDENTITY_REQUIRED');
+  const current = await readQueueIntent(identity, requestId);
+  if (!current) throw new Error('QUEUE_NOT_FOUND');
+  const next = transitionQueueIntent(current,event,now);
+  // Single conditional PATCH is the proposed compare-and-swap. No retry.
+  const rows = await request(identity,'PATCH',{user_id:'eq.'+owner,request_id:'eq.'+current.requestId,
+    version:'eq.'+current.version,status:'eq.'+current.status,select:FIELDS},
+    {status:next.status,version:next.version,lease_id:next.leaseId,lease_until_ms:next.leaseUntil});
+  return exact(rows,next);
+}

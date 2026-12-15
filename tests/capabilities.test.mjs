@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import handler from '../api/capabilities.js';
+import handler from '../server/capabilities.js';
 
 const keys = [
-  'OPENAI_API_KEY', 'RESEND_API_KEY', 'CONTACT_TO_EMAIL', 'RESEND_FROM_EMAIL',
+  'OPENAI_API_KEY', 'RESEND_API_KEY', 'CONTACT_TO_EMAIL', 'RESEND_FROM_EMAIL', 'CONTACT_PUBLIC_ENABLED',
   'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
+  'EYLO_ENVIRONMENT', 'EYLO_BILLING_TEST_ENABLED', 'EYLO_STAGING_SUPABASE_REF', 'EYLO_STAGING_CONFIRMED_REF',
   'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
+  'VITE_SUPABASE_URL', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY',
   'EYLO_ANALYTICS_ENABLED',
 ];
 const snapshot = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -52,10 +54,23 @@ test('contact is available only when all email delivery settings are present', (
   handler({ method: 'GET' }, missingSender);
   assert.equal(missingSender.body.contact, false);
   process.env.RESEND_FROM_EMAIL = 'EYLO <hello@example.test>';
+  const notVerified = response();
+  handler({ method: 'GET' }, notVerified);
+  assert.equal(notVerified.body.contact, false, 'configured credentials are not evidence of verified delivery');
+  process.env.CONTACT_PUBLIC_ENABLED = '1';
+  const missingQuota = response();
+  handler({ method: 'GET' }, missingQuota);
+  assert.equal(missingQuota.body.contact, false, 'a contact limiter backend is required');
+  process.env.VITE_SUPABASE_URL = 'https://eylo-capability-test.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'test-only';
   const configured = response();
   handler({ method: 'GET' }, configured);
   assert.equal(configured.body.contact, true);
   assert.equal(JSON.stringify(configured.body).includes('example.test'), false);
+  process.env.RESEND_FROM_EMAIL = '';
+  const missingAfterEnable = response();
+  handler({ method: 'GET' }, missingAfterEnable);
+  assert.equal(missingAfterEnable.body.contact, false, 'opt-in must not bypass missing credentials');
 });
 
 test('billing requires every secret, price and server-side Supabase credential', () => {
@@ -66,6 +81,23 @@ test('billing requires every secret, price and server-side Supabase credential',
   handler({ method: 'GET' }, absent);
   assert.equal(absent.body.billing, false);
   process.env.SUPABASE_SECRET_KEY = 'test-only';
+  const missingProject = response();
+  handler({ method: 'GET' }, missingProject);
+  assert.equal(missingProject.body.billing, false);
+
+  process.env.VITE_SUPABASE_URL = 'https://abcdefghijklmnopqrst.supabase.co';
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'test-public-only';
+  const credentialOnly = response();
+  handler({ method: 'GET' }, credentialOnly);
+  assert.equal(credentialOnly.body.billing, false, 'credentials alone must not activate checkout');
+  process.env.EYLO_ENVIRONMENT = 'staging';
+  process.env.EYLO_BILLING_TEST_ENABLED = '1';
+  process.env.EYLO_STAGING_SUPABASE_REF = 'abcdefghijklmnopqrst';
+  process.env.EYLO_STAGING_CONFIRMED_REF = 'abcdefghijklmnopqrst';
+  process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+  process.env.STRIPE_PRO_PRICE_ID = 'price_fixturepro';
+  process.env.STRIPE_FOUNDER_PRICE_ID = 'price_fixturefounder';
   const enabled = response();
   handler({ method: 'GET' }, enabled);
   assert.equal(enabled.body.billing, true);
@@ -83,9 +115,20 @@ test('AI availability requires both the model key and server-side quota controls
   assert.equal(unmetered.body.ai, false);
 
   process.env.SUPABASE_SECRET_KEY = 'server-test-only';
+  const incomplete = response();
+  handler({ method: 'GET' }, incomplete);
+  assert.equal(incomplete.body.ai, false);
+
+  process.env.VITE_SUPABASE_URL = 'https://eylo-capability-test.supabase.co';
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'test-public-only';
   const ready = response();
   handler({ method: 'GET' }, ready);
   assert.equal(ready.body.ai, true);
+
+  process.env.VITE_SUPABASE_URL = 'https://example.invalid';
+  const invalidOrigin = response();
+  handler({ method: 'GET' }, invalidOrigin);
+  assert.equal(invalidOrigin.body.ai, false, 'untrusted Supabase origins must not enable AI');
   assert.equal(ready.body.billing, false);
   assert.equal(JSON.stringify(ready.body).includes('test-only'), false);
 });

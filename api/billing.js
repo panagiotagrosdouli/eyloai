@@ -1,10 +1,13 @@
 import { applyCors } from '../src/lib/api-cors.mjs';
-import { readSupabaseApiConfig } from './supabase-config.mjs';
+import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
+import { isBillingTestEnabled } from '../server/billing-activation.mjs';
 import crypto from 'node:crypto';
+import { subscriptionControls, requireStripeRedirect } from '../src/lib/billing-contract.mjs';
 
 const STRIPE_API_VERSION = '2026-06-24.dahlia';
 const CHECKOUT_INTEGRATION_IDENTIFIER = 'eylo_checkout_tkqrmxva';
 
+const USER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PLANS = {
   free: { rank: 0, monthly_ai_actions: 5, project_limit: 1 },
   pro: { rank: 1, monthly_ai_actions: null, project_limit: null },
@@ -24,7 +27,7 @@ function serverHeaders(key) {
 }
 
 async function identity(authorization) {
-  if (!authorization?.startsWith('Bearer ')) return null;
+  if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) return null;
 
   const config = readSupabaseApiConfig();
   if (!config.hasPublicConfig) return null;
@@ -32,35 +35,34 @@ async function identity(authorization) {
 
   const userResponse = await fetch(`${config.url}/auth/v1/user`, {
     headers: { authorization, apikey: publicKey },
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (!userResponse.ok) return null;
   const user = await userResponse.json();
+  if (typeof user?.id !== 'string' || !USER_UUID.test(user.id)) return null;
 
   let entitlement = {};
   const serverKey = supabaseServerKey();
   if (serverKey) {
     const entitlementResponse = await fetch(
       `${config.url}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
-      { headers: serverHeaders(serverKey) },
+      { headers: serverHeaders(serverKey), cache: 'no-store', signal: AbortSignal.timeout(15000) },
     );
     if (!entitlementResponse.ok) {
       throw new Error('Could not load the server-controlled billing entitlement.');
     }
     const rows = await entitlementResponse.json();
-    entitlement = rows?.[0] || {};
+    if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && rows[0]?.user_id !== user.id)) {
+      throw new Error('Billing entitlement ownership could not be verified.');
+    }
+    entitlement = rows[0] || {};
   }
 
   return { user, entitlement };
 }
 
 function stripeConfigured() {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY
-    && process.env.STRIPE_WEBHOOK_SECRET
-    && process.env.STRIPE_PRO_PRICE_ID
-    && process.env.STRIPE_FOUNDER_PRICE_ID
-    && supabaseServerKey()
-  );
+  return isBillingTestEnabled();
 }
 
 /**
@@ -80,6 +82,7 @@ async function stripeRequest(path, body, { idempotencyKey } = {}) {
     method: 'POST',
     headers,
     body: new URLSearchParams(body),
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error?.message || 'Stripe request failed.');
@@ -89,7 +92,9 @@ async function stripeRequest(path, body, { idempotencyKey } = {}) {
 function applicationUrl() {
   // Never build billing return URLs from an untrusted incoming Host header.
   // Use a reviewed canonical origin; previews require an explicit APP_URL.
-  const raw = process.env.APP_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'eyloai.vercel.app';
+  const raw = process.env.APP_URL || (process.env.EYLO_ENVIRONMENT === 'staging'
+    ? '' : process.env.VERCEL_PROJECT_PRODUCTION_URL || 'eyloai.vercel.app');
+  if (!raw) throw new Error('Staging billing requires an explicit reviewed APP_URL.');
   const candidate = raw.startsWith('https://') ? raw : `https://${raw}`;
   let url;
   try {
@@ -97,7 +102,8 @@ function applicationUrl() {
   } catch {
     throw new Error('Invalid configured billing return URL.');
   }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/'
+    || (process.env.EYLO_ENVIRONMENT === 'staging' && url.hostname === 'eyloai.vercel.app')) {
     throw new Error('Billing return URL must be a clean HTTPS origin.');
   }
   return url.origin;
@@ -119,6 +125,15 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'Method not allowed.' });
   }
 
+  // An unaudited deployment must never initiate a Stripe API write, even if
+  // server secrets were accidentally configured in production.
+  if (request.method === 'POST' && !stripeConfigured()) {
+    return response.status(503).json({
+      error: 'Paid checkout is disabled until isolated staging test-mode approval.',
+      code: 'BILLING_TEST_DISABLED',
+    });
+  }
+
   if (!readSupabaseApiConfig().hasPublicConfig) {
     return response.status(503).json({
       error: 'Billing is awaiting verified authentication configuration.',
@@ -127,10 +142,10 @@ export default async function handler(request, response) {
   }
 
   try {
-    const auth = await identity(request.headers.authorization);
+    const auth = await identity(request.headers?.authorization);
     if (!auth) return response.status(401).json({ error: 'Authentication required.' });
 
-    const plan = PLANS[auth.entitlement.plan] ? auth.entitlement.plan : 'free';
+    const plan = Object.hasOwn(PLANS, auth.entitlement.plan) ? auth.entitlement.plan : 'free';
     if (request.method === 'GET') {
       return response.status(200).json({
         plan,
@@ -138,6 +153,7 @@ export default async function handler(request, response) {
         renewal_at: auth.entitlement.subscription_renewal_at || '',
         limits: PLANS[plan],
         billing_configured: stripeConfigured(),
+        ...subscriptionControls(auth.entitlement),
       });
     }
 
@@ -149,17 +165,18 @@ export default async function handler(request, response) {
     }
 
     const action = String(request.body?.action || 'checkout');
+    if (!['checkout', 'portal'].includes(action)) return response.status(400).json({ error: 'Unsupported billing action.' });
     const appUrl = applicationUrl();
 
     if (action === 'portal') {
-      if (!auth.entitlement.stripe_customer_id) {
+      if (!subscriptionControls(auth.entitlement).can_manage_subscription) {
         return response.status(400).json({ error: 'No Stripe customer is linked to this account.' });
       }
       const portal = await stripeRequest('billing_portal/sessions', {
         customer: auth.entitlement.stripe_customer_id,
         return_url: `${appUrl}/pricing`,
       });
-      return response.status(200).json({ url: portal.url });
+      return response.status(200).json({ url: requireStripeRedirect(portal.url, 'portal') });
     }
 
     const requestedPlan = String(request.body?.plan || '');
@@ -168,8 +185,7 @@ export default async function handler(request, response) {
     }
     // An existing active subscription must be managed in Stripe's portal.
     // Starting another Checkout Session could charge the same user twice.
-    if (auth.entitlement.stripe_subscription_id
-      && ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(auth.entitlement.subscription_status)) {
+    if (subscriptionControls(auth.entitlement).checkout_blocked) {
       return response.status(409).json({
         error: 'An existing subscription is linked to this account. Use Manage subscription to change or review it.',
         code: 'EXISTING_SUBSCRIPTION',
@@ -203,9 +219,13 @@ export default async function handler(request, response) {
     const session = await stripeRequest('checkout/sessions', body, {
       idempotencyKey: checkoutIdempotencyKey(auth.user.id, requestedPlan),
     });
-    return response.status(200).json({ url: session.url });
+    return response.status(200).json({ url: requireStripeRedirect(session.url, 'checkout') });
   } catch (error) {
-    console.error('Billing endpoint error', { message: error instanceof Error ? error.message : 'Unknown error' });
+    // Upstream billing errors may contain customer details or provider data.
+    // Log only a bounded error class; the client already receives a generic error.
+    const errorClass = ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name)
+      ? error.name : 'Error';
+    console.error('Billing endpoint error', { error_class: errorClass });
     return response.status(500).json({ error: 'Billing is temporarily unavailable. Please try again later.' });
   }
 }

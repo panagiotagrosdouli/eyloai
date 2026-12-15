@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import MeetingCard from '@/components/meetings/MeetingCard';
@@ -13,6 +14,14 @@ import { getUsableSession } from '@/lib/supabaseClient';
 const TABS = ['Upcoming', 'Past', 'All'];
 
 export default function Meetings() {
+  const { user } = useAuth();
+  return user?.id ? <PrivateMeetings key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to view meetings.</main>;
+}
+
+function PrivateMeetings({ ownerId }) {
+  const alive = useRef(true);
+  const operationRef = useRef(false);
+  const loadEpoch = useRef(0);
   const [meetings, setMeetings] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,7 +39,7 @@ export default function Meetings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { alive.current = true; void loadData(); return () => { alive.current = false; loadEpoch.current += 1; }; }, []);
   useEffect(() => { setSearchTerm(searchParams.get('q') || ''); }, [searchParams]);
   const personToDiscuss = searchParams.get('person')?.trim().slice(0, 160) || '';
   const phdDiscussion = searchParams.get('type') === 'phd_supervision';
@@ -46,8 +55,9 @@ export default function Meetings() {
       setInviteLoading(true); setInviteError('');
       try {
         const session = await getUsableSession({ required: true, validate: true });
+        if (!active || session.user.id !== ownerId) throw new Error('Your account changed.');
         const response = await fetch('/api/meeting-room', {
-          method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
+          method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
           body: JSON.stringify({ action: 'accept-invite', meetingId: inviteMeetingId, inviteToken }),
         });
         const result = await response.json().catch(() => ({}));
@@ -68,8 +78,9 @@ export default function Meetings() {
       pending = true;
       try {
         const session = await getUsableSession({ required: true, validate: true });
+        if (!active || session.user.id !== ownerId) throw new Error('Your account changed.');
         const response = await fetch('/api/meeting-room', {
-          method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
+          method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
           body: JSON.stringify({ action: 'info', meetingId: inviteMeetingId }),
         });
         const result = await response.json().catch(() => ({}));
@@ -84,12 +95,14 @@ export default function Meetings() {
   }, [inviteMeetingId, inviteToken]);
 
   const loadData = async () => {
+    const epoch = ++loadEpoch.current;
     setLoading(true);
     setLoadError('');
     const [m, p] = await Promise.allSettled([
-      base44.entities.Meeting.list('-date', 100),
-      base44.entities.Project.list('-updated_date', 50),
+      base44.entities.Meeting.list('-date', 100, ownerId),
+      base44.entities.Project.list('-updated_date', 50, ownerId),
     ]);
+    if (!alive.current || epoch !== loadEpoch.current) return;
     // Transient provider failures must not erase records already loaded in this session.
     if (m.status === 'fulfilled') setMeetings(m.value);
     if (p.status === 'fulfilled') setProjects(p.value);
@@ -100,12 +113,16 @@ export default function Meetings() {
   };
 
   const handleSave = async (data) => {
+    if (operationRef.current || !alive.current) throw new Error('A meeting action is already in progress.');
+    operationRef.current = true;
     try {
       if (data.id) {
-        await base44.entities.Meeting.update(data.id, data);
+        await base44.entities.Meeting.update(data.id, data, ownerId);
+        if (!alive.current) return;
         toast({ title: 'Meeting plan updated' });
       } else {
-        await base44.entities.Meeting.create(data);
+        await base44.entities.Meeting.create(data, ownerId);
+        if (!alive.current) return;
         toast({ title: 'Meeting plan saved', description: 'No invitation was sent. Share the details with participants yourself.' });
       }
       setShowForm(false);
@@ -113,20 +130,21 @@ export default function Meetings() {
       setSelected(null);
       await loadData();
     } catch (error) {
-      toast({ title: 'Meeting could not be saved', description: error?.message || 'Please try again.', variant: 'destructive' });
+      if (alive.current) toast({ title: 'Meeting could not be saved', description: error?.message || 'Please try again.', variant: 'destructive' });
       throw error;
-    }
+    } finally { operationRef.current = false; }
   };
 
   const startInstantCall = async () => {
-    if (startingCall) return;
+    if (operationRef.current || !alive.current) return;
+    operationRef.current = true;
     setStartingCall(true);
     try {
       const now = new Date();
       const plan = {
         title: 'Instant EYLO meeting',
         call_type: 'research_discussion',
-        date: now.toISOString().slice(0, 10),
+        date: moment(now).format('YYYY-MM-DD'),
         time: now.toTimeString().slice(0, 5),
         duration_minutes: 60,
         status: 'in_progress',
@@ -135,30 +153,35 @@ export default function Meetings() {
         agenda: '',
         notes: '',
       };
-      const saved = await base44.entities.Meeting.create(plan);
+      const saved = await base44.entities.Meeting.create(plan, ownerId);
       if (!saved?.id) throw new Error('The meeting could not be confirmed as saved.');
+      if (!alive.current) return;
       setInstantCall(true);
       setSelected(saved);
     } catch (error) {
-      toast({
+      if (alive.current) toast({
         title: 'Video meeting could not be started',
         description: error instanceof Error ? error.message : 'Please retry.',
         variant: 'destructive',
       });
     } finally {
-      setStartingCall(false);
+      operationRef.current = false;
+      if (alive.current) setStartingCall(false);
     }
   };
 
   const handleDelete = async (id) => {
+    if (operationRef.current || !alive.current) return;
+    operationRef.current = true;
     try {
-      await base44.entities.Meeting.delete(id);
+      await base44.entities.Meeting.delete(id, ownerId);
+      if (!alive.current) return;
       toast({ title: 'Meeting deleted' });
       setSelected(null);
       await loadData();
     } catch (error) {
-      toast({ title: 'Meeting could not be deleted', description: error?.message || 'Please try again.', variant: 'destructive' });
-    }
+      if (alive.current) toast({ title: 'Meeting could not be deleted', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally { operationRef.current = false; }
   };
 
   const today = moment().startOf('day');

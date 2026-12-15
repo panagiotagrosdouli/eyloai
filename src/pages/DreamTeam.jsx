@@ -1,7 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
 import { searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
+import { saveResearcherCandidate as persistResearcherCandidate } from '@/lib/researcher-shortlist.mjs';
 import { motion } from 'framer-motion';
+import { useToast } from '@/components/ui/use-toast';
 import {
   Sparkles, Loader2, Users, Brain, Code, Briefcase,
   Star, ChevronRight, Target, Lightbulb,
@@ -24,15 +29,29 @@ const ROLE_ICONS = {
 };
 
 export default function DreamTeam() {
+  const { user } = useAuth();
+  return user?.id ? <TeamPlanner key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to plan your team.</main>;
+}
+
+function TeamPlanner({ ownerId }) {
+  const alive = useRef(true);
+  const buildRef = useRef(false);
+  const saveRef = useRef(false);
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(false);
   const [projects, setProjects] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [buildError, setBuildError] = useState('');
+  const [savingResearcherId, setSavingResearcherId] = useState('');
+  const [savedResearcherProjects, setSavedResearcherProjects] = useState({});
+  const { toast } = useToast();
 
   useEffect(() => {
-    base44.entities.Project.list('-updated_date', 10).then(projs => {
+    alive.current = true;
+    let cancelled = false;
+    base44.entities.Project.list('-updated_date', 10, ownerId).then(projs => {
+      if (cancelled) return;
       setProjects(projs);
       // Auto-select the first active project
       const active = projs.find(p => p.status === 'active') || projs[0];
@@ -40,8 +59,9 @@ export default function DreamTeam() {
         setSelectedProjectId(active.id);
         setQuery(`${active.title}: ${active.goal}`);
       }
-    });
-  }, []);
+    }).catch(() => { if (!cancelled) setBuildError('Projects could not be loaded. You can still describe a project manually.'); });
+    return () => { cancelled = true; alive.current = false; };
+  }, [ownerId]);
 
   const handleProjectSelect = (e) => {
     const pid = e.target.value;
@@ -56,17 +76,21 @@ export default function DreamTeam() {
 
   const build = async (q) => {
     const searchQuery = q || query;
-    if (!searchQuery.trim()) return;
+    if (!searchQuery.trim() || buildRef.current || saveRef.current) return;
+    buildRef.current = true;
     setQuery(searchQuery);
     setLoading(true);
     setTeam(null);
     setBuildError('');
 
     try {
-      const [researchers, institutions] = await Promise.all([
-        searchOpenAlexAuthors(searchQuery, 8),
-        searchOpenAlexInstitutions(searchQuery, 5),
-      ]);
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      const researchers = await searchOpenAlexAuthors(searchQuery, 8);
+      if (!alive.current) return;
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5);
+      const current = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || current.user.id !== ownerId) return;
 
       const researcherContext = researchers.map((researcher, index) =>
         `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works, ${researcher.citation_count} citations — ${researcher.profile_url}`
@@ -138,15 +162,66 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
         },
       });
 
+      if (!alive.current) return;
       setTeam({
         ...result,
         candidate_researchers: researchers,
         candidate_institutions: institutions,
       });
     } catch (error) {
-      setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
+      if (alive.current) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
-      setLoading(false);
+      buildRef.current = false;
+      if (alive.current) setLoading(false);
+    }
+  };
+
+  const saveResearcher = async (researcher) => {
+    const openalexId = researcher.openalex_id || researcher.id;
+    if (!openalexId || saveRef.current || buildRef.current) return;
+    saveRef.current = true;
+    setSavingResearcherId(openalexId);
+    try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      const project = selectedProjectId
+        ? projects.find(item => item.id === selectedProjectId)
+        : null;
+      if (selectedProjectId && !project) {
+        throw new Error('The selected project is unavailable. Refresh your projects and try again.');
+      }
+      const result = await persistResearcherCandidate({
+        entities: base44.entities,
+        researcher,
+        project,
+        ownerId,
+      });
+      if (!alive.current) return;
+      setSavedResearcherProjects(current => ({ ...current, [openalexId]: result.projectId || '' }));
+      const messages = {
+        saved: {
+          title: project ? `Added to ${project.title || 'project'}` : 'Researcher saved to Library',
+          description: 'This saves the public profile record; it does not contact the researcher.',
+        },
+        linked: { title: `Added to ${project?.title || 'project'}`, description: 'Researcher saved in your Library.' },
+        already_saved: { title: 'Researcher already in your Library' },
+        already_in_project: { title: 'Already in this project' },
+        already_linked: {
+          title: 'Already linked to another project',
+          description: 'The researcher remains in the Library and was not moved from the existing project.',
+        },
+      };
+      toast(messages[result.status]);
+    } catch (error) {
+      if (!alive.current) return;
+      toast({
+        title: 'Could not save researcher',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      saveRef.current = false;
+      if (alive.current) setSavingResearcherId('');
     }
   };
 
@@ -160,6 +235,7 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
     <div className="eylo-page">
       <div className="mb-6">
         <h1 className="eylo-page-heading">Team Planner</h1>
+        {team && <button type="button" onClick={() => downloadResearchReport({ tool: 'team-planner', query, analysis: team, sources: [...(team.candidate_researchers || []), ...(team.candidate_institutions || [])], caveat: 'Role assignments are suggestions; candidates are retrieved records, not vetted partners.' })} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Export research report (JSON)</button>}
       </div>
 
       <div className="mb-4 rounded-xl border border-border bg-secondary/20 p-3 text-[11px] text-muted-foreground">
@@ -259,8 +335,13 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-green-400">Verified OpenAlex Matches</p>
               <p className="mb-4 text-xs text-muted-foreground">Review relevance yourself before outreach. These are retrieved profiles, not AI-generated people.</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {team.candidate_researchers?.slice(0, 6).map((researcher) => (
-                  <a key={researcher.id} href={researcher.profile_url} target="_blank" rel="noopener noreferrer"
+                {team.candidate_researchers?.slice(0, 6).map((researcher) => {
+                  const researcherId = researcher.openalex_id || researcher.id;
+                  const hasSavedResearcher = Object.prototype.hasOwnProperty.call(savedResearcherProjects, researcherId);
+                  const savedProjectId = savedResearcherProjects[researcherId];
+                  const alreadySavedHere = hasSavedResearcher
+                    && (!selectedProjectId || savedProjectId === selectedProjectId || Boolean(savedProjectId));
+                  return <article key={researcherId}
                     className="rounded-xl border border-border bg-card p-3 hover:border-primary/30">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -268,10 +349,24 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                         <p className="mt-0.5 text-[10px] text-muted-foreground">{researcher.institution}</p>
                         <p className="mt-1 text-[10px] text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
                       </div>
-                      <ExternalLink size={11} className="text-primary" />
+                      <a href={researcher.profile_url} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Open verified OpenAlex profile for ${researcher.name}`}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-primary hover:bg-secondary">
+                        Open profile <ExternalLink size={11} aria-hidden="true" />
+                      </a>
                     </div>
-                  </a>
-                ))}
+                    <button type="button"
+                      onClick={() => saveResearcher(researcher)}
+                      disabled={Boolean(savingResearcherId) || alreadySavedHere}
+                      className="mt-3 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:border-primary/40 disabled:cursor-default disabled:opacity-60">
+                      {savingResearcherId === researcherId
+                        ? 'Saving…'
+                        : alreadySavedHere
+                          ? selectedProjectId ? savedProjectId === selectedProjectId ? 'Added to project' : 'Linked to another project' : 'Saved to Library'
+                          : selectedProjectId ? 'Add to project' : 'Save to Library'}
+                    </button>
+                  </article>;
+                })}
               </div>
             </div>
           )}

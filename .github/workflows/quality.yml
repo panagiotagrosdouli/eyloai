@@ -15,11 +15,13 @@ concurrency:
 
 jobs:
   build-and-benchmark:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Use Node.js
         uses: actions/setup-node@v4
@@ -41,14 +43,44 @@ jobs:
       - name: Run core regression tests
         run: npm test
 
+      - name: Review canonical local migration manifest and legacy exclusions
+        run: npm run db:review-plan
+
       - name: Protect authenticated EYRA routing
         run: npm run test:eyra-auth
 
       - name: Install browser for authentication regression tests
         run: npx playwright install --with-deps chromium
 
+      - name: EYRA terminal stream browser checks
+        run: npm run test:e2e:eyra-stream
+
       - name: Run browser authentication regressions
         run: npm run test:e2e:auth
+
+      - name: Prevent cross-account authentication retries
+        run: npm run test:e2e:session
+
+      - name: Verify private Library scope, exports and navigation
+        run: npm run test:e2e:library
+
+      - name: Verify canonical timer, quiz and learning workflows
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
+        run: npm run test:e2e:learning
+
+      - name: Verify the remaining22 product workflows and offline production shell
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
+        run: npm run test:e2e:products
+
+      - name: Verify the public company landing on the GitHub Pages base path
+        env:
+          EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
+        run: npm run test:e2e:landing
+
+      - name: Verify hosted discovery gateway error attribution
+        run: npm run test:e2e:discovery-gateway
 
       - name: Test local-time greeting states
         run: npm run test:greeting
@@ -61,3 +93,24 @@ jobs:
 
       - name: Run deterministic relevance benchmark
         run: npm run benchmark:relevance
+
+      # Screenshots are diagnostic evidence, not the result of browser assertions.
+      # Preserve failed test steps while allowing a storage-quota outage to be
+      # reported separately from the functional quality gate.
+      - name: Upload real-browser synthetic-fixture screenshots
+        id: screenshots
+        if: always() && !cancelled()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: eylo-browser-screenshots-${{ github.sha }}
+          path: ${{ runner.temp }}/eylo-e2e-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Report unavailable browser screenshot artifacts
+        if: always() && steps.screenshots.outcome == 'failure'
+        run: |
+          echo "::warning::Browser screenshot artifact upload failed; review the upload step. Functional test outcomes are unchanged."
+          echo "### Browser screenshot evidence unavailable" >> "$GITHUB_STEP_SUMMARY"
+          echo "The artifact upload failed. Review the upload step for the reason; this does not change any failed functional checks." >> "$GITHUB_STEP_SUMMARY"

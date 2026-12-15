@@ -1,4 +1,21 @@
-import test from 'node:test';
+import { buildScholarlyQuery } from '../src/lib/scholarly-query.mjs';
+import test, { beforeEach } from 'node:test';
+import { scholarlyResilience } from '../server/scholarly-resilience.mjs';
+beforeEach(() => scholarlyResilience.reset());
+
+test('Europe PMC uses its default relevance ordering instead of the failing RELEVANCE sort parameter', async () => {
+  const previous = globalThis.fetch;
+  let requested;
+  globalThis.fetch = async url => { requested = new URL(url); return new Response('{"resultList":{"result":[]}}', { headers: { 'content-type': 'application/json' } }); };
+  try {
+    const response = createResponse();
+    await handler({ method: 'GET', query: { provider: 'europe_pmc', q: 'robotics for independent ageing', limit: '12' } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(requested.searchParams.has('sort'), false);
+    assert.equal(requested.searchParams.get('query'), buildScholarlyQuery('europe_pmc','robotics for independent ageing'));
+    assert.equal(requested.searchParams.get('resultType'),'core');
+  } finally { globalThis.fetch = previous; }
+});
 import assert from 'node:assert/strict';
 
 import handler from '../api/discovery.js';
@@ -84,6 +101,34 @@ test('discovery proxy bounds provider limits and emits cache/source headers', as
     assert.equal(response.headers['x-eylo-source'], 'openalex_works');
     assert.equal(response.headers['cache-control'], 'public, s-maxage=300, stale-while-revalidate=600');
     assert.ok(Buffer.isBuffer(response.payload));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('OpenAlex works pagination stays behind the bounded discovery gateway', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = '';
+  globalThis.fetch = async url => {
+    requestedUrl = String(url);
+    return new Response(JSON.stringify({ results: [] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const response = createResponse();
+    await handler({
+      method: 'GET',
+      query: { provider: 'openalex_works', q: 'robotics', page: '2', limit: '5' },
+    }, response);
+    assert.equal(response.statusCode, 200);
+    const upstream = new URL(requestedUrl);
+    assert.equal(upstream.hostname, 'api.openalex.org');
+    assert.equal(upstream.pathname, '/works');
+    assert.equal(upstream.searchParams.get('search'), 'robotics');
+    assert.equal(upstream.searchParams.get('page'), '2');
+    assert.equal(upstream.searchParams.get('per_page'), '5');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -246,9 +291,9 @@ test('discovery proxy only accepts GET', async () => {
 
 test('discovery proxy never caches upstream errors or provider rate limits', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'rate limited' }), {
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'provider key xyz', message: 'private upstream detail' }), {
     status: 429,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'retry-after': '8' },
   });
   try {
     const response = createResponse();
@@ -256,6 +301,9 @@ test('discovery proxy never caches upstream errors or provider rate limits', asy
     assert.equal(response.statusCode, 429);
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.equal(response.headers['x-eylo-source'], 'openalex_works');
+    assert.equal(response.headers['retry-after'], '8');
+    assert.equal(response.payload.code, 'SOURCE_RATE_LIMITED');
+    assert.doesNotMatch(JSON.stringify(response.payload), /provider key xyz|private upstream detail/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -307,6 +355,8 @@ test('discovery proxy rejects malformed paging and country filters without upstr
       { provider: 'openalex_authors', q: 'robotics', page: '0' },
       { provider: 'openalex_authors', q: 'robotics', page: '2.5' },
       { provider: 'openalex_authors', q: 'robotics', page: '201' },
+      { provider: 'openalex_works', q: 'robotics', page: '0' },
+      { provider: 'openalex_works', q: 'robotics', page: '201' },
       { provider: 'openalex_authors', q: 'robotics', country: 'GR|US' },
     ]) {
       const response = createResponse();
@@ -375,9 +425,26 @@ test('proxy does not reflect upstream HTML media types into its own origin', asy
   try {
     const res = createResponse();
     await handler({ method: 'GET', query: { provider: 'openalex_works', q: 'test' } }, res);
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.headers['content-type'], 'application/json; charset=utf-8');
+    assert.equal(res.statusCode, 502);
+    assert.equal(res.payload.code, 'INVALID_SOURCE_RESPONSE');
+    assert.equal(res.headers['cache-control'], 'no-store');
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
+  } finally {
+    globalThis.fetch = before;
+  }
+});
+
+test('HTML challenges disguised as JSON are not cached as scholarly results', async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html><html><body>Challenge</body></html>', {
+    status: 200, headers: { 'content-type': 'application/json' },
+  });
+  try {
+    const res = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_works', q: 'research integrity' } }, res);
+    assert.equal(res.statusCode, 502);
+    assert.equal(res.payload.code, 'INVALID_SOURCE_RESPONSE');
+    assert.equal(res.headers['cache-control'], 'no-store');
   } finally {
     globalThis.fetch = before;
   }
@@ -399,4 +466,44 @@ test('arXiv proxy still returns Atom XML content type with nosniff protection', 
   } finally {
     globalThis.fetch = before;
   }
+});
+
+for (const [provider, parameter] of [['arxiv','start'], ['crossref','offset'], ['semantic_scholar','offset']]) {
+  test(`${provider} page two requests a distinct bounded upstream offset`, async () => {
+    const old = globalThis.fetch;
+    let url;
+    globalThis.fetch = async input => { url = new URL(input); return new Response('unavailable', {status: 503}); };
+    try {
+      await handler({method:'GET',query:{provider,q:'robotics',page:'2',limit:'5'}},createResponse());
+      assert.equal(url.searchParams.get(parameter), '5');
+    } finally { globalThis.fetch = old; }
+  });
+}
+
+
+test('OpenAlex institution metadata uses a longer cache lifetime without caching errors', async () => {
+  const previous = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ results: [] }), { headers: { 'content-type': 'application/json' } });
+    const result = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, result);
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.headers['cache-control'], 'public, s-maxage=21600, stale-while-revalidate=600');
+    scholarlyResilience.reset();
+    globalThis.fetch = async () => new Response('limited', { status: 429 });
+    const failure = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, failure);
+    assert.equal(failure.statusCode, 429);
+    assert.equal(failure.headers['cache-control'], 'no-store');
+  } finally { globalThis.fetch = previous; }
+});
+
+
+test('hosted shared cache lookup precedes runtime provider circuit and busy gate', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../api/discovery.js', import.meta.url), 'utf8');
+  const lookup = source.indexOf('const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey)');
+  const gate = source.indexOf('await scholarlyResilience.execute(provider');
+  assert.ok(lookup >= 0 && gate > lookup);
+  assert.match(source.slice(lookup, gate), /cache: 'SHARED_HIT'/);
 });

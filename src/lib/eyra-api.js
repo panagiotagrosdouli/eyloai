@@ -1,31 +1,16 @@
+import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
+import { buildScholarlyQuery } from './scholarly-query.mjs';
+import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
 // OpenAlex, arXiv, Crossref, Europe PMC
 
 import { httpStatusFromError } from './discovery-source-status.js';
 import { parseArxivFeed } from './arxiv-feed.js';
+import { markPossiblePublicationVersions, mergeScholarlyRecords } from './scholarly-record-identity.mjs';
 
 const OPENALEX_BASE = 'https://api.openalex.org';
 const RESEARCH_CONTACT_EMAIL = String(import.meta.env?.VITE_RESEARCH_CONTACT_EMAIL || '').trim();
 const OPENALEX_CONTACT = RESEARCH_CONTACT_EMAIL ? `&mailto=${encodeURIComponent(RESEARCH_CONTACT_EMAIL)}` : '';
-// Allow the discovery proxy to return HTTP status for a slow scholarly source.
-const SOURCE_TIMEOUT_MS = 18_000;
-
-async function fetchWithTimeout(url, options = {}) {
-  const controller = new AbortController();
-  const externalSignal = options.signal;
-  const abortFromExternalSignal = () => controller.abort(externalSignal.reason);
-  if (externalSignal?.aborted) abortFromExternalSignal();
-  else externalSignal?.addEventListener('abort', abortFromExternalSignal, { once: true });
-  const timeout = setTimeout(() => controller.abort(new DOMException('The request timed out.', 'TimeoutError')), SOURCE_TIMEOUT_MS);
-  try {
-    const { signal: _externalSignal, ...fetchOptions } = options;
-    return await fetch(url, { ...fetchOptions, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-    externalSignal?.removeEventListener('abort', abortFromExternalSignal);
-  }
-}
-
 function emptyOrThrow(error, options = {}) {
   if (options.throwOnError) throw error;
   return [];
@@ -37,17 +22,23 @@ function isIndividualResearcherName(value) {
   return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
 }
 
-function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '') {
+function normalizeOrcid(value) {
+  const identifier = String(value || '').trim().replace(/^https?:\/\/orcid\.org\//i, '');
+  return /^\d{4}-\d{4}-\d{4}-[\dX]{4}$/i.test(identifier) ? identifier.toUpperCase() : '';
+}
+
+function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '', cursor = '') {
   const params = new URLSearchParams({
     provider,
     q: query,
     limit: String(limit),
     sort,
   });
-  if (provider === 'openalex_authors') {
+  if (['openalex_authors', 'openalex_works', 'arxiv', 'crossref', 'semantic_scholar'].includes(provider)) {
     params.set('page', String(page));
-    if (country) params.set('country', country);
+    if (provider === 'openalex_authors' && country) params.set('country', country);
   }
+  if (provider === 'europe_pmc' && cursor) params.set('cursor', cursor);
   const path = `/api/discovery?${params}`;
   return baseUrl ? new URL(path, baseUrl).toString() : path;
 }
@@ -63,8 +54,7 @@ async function fetchResearchSource(provider, query, limit, sort, directUrl, opti
     || (typeof window !== 'undefined' && !import.meta.env?.DEV && !staticPagesHost);
 
   if (shouldUseProxy) {
-    try {
-      const proxied = await fetchWithTimeout(proxyUrl(
+      const response = await fetchWithTimeout(proxyUrl(
         provider,
         query,
         limit,
@@ -72,15 +62,16 @@ async function fetchResearchSource(provider, query, limit, sort, directUrl, opti
         options.page || 1,
         options.country || '',
         proxyBaseUrl,
+        options.cursor || '',
       ), options);
-      // An explicitly configured proxy is the benchmark target. Do not make a
-      // failed deployment proxy look healthy by silently querying providers directly.
-      if (proxyBaseUrl) return proxied;
-      if (proxied.ok || proxied.status < 500) return proxied;
-    } catch (error) {
-      if (proxyBaseUrl) throw error;
-      // Fall back to the provider directly when the same-origin proxy itself is unavailable.
-    }
+      if (!response.ok) {
+        const gatewayError = await discoveryGatewayError(response);
+        if (gatewayError.code) throw gatewayError;
+        // Keep each provider's existing HTTP error contract for upstream errors.
+      }
+      return response;
+      // Hosted errors must remain visible. A direct retry would bypass shared
+      // quotas, throttling and circuit breakers. Local/static modes remain direct.
   }
 
   return fetchWithTimeout(directUrl, options);
@@ -105,14 +96,27 @@ function scoreWork(w) {
   return recencyScore + citationScore + relevanceScore;
 }
 
+const OPENALEX_PUBLICATION_TYPES = new Set([
+  'article', 'book', 'book-chapter', 'conference-paper', 'dissertation',
+  'book-review', 'conference-abstract', 'data-paper', 'software-paper',
+  'letter', 'preprint', 'reference-entry', 'report', 'review', 'standard',
+]);
+
+function isScholarlyOpenAlexWork(work) {
+  const type = String(work?.type || '').trim().toLowerCase();
+  const hasNamedAuthor = Array.isArray(work?.authorships)
+    && work.authorships.some(authorship => String(authorship?.author?.display_name || '').trim());
+  return Boolean(work?.title && String(work.title).trim() && OPENALEX_PUBLICATION_TYPES.has(type) && hasNamedAuthor);
+}
+
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
-    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&sort=${sortValue}${OPENALEX_CONTACT}`;
+    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${OPENALEX_CONTACT}`;
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();
-    return (data.results || []).map(w => ({
+    return (data.results || []).filter(isScholarlyOpenAlexWork).map(w => ({
       id: w.id,
       doi: w.doi ? w.doi.replace('https://doi.org/', '') : '',
       pmcid: String(w.pmcid || w.ids?.pmcid || w.ids?.pmc || '').match(/PMC\d+/i)?.[0]?.toUpperCase() || '',
@@ -148,7 +152,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
       source: w.primary_location?.source?.display_name || 'OpenAlex',
       cited_by_count: w.cited_by_count || 0,
       open_access: !!w.open_access?.is_oa,
-      type: w.type || 'article',
+      type: w.type,
       relevance_score: w.relevance_score || 0,
       _score: scoreWork(w),
     }));
@@ -188,7 +192,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
           ? [{ id, name: String(topic.display_name || '').slice(0, 180) }]
           : [];
       }),
-      orcid: String(a.ids?.orcid || '').replace(/^https?:\/\/orcid\.org\//i, ''),
+      orcid: normalizeOrcid(a.ids?.orcid),
       biography: [
         a.works_count ? `OpenAlex indexes ${a.works_count} works for this author.` : '',
         a.last_known_institutions?.[0]?.display_name ? `Indexed affiliation: ${a.last_known_institutions[0].display_name}.` : '',
@@ -203,7 +207,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
     // OpenAlex's author search may return no rows for multiword research topics
     // even when its works index has matching papers. Recover real people from
     // those papers' authorship records instead of returning an empty list.
-    if (!authors.length) return searchResearchPeopleByPublications(query, limit, strictOptions);
+    if (!authors.length && strictOptions.publicationFallback !== false) return searchResearchPeopleByPublications(query, limit, strictOptions);
     return authors;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
@@ -215,14 +219,15 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
 // Publication authorship is not proof of professor rank or supervisor availability.
 export async function searchResearchPeopleByPublications(query, limit = 25, strictOptions = {}) {
   try {
-    const topic = String(query || '').replace(/\\bph\\.?d\\.?\\b|\\bdoctorate\\b|\\bdoctoral\\b|\\bin\\b/gi, ' ').trim() || String(query || '').trim();
+    const includeAllAuthors = strictOptions.includeAllAuthors === true;
+    const topic = String(query || '').replace(/\bph\.?d\.?(?=\W|$)|\bdoctorate\b|\bdoctoral\b|\bin\b/gi, ' ').replace(/\s+/g, ' ').trim() || String(query || '').trim();
+    const requestedCountry = String(strictOptions.country || '').trim().toUpperCase();
+    const countryFilter = /^[A-Z]{2}$/.test(requestedCountry) ? requestedCountry : '';
     const page = Math.min(200, Math.max(1, Number(strictOptions.page) || 1));
     const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(topic)}&per_page=25&page=${page}&sort=relevance_score:desc${OPENALEX_CONTACT}`;
-    // Page one can use EYLO's proxy. Other pages are fetched directly until
-    // the works proxy supports a page argument.
-    const response = page === 1
-      ? await fetchResearchSource('openalex_works', topic, 25, 'relevance', directUrl, strictOptions)
-      : await fetchWithTimeout(directUrl, strictOptions);
+    // Preserve the configured discovery gateway, including quota and error
+    // attribution, for every page rather than bypassing it after page one.
+    const response = await fetchResearchSource('openalex_works', topic, 25, 'relevance', directUrl, { ...strictOptions, page });
     if (!response.ok) throw new Error(`OpenAlex publication search failed: ${response.status}`);
     const payload = await response.json();
     const people = new Map();
@@ -231,9 +236,14 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
         const author = authorship.author || {};
         const id = String(author.id || '');
         if (!/^https:\/\/openalex\.org\/A\d+$/.test(id) || !isIndividualResearcherName(author.display_name)) continue;
-        const institution = authorship.institutions?.[0];
-        const country = institution?.country_code || '';
-        if (strictOptions.country && country !== strictOptions.country) continue;
+        // A publication author can have multiple affiliations. A requested
+        // country may match a later institution, not only the first one.
+        const institutions = Array.isArray(authorship.institutions) ? authorship.institutions : [];
+        const institution = countryFilter
+          ? institutions.find(item => String(item?.country_code || '').toUpperCase() === countryFilter)
+          : institutions[0];
+        if (countryFilter && !institution) continue;
+        const country = String(institution?.country_code || '').toUpperCase();
         if (people.has(id)) continue;
         people.set(id, {
           id, openalex_id: id, name: author.display_name,
@@ -243,17 +253,27 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
           profile_photo_url: null, photo_status: 'unavailable',
           data_source: 'OpenAlex publication authorship',
           country, research_areas: topic,
-          orcid: String(author.orcid || '').replace(/^https?:\/\/orcid\.org\//i, ''),
+          orcid: normalizeOrcid(author.orcid || author.ids?.orcid || author.observed_orcids?.[0]),
           biography: 'This person is listed as an author on scholarly records matching the search. The matched query is not a verified specialty or biography.',
           research_topics_source: 'Matched publication search query (not a verified author specialty)',
           works_count: null, citation_count: null,
           profile_url: `https://openalex.org/authors/${id.split('/').pop()}`,
         });
-        if (people.size >= limit) break;
+        if (!includeAllAuthors && people.size >= limit) break;
       }
-      if (people.size >= limit) break;
+      if (!includeAllAuthors && people.size >= limit) break;
     }
-    return [...people.values()];
+    const results = [...people.values()];
+    // OpenAlex author searches are frequently empty for topical queries, while
+    // the works response exposes the matching publication count. Keep that
+    // source pagination signal alongside the array without changing the array
+    // contract used by existing consumers.
+    const totalWorks = Number(payload.meta?.count);
+    Object.defineProperty(results, 'hasMore', {
+      value: Number.isFinite(totalWorks) && page * 25 < totalWorks,
+      enumerable: false,
+    });
+    return results;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
   }
@@ -282,7 +302,7 @@ export async function searchOpenAlexInstitutions(query, limit = 6, strictOptions
 export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOptions = {}) {
   try {
     const sortBy = sort === 'recent' ? 'submittedDate' : 'relevance';
-    const directUrl = `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&start=0&max_results=${limit}&sortBy=${sortBy}&sortOrder=descending`;
+    const directUrl = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(buildScholarlyQuery('arxiv', query))}&start=${((strictOptions.page || 1) - 1) * limit}&max_results=${limit}&sortBy=${sortBy}&sortOrder=descending`;
     const res = await fetchResearchSource('arxiv', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`arXiv request failed: ${res.status}`);
     const text = await res.text();
@@ -294,7 +314,7 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
         id: entry.id,
         title: entry.title,
         authors: entry.authors.slice(0, 4).join(', '),
-        summary: entry.summary.slice(0, 400),
+        summary: entry.summary.slice(0, 4000),
         year,
         url: entry.id,
         type: 'preprint',
@@ -311,10 +331,11 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
 
 export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
   try {
-    const directUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(query)}&format=json&pageSize=${limit}&sort=RELEVANCE`;
+    const directUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(buildScholarlyQuery('europe_pmc', query))}&format=json&resultType=core&pageSize=${limit}&cursorMark=${encodeURIComponent(strictOptions.cursor || '*')}`;
     const res = await fetchResearchSource('europe_pmc', query, limit, 'relevance', directUrl, strictOptions);
     if (!res.ok) throw new Error(`Europe PMC request failed: ${res.status}`);
     const data = await res.json();
+    if (typeof strictOptions.onCursor === 'function') strictOptions.onCursor(typeof data.nextCursorMark === 'string' && data.nextCursorMark !== (strictOptions.cursor || '*') && data.nextCursorMark.length <= 2048 ? data.nextCursorMark : null);
     return (data.resultList?.result || []).map(r => {
       const year = parseInt(r.pubYear) || null;
       const citedBy = parseInt(r.citedByCount) || 0;
@@ -323,7 +344,7 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
         doi: r.doi || '',
         title: r.title || 'Untitled',
         authors: r.authorString || '',
-        summary: (r.abstractText || '').slice(0, 400),
+        summary: (r.abstractText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000),
         year,
         url: r.doi ? `https://doi.org/${r.doi}` : `https://europepmc.org/article/${r.source}/${r.id}`,
         type: r.pubType || r.pubTypeList?.pubType?.[0] || '',
@@ -341,8 +362,9 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
 export async function searchCrossref(query, limit = 5, sort = 'relevance', strictOptions = {}) {
   try {
     const params = new URLSearchParams({
-      query,
+      'query.bibliographic': buildScholarlyQuery('crossref', query),
       rows: String(limit),
+      offset: String(((strictOptions.page || 1) - 1) * limit),
       select: 'DOI,title,author,abstract,published,container-title,type,is-referenced-by-count,URL',
     });
     if (RESEARCH_CONTACT_EMAIL) params.set('mailto', RESEARCH_CONTACT_EMAIL);
@@ -369,7 +391,7 @@ export async function searchCrossref(query, limit = 5, sort = 'relevance', stric
         doi: work.DOI || '',
         title: work.title?.[0] || 'Untitled',
         authors,
-        summary: abstract.slice(0, 400),
+        summary: abstract.slice(0, 4000),
         year,
         url: work.DOI ? `https://doi.org/${work.DOI}` : work.URL,
         type: work.type || '',
@@ -392,7 +414,7 @@ export async function searchSemanticScholar(query, limit = 8, strictOptions = {}
       'citationCount', 'openAccessPdf', 'externalIds', 'publicationDate',
       'publicationTypes',
     ].join(',');
-    const params = new URLSearchParams({ query, limit: String(limit), fields });
+    const params = new URLSearchParams({ query, limit: String(limit), offset: String(((strictOptions.page || 1) - 1) * limit), fields });
     const directUrl = `https://api.semanticscholar.org/graph/v1/paper/search?${params}`;
     const response = await fetchResearchSource('semantic_scholar', query, limit, 'relevance', directUrl, strictOptions);
     if (!response.ok) throw new Error(`Semantic Scholar request failed: ${response.status}`);
@@ -430,23 +452,6 @@ function normalizeSearchText(value) {
 
 function normalizedTitle(title) {
   return normalizeSearchText(title).slice(0, 100);
-}
-
-function normalizedDoi(value) {
-  let doi = String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '')
-    .replace(/^doi:\s*/, '');
-  try {
-    doi = decodeURIComponent(doi);
-  } catch {
-    // Keep the original normalized DOI when a provider returns invalid encoding.
-  }
-  // A trailing `.v2` is part of a DOI unless the issuing source explicitly
-  // supplies a separate version relationship. DOI suffixes are opaque; do not
-  // infer that they are arXiv-style version markers.
-  return doi;
 }
 
 const NON_PAPER_TYPES = new Set([
@@ -589,7 +594,10 @@ function diversifyPapers(papers, limit) {
       selectedIds.add(paper._dedupeKey);
     }
   });
-  return selected.sort((a, b) => b.discovery_score - a.discovery_score);
+  // Keep the source-balanced prefix in place. Sorting the selected pool again
+  // by score would undo the provider round-robin above and can leave the first
+  // page dominated by a single index.
+  return selected;
 }
 
 function normalizeRankingProfile(query, options = {}) {
@@ -605,9 +613,8 @@ function normalizeRankingProfile(query, options = {}) {
 
 export function rankPaperRecords(records, query, options = {}) {
   const profile = normalizeRankingProfile(query, options);
-  const seen = new Set();
   const currentYear = new Date().getFullYear();
-  const uniqueRecords = (records || []).flat().filter(Boolean)
+  const eligibleRecords = (records || []).flat().filter(Boolean)
     .filter(isScholarlyWorkRecord)
     // Provider metadata can contain malformed or future publication years.
     // Keep undated records visible, but never present an invalid future year as established research.
@@ -620,17 +627,8 @@ export function rankPaperRecords(records, query, options = {}) {
       if (!['latest', 'five_years'].includes(profile.recency) || !paper.year) return true;
       const earliestYear = currentYear - (profile.recency === 'latest' ? 2 : 5);
       return Number(paper.year) >= earliestYear;
-    }).map(paper => {
-    const doi = normalizedDoi(paper.doi || paper.url);
-    const key = doi
-      ? `doi:${doi}`
-      : `title:${normalizedTitle(paper.title)}`;
-    return { ...paper, _dedupeKey: key };
-  }).filter(paper => {
-    if (!paper.title || seen.has(paper._dedupeKey)) return false;
-    seen.add(paper._dedupeKey);
-    return true;
-  });
+    });
+  const uniqueRecords = mergeScholarlyRecords(eligibleRecords);
 
   const queryTermCount = queryTerms(profile.query).length;
   const minimumCoverage = queryTermCount > 0 && queryTermCount <= 4 ? 1 : 0.67;
@@ -652,7 +650,7 @@ export function rankPaperRecords(records, query, options = {}) {
     .slice(0, 3);
   const startIds = new Set(startCandidates.map(paper => paper._dedupeKey));
 
-  return selected.map(paper => ({
+  return markPossiblePublicationVersions(selected).map(paper => ({
     ...paper,
     discovery_category: startIds.has(paper._dedupeKey) ? 'start_here' : paper.discovery_category,
   }));
@@ -660,11 +658,15 @@ export function rankPaperRecords(records, query, options = {}) {
 
 // Retrieve broadly, preserve source health, deduplicate, then rank for the user's level and goal.
 export async function searchAllPapersWithStatus(query, options = {}) {
+  options.signal?.throwIfAborted();
   const normalizedProfile = normalizeRankingProfile(query, options);
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
     : '';
+  const page = Number(options.page ?? 1);
+  if (!Number.isInteger(page) || page < 1 || page > 200) throw new Error('Invalid scholarly page.');
   const sourceRequestOptions = {
+    page,
     throwOnError: true,
     ...(options.signal ? { signal: options.signal } : {}),
     ...(typeof proxyBaseUrl === 'string' && proxyBaseUrl
@@ -672,32 +674,51 @@ export async function searchAllPapersWithStatus(query, options = {}) {
       : {}),
   };
   const sort = ['latest', 'five_years'].includes(normalizedProfile.recency) ? 'recent' : 'relevance';
+  // Fetch a bounded candidate pool before DOI deduplication and strict relevance
+  // filtering; the final display limit and provider request count stay unchanged.
+  const candidateLimit = Math.min(30, Math.max(12, normalizedProfile.limit * 2));
+  let nextEuropePmcCursor = options.europePmcCursor || null;
   const definitions = [
-    { id: 'openalex', label: 'OpenAlex', load: () => searchOpenAlexWorks(query, 12, sort, sourceRequestOptions) },
-    { id: 'arxiv', label: 'arXiv', load: () => searchArxiv(query, 8, sort, sourceRequestOptions) },
-    { id: 'europe_pmc', label: 'Europe PMC', load: () => searchEuropePMC(query, 8, sourceRequestOptions) },
-    { id: 'crossref', label: 'Crossref', load: () => searchCrossref(query, 8, sort, sourceRequestOptions) },
-    { id: 'semantic_scholar', label: 'Semantic Scholar', load: () => searchSemanticScholar(query, 10, sourceRequestOptions) },
+    { id: 'openalex', label: 'OpenAlex', load: () => searchOpenAlexWorks(query, candidateLimit, sort, sourceRequestOptions) },
+    { id: 'arxiv', label: 'arXiv', load: () => searchArxiv(query, Math.min(12, candidateLimit), sort, sourceRequestOptions) },
+    { id: 'europe_pmc', label: 'Europe PMC', load: () => searchEuropePMC(query, candidateLimit, { ...sourceRequestOptions, cursor: options.europePmcCursor || '', onCursor: value => { nextEuropePmcCursor = value; } }) },
+    { id: 'crossref', label: 'Crossref', load: () => searchCrossref(query, candidateLimit, sort, sourceRequestOptions) },
+    { id: 'semantic_scholar', label: 'Semantic Scholar', load: () => searchSemanticScholar(query, candidateLimit, sourceRequestOptions) },
   ];
 
-  const settled = await Promise.allSettled(definitions.map(source => source.load()));
+  // Europe PMC requires a cursor; do not pretend its first page is a new page.
+  // Semantic Scholar relevance search has a 1,000-record provider ceiling.
+  const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
+    && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
+  const settled = await Promise.allSettled(enabled.map(async source => {
+    if (!options.sourceSession || page !== 1) return source.load();
+    const result = await options.sourceSession.run(source.id, async () => {
+      const records = await source.load();
+      return { records, cursor: source.id === 'europe_pmc' ? nextEuropePmcCursor : null };
+    }, options.signal);
+    if (source.id === 'europe_pmc') nextEuropePmcCursor = result.cursor;
+    return result.records;
+  }));
+  options.signal?.throwIfAborted();
   const sourceStatus = settled.map((result, sourceIndex) => ({
-    id: definitions[sourceIndex].id,
-    label: definitions[sourceIndex].label,
+    id: enabled[sourceIndex].id,
+    label: enabled[sourceIndex].label,
     status: result.status === 'fulfilled' ? 'available' : 'unavailable',
     count: result.status === 'fulfilled' ? result.value.length : 0,
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
+    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED'].includes(result.reason?.code) ? result.reason.code : null,
   }));
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({
         ...item,
-        source_index: definitions[sourceIndex].label,
+        source_index: enabled[sourceIndex].label,
         _source_rank: itemIndex,
       }))
     : []);
 
   return {
     papers: rankPaperRecords(sources.flat(), query, normalizedProfile),
+    europe_pmc_cursor: nextEuropePmcCursor,
     source_status: sourceStatus,
     available_source_count: sourceStatus.filter(source => source.status === 'available').length,
     unavailable_source_count: sourceStatus.filter(source => source.status === 'unavailable').length,
