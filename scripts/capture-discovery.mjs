@@ -26,8 +26,8 @@ for (const item of selected) {
   const { papers, source_status } = await searchAllPapersWithStatus(item.query, { ...settings, level: item.level });
   snapshot.queries.push({
     ...item, latency_ms: Math.round(performance.now() - start), source_status,
-    results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by }) =>
-      ({ id, doi, title, year, url, source_index, indexed_by })),
+    results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version }) =>
+      ({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version })),
   });
   // Stop on a gateway outage or quota refusal. Preserve the failed query for diagnosis.
   if (!source_status.some(source => source.status === 'available') ||

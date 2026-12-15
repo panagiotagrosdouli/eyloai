@@ -168,3 +168,11 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - Supabase is read-only and no staging target exists. The active `eyloai` project `kbzjngpzxpniaumlupaa` has a sole `main` branch marked `MIGRATIONS_FAILED` and sharing production identity; existing history review identifies `Remote migration versions not found in local migrations directory`, but the connector did not reveal the exact failed version. No remote mutation or production operation occurred. See the updated execution ledger for the acceptance matrix, known provider/release evidence and consolidated owner actions.
 - Vercel's docs-only #756 deployment is READY (`dpl_3VDtYbAjT9aSN88FJMeDWoutCupM`, `2026-12-03T16:41:01Z`); it is not candidate application evidence. No manifest/server SHA was verified and no production deployment occurred.
 - Decision: local integrated candidate GO; hosted/alpha readiness remains NO-GO pending exact-head CI, isolated staging, hosted identity/isolation, browser acceptance and independent human review.
+
+
+## Scientific version candidate increment (2026-12-15)
+
+- Base: `b15c91c136bc8b190a5a7531836037e6fd79753b` (merged #1011). Existing #89 covers broader metadata reconciliation; this increment is deliberately limited to an unverified cross-version warning, not canonical publication merging.
+- Added a conservative same-title, same-author, nearby-year arXiv/publisher candidate marker, displayed in public and authenticated Discovery and retained in future benchmark snapshots. Distinct identifiers and relevance ranks remain unchanged. No inference from titles alone or missing author metadata.
+- Added deterministic tests for positive and negative cases, stale flags, input immutability and order preservation. Full repository checks, hosted acceptance and a fresh live benchmark have not been run in this connector session. This is not a verified deduplication or latency improvement.
+- Remaining next work: inspect explicit source-provided version links; compare the full benchmark with adjudicated human labels; review open integration PRs before further modifications. Overall transformation remains incomplete; no production operations authorized.
