@@ -29,14 +29,21 @@ function referencesAreInSample(evidence, sample) {
   });
 }
 
+/** @param {unknown} value @returns {Record<string, unknown>} */
+function analysisRecord(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? /** @type {Record<string, unknown>} */ (value) : {};
+}
+
 export function reviewableClaims(analysis = {}) {
-  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return [];
+  const record = analysisRecord(analysis);
   const result = [];
   for (const [field, contentField, prefix] of [
     ['key_findings', 'finding', 'F'],
     ['trends', 'description', 'T'],
   ]) {
-    const items = Array.isArray(analysis[field]) ? analysis[field] : [];
+    const rawItems = record[field];
+    const items = Array.isArray(rawItems) ? rawItems : [];
     items.forEach((item, index) => {
       if (!item || typeof item[contentField] !== 'string' || !item[contentField].trim()) return;
       // Only claims with an actual paper reference are reviewable against paper abstracts.
@@ -50,7 +57,7 @@ export function reviewableClaims(analysis = {}) {
   }
   // Candidate research gaps are especially prone to overclaiming from a small
   // retrieval sample. Require the same cited-abstract review as other claims.
-  const gaps = Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [];
+  const gaps = Array.isArray(record.research_gaps) ? record.research_gaps : [];
   gaps.forEach((gap, index) => {
     if (typeof gap !== 'string' || !gap.trim() || !/\[P[1-9]\d*\]/.test(gap)) return;
     result.push({ id: 'G' + index, claim: gap, evidence: gap });
@@ -59,9 +66,9 @@ export function reviewableClaims(analysis = {}) {
 }
 
 export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []) {
-  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) analysis = {};
+  const record = analysisRecord(analysis);
   const paperSample = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS);
-  const candidates = reviewableClaims(analysis);
+  const candidates = reviewableClaims(record);
   const byId = new Map(candidates.map(claim => [claim.id, claim]));
   const accepted = new Map();
   const disputed = new Set();
@@ -97,16 +104,18 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
 
   for (const id of disputed) accepted.delete(id);
 
-  const filter = (field, prefix) => (Array.isArray(analysis[field]) ? analysis[field] : [])
-    .flatMap((item, index) => {
+  const filter = (field, prefix) => {
+    const rawItems = record[field];
+    return (Array.isArray(rawItems) ? rawItems : []).flatMap((item, index) => {
       const finding = accepted.get(prefix + index);
       return finding ? [{ ...item, ...finding }] : [];
     });
+  };
 
   return {
     key_findings: filter('key_findings', 'F'),
     trends: filter('trends', 'T'),
-    research_gaps: (Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [])
+    research_gaps: (Array.isArray(record.research_gaps) ? record.research_gaps : [])
       .filter((gap, index) => typeof gap === 'string' && accepted.has('G' + index)),
     evidence_review: {
       status: 'model_assessed',
