@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { canonicalRecordId } from './discovery-metrics.mjs';
+import { benchmarkCandidateRecords, canonicalRecordId } from './discovery-metrics.mjs';
 
 export const snapshotHash = snapshot => createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
 const keyOf = (queryId, recordId) => JSON.stringify([queryId, recordId]);
@@ -16,7 +16,7 @@ function pool(snapshot) {
     if (typeof q.id !== 'string' || !q.id || ids.has(q.id) || !Array.isArray(q.results)) throw new Error('Invalid query');
     ids.add(q.id);
     if (q.source_status && (!Array.isArray(q.source_status) || !q.source_status.some(s => s.status === 'available'))) throw new Error('Unavailable retrieval cannot be reviewed');
-    for (const record of q.results.slice(0, 10)) {
+    for (const record of benchmarkCandidateRecords(q.results, q.candidate_pool)) {
       const record_id = canonicalRecordId(record);
       const key = keyOf(q.id, record_id);
       if (!records.has(key)) records.set(key, { query_id: q.id, query: q.query || '', record_id, title: record.title || '', year: record.year ?? null, url: record.url || '' });
