@@ -8,7 +8,9 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 function sameJob(a,b){return !!a&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
 function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&Number.isSafeInteger(job.version)&&job.version>=1&&job.version<Number.MAX_SAFE_INTEGER-1&&job.leaseId===null&&job.leaseUntil===null;}
 function validTime(value){return Number.isSafeInteger(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER-60000;}
-export async function runQueuedJob(candidate,deps){
+/** @param {any} candidate @param {any} deps @param {{dispatchDeadline?:number|null}} [options] */
+export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
+  if(dispatchDeadline!==null&&(!Number.isSafeInteger(dispatchDeadline)||dispatchDeadline<0))return {status:'invalid_clock'};
   // Capture only the validated policy fields before calling any asynchronous dependency.
   if(!candidate||typeof candidate!=='object')return {status:'invalid_candidate'};
   candidate=Object.fromEntries(policyKeys.map(key=>[key,candidate[key]]));
@@ -17,12 +19,14 @@ export async function runQueuedJob(candidate,deps){
   try{now=deps.now();}catch{return {status:'invalid_clock'};}
   if(!validTime(now))return {status:'invalid_clock'};
   if(candidate.notBefore>now)return {status:'not_due'};
+  if(dispatchDeadline!==null&&now>=dispatchDeadline)return {status:'budget_reached'};
   // Distinguish an unavailable authorization service from an explicit denial.
   try{
     if(await deps.authorize({...candidate},'claim')!==true)return {status:'not_authorized'};
   }catch{return {status:'authorization_unconfirmed'};}
   try{claimTime=deps.now();}catch{return {status:'invalid_clock'};}
   if(!validTime(claimTime)||claimTime<now)return {status:'invalid_clock'};
+  if(dispatchDeadline!==null&&claimTime>=dispatchDeadline)return {status:'budget_reached'};
   try{leaseId=deps.newLeaseId();}catch{return {status:'invalid_lease'};}
   if(typeof leaseId!=='string'||!uuid.test(leaseId))return {status:'invalid_lease'};
   const claim={type:'claim',ownerId:candidate.ownerId,expectedVersion:candidate.version,leaseId:leaseId.toLowerCase(),leaseUntil:claimTime+60000};
@@ -52,7 +56,9 @@ export async function runQueuedJob(candidate,deps){
     if(!validTime(start)||start<claimTime||start>=active.leaseUntil)return {status:'needs_review_unconfirmed'};
     // The host must enforce a deadline and owner-scoped read-only execution.
     // It must persist the result before returning this exact receipt.
-    const receipt=await deps.executeAndRecord({...active},{deadline:active.leaseUntil});
+    const deadline=dispatchDeadline===null?active.leaseUntil:Math.min(active.leaseUntil,dispatchDeadline);
+    if(start>=deadline)return finish('fail');
+    const receipt=await deps.executeAndRecord({...active},{deadline});
     if(!receipt||receipt.ownerId!==active.ownerId||receipt.requestId!==active.requestId||receipt.version!==active.version||receipt.leaseId!==active.leaseId||receipt.recorded!==true)return finish('fail');
     return finish('complete');
   }catch{return finish('fail');}

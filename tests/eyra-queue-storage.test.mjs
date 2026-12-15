@@ -1,6 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { insertQueueIntent, readQueueIntent, persistQueueTransition } from '../server/eyra-queue-storage.mjs';
+import { insertQueueIntent, readQueueIntent, persistQueueTransition, listDueQueueIntents } from '../server/eyra-queue-storage.mjs';
 const owner='00000000-0000-4000-8000-000000000001', foreign='00000000-0000-4000-8000-000000000002';
 const requestId='10000000-0000-4000-8000-000000000001';
 const identity={user:{id:owner},serverKey:'sb_secret_fixture',supabaseUrl:'https://queue-test.supabase.co'};
@@ -80,4 +80,41 @@ test('foreign event rejected before network; stale version rejected before mutat
   assert.equal(reads,0);
   await assert.rejects(()=>persistQueueTransition(identity,requestId,{ownerId:owner,expectedVersion:1,type:'approve'},now),/STALE_OR_FOREIGN_JOB/);
   assert.equal(reads,1);
+});
+
+test('due reader uses owner, status, time and bounded deterministic order without mutation',async()=>{
+  enable();
+  const queued={...initial,status:'queued',version:1};
+  const earlier={...queued,request_id:'10000000-0000-4000-8000-000000000002',not_before_ms:now-1};
+  globalThis.fetch=async(url,options)=>{
+    const params=new URL(url).searchParams;
+    assert.equal(options.method,'GET');assert.equal(options.body,undefined);
+    assert.equal(params.get('user_id'),'eq.'+owner);
+    assert.equal(params.get('status'),'eq.queued');
+    assert.equal(params.get('not_before_ms'),'lte.'+now);
+    assert.equal(params.get('order'),'not_before_ms.asc,request_id.asc');
+    assert.equal(params.get('limit'),'2');
+    return reply([queued,earlier]);
+  };
+  const jobs=await listDueQueueIntents(identity,now,2);
+  assert.deepEqual(jobs.map(j=>j.requestId),[earlier.request_id,requestId]);
+  assert.ok(jobs.every(j=>j.ownerId===owner&&j.status==='queued'&&j.version===1));
+});
+test('due reader rejects foreign, duplicate, future, unapproved and oversized receipts',async()=>{
+  enable();
+  const queued={...initial,status:'queued',version:1};
+  for(const rows of [[null],[{...queued,user_id:foreign}],[queued,queued],[{...queued,not_before_ms:now+1}],[initial],[{...queued,version:0}],[{...queued,tool:'project.create'}],Array(3).fill(queued)]){
+    globalThis.fetch=async()=>reply(rows);
+    await assert.rejects(listDueQueueIntents(identity,now,2),/QUEUE_INVALID_RECEIPT/);
+  }
+  globalThis.fetch=async()=>reply([]);
+  assert.deepEqual(await listDueQueueIntents(identity,now),[]);
+});
+test('due reader rejects unsafe queries before network and retains feature gate',async()=>{
+  enable();
+  let calls=0;globalThis.fetch=async()=>{calls++;throw Error('unexpected network');};
+  for(const [at,limit] of [[-1,5],[NaN,5],[now,0],[now,9],[now,1.5],[String(now),5],[Number.MAX_SAFE_INTEGER,5]])await assert.rejects(listDueQueueIntents(identity,at,limit),/QUEUE_INVALID_DUE_QUERY/);
+  delete process.env.EYRA_QUEUE_STORAGE_ENABLED;
+  await assert.rejects(listDueQueueIntents(identity,now),/QUEUE_STORAGE_DISABLED/);
+  assert.equal(calls,0);
 });

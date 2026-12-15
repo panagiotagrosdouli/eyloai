@@ -47,3 +47,32 @@ test('tick checks time budget before each claim and does not retry completed wor
  assert.equal(result.status,'budget_reached');assert.equal(result.remaining,1);
  assert.deepEqual(f.execs,[id(1)]);
 });
+
+test('authorization delay exhausts dispatch budget before claim, leaving queued jobs unchanged',async()=>{
+ const f=fixture([job(1),job(2)]);
+ f.deps.worker.authorize=async()=>{f.advance(1002);return true;};
+ const result=await runOwnerQueueTick(owner,f.deps,{budgetMs:2});
+ assert.deepEqual(result,{status:'budget_reached',receipts:[],remaining:2});
+ assert.equal(f.claims(),0);assert.equal(f.execs.length,0);
+ assert.ok([...f.jobs.values()].every(row=>row.status==='queued'&&row.version===1));
+});
+test('post-claim delay exhausts dispatch budget, records review and prevents later dispatch',async()=>{
+ const f=fixture([job(1),job(2)]);
+ const read=f.deps.worker.read;
+ f.deps.worker.read=async(...args)=>{const saved=await read(...args);f.advance(1002);return saved;};
+ const result=await runOwnerQueueTick(owner,f.deps,{budgetMs:2});
+ assert.equal(result.status,'needs_review');assert.equal(result.remaining,1);
+ assert.deepEqual(result.receipts,[{requestId:id(1),status:'needs_review'}]);
+ assert.equal(f.jobs.get(id(1)).status,'needs_review');
+ assert.equal(f.jobs.get(id(2)).status,'queued');assert.equal(f.execs.length,0);
+});
+test('host execution deadline is capped by the tick budget while lease permits receipt settlement',async()=>{
+ const f=fixture([job(1)]);
+ const execute=f.deps.worker.executeAndRecord;
+ f.deps.worker.executeAndRecord=async(active,{deadline})=>{
+  assert.equal(deadline,1002);assert.equal(active.leaseUntil,61000);
+  const receipt=await execute(active);f.advance(1002);return receipt;
+ };
+ const result=await runOwnerQueueTick(owner,f.deps,{budgetMs:2});
+ assert.equal(result.status,'tick_finished');assert.equal(f.jobs.get(id(1)).status,'completed');
+});
