@@ -20,10 +20,10 @@ export function buildReviewResultMatrix(protocol, papers) {
     const checked = validateReviewExtraction(record.data_extraction);
     if (!checked.ok) return unavailable('Complete or correct all researcher-authored extractions first.');
     const paper = byId.get(record.paper_id);
-    const { study_design, population, results } = checked.value;
+    const { study_design, population, results } = /** @type {{study_design:string,population:string,results:Record<string,string>[]}} */ (checked.value);
     publicationsWithExtraction++;
     for (const [index,result] of results.entries()) {
-      rows.push({ paper_id: record.paper_id, title: typeof paper.title === 'string' ? paper.title : '', doi: typeof paper.doi === 'string' ? paper.doi : '', result_number: index+1, study_design, population, ...result });
+      rows.push({ paper_id: record.paper_id, title: typeof paper.title === 'string' ? paper.title : '', doi: typeof paper.doi === 'string' ? paper.doi : '', result_number: index+1, study_design, population, outcome: result.outcome, timepoint: result.timepoint, comparison: result.comparison, reported_result: result.reported_result, source_location: result.source_location });
     }
   }
   return { available: /** @type {const} */ (true), rows, publicationsWithExtraction, fullTextIncluded: flow.counts.fullTextIncluded,
