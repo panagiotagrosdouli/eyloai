@@ -167,3 +167,32 @@ test('IPv6 local and mapped-private hosts stay private while public IPv6 remains
   }
   assert.equal(publicBibliographyUrl('https://[2606:4700:4700::fc]/study'), 'https://[2606:4700:4700::fc]/study');
 });
+
+test('publishing export preserves explicit books, chapters and conference papers without false journal fields', () => {
+  for (const [type,bibKind,risKind] of [
+    ['book','book','BOOK'], ['book-chapter','incollection','CHAP'],
+    ['conference-paper','inproceedings','CPAPER'], ['proceedings-article','inproceedings','CPAPER'],
+    ['dissertation','misc','THES'], ['report','misc','RPRT'],
+    ['preprint','misc','GEN'], ['conference-abstract','misc','GEN'],
+    ['unrecognized-provider-type','misc','GEN']
+  ]) {
+    const paper={title:'Scholarly record',type,booktitle:'Collected research',venue:'Provider venue',publisher:'Academic Press'};
+    const bib=toBibTeX([paper]),ris=toRIS([paper]);
+    assert.ok(bib.startsWith('@'+bibKind+'{'),type);
+    assert.ok(ris.startsWith('TY  - '+risKind+'\r\n'),type);
+    assert.doesNotMatch(bib,/journal = /);
+    if(bibKind==='incollection'||bibKind==='inproceedings'){
+      assert.ok(bib.includes('booktitle = {Collected research}'));
+      assert.ok(ris.includes('T2  - Collected research'));
+    }
+  }
+});
+test('untyped books are not inferred as journal articles; explicit journal aliases remain supported',()=>{
+  assert.ok(toBibTeX([{title:'Unknown record',booktitle:'Collected works'}]).startsWith('@misc{'));
+  for(const type of ['article-journal','JournalArticle','review-article']){
+    const paper={title:'Paper',publication_type:type,journal:'Journal of Methods'};
+    assert.ok(toBibTeX([paper]).startsWith('@article{'));
+    assert.ok(toRIS([paper]).startsWith('TY  - JOUR'));
+  }
+  assert.ok(toBibTeX([{title:'Paper',journal:'Journal of Methods'}]).startsWith('@article{'));
+});

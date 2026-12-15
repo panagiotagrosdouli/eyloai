@@ -32,8 +32,28 @@ const pageRange = value => {
   const match = /^(.*?)\s*[-–—]\s*(.*?)$/.exec(plain(value));
   return match ? [match[1], match[2]] : [plain(value), ''];
 };
-const isJournalArticle = paper => /^(article|journal|journal article|journal-article)$/i.test(plain(paper.type || paper.publication_type))
-  || Boolean(journalValue(paper));
+const JOURNAL_TYPES = new Set(['article','journal','journal-article','article-journal','journalarticle','review-article','reviewarticle']);
+const CHAPTER_TYPES = new Set(['book-chapter','chapter','chapter-book','bookchapter','reference-entry']);
+const CONFERENCE_TYPES = new Set(['conference-paper','conferencepaper','proceedings-article','paper-conference','inproceedings']);
+// Explicit non-journal or unknown types must not become articles merely
+// because a provider supplied a container or venue name.
+function exportRecordKind(paper) {
+  const type = plain(paper.type || paper.publication_type).toLowerCase().replace(/[\s_]+/g, '-');
+  if (JOURNAL_TYPES.has(type)) return 'article';
+  if (type === 'book' || type === 'monograph') return 'book';
+  if (CHAPTER_TYPES.has(type)) return 'incollection';
+  if (CONFERENCE_TYPES.has(type)) return 'inproceedings';
+  if (type === 'dissertation' || type === 'thesis') return 'thesis';
+  if (type === 'report') return 'report';
+  // Retain the prior journal fallback only for untyped records without a
+  // book-title field. No inference of peer review or publication status.
+  if (!type && !plain(paper.booktitle) && journalValue(paper)) return 'article';
+  return 'misc';
+}
+const RIS_TYPES = new Map([['article','JOUR'],['book','BOOK'],['incollection','CHAP'],['inproceedings','CPAPER'],['thesis','THES'],['report','RPRT']]);
+const containerValue = paper => firstNonempty(paper.booktitle, paper.container_title, paper.containerTitle, paper.publication_title, paper.venue, paper.journal);
+const containerFor = (paper, kind) => kind === 'article' ? journalValue(paper)
+  : (kind === 'incollection' || kind === 'inproceedings') ? containerValue(paper) : '';
 
 const privateHostname = hostname => {
   const name = hostname.toLowerCase().replace(/\.$/, '');
@@ -92,22 +112,25 @@ const yearValue = value => {
 
 export function toBibTeX(papers) {
   return papers.map((paper, index) => {
+    const kind = exportRecordKind(paper);
     const fields = [['title', paper.title], ['author', authorList(paper.authors).join(' and ')],
-      ['journal', journalValue(paper)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
+      [kind === 'article' ? 'journal' : 'booktitle', containerFor(paper, kind)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
       ['pages', pagesValue(paper)], ['publisher', paper.publisher], ['year', yearValue(paper.year)],
       ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
-    return (isJournalArticle(paper) ? '@article{' : '@misc{') + labelFor(paper, index) + ',\n'
+    const bibKind = kind === 'thesis' || kind === 'report' ? 'misc' : kind;
+    return '@' + bibKind + '{' + labelFor(paper, index) + ',\n'
       + fields.filter(([, value]) => value).map(([key, value]) =>
         '  ' + key + ' = {' + escapeBibTeXText(value) + '}').join(',\n') + '\n}';
   }).join('\n\n');
 }
 export function toRIS(papers) {
   return papers.map(paper => {
-    const lines = ['TY  - ' + (isJournalArticle(paper) ? 'JOUR' : 'GEN')];
+    const kind = exportRecordKind(paper);
+    const lines = ['TY  - ' + (RIS_TYPES.get(kind) || 'GEN')];
     const add = (tag, value) => { if (value) lines.push(tag + '  - ' + escapeRis(value)); };
     add('TI', paper.title);
     for (const author of authorList(paper.authors)) add('AU', author);
-    add('T2', journalValue(paper));
+    add('T2', containerFor(paper, kind));
     add('VL', paper.volume);
     add('IS', firstNonempty(paper.issue, paper.number));
     const [startPage, endPage] = pageRange(pagesValue(paper));
