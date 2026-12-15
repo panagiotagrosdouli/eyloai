@@ -15,19 +15,23 @@ function asText(value, limit) {
   return text.replace(/\s+/g, ' ').trim().slice(0, limit);
 }
 
-function sourceUrl(value) {
+export function exactEvidenceSourceUrl(value) {
   // A bounded source pointer must not be a truncated URL or a coerced value.
   // Never send embedded userinfo or ambiguous whitespace/backslash spellings.
   if (typeof value !== 'string' || value.length > 180
     || /[\s\\]/u.test(value) || !/^https:\/\/[^/?#]/i.test(value)
-    || Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return 'Not provided';
+    || Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return '';
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.hostname && !url.username && !url.password
-      ? value : 'Not provided';
+      ? value : '';
   } catch {
-    return 'Not provided';
+    return '';
   }
+}
+
+function sourceUrl(value) {
+  return exactEvidenceSourceUrl(value) || 'Not provided';
 }
 
 export function buildEyraAnalysisEvidence(papers = [], researchers = [], institutions = []) {
