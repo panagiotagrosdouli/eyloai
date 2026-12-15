@@ -76,3 +76,29 @@ test('duplicate or malformed screening logs do not produce misleading reason tot
     assert.deepEqual(r.exclusionReasons,[]);
   }
 });
+
+
+test('invalid dates are not counted as documented search dates', () => {
+  for (const search_date of ['2026-02-30', 'next week', '2026-13-01']) {
+    const result = auditReviewMethods({search_date});
+    assert.equal(result.entries.find(entry => entry.id === 'date').recorded, false);
+    assert.ok(result.warnings.some(message => /valid calendar date/.test(message)));
+  }
+  assert.equal(auditReviewMethods({search_date:'2024-02-29'}).entries.find(entry => entry.id === 'date').recorded, true);
+});
+
+test('invalid logs never count malformed or duplicated decisions as completed screening', () => {
+  for (const screening of [
+    [{paper_id:'a',decision:'include'},{paper_id:'a',decision:'exclude',reason:'Wrong design'}],
+    [{paper_id:'a',decision:'exclude',reason:123}],
+    Array(2),
+    'invalid',
+  ]) {
+    const r = auditReviewMethods({screening});
+    assert.equal(r.screeningTotalsAvailable,false);
+    assert.equal(r.screenedDecisions,0);
+    assert.equal(r.exclusionReasonsAvailable,false);
+    assert.deepEqual(r.exclusionReasons,[]);
+    assert.ok(r.warnings.some(message => /totals are unavailable/.test(message)));
+  }
+});
