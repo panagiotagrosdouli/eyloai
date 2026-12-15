@@ -69,3 +69,8 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 
 - Added Jupyter notebook export to Data Lab: an unexecuted local Python 3 starter with exact SHA-256/size checks, CSV dimension checks and user-selected descriptive statistics. No raw data, original filename, column names or execution output is embedded. Explicit fingerprint disclosure required. This is not a cloud Python/R runtime or exact replication of EYLO analysis.
 - Added local RIS preview in Library for Zotero and other compatible managers. Bounded to 256 KiB and 100 records, with duplicate DOI warnings, no imported link trust or automatic save. Users explicitly open public scholarly search to locate records. OAuth connectors and actual reference synchronization remain pending.
+
+## Candidate batch 8 — after PR #1039 merge
+
+- Six additional built-in project templates (meta-analysis, computational research, qualitative research, replication, scoping review and data management). These extend the existing six, and only prefill editable planning text. No marketplace publishing, execution or approval.
+- Added portable JSON of the currently drawn knowledge graph topology, with fresh export-only node IDs, no titles, original identifiers, URLs or content, explicit inferred edge classification and a privacy warning. Topology is not anonymous, and the canvas/loaded-collection limits remain. No server or new external service is involved.

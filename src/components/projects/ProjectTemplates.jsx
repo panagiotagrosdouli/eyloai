@@ -1,4 +1,5 @@
 import React from 'react';
+import { RESEARCH_PLANNING_TEMPLATES } from '@/lib/research-planning-templates.mjs';
 import { BookOpen, FlaskConical, BarChart2, Users, Lightbulb, Globe, X } from 'lucide-react';
 
 export const TEMPLATES = [
@@ -153,6 +154,9 @@ export const TEMPLATES = [
 - Internal review round
 - Final proofreading and submission`,
   },
+  ...RESEARCH_PLANNING_TEMPLATES.map(template => ({
+    ...template, icon: BookOpen, color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
+  })),
 ];
 
 export default function ProjectTemplates({ onSelect, onClose, disabled = false }) {
@@ -164,7 +168,7 @@ export default function ProjectTemplates({ onSelect, onClose, disabled = false }
           <X size={11} /> Skip
         </button>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">Editable planning prompts, not completed tasks, ethics approval, or verified research outcomes. Adapt to your study and applicable requirements.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Built-in template library · 12 editable planning templates. Not completed tasks, ethics approval, or verified research outcomes. Adapt to your study and applicable requirements.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {TEMPLATES.map(t => {
           const Icon = t.icon;
