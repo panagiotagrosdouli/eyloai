@@ -31,3 +31,28 @@ export async function readEditableDocumentVersion(version, download, maxLength =
   if (typeof body !== 'string' || body.length > maxLength) throw new Error('This document version is larger than the editor limit.');
   return body;
 }
+
+/** Recover only bounded text and distinguish stale/unknown drafts from the
+ * version that is now saved. Legacy drafts deliberately require review. */
+export function recoverDocumentDraft(value, latestVersionId, maxLength = 200000) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || typeof value.name !== 'string' || value.name.length > 240
+    || typeof value.body !== 'string' || value.body.length > maxLength) return null;
+  const knownBase = Object.hasOwn(value, 'baseVersionId')
+    && (value.baseVersionId === null || (typeof value.baseVersionId === 'string' && value.baseVersionId.length > 0));
+  const sameBase = knownBase && value.baseVersionId === latestVersionId;
+  return { name: value.name, body: value.body, requiresReview: !sameBase || value.uncertain === true,
+    uncertain: value.uncertain === true };
+}
+
+/** A pre-write observation, not an atomic compare-and-set. */
+export function assertDocumentSaveBase(current, { fileId, ownerId, baseVersionId }) {
+  if (typeof fileId !== 'string' || !fileId || typeof ownerId !== 'string' || !ownerId
+    || typeof baseVersionId !== 'string' || !baseVersionId
+    || current?.id !== fileId || current.user_id !== ownerId
+    || current.latest_version_id !== baseVersionId || !Array.isArray(current.versions)
+    || current.versions[0]?.id !== baseVersionId
+    || current.versions[0]?.file_id !== fileId || current.versions[0]?.user_id !== ownerId) {
+    throw Object.assign(new Error('The saved document version changed or could not be verified. Reload and review your retained draft before saving.'), { code: 'DOCUMENT_BASE_UNCONFIRMED' });
+  }
+}

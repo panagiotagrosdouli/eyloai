@@ -70,7 +70,9 @@ insert into private.eylo_supervision_revision_counters(author_id,reviewer_id,man
 select s.user_id,s.reviewer_id,lower(btrim(m.parts[2])),max(m.parts[1]::integer)
 from public.eylo_peer_submissions s
 cross join lateral (select regexp_match(s.title,'^EYLO Supervision · v([1-9][0-9]{0,2}) · (.+)$') parts) m
-where m.parts is not null and m.parts[1]::integer between 1 and 100
+-- Deleted reviewers leave manuscripts with NULL reviewer_id. Preserve the
+-- snapshot but do not allocate a revision counter without a reviewer.
+where s.reviewer_id is not null and m.parts is not null and m.parts[1]::integer between 1 and 100
 group by 1,2,3;
 create or replace function private.eylo_reserve_supervision_revision() returns trigger
 language plpgsql security definer set search_path = '' as $$

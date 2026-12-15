@@ -9,7 +9,7 @@ test('contact quota uses the existing atomic RPC with a distinct privacy-preserv
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body), method: options.method });
-    return Response.json([{ allowed: true, remaining: 2, retry_after_seconds: 900 }]);
+    return Response.json([{ allowed: true, remaining: 2, retry_after_seconds: 300 }]);
   };
   const contact = await consumeContactQuota(request, { env, fetchImpl, limit: 10000, windowSeconds: 1 });
   const discovery = await consumeDiscoveryQuota(request, { env, fetchImpl });

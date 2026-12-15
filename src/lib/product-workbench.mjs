@@ -185,8 +185,13 @@ export function parseFormDefinition(value) {
 export function validateFormAnswers(definition, answers) {
   const fields = parseFormDefinition(definition),
     result = {};
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)
+    || Object.keys(answers).some(key => !fields.some(field => field.id === key))
+    || Object.values(answers).some(value => typeof value !== "string")) {
+    throw new Error("Form answers must match the defined fields and contain only text values.");
+  }
   for (const field of fields) {
-    const value = String(answers?.[field.id] ?? "").trim();
+    const value = (Object.hasOwn(answers, field.id) ? answers[field.id] : "").trim();
     if (value.length > 2000 || (field.required && !value))
       throw new Error(`Complete ${field.label} (maximum 2,000 characters).`);
     if (
@@ -286,14 +291,14 @@ export function validateWorkbenchRecord(tool, row) {
     const seen = new Set();
     for (const answer of row.responses) {
       if (
-        !uuid(answer.id) ||
-        seen.has(answer.id) ||
+        !answer || !uuid(answer.id) ||
+        seen.has(answer.id.toLowerCase()) ||
         answer.definition !== row.definition
       )
         throw new Error(
           "Form responses require unique IDs and the unchanged definition.",
         );
-      seen.add(answer.id);
+      seen.add(answer.id.toLowerCase());
       validateFormAnswers(answer.definition, answer.answers);
     }
   }
@@ -386,4 +391,24 @@ export function formResponsesCsv(record) {
       return [response.id, ...fields.map(field => answers[field.id])];
     }),
   ].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Field IDs are positional, so a response draft is valid only for the exact
+ * form identity and definition the user opened. */
+export function applyPrivateFormResponse(document, target, answers, responseId, createdAt) {
+  if (!document || !Array.isArray(document.records)) throw new Error("Unsupported saved workspace format.");
+  readWorkbench({ product_workbench: { forms: document } }, "forms");
+  const record = document.records.find(row => row.id === target?.id);
+  if (!record || record.definition !== target?.definition) throw new Error("The form changed. Reopen it before applying your response.");
+  // Newly authored responses need a real UTC timestamp. Legacy responses without
+  // timestamps remain readable; do not manufacture historical metadata.
+  if (typeof createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(createdAt)
+    || !Number.isFinite(Date.parse(createdAt))
+    || new Date(createdAt).toISOString() !== (createdAt.includes(".") ? createdAt : createdAt.replace(/Z$/, ".000Z"))) {
+    throw new Error("A new form response requires a valid UTC creation timestamp.");
+  }
+  const response = { id: responseId, definition: record.definition, answers: validateFormAnswers(record.definition, answers), created_at: createdAt };
+  const updated = { ...record, responses: [...record.responses, response] };
+  const next = { ...document, records: document.records.map(row => row.id === record.id ? updated : row) };
+  return readWorkbench({ product_workbench: { forms: next } }, "forms");
 }

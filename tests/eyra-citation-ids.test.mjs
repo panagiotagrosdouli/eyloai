@@ -52,7 +52,29 @@ test('malformed retrieval records cannot crash or validate invented citations', 
     null, undefined, {}, { id: 1 }, { id: 'P1' },
   ]);
   assert.equal(result.valid, false);
-  assert.deepEqual(result.invalidIds, ['F8']);
-  assert.deepEqual(result.citedSources.map(source => source.id), ['P1']);
+  assert.deepEqual(result.invalidIds, ['P1', 'F8']);
+  assert.deepEqual(result.citedSources, []);
   assert.equal(checkEyraCitationIds('[P1]', { id: 'P1' }).valid, false);
+});
+
+test('grouped references validate every full identifier and reject invented IDs', () => {
+  const valid = checkEyraCitationIds('Compare [P1, P2; F1] with [P2].', sources);
+  assert.equal(valid.valid,true);
+  assert.deepEqual(valid.citedIds,['P1','P2','F1']);
+  const invalid = checkEyraCitationIds('Compare [P1, P99].',sources);
+  assert.equal(invalid.valid,false);
+  assert.deepEqual(invalid.invalidIds,['P99']);
+});
+test('ambiguous ranges, partial groups and noncanonical identifiers are not guessed', () => {
+  for (const text of ['[P1-P3]', '[P1, 2]', '[P01]', '[p1]', '[P1;]', '[P0]']) {
+    assert.equal(checkEyraCitationIds(text,sources).valid,false,text);
+  }
+  assert.equal(checkEyraCitationIds(String.raw`\[P99\]`,sources).valid,true);
+});
+test('a citation must have a safe navigable URL and duplicates remain ambiguous before filtering', () => {
+  for (const records of [[{id:'P1'}], [{id:'P1',url:'javascript:alert(1)'}], [sources[0],{id:'P1',url:'not a URL'}]]) {
+    assert.equal(checkEyraCitationIds('[P1]',records).valid,false);
+  }
+  assert.equal(isSafeEyraSourceUrl({toString:()=>sources[0].url}),false);
+  assert.equal(isSafeEyraSourceUrl('https://publisher.example/a\nb'),false);
 });

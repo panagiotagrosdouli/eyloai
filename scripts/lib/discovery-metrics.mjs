@@ -1,6 +1,8 @@
+import { scholarlyDoi } from '../../src/lib/scholarly-record-identity.mjs';
+
 // Pure information-retrieval metrics. No query/result relevance is inferred by this module.
 export const canonicalRecordId = record => {
-  const doi = String(record.doi || '').trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '');
+  const doi = scholarlyDoi(record.doi);
   if (doi) return `doi:${doi}`;
   const id = String(record.id || '').trim().toLowerCase();
   if (!id) throw new Error('Result is missing an ID and a DOI.');
@@ -25,11 +27,20 @@ export function ndcgAtK(grades, idealGrades, k = 10) {
   return max ? dcgAtK(grades, k) / max : 0;
 }
 
-export function evaluateQuery({ results, judgments, k = 10 }) {
+export function evaluateQuery({ results, judgments, k = 10, latency_ms = null, source_status = null }) {
   if (!Array.isArray(results) || !Array.isArray(judgments)) throw new Error('results and judgments must be arrays.');
+  if (latency_ms !== null && (!Number.isFinite(latency_ms) || latency_ms < 0)) throw new Error('Invalid latency_ms.');
+  let availability = null;
+  if (source_status !== null) {
+    if (!Array.isArray(source_status) || !source_status.length ||
+        source_status.some(s => !['available', 'unavailable'].includes(s.status) || !s.label?.trim()) ||
+        new Set(source_status.map(s => s.label)).size !== source_status.length) throw new Error('Invalid source_status.');
+    availability = source_status.filter(s => s.status === 'available').length / source_status.length;
+    if (!availability) throw new Error('No available providers. An outage cannot be scored as an empty search.');
+  }
   const map = new Map();
   for (const row of judgments) {
-    if (!['0', '1', '2'].includes(String(row.grade))) throw new Error('Grades must be 0, 1 or 2.');
+    if (![0, 1, 2, '0', '1', '2'].includes(row.grade)) throw new Error('Grades must be 0, 1 or 2.');
     if (!row.record_id) throw new Error('Judgments require record_id.');
     if (map.has(row.record_id)) throw new Error(`Duplicate judgment: ${row.record_id}`);
     map.set(row.record_id, Number(row.grade));
@@ -55,6 +66,7 @@ export function evaluateQuery({ results, judgments, k = 10 }) {
   const idealGrades = judgments.map(row => Number(row.grade));
   const sources = new Set(top.map(row => row.source_index).filter(Boolean));
   return {
+    latency_ms, provider_availability: availability,
     precision_at_5: precisionAtK(grades, 5),
     precision_at_10: precisionAtK(grades, 10),
     ndcg_at_10: ndcgAtK(grades, idealGrades, 10),
@@ -68,8 +80,15 @@ export function evaluateQuery({ results, judgments, k = 10 }) {
 
 export function summarize(rows) {
   if (!rows.length) throw new Error('No evaluated queries.');
+  const times = rows.map(row => row.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
+  const availability = rows.map(row => row.provider_availability).filter(Number.isFinite);
   const mean = key => rows.reduce((sum, row) => sum + Number(row[key] || 0), 0) / rows.length;
   return {
+    timed_queries: times.length,
+    latency_p50_ms: times[Math.ceil(times.length * 0.5) - 1] ?? null,
+    latency_p95_ms: times[Math.ceil(times.length * 0.95) - 1] ?? null,
+    queries_with_provider_status: availability.length,
+    mean_provider_availability: availability.length ? availability.reduce((a, b) => a + b, 0) / availability.length : null,
     queries: rows.length, precision_at_5: mean('precision_at_5'),
     precision_at_10: mean('precision_at_10'),
     ndcg_at_10: mean('ndcg_at_10'), duplicate_rate_at_10: mean('duplicate_rate_at_10'),

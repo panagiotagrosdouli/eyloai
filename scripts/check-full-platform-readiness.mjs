@@ -1,3 +1,4 @@
+import { requireCleanReleaseCheckout } from './release-checkout.mjs';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { evaluateFullPlatformReadiness } from '../src/lib/full-platform-readiness.mjs';
@@ -15,9 +16,10 @@ try {
   );
   const expectedCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const sourceRoutes = extractRouteSourceInventory(await readFile('src/App.jsx', 'utf8'));
-  const result = evaluateFullPlatformReadiness({
+  const evaluated = evaluateFullPlatformReadiness({
     inventory, workspaceEvidence: workspace, fullEvidence: full, sourceRoutes, expectedCommit,
   });
+  const result = requireCleanReleaseCheckout(evaluated, expectedCommit);
   console.log(JSON.stringify(result, null, 2));
   process.exitCode = result.decision === 'READY_FOR_OWNER_REVIEW' ? 0 : 1;
 } catch {

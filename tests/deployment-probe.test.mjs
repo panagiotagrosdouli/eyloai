@@ -63,7 +63,9 @@ test('an old manifest and disabled billing cannot be promoted to source/provider
     fetcher: fetcher({ '/release.json': () => Response.json({ release: 'old label only' }), '/api/capabilities': () => Response.json({ ...flags, billing: false }) }) });
   assert.equal(result.decision, 'PROBE_FAILED');
   assert.equal(result.observed_manifest_sha, null);
-  assert.equal(result.configured_capabilities.billing, false);
+  assert.equal(result.configured_capabilities, null);
+  assert.equal(result.discovery_available, null);
+  assert.equal(result.smoke_attempted, false);
 });
 test('public probes reject embedded credentials and cap JSON responses instead of logging untrusted bodies', async () => {
   await assert.rejects(probeReleaseTarget({ baseUrl: 'https://user:password@preview.example.org', expectedCommit: commit, fetcher: fetcher() }), /without credentials/);
@@ -203,4 +205,49 @@ test('public probe distinguishes shared coordination, internal deferral and inva
     assert.equal(serialized.includes(code), code !== 'UNRECOGNIZED_PRIVATE_CODE');
     assert.doesNotMatch(serialized, /private-marker/);
   }
+});
+
+test('wrong initial SHA skips capability and discovery requests entirely', async () => {
+  const calls = [];
+  const fixture = fetcher({ '/release.json': () => Response.json({ git_commit: 'b'.repeat(40) }) });
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: (url, options) => { calls.push(url.pathname); return fixture(url, options); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status']);
+  assert.equal(result.smoke_attempted, false);
+  assert.equal(result.configured_capabilities, null);
+  assert.equal(result.discovery_available, null);
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('smoke cannot pass if deployment identity changes after the sample', async () => {
+  let manifestReads = 0;
+  const calls = [];
+  const fixture = fetcher({ '/release.json': () => Response.json({ git_commit: ++manifestReads === 1 ? commit : 'b'.repeat(40) }) });
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: (url, options) => { calls.push(url.pathname); return fixture(url, options); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status', '/api/capabilities', '/api/discovery', '/release.json', '/api/deployment-status']);
+  assert.equal(result.smoke_attempted, true);
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.postflight_manifest_sha, 'b'.repeat(40));
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.production_authorized, false);
+});
+
+test('smoke cannot pass with unavailable postflight identity', async () => {
+  let reads = 0;
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: fetcher({ '/api/deployment-status': () => ++reads === 1
+      ? Response.json({ deployment_sha: commit, provenance_verified: true })
+      : Response.json({ error: 'private-marker' }, { status: 503 }) }) });
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.endpoints.find(e => e.phase === 'postflight' && e.path === '/api/deployment-status').status, 503);
+  assert.doesNotMatch(JSON.stringify(result), /private-marker/);
+});
+
+test('a whitespace-only record ID and non-string expected SHA cannot pass smoke', async () => {
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: fetcher({ '/api/discovery': () => Response.json({ results: [{ id: ' ', title: 'Paper' }] }) }) });
+  assert.equal(result.decision, 'PROBE_FAILED');
+  await assert.rejects(probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: [commit], fetcher: fetcher() }), /exact reviewed commit/);
 });

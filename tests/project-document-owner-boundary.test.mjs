@@ -20,3 +20,13 @@ test('spaces auxiliary reads and save validation use expected workspace owner', 
   assert.match(workbench, /Project\.list\(\s*"-updated_date",\s*1000,\s*ownerId,/);
   assert.match(workbench, /session\.user\.id !== ownerId/);
 });
+
+test('thesis auxiliary reads and exports retain the original workspace owner', () => {
+  const thesis = readFileSync(new URL('../src/pages/ThesisStudio.jsx', import.meta.url), 'utf8');
+  assert.match(workspace, /children\(\{ project, ownerId,/);
+  assert.match(thesis, /async function loadNotes\(project, outline, ownerId\)/);
+  assert.match(thesis, /async function checkThesisNotes\(project, outline, _extras, ownerId\)/);
+  assert.match(thesis, /loadNotes\(project, draft, ownerId\)/);
+  assert.match(thesis, /projectId: project.id, ownerId, getSession: getUsableSession/);
+  assert.doesNotMatch(thesis, /const saved = readThesis\(project\)/);
+});

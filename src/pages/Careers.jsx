@@ -24,6 +24,11 @@ export default function Careers() {
   return <OwnedCareers key={user.id} user={user} owner={user.id} />;
 }
 
+// Public listings have no account identity and cannot load or save private goals.
+export function PublicCareerSearch() {
+  return <OwnedCareers user={null} owner={null} />;
+}
+
 function OwnedCareers({ user, owner }) {
   const careerOwner = useRef(owner);
   careerOwner.current = owner;

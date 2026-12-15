@@ -21,9 +21,9 @@ test('funding comparison selection is unique, removable, and capped at three', (
 
 test('comparison includes only selected records that survive the active filters', () => {
   const records = [
-    { id: 'us', title: 'US grant', type: 'grant', country: 'US', deadline_days: 30, categories: ['climate'] },
-    { id: 'eu', title: 'EU call', type: 'call', country: 'Europe', deadline_days: 100, categories: ['energy'] },
-    { id: 'expired', title: 'Expired grant', type: 'grant', country: 'US', deadline_days: -1, categories: [] },
+    { id: 'us', title: 'US grant', type: 'grant', country: 'US', deadline: '2099-12-31', deadline_days: 30, categories: ['climate'] },
+    { id: 'eu', title: 'EU call', type: 'call', country: 'Europe', deadline: '2099-12-31', deadline_days: 100, categories: ['energy'] },
+    { id: 'expired', title: 'Expired grant', type: 'grant', country: 'US', deadline: '2000-01-01', deadline_days: -1, categories: [] },
   ];
   const filtered = filterFundingOpportunities(records, { category: 'grant', deadline: 'active', field: 'climate' });
   assert.deepEqual(filtered.map((record) => record.id), ['us']);
@@ -43,7 +43,8 @@ test('filtering handles provider arrays and structured eligibility safely', () =
   assert.equal(filterFundingOpportunities(records, { field: 'innovation action' }).length, 1);
   assert.equal(filterFundingOpportunities(records, { country: 'portugal' }).length, 1);
   assert.equal(filterFundingOpportunities(records, { country: 'universities' }).length, 1);
-  assert.equal(filterFundingOpportunities(records, { deadline: 'active' }).length, 1);
+  assert.equal(filterFundingOpportunities(records, { deadline: 'active' }).length, 0);
+  assert.equal(filterFundingOpportunities(records, { deadline: 'unknown' }).length, 1);
 });
 
 test('structured values render as readable plain text and missing values stay explicit', () => {
