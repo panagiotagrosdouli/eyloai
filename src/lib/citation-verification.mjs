@@ -1,4 +1,4 @@
-import { describeCrossrefIntegrityNotice, crossrefIntegrityCaution } from './citation-integrity-signals.mjs';
+import { describeCrossrefIntegrityNotice, crossrefIntegrityCaution, crossrefNoticeDate } from './citation-integrity-signals.mjs';
 
 export function normalizeDoi(value) {
   if (typeof value !== 'string') return '';
@@ -58,12 +58,13 @@ function crossrefUpdates(record, relation, includeIntegrity = false) {
       const type = typeof update.type === 'string' ? update.type.trim().toLowerCase() : '';
       const label = metadataText(update.label);
       const doi = normalizeDoi(update.DOI);
+      const noticeDate = crossrefNoticeDate(update.updated?.['date-parts']?.[0]);
       return {
         doi,
         type,
         label: label || type || 'Related update',
         source: metadataText(update.source),
-        updated: update.updated?.['date-parts']?.[0]?.[0] || null,
+        updated: noticeDate ? Number(noticeDate.slice(0, 4)) : null,
         isRetraction: type === 'retraction' || type === 'partial_retraction',
         ...(includeIntegrity ? { integrity: describeCrossrefIntegrityNotice(update, record.type) } : {}),
       };
@@ -82,7 +83,7 @@ export function compareCitationMetadata(saved, record) {
     return {
       status: 'Unverified',
       note: 'Crossref did not return a record with the same DOI.',
-      fields: [field('DOI', 'mismatch', saved?.doi || 'Not provided', record?.DOI || 'Not returned')],
+      fields: [field('DOI', 'mismatch', metadataText(saved?.doi) || 'Not provided', metadataText(record?.DOI) || 'Not returned')],
     };
   }
 
@@ -146,7 +147,7 @@ export function compareCitationMetadata(saved, record) {
     fields,
     source: 'Crossref',
     sourceUrl: 'https://api.crossref.org/works/' + encodeURIComponent(sourceDoi),
-    journal: record?.['container-title']?.[0] || '',
+    journal: Array.isArray(record?.['container-title']) ? metadataText(record['container-title'][0]) : '',
     updateNotices,
     updatedWorks,
     integrityNotices,
