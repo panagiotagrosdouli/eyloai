@@ -65,12 +65,28 @@ export function validateReproducibilityReview(input = {}) {
   };
 }
 
+// Use the same evidence requirements for live draft totals and follow-ups as
+// for saving. A checked box alone is not a documented source location.
+function reproducibilityEntryState(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !REPRODUCIBILITY_STATUSES.includes(entry.status)) {
+    return { status: 'not_assessed', reason: 'not_assessed' };
+  }
+  const evidenceValid = entry.evidence === undefined || (typeof entry.evidence === 'string' && entry.evidence.length <= 1200);
+  if (entry.status === 'documented' || entry.status === 'not_applicable') {
+    return evidenceValid && typeof entry.evidence === 'string' && entry.evidence.trim()
+      ? { status: entry.status, reason: null }
+      : { status: 'not_assessed', reason: 'explanation_required' };
+  }
+  if (!evidenceValid) return { status: 'not_assessed', reason: 'not_assessed' };
+  return { status: entry.status, reason: entry.status };
+}
+
 export function reproducibilityDocumentationSummary(review) {
   const raw = review?.entries || {};
   const counts = Object.fromEntries(REPRODUCIBILITY_STATUSES.map(status => [status, 0]));
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const status = raw?.[id]?.status;
-    counts[REPRODUCIBILITY_STATUSES.includes(status) ? status : 'not_assessed'] += 1;
+    const { status } = reproducibilityEntryState(raw?.[id]);
+    counts[status] += 1;
   }
   return {
     counts,
@@ -109,9 +125,7 @@ export function verifyReproducibilitySave(saved, projectId, intended) {
 export function reproducibilityFollowUps(review) {
   const raw = review?.entries || {};
   return REPRODUCIBILITY_ITEMS.flatMap(([id, label, help]) => {
-    const entry = raw[id];
-    const status = REPRODUCIBILITY_STATUSES.includes(entry?.status) ? entry.status : 'not_assessed';
-    if ((status === 'documented' || status === 'not_applicable') && typeof entry?.evidence === 'string' && entry.evidence.trim()) return [];
-    return [{ id, label, action: help, reason: status === 'missing' ? 'missing' : status === 'not_assessed' ? 'not_assessed' : 'explanation_required' }];
+    const { reason } = reproducibilityEntryState(raw[id]);
+    return reason ? [{ id, label, action: help, reason }] : [];
   });
 }
