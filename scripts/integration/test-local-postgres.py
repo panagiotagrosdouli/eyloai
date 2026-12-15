@@ -593,10 +593,14 @@ try:
             statement = (ROOT / 'scripts/backend-contract-readiness.sql').read_text()
             if mutation:
                 statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
-            output = subprocess.check_output([
-                *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
-                '-qAt', '-v', 'ON_ERROR_STOP=1',
-            ], env=ENV, input=statement, text=True)
+            try:
+                output = subprocess.check_output([
+                    *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                    '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose',
+                ], env=ENV, input=statement, text=True)
+            except subprocess.CalledProcessError:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
+                raise
             evaluation = subprocess.check_output([
                 'node', '--input-type=module', '-e',
                 "import {evaluateBackendContract as check} from './scripts/check-backend-contract-readiness.mjs';"
@@ -605,6 +609,7 @@ try:
             ], cwd=ROOT, input=output, text=True)
             result = json.loads(evaluation)
             if result['metadata_passed'] is not expected or result['production_authorized']:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
             return result
 
