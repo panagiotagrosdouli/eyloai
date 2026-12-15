@@ -13,3 +13,16 @@ test('exports a valid notebook skeleton with no executed output or private sourc
 test('rejects invalid hashes, dimensions and executable text in hash field',()=>{
  for(const patch of [{sha256:'"; print("oops")'},{sha256:null},{byteLength:0},{byteLength:5242881},{rowCount:10001},{columnCount:0},{columnCount:51}])assert.throws(()=>buildResearchNotebook({...metadata,...patch}));
 });
+
+
+test('notebook revokes stale verification before each file or parser attempt and gates analysis',()=>{
+ const cells=Object.fromEntries(buildResearchNotebook(metadata).cells.map(c=>[c.id,c.source]));
+ const identity=cells['file-identity'], parse=cells['parse-csv'], analysis=cells.descriptive;
+ assert.ok(identity.startsWith('identity_verified = False\nparse_verified = False\nraw = None\nheader = None\nrows = None'));
+ assert.ok(identity.indexOf('identity_verified = True')>identity.indexOf('raise ValueError("File identity does not match'));
+ assert.ok(parse.startsWith('parse_verified = False\nheader = None\nrows = None'));
+ assert.ok(parse.indexOf('parse_verified = True')>parse.indexOf('raise ValueError("Empty or duplicate'));
+ assert.match(parse,/Run a successful file identity check first/);
+ assert.match(analysis,/Complete successful identity and parse checks before analysis/);
+ assert.ok(analysis.indexOf('hashlib.sha256(raw).hexdigest()')<analysis.indexOf('statistics.mean(values)'));
+});
