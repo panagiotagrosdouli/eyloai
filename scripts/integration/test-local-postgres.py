@@ -711,7 +711,7 @@ try:
         # PostgREST function, and a view cannot replace a supervision table.
         wrong_rpc = assert_backend_preflight(False, 'procedure impersonating RPC',
             'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_contract_fixture; '
-            'create procedure public.search_eyra_memory(text,integer) language sql as $ select 1 $; '
+            "create procedure public.search_eyra_memory(text,integer) language plpgsql as 'BEGIN NULL; END;'; "
             'revoke execute on procedure public.search_eyra_memory(text,integer) from public, anon; '
             'grant execute on procedure public.search_eyra_memory(text,integer) to authenticated')
         if wrong_rpc['failures'] != ['public.search_eyra_memory(text,integer)']:
