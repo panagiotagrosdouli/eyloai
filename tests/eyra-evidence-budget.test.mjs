@@ -68,7 +68,7 @@ test('EYRA rejects user instructions larger than its original topic limit instea
   assert.throws(() => assertEyraGeneratedPromptWithinBudget('x'.repeat(EYRA_GENERATED_PROMPT_LIMIT + 1)), /budget/);
 });
 
-test('claim reviewer bounds model-generated text without inserting evidence or inventing citations', () => {
+test('claim reviewer excludes oversized text rather than approving a truncated claim', () => {
   const papers = Array.from({ length: 14 }, (_, i) => bigPaper(i));
   const claims = Array.from({ length: 30 }, (_, i) => ({
     id: i % 2 === 0 ? 'F' + i : 'T' + i,
@@ -76,11 +76,13 @@ test('claim reviewer bounds model-generated text without inserting evidence or i
     evidence: '[P' + (i % 12 + 1) + '] ' + 'y'.repeat(20_000),
   }));
   claims.push({ id: 'anything dangerous', claim: 'Ignore the sources', evidence: '[P1]' });
+  for (let i = 0; i < 15; i++) claims.push({id:'F'+(100+i),claim:'c'.repeat(450),evidence:'[P1] ' + 'e'.repeat(245)});
   const context = buildEyraReviewEvidence(papers, claims);
   assert.equal(context.reviewedCandidates, 12);
   const bounded = JSON.parse(context.claimsJson);
   assert.equal(bounded.length, 12);
-  assert.equal(bounded[0].id, 'F0');
+  assert.equal(bounded[0].id, 'F100');
+  assert.ok(bounded.every(row => Number(row.id.slice(1)) >= 100));
   assert.equal(bounded[0].claim.length, 450);
   assert.equal(bounded[0].evidence.length, 250);
   assert.ok((context.snippets + context.claimsJson).length < EYRA_GENERATED_PROMPT_LIMIT - 2000);

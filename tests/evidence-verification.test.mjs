@@ -101,9 +101,9 @@ test('rejects a quote that is trivially short', () => {
   assert.equal(output.key_findings.length, 0);
 });
 
-test('accepts a literal supported excerpt beyond the first 240 abstract characters', () => {
-  const tail = 'The intervention improved retention across the full study cohort.';
-  const longAbstract = 'Background information about the research context. '.repeat(7) + tail;
+test('accepts a literal excerpt inside the actual 260-character review window', () => {
+  const tail = 'Improved retention across the cohort.';
+  const longAbstract = 'x'.repeat(220) + ' ' + tail;
   const output = selectExcerptSupportedClaims(analysis, [{
     claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: tail,
   }], [{ summary: longAbstract, url: 'https://example.org/full-abstract' }]);
@@ -159,4 +159,17 @@ test('does not expose malformed, credential-bearing or non-HTTPS evidence URLs',
     const r=selectExcerptSupportedClaims(analysis,[{claim_id:'F0',verdict:'supported',source_id:'P1',quote:papers[0].summary}],[{...papers[0],url}]);
     assert.equal(r.key_findings[0].source_url,'');
   }
+});
+
+test('rejects unseen, case-changed, whitespace-changed and coerced quotations', () => {
+  const source = 'The intervention improved  retention across the full study cohort.';
+  const tail = 'A different outcome was reported after the review window.';
+  const paper = {summary:source+' '.repeat(200)+tail,url:'https://example.org/study'};
+  const review = {claim_id:'F0',verdict:'supported',source_id:'P1',quote:source};
+  assert.equal(selectExcerptSupportedClaims(analysis,[review],[paper]).key_findings.length,1);
+  for (const patch of [{quote:tail},{quote:source.toUpperCase()},{quote:source.replace('  ',' ')},{quote:[source]},{source_id:['P1']}]) {
+    assert.equal(selectExcerptSupportedClaims(analysis,[{...review,...patch}],[paper]).key_findings.length,0);
+  }
+  assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'x'.repeat(451),evidence:'[P1]'}]},[review],[paper]).key_findings.length,0);
+  assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'Claim',evidence:['[P1]']}]},[review],[paper]).key_findings.length,0);
 });
