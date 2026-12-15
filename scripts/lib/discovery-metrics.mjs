@@ -53,6 +53,10 @@ export function evaluateQuery({ results, judgments, k = 10, latency_ms = null, s
     seen.add(id);
     return false;
   }).length;
+  // This evaluator measures the frozen single-system top-k pool, not pooled
+  // cross-system recall. Extra labels would distort the ideal DCG denominator.
+  const unexpected = [...map.keys()].filter(id => !seen.has(id));
+  if (unexpected.length) throw new Error('Judgments outside the frozen top-' + k + ' pool: ' + unexpected.join(', '));
   const missing = top.map(canonicalRecordId).filter(id => !map.has(id));
   // Never turn missing labels into zero-relevance labels: that biases metrics.
   if (missing.length) throw new Error(`Unjudged top-${k} records: ${missing.join(', ')}`);
