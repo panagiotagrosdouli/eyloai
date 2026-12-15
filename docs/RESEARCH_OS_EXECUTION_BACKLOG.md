@@ -39,3 +39,9 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 - Added checklist-derived reproducibility follow-ups on the existing project surface; no schema or persistence contract change, no reproducibility certification.
 - Added an evidence-review count for candidates without accepted excerpts, separate from conflicting and retained candidates, and rejected malformed/credential-bearing/non-HTTPS evidence links. This is still model assessment of abstracts, not independent full-text fact checking.
 - Existing BibTeX/RIS export, forest plots, Data Lab regression and proposal builders were found in source and were not duplicated. Hosted acceptance remains open.
+
+## Candidate batch 3
+
+- Added extraction coverage in Evidence Matrix Studio: loaded versus selected sources, recorded abstracts, human note counts and explicitly unavailable AI draft fields. Duplicate selected source records are excluded from coverage. This is not a full-text extraction or quality certification.
+- Existing funding API already contains EU Funding & Tenders and Grants.gov integration. Tightened EU topic identity, official links and duplicate-record handling; dropped or ambiguous records trigger partial retrieval, and an entirely invalid provider response is not a successful empty search. Live provider acceptance remains outstanding.
+- Added regression cases and explicit type documentation for optional meta-analysis settings. No new provider keys or infrastructure were provisioned.

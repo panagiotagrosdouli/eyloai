@@ -80,6 +80,11 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
 
 /** Bounded, aggregate leave-one-study-out sensitivity on the original input scale.
  * No individual study IDs or omitted-study estimates are returned.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
  */
 export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColumn, seColumn, options = {}) {
   const full = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
@@ -104,7 +109,13 @@ export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColu
   };
 }
 
-/** Descriptive funnel coordinates; only for explicitly approved local study-level display. */
+/** Descriptive funnel coordinates; only for explicitly approved local study-level display.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean}} options
+ */
 export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn, options = {}) {
   if (options.showStudyLevel !== true) return unavailable('Confirm individual study-level display first.');
   const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
