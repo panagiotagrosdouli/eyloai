@@ -5,6 +5,20 @@
 - Local repository clone failed with DNS resolution for github.com. GitHub API source access and draft PR are available; exact-head CI evidence must be collected before marking TESTED. Hosted staging, separate authorized test accounts, human judgments, real provider measurements and production readiness remain unverified in this session. The December 14 11.57 s latency/429/duplicate findings are not claimed resolved.
 - Next: inspect exact-head CI; if green, run frozen human benchmark with genuine independent reviews; independently continue open #1009 (approved EYRA writes), #943 (workspace receipts), #940 (learning) and #941 (product inventory) from exact heads rather than duplicating their work. Do not merge or deploy to production automatically. No release GO claim.
 
+### Exact-source verification and follow-through (2026-12-15)
+
+| Candidate | Source commit | Native Node v22.16.0 focused tests | GitHub Build | EYLO Quality Gate | Product Quality |
+| --- | --- | --- | --- | --- | --- |
+| #1014 independent review metadata integrity | `d93250f5144129320d8ac211edf527eb2cd32375` | 6/6 passed | 49515261775 passed | 49515261896 passed | 49515261754 failed: catalog browser regression |
+| #1015 coalesced subscriber cancellation | `bfdba2fc54fc01f3c1342e457ad6181bccee6e5d` | 11/11 passed | 49515551212 passed | 49515550182 passed | 49515550543 failed: same catalog browser regression |
+| #1016 catalog E2E synchronization | `c0a182ec4a806a0354ffe647d1a90cc817f4a756` | Not run locally (full clone unavailable) | 49516222769 queued | 49516222384 queued | 49516222703 queued |
+
+The two focused suites and all their imported local source modules were reconstructed in the isolated runtime, matched byte-for-byte Git blob SHA values, and executed natively: 17 passed, zero failed/skipped. #1014 focused artifacts: review source `99af6798ce455a24cab9bdfb0016e8f8529d478a`, tests `7e08296ec374ed3f804d9b57121be94ccfba797a`, metrics `226c57f19c1cd2a7795b494e7790bb11e35c1852`, record identity `8b1a4384dcc29d69011ddd18d0153c00e40bba47`. #1015 artifacts: server `2a3f2548998dda9efd8d8174844fa612b885b4ae`, tests `435d76dde3cc51469a8f2614f3c82a54856eeba6`, backoff `7a31838662a395a85742f64ee359a1e29a99994c`.
+
+- #1014 and #1015 are **TESTED** at the focused-source level, not VERIFIED for the complete platform. #1015 also has disposable schema preflight 49515550446 in progress. Both Product Quality jobs and baseline main Product Quality 49514900717 failed at the same browser assertion: `tests/e2e-auth.mjs:339`, catalog metadata count 1 instead of 0. Review of the UI showed it hides the list while catalogLoading; list detachment alone is not a deletion receipt. #1016 changes only the test to wait for the existing verified success status and refresh, retains cloud assertions, and adds a fingerprint assertion before bulk deletion. It is IMPLEMENTED, pending CI.
+- Branches: `fix/discovery-review-metadata-integrity-20261215`, `fix/discovery-coalesced-waiter-abort-20261215`, `test/data-catalog-confirmed-deletion-20261215`. All three PRs remain draft against main. No merge or explicit deployment was performed.
+- Next exact task: inspect #1016 Product Quality run 49516222703; if a further regression occurs, inspect its failure, fix and revalidate. After successful browser regression verification, reconcile these distinct branches in an integration candidate only if authorized, preserving no automatic main merge. Continue the existing #1009, #943, #940 and #941 work from exact heads. Human review, isolated hosted staging, live benchmark, production readiness and full product acceptance remain unverified.
+
 ## Current continuation — Phase 7 evidence refresh (2026-12-09)
 
 - **Current `main` after PR #896:** `1aa51a7c74f340cd160d555c57d4ea38fcc93d1d`. The bounded source audit below compares the reviewed PR set against its prior baseline `f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755`; it does not claim a fresh audit of all 77 products or advance product acceptance status.
