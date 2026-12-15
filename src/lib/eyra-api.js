@@ -6,7 +6,7 @@ import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 
 import { httpStatusFromError } from './discovery-source-status.js';
 import { parseArxivFeed } from './arxiv-feed.js';
-import { mergeScholarlyRecords } from './scholarly-record-identity.mjs';
+import { markPossiblePublicationVersions, mergeScholarlyRecords } from './scholarly-record-identity.mjs';
 
 const OPENALEX_BASE = 'https://api.openalex.org';
 const RESEARCH_CONTACT_EMAIL = String(import.meta.env?.VITE_RESEARCH_CONTACT_EMAIL || '').trim();
@@ -650,7 +650,7 @@ export function rankPaperRecords(records, query, options = {}) {
     .slice(0, 3);
   const startIds = new Set(startCandidates.map(paper => paper._dedupeKey));
 
-  return selected.map(paper => ({
+  return markPossiblePublicationVersions(selected).map(paper => ({
     ...paper,
     discovery_category: startIds.has(paper._dedupeKey) ? 'start_here' : paper.discovery_category,
   }));
