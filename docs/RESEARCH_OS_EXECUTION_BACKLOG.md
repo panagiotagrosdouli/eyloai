@@ -56,3 +56,7 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 - Data Lab now compares a current local CSV fingerprint and file size to the loaded private catalog records. File identity is not data correctness or independent reproduction.
 - Added first-page public dataset DOI metadata discovery through DataCite's documented public REST endpoint (https://support.datacite.org/docs/api-queries). Explicit search only, credentials omitted, no local data sent, no automatic downloading or license claims. Browser cross-origin access and live provider acceptance still require validation. Invalid or duplicate records are suppressed and partial coverage labeled.
 - Added a UTC-calendar deadline overview for existing journal, experiment and publication records. Dates are user-supplied; no notifications, external submission, or publisher integration were added.
+
+## Candidate batch 6
+
+- Added development-preview Chromium extension at extensions/eylo-browser, with temporary activeTab permission, local reference JSON and explicit public EYLO search. It does not import into the authenticated Library, store browsing history or run background capture. Browser installation, manual security/privacy checks and store review remain outstanding.
