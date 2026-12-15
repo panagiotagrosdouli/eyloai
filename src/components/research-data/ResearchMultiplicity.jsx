@@ -21,7 +21,7 @@ export default function ResearchMultiplicity() {
       <label className="text-sm font-medium">Adjustment method<select className={input} value={method} onChange={event => { setMethod(event.target.value); setConfirmed(false); }}>{Object.entries(MULTIPLICITY_METHODS).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label className="text-sm font-medium">Alpha<input type="number" step="any" className={input} value={alpha} onChange={event => { setAlpha(event.target.value); setConfirmed(false); }} /></label>
     </div>
-    <p className="text-xs text-muted-foreground">{method === 'fdr-bh' ? 'Standard BH controls the false discovery rate under independence or appropriate positive dependence.' : 'This method controls the family-wise error rate for valid p-values without requiring independence.'}</p>
+    <p className="text-xs text-muted-foreground">{method === 'fdr-bh' ? 'Standard BH controls the false discovery rate under independence or appropriate positive dependence.' : method === 'fdr-by' ? 'BY controls FDR for valid p-values under arbitrary dependence, at the cost of greater conservatism.' : 'This method controls the family-wise error rate for valid p-values without requiring independence.'}</p>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I confirm that these p-values represent the complete intended test family and the selected error-rate assumptions are appropriate.</label>
     {error && <p role="alert" className="text-sm">{error}</p>}
     {result && <div className="space-y-3">
