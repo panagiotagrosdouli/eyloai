@@ -76,3 +76,17 @@ export function verifiedResearchWrite(kind, original, ownerId, patch, saved) {
   }
   return readResearchRecords(kind, saved);
 }
+
+/** Inventory of user-recorded deadlines, using a supplied UTC calendar date. No reminder is scheduled. */
+export function researchDeadlineInventory(kind, project, today = new Date().toISOString().slice(0, 10)) {
+  if (!date(today)) throw new Error('Invalid reference calendar date.');
+  const rows = readResearchRecords(kind, project);
+  const closed = new Set(kind === 'publications' ? ['published', 'withdrawn', 'rejected'] : kind === 'experiments' ? ['completed','stopped'] : ['resolved']);
+  const active = rows.filter(row => !closed.has(row.status));
+  const reference = Date.parse(today);
+  const deadlines = active.filter(row => row.due_date).map(row => ({
+    id: row.id, title: row.title, dueDate: row.due_date, days: (Date.parse(row.due_date) - reference) / 86400000,
+  })).sort((a,b) => a.days - b.days || a.id.localeCompare(b.id));
+  return { today, overdue: deadlines.filter(row => row.days < 0), upcoming: deadlines.filter(row => row.days >= 0),
+    withoutDeadline: active.filter(row => !row.due_date).length, closedRecords: rows.length - active.length };
+}

@@ -139,3 +139,24 @@ test('unreviewable findings, trends and research gaps cannot bypass the empty re
   const engine = await readFile(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
   assert.match(engine, /else \{\s*\/\/ Missing or malformed citations[\s\S]*?aiAnalysis = \{ \.\.\.aiAnalysis, key_findings: \[\], trends: \[\], research_gaps: \[\] \};\s*evidenceReview = \{ status: 'no_reviewable_claims'/);
 });
+
+test('reports separate retained, disputed, and unaccepted candidate counts', () => {
+  const input = {key_findings:[
+    {finding:'Retained',evidence:'[P1]'},
+    {finding:'Contradicted',evidence:'[P2]'},
+    {finding:'Not assessed',evidence:'[P1]'},
+  ]};
+  const r = selectExcerptSupportedClaims(input,[
+    {claim_id:'F0',verdict:'supported',source_id:'P1',quote:papers[0].summary},
+    {claim_id:'F1',verdict:'contradicted',source_id:'P2',quote:papers[1].summary},
+  ],papers);
+  assert.equal(r.evidence_review.claims_retained,1);
+  assert.equal(r.evidence_review.claims_with_conflicting_evidence,1);
+  assert.equal(r.evidence_review.claims_without_accepted_excerpt,1);
+});
+test('does not expose malformed, credential-bearing or non-HTTPS evidence URLs', () => {
+  for (const url of ['https://user:pass@example.org/paper','https://','javascript:alert(1)','http://example.org']) {
+    const r=selectExcerptSupportedClaims(analysis,[{claim_id:'F0',verdict:'supported',source_id:'P1',quote:papers[0].summary}],[{...papers[0],url}]);
+    assert.equal(r.key_findings[0].source_url,'');
+  }
+});

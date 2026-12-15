@@ -690,14 +690,20 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   // Semantic Scholar relevance search has a 1,000-record provider ceiling.
   const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
     && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
+  const sourceLatencyMs = new Map();
   const settled = await Promise.allSettled(enabled.map(async source => {
-    if (!options.sourceSession || page !== 1) return source.load();
-    const result = await options.sourceSession.run(source.id, async () => {
-      const records = await source.load();
-      return { records, cursor: source.id === 'europe_pmc' ? nextEuropePmcCursor : null };
-    }, options.signal);
-    if (source.id === 'europe_pmc') nextEuropePmcCursor = result.cursor;
-    return result.records;
+    const start = options.includeSourceLatency ? performance.now() : null;
+    try {
+      if (!options.sourceSession || page !== 1) return await source.load();
+      const result = await options.sourceSession.run(source.id, async () => {
+        const records = await source.load();
+        return { records, cursor: source.id === 'europe_pmc' ? nextEuropePmcCursor : null };
+      }, options.signal);
+      if (source.id === 'europe_pmc') nextEuropePmcCursor = result.cursor;
+      return result.records;
+    } finally {
+      if (start !== null) sourceLatencyMs.set(source.id, Math.round(performance.now() - start));
+    }
   }));
   options.signal?.throwIfAborted();
   const sourceStatus = settled.map((result, sourceIndex) => ({
@@ -705,8 +711,9 @@ export async function searchAllPapersWithStatus(query, options = {}) {
     label: enabled[sourceIndex].label,
     status: result.status === 'fulfilled' ? 'available' : 'unavailable',
     count: result.status === 'fulfilled' ? result.value.length : 0,
+    ...(options.includeSourceLatency ? { latency_ms: sourceLatencyMs.get(enabled[sourceIndex].id) } : {}),
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
-    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED'].includes(result.reason?.code) ? result.reason.code : null,
+    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED', 'SOURCE_RATE_LIMITED', 'INVALID_SOURCE_RESPONSE'].includes(result.reason?.code) ? result.reason.code : null,
   }));
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({

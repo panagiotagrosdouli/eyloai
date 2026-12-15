@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import {
   REPRODUCIBILITY_ITEMS, REPRODUCIBILITY_STATUSES, emptyReproducibilityReview,
   validateReproducibilityReview, reproducibilityDocumentationSummary,
-  reproducibilityReviewSnapshot, verifyReproducibilitySave,
+  reproducibilityReviewSnapshot, verifyReproducibilitySave, reproducibilityFollowUps,
 } from '@/lib/reproducibility-review.mjs';
 
 const LABELS = {
@@ -126,6 +126,7 @@ export default function ReproducibilityReview({ project, ownerId, onSaved }) {
     }
   };
   const summary = reproducibilityDocumentationSummary(review);
+  const followUps = reproducibilityFollowUps(review);
 
   return (
     <section className="space-y-5" aria-label="Reproducibility documentation checker">
@@ -140,6 +141,12 @@ export default function ReproducibilityReview({ project, ownerId, onSaved }) {
           {summary.counts.documented} documented · {summary.counts.missing} missing · {summary.counts.not_applicable} not applicable · {summary.counts.not_assessed} not assessed
         </p>
       </header>
+
+      <section className="rounded-xl border border-border p-4" aria-labelledby="repro-follow-ups">
+        <h3 id="repro-follow-ups" className="font-semibold">Documentation follow-ups ({followUps.length})</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Based on your current checklist, including unsaved edits. This is not a reproducibility score.</p>
+        {followUps.length ? <ul className="mt-2 space-y-2 text-sm">{followUps.map(item => <li key={item.id}><strong>{item.label}</strong> — {item.action} <span className="text-xs text-muted-foreground">({item.reason === 'missing' ? 'Missing' : item.reason === 'explanation_required' ? 'Explanation required' : 'Not assessed'})</span></li>)}</ul> : <p className="mt-2 text-sm">No outstanding checklist entries. Independent reproduction remains unverified.</p>}
+      </section>
 
       <label className="block text-sm font-medium">
         Materials assessed (required)

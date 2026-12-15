@@ -178,3 +178,15 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - Remaining next work: inspect explicit source-provided version links; compare the full benchmark with adjudicated human labels; review open integration PRs before further modifications. Overall transformation remains incomplete; no production operations authorized.
 
 - Follow-up exact-blob focused verification: copied the committed identity module (Git blob `8b1a4384dcc29d69011ddd18d0153c00e40bba47`) and new tests (Git blob `8ffe77cc08267d4322c272388c1d17309aef1d28`) to an isolated local directory and confirmed both hashes. Node v22.16.0 `node --test tests/scholarly-publication-versions.test.mjs`: 3/3 passed. This is not a full checkout or Node 24 CI run. Direct Git clone access failed due to DNS resolution; no dependencies, browser tests or hosted environment were exercised. Draft PR #1012 contains this change.
+
+
+## Offline shell bounded preparation (2026-12-15)
+
+- Base `3febd198329b0029cf7cc381bf384c283b108b4b`. Prior PR #1012 Product quality job 152436852174 timed out waiting for the offline shell confirmation. #1013 job 152438526836 failed the catalog cloud metadata deletion assertion; both Build and EYLO Quality Gate succeeded. Root causes of those browser failures are not yet established.
+- Added bounded registration, activation and acknowledgment to Offline shell preparation; closes both message ports, rejects nonpositive acknowledgment and distinguishes a saved encrypted vault from unverified static shell. Does not loosen account locking, encryption or cache policy.
+- Added synthetic helper regression tests; full CI and browser acceptance remain pending. No claim that this fixes the original browser failure until a clean browser rerun.
+- PR #1018 adds query-level bootstrap reporting; CI queued when inspected. Human grades, hosted acceptance, catalog deletion failure investigation and full product integration remain open.
+
+- Exact Git blob copies verified locally: `f3891808b7d322333085fd55b243f3b06ddd0fd1` (helper), `d8c10f11050393d415fa153a048f36388a1ea0c8` (tests). Node v22.16.0 `node --test tests/offline-shell.test.mjs`: 4 passed, 0 failed. These are isolated synthetic tests, not the Node 24 repository suite or an actual offline reload. PR #1019 remains draft pending CI.
+
+- Follow-up PR #1020 (`e8ad392d03b40abb8c7b95d1441046a6bee63a49`) adds exact owner-scoped Data Catalog deletion readback with session revalidation and corrected browser fixture. Exact-blob isolated catalog tests 6/6 passed on Node 22. PR #1018 exact-blob isolated bootstrap tests 4/4 passed on Node 22. Neither browser failure has been established resolved; all full Node 24 CI and hosted acceptance remain pending. No production operation was performed.

@@ -21,3 +21,20 @@ test('workflow receipt binds the project and canonical complete workbench',()=>{
  assert.throws(()=>verifyAgentWriteReceipt(saved,'owner',intended,'project-2'),/could not be verified/);
  assert.throws(()=>verifyAgentWriteReceipt({...saved,product_workbench:{}},'owner',intended,'project-1'),/could not be verified/);
 });
+
+test('receipt comparison rejects lossy non-JSON values on either side',()=>{
+ for(const [bad,other] of [[NaN,null],[Infinity,null],[undefined,null],[{x:undefined},{}],[Array(1),[null]],[new Date(0),{}],[1n,1],[()=>{},null]]){
+  for(const [left,right] of [[bad,other],[other,bad]]) assert.throws(()=>verifyAgentWriteReceipt({...receipt,data:left},'owner',{data:right}),/could not be verified/);
+ }
+});
+test('receipt comparison rejects cycles and symbol keys without silently dropping data',()=>{
+ const x={};x.x=x;
+ assert.throws(()=>verifyAgentWriteReceipt({...receipt,data:x},'owner',{data:x}),/could not be verified/);
+ assert.throws(()=>verifyAgentWriteReceipt({...receipt,data:{}},'owner',{data:{[Symbol('x')]:true}}),/could not be verified/);
+});
+test('valid JSON preserves array order and ignores only object property order',()=>{
+ const x={a:1};
+ assert.ok(verifyAgentWriteReceipt({...receipt,data:[x,x]},'owner',{data:[{a:1},{a:1}]}));
+ assert.ok(verifyAgentWriteReceipt({...receipt,data:{a:1,b:[null,2]}},'owner',{data:{b:[null,2],a:1}}));
+ assert.throws(()=>verifyAgentWriteReceipt({...receipt,data:[2,1]},'owner',{data:[1,2]}),/could not be verified/);
+});

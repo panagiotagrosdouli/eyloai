@@ -1,0 +1,5 @@
+# EYRA orchestration — strict plan and receipt shapes
+
+Base main `aba4d5fca0b77573d8e5de95f66f09835b284b12` includes merged #1027. The pure orchestration validator previously coerced role values through Object.hasOwn; a one-element array could be accepted as an allowed role. It now requires an explicit string role, dense bounded arrays and exact own enumerable data properties on plain records. Rejects sparse/decorated arrays, hidden properties, inherited record shapes and record accessors. Does not alter tool allowlist, dependency rules, owner checks or manual approval policy. It is not a sandbox for arbitrary JavaScript Proxy objects. No autonomous dispatch or durable persistence introduced.
+
+Node 22.16.0: 13/13 tests passed (10 existing + 3 added), on reconstructed base files verified against Git blob hashes and exact candidate blobs `98ff7140213e5024d633deb337d45b0fcbe3eb72` and `278659128ae428363dff6c820d59122e3bd7bf0a`. Full CI and hosted durable execution are unverified. Status IMPLEMENTED with focused tests. No production mutation. Next: verify durable owner-bound receipts and immutable plan persistence before enabling orchestration.

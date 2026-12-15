@@ -105,6 +105,7 @@ export default async function handler(request, response) {
     // The actual model output is never fetched or regenerated on approval.
     identity.explicitProjectCreate = proposal.tool === 'project.create';
     identity.explicitPaperSave = proposal.tool === 'library.save_paper';
+    identity.exactFieldApproval = true;
     attempted = true;
     const saved = await executeProjectTool(proposal.tool, JSON.stringify(proposal.fields), identity);
     await completeAgentAction(identity, actionId, 'succeeded', {

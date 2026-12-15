@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { Link } from "react-router-dom";
+import { prepareOfflineShell } from "@/lib/offline-shell.mjs";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
 import {
   decryptOfflineSnapshot,
@@ -25,6 +26,17 @@ function OwnedOfflineWorkspace({ auth }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const restoringOnlineAuth = online && ["idle", "loading"].includes(status);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const keys = (() => {
     try {
       return Object.keys(localStorage).filter(
@@ -69,6 +81,7 @@ function OwnedOfflineWorkspace({ auth }) {
     const isCurrent = () => operationRef.current === operation;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await fn(isCurrent);
     } catch (f) {
@@ -79,6 +92,8 @@ function OwnedOfflineWorkspace({ auth }) {
   };
   const prepare = () =>
     act(async (isCurrent) => {
+      if (!online || status !== "authenticated" || !user?.id) throw new Error("Wait for the authenticated account before preparing a snapshot.");
+      if (passphrase.length < 12 || passphrase.length > 200) throw new Error("Use an offline passphrase between 12 and 200 characters.");
       if (
         !window.confirm(
           "Store an encrypted read-only snapshot on this browser? It contains up to 500 recent Notes and 100 projects, not a complete backup. Signing out clears this cache.",
@@ -133,36 +148,18 @@ function OwnedOfflineWorkspace({ auth }) {
       setSelected(OFFLINE_PREFIX + session.user.id);
       setPassphrase("");
       if ("serviceWorker" in navigator && import.meta.env.PROD) {
-        await navigator.serviceWorker.register("/sw-offline.js");
-        const registration = await navigator.serviceWorker.ready;
-        const channel = new MessageChannel();
-        const ready = new Promise((resolve, reject) => {
-          const timer = setTimeout(
-            () =>
-              reject(new Error("Static shell cache preparation timed out.")),
-            15000,
-          );
-          channel.port1.onmessage = (event) => {
-            clearTimeout(timer);
-            if (event.data?.cached) resolve(true);
-            else
-              reject(
-                new Error(
-                  "Offline shell preparation was incomplete. Retry while online.",
-                ),
-              );
-          };
-        });
-        registration.active.postMessage(
-          {
-            type: "EYLO_CACHE_SHELL",
-            urls: performance
-              .getEntriesByType("resource")
-              .map((item) => item.name),
-          },
-          [channel.port2],
-        );
-        await ready;
+        setNotice("Encrypted snapshot saved locally. Preparing the static Offline shell…");
+        try {
+          await prepareOfflineShell({
+            serviceWorker: navigator.serviceWorker,
+            resourceUrls: performance.getEntriesByType("resource").map(item => item.name),
+            isCurrent,
+          });
+        } catch (cause) {
+          if (!isCurrent()) return;
+          setNotice("Encrypted snapshot saved locally. Static Offline shell is not verified.");
+          throw cause;
+        }
         if (!isCurrent()) return;
         setNotice(
           "Encrypted snapshot and static Offline shell prepared. Test an offline reload before relying on it.",
@@ -182,18 +179,19 @@ function OwnedOfflineWorkspace({ auth }) {
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {restoringOnlineAuth && <p role="status">Restoring the account. Offline controls will be ready when account checking finishes.</p>}
       <label className="block text-sm">
         Offline passphrase
         <input
           className={input}
           type="password"
           autoComplete="off"
-          disabled={busy}
+          disabled={busy || restoringOnlineAuth}
           value={passphrase}
           onChange={(e) => setPassphrase(e.target.value)}
         />
       </label>
-      <button className={button} disabled={busy || !user?.id || !navigator.onLine} onClick={prepare}>
+      <button className={button} disabled={busy || status !== "authenticated" || !user?.id || !online} onClick={prepare}>
         Prepare encrypted snapshot while online
       </button>
       <label className="block text-sm">
@@ -201,7 +199,7 @@ function OwnedOfflineWorkspace({ auth }) {
         <select
           className={input}
           value={selected}
-          disabled={busy}
+          disabled={busy || restoringOnlineAuth}
           onChange={(e) => {
             setSelected(e.target.value);
             setSnapshot(null);
@@ -221,7 +219,7 @@ function OwnedOfflineWorkspace({ auth }) {
       <div className="flex flex-wrap gap-2">
         <button
           className={button}
-          disabled={busy || !selected}
+          disabled={busy || restoringOnlineAuth || !selected}
           onClick={() =>
             act(async (isCurrent) => {
               const saved = JSON.parse(
@@ -249,7 +247,7 @@ function OwnedOfflineWorkspace({ auth }) {
         </button>
         <button
           className={button}
-          disabled={busy || !selected}
+          disabled={busy || restoringOnlineAuth || !selected}
           onClick={() => {
             if (window.confirm("Delete this browser’s encrypted snapshot?")) {
               localStorage.removeItem(selected);

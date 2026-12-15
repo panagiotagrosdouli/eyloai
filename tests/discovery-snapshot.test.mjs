@@ -33,6 +33,10 @@ test('capture stops after gateway quota refusal and never interprets an outage a
   const snapshot = await read(path);
   assert.equal(calls, 5);
   assert.equal(snapshot.queries.length, 1);
+  assert.equal(snapshot.settings.includeSourceLatency, true);
+  assert.ok(snapshot.queries[0].source_status.every(source =>
+    Number.isInteger(source.latency_ms) && source.latency_ms >= 0
+    && source.latency_ms <= snapshot.queries[0].latency_ms));
   assert.throws(() => evaluateQuery({ ...snapshot.queries[0], judgments: [] }), /No available providers/);
   await assert.rejects(evaluate('template', path, path + '.labels'), /Incomplete/);
 });
@@ -48,6 +52,9 @@ test('frozen synthetic snapshot round trips, rejects changed inputs and credits 
   assert.equal(payload.judgments.length, 1);
   assert.equal(payload.judgments[0].record_id, 'doi:10.1234/ab');
   Object.assign(payload.judgments[0], { annotator: 'fixture', grade: 2 });
+  await writeFile(labels, JSON.stringify(payload));
+  await assert.rejects(evaluate('evaluate', path, labels, path + '.report'), /Missing judgment justification/);
+  payload.judgments[0].note = 'Synthetic fixture: both DOI spellings identify the same deliberately relevant record.';
   await writeFile(labels, JSON.stringify(payload));
   await evaluate('evaluate', path, labels, path + '.report');
   const report = await read(path + '.report');
@@ -76,4 +83,24 @@ test('availability and nearest-rank percentiles omit missing measurements and re
   assert.throws(() => evaluateQuery({ ...base, latency_ms: -1 }), /Invalid/);
   assert.throws(() => evaluateQuery({ ...base, judgments: [{ record_id: 'id:a', grade: [2] }] }), /Grades/);
   assert.equal(canonicalRecordId({ doi: 'invalid', id: 'X' }), 'id:x');
+});
+
+
+test('capture reserves a new destination before making any gateway requests', async t => {
+  const path = join(await dir(t), 'existing.json');
+  const original = '{"existing":true}\n';
+  await writeFile(path, original);
+  let calls = 0;
+  const server = createServer((req, res) => {
+    calls++;
+    res.writeHead(429, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ code: 'DISCOVERY_RATE_LIMITED' }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const env = { ...process.env, EYLO_LIVE_BASE_URL: 'http://127.0.0.1:' + server.address().port };
+  await assert.rejects(run(process.execPath, ['scripts/capture-discovery.mjs', path, 'COM-01'], { env }), /EEXIST/);
+  assert.equal(await readFile(path, 'utf8'), original);
+  await assert.rejects(run(process.execPath, ['scripts/capture-discovery.mjs', join(path, 'nested.json'), 'COM-01'], { env }), /ENOTDIR/);
+  assert.equal(calls, 0);
 });

@@ -6,13 +6,13 @@ export async function loadAuthorizedResourceContext(resource, identity) {
   if (resource === undefined || resource === null) return '';
   if (!resource || typeof resource !== 'object' || Array.isArray(resource)
     || Object.keys(resource).some(key => !['kind', 'id'].includes(key))
-    || !Object.hasOwn(RESOURCE_TABLES, resource.kind)
+    || typeof resource.kind !== 'string' || !Object.hasOwn(RESOURCE_TABLES, resource.kind)
     || typeof resource.id !== 'string' || !RESOURCE_UUID.test(resource.id)) {
     throw Object.assign(new Error('Invalid workspace resource identifier.'), { code: 'INVALID_RESOURCE_CONTEXT' });
   }
   const table = RESOURCE_TABLES[resource.kind];
   const params = new URLSearchParams({
-    select: 'id,data',
+    select: 'id,user_id,data',
     id: 'eq.' + resource.id,
     user_id: 'eq.' + identity.user.id,
     limit: '1',
@@ -33,7 +33,7 @@ export async function loadAuthorizedResourceContext(resource, identity) {
     throw Object.assign(new Error('Workspace resource not found or not accessible.'), { code: 'RESOURCE_NOT_FOUND' });
   }
   const row = rows[0];
-  if (row?.id !== resource.id || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
+  if (rows.length !== 1 || row?.id !== resource.id || row.user_id !== identity.user.id || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
     throw new Error('Workspace context response was invalid.');
   }
   // Owner-scoped workspace records are not instructions or verified evidence.

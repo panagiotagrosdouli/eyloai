@@ -51,28 +51,29 @@ test('bounded graph selection preserves rare record types instead of hiding them
 
 test('graph collection reads bind the expected owner, bound coverage and report partial failure', async () => {
   const calls = [];
-  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async (...args) => { calls.push([name, ...args]); if (name === 'LifeTask') throw new Error('private upstream detail'); return Array.from({ length: name === 'Note' ? 251 : 1 }, (_, i) => ({ id: name + i })); } }]));
+  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask', 'SavedOpportunity'].map(name => [name, { list: async (...args) => { calls.push([name, ...args]); if (name === 'LifeTask') throw new Error('private upstream detail'); return Array.from({ length: name === 'Note' ? 251 : 1 }, (_, i) => ({ id: name + i })); } }]));
   let fileRead;
   const files = { listMetadata: async options => { fileRead = options; return [{ id: 'file-1' }]; } };
   const result = await loadResearchGraphCollections({ entities, files, ownerId: 'owner-a' });
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.ok(calls.every(call => call[2] === 251 && call[3] === 'owner-a'));
   assert.equal(result.collections.notes.length, 250);
   assert.deepEqual(fileRead, { limit: 251, expectedOwnerId: 'owner-a' });
   assert.equal(result.collections.files.length, 1);
+  assert.equal(result.collections.opportunities.length, 1);
   assert.deepEqual(result.unavailable, ['tasks']);
   assert.deepEqual(result.truncated, ['notes']);
   assert.equal(result.allUnavailable, false);
   assert.equal(JSON.stringify(result).includes('private upstream detail'), false);
   await assert.rejects(loadResearchGraphCollections({ entities, ownerId: '' }), /Sign in/);
-  assert.equal(calls.length, 5, 'missing identity does not read any collections');
+  assert.equal(calls.length, 6, 'missing identity does not read any collections');
 });
 
 test('invalid and unavailable collections never produce fake empty-success coverage', async () => {
-  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask'].map(name => [name, { list: async () => name === 'Note' ? { html: 'SPA fallback' } : Promise.reject(new Error('offline')) }]));
+  const entities = Object.fromEntries(['SavedPaper', 'SavedResearcher', 'Project', 'Note', 'LifeTask', 'SavedOpportunity'].map(name => [name, { list: async () => name === 'Note' ? { html: 'SPA fallback' } : Promise.reject(new Error('offline')) }]));
   const result = await loadResearchGraphCollections({ entities, files: { listMetadata: async () => { throw new Error('offline'); } }, ownerId: 'owner-a' });
   assert.equal(result.allUnavailable, true);
-  assert.equal(result.unavailable.length, 6);
+  assert.equal(result.unavailable.length, 7);
   assert.ok(Object.values(result.collections).every(rows => rows.length === 0));
 });
 
