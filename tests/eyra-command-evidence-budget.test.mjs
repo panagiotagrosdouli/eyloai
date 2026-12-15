@@ -119,18 +119,21 @@ test('disabling personalization excludes saved workspace even when it is supplie
 test('Command Center forwards cancellation to isolated source retrieval and keeps response guards', () => {
   const ui = readFileSync(new URL('../src/components/eyra/EyraCommandCenter.jsx', import.meta.url), 'utf8');
   const retrieval = readFileSync(new URL('../src/lib/eyra-retrieval-service.mjs', import.meta.url), 'utf8');
+  const fanout = readFileSync(new URL('../src/lib/eyra-evidence-fanout.mjs', import.meta.url), 'utf8');
+  assert.match(retrieval, /return collectEyraEvidence\(intent, query, signal, adapters\)/);
   assert.match(ui, /async function retrieveEvidence\(content, mode, workspaceContext, signal\)/);
   assert.match(ui, /retrieveEyraEvidence\(content, mode, workspaceContext, signal/);
   assert.match(ui, /searchPapers: searchAllPapersWithStatus/);
   assert.match(ui, /searchAuthors: searchOpenAlexAuthors/);
   assert.match(ui, /searchInstitutions: searchOpenAlexInstitutions/);
   assert.match(ui, /searchFunding: searchFundingOpportunities/);
-  assert.match(retrieval, /adapters\.searchPapers\(query, \{ limit: 16, signal \}\)/);
-  assert.match(retrieval, /adapters\.searchAuthors\(query, 6, \{ throwOnError: true, signal \}\)/);
-  assert.match(retrieval, /adapters\.searchInstitutions\(query, 4, \{ throwOnError: true, signal \}\)/);
-  assert.match(retrieval, /adapters\.searchFunding\(query, 10, \{ signal \}\)/);
+  assert.match(fanout, /adapters\.searchPapers\(query, \{ limit: 16, signal \}\)/);
+  assert.match(fanout, /adapters\.searchAuthors\(query, 6, \{ throwOnError: true, signal \}\)/);
+  assert.match(fanout, /adapters\.searchInstitutions\(query, 4, \{ throwOnError: true, signal \}\)/);
+  assert.match(fanout, /adapters\.searchFunding\(query, 10, \{ signal \}\)/);
   assert.match(retrieval, /signal\?\.throwIfAborted\(\)/);
-  assert.match(retrieval, /adapters\.buildEvidence\(groups, failedCount\)/);
+  assert.match(fanout, /signal\?\.throwIfAborted\(\)/);
+  assert.match(fanout, /adapters\.buildEvidence\(groups, failedCount\)/);
   assert.match(ui, /buildEyraCommandPrompt\(\{/);
   assert.match(ui, /controller\.signal,/);
   assert.match(ui, /checkEyraCitationIds\(baseAnswer, evidence\.sources\)/);
