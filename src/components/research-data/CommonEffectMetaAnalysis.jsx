@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import ResearchForestPlot from './ResearchForestPlot.jsx';
 import { researchCommonEffectMetaAnalysis } from '@/lib/research-data-meta-analysis.mjs';
 
 export default function CommonEffectMetaAnalysis({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
@@ -40,6 +41,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
         <p className="text-sm font-medium">{result.method}</p>
         <p className="text-sm">{Math.round(confidenceLevel * 100)}% normal confidence interval: {fmt(result.lower)} to {fmt(result.upper)} (input effect scale).</p>
         <p className="text-xs leading-5 text-muted-foreground">{result.limitation}</p>
+        <ResearchForestPlot dataset={dataset} effectColumn={effect} seColumn={se} result={result} />
         <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm" onClick={() => {
           const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
           const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'research-meta-analysis.json'; document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
