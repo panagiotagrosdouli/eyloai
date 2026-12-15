@@ -8,6 +8,8 @@ on:
       - 'src/lib/eyra-schema-readiness.mjs'
       - 'scripts/check-eyra-schema-readiness.mjs'
       - 'scripts/integration/test-local-postgres.py'
+      - 'scripts/integration/test-eyra-orchestration-postgres.py'
+      - 'docs/eyra-orchestration-schema-proposal.sql'
       - 'scripts/integration/prepare-local-supabase-project.mjs'
       - 'scripts/integration/export-local-supabase-env.mjs'
       - 'scripts/integration/test-local-supabase.mjs'
@@ -81,6 +83,9 @@ jobs:
             python3 scripts/integration/test-local-postgres.py
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
           echo "PASS: isolated database step completed."
+
+      - name: Verify the exact orchestration schema proposal in disposable PostgreSQL
+        run: python3 scripts/integration/test-eyra-orchestration-postgres.py
 
   full-local-supabase-acceptance:
     # GitHub-hosted runners provide disposable Docker; this job never links a hosted project.
