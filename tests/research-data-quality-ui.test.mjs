@@ -13,7 +13,9 @@ test('quality audit runs on loaded browser-local dataset only', () => {
 
 test('quality JSON export omits the raw dataset and stays on device', () => {
   assert.match(source, /Export quality JSON/);
-  assert.match(source, /audit: quality/);
+  assert.match(source, /audit: prepareQualityAuditExport\(quality, minimumCellSize\)/);
+  assert.match(source, /eylo-local-data-quality-v2/);
+  assert.match(source, /file_dimensions_and_column_names_unmasked: true/);
   assert.match(source, /file_name: filename/);
   assert.match(source, /no raw dataset rows/);
   assert.doesNotMatch(source, /fetch\(.*quality/);

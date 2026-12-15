@@ -133,6 +133,7 @@ test('explicitly configured analytics delegates to same-user Supabase RPC and re
     assert.equal(opts.headers.authorization, 'Bearer disposable-token');
     assert.equal(opts.headers.apikey, 'sb_publishable_disposable');
     assert.equal(opts.cache, 'no-store');
+    assert.equal(opts.redirect, 'error');
     return { ok: true, status: 200, json: async () => payload() };
   };
   const res = response();

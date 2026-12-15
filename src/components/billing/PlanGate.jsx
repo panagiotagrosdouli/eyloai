@@ -2,14 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { Crown, Loader2, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getBillingStatus, hasPlan } from '@/lib/billing';
+import { useAuth } from '@/lib/AuthContext';
 
 export default function PlanGate({ minimum = 'pro', children }) {
+  const { user } = useAuth();
+  return user?.id ? <OwnedPlanGate key={user.id} ownerId={user.id} minimum={minimum}>{children}</OwnedPlanGate> : null;
+}
+
+function OwnedPlanGate({ ownerId, minimum, children }) {
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    getBillingStatus().then(setStatus).catch(loadError => setError(loadError?.message || 'Could not verify plan access.'));
-  }, []);
+    let active = true;
+    getBillingStatus(ownerId).then(value => { if (active) setStatus(value); })
+      .catch(() => { if (active) setError('Could not verify plan access.'); });
+    return () => { active = false; };
+  }, [ownerId]);
 
   if (!status && !error) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="animate-spin text-primary" /></div>;
   if (error) return <div className="mx-auto max-w-lg px-4 py-20"><div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-sm text-red-300">{error}</div></div>;

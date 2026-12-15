@@ -1,6 +1,7 @@
 import PublicHeader from "@/components/marketing/PublicHeader";
 import { apiUrl } from "@/lib/api-url";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { submitContactInquiry } from "@/lib/contact-submission.mjs";
 import { useCapabilities } from "@/lib/capabilities";
 import { ArrowRight } from "lucide-react";
 
@@ -31,19 +32,14 @@ export default function Contact() {
     error: "",
     sent: false,
   });
+  const submissionLock = useRef(false);
   const submitCareer = async (event) => {
     event.preventDefault();
-    if (careerStatus.submitting || !contactAvailable) return;
+    if (submissionLock.current || careerStatus.submitting || !contactAvailable) return;
+    submissionLock.current = true;
     setCareerStatus({ submitting: true, error: "", sent: false });
     try {
-      const response = await fetch(apiUrl("/api/contact"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(careerForm),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok)
-        throw new Error(result.error || "Could not send your message.");
+      await submitContactInquiry(apiUrl("/api/contact"), careerForm);
       setCareerStatus({ submitting: false, error: "", sent: true });
       setCareerForm({
         name: "",
@@ -55,9 +51,11 @@ export default function Contact() {
     } catch (error) {
       setCareerStatus({
         submitting: false,
-        error: error.message || "Could not send your message.",
+        error: error.message || "Message delivery could not be confirmed.",
         sent: false,
       });
+    } finally {
+      submissionLock.current = false;
     }
   };
 
@@ -97,7 +95,7 @@ export default function Contact() {
               </button>
             </div>
           )}
-          <form onSubmit={submitCareer} aria-label="Contact EYLO" className="mt-6 grid gap-4">
+          <form onSubmit={submitCareer} aria-label="Contact EYLO" className="mt-6 grid gap-4" aria-busy={careerStatus.submitting}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-2 text-sm font-medium text-[var(--company-ink)]">
                 Your name
@@ -106,6 +104,7 @@ export default function Contact() {
                   minLength={2}
                   maxLength={100}
                   value={careerForm.name}
+                  disabled={careerStatus.submitting}
                   onChange={(e) =>
                     setCareerForm((s) => ({ ...s, name: e.target.value }))
                   }
@@ -120,6 +119,7 @@ export default function Contact() {
                   required
                   maxLength={200}
                   value={careerForm.email}
+                  disabled={careerStatus.submitting}
                   onChange={(e) =>
                     setCareerForm((s) => ({ ...s, email: e.target.value }))
                   }
@@ -132,6 +132,7 @@ export default function Contact() {
               Area of interest
               <select
                 value={careerForm.interest}
+                  disabled={careerStatus.submitting}
                 onChange={(e) =>
                   setCareerForm((s) => ({ ...s, interest: e.target.value }))
                 }
@@ -151,6 +152,7 @@ export default function Contact() {
                 maxLength={2400}
                 rows={5}
                 value={careerForm.message}
+                  disabled={careerStatus.submitting}
                 onChange={(e) =>
                   setCareerForm((s) => ({ ...s, message: e.target.value }))
                 }
@@ -165,6 +167,7 @@ export default function Contact() {
                   tabIndex={-1}
                   autoComplete="off"
                   value={careerForm.website}
+                  disabled={careerStatus.submitting}
                   onChange={(e) =>
                     setCareerForm((s) => ({ ...s, website: e.target.value }))
                   }

@@ -29,14 +29,36 @@ export function getTrustedDiscoveryClientIp(request, env = process.env) {
   return normalizeIp(request?.socket?.remoteAddress);
 }
 
-export function makeDiscoveryRateLimitSubject(ip, serviceRoleKey) {
+function makeRateLimitSubject(ip, serviceRoleKey, scope) {
   const normalizedIp = normalizeIp(ip);
   const key = String(serviceRoleKey || '').trim();
   if (!normalizedIp || !key) return '';
-  return createHmac('sha256', key).update(`eylo-discovery-ip:v1:${normalizedIp}`).digest('hex');
+  return createHmac('sha256', key).update(`eylo-${scope}-ip:v1:${normalizedIp}`).digest('hex');
 }
 
-export async function consumeDiscoveryQuota(request, {
+export function makeDiscoveryRateLimitSubject(ip, serviceRoleKey) {
+  return makeRateLimitSubject(ip, serviceRoleKey, 'discovery');
+}
+
+export const CONTACT_RATE_LIMIT = Object.freeze({ limit: 3, windowSeconds: 3600 });
+
+export function consumeDiscoveryQuota(request, options = {}) {
+  return consumeSharedQuota(request, { ...options, scope: 'discovery' });
+}
+
+// Reuse the service-only atomic quota RPC, but never share search and contact buckets.
+export function consumeContactQuota(request, options = {}) {
+  return consumeSharedQuota(request, { ...options, ...CONTACT_RATE_LIMIT, scope: 'contact' });
+}
+
+/**
+ * @param {any} request
+ * @param {{scope?: 'discovery' | 'contact', env?: NodeJS.ProcessEnv,
+ * fetchImpl?: typeof globalThis.fetch, limit?: number, windowSeconds?: number,
+ * onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
+ */
+async function consumeSharedQuota(request, {
+  scope = 'discovery',
   env = process.env,
   fetchImpl = globalThis.fetch,
   limit = DISCOVERY_RATE_LIMIT.limit,
@@ -56,7 +78,7 @@ export async function consumeDiscoveryQuota(request, {
   if (typeof fetchImpl !== 'function') return unavailable('fetch_unavailable');
 
   const ip = getTrustedDiscoveryClientIp(request, env);
-  const subjectHash = makeDiscoveryRateLimitSubject(ip, serviceRoleKey);
+  const subjectHash = makeRateLimitSubject(ip, serviceRoleKey, scope);
   if (!subjectHash) return unavailable('missing_trusted_client_ip');
 
   try {
@@ -80,7 +102,7 @@ export async function consumeDiscoveryQuota(request, {
       signal: AbortSignal.timeout(6_000),
     };
     let result = await fetchImpl(rpcUrl, rpcOptions);
-    if ([502, 503, 504].includes(result.status)) {
+    if (scope === 'discovery' && [502, 503, 504].includes(result.status)) {
       await result.body?.cancel().catch(() => {});
       // Use a fresh timeout signal for the second attempt.
       result = await fetchImpl(rpcUrl, { ...rpcOptions, signal: AbortSignal.timeout(6_000) });
@@ -97,16 +119,22 @@ export async function consumeDiscoveryQuota(request, {
       return unavailable(error?.name === 'TimeoutError' || error?.name === 'AbortError'
         ? 'rpc_timeout' : 'invalid_rpc_response');
     }
+    // The table-valued RPC returns exactly one quota decision. Preserve
+    // compatibility with a singleton object, but reject ambiguous arrays and
+    // contradictory counters rather than normalizing them into an allowance.
+    if (Array.isArray(body) && body.length !== 1) return unavailable('invalid_rpc_response');
     const record = Array.isArray(body) ? body[0] : body;
     if (typeof record?.allowed !== 'boolean'
-      || !Number.isInteger(record.remaining)
-      || !Number.isInteger(record.retry_after_seconds)) return unavailable('invalid_rpc_response');
+      || !Number.isInteger(record.remaining) || record.remaining < 0 || record.remaining >= limit
+      || (!record.allowed && record.remaining !== 0)
+      || !Number.isSafeInteger(record.retry_after_seconds) || record.retry_after_seconds < 0
+      || record.retry_after_seconds > windowSeconds) return unavailable('invalid_rpc_response');
     return {
       status: 'available',
       allowed: record.allowed,
       limit,
-      remaining: Math.max(0, Math.min(limit, record.remaining)),
-      retryAfterSeconds: Math.max(0, record.retry_after_seconds),
+      remaining: record.remaining,
+      retryAfterSeconds: record.retry_after_seconds,
     };
   } catch (error) {
     return unavailable(error?.name === 'TimeoutError' || error?.name === 'AbortError'

@@ -17,3 +17,13 @@ test('project chooser requests owner-scoped pages and exact deep links', () => {
   assert.ok(source.includes('Load more projects'));
   assert.ok(source.includes('Retry project list'));
 });
+
+
+test('project pagination serializes requests, discards stale results and retains selection on page failure', () => {
+  assert.match(source, /pageOperation.current = operation/);
+  assert.match(source, /generation.current === request && pageOperation.current === operation/);
+  assert.match(source, /if \(!isCurrent\(\)\) return;/);
+  assert.match(source, /Your selection is unchanged/);
+  assert.match(source, /Retry loading more projects/);
+  assert.match(source, /Search filters loaded projects only/);
+});

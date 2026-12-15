@@ -24,6 +24,32 @@ function boundedRetryAfterSeconds(value, now) {
   return Math.min(86_400, Math.max(1, Math.ceil(seconds)));
 }
 
+/**
+ * A coalesced subscriber may stop waiting without cancelling the initiating
+ * request or releasing its provider slot. Keep observing the shared promise
+ * after cancellation so a later provider failure is still handled.
+ * @template T
+ * @param {Promise<T>} task
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<T>}
+ */
+function waitForSharedResult(task, signal) {
+  if (!signal) return task;
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener('abort', abort);
+    const abort = () => {
+      cleanup();
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    task.then(
+      result => { cleanup(); resolve(result); },
+      error => { cleanup(); reject(error); },
+    );
+  });
+}
+
 export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) return reject(signal.reason);
   const abort = () => { clearTimeout(timer); reject(signal.reason); };
@@ -45,7 +71,7 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
       const cached = cache.get(key);
       if (cached && cached.expires > now()) return { ...cached, body: Buffer.from(cached.body), cache: 'HIT' };
       if (cached) evict(key);
-      if (inFlight.has(key)) return inFlight.get(key);
+      if (inFlight.has(key)) return waitForSharedResult(inFlight.get(key), signal);
       const group = provider.startsWith('openalex_') ? 'openalex' : provider;
       const state = providers.get(group) || { failures: 0, until: 0, nextStartAt: 0, busy: false, status: 503 };
       providers.set(group, state);

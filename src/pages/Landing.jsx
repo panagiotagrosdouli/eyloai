@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import LandingPreview from "@/components/marketing/LandingPreview";
 import ProductEcosystem from "@/components/marketing/ProductEcosystem";
-import AppearanceChoice from "@/components/marketing/AppearanceChoice";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
+import { useAuth } from "@/lib/AuthContext";
+import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 import "./landing.css";
 
 const audiences = [
@@ -25,6 +26,8 @@ const audiences = [
     title: "Start with a stronger foundation.",
     body: "Explore a topic, build a reading list and turn scattered notes into a clearer plan for your next assignment or project.",
     outcome: "From a new subject to a focused starting point.",
+    destination: "/learn",
+    action: "Explore learning tools",
   },
   {
     label: "For academics",
@@ -32,6 +35,8 @@ const audiences = [
     title: "Keep ideas and evidence connected.",
     body: "Bring literature, teaching preparation and project planning into a more coherent research workflow.",
     outcome: "From a collection of sources to a useful body of work.",
+    destination: "/library",
+    action: "Build your research library",
   },
   {
     label: "For researchers",
@@ -39,6 +44,8 @@ const audiences = [
     title: "Move the question forward.",
     body: "Find relevant work, explore the people behind it and organize the evidence and tasks around your research question.",
     outcome: "From discovery to a considered next step.",
+    destination: "/projects",
+    action: "Create a research project",
   },
 ];
 const capabilities = [
@@ -57,7 +64,8 @@ const capabilities = [
     subtitle: "Keep both sides of the evidence.",
     body: "Tag sources as supporting, challenging or contextual. Record the alternatives, criteria and rationale beside the project decision.",
     icon: Layers3,
-    link: "/register",
+    link: "/projects",
+    workspace: true,
     cta: "Start a project",
   },
   {
@@ -66,7 +74,8 @@ const capabilities = [
     subtitle: "Give your next step a home.",
     body: "Bring sources, notes, projects and tasks into your own workspace. Keep the decisions and next steps alongside the work that inspired them.",
     icon: FolderOpen,
-    link: "/register",
+    link: "/projects",
+    workspace: true,
     cta: "Create your workspace",
   },
 ];
@@ -83,6 +92,8 @@ const tag =
 
 export default function Landing() {
   const navigate = useNavigate();
+  const { status } = useAuth();
+  const signedIn = status === "authenticated";
   const [researchQuery, setResearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false),
     menuButton = useRef(null);
@@ -99,7 +110,6 @@ export default function Landing() {
   }, [menuOpen]);
   return (
     <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
-      <AppearanceChoice />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
@@ -191,6 +201,9 @@ export default function Landing() {
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
                 Find papers. Connect ideas. Move research forward.
               </p>
+              <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
+                Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
+              </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
                 <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
@@ -234,7 +247,7 @@ export default function Landing() {
               </p>
             </div>
             <div className="mt-5 grid gap-3 md:grid-cols-3">
-              {capabilities.map(({ number, title, subtitle, icon: Icon, link: destination, anchor, cta }) => (
+              {capabilities.map(({ number, title, subtitle, body, icon: Icon, link: destination, workspace, cta }) => (
                 <article
                   key={title}
                   className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-7"
@@ -252,7 +265,10 @@ export default function Landing() {
                     {subtitle}
                   </h3>
                   <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
-                    {destination ? <Link to={destination} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></Link> : <a href={anchor} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></a>}
+                    {body}
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
+                    <Link to={workspace ? publicWorkspaceHref(destination, signedIn) : destination} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></Link>
                   </p>
                 </article>
               ))}
@@ -286,6 +302,18 @@ export default function Landing() {
               </p>
             </div>
           </div>
+          <div className="mx-auto mt-8 grid max-w-[1350px] gap-3 md:grid-cols-3" aria-label="Choose a research workflow">
+            {audiences.map(({label, icon: Icon, title, body, outcome, destination, action}) => (
+              <article key={label} className="flex flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--company-muted)]"><Icon size={18} aria-hidden="true" />{label}</p>
+                <h3 className="mt-4 text-xl font-semibold tracking-tight">{title}</h3>
+                <p className="mt-3 flex-1 text-sm leading-6 text-[var(--company-muted)]">{body}</p>
+                <p className="mt-4 text-xs leading-5 text-[var(--company-muted)]">{outcome}</p>
+                <Link to={publicWorkspaceHref(destination, signedIn)} className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></Link>
+                {!signedIn && <p className="text-xs text-[var(--company-muted)]">Account required for saved work.</p>}
+              </article>
+            ))}
+          </div>
         </section>
         <section
           id="getting-started"
@@ -302,6 +330,14 @@ export default function Landing() {
                 require an account. EYRA availability depends on the current
                 service configuration.
               </p>
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
+              <summary className="min-h-11 cursor-pointer text-base font-semibold">Does EYRA verify scientific conclusions?</summary>
+              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">EYRA can help organize and interpret retrieved records. A linked citation does not establish that a claim is correct or that the full text was checked. Read original sources and evaluate methods and limitations yourself.</p>
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
+              <summary className="min-h-11 cursor-pointer text-base font-semibold">Can I subscribe to a paid plan?</summary>
+              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">EYLO is in early access. Paid plans are planned; no live payment is collected here. <Link to="/plans" className="font-semibold underline">Review plans and availability.</Link></p>
             </details>
           </div>
         </section>

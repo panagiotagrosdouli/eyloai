@@ -9,3 +9,12 @@ test('study planner binds writes to the initiating account and serializes action
   assert.match(page, /if \(operationRef.current === operation\)/);
   assert.match(page, /setEditor\(current => \(\{ \.\.\.current, status: saved.status/);
 });
+
+
+test('study planner reload verifies the exact saved selection before replacing drafts', () => {
+  assert.match(page, /selectedId \? loadExactStudyItem/);
+  assert.match(page, /selectedResult.value\?\.id === selectedId/);
+  assert.match(page, /setSelected\(latest\); setEditor\(copyItem\(latest\)\); setBaseline\(copyItem\(latest\)\)/);
+  assert.match(page, /Unsaved edits will be discarded only if reload succeeds/);
+  assert.match(page, /fieldset disabled=\{loading \|\| saving \|\| loadingTarget\}/);
+});

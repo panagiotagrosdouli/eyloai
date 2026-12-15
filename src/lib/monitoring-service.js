@@ -19,7 +19,7 @@ const EVENT = 'eylo:monitoring-updated';
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
 const write = (key, value) => { localStorage.setItem(key, JSON.stringify(value)); window.dispatchEvent(new CustomEvent(EVENT)); return value; };
 const id = () => globalThis.crypto.randomUUID();
-let hydrationPromise;
+const hydrationPromises = new Map();
 let persistenceQueue = Promise.resolve();
 const queueFailures = new Set();
 
@@ -72,10 +72,11 @@ function enqueueWrite(bucket, itemId, operation, values = {}) {
   }
 }
 
-async function hydrateFromSupabase() {
+async function hydrateFromSupabase(expectedOwnerId) {
   try {
     const initialSession = await getUsableSession({ required: true, validate: true });
     const ownerId = initialSession.user.id;
+    if (ownerId !== expectedOwnerId || !notificationCacheMatchesOwner(ownerId)) return;
     await flushPendingWrites(ownerId);
     const [watchlists, discoveries, notifications] = await Promise.all([
       repositories.watchlists.list('-updated_date', 100, ownerId),
@@ -97,9 +98,15 @@ async function hydrateFromSupabase() {
   }
 }
 
-function hydrate() {
-  hydrationPromise ||= hydrateFromSupabase().finally(() => { hydrationPromise = null; });
-  return hydrationPromise;
+function hydrate(expectedOwnerId = null) {
+  let ownerId;
+  try { ownerId = expectedOwnerId || localStorage.getItem(RADAR_OWNER_KEY); } catch { return Promise.resolve(); }
+  if (!notificationCacheMatchesOwner(ownerId)) return Promise.resolve();
+  if (!hydrationPromises.has(ownerId)) {
+    const task = hydrateFromSupabase(ownerId).finally(() => { if (hydrationPromises.get(ownerId) === task) hydrationPromises.delete(ownerId); });
+    hydrationPromises.set(ownerId, task);
+  }
+  return hydrationPromises.get(ownerId);
 }
 
 function persistCreate(bucket, itemId, payload) { enqueueWrite(bucket, itemId, 'create', { payload }); }
@@ -112,6 +119,10 @@ function persistUpdate(bucket, itemId, patch) {
 function persistDelete(bucket, itemId) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(itemId))) return;
   enqueueWrite(bucket, itemId, 'delete');
+}
+
+function notificationCacheMatchesOwner(ownerId) {
+  try { return isRadarCacheOwner(localStorage, ownerId); } catch { return false; }
 }
 
 export const monitoringStore = {
@@ -140,7 +151,7 @@ export const monitoringStore = {
       localStorageAvailable: outbox.available,
     };
   },
-  subscribe(callback) { window.addEventListener(EVENT, callback); void hydrate(); return () => window.removeEventListener(EVENT, callback); },
+  subscribe(callback, expectedOwnerId = null) { window.addEventListener(EVENT, callback); void hydrate(expectedOwnerId); return () => window.removeEventListener(EVENT, callback); },
   addWatchlist(input) {
     const item = { id: id(), type: input.type || 'topic', query: input.query.trim(), active: true, createdAt: new Date().toISOString(), lastCheckedAt: null };
     const result = write(KEYS.watchlists, [item, ...read(KEYS.watchlists)]);
@@ -149,8 +160,22 @@ export const monitoringStore = {
   updateWatchlist(itemId, patch) { persistUpdate('watchlists', itemId, patch); return write(KEYS.watchlists, read(KEYS.watchlists).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
   deleteWatchlist(itemId) { persistDelete('watchlists', itemId); return write(KEYS.watchlists, read(KEYS.watchlists).filter(item => item.id !== itemId)); },
   updateDiscovery(itemId, patch) { persistUpdate('discoveries', itemId, patch); return write(KEYS.discoveries, read(KEYS.discoveries).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markNotification(itemId, patch) { persistUpdate('notifications', itemId, patch); return write(KEYS.notifications, read(KEYS.notifications).map(item => item.id === itemId ? { ...item, ...patch } : item)); },
-  markAllRead() { const items = read(KEYS.notifications).map(item => ({ ...item, read: true })); items.forEach(item => persistUpdate('notifications', item.id, { read: true })); return write(KEYS.notifications, items); },
+  markNotification(itemId, patch, expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const current = items.find(item => item.id === itemId);
+    if (!current || Object.entries(patch).every(([key, value]) => current[key] === value)) return items;
+    persistUpdate('notifications', itemId, patch);
+    return write(KEYS.notifications, items.map(item => item.id === itemId ? { ...item, ...patch } : item));
+  },
+  markAllRead(expectedOwnerId = null) {
+    if (expectedOwnerId && !notificationCacheMatchesOwner(expectedOwnerId)) return [];
+    const items = read(KEYS.notifications);
+    const unread = items.filter(item => !item.dismissed && !item.read);
+    if (!unread.length) return items;
+    unread.forEach(item => persistUpdate('notifications', item.id, { read: true }));
+    return write(KEYS.notifications, items.map(item => !item.dismissed && !item.read ? { ...item, read: true } : item));
+  },
 };
 
 function signalStrength(entity, kind) {

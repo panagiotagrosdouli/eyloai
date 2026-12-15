@@ -23,7 +23,7 @@ test('schema failures never echo SQL errors or private provider payload', () => 
 
 test('UI waits for per-owner cloud readiness before enabling cloud Save', () => {
   const ui = readFileSync(new URL('../src/components/eyra/EyraCommandCenter.jsx', import.meta.url), 'utf8');
-  const api = readFileSync(new URL('../src/lib/eyra-history.js', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../src/lib/eyra-history-owner.mjs', import.meta.url), 'utf8');
   assert.match(ui, /cloudHistoryState\.ownerId === \(user\?\.id \?\? null\)/);
   assert.match(ui, /if \(!owner \|\| !cloudHistoryReady \|\| loading/);
   assert.match(ui, /disabled=\{!cloudHistoryReady \|\| loading \|\| savingConversation \|\| historyBusy\}/);
@@ -31,7 +31,7 @@ test('UI waits for per-owner cloud readiness before enabling cloud Save', () => 
   assert.match(ui, /Cloud conversation saving is not activated here/);
   assert.match(ui, /onClick=\{exportConversation\}/);
   assert.match(ui, /Re-check cloud history/);
-  assert.match(api, /safeEyraCloudHistoryError\(error/);
+  assert.match(api, /safeEyraCloudHistoryError\(data/);
 });
 
 test('missing schema warning allows accessible manual recheck after staging becomes available', () => {

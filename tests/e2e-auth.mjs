@@ -333,15 +333,21 @@ try {
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 1,
     'Replacing the active file must not silently erase its separately saved catalog metadata');
   await dataLab.getByRole('button', { name: 'Remove study.csv from catalog' }).click();
+  // The list is temporarily hidden while the mutation is pending. Wait for the
+  // verified deletion receipt and refresh, not merely for the item to disappear.
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
   await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).waitFor({ state: 'detached' });
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 0,
     'Removing a catalog entry must remove its saved fingerprint');
   assert.equal(catalogRows.length, 0, 'Removing a catalog entry must delete its cloud metadata');
   await dataLab.getByRole('button', { name: 'Save metadata to Data Catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Clear catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Confirm clear catalog' }).click();
-  await dataLab.getByRole('status').filter({ hasText: 'Cloud catalog cleared.' }).waitFor();
-  assert.equal(catalogRows.length, 0, 'Clear catalog must remove the cloud metadata');
+  await dataLab.getByRole('status').filter({ hasText: 'Dataset metadata saved to your EYLO workspace.' }).waitFor();
+  assert.equal(catalogRows.length, 1, 'The modified dataset must be saved before bulk removal');
+  assert.ok(JSON.stringify(catalogRows).includes(digestOf(modifiedCsv)));
+  await dataLab.getByRole('button', { name: 'Remove loaded entries' }).click();
+  await dataLab.getByRole('alertdialog', { name: 'Remove the loaded catalog entries?' }).getByRole('button', { name: 'Confirm removal' }).click();
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
+  assert.equal(catalogRows.length, 0, 'Removal must delete the selected cloud metadata');
 
   await dataLab.getByRole('button', { name: 'Clear data' }).click();
   await dataLab.getByRole('heading', { name: 'Column summary' }).waitFor({ state: 'detached' });
@@ -672,7 +678,16 @@ try {
     const row = { id: graphNoteId, user_id: graphNoteForeign ? 'foreign-owner' : testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: graphNoteForeign ? 'Other-account private graph note' : 'Graph linked reading note', content: 'A user-authored note, not a publication.', project_id: 'graph-project-1', tags: ['reading'] } };
     return sendAuthJson(route, url.searchParams.has('id') ? row : [row]);
   };
-  const graphTasksRoute = route => sendAuthJson(route, [{ id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } }]);
+  const graphTasksRoute = route => {
+    const url = new URL(route.request().url());
+    const row = { id: graphTaskId, user_id: testUser.id, created_date: '2026-11-10T00:00:00Z', updated_date: '2026-11-10T00:00:00Z', data: { title: 'Graph linked next task', status: 'todo', project_id: 'graph-project-1' } };
+    if (url.searchParams.has('id')) {
+      assert.equal(url.searchParams.get('id'), `eq.${graphTaskId}`);
+      assert.equal(url.searchParams.get('user_id'), `eq.${testUser.id}`);
+      return sendAuthJson(route, row);
+    }
+    return sendAuthJson(route, [row]);
+  };
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/notes**', graphNotesRoute);
   await dataLab.route('https://eylo-auth-test.supabase.co/rest/v1/life_tasks**', graphTasksRoute);
   await dataLab.goto(`${baseUrl}/knowledge-graph`);
@@ -1032,7 +1047,11 @@ try {
   await filesPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
   await filesPage.goto(`${baseUrl}/files`);
   await filesPage.getByRole('heading', { name: 'EYLO Files' }).waitFor();
-  await filesPage.locator('input[type="file"]').setInputFiles({ name: 'protocol.txt', mimeType: 'text/plain', buffer: Buffer.from('version one') });
+  // Use the real enabled upload control. Setting a hidden input directly
+  // while the owner-bound initial load is pending bypasses the UI guard.
+  const firstFileChooser = filesPage.waitForEvent('filechooser');
+  await filesPage.getByRole('button', { name: 'Add a file', exact: true }).click();
+  await (await firstFileChooser).setFiles({ name: 'protocol.txt', mimeType: 'text/plain', buffer: Buffer.from('version one') });
   await filesPage.getByText('protocol.txt', { exact: true }).waitFor();
   assert.equal(fileRows.length, 1);
   assert.equal(versionRows.length, 1);
@@ -1470,6 +1489,72 @@ try {
   assert.equal(await dataLab.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
     'the new research journey must fit a 320px mobile viewport');
   console.log('Research Journey authenticated empty-project and 320px mobile navigation passed against isolated fixtures.');
+
+  // Exercise institution cards with source-shaped fixtures through the real
+  // Discovery route. Invalid source URLs remain unlinked and an OpenAlex
+  // institution outage is disclosed separately from a healthy empty result.
+  const institutionPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const institutionUser = { ...testUser, id: 'eylo-institution-e2e-user', email: 'institution@example.org' };
+  const institutionJson = async (route, value, status = 200, contentType = 'application/json') => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' } });
+      return;
+    }
+    await route.fulfill({ status, contentType, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: typeof value === 'string' ? value : JSON.stringify(value) });
+  };
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/token?grant_type=password', route => institutionJson(route, {
+    access_token: 'eylo-institution-e2e-token', token_type: 'bearer', expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'eylo-institution-e2e-refresh', user: institutionUser,
+  }));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/user**', route => institutionJson(route, institutionUser));
+  await institutionPage.route('https://eylo-auth-test.supabase.co/rest/v1/**', route => institutionJson(route, []));
+  await institutionPage.route('https://api.openalex.org/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/institutions')) {
+      if (url.searchParams.get('search') === 'institution-provider-outage') {
+        return institutionJson(route, { message: 'synthetic provider unavailable' }, 503);
+      }
+      return institutionJson(route, { results: [
+        { id: 'https://openalex.org/I100', display_name: 'Fixture Research University', type: 'education', country_code: 'GR', works_count: 42, cited_by_count: 317, homepage_url: 'https://example.edu/research' },
+        { id: 'https://openalex.org/I101', display_name: 'Fixture Institute', type: '', works_count: 0, cited_by_count: 0, homepage_url: 'javascript:alert(1)' },
+      ] });
+    }
+    return institutionJson(route, { results: [] });
+  });
+  await institutionPage.route('https://export.arxiv.org/**', route => institutionJson(route, '<feed xmlns="http://www.w3.org/2005/Atom"></feed>', 200, 'application/atom+xml'));
+  await institutionPage.route('https://www.ebi.ac.uk/**', route => institutionJson(route, { resultList: { result: [] } }));
+  await institutionPage.route('https://api.crossref.org/**', route => institutionJson(route, { message: { items: [], 'total-results': 0 } }));
+  await institutionPage.route('https://api.semanticscholar.org/**', route => institutionJson(route, { data: [] }));
+  await institutionPage.route('**/api/opportunities*', route => institutionJson(route, { items: [] }));
+  await institutionPage.goto(`${baseUrl}/login`);
+  await institutionPage.getByLabel('Email address').fill(institutionUser.email);
+  await institutionPage.getByLabel('Password').fill('Test-password-123');
+  await institutionPage.getByRole('button', { name: 'Continue with password' }).click();
+  await institutionPage.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-cards-valid`);
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('heading', { name: 'Institutions', exact: true }).waitFor();
+  await institutionPage.getByRole('note').getByText(/not independently verified measures of institutional quality or performance/).waitFor();
+  await institutionPage.getByText('Fixture Research University', { exact: true }).waitFor();
+  const institutionDisclosures = institutionPage.locator('details');
+  assert.equal(await institutionDisclosures.count(), 2, 'each institution card should expose a native details disclosure');
+  await institutionDisclosures.nth(0).locator('summary').click();
+  const validInstitution = institutionDisclosures.nth(0);
+  const validInstitutionSource = validInstitution.getByRole('link', { name: 'Open original source for Fixture Research University' });
+  await validInstitutionSource.waitFor();
+  assert.equal(await validInstitutionSource.getAttribute('href'), 'https://example.edu/research');
+  const invalidInstitution = institutionDisclosures.nth(1);
+  await invalidInstitution.locator('summary').click();
+  await invalidInstitution.getByText('No additional description was provided by the retrieved record.').waitFor();
+  assert.equal(await invalidInstitution.getByText('No additional description was provided by the retrieved record.').count(), 1);
+  assert.equal(await invalidInstitution.getByRole('link', { name: /Open original source/ }).count(), 0, 'unsafe institutional source URLs must not become links');
+  assert.equal(await institutionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true,
+    'institution cards and disclosures must fit a 390px mobile viewport');
+  await institutionPage.goto(`${baseUrl}/workspace/literature-search?q=institution-provider-outage`);
+  await institutionPage.getByRole('button', { name: 'Institutions', exact: true }).first().click();
+  await institutionPage.getByRole('status').getByText(/OpenAlex institution search is unavailable/).waitFor();
+  await institutionPage.getByText('No institutions found for this topic.', { exact: true }).waitFor({ state: 'detached' });
+  console.log('Discovery institution browser checks passed: OpenAlex coverage caveat, accessible source disclosure, safe URL handling, missing metadata, mobile layout, and partial-provider failure attribution. Synthetic fixtures only.');
 
   // Verify sign-out actually invalidates the session and protects private routes.
   await dataLab.setViewportSize({ width: 1365, height: 900 });
