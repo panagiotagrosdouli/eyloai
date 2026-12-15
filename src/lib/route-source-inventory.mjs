@@ -51,7 +51,7 @@ export function auditRouteSourceBindings(source, matrix, trackedFiles, routes) {
   const bindings = new Map();
   const wrappers = new Set(['PublicEntry', 'AiTool', 'PlanGate', 'CapabilityGate']);
   const authored = [...source.matchAll(/<Route\s+path\s*=\s*["']([^"']+)["']/g)];
-  const lines = [...source.matchAll(/^\s*<Route\s+path\s*=\s*["']([^"']+)["']\s+element=\{(.*)\}\s*\/>\s*$/gm)];
+  const lines = [...source.matchAll(/^[ \t]*<Route[ \t]+path[ \t]*=[ \t]*["']([^"'\r\n]+)["'][ \t]+element=\{([^\r\n]*)\}[ \t]*\/>[ \t]*\r?$/gm)];
   if (authored.length !== lines.length) issues.push('Unrecognized route declaration; manual source review required.');
   for (const [, path, element] of lines) {
     if (path === '*' || path === '/*') continue;
