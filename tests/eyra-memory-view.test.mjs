@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyMemoryConsent, verifyMemoryView, MEMORY_LIST_LIMIT } from '../src/lib/eyra-memory-view.mjs';
+import { verifyMemoryConsent, verifyMemoryView, MEMORY_LIST_LIMIT, filterMemoryView } from '../src/lib/eyra-memory-view.mjs';
 const owner = 'owner-fixture';
 const preference = { user_id: owner, long_term_memory_enabled: true };
 const row = { id: '00000000-0000-4000-8000-000000000001', user_id: owner, category: 'interest', content: 'Research', provenance: 'user_asserted', created_date: '2026-01-01T00:00:00Z', expires_at: '2026-04-01T00:00:00Z' };
@@ -27,4 +27,18 @@ test('memory consent requires exactly one receipt with matching owner and boolea
     { ...preference, long_term_memory_enabled: false }, { ...preference, long_term_memory_enabled: 'true' }]) {
     assert.throws(() => verifyMemoryConsent(bad, owner, true));
   }
+});
+
+test('memory filter searches locally with category and expiry without accent sensitivity', () => {
+  const rows=[{...row,content:'Ερευνητική μνήμη'},{...row,id:'00000000-0000-4000-8000-000000000002',category:'goal',content:'Research goal',expires_at:'2027-01-01T00:00:00Z'}];
+  const now=Date.parse('2026-06-01T00:00:00Z');
+  assert.deepEqual(filterMemoryView(rows,owner,{query:'μνημη',expiry:'expired',now}),[rows[0]]);
+  assert.deepEqual(filterMemoryView(rows,owner,{category:'goal',expiry:'active',now}),[rows[1]]);
+  assert.deepEqual(filterMemoryView(rows,owner,{query:'not found',now}),[]);
+});
+test('local memory filters fail closed for wrong owner, bad records and unsupported options', () => {
+  for (const options of [{category:'invalid'},{expiry:'invalid'},{query:'a'.repeat(201)},{now:NaN}]) assert.deepEqual(filterMemoryView([row],owner,options),[]);
+  assert.deepEqual(filterMemoryView([row],'other'),[]);
+  assert.deepEqual(filterMemoryView([row,row],owner),[]);
+  assert.deepEqual(filterMemoryView([row,{...row,user_id:'other'}],owner),[]);
 });

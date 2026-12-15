@@ -264,8 +264,8 @@ try {
         autonomousProposalMode = 'normal';
         return route.fulfill({ status: 504, headers, contentType: 'application/json', body: JSON.stringify({ error: 'fixture provider token must not reach the interface' }) });
       }
-      assert.match(body.prompt, /Return all 23 proposal sections/);
-      const sectionIds = ['research_title','abstract','background','problem_statement','research_gap','scientific_rationale','research_objectives','research_questions','hypotheses','literature_context','conceptual_framework','research_methodology','study_design','sampling_and_data_sources','data_collection','data_analysis_plan','ethical_considerations','data_management_reproducibility','expected_contributions','research_limitations','risk_management','research_timeline','bibliography'];
+      assert.match(body.prompt, /Return all 35 proposal sections/);
+      const sectionIds = ['research_title','abstract','background','problem_statement','research_gap','scientific_rationale','research_objectives','research_questions','hypotheses','literature_context','theoretical_framework','conceptual_framework','research_methodology','study_design','sampling_and_data_sources','sample_size_justification','variables_and_instruments','data_collection','data_analysis_plan','validation_methods','ethical_considerations','data_management_reproducibility','reproducibility','expected_contributions','research_limitations','risk_management','research_timeline','budget','work_packages','deliverables','milestones','impact','dissemination','bibliography','appendices'];
       const sections = sectionIds.map((section_id, index) => ({
         section_id, status: section_id === 'bibliography' ? 'drafted' : 'needs_input',
         claims: section_id === 'background' ? [{ heading: 'Available abstract evidence', text: 'The selected abstract reports a controlled intervention.', kind: 'source_fact', source_ids: [sourceId] }]
@@ -500,11 +500,20 @@ try {
   await page.getByRole('button', { name: 'Save quiz and questions' }).click();
   await page.getByRole('heading', { name: 'Manual methods quiz' }).waitFor();
   await page.getByRole('button', { name: 'Start quiz', exact: true }).click();
+  assert.equal(await page.getByRole('region', {name:'Saved quiz attempt history'}).count(),0);
   for (let i = 1; i <= 3; i++) await page.getByRole('radio', { name: `Q${i} option 1`, exact: true }).check();
   await page.getByRole('button', { name: 'Submit for grading' }).click();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  const attemptHistory = page.getByRole('region', {name:'Saved quiz attempt history'});
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
+  console.log('PASS fixture: Quiz saved attempt history renders the confirmed score and survives reload.');
   assert.equal(aiCalls, 0, 'manual quiz creation must not invoke AI');
   console.log('PASS fixture: manual quiz creation, saved attempt, grading response and reload.');
 
@@ -814,7 +823,9 @@ try {
   assert.ok(await page.locator('a[href="https://doi.org/10.5555/eylo-matrix-fixture"]').count() > 0, 'proposal sources must link to the saved scholarly record');
   await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByRole('button', { name: 'Save to project', exact: true }).click();
   await page.getByText('Proposal saved to this private research project.', { exact: true }).waitFor();
-  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 23);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 35);
+  assert.deepEqual(tables.projects[0].data.research_proposal.edited_sections.map(section => section.section_id), ['research_title','abstract','background','problem_statement','research_gap','scientific_rationale','research_objectives','research_questions','hypotheses','literature_context','theoretical_framework','conceptual_framework','research_methodology','study_design','sampling_and_data_sources','sample_size_justification','variables_and_instruments','data_collection','data_analysis_plan','validation_methods','ethical_considerations','data_management_reproducibility','reproducibility','expected_contributions','research_limitations','risk_management','research_timeline','budget','work_packages','deliverables','milestones','impact','dissemination','bibliography','appendices']);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'sample_size_justification').status, 'needs_input', 'unreported sample size must not be invented');
   assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'background').claims[0].text, 'Researcher-edited proposal evidence note.');
   assert.deepEqual(tables.projects[0].data.research_proposal.selected_paper_ids, [tables.saved_papers[0].id]);
   const approval = page.locator('section[aria-label="Research quality review"]');

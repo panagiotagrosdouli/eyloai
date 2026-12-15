@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh, validateResearchCatalogDeletionIds, verifyResearchCatalogAbsence } from '../src/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh, validateResearchCatalogDeletionIds, verifyResearchCatalogAbsence, compareResearchCatalogFingerprint } from '../src/lib/research-catalog.mjs';
 
 const entry = (overrides = {}) => ({
   id: '20000000-0000-4000-8000-000000000001', fileName: 'study.csv', sha256: 'a'.repeat(64),
@@ -71,4 +71,14 @@ test('catalog exact deletion readback is bounded, unique and fails closed on any
   for (const value of [null, {}, [{ id }], [{ id: 'other' }]]) {
     assert.throws(() => verifyResearchCatalogAbsence(value), /exact identifier/);
   }
+});
+
+test('local catalog fingerprint comparisons ignore filenames and distinguish missing and inconsistent metadata', () => {
+  const local={sha256:'a'.repeat(64),byteLength:64,fileName:'renamed.csv'};
+  assert.equal(compareResearchCatalogFingerprint(entry(),local),'match');
+  assert.equal(compareResearchCatalogFingerprint(entry(),{...local,sha256:'b'.repeat(64)}),'different');
+  assert.equal(compareResearchCatalogFingerprint(entry(),{...local,byteLength:65}),'inconsistent');
+  assert.equal(compareResearchCatalogFingerprint(entry({sha256:null}),local),'unavailable');
+  assert.equal(compareResearchCatalogFingerprint(entry(),{...local,sha256:'invalid'}),'unavailable');
+  assert.equal(compareResearchCatalogFingerprint(entry({id:'invalid'}),local),'unavailable');
 });

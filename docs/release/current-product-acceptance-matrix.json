@@ -1,6 +1,6 @@
 {
-  "source_commit": "0676423ce8e45219c92d720f6987a2f868712d9f",
-  "scope": "Source inventory reviewed against the specified commit; product mappings and auxiliary route classifications do not establish functional acceptance",
+  "source_commit": "cd3c27abc7a4577b31b7cabccf4ca29ec40cc76c",
+  "scope": "Source inventory checked against the specified main commit, with recent source/test mappings refreshed for 19 products. Structural coverage only; no functional acceptance, staging or production approval.",
   "product_count": 77,
   "public_routes": [
     "/",
@@ -111,15 +111,21 @@
         }
       ],
       "source_files": [
+        "src/components/learning/GoalMilestoneOverview.jsx",
+        "src/components/learning/WorkloadOverview.jsx",
+        "src/lib/goal-milestone-overview.mjs",
         "src/lib/life-domain.mjs",
         "src/lib/life-task-target.mjs",
+        "src/lib/workload-overview.mjs",
         "src/pages/Habits.jsx",
         "src/pages/Life.jsx",
         "src/pages/LifeGoals.jsx"
       ],
       "automated_test_files": [
+        "tests/goal-milestone-overview.test.mjs",
         "tests/life-task-target.test.mjs",
-        "tests/life-workspace.test.mjs"
+        "tests/life-workspace.test.mjs",
+        "tests/workload-overview.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -134,11 +140,15 @@
         }
       ],
       "source_files": [
+        "src/components/calendar/CalendarInterchange.jsx",
         "src/lib/calendar-domain.mjs",
+        "src/lib/calendar-interchange.mjs",
         "src/pages/Calendar.jsx"
       ],
       "automated_test_files": [
-        "tests/calendar-workspace.test.mjs"
+        "tests/calendar-interchange.test.mjs",
+        "tests/calendar-workspace.test.mjs",
+        "tests/e2e-products.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -153,10 +163,13 @@
         }
       ],
       "source_files": [
+        "src/components/notes/PortableNotesExport.jsx",
         "src/lib/notes-domain.mjs",
+        "src/lib/notes-portable-export.mjs",
         "src/pages/Notes.jsx"
       ],
       "automated_test_files": [
+        "tests/notes-portable-export.test.mjs",
         "tests/notes-workspace.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -291,10 +304,13 @@
         }
       ],
       "source_files": [
+        "src/components/learning/WorkloadOverview.jsx",
+        "src/lib/workload-overview.mjs",
         "src/pages/StudyPlanner.jsx"
       ],
       "automated_test_files": [
-        "tests/notes-workspace.test.mjs"
+        "tests/notes-workspace.test.mjs",
+        "tests/workload-overview.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -309,11 +325,14 @@
         }
       ],
       "source_files": [
+        "src/components/learning/WorkloadOverview.jsx",
         "src/lib/flashcards-domain.mjs",
+        "src/lib/workload-overview.mjs",
         "src/pages/Flashcards.jsx"
       ],
       "automated_test_files": [
-        "tests/flashcards-workspace.test.mjs"
+        "tests/flashcards-workspace.test.mjs",
+        "tests/workload-overview.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -328,9 +347,13 @@
         }
       ],
       "source_files": [
+        "src/components/learning/QuizAttemptHistory.jsx",
+        "src/lib/quiz-attempt-history.mjs",
         "src/pages/QuizGenerator.jsx"
       ],
       "automated_test_files": [
+        "tests/e2e-learning-integration.mjs",
+        "tests/quiz-attempt-history.test.mjs",
         "tests/quiz-data.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -392,12 +415,18 @@
         "src/components/futureme/FutureMeScores.jsx",
         "src/components/futureme/FutureMeSetup.jsx",
         "src/components/futureme/FutureMeWhatIf.jsx",
+        "src/components/learning/GoalMilestoneOverview.jsx",
+        "src/lib/career-plan.mjs",
+        "src/lib/goal-milestone-overview.mjs",
+        "src/pages/Careers.jsx",
         "src/pages/FutureMe.jsx",
         "src/pages/PublicCareers.jsx"
       ],
       "automated_test_files": [
+        "tests/career-plan.test.mjs",
         "tests/careers-api.test.mjs",
-        "tests/general-career-listings.test.mjs"
+        "tests/general-career-listings.test.mjs",
+        "tests/goal-milestone-overview.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -639,10 +668,12 @@
       ],
       "source_files": [
         "src/lib/research-graph-collections.mjs",
+        "src/lib/research-graph-export.mjs",
         "src/lib/research-knowledge-graph.mjs",
         "src/pages/ResearchKnowledgeGraph.jsx"
       ],
       "automated_test_files": [
+        "tests/research-graph-export.test.mjs",
         "tests/research-knowledge-graph.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -653,14 +684,17 @@
       "implementation_status": "Partially implemented",
       "declared_routes": [],
       "source_files": [
+        "src/components/eyra/EyraAgentRunHistory.jsx",
         "src/components/eyra/EyraCommandCenter.jsx",
         "src/lib/eyra-conversation.mjs",
         "src/lib/eyra-history.js",
+        "src/lib/eyra-run-review.mjs",
         "src/lib/eyra-stream.mjs"
       ],
       "automated_test_files": [
         "tests/eyra-boundaries.test.mjs",
         "tests/eyra-project-tools.test.mjs",
+        "tests/eyra-run-review.test.mjs",
         "tests/eyra-stream-api.test.mjs",
         "tests/eyra-stream.test.mjs"
       ],
@@ -747,7 +781,9 @@
         }
       ],
       "source_files": [
+        "src/components/monitoring/WatchlistManager.jsx",
         "src/lib/monitoring-service.js",
+        "src/lib/monitoring-source-summary.mjs",
         "src/pages/OpportunityRadar.jsx"
       ],
       "automated_test_files": [
@@ -756,6 +792,7 @@
         "tests/monitor-provider-retry.test.mjs",
         "tests/monitor-scheduling.test.mjs",
         "tests/monitor-source-failure.test.mjs",
+        "tests/monitoring-source-summary.test.mjs",
         "tests/private-radar-cache.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -784,10 +821,13 @@
       "implementation_status": "Partially implemented",
       "declared_routes": [],
       "source_files": [
-        "src/lib/cv-extraction.js"
+        "src/components/library/ReferenceImportPreview.jsx",
+        "src/lib/cv-extraction.js",
+        "src/lib/reference-import.mjs"
       ],
       "automated_test_files": [
-        "tests/profile-merge.test.mjs"
+        "tests/profile-merge.test.mjs",
+        "tests/reference-import.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -798,11 +838,13 @@
       "declared_routes": [],
       "source_files": [
         "src/lib/citation-verification.mjs",
-        "src/lib/evidence-verification.mjs"
+        "src/lib/evidence-verification.mjs",
+        "src/lib/proposal-quality-review.mjs"
       ],
       "automated_test_files": [
         "tests/citation-verification.test.mjs",
-        "tests/evidence-verification.test.mjs"
+        "tests/evidence-verification.test.mjs",
+        "tests/proposal-quality-review.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -1257,10 +1299,12 @@
         }
       ],
       "source_files": [
+        "src/lib/evidence-matrix-studio.mjs",
         "src/lib/evidence-matrix.mjs",
         "src/pages/ProjectDetail.jsx"
       ],
       "automated_test_files": [
+        "tests/evidence-matrix-studio.test.mjs",
         "tests/evidence-matrix.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -1272,10 +1316,13 @@
       "declared_routes": [],
       "source_files": [
         "src/components/projects/ReproducibilityReview.jsx",
-        "src/lib/reproducibility-review.mjs"
+        "src/components/research-data/ResearchNotebookExport.jsx",
+        "src/lib/reproducibility-review.mjs",
+        "src/lib/research-notebook.mjs"
       ],
       "automated_test_files": [
-        "tests/reproducibility-review.test.mjs"
+        "tests/reproducibility-review.test.mjs",
+        "tests/research-notebook.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },
@@ -1493,10 +1540,13 @@
         }
       ],
       "source_files": [
+        "src/components/projects/PatentSearchWorkspace.jsx",
+        "src/lib/patent-search-log.mjs",
         "src/pages/PitchDeckBuilder.jsx",
         "src/pages/ProjectDetail.jsx"
       ],
       "automated_test_files": [
+        "tests/patent-search-log.test.mjs",
         "tests/project-budget.test.mjs",
         "tests/project-conflict-recovery.test.mjs",
         "tests/project-detail-stale-navigation.test.mjs",
@@ -1661,10 +1711,12 @@
         }
       ],
       "source_files": [
+        "src/lib/research-graph-export.mjs",
         "src/lib/research-knowledge-graph.mjs",
         "src/pages/ResearchKnowledgeGraph.jsx"
       ],
       "automated_test_files": [
+        "tests/research-graph-export.test.mjs",
         "tests/research-knowledge-graph.test.mjs"
       ],
       "acceptance": "NOT_RUN"
@@ -1711,6 +1763,7 @@
         }
       ],
       "source_files": [
+        "src/lib/research-data-meta-analysis.mjs",
         "src/lib/research-data-provenance.mjs",
         "src/lib/research-data-quality.mjs",
         "src/lib/research-data.mjs",
@@ -1718,6 +1771,7 @@
       ],
       "automated_test_files": [
         "tests/research-data-comparison.test.mjs",
+        "tests/research-data-meta-analysis.test.mjs",
         "tests/research-data-provenance.test.mjs",
         "tests/research-data-quality-ui.test.mjs",
         "tests/research-data-quality.test.mjs",
@@ -1912,12 +1966,15 @@
         }
       ],
       "source_files": [
+        "src/components/research-data/DatasetDiscovery.jsx",
+        "src/lib/dataset-discovery.mjs",
         "src/lib/research-catalog.mjs",
         "src/lib/workspace-export.mjs",
         "src/pages/ResearchDataLab.jsx",
         "src/services/supabase-entities.js"
       ],
       "automated_test_files": [
+        "tests/dataset-discovery.test.mjs",
         "tests/e2e-auth.mjs",
         "tests/integration/research-catalog-postgres.sql",
         "tests/research-catalog.test.mjs"
@@ -1936,6 +1993,7 @@
       ],
       "source_files": [
         "src/components/projects/ProjectTemplates.jsx",
+        "src/lib/research-planning-templates.mjs",
         "src/pages/Projects.jsx"
       ],
       "automated_test_files": [
@@ -1952,7 +2010,8 @@
         "tests/project-tasks.test.mjs",
         "tests/project-versioned-saves.test.mjs",
         "tests/project-workplan.test.mjs",
-        "tests/projects-loading-vs-create-error.test.mjs"
+        "tests/projects-loading-vs-create-error.test.mjs",
+        "tests/research-planning-templates.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },

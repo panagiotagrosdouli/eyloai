@@ -53,6 +53,9 @@ test('frozen synthetic snapshot round trips, rejects changed inputs and credits 
   assert.equal(payload.judgments[0].record_id, 'doi:10.1234/ab');
   Object.assign(payload.judgments[0], { annotator: 'fixture', grade: 2 });
   await writeFile(labels, JSON.stringify(payload));
+  await assert.rejects(evaluate('evaluate', path, labels, path + '.report'), /Missing judgment justification/);
+  payload.judgments[0].note = 'Synthetic fixture: both DOI spellings identify the same deliberately relevant record.';
+  await writeFile(labels, JSON.stringify(payload));
   await evaluate('evaluate', path, labels, path + '.report');
   const report = await read(path + '.report');
   assert.equal(report.snapshot_sha256, payload.snapshot_sha256);

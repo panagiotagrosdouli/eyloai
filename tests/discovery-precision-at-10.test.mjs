@@ -34,7 +34,8 @@ test('duplicate publication identity earns no second relevance credit', () => {
   const duplicate = { ...records[0], title: 'Same DOI and record indexed twice' };
   const row = evaluateQuery({
     results: [records[0], duplicate, ...records.slice(1, 9)],
-    judgments: labels,
+    // W10 was displaced by the duplicate; only the nine distinct retrieved identities are judged.
+    judgments: labels.slice(0, 9),
   });
   assert.equal(row.duplicates_at_10, 1);
   assert.equal(row.precision_at_10, 3 / 10);
@@ -42,4 +43,20 @@ test('duplicate publication identity earns no second relevance credit', () => {
 
 test('unjudged top-ten results cannot be silently treated as irrelevant', () => {
   assert.throws(() => evaluateQuery({ results: records, judgments: labels.slice(0, 9) }), /Unjudged top-10 records/);
+});
+
+test('labels for a displaced publication cannot alter the frozen retrieval pool', () => {
+  const results = [records[0], { ...records[0] }, ...records.slice(1, 9)];
+  assert.throws(() => evaluateQuery({ results, judgments: labels }), /Judgments outside the frozen top-10 pool: id:w10/);
+});
+
+test('duplicate publication earns no second credit in a declared comparative corpus', () => {
+  const duplicate = { ...records[0], title: 'Same record indexed twice' };
+  const row = evaluateQuery({
+    results: [records[0], duplicate, ...records.slice(1, 9)],
+    candidate_pool: records,
+    judgments: labels,
+  });
+  assert.equal(row.duplicates_at_10, 1);
+  assert.equal(row.precision_at_10, 3 / 10);
 });

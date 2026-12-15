@@ -1,4 +1,5 @@
 import React from 'react';
+import { summarizeAgentActionReceipts } from '@/lib/eyra-run-review.mjs';
 
 /**
  * Presentation-only, owner-scoped run ledger viewer.
@@ -10,6 +11,8 @@ export default function EyraAgentRunHistory({
   onRefresh, onInspect, onCancel, onReviewStale, onDelete,
 }) {
   if (!open) return null;
+  let receiptSummary = null;
+  if (selected) { try { receiptSummary = summarizeAgentActionReceipts(selected.actions); } catch { /* Do not imply verified counts. */ } }
   return (
     <section aria-label="EYRA agent runs" className="mb-2 max-h-56 overflow-y-auto rounded-lg border border-border p-2 text-xs">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -34,6 +37,12 @@ export default function EyraAgentRunHistory({
           <p className="font-semibold">Run: {selected.run.id}</p>
           <p>Status: {selected.run.status}</p>
           <p className="break-words">Response: {selected.run.response_text || 'No recorded final response.'}</p>
+          {receiptSummary ? <div className="my-2 space-y-1 rounded-md border border-border p-2" role="status">
+            <p className="font-semibold">Recorded action receipts ({receiptSummary.total})</p>
+            <p>{receiptSummary.succeeded} succeeded · {receiptSummary.failed} failed · {receiptSummary.unresolved} unresolved</p>
+            <p className="text-muted-foreground">Unresolved: {receiptSummary.started} started, {receiptSummary.needs_review} need review, {receiptSummary.unknown} unknown. A successful receipt is not independent verification of an external outcome.</p>
+            {receiptSummary.unresolved > 0 && <p className="font-medium">Inspect the relevant workspace records before retrying. Do not automatically replay unresolved actions.</p>}
+          </div> : <p role="alert">Action receipt counts could not be verified.</p>}
           {selected.actions.map(action => (
             <p key={action.id} className="break-words">
               {action.tool_name}: {action.status}

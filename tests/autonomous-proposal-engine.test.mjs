@@ -83,7 +83,7 @@ test('complete proposal orchestration checkpoints stages, saves authentic source
   });
   assert.equal(result.run.status, 'complete');
   assert.deepEqual(result.run.selected_paper_ids, ['record-1']);
-  assert.equal(result.run.proposal_draft.sections.length, 23);
+  assert.equal(result.run.proposal_draft.sections.length, 35);
   assert.ok(result.run.search_queries.length <= 3);
   assert.equal(new Set(result.run.search_queries).size, result.run.search_queries.length);
   assert.equal(result.run.bibliography[0].doi, '10.1000/alpha');

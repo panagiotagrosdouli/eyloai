@@ -5,7 +5,9 @@ import { base44 } from '@/api/base44Client';
 import { requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
+import { buildResearchGraphTopology } from '@/lib/research-graph-export.mjs';
 import { loadResearchGraphCollections } from '@/lib/research-graph-collections.mjs';
+import { findCrossProjectLinks } from '@/lib/research-cross-project-links.mjs';
 import {
   buildResearchKnowledgeGraph,
   describeRelatedKnowledgeEdge,
@@ -136,7 +138,9 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const [loadError, setLoadError] = useState('');
   const [partialNotice, setPartialNotice] = useState('');
   const [query, setQuery] = useState('');
+  const [exportError, setExportError] = useState('');
   const [projectScope, setProjectScope] = useState('');
+  const [showCrossProject, setShowCrossProject] = useState(false);
   const [types, setTypes] = useState(null);
   const [citationsOnly, setCitationsOnly] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -153,6 +157,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
     setPartialNotice('');
     setGraph(buildResearchKnowledgeGraph());
     setSelectedNode(null);
+    setShowCrossProject(false);
     try {
       const result = await loadResearchGraphCollections({
         entities: base44.entities, files: createEyloFilesService(requireSupabase()), ownerId,
@@ -176,6 +181,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
   const projectOptions = useMemo(() => graph.nodes.filter(node => node.type === 'project'), [graph]);
   const scopedGraph = useMemo(() => scopeResearchKnowledgeGraph(graph, projectScope), [graph, projectScope]);
+  const crossProjectLinks = useMemo(() => showCrossProject && !citationsOnly && projectScope ? findCrossProjectLinks(graph, projectScope) : [], [graph, projectScope, showCrossProject, citationsOnly]);
   const filtered = useMemo(() => {
     const view = filterResearchKnowledgeGraph(scopedGraph, { query, types });
     if (!citationsOnly) return view;
@@ -190,6 +196,18 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const selected = selectedNode ? scopedGraph.nodes.find(node => node.id === selectedNode.id) || null : null;
   const related = selected ? getRelatedKnowledgeNodes(scopedGraph, selected.id) : [];
   const hasSources = graph.nodes.length > 0;
+
+  const exportTopology = () => {
+    if (loading || loadError || !drawnNodes.length) return;
+    if (!window.confirm('Export the displayed graph structure without labels or original IDs? Relationships may still disclose sensitive information.')) return;
+    try {
+      const payload = buildResearchGraphTopology(drawnNodes, drawnEdges);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'eylo-graph-topology.json'; document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); setExportError('');
+    } catch { setExportError('Graph export could not be verified. Refresh the graph and try again.'); }
+  };
 
   const changeType = (type, checked) => {
     setTypes(current => {
@@ -267,7 +285,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
           <section className="eylo-surface mb-4 p-4 sm:p-5" aria-label="Knowledge graph filters">
             <label className="mb-4 block max-w-lg text-xs font-semibold">Project scope
-              <select value={projectScope} onChange={event => { setProjectScope(event.target.value); setSelectedNode(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
+              <select value={projectScope} onChange={event => { setProjectScope(event.target.value); setSelectedNode(null); setShowCrossProject(false); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
                 <option value="">All saved research</option>
                 {projectScope && !projectOptions.some(node => node.id === projectScope) && <option value={projectScope}>Previously selected project (not loaded)</option>}
                 {projectOptions.map(node => <option key={node.id} value={node.id}>{node.label}</option>)}
@@ -286,6 +304,38 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             </div>
           </section>
 
+          {projectScope && !citationsOnly && projectOptions.some(node => node.id === projectScope) && (
+            <section className="eylo-surface mb-4 p-4 sm:p-5" aria-labelledby="cross-project-title">
+              <h2 id="cross-project-title" className="text-sm font-semibold">Connections to other saved projects</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">Optional comparison within your loaded workspace. Shared indexed topics are possible links, not scientific agreement. Matching work IDs are not independent replications. No additional data is fetched.</p>
+              <label className="mt-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showCrossProject} onChange={event => setShowCrossProject(event.target.checked)} /> Compare with my other loaded projects</label>
+              {showCrossProject && (
+                crossProjectLinks.length ? <ul className="space-y-3">
+                  {crossProjectLinks.map(match => <li key={match.projectId} className="rounded-xl border border-border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="break-words text-sm font-semibold">{match.label}</h3>
+                      <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold text-primary" onClick={() => { setProjectScope(match.projectId); setSelectedNode(null); setShowCrossProject(false); }}>Explore project</button>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{match.sharedWorks} shared work IDs · {match.sharedTopics} shared indexed topics</p>
+                    <ul className="mt-2 space-y-3">{match.evidence.map(item => <li key={item.sourceUrl} className="break-words text-xs leading-5">
+                      <a className="font-semibold text-primary underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{item.kind === 'shared_topic' ? 'Indexed topic: ' + item.label : item.label}</a>
+                      <p>Selected project: {item.selectedPaper.sourceUrl ? <a href={item.selectedPaper.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{item.selectedPaper.label}</a> : item.selectedPaper.label}</p>
+                      <p>Related project: {item.relatedPaper.sourceUrl ? <a href={item.relatedPaper.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{item.relatedPaper.label}</a> : item.relatedPaper.label}</p>
+                      <p className="text-muted-foreground">{item.provenance}</p>
+                    </li>)}</ul>
+                  </li>)}
+                </ul> : <p role="status" className="text-xs text-muted-foreground">No matching recorded work IDs or indexed topics in the loaded projects. This does not establish that the projects are unrelated.</p>
+              )}
+              {showCrossProject && <p className="mt-3 text-xs text-muted-foreground">Up to five related projects and three supporting links each; results depend on the loaded collections and may be incomplete.</p>}
+            </section>
+          )}
+
+          <section className="mb-4 space-y-2 rounded-xl border border-border bg-card p-4" aria-label="Export displayed graph structure">
+            <h2 className="text-sm font-semibold">Portable graph structure</h2>
+            <p className="text-xs text-muted-foreground">Export only the {drawnNodes.length} drawn nodes and {drawnEdges.length} drawn links. Original identifiers, labels, URLs, notes and file contents are excluded. Partial retrieval and canvas limits still apply. Relationships are sensitive; this is not guaranteed anonymous.</p>
+            <button type="button" onClick={exportTopology} disabled={loading || Boolean(loadError) || !drawnNodes.length} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Export displayed topology JSON</button>
+            {exportError && <p role="alert" className="text-xs">{exportError}</p>}
+          </section>
           <section className="eylo-surface overflow-hidden" aria-labelledby="graph-view-title">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
               <div><h2 id="graph-view-title" className="text-sm font-semibold">Interactive source map</h2><p className="mt-1 text-xs text-muted-foreground">Select a node to inspect provenance. Drag the canvas to pan; use the controls to zoom.</p></div>

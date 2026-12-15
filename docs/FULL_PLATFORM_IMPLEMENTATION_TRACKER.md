@@ -1,5 +1,7 @@
 # Full platform implementation tracker
 
+> **Integration checkpoint (2026-12-15):** the historical records below retain their original commit and CI scope. Main `1c433d7eea7fa1c8442f807c6107d3aa0c77f1a3` now includes #1070, #1052, #1053, #1043, #1051, #1050, #1040, #1037, #1038, #1069, #1072 and #1071. #1071 was observed merged while its recorded exact-head checks were still pending; the combined main checks are not yet verified. Neither the historical inventory nor merged source establishes hosted or scientific acceptance. Production remains NO-GO / NOT VERIFIED.
+
 ## Integrated quality gate remediation — 2026-12-15
 
 Product quality run [49531531144](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49531531144) on aggregate `d60ae6c58cec2d60e3a411f5d5b21a08bc6e7b53` reported 2558/2560 passing, 2 failures. The previous six regression cases no longer failed in this integrated run. Remaining failures: discovery snapshot fixture omitted required judgment justification; project-template UI disclosure differed in capitalization/wording from the existing source guard.
