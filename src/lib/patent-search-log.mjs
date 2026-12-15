@@ -64,5 +64,5 @@ export function restorePatentSearchLog(text) {
   const checked=buildPatentSearchLog(draft);
   return {provider:source.id,query:checked.query,searchDate:checked.searchDate,publicationNumber:checked.publicationNumber,notes:checked.notes,
     ...Object.fromEntries(PATENT_RECORD_FIELDS.map(field=>[field.key,checked.record?.[field.key]??''])),
-    publicationDate:checked.record?.publicationDate??'',statusAsOf:checked.record?.statusAsOf??''};
+    publicationDate:value.record?.publicationDate??'',statusAsOf:value.record?.statusAsOf??''};
 }
