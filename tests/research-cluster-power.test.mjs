@@ -37,3 +37,35 @@ test('unsupported models and input domains return unavailable without numeric pl
     assert.equal(r.totalParticipants,undefined);
   }
 });
+
+test('whole-cluster attrition matches independent SciPy 1.17.0 and exact rational reference counts', () => {
+  const cases=[
+    [.5,10,.05,.05,.8,2000,10,13,260,10.4,.835502227875849],
+    [.2,20,.1,.05,.9,1500,77,91,3640,77.35,.903024002733038],
+    [.8,8,0,.01,.95,9500,7,140,2240,7,.9512779358667731],
+    [.3,50,.02,.001,.99,3333,28,42,4200,28.0014,.9906191943269217],
+  ];
+  for (const [effect,clusterSize,icc,alpha,targetPower,clusterAttritionBasisPoints,k,recruit,total,expected,power] of cases) {
+    const r=planResearchClusterZPower({effect,clusterSize,icc,alpha,targetPower,clusterAttritionBasisPoints});
+    assert.equal(r.available,true);
+    assert.equal(r.clustersPerArm,k);
+    assert.equal(r.recruitedClustersPerArm,recruit);
+    assert.equal(r.totalRecruitedClusters,2*recruit);
+    assert.equal(r.totalParticipantsToRecruit,total);
+    assert.ok(Math.abs(r.expectedRetainedClustersPerArm-expected)<1e-10);
+    assert.ok(Math.abs(r.achievedPower-power)<1e-11);
+    assert.ok(recruit*(10000-clusterAttritionBasisPoints)>=k*10000);
+    assert.ok((recruit-1)*(10000-clusterAttritionBasisPoints)<k*10000);
+    assert.match(r.assumptions,/expected retention only/);
+  }
+});
+test('zero attrition preserves prior counts and invalid attrition returns no plan', () => {
+  const r=planResearchClusterZPower(base);
+  assert.equal(r.totalParticipantsToRecruit,r.totalParticipants);
+  assert.equal(r.recruitedClustersPerArm,r.clustersPerArm);
+  for(const clusterAttritionBasisPoints of [-1,9501,NaN,0.5,'100',null]){
+    const invalid=planResearchClusterZPower({...base,clusterAttritionBasisPoints});
+    assert.equal(invalid.available,false);
+    assert.equal(invalid.totalParticipantsToRecruit,undefined);
+  }
+});
