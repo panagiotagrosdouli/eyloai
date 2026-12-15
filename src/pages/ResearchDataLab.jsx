@@ -674,6 +674,9 @@ function OwnedResearchDataLab({ user }) {
         if (!activeCatalogOperation(operation)) return;
         verifyResearchCatalogDelete(receipt, id);
       }
+      if (!activeCatalogOperation(operation)) return;
+      await base44.entities.ResearchDataset.verifyDeletedResearchDatasets(ids, catalogOwner);
+      if (!activeCatalogOperation(operation)) return;
       const refreshed = await refreshCatalog(operation);
       if (!activeCatalogOperation(operation)) return;
       if (refreshed.some(row => ids.includes(row.id))) throw new Error('Deleted entries still appear in the catalog.');

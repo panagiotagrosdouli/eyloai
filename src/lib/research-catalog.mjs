@@ -91,3 +91,18 @@ export function verifyResearchCatalogDelete(receipt, id) {
     throw new Error('Catalog deletion could not be verified. Reload before retrying.');
   }
 }
+
+/** A bounded, unique canonical ID set for the exact deletion readback. */
+export function validateResearchCatalogDeletionIds(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > RESEARCH_CATALOG_LIMIT ||
+      ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(ids.map(id => id.toLowerCase())).size !== ids.length) {
+    throw new Error('Catalog deletion identifiers could not be verified.');
+  }
+  return [...ids];
+}
+
+/** An exact owner-and-ID read must return an empty array, never a partial list. */
+export function verifyResearchCatalogAbsence(rows) {
+  if (!Array.isArray(rows) || rows.length !== 0) throw new Error('Catalog deletion could not be confirmed by exact identifier readback.');
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '../src/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh, validateResearchCatalogDeletionIds, verifyResearchCatalogAbsence } from '../src/lib/research-catalog.mjs';
 
 const entry = (overrides = {}) => ({
   id: '20000000-0000-4000-8000-000000000001', fileName: 'study.csv', sha256: 'a'.repeat(64),
@@ -59,4 +59,16 @@ test('catalog refresh must confirm the same entry identity and metadata', () => 
     assert.throws(() => verifyResearchCatalogRefresh([entry(patch)], saved), /could not be verified/);
   }
   assert.throws(() => verifyResearchCatalogRefresh([saved, saved], saved), /duplicate/);
+});
+
+test('catalog exact deletion readback is bounded, unique and fails closed on any remaining row', () => {
+  const id = entry().id;
+  assert.deepEqual(validateResearchCatalogDeletionIds([id]), [id]);
+  for (const invalid of [[], null, [id,id], ['bad-id'], Array(101).fill(id)]) {
+    assert.throws(() => validateResearchCatalogDeletionIds(invalid), /identifiers/);
+  }
+  assert.doesNotThrow(() => verifyResearchCatalogAbsence([]));
+  for (const value of [null, {}, [{ id }], [{ id: 'other' }]]) {
+    assert.throws(() => verifyResearchCatalogAbsence(value), /exact identifier/);
+  }
 });
