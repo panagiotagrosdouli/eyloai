@@ -1,3 +1,4 @@
+import { SINGLE_DESCRIPTIVE_CELL } from './research-notebook-single.mjs';
 import { PAIRED_DESCRIPTIVE_CELL } from './research-notebook-paired.mjs';
 
 /** Export a local, dependency-free Python notebook; never execute or upload user code. */
@@ -34,19 +35,7 @@ export function buildResearchNotebook({sha256,byteLength,rowCount,columnCount}) 
         'print("Rows:", len(rows), "Columns:", len(header))'
       ].join('\n')),
       markdown('analysis-notes','## Descriptive statistics\nSet COLUMN to an exact numeric header. Blank values are missing; nonnumeric or nonfinite values stop analysis. The sample standard deviation uses n−1. Results may disclose sensitive data. This example does not test assumptions or perform inference.'),
-      code('descriptive',[
-        'if not globals().get("identity_verified", False) or not globals().get("parse_verified", False):',
-        '    raise ValueError("Complete successful identity and parse checks before analysis")',
-        'if raw is None or len(raw) != EXPECTED_BYTES or hashlib.sha256(raw).hexdigest() != EXPECTED_SHA256:',
-        '    raise ValueError("Input bytes changed; repeat identity and parse checks")',
-        'COLUMN = None  # Replace with the exact column name, as a Python string',
-        'if COLUMN not in header:','    raise ValueError("Set COLUMN to an existing header first")',
-        'index = header.index(COLUMN)','values = []','missing = 0',
-        'for row in rows:','    text = row[index].strip()','    if not text:','        missing += 1','        continue',
-        '    number = float(text)','    if not math.isfinite(number):','        raise ValueError("Nonfinite numeric observation")','    values.append(number)',
-        'if not values:','    raise ValueError("No numeric observations")',
-        'print({"n": len(values), "missing": missing, "mean": statistics.mean(values), "median": statistics.median(values), "sample_sd": statistics.stdev(values) if len(values) > 1 else None})'
-      ].join('\n')),
+      code('descriptive', SINGLE_DESCRIPTIVE_CELL),
       markdown('paired-notes','## Optional paired descriptive statistics\nSet BEFORE and AFTER to distinct numeric headers. Each row must represent one matched unit; verify this yourself. Differences are AFTER minus BEFORE. Rows with either value missing are excluded and counted; nonnumeric or nonfinite observations stop analysis. The sample SD of differences uses n−1. No hypothesis test, confidence interval or causal conclusion is computed.'),
       code('paired-descriptive', PAIRED_DESCRIPTIVE_CELL)
     ]

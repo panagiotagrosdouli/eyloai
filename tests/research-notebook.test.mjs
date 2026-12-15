@@ -40,3 +40,14 @@ test('optional paired notebook cell uses verified bytes and explicit complete-pa
  assert.match(cell.source,/statistics.stdev\(differences\) if len\(differences\) > 1 else None/);
  assert.match(n.cells.find(c=>c.id==='paired-notes').source,/No hypothesis test/);
 });
+
+test('single-column analysis reparses verified bytes rather than mutable parsed notebook state',()=>{
+ const cell=buildResearchNotebook(metadata).cells.find(c=>c.id==='descriptive');
+ assert.equal(cell.execution_count,null);assert.deepEqual(cell.outputs,[]);
+ assert.ok(cell.source.indexOf('hashlib.sha256(raw).hexdigest()')<cell.source.indexOf('csv.reader'));
+ assert.match(cell.source,/descriptive_header = next\(descriptive_reader, \[\]\)/);
+ assert.match(cell.source,/for row in descriptive_reader:/);
+ assert.match(cell.source,/len\(row\) != len\(descriptive_header\)/);
+ assert.doesNotMatch(cell.source,/for row in rows:|index = header.index/);
+ assert.match(cell.source,/Nonfinite descriptive statistic/);
+});
