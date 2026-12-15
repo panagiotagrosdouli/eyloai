@@ -64,7 +64,8 @@ function mockBackend(events, replay = false) {
       const row = JSON.parse(options.body);
       assert.equal(row.user_id, owner);
       assert.deepEqual(row.data, { ...proposal.fields, status: 'planning' });
-      return respond([{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', data: row.data }]);
+      assert.equal(parsed.searchParams.get('select'), 'id,user_id,data,created_date,updated_date');
+      return respond([{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', user_id: owner, data: row.data }]);
     }
     throw new Error('Unexpected service call: ' + method + ' ' + path);
   };
