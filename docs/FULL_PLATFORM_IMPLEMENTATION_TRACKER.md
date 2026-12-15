@@ -1,5 +1,16 @@
 # Full platform implementation tracker
 
+## CI blocker and consent epoch follow-up — 2026-12-15
+
+The earlier queued Quality Gate for #1037 completed: [run 49525432111](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49525432111), head `84ae2bb4639d8d38bb4b7f8c81dea0c8eed7d3ac`. Import check, typecheck and lint completed before Node tests; 2,464/2,470 passed, six failed, npm check exit 1. Production build and PostgreSQL checks were not reached. Specific failure groups:
+- Discovery precision duplicate fixture supplies a label outside the frozen retrieved pool. Independent [#1044](https://github.com/panagiotagrosdouli/eyloai/pull/1044) explicitly distinguishes frozen comparative pools; reviewed patch, no duplicate work.
+- Four approval handler tests omit the request hash/running status or tool/argument fingerprint required by merged ledger guard #1031. Independent [#1045](https://github.com/panagiotagrosdouli/eyloai/pull/1045) updates these fixtures and adds negative receipt tests; reviewed patch, no duplicate work.
+- One contextual API fixture omits the verified owner now required by #1037. Fixed in #1037 head `bba81a177b4597b8c3df5a432af2c0c81e783816`, with an exact owner projection assertion. Its isolated 11/11 source tests rerun successfully (exit 0); full new-head CI still required. Do not weaken production receipt validation to satisfy fixtures.
+
+[#1038](https://github.com/panagiotagrosdouli/eyloai/pull/1038) final head `d875d3815f0d54b8c81c33b8d75a4902c4a82c50` now binds both query and stored embeddings to the current consent epoch. 17/17 isolated ranker and lifecycle tests pass, exit 0; synthetic benchmark exit 0 (250 candidates, 128 dimensions, 30 repetitions; lexical recall@2 0.5, hybrid 1.0; p50 0.239/2.255 ms and p95 0.645/3.787 ms respectively). This is not real semantic or hosted acceptance. Vector physical deletion, actual atomic storage, provider consent/cost controls and runtime integration remain missing.
+
+Latest resume priority: reconcile #1037 with #1044/#1045 integration evidence, re-run full quality gates on exact candidate and main SHAs, then staging acceptance. #1042 is a separate master audit updating EXECUTION_STATE; do not duplicate it. No merges or hosted changes performed. NO-GO until the failures and release evidence are resolved.
+
 ## Continuation — embedding lifecycle and scientific retrieval (2026-12-15)
 
 Main remains `2c1b0ebfb81fe6faa56bc85e26c2ad5cfda3060c`. Do not repeat the preceding source inventory audit as new functional evidence.
