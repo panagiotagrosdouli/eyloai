@@ -5,6 +5,16 @@ import { validatedEyraToolArguments, boundedJsonResponse } from './eyra-tool-con
 import { UUID as RUN_UUID } from './eyra-run-ledger.mjs';
 import { validateMemorySearchRows } from './eyra-memory-retrieval.mjs';
 
+// Reuse the bounded reader before interpreting external provider metadata.
+// Five search results may include large reference lists; fail closed above 1 MiB.
+async function readCrossrefMetadata(response) {
+  try {
+    return await boundedJsonResponse(response, 1_048_576);
+  } catch {
+    throw new Error('Crossref metadata was unreadable or exceeded its safety budget.');
+  }
+}
+
 /** Owner-scoped agent tools. Writes retain explicit server-side permission checks. */
 function entityFromRow(row) {
   if (!row || typeof row.id !== 'string' || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
@@ -57,7 +67,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!upstream.ok) throw new Error('Crossref search is unavailable.');
-    const response = await upstream.json();
+    const response = await readCrossrefMetadata(upstream);
     if (!Array.isArray(response?.message?.items)) throw new Error('Crossref returned invalid search data.');
     const records = response.message.items.slice(0, 5).flatMap(item => {
       const doi = typeof item.DOI === 'string' ? item.DOI.trim().toLowerCase() : '';
@@ -90,7 +100,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!sourceResponse.ok) throw new Error('Crossref could not retrieve this DOI.');
-    const payload = await sourceResponse.json();
+    const payload = await readCrossrefMetadata(sourceResponse);
     const metadata = payload?.message;
     if (typeof metadata?.DOI !== 'string' || metadata.DOI.toLowerCase() !== doi) {
       throw new Error('Crossref returned inconsistent DOI metadata.');
@@ -484,7 +494,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!sourceResponse.ok) throw new Error('Crossref could not verify this DOI. The paper was not saved.');
-    const sourcePayload = await sourceResponse.json();
+    const sourcePayload = await readCrossrefMetadata(sourceResponse);
     const metadata = sourcePayload?.message;
     if (typeof metadata?.DOI !== 'string' || metadata.DOI.trim().toLowerCase() !== doi) {
       throw new Error('Crossref returned a different DOI. The paper was not saved.');
