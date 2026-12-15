@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REPRODUCIBILITY_ITEMS, emptyReproducibilityReview, validateReproducibilityReview,
-  reproducibilityDocumentationSummary, reproducibilityReviewSnapshot, verifyReproducibilitySave,
+  reproducibilityDocumentationSummary, reproducibilityReviewSnapshot, verifyReproducibilitySave, reproducibilityFollowUps,
 } from '../src/lib/reproducibility-review.mjs';
 
 const entries = Object.fromEntries(REPRODUCIBILITY_ITEMS.map(([id]) => [
@@ -64,4 +64,18 @@ test('checklist save receipts must match project identity, timestamp and submitt
   const saved = {id:'project-a',updated_date:'2026-12-13T10:00:01Z',reproducibility_review:intended};
   assert.deepEqual(verifyReproducibilitySave(saved,'project-a',intended),intended);
   for(const bad of [{...saved,id:'project-b'},{...saved,updated_date:null},{...saved,reproducibility_review:null},{...saved,reproducibility_review:{...intended,manuscript_reference:'Other'}}]) assert.throws(()=>verifyReproducibilitySave(bad,'project-a',intended),/could not be verified/);
+});
+
+test('follow-ups exclude explained documented items but retain missing and unassessed methods', () => {
+  const result = reproducibilityFollowUps({entries:{research_question:{status:'documented',evidence:'Protocol p. 1'}, ethics:{status:'not_applicable',evidence:'Synthetic data'}, analysis:{status:'missing'}, procedure:{status:'documented',evidence:' '}}});
+  assert.equal(result.length,6);
+  assert.equal(result.find(item=>item.id==='analysis').reason,'missing');
+  assert.equal(result.find(item=>item.id==='procedure').reason,'explanation_required');
+  assert.ok(!result.some(item=>item.id==='ethics'));
+});
+test('malformed entries remain open and follow-ups never imply validation', () => {
+  const r = reproducibilityFollowUps({entries:{analysis:{status:'verified'}, ethics:{status:'not_applicable'}}});
+  assert.equal(r.length,REPRODUCIBILITY_ITEMS.length);
+  assert.equal(r.find(item=>item.id==='analysis').reason,'not_assessed');
+  assert.equal(r.find(item=>item.id==='ethics').reason,'explanation_required');
 });

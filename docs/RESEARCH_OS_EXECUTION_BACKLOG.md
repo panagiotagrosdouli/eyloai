@@ -32,3 +32,10 @@ Scope requested 2026-12-15. Extend existing product surfaces before creating par
 5. Pilot usability, scientific workflows and payment lifecycle; then consider wider deployment and new product families.
 
 References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verification](integration/verification-20261214.md), [launch gate](LAUNCH_READINESS_GATE.md).
+
+## Candidate batch 2
+
+- Added opt-in local descriptive funnel plot for 10–100 independent estimates on a common scale, with numeric table, selected-model reference and explicit limitations. No formal publication-bias test or adjustment; no individual values in exports.
+- Added checklist-derived reproducibility follow-ups on the existing project surface; no schema or persistence contract change, no reproducibility certification.
+- Added an evidence-review count for candidates without accepted excerpts, separate from conflicting and retained candidates, and rejected malformed/credential-bearing/non-HTTPS evidence links. This is still model assessment of abstracts, not independent full-text fact checking.
+- Existing BibTeX/RIS export, forest plots, Data Lab regression and proposal builders were found in source and were not duplicated. Hosted acceptance remains open.

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import ResearchForestPlot from './ResearchForestPlot.jsx';
+import ResearchFunnelPlot from './ResearchFunnelPlot.jsx';
 import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity } from '@/lib/research-data-meta-analysis.mjs';
 
 export default function CommonEffectMetaAnalysis({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
@@ -45,6 +46,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
         <p className="text-sm">{Math.round(confidenceLevel * 100)}% normal confidence interval: {fmt(result.lower)} to {fmt(result.upper)} (input effect scale).</p>
         <p className="text-xs leading-5 text-muted-foreground">{result.limitation}</p>
         <ResearchForestPlot dataset={dataset} effectColumn={effect} seColumn={se} result={result} />
+        <ResearchFunnelPlot dataset={dataset} studyColumn={study} effectColumn={effect} seColumn={se} result={result} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} model={model} />
         <section className="space-y-2 rounded-lg border border-border p-3" aria-labelledby="meta-sensitivity-title">
           <h3 id="meta-sensitivity-title" className="font-semibold">Leave-one-study-out sensitivity</h3>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={showSensitivity} onChange={event => setSensitivityContext(event.target.checked ? { dataset, study, effect, se, model, minimumCellSize, confidenceLevel } : null)} />Calculate sensitivity locally. I understand aggregate results may reveal individual-study information.</label>
