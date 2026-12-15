@@ -15,7 +15,7 @@ export function planResearchClusterZPower({ effect, clusterSize, icc, alpha = .0
   const clusterStandardizedEffect = effect * Math.sqrt(clusterSize / designEffect);
   if (clusterStandardizedEffect > 10) return unavailable('The derived cluster-level effect exceeds the supported numerical domain.');
   const fit = planResearchZPower({ design: 'two-independent', effect: clusterStandardizedEffect, alpha, targetPower });
-  if (!fit.available) return fit;
+  if (fit.available === false) return unavailable(fit.reason);
   const clustersPerArm = fit.perGroup;
   return {
     available: /** @type {const} */ (true),
