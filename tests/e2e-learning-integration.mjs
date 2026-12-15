@@ -105,7 +105,7 @@ function rpc(name, args) {
     const course = { id: randomUUID(), user_id: user.id, title: args.p_title, subject: args.p_subject, description: args.p_description, source_note_id: args.p_source_note_id, revision: 1, created_at: now(), updated_at: now() };
     tables.learning_courses.push(course);
     args.p_lessons.forEach((lesson, position) => tables.learning_lessons.push({ ...lesson, id: randomUUID(), user_id: user.id, course_id: course.id, position, pass_threshold: 60 }));
-    return [{ id: course.id, lesson_count: args.p_lessons.length, created_at: course.created_at }];
+    return [{ id: course.id, title: course.title, lesson_count: args.p_lessons.length, created_at: course.created_at }];
   }
   if (name === 'set_learning_lesson_progress') {
     const lesson = tables.learning_lessons.find(l => l.id === args.p_lesson_id);
