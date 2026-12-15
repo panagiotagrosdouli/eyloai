@@ -92,15 +92,19 @@ export async function listDueQueueIntents(identity, now, limit = 5) {
   return jobs.sort((a,b) => a.notBefore - b.notBefore || a.requestId.localeCompare(b.requestId));
 }
 
-export async function persistQueueTransition(identity, requestId, event, now) {
+export async function persistQueueTransition(identity, requestId, event, now, expectedJob = null) {
   const owner = ownerId(identity);
   if (event?.ownerId!==owner) throw new Error('QUEUE_IDENTITY_REQUIRED');
   const current = await readQueueIntent(identity, requestId);
   if (!current) throw new Error('QUEUE_NOT_FOUND');
+  if (expectedJob !== null && !keys.every(key => current[key] === expectedJob[key])) throw new Error('QUEUE_SNAPSHOT_CHANGED');
   const next = transitionQueueIntent(current,event,now);
   // Single conditional PATCH is the proposed compare-and-swap. No retry.
   const rows = await request(identity,'PATCH',{user_id:'eq.'+owner,request_id:'eq.'+current.requestId,
-    version:'eq.'+current.version,status:'eq.'+current.status,select:FIELDS},
+    version:'eq.'+current.version,status:'eq.'+current.status,
+    tool:'eq.'+current.tool,not_before_ms:'eq.'+current.notBefore,
+    lease_id:current.leaseId === null ? 'is.null' : 'eq.'+current.leaseId,
+    lease_until_ms:current.leaseUntil === null ? 'is.null' : 'eq.'+current.leaseUntil,select:FIELDS},
     {status:next.status,version:next.version,lease_id:next.leaseId,lease_until_ms:next.leaseUntil});
   return exact(rows,next);
 }

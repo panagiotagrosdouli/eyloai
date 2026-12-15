@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runOwnerQueueTick} from '../server/eyra-queue-tick.mjs';
+import {transitionQueueIntent} from '../server/eyra-queue-policy.mjs';
+const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const id=n=>'bbbbbbbb-bbbb-4bbb-8bbb-'+String(n).padStart(12,'0');
+const job=(n,notBefore=100)=>({ownerId:owner,requestId:id(n),tool:'library.list_papers',notBefore,status:'queued',version:1,leaseId:null,leaseUntil:null});
+function fixture(rows){
+ let now=1000,execs=[],claims=0;
+ const jobs=new Map(rows.filter(Boolean).map(row=>[row.requestId,row]));
+ const deps={now:()=>now,listDue:async(o,at,limit)=>{assert.equal(o,owner);assert.equal(at,1000);assert.ok(limit<=8);return rows;},worker:{
+  newLeaseId:()=>id(100+(++claims)),
+  authorize:async()=>true,
+  persist:async(current,event,at)=>{const saved=transitionQueueIntent(jobs.get(current.requestId),event,at);jobs.set(current.requestId,saved);return saved;},
+  read:async(o,r)=>{assert.equal(o,owner);return jobs.get(r);},
+  executeAndRecord:async active=>{execs.push(active.requestId);return {ownerId:owner,requestId:active.requestId,version:active.version,leaseId:active.leaseId,recorded:true};},
+ }};
+ return {deps,jobs,execs,advance:v=>{now=v;},claims:()=>claims};
+}
+test('owner tick executes due jobs in deterministic order using existing claim and receipt protocol',async()=>{
+ const f=fixture([job(2),job(3,50),job(1)]);
+ const result=await runOwnerQueueTick(owner,f.deps);
+ assert.equal(result.status,'tick_finished');
+ assert.deepEqual(f.execs,[id(3),id(1),id(2)]);
+ assert.ok([...f.jobs.values()].every(row=>row.status==='completed'));
+ assert.deepEqual(result.receipts.map(row=>row.status),['completed','completed','completed']);
+});
+test('invalid due batch fails before any worker dispatch',async()=>{
+ for(const rows of [[job(1),job(1)],[job(1),{...job(2),ownerId:id(99)}],[job(1),{...job(2),notBefore:1001}],[job(1),{...job(2),tool:'project.create'}],[job(1),{...job(2),status:'awaiting_approval'}],Array.from({length:6},(_,i)=>job(i+1))]){
+  const f=fixture(rows);await assert.rejects(runOwnerQueueTick(owner,f.deps),/INVALID_DUE_BATCH/);assert.equal(f.claims(),0);assert.equal(f.execs.length,0);
+ }
+});
+test('uncertain claim halts the tick and never replays or dispatches later jobs',async()=>{
+ const f=fixture([job(1),job(2)]);
+ const persist=f.deps.worker.persist;
+ f.deps.worker.persist=async(...args)=>{await persist(...args);throw Error('lost receipt');};
+ const result=await runOwnerQueueTick(owner,f.deps);
+ assert.equal(result.status,'needs_review');assert.equal(result.remaining,1);
+ assert.deepEqual(result.receipts,[{requestId:id(1),status:'claim_unconfirmed'}]);
+ assert.equal(f.execs.length,0);assert.equal(f.jobs.get(id(2)).status,'queued');
+});
+test('tick checks time budget before each claim and does not retry completed work',async()=>{
+ const f=fixture([job(1),job(2)]);
+ const execute=f.deps.worker.executeAndRecord;
+ f.deps.worker.executeAndRecord=async active=>{const r=await execute(active);f.advance(1002);return r;};
+ const result=await runOwnerQueueTick(owner,f.deps,{budgetMs:2});
+ assert.equal(result.status,'budget_reached');assert.equal(result.remaining,1);
+ assert.deepEqual(f.execs,[id(1)]);
+});
