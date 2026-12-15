@@ -72,8 +72,10 @@ export default async function handler(request, response) {
       return rows;
     }
     if (request.method === 'GET') {
+      const runFields = 'id,request_id,input_preview,status,response_text,action_summary,error_code,started_at,updated_at,finished_at';
+      const actionFields = 'id,call_id,tool_name,status,outcome,error_code,started_at,finished_at';
       const rows = await db('eyra_agent_runs', 'GET', {
-        select: 'id,request_id,input_preview,status,response_text,action_summary,error_code,started_at,updated_at,finished_at',
+        select: runFields + ',user_id',
         user_id: 'eq.' + owner, ...(id ? { id: 'eq.' + id, limit: '1' } : {
           order: 'started_at.desc,id.desc', limit: limitInput || '20',
         }),
@@ -81,13 +83,31 @@ export default async function handler(request, response) {
       if (id && rows.length === 0) {
         return fail(response, 404, 'RUN_NOT_FOUND', 'Agent run not found.');
       }
+      const runIds = new Set();
+      if (rows.length > (id ? 1 : Number(limitInput || '20'))) throw new Error('Ambiguous run history.');
+      for (const row of rows) {
+        if (!row || typeof row.id !== 'string' || !UUID.test(row.id) || row.user_id !== owner
+          || (id && row.id !== id) || runIds.has(row.id)) throw new Error('Unverified run history identity.');
+        runIds.add(row.id);
+      }
       const actions = id
         ? await db('eyra_agent_actions', 'GET', {
-          select: 'id,call_id,tool_name,status,outcome,error_code,started_at,finished_at',
+          select: actionFields + ',user_id,run_id',
           user_id: 'eq.' + owner, run_id: 'eq.' + id, order: 'started_at.asc,id.asc', limit: '8',
         })
         : [];
-      return response.status(200).json(id ? { run: rows[0], actions } : { runs: rows });
+      const actionIds = new Set();
+      if (actions.length > 8) throw new Error('Ambiguous action history.');
+      for (const action of actions) {
+        if (!action || typeof action.id !== 'string' || !UUID.test(action.id)
+          || action.user_id !== owner || action.run_id !== id || actionIds.has(action.id)) throw new Error('Unverified action history identity.');
+        actionIds.add(action.id);
+      }
+      // Ownership columns are used only for validation, not exposed to clients.
+      const projectFields = (row, fields) => Object.fromEntries(fields.split(',').filter(key => Object.hasOwn(row,key)).map(key => [key,row[key]]));
+      const safeRows = rows.map(row=>projectFields(row,runFields));
+      const safeActions = actions.map(row=>projectFields(row,actionFields));
+      return response.status(200).json(id ? { run: safeRows[0], actions: safeActions } : { runs: safeRows });
     }
     if (request.method === 'POST') {
       if (request.body?.action === 'review_stale') {

@@ -44,11 +44,13 @@ test('GET private run with owner predicate and private actions', async () => {
     assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
     if (u.pathname === '/rest/v1/eyra_agent_runs') {
       assert.equal(u.searchParams.get('id'), 'eq.' + runId);
-      return reply([{ id: runId, status: 'completed', response_text: 'Done.' }]);
+      assert.match(u.searchParams.get('select'), /user_id/);
+      return reply([{ id: runId, user_id: owner, status: 'completed', response_text: 'Done.' }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
       assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
-      return reply([{ call_id: 'one', status: 'succeeded' }]);
+      assert.match(u.searchParams.get('select'), /user_id,run_id/);
+      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, call_id: 'one', status: 'succeeded' }]);
     }
     throw new Error('Unexpected path ' + u.pathname);
   };
@@ -393,4 +395,50 @@ test('partial stale reconciliation can be retried without rewriting the parent o
   await handler(request, third);
   assert.equal(third.statusCode, 409);
   assert.equal(actionAttempts, 2);
+});
+
+test('history rejects ambiguous or foreign run receipts before exposing data or fetching actions', async t => {
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior;});
+  const good={id:runId,user_id:owner,status:'completed',response_text:'private content'};
+  for(const rows of [[null],[{...good,user_id:runId}],[{...good,user_id:undefined}],[{...good,id:owner}],[{...good,id:[runId]}],[good,good]]){
+    let actionReads=0;
+    globalThis.fetch=async url=>{
+      const path=new URL(String(url)).pathname;
+      if(path==='/auth/v1/user')return reply({id:owner});
+      if(path==='/rest/v1/eyra_agent_runs')return reply(rows);
+      actionReads++;return reply([]);
+    };
+    const res=responseMock();
+    await handler({method:'GET',query:{id:runId},headers:{authorization:'Bearer fixture'}},res);
+    assert.equal(res.statusCode,503);
+    assert.equal(res.payload.code,'AGENT_LEDGER_UNAVAILABLE');
+    assert.doesNotMatch(JSON.stringify(res.payload),/private content/);
+    assert.equal(actionReads,0);
+  }
+});
+test('history refuses foreign and duplicate actions and returns only projected public response fields',async t=>{
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior;});
+  const actionId='30000000-0000-4000-8000-000000000001';
+  const good={id:actionId,user_id:owner,run_id:runId,status:'succeeded',call_id:'one',secret:'private metadata'};
+  for(const actions of [[null],[{...good,user_id:runId}],[{...good,run_id:owner}],[{...good,id:undefined}],[good,good],Array(9).fill(good),[good]]){
+    globalThis.fetch=async url=>{
+      const path=new URL(String(url)).pathname;
+      if(path==='/auth/v1/user')return reply({id:owner});
+      if(path==='/rest/v1/eyra_agent_runs')return reply([{id:runId,user_id:owner,status:'completed',secret:'private metadata'}]);
+      return reply(actions);
+    };
+    const res=responseMock();
+    await handler({method:'GET',query:{id:runId},headers:{authorization:'Bearer fixture'}},res);
+    if(actions.length===1&&actions[0]===good){
+      assert.equal(res.statusCode,200);
+      assert.deepEqual(res.payload.run,{id:runId,status:'completed'});
+      assert.deepEqual(res.payload.actions,[{id:actionId,call_id:'one',status:'succeeded'}]);
+    }else{
+      assert.equal(res.statusCode,503);
+      assert.equal(res.payload.code,'AGENT_LEDGER_UNAVAILABLE');
+    }
+    assert.doesNotMatch(JSON.stringify(res.payload),/private metadata/);
+  }
 });
