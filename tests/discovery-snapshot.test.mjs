@@ -33,6 +33,10 @@ test('capture stops after gateway quota refusal and never interprets an outage a
   const snapshot = await read(path);
   assert.equal(calls, 5);
   assert.equal(snapshot.queries.length, 1);
+  assert.equal(snapshot.settings.includeSourceLatency, true);
+  assert.ok(snapshot.queries[0].source_status.every(source =>
+    Number.isInteger(source.latency_ms) && source.latency_ms >= 0
+    && source.latency_ms <= snapshot.queries[0].latency_ms));
   assert.throws(() => evaluateQuery({ ...snapshot.queries[0], judgments: [] }), /No available providers/);
   await assert.rejects(evaluate('template', path, path + '.labels'), /Incomplete/);
 });

@@ -16,7 +16,7 @@ const selected = ids.map(id => {
   if (!item) throw new Error('Unknown query ID: ' + id);
   return item;
 });
-const settings = { goal: 'review', recency: 'balanced', limit: 10, proxyBaseUrl: target.origin };
+const settings = { goal: 'review', recency: 'balanced', limit: 10, proxyBaseUrl: target.origin, includeSourceLatency: true };
 const snapshot = {
   bank_version: bank.version, started_at: new Date().toISOString(), settings,
   human_judged: false, queries: [],

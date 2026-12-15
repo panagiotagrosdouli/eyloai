@@ -170,6 +170,7 @@ test('provider-specific rate limits and invalid responses retain safe provenance
     assert.ok(requests.every(url => url.startsWith('https://gateway.example/api/discovery?')));
     assert.equal(result.available_source_count, 0);
     assert.equal(result.papers.length, 0);
+    assert.ok(result.source_status.every(source => !('latency_ms' in source)));
     const semantic = result.source_status.find(source => source.id === 'semantic_scholar');
     assert.equal(semantic.error_status, 429);
     assert.equal(semantic.error_code, 'SOURCE_RATE_LIMITED');
