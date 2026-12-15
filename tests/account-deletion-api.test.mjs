@@ -7,6 +7,7 @@ const env = {
   EYLO_ENVIRONMENT: "staging",
   EYLO_STAGING_SUPABASE_REF: "abcdefghijklmnopqrst",
   EYLO_STAGING_CONFIRMED_REF: "abcdefghijklmnopqrst",
+  SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
   VITE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
   VITE_SUPABASE_ANON_KEY: "public-fixture",
   SUPABASE_SECRET_KEY: "sb_secret_fixture_not_real",

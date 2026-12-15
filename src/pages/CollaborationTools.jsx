@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
+import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
+import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
+import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions, prepareSupervisionAttempt } from "@/lib/supervision-revisions.mjs";
+import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
+import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
+import { requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -22,20 +29,34 @@ const TOOLS = {
 };
 export default function CollaborationTools() {
   const { tool } = useParams();
-  return Object.hasOwn(TOOLS, tool) ? (
-    <Workspace key={tool} tool={tool} />
+  const { user } = useAuth();
+  // A collaboration view must not reuse another account's directory, team
+  // membership or private draft state during a same-route account switch.
+  // Remount before the next owner's authorized data request is completed.
+  return Object.hasOwn(TOOLS, tool) && user?.id ? (
+    <Workspace key={`${tool}/${user.id}`} tool={tool} ownerId={user.id} />
   ) : (
     <main className="eylo-page">Workspace unavailable.</main>
   );
 }
-function Workspace({ tool }) {
+function Workspace({ tool, ownerId }) {
   const config = TOOLS[tool],
     alive = useRef(true);
   const [data, setData] = useState(/** @type {Record<string, any[]>} */ ({})),
     [user, setUser] = useState(null),
     [busy, setBusy] = useState(true),
+    [loadingOlderPosts, setLoadingOlderPosts] = useState(false),
+    [communityHasMore, setCommunityHasMore] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const communityOffset = useRef(0);
+  const mutationRef = useRef(false);
+  const loadingRef = useRef(false);
+  const pagingRef = useRef(false);
+  const loadEpoch = useRef(0);
+  const submissionRequestId = useRef(null);
+  const submissionAttempt = useRef(null);
+  const [pendingSubmission, setPendingSubmission] = useState(null);
   const [body, setBody] = useState(""),
     [name, setName] = useState(""),
     [about, setAbout] = useState(""),
@@ -47,14 +68,28 @@ function Workspace({ tool }) {
     [noteId, setNoteId] = useState(""),
     [submissionTitle, setSubmissionTitle] = useState(""),
     [submissionContent, setSubmissionContent] = useState("");
+  const [supervisionMode, setSupervisionMode] = useState(false);
+  const [reviewPaused, setReviewPaused] = useState(false);
+  useEffect(() => {
+    if (!pendingSubmission) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pendingSubmission]);
   const load = useCallback(async () => {
+    const epoch = ++loadEpoch.current;
+    loadingRef.current = true;
     setBusy(true);
     setError("");
     try {
       const session = await getUsableSession({
         required: true,
         validate: true,
+        expectedUserId: ownerId,
       });
+      if (session.user.id !== ownerId) {
+        throw new Error("Your account changed. Reload the workspace.");
+      }
       const tables = [
         ...new Set([
           ...config.tables,
@@ -68,6 +103,13 @@ function Workspace({ tool }) {
           let query = requireSupabase().from(table).select("*");
           if (table === "eylo_feedback")
             query = query.eq("user_id", session.user.id);
+          if (tool === "community" && table === "eylo_community_posts") {
+            const { data: rows, error } = await query
+              .order("created_date", { ascending: false })
+              .range(0, 49);
+            if (error) throw error;
+            return [table, rows || []];
+          }
           const { data: rows, error } = await query
             .order("created_date", { ascending: false })
             .limit(1000);
@@ -77,10 +119,16 @@ function Workspace({ tool }) {
       );
       const next = Object.fromEntries(results);
       if (tool === "peer-review")
-        next.notes = await base44.entities.Note.list("-updated_date", 1000);
-      if (alive.current) {
+        next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
+      if (alive.current && epoch === loadEpoch.current) {
         setUser(session.user);
         setData(next);
+        if (tool === "community") {
+          communityOffset.current = next.eylo_community_posts?.length || 0;
+          setCommunityHasMore((next.eylo_community_posts?.length || 0) === 50);
+        }
         const profile = next.eylo_directory?.find(
           (r) => r.user_id === session.user.id,
         );
@@ -90,30 +138,74 @@ function Workspace({ tool }) {
         }
       }
     } catch (f) {
-      if (alive.current)
+      if (alive.current && epoch === loadEpoch.current) {
+        setData({}); setUser(null);
+        setCommunityHasMore(false); communityOffset.current = 0;
+        setTeam(""); setTarget(""); setParent(null); setNoteId("");
+        if (tool === "peer-review") setReviewPaused(true);
         setError(
           ["PGRST205", "42P01"].includes(f.code)
             ? "This workspace has not been enabled. Ask the workspace administrator to check its setup."
             : f.message ||
                 "Workspace could not be loaded. Check your connection and access.",
         );
+      }
     } finally {
-      if (alive.current) setBusy(false);
+      if (epoch === loadEpoch.current) { loadingRef.current = false; if (alive.current && !mutationRef.current) setBusy(false); }
     }
-  }, [config, tool]);
+  }, [config, tool, ownerId]);
+  const loadOlderCommunityPosts = async () => {
+    if (pagingRef.current || loadingRef.current || mutationRef.current || !communityHasMore || tool !== "community") return;
+    pagingRef.current = true;
+    const epoch = loadEpoch.current;
+    setLoadingOlderPosts(true);
+    setError("");
+    try {
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (session.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
+      const start = communityOffset.current;
+      const { data: rows, error } = await requireSupabase().from("eylo_community_posts")
+        .select("*").order("created_date", { ascending: false }).range(start, start + 49);
+      if (error) throw error;
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
+      if (!alive.current || epoch !== loadEpoch.current) return;
+      if (!Array.isArray(rows)) throw new Error("Community page could not be verified.");
+      const page = rows;
+      communityOffset.current = start + page.length;
+      setCommunityHasMore(page.length === 50);
+      setData((current) => ({
+        ...current,
+        eylo_community_posts: [...new Map([...(current.eylo_community_posts || []), ...page].map(row => [row.id, row])).values()],
+      }));
+    } catch (f) {
+      if (alive.current && epoch === loadEpoch.current) setError(f.message || "Older community posts could not be loaded.");
+    } finally {
+      pagingRef.current = false;
+      if (alive.current) setLoadingOlderPosts(false);
+    }
+  };
   useEffect(() => {
     alive.current = true;
     void load();
     return () => {
       alive.current = false;
+      loadEpoch.current += 1;
     };
   }, [load]);
   const perform = async (action, message) => {
-    if (busy) return;
+    if (mutationRef.current || loadingRef.current || pagingRef.current) return;
+    mutationRef.current = true;
     setBusy(true);
     setError("");
     try {
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (!alive.current || session.user.id !== ownerId || user?.id !== ownerId) {
+        throw new Error("Your account changed. Reload the workspace.");
+      }
       await action();
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       if (alive.current) {
         setNotice(message);
         await load();
@@ -125,7 +217,8 @@ function Workspace({ tool }) {
             " Reload to verify the saved state before retrying.",
         );
     } finally {
-      if (alive.current) setBusy(false);
+      mutationRef.current = false;
+      if (alive.current && !loadingRef.current) setBusy(false);
     }
   };
   const insert = async (table, payload) => {
@@ -134,9 +227,7 @@ function Workspace({ tool }) {
       .insert({ ...payload, user_id: user.id })
       .select("*");
     if (error) throw error;
-    if (!rows?.length)
-      throw new Error("The database did not confirm the new record.");
-    return rows[0];
+    return requireCollaborationInsert(rows, ownerId, payload);
   };
   const update = async (table, row, patch) => {
     const { data: changed, error } = await requireSupabase()
@@ -147,10 +238,7 @@ function Workspace({ tool }) {
       .select("*")
       .maybeSingle();
     if (error) throw error;
-    if (!changed)
-      throw new Error(
-        "Record changed or permission was denied. Your input is retained.",
-      );
+    return requireCollaborationUpdate(changed, row, patch);
   };
   const remove = async (table, row) => {
     if (
@@ -164,13 +252,22 @@ function Workspace({ tool }) {
     )
       return;
     await perform(async () => {
+      if (table === "eylo_team_members") {
+        const { data, error } = await requireSupabase().rpc("remove_eylo_team_member", {
+          p_team_id: row.team_id,
+          p_member_user_id: row.user_id,
+        });
+        if (error) throw error;
+        requireTeamRemovalReceipt(data, row);
+        return;
+      }
       const { data: rows, error } = await requireSupabase()
         .from(table)
         .delete()
         .eq("id", row.id)
         .select("id");
       if (error) throw error;
-      if (!rows?.length) throw new Error("Delete was not confirmed.");
+      if (rows?.length !== 1 || rows[0].id !== row.id) throw new Error("Delete was not confirmed.");
     }, "Record deleted.");
   };
   const directory = (data.eylo_directory || []).filter(
@@ -181,8 +278,40 @@ function Workspace({ tool }) {
     );
   const connections = data.eylo_connections || [],
     accepted = connections
-      .filter((c) => c.status === "accepted")
+      .filter((c) => c.status === "accepted" && (c.user_id === ownerId || c.recipient_id === ownerId))
       .map((c) => (c.user_id === user?.id ? c.recipient_id : c.user_id));
+  const reviewSubmission = (data.eylo_peer_submissions || []).find(row => row.id === review?.submission_id);
+  const reviewAuthorized = canReviewSnapshot(reviewSubmission, connections, ownerId);
+  const openReview = row => {
+    if (reviewPaused || !canReviewSnapshot(row, connections, ownerId) || mutationRef.current || loadingRef.current) return;
+    if (review && !window.confirm("Close the current review editor and discard any unsaved changes?")) return;
+    setReview((data.eylo_peer_reviews || []).find(r => r.submission_id === row.id && r.user_id === ownerId) || { submission_id: row.id, summary: "", strengths: "", concerns: "", status: "draft" });
+  };
+  const saveReview = async status => {
+    if (reviewPaused || mutationRef.current || loadingRef.current || !reviewAuthorized) return;
+    let patch;
+    try { patch = preparePeerReview(review, reviewSubmission, connections, ownerId, status); }
+    catch (failure) { setError(failure.message); return; }
+    if (status === "submitted" && !window.confirm("Submit this review to the manuscript owner? A submitted review cannot be edited.")) return;
+    await perform(async () => {
+      try {
+        const table = requireSupabase().from("eylo_peer_reviews");
+        const query = review.id
+          ? table.update(patch).eq("id", review.id).eq("user_id", ownerId).eq("submission_id", review.submission_id).eq("status", "draft").eq("updated_date", review.updated_date)
+          : table.insert({...patch, user_id: ownerId, submission_id: review.submission_id});
+        const { data: rows, error } = await query.select("*");
+        if (error) throw error;
+        verifyPeerReviewReceipt(rows, {ownerId, submissionId: review.submission_id, reviewId: review.id, patch});
+        const current = await getUsableSession({required:true, validate:true, expectedUserId:ownerId});
+        if (current.user.id !== ownerId) throw new Error("Account changed.");
+        if (alive.current) { setReview(null); setReviewPaused(false); }
+      } catch (failure) {
+        if (alive.current) setReviewPaused(true);
+        throw new Error("Review save was not confirmed. Copy your draft if needed and reload before reopening the review.");
+      }
+    }, status === "draft" ? "Private review draft saved." : "Review submitted.");
+  };
+  const supervisionVersion = nextSupervisionRevision(ownSupervisionSubmissions(data.eylo_peer_submissions, ownerId), target, submissionTitle);
   const canManage = (teamId) =>
     (data.eylo_teams || []).some(
       (t) => t.id === teamId && t.user_id === user?.id,
@@ -208,7 +337,8 @@ function Workspace({ tool }) {
         aria-label="Member"
         className={input}
         value={target}
-        onChange={(e) => setTarget(e.target.value)}
+        disabled={tool === 'peer-review' && Boolean(pendingSubmission)}
+        onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setTarget(e.target.value); }}
       >
         <option value="">Choose a consenting directory member</option>
         {people.map((p) => (
@@ -242,10 +372,15 @@ function Workspace({ tool }) {
           {error}
         </p>
       )}
+      {reviewPaused && <p role="alert" className="text-sm text-destructive">Review save not confirmed. Reload saved records before opening or submitting another review.</p>}
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Loading or saving…</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={busy} onClick={load}>
+        <button className={button} disabled={busy || loadingOlderPosts} onClick={() => {
+          if (tool === "peer-review" && review && !window.confirm("Reload saved records and close the review editor? Copy unsaved feedback first.")) return;
+          if (tool === "peer-review") { setReview(null); setReviewPaused(false); }
+          void load();
+        }}>
           Reload workspace
         </button>
         <button
@@ -342,8 +477,11 @@ function Workspace({ tool }) {
                                     about,
                                     visible,
                                   });
-                            const { error } = await query;
+                            const { data: confirmed, error } = await query.select("user_id,visible").maybeSingle();
                             if (error) throw error;
+                            if (confirmed?.user_id !== ownerId || confirmed.visible !== visible) {
+                              throw new Error("The database did not confirm the directory profile change.");
+                            }
                           },
                           visible
                             ? "Directory profile published."
@@ -500,22 +638,12 @@ function Workspace({ tool }) {
                         className={button}
                         onClick={() =>
                           perform(async () => {
-                            if (row.status === "pending")
-                              await update("eylo_team_invites", row, {
-                                status: "accepted",
-                              });
-                            const { data: existing, error } =
-                              await requireSupabase()
-                                .from("eylo_team_members")
-                                .select("id")
-                                .eq("team_id", row.team_id)
-                                .eq("user_id", user.id);
-                            if (error) throw error;
-                            if (!existing?.length)
-                              await insert("eylo_team_members", {
-                                team_id: row.team_id,
-                                role: "member",
-                              });
+                            const accepted = await acceptTeamInvitation(requireSupabase(), {
+                              inviteId: row.id, teamId: row.team_id, ownerId,
+                            });
+                            requireAcceptedTeamInviteReceipt(accepted, {
+                              inviteId: row.id, teamId: row.team_id, recipientId: ownerId,
+                            });
                           }, "Team joined. Personal records remain private.")
                         }
                       >
@@ -525,9 +653,7 @@ function Workspace({ tool }) {
                   {row.recipient_id === user.id && row.status === "pending" && (
                     <button
                       className={button}
-                      disabled={
-                        row.user_id !== user.id && !canManage(row.team_id)
-                      }
+                      disabled={busy}
                       onClick={() =>
                         perform(
                           () =>
@@ -576,10 +702,16 @@ function Workspace({ tool }) {
                       className={button}
                       onClick={() =>
                         perform(
-                          () =>
-                            update("eylo_team_members", row, {
-                              role: row.role === "admin" ? "member" : "admin",
-                            }),
+                          async () => {
+                            const role = row.role === "admin" ? "member" : "admin";
+                            const { data: receipt, error } = await requireSupabase().rpc("set_eylo_team_member_role", {
+                              p_team_id: row.team_id,
+                              p_member_user_id: row.user_id,
+                              p_role: role,
+                            });
+                            if (error) throw error;
+                            requireTeamRoleReceipt(receipt, row, role);
+                          },
                           "Role updated.",
                         )
                       }
@@ -672,6 +804,14 @@ function Workspace({ tool }) {
                   )}
                 </article>
               ))}
+              {communityHasMore && (
+                <button className={button} disabled={loadingOlderPosts} onClick={loadOlderCommunityPosts}>
+                  {loadingOlderPosts ? "Loading older posts…" : "Load older posts"}
+                </button>
+              )}
+              {!communityHasMore && (data.eylo_community_posts || []).length > 0 && (
+                <p className="text-sm text-muted-foreground">You have reached the oldest available posts.</p>
+              )}
             </>
           )}
           {tool === "feedback" && (
@@ -737,21 +877,27 @@ function Workspace({ tool }) {
                 Share a deliberate manuscript snapshot with an accepted
                 connection. Your private Notes and projects stay private.
                 Reviewer drafts are visible only to the reviewer until
-                submitted.
+                submitted. Disconnecting revokes access to shared manuscripts after the authorization migration is deployed; reconnecting does not renew old grants.
               </p>
               {personSelect}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={Boolean(pendingSubmission)} checked={supervisionMode} onChange={event => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSupervisionMode(event.target.checked); }} /> Academic supervision revision</label>
+              {supervisionMode && <p className="text-sm text-muted-foreground">Proposed revision {pendingSubmission ? parseSupervisionRevisionTitle(pendingSubmission.title)?.version : supervisionVersion}. EYLO cannot verify that contact’s academic role or institutional affiliation. Revision numbers are proposed from loaded snapshots and checked by the database when shared. Reload if another revision was submitted first.</p>}
               <label className="block text-sm">
                 Copy from my Note
                 <select
                   className={input}
                   value={noteId}
+                  disabled={Boolean(pendingSubmission)}
                   onChange={(e) => {
-                    setNoteId(e.target.value);
+                    if (submissionAttempt.current) return;
                     const note = (data.notes || []).find(
                       (n) => n.id === e.target.value,
                     );
+                    if (note && (submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft with this Note?")) return;
+                    setNoteId(e.target.value);
                     if (note) {
-                      setSubmissionTitle(note.title);
+                      submissionRequestId.current = null;
+                      setSubmissionTitle(supervisionMode ? parseSupervisionRevisionTitle(note.title)?.baseTitle || note.title : note.title);
                       setSubmissionContent(note.content);
                     }
                   }}
@@ -768,9 +914,10 @@ function Workspace({ tool }) {
                 Submission title
                 <input
                   className={input}
-                  maxLength={200}
+                  maxLength={supervisionMode ? 160 : 200}
                   value={submissionTitle}
-                  onChange={(e) => setSubmissionTitle(e.target.value)}
+                  readOnly={Boolean(pendingSubmission)}
+                  onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSubmissionTitle(e.target.value); }}
                 />
               </label>
               <label className="block text-sm">
@@ -780,34 +927,59 @@ function Workspace({ tool }) {
                   maxLength={50000}
                   rows={8}
                   value={submissionContent}
-                  onChange={(e) => setSubmissionContent(e.target.value)}
+                  readOnly={Boolean(pendingSubmission)}
+                  onChange={(e) => { if (submissionAttempt.current) return; submissionRequestId.current = null; setSubmissionContent(e.target.value); }}
                 />
               </label>
+              {pendingSubmission && <div role="status" className="space-y-2 rounded-lg border border-border p-3 text-sm">
+                <p>Submission awaiting confirmation: {pendingSubmission.title}. Retry sends the identical request, even if the proposed revision changed. Your title, recipient and manuscript are locked until resolved.</p>
+                <p className="text-xs text-muted-foreground">Keep this workspace open. The retry identity is held only in this page, not across a reload of the browser. Reload workspace records using the button above, not the browser.</p>
+                <button type="button" className={button} disabled={busy} onClick={() => {
+                  if (mutationRef.current || loadingRef.current || !window.confirm("Have you checked saved snapshots? Abandoning this request ID cannot undo a possibly committed share. A new submission may create another snapshot.")) return;
+                  submissionAttempt.current = null; submissionRequestId.current = null; setPendingSubmission(null);
+                }}>Abandon pending request after checking snapshots</button>
+              </div>}
               <button
                 className={button}
-                disabled={
-                  !target ||
-                  !submissionTitle.trim() ||
-                  !submissionContent.trim()
-                }
+                disabled={busy || !accepted.includes(target) || (!pendingSubmission && (
+                  !submissionTitle.trim() || !submissionContent.trim() || submissionContent.length > 50000 ||
+                  submissionTitle.length > (supervisionMode ? 160 : 200) ||
+                  (supervisionMode && supervisionVersion > 100)
+                ))}
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      "Share exactly this title and text with the selected accepted connection?",
-                    )
-                  )
-                    void perform(
-                      () =>
-                        insert("eylo_peer_submissions", {
-                          reviewer_id: target,
-                          title: submissionTitle,
-                          content: submissionContent,
-                        }),
-                      "Review snapshot shared.",
-                    );
+                  if (mutationRef.current || loadingRef.current || !accepted.includes(target)) return;
+                  void (async () => {
+                    let attempt;
+                    try {
+                      attempt = submissionAttempt.current || prepareSupervisionAttempt({
+                        requestId: submissionRequestId.current || crypto.randomUUID(),
+                        reviewerId: target,
+                        title: supervisionMode ? formatSupervisionRevisionTitle(submissionTitle, supervisionVersion) : submissionTitle,
+                        content: submissionContent,
+                      }, ownerId);
+                    } catch (cause) {
+                      setError(cause.message || "Invalid manuscript.");
+                      return;
+                    }
+                    if (!window.confirm("Share this exact title and text with the selected accepted connection?\n" + attempt.title)) return;
+                    await perform(async () => {
+                      submissionRequestId.current = attempt.requestId;
+                      submissionAttempt.current = attempt;
+                      setPendingSubmission(attempt);
+                      await submitSupervisionSnapshot(attempt, ownerId);
+                      if (alive.current) {
+                        submissionAttempt.current = null;
+                        submissionRequestId.current = null;
+                        setPendingSubmission(null);
+                        setSubmissionTitle("");
+                        setSubmissionContent("");
+                        setNoteId("");
+                      }
+                    }, "Review snapshot shared.");
+                  })();
                 }}
               >
-                Share review snapshot
+                {pendingSubmission ? "Retry exact submission" : "Share review snapshot"}
               </button>
               {(data.eylo_peer_submissions || []).map((row) => (
                 <article
@@ -815,6 +987,18 @@ function Workspace({ tool }) {
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <h2 className="font-semibold">{row.title}</h2>
+                  {row.user_id === ownerId && !accepted.includes(row.reviewer_id) && <p className="text-sm text-muted-foreground">Connection inactive. Reviewer authorization is revoked by the database after the authorization migration is deployed. Your snapshot and submitted feedback are retained.</p>}
+                  {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy || Boolean(pendingSubmission)} onClick={() => {
+                    if (submissionAttempt.current) return;
+                    if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;
+                    setTarget(row.reviewer_id);
+                    submissionRequestId.current = null;
+                    setSupervisionMode(true);
+                    setNoteId("");
+                    setSubmissionTitle(parseSupervisionRevisionTitle(row.title).baseTitle);
+                    setSubmissionContent(row.content);
+                    setNotice("Revision draft copied. Edit it and explicitly share when ready.");
+                  }}>Start next revision from this snapshot</button>}
                   <details>
                     <summary className="min-h-11 cursor-pointer">
                       Read shared manuscript
@@ -823,25 +1007,8 @@ function Workspace({ tool }) {
                       {row.content}
                     </p>
                   </details>
-                  {row.reviewer_id === user.id && (
-                    <button
-                      className={button}
-                      onClick={() =>
-                        setReview(
-                          (data.eylo_peer_reviews || []).find(
-                            (r) => r.submission_id === row.id,
-                          ) || {
-                            submission_id: row.id,
-                            summary: "",
-                            strengths: "",
-                            concerns: "",
-                            status: "draft",
-                          },
-                        )
-                      }
-                    >
-                      Write / open my review
-                    </button>
+                  {canReviewSnapshot(row, connections, ownerId) && (
+                    <button className={button} disabled={reviewPaused} onClick={() => openReview(row)}>Write / open my review</button>
                   )}
                   {(data.eylo_peer_reviews || [])
                     .filter((r) => r.submission_id === row.id)
@@ -872,14 +1039,16 @@ function Workspace({ tool }) {
               ))}
               {review && (
                 <section className="space-y-3 rounded-xl border border-border p-4">
-                  <h2 className="font-semibold">My review</h2>
+                  <h2 className="font-semibold">My review · {reviewSubmission?.title || "Unavailable manuscript"}</h2>
+                  {(!reviewAuthorized || reviewPaused) && <p role="alert" className="text-sm text-destructive">Review access or the previous save could not be confirmed. Copy your feedback and reload saved records before retrying.</p>}
+                  <button type="button" className={button} onClick={() => { if (window.confirm("Close this review and discard any unsaved edits?")) { setReview(null); } }}>Close review</button>
                   {["summary", "strengths", "concerns"].map((key) => (
                     <label className="block text-sm" key={key}>
                       {key}
                       <textarea
                         className={input}
                         maxLength={key === "summary" ? 6000 : 4000}
-                        disabled={review.status === "submitted"}
+                        readOnly={review.status === "submitted" || reviewPaused || !reviewAuthorized}
                         value={review[key]}
                         onChange={(e) =>
                           setReview({ ...review, [key]: e.target.value })
@@ -891,39 +1060,8 @@ function Workspace({ tool }) {
                     <button
                       key={status}
                       className={button}
-                      disabled={review.status === "submitted"}
-                      onClick={() => {
-                        if (
-                          status === "submitted" &&
-                          !window.confirm(
-                            "Submit this review to the manuscript owner? A submitted review cannot be edited.",
-                          )
-                        )
-                          return;
-                        void perform(
-                          async () => {
-                            if (review.id)
-                              await update("eylo_peer_reviews", review, {
-                                summary: review.summary,
-                                strengths: review.strengths,
-                                concerns: review.concerns,
-                                status,
-                              });
-                            else
-                              await insert("eylo_peer_reviews", {
-                                submission_id: review.submission_id,
-                                summary: review.summary,
-                                strengths: review.strengths,
-                                concerns: review.concerns,
-                                status,
-                              });
-                            setReview(null);
-                          },
-                          status === "draft"
-                            ? "Private review draft saved."
-                            : "Review submitted.",
-                        );
-                      }}
+                      disabled={review.status === "submitted" || reviewPaused || !reviewAuthorized || (status === "submitted" && !review.summary.trim())}
+                      onClick={() => void saveReview(status)}
                     >
                       {status === "draft"
                         ? "Save private review draft"

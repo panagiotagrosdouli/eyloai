@@ -47,3 +47,42 @@ export function auditResearchDataQuality(dataset) {
     disclaimer: 'Descriptive audit only. No data were changed, inferred, imputed, transmitted, or used to test a scientific hypothesis.',
   };
 }
+
+/**
+ * Export a limited descriptive audit. Keep dimensions (including total rows)
+ * explicit, but mask both sides of a count/complement pair if either is small.
+ * This is not a formal disclosure-control system: linked reports and other
+ * statistics may permit reconstruction. Local inspection remains exact.
+ */
+export function prepareQualityAuditExport(audit, minimumCellSize) {
+  if (!Number.isSafeInteger(minimumCellSize) || minimumCellSize < 1 || minimumCellSize > 10000) throw new Error('Invalid quality export cell size.');
+  const total = audit?.totalRows;
+  if (!Number.isSafeInteger(total) || total < 0 || !Array.isArray(audit.columns)) throw new Error('Invalid quality audit.');
+  const small = value => value > 0 && value < minimumCellSize;
+  const mask = value => {
+    if (!Number.isSafeInteger(value) || value < 0 || value > total) throw new Error('Invalid quality count.');
+    return (small(value) || small(total - value)) ? null : value;
+  };
+  const columns = audit.columns.map(column => {
+    const present = mask(column.present);
+    const missing = mask(column.missing);
+    if (column.present + column.missing !== total) throw new Error('Inconsistent quality column counts.');
+    return {
+      column: column.column,
+      present, missing,
+      missingPercent: missing === null ? null : total ? Math.round((column.missing / total) * 10000) / 100 : 0,
+      // Flags and free-text notes may disclose information outside count masking.
+      constantAmongPresent: minimumCellSize === 1 ? column.constantAmongPresent : null,
+      allMissing: minimumCellSize === 1 ? column.allMissing : null,
+    };
+  });
+  if (audit.completeRows + audit.incompleteRows !== total) throw new Error('Inconsistent quality row counts.');
+  return {
+    totalRows: total, columnCount: audit.columnCount,
+    completeRows: mask(audit.completeRows), incompleteRows: mask(audit.incompleteRows),
+    entirelyMissingRows: mask(audit.entirelyMissingRows),
+    identicalAdditionalRows: mask(audit.identicalAdditionalRows),
+    columns, notes: minimumCellSize === 1 ? [...audit.notes] : [],
+    disclaimer: 'Descriptive local audit. Null counts are suppressed, not zero. File dimensions and column names remain visible. This limited masking does not guarantee anonymity or prevent inference from other reports.',
+  };
+}

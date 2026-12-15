@@ -1,8 +1,10 @@
 /**
  * A documentation inventory, not a quality score, reporting guideline
  * certification or a claim that a review is exhaustive.
+ * @param {{libraryRowsShown?: number, listLimit?: number, hasMoreLibraryPapers?: boolean}} options
  */
-export function auditReviewMethods(protocol = {}, { libraryRowsShown = 0, listLimit = 100 } = {}) {
+export function auditReviewMethods(protocol = {}, options = {}) {
+  const { libraryRowsShown = 0, listLimit = 100, hasMoreLibraryPapers } = options;
   const has = key => typeof protocol?.[key] === 'string' && protocol[key].trim().length > 0;
   const entries = [
     { id: 'question', label: 'Research question recorded', recorded: has('question') },
@@ -16,7 +18,10 @@ export function auditReviewMethods(protocol = {}, { libraryRowsShown = 0, listLi
   const decisions = screenings.filter(row => row?.decision === 'include' || row?.decision === 'exclude');
   const excludedWithoutReason = screenings.filter(row => row?.decision === 'exclude' && !String(row?.reason || '').trim()).length;
   const warnings = [];
-  if (libraryRowsShown >= listLimit) warnings.push('The saved Library reached the current loading limit; screening may omit older publications.');
+  const olderPapersRemain = typeof hasMoreLibraryPapers === 'boolean'
+    ? hasMoreLibraryPapers
+    : libraryRowsShown >= listLimit;
+  if (olderPapersRemain) warnings.push('Older saved publications remain unloaded; screening may omit them.');
   if (excludedWithoutReason) warnings.push('Some excluded records are missing a researcher-authored reason.');
   if (!decisions.length) warnings.push('No include or exclude decisions have been documented.');
   return {

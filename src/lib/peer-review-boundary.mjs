@@ -1,0 +1,30 @@
+// Client-side receipt and editor guards. PostgreSQL RLS remains authoritative.
+export function canReviewSnapshot(submission, connections, ownerId) {
+  return Boolean(ownerId && submission?.id && submission.reviewer_id === ownerId
+    && submission.user_id !== ownerId && submission.authorization_connection_id
+    && connections.some(connection => connection.id === submission.authorization_connection_id
+      && connection.status === 'accepted'
+      && ((connection.user_id === ownerId && connection.recipient_id === submission.user_id)
+        || (connection.recipient_id === ownerId && connection.user_id === submission.user_id))));
+}
+export function preparePeerReview(review, submission, connections, ownerId, status) {
+  if (!canReviewSnapshot(submission, connections, ownerId) || review?.submission_id !== submission.id)
+    throw new Error('Review authorization could not be verified. Reload the workspace.');
+  if (review.status !== 'draft' || (review.id && (review.user_id !== ownerId || typeof review.updated_date !== 'string' || !Number.isFinite(Date.parse(review.updated_date)))))
+    throw new Error('Only your current private draft can be edited.');
+  if (!['draft', 'submitted'].includes(status)) throw new Error('Invalid review status.');
+  for (const [field, limit] of /** @type {const} */ ([['summary',6000], ['strengths',4000], ['concerns',4000]])) {
+    if (typeof review[field] !== 'string' || review[field].length > limit) throw new Error('Invalid or oversized review field.');
+  }
+  if (status === 'submitted' && !review.summary.trim()) throw new Error('Enter a review summary before final submission.');
+  return {summary:review.summary, strengths:review.strengths, concerns:review.concerns, status};
+}
+export function verifyPeerReviewReceipt(rows, {ownerId, submissionId, reviewId, patch}) {
+  const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  if (!row || typeof row.id !== 'string' || !row.id || (reviewId && row.id !== reviewId)
+    || row.user_id !== ownerId || row.submission_id !== submissionId
+    || typeof row.updated_date !== 'string' || !Number.isFinite(Date.parse(row.updated_date))
+    || Object.keys(patch).some(key => row[key] !== patch[key]))
+    throw new Error('The saved review could not be verified. Reload before retrying.');
+  return row;
+}

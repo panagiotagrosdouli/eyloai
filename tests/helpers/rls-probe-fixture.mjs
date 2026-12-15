@@ -15,7 +15,13 @@ globalThis.fetch = async (resource, options) => {
   assert.ok(['profiles', ...WORKSPACE_EXPORT_TABLES].includes(table));
   assert.equal(options.method, undefined, 'RLS smoke must not mutate user rows');
   const caller = options.headers.authorization === 'Bearer fixture-token-0' ? ids[0] : ids[1];
-  const requested = url.searchParams.get('user_id').slice(3);
+  const [operator, requested] = url.searchParams.get('user_id').split('.');
+  assert.ok(['eq', 'neq'].includes(operator));
+  if (operator === 'neq') {
+    assert.equal(requested, caller);
+    if (mode === 'third-owner-leak' && table === 'notes') return Response.json([{ user_id: '00000000-0000-4000-8000-000000000003' }]);
+    return Response.json([]);
+  }
   if (mode === 'wrong-owner' && table === 'profiles' && requested === caller) return Response.json([{ user_id: ids[1] }]);
   if (mode === 'leak' && table === 'notes' && requested !== caller) return Response.json([{ user_id: requested }]);
   if (mode === 'one-sided' && table !== 'profiles' && caller === ids[1]) return Response.json([]);

@@ -1,3 +1,4 @@
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
@@ -8,6 +9,7 @@ import {
 import { searchOpenAlexAuthors, searchOpenAlexInstitutions, searchOpenAlexWorks } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { normalizeResearchGapCandidates } from '@/lib/research-gap-candidates.mjs';
+import { buildEyraAnalysisEvidence, assertEyraGeneratedPromptWithinBudget } from '@/lib/eyra-evidence-budget.mjs';
 
 const EXAMPLES = [
   'AI for drug discovery',
@@ -36,6 +38,10 @@ export default function ResearchBattlefield() {
   const analyze = async (q) => {
     const searchQuery = q || query;
     if (!searchQuery.trim()) return;
+    if (searchQuery.length > 500) {
+      setAnalysisError('Enter a research topic of at most 500 characters. Your question was not shortened.');
+      return;
+    }
     setQuery(searchQuery);
     setLoading(true);
     setReport(null);
@@ -44,9 +50,9 @@ export default function ResearchBattlefield() {
     try {
     // Providers fail independently: absence of a response is not evidence of zero research.
     const results = await Promise.allSettled([
-      searchOpenAlexAuthors(searchQuery, 10),
-      searchOpenAlexInstitutions(searchQuery, 6),
-      searchOpenAlexWorks(searchQuery, 8),
+      searchOpenAlexAuthors(searchQuery, 10, { throwOnError: true }),
+      searchOpenAlexInstitutions(searchQuery, 6, { throwOnError: true }),
+      searchOpenAlexWorks(searchQuery, 8, 'relevance', { throwOnError: true }),
       searchFundingOpportunities(searchQuery, 6),
     ]);
     const [researchers, institutions, papers] = results.slice(0, 3).map(result =>
@@ -72,17 +78,8 @@ export default function ResearchBattlefield() {
     }));
 
     // Step 2: AI analyzes ONLY the real data
-    const researcherContext = researchers.map((r, i) =>
-      `[R${i + 1}] ${r.name} — ${r.institution} — ${r.works_count} works, ${r.citation_count} citations — Areas: ${r.research_areas}`
-    ).join('\n');
-
-    const institutionContext = institutions.map((inst, i) =>
-      `[I${i + 1}] ${inst.name} (${inst.country}) — ${inst.works_count} works, ${inst.cited_by_count} citations`
-    ).join('\n');
-
-    const paperContext = papers.map((p, i) =>
-      `[P${i + 1}] "${p.title}" by ${p.authors} (${p.year}) — abstract excerpt: ${p.summary || 'not available'} — source: ${p.url}`
-    ).join('\n');
+    const { paperContext, researcherContext, institutionContext } =
+      buildEyraAnalysisEvidence(papers, researchers, institutions);
 
     const hasSufficientData = researchers.length > 0 || institutions.length > 0 || papers.length > 0;
 
@@ -90,7 +87,7 @@ export default function ResearchBattlefield() {
     if (hasSufficientData) {
       try {
         aiAnalysis = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are EYRA Research Landscape Analyzer. Analyze ONLY the retrieved records below — do NOT invent papers, names, institutions, statistics, findings, or citations.
+        prompt: assertEyraGeneratedPromptWithinBudget(`You are EYRA Research Landscape Analyzer. Analyze ONLY the retrieved records below — do NOT invent papers, names, institutions, statistics, findings, or citations.
 
 Field: "${searchQuery}"
 
@@ -109,7 +106,7 @@ For research_gaps, suggest at most 3 tentative research questions only when retr
 
 Also return: field_summary (2 sentences), competition_level ("Highly Competitive"|"Competitive"|"Emerging"|"Limited Data", a result-count heuristic), maturity ("Early Stage"|"Growing"|"Mature", a rough summary of retrieved publication years), opportunity_score (1-100 planning heuristic, not a probability or validated metric), trend_direction ("Rising"|"Stable"|"Declining", only a rough publication recency signal), key_trends (up to 3 observations tied to titles/years), strategic_entry_points (cautious next-step ideas, not claims of a gap), and eyra_verdict (one sentence that states evidence limits).
 
-Funding records are retrieved separately from an official source. Do not generate or recommend funding programs in this response.`,
+Funding records are retrieved separately from an official source. Do not generate or recommend funding programs in this response.`),
         response_json_schema: {
           type: 'object',
           properties: {
@@ -174,6 +171,7 @@ Funding records are retrieved separately from an official source. Do not generat
       {/* Header */}
       <div className="mb-6">
         <h1 className="eylo-page-heading">Research Landscape</h1>
+        {report && <button type="button" onClick={() => downloadResearchReport({ tool: 'research-landscape', query, analysis: report, sources: [...(report.top_papers || []), ...(report.top_researchers || []), ...(report.leading_institutions || []), ...(report.major_funders || [])], caveat: 'Search results are incomplete; inferred gaps are hypotheses.' })} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Export research report (JSON)</button>}
       </div>
 
       {/* Search */}

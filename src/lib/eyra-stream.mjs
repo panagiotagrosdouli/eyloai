@@ -1,13 +1,17 @@
 // SSE framing shared by the authenticated server relay and browser reader.
 // Limits apply to bytes received, including incomplete or malicious frames.
-export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024) {
+export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) {
   if (!body?.getReader) throw new Error('EYRA did not provide a response stream.');
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = ''; let bytes = 0; let ended = false;
+  const abortRead = () => { void reader.cancel(signal.reason).catch(() => {}); };
+  signal?.addEventListener('abort', abortRead, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const { value, done } = await reader.read();
+      signal?.throwIfAborted();
       if (done) { ended = true; buffer += decoder.decode(); }
       else { bytes += value.byteLength; if (bytes > maxBytes) throw new Error('EYRA stream exceeded its response budget.'); buffer += decoder.decode(value, { stream: true }); }
       let separator;
@@ -25,7 +29,16 @@ export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024) {
         break;
       }
     }
-  } finally { if (!ended) await reader.cancel().catch(() => {}); reader.releaseLock(); }
+  } finally {
+    signal?.removeEventListener('abort', abortRead);
+    if (!ended) {
+      // Cancellation closes the reader synchronously, but the underlying
+      // source may never acknowledge it. Completion, protocol errors and
+      // early consumer exit must not wait for that acknowledgement.
+      void reader.cancel().catch(() => {});
+    }
+    reader.releaseLock();
+  }
 }
 
 export async function relayEyraResponse(body, onDelta) {
@@ -39,7 +52,21 @@ export async function relayEyraResponse(body, onDelta) {
     } else if (event.type === 'response.completed') {
       if (event.response?.status !== 'completed') throw new Error('EYRA generation did not complete.');
       completed = event.response;
-    } else if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) {
+      // The provider terminal event confirms completion. Waiting for transport
+      // EOF can turn a finished answer into a later timeout or disconnect.
+      break;
+    } else if (event.type === 'response.incomplete') {
+      // Use only provider-defined enum values; never log upstream error text.
+      // OpenAI may exhaust the token budget before producing any visible text.
+      const reason = event.response?.incomplete_details?.reason;
+      if (reason === 'max_output_tokens') {
+        throw new Error('EYRA provider exhausted output tokens.');
+      }
+      if (reason === 'content_filter') {
+        throw new Error('EYRA provider stopped due to content filtering.');
+      }
+      throw new Error('EYRA generation did not complete.');
+    } else if (['error', 'response.failed'].includes(event.type)) {
       throw new Error('EYRA generation did not complete.');
     }
   }
@@ -47,4 +74,35 @@ export async function relayEyraResponse(body, onDelta) {
   const finalText = (completed.output || []).flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('\n').trim();
   if (!finalText || finalText.length > 40_000) throw new Error('EYRA completed without a valid final response.');
   return { text: finalText, response_id: completed.id, model: completed.model };
+}
+
+
+/**
+ * Read EYLO's relay protocol through its terminal event, not transport EOF.
+ * @param {ReadableStream<Uint8Array>} body
+ * @param {{signal?: AbortSignal, onDelta?: (delta: string) => void}} [options]
+ */
+export async function readEyraReply(body, { signal, onDelta } = {}) {
+  let characters = 0;
+  for await (const event of readEyraEvents(body, undefined, signal)) {
+    signal?.throwIfAborted();
+    if (event.type === 'delta') {
+      if (typeof event.delta !== 'string') throw new Error('EYRA returned an invalid text event.');
+      characters += event.delta.length;
+      if (characters > 40_000) throw new Error('EYRA response exceeded its text budget.');
+      onDelta?.(event.delta);
+    } else if (event.type === 'done') {
+      if (typeof event.text !== 'string' || !event.text.trim() || event.text.length > 40_000) {
+        throw new Error('EYRA did not confirm the completed response.');
+      }
+      return event.text;
+    } else if (event.type === 'error') {
+      // Server codes are allowlisted; never repeat arbitrary error messages.
+      const code = ['EYRA_INCOMPLETE', 'EYRA_STREAM_INCOMPLETE'].includes(event.code)
+        ? event.code : 'EYRA_STREAM_INCOMPLETE';
+      throw Object.assign(new Error('EYRA did not complete the response.'), { code });
+    }
+  }
+  signal?.throwIfAborted();
+  throw new Error('EYRA did not confirm the completed response.');
 }

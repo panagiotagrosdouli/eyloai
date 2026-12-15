@@ -5,6 +5,7 @@ import handler from '../api/eyra.js';
 const previousFetch = globalThis.fetch;
 const previousOpenAIKey = process.env.OPENAI_API_KEY;
 const previousSupabaseUrl = process.env.VITE_SUPABASE_URL;
+const previousServerSupabaseUrl = process.env.SUPABASE_URL;
 const previousPublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
@@ -15,6 +16,12 @@ const previousServerKeys = {
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   STRIPE_PRO_PRICE_ID: process.env.STRIPE_PRO_PRICE_ID,
   STRIPE_FOUNDER_PRICE_ID: process.env.STRIPE_FOUNDER_PRICE_ID,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  EYLO_ENVIRONMENT: process.env.EYLO_ENVIRONMENT,
+  EYLO_BILLING_TEST_ENABLED: process.env.EYLO_BILLING_TEST_ENABLED,
+  EYLO_STAGING_SUPABASE_REF: process.env.EYLO_STAGING_SUPABASE_REF,
+  EYLO_STAGING_CONFIRMED_REF: process.env.EYLO_STAGING_CONFIRMED_REF,
 };
 after(() => {
   globalThis.fetch = previousFetch;
@@ -22,6 +29,8 @@ after(() => {
   else process.env.OPENAI_API_KEY = previousOpenAIKey;
   if (previousSupabaseUrl === undefined) delete process.env.VITE_SUPABASE_URL;
   else process.env.VITE_SUPABASE_URL = previousSupabaseUrl;
+  if (previousServerSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = previousServerSupabaseUrl;
   if (previousPublishableKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
   else process.env.SUPABASE_PUBLISHABLE_KEY = previousPublishableKey;
   for (const [key, value] of Object.entries(previousServerKeys)) {
@@ -132,4 +141,59 @@ test('EYRA does not call the AI model after failed authentication', async () => 
   assert.equal(res.statusCode, 401);
   assert.equal(seen.length, 1);
   assert.equal(seen.some(url => url.includes('api.openai.com')), false);
+});
+
+
+test('EYRA distinguishes auth outages from rejected credentials without calling the model', async () => {
+  for (const status of [429, 500, 503]) {
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      calls++;
+      assert.match(String(url), /\/auth\/v1\/user$/);
+      assert.ok(options.signal instanceof AbortSignal);
+      return { ok: false, status };
+    };
+    const res = apiResponse();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { prompt: 'Hello' } }, res);
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.body.code, 'AUTH_UNAVAILABLE');
+    assert.equal(calls, 1);
+  }
+});
+
+test('EYRA bounds billing entitlement lookup and fails closed before model calls', async () => {
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
+  const stagingRef = 'abcdefghijklmnopqrst';
+  process.env.VERCEL_ENV = 'preview';
+  process.env.VITE_SUPABASE_URL = `https://${stagingRef}.supabase.co`;
+  process.env.SUPABASE_URL = `https://${stagingRef}.supabase.co`;
+  process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fixture';
+  process.env.STRIPE_PRO_PRICE_ID = 'price_fixturepro';
+  process.env.STRIPE_FOUNDER_PRICE_ID = 'price_fixturefounder';
+  process.env.EYLO_ENVIRONMENT = 'staging';
+  process.env.EYLO_BILLING_TEST_ENABLED = '1';
+  process.env.EYLO_STAGING_SUPABASE_REF = stagingRef;
+  process.env.EYLO_STAGING_CONFIRMED_REF = stagingRef;
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.cache, 'no-store');
+    if (String(url).endsWith('/auth/v1/user')) return { ok: true, json: async () => ({ id: 'test-user' }) };
+    assert.match(String(url), /\/rest\/v1\/billing_entitlements\?/);
+    throw new DOMException('fixture timeout', 'TimeoutError');
+  };
+  try {
+    const res = apiResponse();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { prompt: 'Hello' } }, res);
+    assert.equal(res.statusCode, 504);
+    assert.equal(res.body.code, 'UPSTREAM_TIMEOUT');
+    assert.equal(calls, 2);
+  } finally {
+    for (const key of Object.keys(previousServerKeys)) {
+      if (previousServerKeys[key] === undefined) delete process.env[key];
+      else process.env[key] = previousServerKeys[key];
+    }
+  }
 });

@@ -2,7 +2,7 @@ import '@/pages/landing.css';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '@/components/brand/BrandLogo';
-import Careers from './Careers';
+import { PublicCareerSearch } from './Careers';
 
 export default function PublicCareers() {
   return (
@@ -19,7 +19,7 @@ export default function PublicCareers() {
           </nav>
         </div>
       </header>
-      <Careers />
+      <PublicCareerSearch />
       <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] px-5 py-6 text-xs text-[var(--company-muted)] sm:px-9">
         <span>© {new Date().getFullYear()} EYLO</span>
         <Link to="/" className="hover:underline">About EYLO</Link>

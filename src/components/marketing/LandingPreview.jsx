@@ -36,7 +36,7 @@ const discoveries = [
 ];
 
 export default function LandingPreview() {
-  const [active, setActive] = useState("discover");
+  const [active, setActive] = useState("workspace");
   const buttons = useRef([]);
   function navigateTabs(event, index) {
     let next;
@@ -51,7 +51,7 @@ export default function LandingPreview() {
     buttons.current[next]?.focus();
   }
   return (
-    <figure className="relative min-w-0 py-5 lg:py-12">
+    <figure aria-label="EYLO interactive walkthrough" className="relative min-w-0 py-5 lg:py-12">
       <div
         className="pointer-events-none absolute -right-[8%] top-0 h-[60%] w-[72%] rounded-[70px] bg-[var(--company-tint)]"
         aria-hidden="true"
@@ -61,7 +61,7 @@ export default function LandingPreview() {
         aria-hidden="true"
       />
       <div className="relative overflow-hidden rounded-[20px] border border-[var(--company-border)] bg-[var(--company-surface)] shadow-[0_24px_75px_-25px_rgba(23,42,64,.25)]">
-        <div className="flex h-10 items-center justify-between border-b border-[var(--company-border)] bg-[var(--company-soft)] px-4">
+        <div className="flex h-10 items-center border-b border-[var(--company-border)] bg-[var(--company-soft)] px-4">
           <div className="flex gap-1.5" aria-hidden="true">
             {[0, 1, 2].map((dot) => (
               <span
@@ -70,9 +70,6 @@ export default function LandingPreview() {
               />
             ))}
           </div>
-          <span className="text-[10px] font-medium tracking-wide text-[var(--company-muted)]">
-            ONE CONNECTED WORKSPACE
-          </span>
         </div>
         <div className="grid sm:grid-cols-[126px_minmax(0,1fr)]">
           <aside
@@ -121,7 +118,7 @@ export default function LandingPreview() {
                   tabIndex={active === id ? 0 : -1}
                   onClick={() => setActive(id)}
                   onKeyDown={(event) => navigateTabs(event, index)}
-                  className={`min-h-9 rounded-md px-2 text-[11px] font-semibold transition sm:text-xs ${active === id ? "bg-[var(--company-surface)] text-[var(--company-muted)] shadow-sm" : "text-[var(--company-muted)] hover:text-[var(--company-ink)]"}`}
+                  className={`min-h-9 rounded-md px-2 text-[11px] font-semibold transition sm:text-xs ${active === id ? "bg-[var(--company-surface)] text-[var(--company-ink)] shadow-sm" : "text-[var(--company-muted)] hover:text-[var(--company-ink)]"}`}
                 >
                   {label}
                 </button>
@@ -188,7 +185,7 @@ export default function LandingPreview() {
                       Keep the thread.
                     </h2>
                     <p className="mt-3 text-xs leading-5 text-[var(--company-muted)]">
-                      Give your sources, notes and next steps a place to belong.
+                      Keep the sources, the choice and the next review together in your project.
                     </p>
                     <div className="mt-5 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4">
                       <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
@@ -201,15 +198,15 @@ export default function LandingPreview() {
                         {[
                           {
                             icon: BookOpen,
-                            label: "A library of saved sources",
+                            label: "Sources saved to the project",
                           },
                           {
                             icon: FileText,
-                            label: "Notes that connect your ideas",
+                            label: "Notes and rationale kept together",
                           },
                           {
                             icon: Check,
-                            label: "A clear plan for what comes next",
+                            label: "A review date and follow-up",
                           },
                         ].map(({ icon: Icon, label }) => (
                           <div
@@ -220,6 +217,36 @@ export default function LandingPreview() {
                             {label}
                           </div>
                         ))}
+                      </div>
+                      <div className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
+                            Example decision
+                          </span>
+                          <span className="rounded-full bg-[var(--company-tint)] px-2 py-1 text-[9px] font-semibold text-[var(--company-muted)]">
+                            Planning
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs font-semibold">
+                          Which pilot should we run first?
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {[
+                            ["Supports", "2"],
+                            ["Challenges", "1"],
+                            ["Context", "1"],
+                          ].map(([label, count]) => (
+                            <span
+                              key={label}
+                              className="rounded-full border border-[var(--company-border)] px-2 py-1 text-[9px] text-[var(--company-muted)]"
+                            >
+                              {label} {count}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="mt-3 text-[9px] leading-4 text-[var(--company-muted)]">
+                          Illustrative only. Sources are user-recorded, not AI-verified.
+                        </p>
                       </div>
                     </div>
                   </>
@@ -258,15 +285,12 @@ export default function LandingPreview() {
               </div>
             ))}
             <div className="mt-3 flex items-center gap-2 border-t border-[var(--company-border)] pt-3 text-[10px] text-[var(--company-muted)]">
-              <Layers3 size={13} aria-hidden="true" /> Discovery, thinking and
-              progress. Connected.
+              <Layers3 size={13} aria-hidden="true" /> Evidence, decisions and review.
+              Connected.
             </div>
           </div>
         </div>
       </div>
-      <figcaption className="relative mt-4 text-center text-[11px] leading-5 text-[var(--company-muted)]">
-        Illustrative product preview. Explore EYLO to use the platform.
-      </figcaption>
     </figure>
   );
 }

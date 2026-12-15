@@ -46,12 +46,22 @@ function validatePayload({ status, notes, draft }) {
 export function createGrantApplicationRepository(client, userId) {
   if (!client?.from || typeof userId !== 'string' || !userId) throw new TypeError('An authenticated database client is required.');
 
+  function verifyRow(row, opportunityId, projectId, version) {
+    if (!row || typeof row.id !== 'string' || !row.id
+      || row.user_id !== userId || row.saved_opportunity_id !== opportunityId
+      || row.project_id !== projectId || !Number.isSafeInteger(row.version)
+      || row.version < 1 || (version !== undefined && row.version !== version)) {
+      throw new Error('Grant application confirmation could not be verified. Reload before retrying.');
+    }
+    return row;
+  }
+
   async function get(opportunityId, projectId) {
     validatePair(opportunityId, projectId);
     const { data, error } = await client.from('grant_applications').select('*')
       .eq('user_id', userId).eq('saved_opportunity_id', opportunityId).eq('project_id', projectId).maybeSingle();
     if (error) throw error;
-    return data;
+    return data == null ? null : verifyRow(data, opportunityId, projectId);
   }
 
   async function save({ opportunityId, projectId, status, notes, draft, expectedVersion = null }) {
@@ -68,7 +78,7 @@ export function createGrantApplicationRepository(client, userId) {
       }).select('*').single();
       if (error?.code === '23505') throw new GrantApplicationConflictError('This project already has a draft for this opportunity. Reload it before saving.');
       if (error) throw error;
-      return data;
+      return verifyRow(data, opportunityId, projectId, 1);
     }
 
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new TypeError('Reload this grant draft before saving.');
@@ -77,7 +87,7 @@ export function createGrantApplicationRepository(client, userId) {
       .eq('version', expectedVersion).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw new GrantApplicationConflictError();
-    return data;
+    return verifyRow(data, opportunityId, projectId, expectedVersion + 1);
   }
 
   return { get, save };

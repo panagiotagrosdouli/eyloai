@@ -291,9 +291,9 @@ test('discovery proxy only accepts GET', async () => {
 
 test('discovery proxy never caches upstream errors or provider rate limits', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'rate limited' }), {
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'provider key xyz', message: 'private upstream detail' }), {
     status: 429,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'retry-after': '8' },
   });
   try {
     const response = createResponse();
@@ -301,6 +301,9 @@ test('discovery proxy never caches upstream errors or provider rate limits', asy
     assert.equal(response.statusCode, 429);
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.equal(response.headers['x-eylo-source'], 'openalex_works');
+    assert.equal(response.headers['retry-after'], '8');
+    assert.equal(response.payload.code, 'SOURCE_RATE_LIMITED');
+    assert.doesNotMatch(JSON.stringify(response.payload), /provider key xyz|private upstream detail/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -463,4 +466,44 @@ test('arXiv proxy still returns Atom XML content type with nosniff protection', 
   } finally {
     globalThis.fetch = before;
   }
+});
+
+for (const [provider, parameter] of [['arxiv','start'], ['crossref','offset'], ['semantic_scholar','offset']]) {
+  test(`${provider} page two requests a distinct bounded upstream offset`, async () => {
+    const old = globalThis.fetch;
+    let url;
+    globalThis.fetch = async input => { url = new URL(input); return new Response('unavailable', {status: 503}); };
+    try {
+      await handler({method:'GET',query:{provider,q:'robotics',page:'2',limit:'5'}},createResponse());
+      assert.equal(url.searchParams.get(parameter), '5');
+    } finally { globalThis.fetch = old; }
+  });
+}
+
+
+test('OpenAlex institution metadata uses a longer cache lifetime without caching errors', async () => {
+  const previous = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ results: [] }), { headers: { 'content-type': 'application/json' } });
+    const result = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, result);
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.headers['cache-control'], 'public, s-maxage=21600, stale-while-revalidate=600');
+    scholarlyResilience.reset();
+    globalThis.fetch = async () => new Response('limited', { status: 429 });
+    const failure = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_institutions', q: 'Athens', limit: '5' } }, failure);
+    assert.equal(failure.statusCode, 429);
+    assert.equal(failure.headers['cache-control'], 'no-store');
+  } finally { globalThis.fetch = previous; }
+});
+
+
+test('hosted shared cache lookup precedes runtime provider circuit and busy gate', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../api/discovery.js', import.meta.url), 'utf8');
+  const lookup = source.indexOf('const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey)');
+  const gate = source.indexOf('await scholarlyResilience.execute(provider');
+  assert.ok(lookup >= 0 && gate > lookup);
+  assert.match(source.slice(lookup, gate), /cache: 'SHARED_HIT'/);
 });

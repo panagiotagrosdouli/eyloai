@@ -25,8 +25,26 @@ test('warns of incomplete database coverage and undocumented exclusion reasons',
     screening: [{ paper_id: 'a', decision: 'exclude', reason: '   ' }],
   }, { libraryRowsShown: 100, listLimit: 100 });
   assert.equal(result.recorded, 1);
-  assert.ok(result.warnings.some(message => /loading limit/.test(message)));
+  assert.ok(result.warnings.some(message => /Older saved publications remain unloaded/.test(message)));
   assert.ok(result.warnings.some(message => /missing a researcher-authored reason/.test(message)));
+});
+
+test('a completed paged Library does not keep warning that older sources are omitted', () => {
+  const result = auditReviewMethods({ screening: [{ paper_id: 'a', decision: 'include' }] }, {
+    libraryRowsShown: 100,
+    listLimit: 100,
+    hasMoreLibraryPapers: false,
+  });
+  assert.ok(!result.warnings.some(message => /older publications/.test(message)));
+});
+
+test('an unfinished paged Library clearly warns when older publications remain', () => {
+  const result = auditReviewMethods({ screening: [{ paper_id: 'a', decision: 'include' }] }, {
+    libraryRowsShown: 150,
+    listLimit: 100,
+    hasMoreLibraryPapers: true,
+  });
+  assert.ok(result.warnings.some(message => /Older saved publications remain unloaded/.test(message)));
 });
 
 test('empty or undecided screening is not treated as completed decisions', () => {

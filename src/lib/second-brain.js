@@ -4,10 +4,13 @@
 
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
-import { makeEyraCacheKey } from '@/lib/eyra-cache-key.mjs';
+import { clearEyraCache, makeEyraCacheKey, rememberEyraCacheValue, resetEyraCacheForOwner } from '@/lib/eyra-cache-key.mjs';
+import { formatWorkspaceCoverage } from '@/lib/eyra-workspace-coverage.mjs';
+import { normalizeDailyMission } from '@/lib/eyra-personalization-contract.mjs';
 
 // A mission must never be reused across different accounts on the same browser.
 const dailyMissionCache = new Map();
+let dailyMissionCacheOwnerId = null;
 
 /**
  * Build the full user knowledge profile from all data sources.
@@ -84,6 +87,7 @@ function buildContextString(profile) {
   
   const lines = [
     `USER PROFILE`,
+    formatWorkspaceCoverage(profile.workspaceStatus, profile.workspaceWarnings),
     `User type: ${user?.user_type || 'researcher'}`,
     `Organization: ${user?.organization || 'Not specified'} | Country: ${user?.country || 'Not specified'}`,
     `Research Interests: ${user?.research_interests || 'Not yet specified — learn from activity below'}`,
@@ -131,8 +135,22 @@ function buildContextString(profile) {
  * Cached in user-scoped volatile memory per day and profile.
  */
 export async function getDailyMission(profile) {
-  const session = await getUsableSession({ required: true, validate: true });
-  const cacheKey = makeEyraCacheKey('daily-mission', session.user.id, profile.contextString);
+  let session;
+  try {
+    session = await getUsableSession({ required: true, validate: true });
+  } catch (error) {
+    clearEyraCache(dailyMissionCache);
+    dailyMissionCacheOwnerId = null;
+    throw error;
+  }
+  if (!session?.user?.id) {
+    clearEyraCache(dailyMissionCache);
+    dailyMissionCacheOwnerId = null;
+    throw new Error('Sign in to access a personalized daily mission.');
+  }
+  const userId = session.user.id;
+  dailyMissionCacheOwnerId = resetEyraCacheForOwner(dailyMissionCache, dailyMissionCacheOwnerId, userId);
+  const cacheKey = makeEyraCacheKey('daily-mission', userId, profile.contextString);
   const cached = dailyMissionCache.get(cacheKey);
   if (cached) return cached;
 
@@ -174,8 +192,9 @@ Respond as JSON:
     },
   });
 
-  dailyMissionCache.set(cacheKey, result);
-  return result;
+  const mission = normalizeDailyMission(result);
+  if (dailyMissionCacheOwnerId === userId) rememberEyraCacheValue(dailyMissionCache, cacheKey, mission);
+  return mission;
 }
 
 /**

@@ -1,16 +1,19 @@
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { searchSourcePage } from '@/lib/universal-search-domain.mjs';
+import { getUsableSession, invalidateAuthentication, requireSupabase } from '@/lib/supabaseClient';
+import { environment } from '@/lib/config/env';
+import { sessionRequest, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
+import { searchWorkspaceForOwner } from '@/lib/workspace-search-session.mjs';
 export { searchSourcePage } from '@/lib/universal-search-domain.mjs';
 
 export async function searchWorkspaceSource(options) {
-  const session = await getUsableSession({ required: true, validate: true });
-  if (!session?.user?.id) throw Object.assign(new Error('Sign in to search your workspace.'), { code: 'AUTH_REQUIRED' });
-  return searchSourcePage({
-    ...options,
-    rpc: (name, args, signal) => {
-      let request = requireSupabase().rpc(name, args);
-      if (signal && typeof request.abortSignal === 'function') request = request.abortSignal(signal);
-      return request;
-    },
+  const { ownerId, signal: callerSignal } = options;
+  callerSignal?.throwIfAborted();
+  const timeout = AbortSignal.timeout(15000);
+  const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
+  return searchWorkspaceForOwner({
+    options: { ...options, signal }, ownerId, config: environment,
+    request: (url, init, expectedUserId) => sessionRequest(url, init, {
+      auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
+    }),
+    readJson: readProtectedJson,
   });
 }

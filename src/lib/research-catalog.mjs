@@ -1,12 +1,20 @@
-export const RESEARCH_CATALOG_KEY = 'eylo.research-data-catalog.v1';
 export const RESEARCH_CATALOG_LIMIT = 100;
+const LEGACY_RESEARCH_CATALOG_KEY = 'eylo.research-data-catalog.v1';
 
+/** Legacy key retained only so account deletion can clean pre-cloud browser data. */
 export function researchCatalogStorageKey(userId) {
   if (typeof userId !== 'string' || !userId.trim() || userId.length > 200) return null;
-  return `${RESEARCH_CATALOG_KEY}:${encodeURIComponent(userId.trim())}`;
+  return `${LEGACY_RESEARCH_CATALOG_KEY}:${encodeURIComponent(userId.trim())}`;
 }
 
-function validateEntry(entry) {
+/** Do not expose a previously loaded account's metadata while another owner loads. */
+export function getResearchCatalogEntriesForOwner(snapshot, owner) {
+  if (typeof owner !== 'string' || !owner || snapshot?.owner !== owner || !Array.isArray(snapshot.entries)) return [];
+  return snapshot.entries;
+}
+
+/** Validate the metadata accepted by both the client and the database. */
+export function normalizeResearchCatalogEntry(entry) {
   const fileName = String(entry?.fileName || '').trim();
   if (!fileName || fileName.length > 255 || /[\u0000-\u001f]/.test(fileName)) {
     throw new Error('Catalog entries need a valid file name of 255 characters or fewer.');
@@ -30,68 +38,56 @@ function validateEntry(entry) {
   const addedAt = String(entry.addedAt || '');
   if (!Number.isFinite(Date.parse(addedAt))) throw new Error('Catalog entries need a valid saved date.');
   const id = String(entry.id || '');
-  if (!id || id.length > 100) throw new Error('Catalog entries need a valid identifier.');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error('Catalog entries need a valid identifier.');
+  }
   return { id, fileName, sha256, byteLength: entry.byteLength, rowCount: entry.rowCount, columnCount: entry.columnCount, addedAt };
 }
 
-/** Read bounded metadata from browser storage; never repairs corrupt data silently. */
-export function readResearchCatalog(storage = globalThis.localStorage, key = RESEARCH_CATALOG_KEY) {
-  if (!storage?.getItem) throw new Error('This browser does not provide local catalog storage.');
-  const raw = storage.getItem(key);
-  if (raw == null || raw === '') return [];
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch {
-    throw new Error('The local catalog could not be read. Export or clear the damaged catalog before continuing.');
-  }
-  if (!Array.isArray(parsed) || parsed.length > RESEARCH_CATALOG_LIMIT) {
-    throw new Error('The local catalog is malformed or exceeds its entry limit.');
-  }
-  const entries = parsed.map(validateEntry);
-  if (new Set(entries.map((item) => item.id)).size !== entries.length) {
-    throw new Error('The local catalog contains duplicate entry identifiers. Clear the damaged catalog before continuing.');
-  }
-  return entries.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-}
-
-/** Add only bounded metadata. Re-adding the same fingerprint is idempotent. */
-export function addResearchCatalogEntry(storage, entry, key = RESEARCH_CATALOG_KEY) {
-  const candidate = validateEntry(entry);
-  const existing = readResearchCatalog(storage, key);
-  if (candidate.sha256 && existing.some((item) => item.sha256 === candidate.sha256)) {
-    return { entries: existing, added: false, duplicate: true };
-  }
-  if (existing.length >= RESEARCH_CATALOG_LIMIT) {
-    throw new Error(`The local catalog is full (${RESEARCH_CATALOG_LIMIT} entries). Remove an entry before adding another.`);
-  }
-  const entries = [candidate, ...existing];
-  try { storage.setItem(key, JSON.stringify(entries)); } catch {
-    throw new Error('The browser could not save this catalog entry. Free local storage or remove older entries and retry.');
-  }
-  return { entries, added: true, duplicate: false };
-}
-
-export function removeResearchCatalogEntry(storage, id, key = RESEARCH_CATALOG_KEY) {
-  const entries = readResearchCatalog(storage, key).filter((item) => item.id !== id);
-  storage.setItem(key, JSON.stringify(entries));
-  return entries;
-}
-
-export function clearResearchCatalog(storage, key = RESEARCH_CATALOG_KEY) {
-  if (!storage?.removeItem) throw new Error('This browser does not provide local catalog storage.');
-  storage.removeItem(key);
-}
-
-/** Export metadata only, with an explicit warning that metadata can still be sensitive. */
+/** Export only user-selected metadata; the CSV contents are never included. */
 export function exportResearchCatalogJson(entries) {
-  const safeEntries = (Array.isArray(entries) ? entries : []).map(validateEntry);
+  const safeEntries = (Array.isArray(entries) ? entries : []).map(normalizeResearchCatalogEntry);
   if (safeEntries.length > RESEARCH_CATALOG_LIMIT) throw new Error(`Catalog export exceeds the ${RESEARCH_CATALOG_LIMIT}-entry limit.`);
   if (new Set(safeEntries.map((item) => item.id)).size !== safeEntries.length) throw new Error('Catalog export contains duplicate entry identifiers.');
   return JSON.stringify({
-    format: 'eylo-local-research-catalog-v1',
+    format: 'eylo-research-catalog-v2',
     exportedAt: new Date().toISOString(),
     rawDataIncluded: false,
     anonymityGuaranteed: false,
     entries: safeEntries,
-    scope: 'Browser-local dataset file metadata and optional SHA-256 fingerprints; source rows are never stored or included.',
+    scope: 'User-scoped EYLO cloud catalog metadata and optional SHA-256 fingerprints; source rows are never stored or included.',
   }, null, 2);
+}
+
+/** Validate the bounded catalog before presenting it as saved metadata. */
+export function verifyResearchCatalogRows(rows) {
+  if (!Array.isArray(rows) || rows.length > RESEARCH_CATALOG_LIMIT) throw new Error('Catalog response could not be verified.');
+  const entries = rows.map(row => normalizeResearchCatalogEntry({ ...row, addedAt: row?.addedAt || row?.created_date }));
+  if (new Set(entries.map(row => row.id)).size !== entries.length) throw new Error('Catalog response contains duplicate identifiers.');
+  return entries;
+}
+
+/** Generic entity creation assigns a database ID; compare the submitted metadata, not the temporary ID. */
+export function verifyResearchCatalogSave(saved, expected) {
+  const [entry] = verifyResearchCatalogRows([saved]);
+  const intended = normalizeResearchCatalogEntry(expected);
+  for (const key of ['fileName', 'sha256', 'byteLength', 'rowCount', 'columnCount']) {
+    if (entry[key] !== intended[key]) throw new Error('Catalog save could not be verified. Reload before retrying.');
+  }
+  if (Date.parse(entry.addedAt) !== Date.parse(intended.addedAt)) throw new Error('Catalog save timestamp could not be verified. Reload before retrying.');
+  return entry;
+}
+
+/** A refreshed entry must match both the receipt identity and its metadata. */
+export function verifyResearchCatalogRefresh(rows, saved) {
+  const entries = verifyResearchCatalogRows(rows);
+  const matching = entries.find(entry => entry.id === saved?.id);
+  if (!matching) throw new Error('Saved entry was not found in the loaded catalog.');
+  return verifyResearchCatalogSave(matching, saved);
+}
+
+export function verifyResearchCatalogDelete(receipt, id) {
+  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || receipt.id !== id) {
+    throw new Error('Catalog deletion could not be verified. Reload before retrying.');
+  }
 }

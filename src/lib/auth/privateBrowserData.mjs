@@ -1,4 +1,7 @@
 import { researchCatalogStorageKey } from "../research-catalog.mjs";
+import { clearDeletedDiscoveryBrowserData } from "../discovery-browser-storage.mjs";
+import { removeDirectoryState } from "../product-directory-state.mjs";
+import { masterRoadmapStorageKey } from "../master-development-roadmap.mjs";
 const OWNER = "eylo:legacy-private-cache-owner:v1";
 const LEGACY_PREFIXES = [
   "eyra_future_me_",
@@ -29,7 +32,10 @@ export function clearDeletedOwnerBrowserData(local, session, userId) {
   const catalogKey = researchCatalogStorageKey(userId);
   if (!catalogKey) throw new Error("Expected deleted account identity.");
   local.removeItem(catalogKey);
+  local.removeItem(masterRoadmapStorageKey(userId));
   local.removeItem("eylo:offline:v1:" + userId);
+  removeDirectoryState(userId, local);
+  clearDeletedDiscoveryBrowserData(local, userId);
   const conversationKey = `eyra:conversation:v3:${encodeURIComponent(userId)}`;
   const prefixes = [
     `eylo:notes:draft:${userId}:`,

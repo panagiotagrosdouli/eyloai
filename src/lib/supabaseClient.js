@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { environment } from '@/lib/config/env';
+import { verifyUserOnce } from '@/lib/auth/sessionVerification.mjs';
+import { SessionChangedError } from '@/lib/auth/sessionRequest.mjs';
 
 export const isSupabaseConfigured = environment.ok;
 export const AUTH_REQUIRED_EVENT = 'eylo:auth-required';
@@ -13,19 +15,9 @@ export class AuthenticationRequiredError extends Error {
   }
 }
 
-// Use the configured Supabase project directly for authentication and data.
-// The historical /supabase Vercel rewrite is hard-coded to one project and may
-// silently send credentials to the wrong tenant if environment settings change.
-// A matching-project gateway may still be used by explicitly configuring it.
-const gatewayProjectUrl = 'https://kbzjngpzxpniaumlupaa.supabase.co';
-const allowGateway = import.meta.env.PROD
-  && typeof window !== 'undefined'
-  && environment.values.VITE_SUPABASE_URL === gatewayProjectUrl
-  && import.meta.env.VITE_SUPABASE_USE_PROXY === 'true';
-
-const supabaseUrl = allowGateway
-  ? `${window.location.origin}/supabase`
-  : environment.values.VITE_SUPABASE_URL;
+// Always use the configured tenant directly. A static cross-environment proxy
+// can bypass tenant validation; no requests are routed through that gateway.
+const supabaseUrl = environment.values.VITE_SUPABASE_URL;
 
 const SUPABASE_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -49,34 +41,12 @@ async function fetchWithTimeout(input, init = {}) {
   }
 }
 
-const gatewayFetch = async (input, init) => {
-  const url = typeof input === 'string' ? input : input.url;
-  if (!allowGateway || !url.startsWith(`${window.location.origin}/supabase/`)) {
-    return fetchWithTimeout(input, init);
-  }
-  const directUrl = url.replace(
-    `${window.location.origin}/supabase/`,
-    `${environment.values.VITE_SUPABASE_URL}/`,
-  );
-  try {
-    const response = await fetchWithTimeout(input, init);
-    const type = response.headers.get('content-type') || '';
-    if ([404, 502, 503, 504].includes(response.status) && !type.includes('application/json')) {
-      return fetchWithTimeout(directUrl, init);
-    }
-    return response;
-  } catch (error) {
-    if (error?.name === 'AbortError') throw error;
-    return fetchWithTimeout(directUrl, init);
-  }
-};
-
 export const supabase = isSupabaseConfigured
   ? createClient(
       supabaseUrl,
       environment.values.VITE_SUPABASE_ANON_KEY,
       {
-        global: { fetch: gatewayFetch },
+        global: { fetch: fetchWithTimeout },
         auth: {
           persistSession: true,
           autoRefreshToken: true,
@@ -147,18 +117,32 @@ export async function getUsableSession({
   forceRefresh = false,
   required = true,
   validate = false,
+  expectedUserId = undefined,
+  signal = undefined,
 } = {}) {
   const client = requireSupabase();
+  const assertCurrentAccount = async () => {
+    signal?.throwIfAborted();
+    if (expectedUserId) {
+      const current = await client.auth.getSession();
+      signal?.throwIfAborted();
+      if (current.error) throw current.error;
+      if (current.data?.session?.user?.id !== expectedUserId) throw new SessionChangedError();
+    }
+  };
+  await assertCurrentAccount();
 
   let result = forceRefresh
     ? await client.auth.refreshSession()
     : await client.auth.getSession();
+  await assertCurrentAccount();
   let session = result.data?.session ?? null;
 
   // An anonymous visitor has no refresh token. Do not attempt to refresh
   // an absent session: a missing session is normal, not an auth outage.
   if (!forceRefresh && session && (result.error || expiresSoon(session))) {
     result = await client.auth.refreshSession();
+    await assertCurrentAccount();
     session = result.data?.session ?? null;
   }
 
@@ -173,11 +157,12 @@ export async function getUsableSession({
   }
 
   if (validate) {
-    const verified = await client.auth.getUser(session.access_token);
+    const verified = await verifyUserOnce(session.access_token, token => client.auth.getUser(token));
+    await assertCurrentAccount();
     if (verified.error || !verified.data?.user) {
       if (verified.error && isTransientAuthError(verified.error)) throw verified.error;
       if (!forceRefresh) {
-        const refreshed = await getUsableSession({ forceRefresh: true, required, validate: true });
+        const refreshed = await getUsableSession({ forceRefresh: true, required, validate: true, expectedUserId, signal });
         if (refreshed) return refreshed;
       }
       return authenticationFailure(
@@ -196,8 +181,15 @@ export async function getUsableSession({
  * Invalidate a token rejected by a protected server endpoint and notify the
  * router to send the user through a clean sign-in flow.
  */
-export async function invalidateAuthentication(cause) {
+export async function invalidateAuthentication(cause, rejectedAccessToken) {
   const client = requireSupabase();
+  if (rejectedAccessToken) {
+    const current = await client.auth.getSession();
+    if (current.error) throw current.error;
+    if (current.data?.session?.access_token !== rejectedAccessToken) {
+      return new SessionChangedError();
+    }
+  }
   try {
     await client.auth.signOut({ scope: 'local' });
   } catch {

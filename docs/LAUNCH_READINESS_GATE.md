@@ -18,6 +18,9 @@ This is a release **gate**, not a claim that EYLO is already production-ready. K
 
 ## Gate C — Two-user Supabase acceptance test
 
+Before hosted acceptance, run `scripts/backend-contract-readiness.sql` on the owner-confirmed target using a trusted database operator and export only its JSON metadata result. Run `npm run db:backend-contract -- <report.json>` against that result. Missing RPC signatures, unsafe anonymous execution, missing memory tables/RLS or supervision columns block this preflight. The disposable PostgreSQL CI exercises positive and negative controls; it cannot substitute for hosted two-account acceptance. A metadata pass never authorizes production changes.
+
+
 **Use a separate, owner-confirmed staging Supabase project and two disposable accounts.** Independently verify its identity and the matching Preview deployment. Never run acceptance writes against live EYLO (`kbzjngpzxpniaumlupaa`) or the unrelated connected project (`umzrggayitzfgrrofjnw`).
 
 1. Register test account A and test account B; verify login, logout, password reset and session expiration.

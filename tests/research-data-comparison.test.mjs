@@ -120,6 +120,26 @@ test('grouped comparison CSV exports bounded aggregates without source rows', ()
   assert.match(csv, /no group test, population inference, or causal claim/);
 });
 
+test('Data Lab comparison CSV neutralizes formulas after Unicode whitespace and control prefixes', () => {
+  const csv = exportResearchDataComparisonCsv({
+    available: true,
+    kind: 'numeric-by-category',
+    numericColumn: 'value',
+    categoryColumn: 'group',
+    pairs: 4,
+    incomplete: 0,
+    minimumGroupSize: 1,
+    hasSuppressedGroups: false,
+    totalGroups: 4,
+    groups: ['\t=1+1', '\u00a0+1+1', '\uFEFF@SUM(1,1)', '\n-1+1'].map(category => ({ category })),
+  });
+
+  assert.ok(csv.includes("\"'\t=1+1\""));
+  assert.ok(csv.includes("\"'\u00a0+1+1\""));
+  assert.ok(csv.includes("\"'\uFEFF@SUM(1,1)\""));
+  assert.ok(csv.includes("\"'\n-1+1\""));
+});
+
 test('correlation handles zero linear association in a nonlinear U-shaped relationship', () => {
   const result = compareResearchNumericColumns(parseResearchCsv('x,y\n-1,1\n0,0\n1,1'), 'x', 'y', { minimumCellSize: 1 });
   assert.equal(result.available, true);
@@ -212,4 +232,31 @@ test('comparison export is rectangular valid CSV and documents disclosure limits
   const parsed = parseResearchCsv(csv);
   assert.ok(parsed.rows.every(row => row.length === 7));
   assert.match(csv, /Aggregate output does not guarantee anonymity/);
+});
+
+test('Pearson correlation and scatter positions are invariant to a high representable offset', () => {
+  const offset = 9_007_199_254_740_900;
+  const rows = [0, 1, 2, 3].map(step => `${offset + step},${step}`).join('\n');
+  const data = parseResearchCsv(`timestamp,elapsed\n${rows}`);
+  const result = compareResearchNumericColumns(data, 'timestamp', 'elapsed', { minimumCellSize: 1 });
+  assert.equal(result.available, true);
+  assert.ok(Math.abs(result.pearsonR - 1) <= 2 * Number.EPSILON, `expected r=1 for x=y+c, got ${result.pearsonR}`);
+  assert.deepEqual(result.scatterSample.map(({ xPosition, yPosition }) => [xPosition, yPosition]),
+    [0, 1 / 3, 2 / 3, 1].map(position => [position, position]));
+});
+
+test('sample standard deviation is invariant to near-limit positive and negative offsets', () => {
+  const offset = 9_007_199_254_740_989;
+  const positive = [0, 1, 2].map(step => `positive,${offset + step}`);
+  const negative = [0, 1, 2].map(step => `negative,${-offset - step}`);
+  const data = parseResearchCsv(`series,reading\n${[...positive, ...negative].join('\n')}`);
+  const comparison = summarizeResearchNumericByCategory(data, 'reading', 'series', { minimumGroupSize: 1 });
+  assert.equal(comparison.available, true);
+  assert.deepEqual(comparison.groups.map(({ category, mean, median, sampleStandardDeviation }) =>
+    [category, mean, median, sampleStandardDeviation]), [
+    ['negative', -offset - 1, -offset - 1, 1],
+    ['positive', offset + 1, offset + 1, 1],
+  ]);
+  const [univariate] = summarizeResearchData(parseResearchCsv(`reading\n${positive.map(line => line.split(',')[1]).join('\n')}`), { minimumCellSize: 1 });
+  assert.equal(univariate.statistics.sampleStandardDeviation, 1);
 });

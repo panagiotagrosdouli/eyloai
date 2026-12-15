@@ -29,7 +29,9 @@ test('EYRA does not leak raw upstream exception messages into server logs', asyn
       headers: { authorization: 'Bearer simulated-disposable-token' },
       body: { prompt: privateText },
     }, res);
-    assert.equal(res.code, 500);
+    assert.equal(res.code, 503);
+    assert.equal(res.body.code, 'AUTH_UNAVAILABLE');
+    assert.ok(lines.length > 0, 'Sanitized upstream failure must be logged');
     assert.equal(JSON.stringify(lines).includes(privateText), false);
     assert.equal(JSON.stringify(res.body).includes(privateText), false);
   } finally {

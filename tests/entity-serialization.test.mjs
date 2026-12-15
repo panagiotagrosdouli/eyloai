@@ -47,3 +47,28 @@ test('entity filters target JSONB data instead of nonexistent table columns', ()
   assert.equal(applyEntityFilters(query, { project_id: 'project-1' }), query);
   assert.deepEqual(calls, [{ column: 'data', value: { project_id: 'project-1' } }]);
 });
+
+test('legacy business columns do not flatten canonical arrays or replace trusted identity/version', () => {
+  const record = rowToEntity({ id: 'trusted', user_id: 'owner', version: 3,
+    title: 'Legacy title', authors: '["A","B"]',
+    data: { id: 'forged', version: 99, title: 'Canonical title', authors: ['A','B'] },
+  });
+  assert.equal(record.id, 'trusted');
+  assert.equal(record.version, 3);
+  assert.equal(record.title, 'Canonical title');
+  assert.deepEqual(record.authors, ['A','B']);
+  assert.equal(rowToEntity({ id: 'old', title: 'Unbridged legacy', data: {} }).title, 'Unbridged legacy');
+});
+
+test('owner receipts read only the database identity and never serialize it', () => {
+  const data = { user_id: 'invented', version: 42, title: 'Snapshot' };
+  const entity = rowToEntity({ id: 'real', user_id: 'owner-a', data });
+  assert.equal(entity.user_id, 'owner-a');
+  assert.equal(entity.version, undefined);
+  assert.equal(rowToEntity({ id: 'real', data }).user_id, undefined);
+  assert.equal(rowToEntity({ id: 'real', user_id: 'owner-b', data }).user_id, 'owner-b');
+  assert.equal(Object.hasOwn({ ...entity }, 'user_id'), false);
+  assert.equal(JSON.stringify(entity).includes('owner-a'), false);
+  assert.throws(() => { entity.user_id = 'owner-b'; }, TypeError);
+  assert.deepEqual(splitPayload(entity), { data: { title: 'Snapshot' } });
+});
