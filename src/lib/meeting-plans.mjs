@@ -1,6 +1,6 @@
 import moment from 'moment';
 
-function parseMeetingDate(value) {
+export function parseMeetingDate(value) {
   if (typeof value !== 'string') return null;
 
   const date = value.trim();

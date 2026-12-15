@@ -152,3 +152,34 @@ test('review survives JSONB key reordering but not changed values', () => {
   context.requirements.deadline.value = '2099';
   assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
 });
+
+test('grant provenance rejects coerced fields, sparse lists and unrecognized keys', () => {
+  for (const change of [
+    raw => { raw.deadline.value = ['1 December 2027.']; },
+    raw => { raw.deadline.evidence_quote = ['Deadline: 1 December 2027.']; },
+    raw => { raw.deadline.section_or_page = null; },
+    raw => { raw.deadline.extra = 'unsupported'; },
+    raw => { delete raw.deadline.section_or_page; },
+    raw => { raw.eligibility = Array(1); },
+  ]) {
+    const raw = requirements();
+    change(raw);
+    assert.throws(() => validateGrantRequirements(raw, callText), /grant_requirements_invalid/);
+  }
+  assert.throws(() => validateGrantRequirements(requirements(), [callText]), /grant_requirement_quote_unverified/);
+});
+
+test('grant provenance never validates a fabricated suffix by truncating the evidence quote', () => {
+  const raw = requirements();
+  const prefix = 'a'.repeat(4000);
+  raw.deadline = { value: 'a', classification: 'direct', evidence_quote: prefix + ' invented suffix', section_or_page: '' };
+  assert.throws(() => validateGrantRequirements(raw, callText + prefix), /grant_requirements_invalid/);
+});
+
+test('critical requirement approval must enumerate actual requirement identifiers', () => {
+  const context = confirmedContext();
+  context.confirmed_requirement_ids = grantCriticalRequirementIds(context.requirements).join(',');
+  assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
+  context.confirmed_requirement_ids = [...grantCriticalRequirementIds(context.requirements), 'invented'];
+  assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
+});

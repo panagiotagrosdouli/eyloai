@@ -1,5 +1,14 @@
 # EYLO Execution State
 
+## Integration checkpoint — 2026-12-15
+
+- Main observed at `1c433d7eea7fa1c8442f807c6107d3aa0c77f1a3`: #1070, #1052, #1053, #1043, #1051, #1050, #1040, #1037, #1038, #1069, #1072 and #1071 are merged. #1071 was observed merged while its exact-head CI was pending; exact combined main verification is still outstanding.
+- Proposal schema now includes 35 editable sections, not the complete 65-section target. Existing citation guards remain in source. No hosted acceptance claim.
+- #940 and #1049 have been refreshed on the new main; their new heads require CI. #1041 tracker candidate includes a scope note; the immutable historical inventory remains unchanged.
+- GitHub Pages deployment on `6a080693cbcaeed7b28db78c87c80de5b6f8224c` failed at configure-pages with a 404 (site missing or not configured); the frontend build passed. No hosting setting changed. Production remains NO-GO / NOT VERIFIED.
+
+The entries below are historical checkpoints, not current main or current test status.
+
 - Updated: 2026-12-01 (Europe/Athens)
 - Working branch: `codex/eylo-execution-baseline`
 - Base: `main`

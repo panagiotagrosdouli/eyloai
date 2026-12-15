@@ -1,3 +1,4 @@
+import PortableNotesExport from '@/components/notes/PortableNotesExport.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -506,6 +507,7 @@ function OwnedNotes({ user }) {
             <button type="button" onClick={() => setActiveTag('')} aria-pressed={!activeTag} className={`rounded-full border px-2 py-1 text-[11px] ${!activeTag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>All tags</button>
             {availableTags.map(tag => <button type="button" key={tag} onClick={() => setActiveTag(activeTag === tag ? '' : tag)} aria-pressed={activeTag === tag} className={`rounded-full border px-2 py-1 text-[11px] ${activeTag === tag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>{tag}</button>)}
           </div>}
+          <PortableNotesExport notes={visibleNotes} owner={user.id} disabled={loading || saving || Boolean(error)} />
           {loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading notes…</p>
             : visibleNotes.length ? <ul className="space-y-1">{visibleNotes.map(note => <li key={note.id}>
               <button type="button" onClick={() => void chooseNote(note)} aria-current={selected?.id === note.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === note.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}>

@@ -1,9 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-const BLOCKED_PROJECT_REFS = new Set([
-  'kbzjngpzxpniaumlupaa', // Existing EYLO production — never probe with disposable test writes.
-  'umzrggayitzfgrrofjnw', // Unrelated connected Supabase project.
-]);
+import { verifyStagingConfig } from './verify-staging-config.mjs';
 
 export const WORKSPACE_SCHEMA_CONTRACTS = Object.freeze([
   { table: 'profiles', columns: 'user_id,data' },
@@ -24,19 +21,35 @@ export const WORKSPACE_SCHEMA_CONTRACTS = Object.freeze([
  * This prevents accidentally probing live EYLO or the unrelated connected tenant.
  * No secrets, tokens, URLs or customer records are ever printed.
  */
+// This is an accidental-target/credential guard, not token signature verification.
+function decodeJwt(token) {
+  const segments = token.split('.');
+  if (segments.length !== 3 || segments.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) return null;
+  try {
+    const header = JSON.parse(Buffer.from(segments[0], 'base64url').toString('utf8'));
+    const claims = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
+    if (!header || typeof header.alg !== 'string' || header.alg.toLowerCase() === 'none' || !claims || typeof claims !== 'object') return null;
+    return claims;
+  } catch { return null; }
+}
+
 export function assertStagingSchemaConfig(env) {
-  const ref = String(env.EYLO_STAGING_SUPABASE_REF || '');
-  const confirmed = String(env.EYLO_STAGING_CONFIRMED_REF || '');
-  const url = String(env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const url = String(env.VITE_SUPABASE_URL || '');
   const publicKey = String(env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY || '');
   const bearer = String(env.EYLO_STAGING_TEST_JWT || '');
-  if (env.EYLO_ENVIRONMENT !== 'staging'
-    || !/^[a-z0-9]{20}$/.test(ref)
-    || ref !== confirmed
-    || BLOCKED_PROJECT_REFS.has(ref)
-    || url !== `https://${ref}.supabase.co`
-    || !publicKey || !bearer) {
-    throw new Error('An owner-confirmed, isolated staging Supabase URL, public key, and disposable test-user token are required. Production and unrelated projects are forbidden.');
+  const staging = verifyStagingConfig({ ...env, VITE_SUPABASE_ANON_KEY: publicKey });
+  const publicClaims = publicKey.startsWith('sb_publishable_') ? null : decodeJwt(publicKey);
+  const validPublicKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(publicKey)
+    || (publicClaims?.role === 'anon' && publicClaims.ref === staging.projectRef);
+  const claims = decodeJwt(bearer);
+  const authenticatedAudience = claims?.aud === 'authenticated'
+    || (Array.isArray(claims?.aud) && claims.aud.includes('authenticated'));
+  const validTestUser = claims?.role === 'authenticated' && authenticatedAudience
+    && claims.iss === url + '/auth/v1' && claims.is_anonymous !== true
+    && typeof claims.sub === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(claims.sub)
+    && Number.isFinite(claims.exp) && claims.exp > Date.now() / 1000;
+  if (!staging.ok || !validPublicKey || !validTestUser) {
+    throw new Error('An owner-confirmed, isolated staging Supabase URL, public key, and unexpired matching disposable test-user token are required. Production, unrelated projects and server credentials are forbidden.');
   }
   return { url, publicKey, bearer };
 }

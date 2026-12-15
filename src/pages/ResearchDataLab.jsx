@@ -32,10 +32,13 @@ import {
 import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data-wilcoxon.mjs';
 import { auditResearchDataQuality, prepareQualityAuditExport } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
-import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '@/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh, compareResearchCatalogFingerprint } from '@/lib/research-catalog.mjs';
 import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
 import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
 import CommonEffectMetaAnalysis from '@/components/research-data/CommonEffectMetaAnalysis.jsx';
+import DatasetDiscovery from '@/components/research-data/DatasetDiscovery.jsx';
+import ResearchNotebookExport from '@/components/research-data/ResearchNotebookExport.jsx';
+import ResearchPowerPlanner from '@/components/research-data/ResearchPowerPlanner.jsx';
 
 import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '@/lib/research-figure.mjs';
 
@@ -772,6 +775,9 @@ function OwnedResearchDataLab({ user }) {
         )}
       </section>
 
+      {dataset && !loading && fileDigest && <ResearchNotebookExport sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
+      <ResearchPowerPlanner />
+      <DatasetDiscovery />
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="catalog-title">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -788,6 +794,7 @@ function OwnedResearchDataLab({ user }) {
           </div>
         </div>
         <button type="button" disabled={catalogLoading} onClick={() => void reloadCatalog()} className="mt-3 min-h-10 rounded-lg border border-border px-3 text-sm">Reload catalog</button>
+        {dataset && !loading && fileDigest && <p className="mt-3 text-xs text-muted-foreground">Comparisons use the exact bytes of the currently loaded CSV. A matching hash and size supports file identity only, not correctness, authenticity, or reproducibility. No file rows are sent for comparison.</p>}
         {catalogEntries.length >= 100 && <p role="note" className="mt-3 text-xs text-muted-foreground">Showing up to 100 recent entries. Older metadata may exist. Export and removal cover only the loaded entries.</p>}
         {confirmCatalogClear && <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3" role="alertdialog" aria-labelledby="clear-catalog-title" aria-describedby="clear-catalog-description">
           <h3 id="clear-catalog-title" className="text-sm font-semibold">Remove the loaded catalog entries?</h3>
@@ -810,6 +817,11 @@ function OwnedResearchDataLab({ user }) {
                     <p className="mt-1 text-xs text-muted-foreground">Saved {new Date(entry.addedAt).toLocaleString()}</p>
                     {entry.sha256 && <code className="mt-2 block break-all text-[11px] text-muted-foreground">SHA-256 · {entry.sha256}</code>}
                     {!entry.sha256 && <p className="mt-2 text-[11px] text-muted-foreground">File fingerprint unavailable when saved.</p>}
+                    {dataset && !loading && fileDigest && (() => {
+                      const comparison = compareResearchCatalogFingerprint(entry, { sha256: fileDigest, byteLength: fileBytes });
+                      const labels = { match: 'Current file: SHA-256 and size match', different: 'Current file: different SHA-256', inconsistent: 'Current file: inconsistent fingerprint metadata', unavailable: 'Current file: comparison unavailable' };
+                      return <p className="mt-2 text-xs font-medium">{labels[comparison]}</p>;
+                    })()}
                   </div>
                   <button type="button" onClick={() => deleteCatalogEntry(entry.id)} disabled={catalogLoading || !catalogReady} aria-label={`Remove ${entry.fileName} from catalog`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-xs hover:bg-secondary">
                     <Trash2 size={14} aria-hidden="true" /> Remove

@@ -1,3 +1,5 @@
+import { fitPauleMandel } from './research-data-paule-mandel.mjs';
+
 const Z = new Map([[0.90, 1.6448536269514722], [0.95, 1.959963984540054], [0.99, 2.5758293035489004]]);
 const unavailable = reason => ({ available: /** @type {const} */ (false), reason });
 function number(value) {
@@ -9,7 +11,7 @@ function number(value) {
 export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, { confidenceLevel = 0.95, minimumCellSize = 5, confirmed = false, model = 'common' } = {}) {
   if (confirmed !== true) return unavailable('Confirm independent studies and a common effect scale first.');
   const z = Z.get(confidenceLevel);
-  if (z === undefined || !['common', 'random-dl'].includes(model) || ![1, 3, 5, 10].includes(minimumCellSize)) return unavailable('Invalid analysis settings.');
+  if (z === undefined || !['common', 'random-dl', 'random-pm'].includes(model) || ![1, 3, 5, 10].includes(minimumCellSize)) return unavailable('Invalid analysis settings.');
   const headers = dataset?.headers, rows = dataset?.rows;
   if (!Array.isArray(headers) || !Array.isArray(rows) || rows.length > 10000 || new Set([studyColumn, effectColumn, seColumn]).size !== 3) return unavailable('Choose three distinct study, effect and standard-error columns.');
   const indices = [studyColumn, effectColumn, seColumn].map(name => headers.indexOf(name));
@@ -66,14 +68,116 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
     }
     pooled = randomMean;
     standardError = smallestRandomSe / Math.sqrt(randomSum);
+  } else if (model === 'random-pm') {
+    const fit = fitPauleMandel(values);
+    if (!fit) return unavailable('Paule–Mandel estimation did not converge within the supported numerical range.');
+    tauSquared = fit.tauSquared;
+    pooled = fit.effect;
+    standardError = fit.standardError;
   }
   const halfWidth = z * standardError;
   const lower = pooled - halfWidth, upper = pooled + halfWidth;
   if (![pooled, standardError, lower, upper, q].every(Number.isFinite) || !(standardError > 0) || !(lower < upper)) return unavailable('The synthesis exceeds the supported numerical range.');
   return {
-    available: /** @type {const} */ (true), method: model === 'random-dl' ? 'Random-effects meta-analysis (DerSimonian–Laird)' : 'Common-effect inverse-variance meta-analysis', model, tauSquared, studies: rows.length,
+    available: /** @type {const} */ (true), method: model === 'random-pm' ? 'Random-effects meta-analysis (Paule–Mandel)' : model === 'random-dl' ? 'Random-effects meta-analysis (DerSimonian–Laird)' : 'Common-effect inverse-variance meta-analysis', model, tauSquared, studies: rows.length,
     effect: pooled, standardError, confidenceLevel, lower, upper, q, df,
     iSquared: q > 0 ? Math.max(0, (q - df) / q) * 100 : 0,
-    limitation: model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
+    limitation: model === 'random-pm' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. Paule–Mandel estimates nonnegative between-study variance using generalized Q. The plug-in normal interval ignores uncertainty in estimated heterogeneity; coverage can be poor with few studies. Q and I-squared shown refer to the common-effect weights. No REML, Hartung–Knapp adjustment, prediction interval, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
   };
+}
+
+/**
+ * Optional modified Hartung–Knapp interval for a random-effects synthesis.
+ * Uses max(1, generalized Q/(k−1)) to prevent shrinking the conventional
+ * variance estimate. The t-quantile function is supplied by the existing
+ * distribution library at the UI boundary.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
+ * @param {((p:number,df:number)=>number)|null} tQuantile
+ */
+export function researchModifiedHartungKnapp(dataset, studyColumn, effectColumn, seColumn, options = {}, tQuantile = null) {
+  if (!['random-dl', 'random-pm'].includes(options.model || '') || typeof tQuantile !== 'function') return unavailable('Modified Hartung–Knapp requires a random-effects model and a Student t quantile.');
+  const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!fit.available) return unavailable(fit.reason);
+  if (fit.tauSquared === null || !Number.isFinite(fit.tauSquared) || fit.tauSquared < 0) return unavailable('Between-study variance is unavailable.');
+  const effectIndex = dataset.headers.indexOf(effectColumn), seIndex = dataset.headers.indexOf(seColumn);
+  const tau = Math.sqrt(fit.tauSquared);
+  let residualQ = 0;
+  for (const row of dataset.rows) residualQ += ((number(row[effectIndex]) - fit.effect) / Math.hypot(number(row[seIndex]), tau)) ** 2;
+  const scaleFactor = residualQ / fit.df;
+  const adjustedFactor = Math.max(1, scaleFactor);
+  const adjustedStandardError = fit.standardError * Math.sqrt(adjustedFactor);
+  let critical;
+  try { critical = tQuantile((1 + fit.confidenceLevel) / 2, fit.df); }
+  catch { return unavailable('Student t critical value is unavailable.'); }
+  const lower = fit.effect - critical * adjustedStandardError, upper = fit.effect + critical * adjustedStandardError;
+  if (![residualQ, scaleFactor, adjustedStandardError, critical, lower, upper].every(Number.isFinite)
+    || !(adjustedStandardError > 0) || !(critical > 0) || !(lower < fit.effect && fit.effect < upper)) return unavailable('Modified Hartung–Knapp interval exceeds the supported numerical range.');
+  return {
+    available: /** @type {const} */ (true), method: 'Modified Hartung–Knapp (variance factor floored at 1)',
+    model: fit.model, studies: fit.studies, effect: fit.effect, tauSquared: fit.tauSquared,
+    confidenceLevel: fit.confidenceLevel, df: fit.df, scaleFactor, adjustedFactor,
+    standardError: adjustedStandardError, lower, upper,
+    limitation: 'Supplementary t-based interval for the mean underlying random effect, not a prediction interval. Uses max(1, generalized Q/(k−1)); can be conservative, especially with very few studies. Does not verify independence, eligibility, or common scale, and does not guarantee nominal coverage. Aggregate results may be sensitive.',
+  };
+}
+
+/** Bounded, aggregate leave-one-study-out sensitivity on the original input scale.
+ * No individual study IDs or omitted-study estimates are returned.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
+ */
+export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColumn, seColumn, options = {}) {
+  const full = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!full.available) return unavailable(full.reason);
+  const threshold = options.minimumCellSize ?? 5;
+  if (full.studies < Math.max(3, threshold + 1)) return unavailable('Leave-one-out requires at least three studies and every reduced analysis must meet the disclosure threshold.');
+  if (full.studies > 100) return unavailable('Leave-one-out is limited to 100 studies in this browser.');
+  let min = Infinity, max = -Infinity, maxAbsoluteShift = 0;
+  for (let omitted = 0; omitted < dataset.rows.length; omitted++) {
+    const reduced = researchCommonEffectMetaAnalysis({ headers: dataset.headers, rows: dataset.rows.filter((_, index) => index !== omitted) }, studyColumn, effectColumn, seColumn, options);
+    if (!reduced.available) return unavailable('At least one reduced synthesis could not be calculated; no partial sensitivity summary is reported.');
+    const shift = Math.abs(reduced.effect - full.effect);
+    if (!Number.isFinite(shift)) return unavailable('Sensitivity exceeds the supported numerical range.');
+    min = Math.min(min, reduced.effect);
+    max = Math.max(max, reduced.effect);
+    maxAbsoluteShift = Math.max(maxAbsoluteShift, shift);
+  }
+  return {
+    available: /** @type {const} */ (true),
+    analyses: full.studies, minimumEffect: min, maximumEffect: max, maxAbsoluteShift,
+    limitation: 'The chosen model is refitted after each study is omitted. This is a descriptive influence check, not a significance test, publication-bias assessment, or basis for excluding studies. Even aggregate sensitivity results can reveal information about individual studies.',
+  };
+}
+
+/** Descriptive funnel coordinates; only for explicitly approved local study-level display.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean}} options
+ */
+export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn, options = {}) {
+  if (options.showStudyLevel !== true) return unavailable('Confirm individual study-level display first.');
+  const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!fit.available) return unavailable(fit.reason);
+  if (fit.studies < 10 || fit.studies > 100) return unavailable('This exploratory funnel plot requires 10–100 studies.');
+  const effectIndex = dataset.headers.indexOf(effectColumn), seIndex = dataset.headers.indexOf(seColumn);
+  const values = dataset.rows.map(row => ({ effect: number(row[effectIndex]), se: number(row[seIndex]) }));
+  const minimumEffect = Math.min(fit.effect, ...values.map(row => row.effect));
+  const maximumEffect = Math.max(fit.effect, ...values.map(row => row.effect));
+  const span = maximumEffect - minimumEffect;
+  const maximumSe = Math.max(...values.map(row => row.se));
+  const minimumSe = Math.min(...values.map(row => row.se));
+  if (!Number.isFinite(span) || !(span > 0) || minimumSe === maximumSe) return unavailable('Study effects and standard errors must span distinguishable ranges.');
+  const points = values.map(({ effect, se }, index) => ({ label: 'Study ' + (index + 1), effect, se, x: (effect - minimumEffect) / span, y: se / maximumSe }));
+  if (points.some(row => !Number.isFinite(row.x) || !Number.isFinite(row.y) || !(row.y > 0))) return unavailable('Plot exceeds the supported numerical range.');
+  return { available: /** @type {const} */ (true), points, minimumEffect, maximumEffect, maximumSe, referenceX: (fit.effect - minimumEffect) / span, referenceEffect: fit.effect, model: fit.model,
+    limitation: 'Exploratory plot only: asymmetry can arise from heterogeneity, study design, chance or selective reporting. Symmetry does not rule out publication bias. No formal test or bias adjustment is performed. Individual study values are sensitive and are not exported.' };
 }

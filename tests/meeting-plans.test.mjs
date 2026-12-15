@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import moment from 'moment';
 
-import { upcomingMeetingPlans } from '../src/lib/meeting-plans.mjs';
+import { upcomingMeetingPlans, parseMeetingDate } from '../src/lib/meeting-plans.mjs';
 
 test('upcoming meeting plans exclude invalid and past dates and sort the next three chronologically', () => {
   const meetings = [
@@ -50,4 +50,10 @@ test('upcoming meeting plans order offset ISO timestamps by their actual instant
     upcomingMeetingPlans(meetings, moment('2026-11-09')).map(meeting => meeting.id),
     ['earlier-instant', 'later-instant'],
   );
+});
+
+test('shared strict meeting parser rejects localized, numeric and impossible values', () => {
+  for (const value of ['Feb 30 2026', '2026-02-30', 1794268800000, null, '']) assert.equal(parseMeetingDate(value), null);
+  assert.ok(parseMeetingDate('2026-12-15'));
+  assert.ok(parseMeetingDate('2026-12-15T10:00:00+02:00'));
 });

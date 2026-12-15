@@ -104,3 +104,14 @@ export function verifyReproducibilitySave(saved, projectId, intended) {
   }
   return result.value;
 }
+
+/** Human-review action inventory derived from the existing checklist without new stored fields. */
+export function reproducibilityFollowUps(review) {
+  const raw = review?.entries || {};
+  return REPRODUCIBILITY_ITEMS.flatMap(([id, label, help]) => {
+    const entry = raw[id];
+    const status = REPRODUCIBILITY_STATUSES.includes(entry?.status) ? entry.status : 'not_assessed';
+    if ((status === 'documented' || status === 'not_applicable') && typeof entry?.evidence === 'string' && entry.evidence.trim()) return [];
+    return [{ id, label, action: help, reason: status === 'missing' ? 'missing' : status === 'not_assessed' ? 'not_assessed' : 'explanation_required' }];
+  });
+}

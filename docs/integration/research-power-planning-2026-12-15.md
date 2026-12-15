@@ -1,0 +1,5 @@
+# Prospective power planning — known-variance z tests
+
+This Data Lab tool is independent of uploaded data. It supports a prespecified standardized effect, two-sided alpha, target power, one sample or two independent equal-sized groups. For each integer n per group, the noncentral shift is d sqrt(n/g), g=1 or 2. Power is Phi(shift-z_(1-alpha/2)) + Phi(-shift-z_(1-alpha/2)). Binary search finds the smallest supported integer meeting the target plus a 1e-12 numerical margin, with two observations minimum and one million per group maximum. Inputs: positive d <=10, alpha .001–.2, power .5–.999. Invalid/out-of-range designs fail closed. Local calculation and explicit JSON export; no dataset or backend writes.
+
+Six independent reference cases generated with SciPy 1.17.0 normal survival/CDF functions, cross-checked for two groups using statsmodels 0.14.6 NormalIndPower. See tests/research-data-power.test.mjs. No dropout, clustering, repeated measures, multiple testing, t-test unknown variance, ANOVA, regression or survival-power claim. Scientific design suitability remains the investigator's responsibility. UI/browser and full CI acceptance pending.

@@ -241,3 +241,24 @@ test('UUID letter case cannot represent a second independent acceptance actor', 
   assert.equal(result.decision, 'NO-GO');
   assert.match(result.products[0].reasons.join(' '), /Two distinct/);
 });
+
+test('complete implementation and passing hosted evidence cannot override recorded blockers', () => {
+  const input = fixture();
+  input.inventory.products[0].known_blockers = ['Unresolved account isolation concern'];
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.products[0].status, 'BLOCKED');
+  assert.match(result.products[0].reasons.join(' '), /unresolved product blockers/);
+  input.inventory.products[0].known_blockers = [];
+  assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
+});
+
+test('malformed explicit blocker inventory cannot pass full-platform release review', () => {
+  for (const known_blockers of [null, 'unresolved', [null], [' ']]) {
+    const input = fixture();
+    input.inventory.products[0].known_blockers = known_blockers;
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.match(result.products[0].reasons.join(' '), /blocker inventory is malformed/);
+  }
+});

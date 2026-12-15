@@ -27,6 +27,7 @@ import GrantProposalBuilder from '@/components/projects/GrantProposalBuilder';
 import ResearchMethodologyStudio from '@/components/projects/ResearchMethodologyStudio';
 import ResearchRoadmapStudio from '@/components/projects/ResearchRoadmapStudio';
 import ResearchWorkflowNavigation from '@/components/projects/ResearchWorkflowNavigation';
+import PatentSearchWorkspace from '@/components/projects/PatentSearchWorkspace.jsx';
 import ScientificEvaluationPanel from '@/components/projects/ScientificEvaluationPanel';
 import ScientificQualityReview from '@/components/projects/ScientificQualityReview';
 import ProjectKnowledgeTimeline from '@/components/projects/ProjectKnowledgeTimeline';
@@ -694,6 +695,7 @@ Rules:
           </div>
 
           <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
+          <PatentSearchWorkspace key={`${ownerId}:${id}:patent-log`} />
 
           <div className="flex justify-end">
             <button onClick={saveProject} disabled={saving}

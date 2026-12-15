@@ -47,18 +47,25 @@ export function validateGrantRequirements(input, sourceText) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('grant_requirements_invalid');
   const allowedFields = new Set(GRANT_REQUIREMENT_FIELDS.map(({ id }) => id));
   if (Object.keys(input).length !== allowedFields.size || Object.keys(input).some(key => !allowedFields.has(key))) throw new Error('grant_requirements_invalid');
-  const source = String(sourceText || '');
-  if (!source.trim() || source.length > 30000) throw new Error('grant_requirement_quote_unverified');
+  const source = sourceText;
+  if (typeof source !== 'string' || !source.trim() || source.length > 30000) throw new Error('grant_requirement_quote_unverified');
   const requirements = {};
   for (const { id } of GRANT_REQUIREMENT_FIELDS) {
     const incoming = input[id];
     const values = listFields.has(id) ? incoming : [incoming];
     if (!Array.isArray(values) || !values.length || values.length > 30) throw new Error('grant_requirements_invalid');
-    const checked = values.map(item => {
-      if (!item || typeof item !== 'object' || !['direct', 'inferred', 'missing'].includes(item.classification)) throw new Error('grant_requirements_invalid');
-      const value = clean(item.value);
-      const quote = clean(item.evidence_quote);
-      const proposedLocation = clean(item.section_or_page).slice(0, 300);
+    const checked = Array.from(values, item => {
+      const fields = ['value', 'classification', 'evidence_quote', 'section_or_page'];
+      if (!item || typeof item !== 'object' || Array.isArray(item)
+        || Object.keys(item).length !== fields.length
+        || fields.some(key => !Object.hasOwn(item, key) || typeof item[key] !== 'string')
+        || !['direct', 'inferred', 'missing'].includes(item.classification)
+        || item.value.length > 4000 || item.evidence_quote.length > 4000 || item.section_or_page.length > 300) {
+        throw new Error('grant_requirements_invalid');
+      }
+      const value = item.value.trim();
+      const quote = item.evidence_quote.trim();
+      const proposedLocation = item.section_or_page.trim();
       const location = proposedLocation && source.includes(proposedLocation) ? proposedLocation : '';
       if (item.classification === 'missing') {
         if (value || quote) throw new Error('grant_missing_requirement_has_content');
@@ -90,7 +97,10 @@ export function hasConfirmedCriticalGrantRequirements(context) {
   const ids = grantCriticalRequirementIds(requirements);
   if (!requirements || ids.length !== GRANT_REQUIREMENT_FIELDS.filter(field => field.critical).length || context?.confirmed !== true || context.review_snapshot !== grantReviewSnapshot(context)) return false;
   try { validateGrantRequirements(requirements, context.source_text); } catch { return false; }
-  return ids.every(id => context.confirmed_requirement_ids?.includes(id));
+  const confirmedIds = context.confirmed_requirement_ids;
+  return Array.isArray(confirmedIds)
+    && confirmedIds.every(id => typeof id === 'string' && GRANT_REQUIREMENT_FIELDS.some(field => field.id === id))
+    && ids.every(id => confirmedIds.includes(id));
 }
 
 export function grantRequiredSections(requirements) {
