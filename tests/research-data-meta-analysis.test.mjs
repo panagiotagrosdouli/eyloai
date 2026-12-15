@@ -87,3 +87,15 @@ test('funnel reference follows selected random-effects synthesis', () => {
   const r = funnel(funnelRows,{model:'random-dl'});
   assert.equal(r.available,true); close(r.referenceEffect,fit(funnelRows,{model:'random-dl'}).effect);
 });
+
+
+test('Paule–Mandel is available through the synthesis contract and retains consent boundaries', () => {
+  const rows = [['a', 1, 1], ['b', 5, 2]];
+  const r = fit(rows, { model: 'random-pm' });
+  assert.equal(r.available, true);
+  assert.equal(r.model, 'random-pm');
+  assert.ok(Math.abs(r.tauSquared - 5.5) < 1e-8);
+  assert.ok(Math.abs(r.effect - 2.625) < 1e-8);
+  assert.match(r.method, /Paule–Mandel/);
+  assert.equal(fit(rows, { model: 'random-pm', confirmed: false }).available, false);
+});
