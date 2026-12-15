@@ -26,3 +26,17 @@ test('notebook revokes stale verification before each file or parser attempt and
  assert.match(analysis,/Complete successful identity and parse checks before analysis/);
  assert.ok(analysis.indexOf('hashlib.sha256(raw).hexdigest()')<analysis.indexOf('statistics.mean(values)'));
 });
+
+test('optional paired notebook cell uses verified bytes and explicit complete-pair semantics',()=>{
+ const n=buildResearchNotebook(metadata);
+ const cell=n.cells.find(c=>c.id==='paired-descriptive');
+ assert.equal(cell.execution_count,null);assert.deepEqual(cell.outputs,[]);
+ assert.match(cell.source,/Complete successful identity and parse checks/);
+ assert.ok(cell.source.indexOf('hashlib.sha256(raw).hexdigest()')<cell.source.indexOf('csv.reader'));
+ assert.match(cell.source,/BEFORE == AFTER/);
+ assert.match(cell.source,/if None in pair/);
+ assert.match(cell.source,/difference = pair\[1\] - pair\[0\]/);
+ assert.match(cell.source,/math.isfinite\(difference\)/);
+ assert.match(cell.source,/statistics.stdev\(differences\) if len\(differences\) > 1 else None/);
+ assert.match(n.cells.find(c=>c.id==='paired-notes').source,/No hypothesis test/);
+});
