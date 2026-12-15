@@ -74,3 +74,7 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 
 - Six additional built-in project templates (meta-analysis, computational research, qualitative research, replication, scoping review and data management). These extend the existing six, and only prefill editable planning text. No marketplace publishing, execution or approval.
 - Added portable JSON of the currently drawn knowledge graph topology, with fresh export-only node IDs, no titles, original identifiers, URLs or content, explicit inferred edge classification and a privacy warning. Topology is not anonymous, and the canvas/loaded-collection limits remain. No server or new external service is involved.
+
+## Candidate batch 9
+
+- Added a local prior-art search log in the project overview alongside Startup Builder, with fixed links to EPO Espacenet, WIPO PATENTSCOPE and USPTO Patent Public Search, official entry pages checked 2026-12-15. User manually records the actual query, date, optional publication number and limitations and explicitly exports JSON. No automatic public search, data transfer, patent result retrieval, project persistence or legal conclusions. USPTO access may require registration. Integrated patent-provider APIs, licensing and hosted acceptance remain pending.
