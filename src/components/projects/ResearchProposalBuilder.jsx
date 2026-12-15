@@ -1,3 +1,4 @@
+import { isProposalPurposeForMode, proposalPurposesForMode } from '@/lib/proposal-purpose.mjs';
 import proposalRegularFont from 'pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url';
 import proposalBoldFont from 'pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf?url';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -45,6 +46,10 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const [discipline, setDiscipline] = useState(stored.discipline || 'interdisciplinary');
   const [language, setLanguage] = useState(stored.language || 'en');
   const [proposalMode, setProposalMode] = useState(stored.output_kind === 'grant_proposal' ? 'grant_proposal' : 'academic_proposal');
+  const [proposalPurpose, setProposalPurpose] = useState(() => {
+    const value = resumableRun?.proposal_purpose || stored.proposal_purpose || 'unspecified';
+    return isProposalPurposeForMode(value, proposalMode) ? value : 'unspecified';
+  });
   const [grantContext, setGrantContext] = useState(stored.grant_context || null);
   const [grantSourceText, setGrantSourceText] = useState(stored.grant_context?.source_text || '');
   const [grantSourceName, setGrantSourceName] = useState(stored.grant_context?.source_name || 'Official funding call');
@@ -90,7 +95,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const linkedById = useMemo(() => new Map(linkedPapers.map(paper => [String(paper.id), paper])), [linkedPapers]);
   const selectedPapers = linkedPapers.filter(paper => selectedIds.includes(String(paper.id)));
   const qualityFindings = useMemo(() => reviewProposalDraft({ sections, methodologyPlan: methodology, papers: linkedPapers, requirements: proposalMode === 'grant_proposal' ? grantContext?.requirements || null : null }), [sections, methodology, linkedPapers, proposalMode, grantContext]);
-  const grantDraftReady = proposalMode !== 'grant_proposal' || (hasConfirmedCriticalGrantRequirements(grantContext) && generationRun?.status === 'complete' && generationRun?.output_kind === 'grant_proposal' && generationRun?.grant_call?.review_snapshot === grantContext?.review_snapshot && Array.isArray(aiDraft?.work_packages) && aiDraft.work_packages.length > 0);
+  const grantDraftReady = proposalMode !== 'grant_proposal' || ((generationRun?.proposal_purpose || 'unspecified') === proposalPurpose && hasConfirmedCriticalGrantRequirements(grantContext) && generationRun?.status === 'complete' && generationRun?.output_kind === 'grant_proposal' && generationRun?.grant_call?.review_snapshot === grantContext?.review_snapshot && Array.isArray(aiDraft?.work_packages) && aiDraft.work_packages.length > 0);
   const exportApproved = Boolean(grantDraftReady && !generating && !saving && !dirty && hasCurrentProposalReview(researcherReview, draftRevision));
   const [manualDraft, setManualDraft] = useState(false);
   const hasDraft = Boolean(manualDraft || aiDraft || stored.edited_sections || Object.values(sectionNotes).some(value => String(value || '').trim()));
@@ -164,7 +169,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     try {
       await assertSameAccount();
       await runAutonomousProposal({
-        idea, discipline, researchType, language, project: projectRef.current, savedPapers,
+        idea, discipline, researchType, language, proposalPurpose, project: projectRef.current, savedPapers,
         grantCallContext: proposalMode === 'grant_proposal' ? grantContext : null,
         contextSelection, resumeRun: resume ? generationRun : null,
         invoke: request => base44.integrations.Core.InvokeLLM(request),
@@ -195,6 +200,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
               ...(run.status === 'complete' ? {
                 research_question: run.planning.research_question,
                 research_type: run.research_type,
+                proposal_purpose: run.proposal_purpose || 'unspecified',
                 discipline: run.discipline,
                 language: run.language,
                 ...(localEditRevisionRef.current === revisionAtStart ? { selected_paper_ids: run.selected_paper_ids } : {}),
@@ -312,7 +318,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     setSaving(true); setError(''); setMessage('');
     const proposal = {
       ...(projectRef.current.research_proposal || {}),
-      research_question: question.trim().slice(0, 1200), research_type: researchType, discipline, language,
+      research_question: question.trim().slice(0, 1200), research_type: researchType, discipline, language, proposal_purpose: proposalPurpose,
       selected_paper_ids: selectedIds.filter(id => linkedById.has(id)), context_selection: contextSelection,
       ai_draft: aiDraft, edited_sections: sections, edited_methodology: methodology,
       output_kind: proposalMode, grant_context: proposalMode === 'grant_proposal' ? grantContext : null,
@@ -401,7 +407,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     const currentProject = projectRef.current;
     const proposal = {
       ...(currentProject.research_proposal || {}),
-      research_question: question.trim().slice(0, 1200), research_type: researchType, discipline, language,
+      research_question: question.trim().slice(0, 1200), research_type: researchType, discipline, language, proposal_purpose: proposalPurpose,
       selected_paper_ids: selectedIds.filter(id => linkedById.has(id)), context_selection: contextSelection,
       ai_draft: aiDraft, edited_sections: sections, edited_methodology: methodology,
       output_kind: proposalMode, grant_context: proposalMode === 'grant_proposal' ? grantContext : null,
@@ -433,7 +439,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
   const proposalExportText = () => {
     const markdown = exportResearchProposalMarkdown({
       question, researchType, discipline: PROPOSAL_DISCIPLINES.find(item => item.id === discipline)?.label || 'Interdisciplinary',
-      language, sections, methodologyPlan: methodology, bibliography, bibliographyEntries, sectionNotes,
+      language, proposalPurpose, sections, methodologyPlan: methodology, bibliography, bibliographyEntries, sectionNotes,
       milestones: generationRun?.milestones || [],
     });
     const grantAppendix = proposalMode === 'grant_proposal' && grantContext ? `\n\n## Grant Call Provenance and Coverage\n\n${GRANT_REQUIREMENT_FIELDS.map(({ id, label }) => {
@@ -504,7 +510,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
         <li><strong>Resolve the review findings.</strong> Edit the draft, explain exclusions, and consult your supervisor about design, feasibility and ethics before approving export.</li>
       </ol>
     </details>
-    <label className="block max-w-md text-sm font-medium">Proposal type<select value={proposalMode} onChange={event => { markDraftRevision(); setProposalMode(event.target.value); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2"><option value="academic_proposal">Research Proposal</option><option value="grant_proposal">Grant Proposal</option></select></label>
+    <label className="block max-w-md text-sm font-medium">Proposal type<select value={proposalMode} onChange={event => { markDraftRevision(); setProposalMode(event.target.value); setProposalPurpose('unspecified'); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2"><option value="academic_proposal">Research Proposal</option><option value="grant_proposal">Grant Proposal</option></select></label>
     {proposalMode === 'grant_proposal' && <section className="space-y-4 rounded-xl border border-primary/25 bg-primary/5 p-4" aria-label="Funding call intake">
       <div><h4 className="font-semibold">1. Official call intake</h4><p className="mt-1 text-xs leading-5 text-muted-foreground">Paste official call text or upload a plain-text/Markdown copy. Extraction is limited to that supplied text. PDF and Word files are not currently parsed in this workflow.</p></div>
       <label className="block text-sm font-medium">Call document name<input disabled={generating} value={grantSourceName} onChange={event => { markDraftRevision(); setGrantSourceName(event.target.value); setGrantContext(null); }} maxLength={240} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-60" /></label>
@@ -528,6 +534,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       <label className="block text-sm font-medium">Research idea<textarea value={question} onChange={event => { markDraftRevision(); setQuestion(event.target.value); }} maxLength={1200} rows={3} className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm leading-6" placeholder="Example: I want to understand how sleep quality relates to memory in university students. I am unsure which design or measures to use." /></label>
       <label className="block text-sm font-medium">Discipline<select value={discipline} onChange={event => { markDraftRevision(); setDiscipline(event.target.value); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">{PROPOSAL_DISCIPLINES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
       <label className="block text-sm font-medium">Proposal language<select value={language} onChange={event => { markDraftRevision(); setLanguage(event.target.value); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">{PROPOSAL_LANGUAGES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="mt-2 block text-xs font-normal text-muted-foreground">Proposal sections can be marked not applicable or left for researcher input.</span></label>
+      <label className="block text-sm font-medium">Specific proposal purpose<select disabled={generating || saving} value={proposalPurpose} onChange={event => { markDraftRevision(); setProposalPurpose(event.target.value); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"><option value="unspecified">Not specified / general proposal</option>{proposalPurposesForMode(proposalMode).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select><span className="mt-2 block text-xs font-normal text-muted-foreground">Purpose guides the draft, not an official submission template. Grant applications still require confirmed call requirements.</span></label>
       <label className="block text-sm font-medium">Study approach<select value={researchType} onChange={event => { markDraftRevision(); setResearchType(event.target.value); }} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">{RESEARCH_TYPES.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select></label>
     </div>
     <fieldset className="rounded-xl border border-border p-3 sm:p-4"><legend className="px-1 text-sm font-semibold">Project publications ({selectedPapers.length} selected)</legend>
@@ -539,7 +546,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={() => generateCompleteProposal(false)} disabled={generating || question.trim().length < 8} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">{generating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}{extractingCall ? 'Extracting official call…' : generating ? 'Generating complete proposal…' : 'Generate Complete Proposal'}</button>
       {generating && controllerRef.current && <button type="button" onClick={() => controllerRef.current?.abort()} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Cancel generation</button>}
-      {generationRun && ['failed', 'paused'].includes(generationRun.status) && <button type="button" onClick={() => generateCompleteProposal(true)} disabled={generating || question.trim() !== generationRun.idea || discipline !== generationRun.discipline || researchType !== (generationRun.research_type || 'other') || language !== generationRun.language || (generationRun.output_kind || 'academic_proposal') !== proposalMode || (proposalMode === 'grant_proposal' && !hasConfirmedCriticalGrantRequirements(grantContext))} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">Resume saved run</button>}
+      {generationRun && ['failed', 'paused'].includes(generationRun.status) && <button type="button" onClick={() => generateCompleteProposal(true)} disabled={generating || question.trim() !== generationRun.idea || discipline !== generationRun.discipline || researchType !== (generationRun.research_type || 'other') || language !== generationRun.language || proposalPurpose !== (generationRun.proposal_purpose || 'unspecified') || (generationRun.output_kind || 'academic_proposal') !== proposalMode || (proposalMode === 'grant_proposal' && !hasConfirmedCriticalGrantRequirements(grantContext))} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">Resume saved run</button>}
       <button type="button" onClick={save} disabled={saving || generating || !hasDraft || !grantDraftReady} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60">{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : 'Save to project'}</button>
       <button type="button" onClick={exportMarkdown} disabled={!hasDraft || !exportApproved || exporting} title={exportApproved ? 'Export researcher-approved revision' : 'Save and approve this exact revision before export'} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />Export Markdown</button>
       {['docx', 'pdf'].map(format => <button key={format} type="button" disabled={!hasDraft || !exportApproved || exporting} onClick={() => exportFormatted(format)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-60"><Download size={16} aria-hidden="true" />{exporting ? 'Preparing export…' : `Export ${format.toUpperCase()}`}</button>)}

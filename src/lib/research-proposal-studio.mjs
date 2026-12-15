@@ -1,3 +1,4 @@
+import { proposalPurposeLabel } from './proposal-purpose.mjs';
 import { safeResearchSourceUrl } from './research-source-url.mjs';
 
 // Keep all historical section IDs stable; missing new sections remain researcher input.
@@ -408,7 +409,7 @@ function claimsMarkdown(claims, sourceMap, bibliographyEntries) {
   });
 }
 
-export function exportResearchProposalMarkdown({ question, researchType, discipline = '', language = 'en', sections, methodologyPlan, bibliography, bibliographyEntries = {}, sectionNotes = {}, milestones = [] }) {
+export function exportResearchProposalMarkdown({ question, researchType, discipline = '', language = 'en', sections, methodologyPlan, bibliography, bibliographyEntries = {}, sectionNotes = {}, milestones = [], proposalPurpose = 'unspecified' }) {
   const sourceMap = new Map(bibliography.map(source => [source.id, source]));
   const byId = new Map((sections || []).map(section => [section.section_id, section]));
   const lines = [
@@ -417,6 +418,7 @@ export function exportResearchProposalMarkdown({ question, researchType, discipl
     `**Research type:** ${RESEARCH_TYPES.find(item => item.id === researchType)?.label || RESEARCH_TYPES.at(-1).label}`, '',
     ...(discipline ? [`**Discipline:** ${discipline}`, ''] : []),
     `**Draft language:** ${language === 'el' ? 'Greek' : 'English'}`, '',
+    ...(proposalPurpose !== 'unspecified' ? [`**Proposal purpose:** ${proposalPurposeLabel(proposalPurpose)}`, ''] : []),
     '> Editable scientific draft. Proposed methods and contributions require researcher evaluation. Source-ID validation establishes citation traceability, not semantic correctness. This output is not peer reviewed.', '',
   ];
   for (const definition of PROPOSAL_SECTIONS) {
