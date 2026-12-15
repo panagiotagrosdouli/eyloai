@@ -51,3 +51,13 @@ test('paper UI keys evidence context and guards every async completion', () => {
   assert.match(source, /setEvidence\(fullText\);\s*setSummary\(null\);\s*setConversation\(\[\]\);\s*setQuestion\(''\);\s*setClaim\(''\);\s*setClaimResult\(null\)/);
   assert.match(source, /requestScope\.cancel\('question'\); setAsking\(false\); setConversation\(\[\]\)/);
 });
+
+
+test('paper question UI uses the verified answer contract and identifies truncated retrieved bodies', () => {
+  const source = readFileSync(new URL('../src/components/eyra/PaperSummary.jsx', import.meta.url), 'utf8');
+  assert.match(source, /\.\.\.verifyPaperQuestionResult\(sourceText, result\)/);
+  assert.doesNotMatch(source, /content: result\.answer/);
+  assert.match(source, /source_truncated: body\.length > 24_000/);
+  assert.match(source, /Only the first 24,000 characters/);
+  assert.match(source, /source_truncated: evidence\.source_truncated === true/);
+});
