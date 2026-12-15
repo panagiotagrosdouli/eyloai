@@ -649,6 +649,46 @@ try:
             raise AssertionError('Disposable privilege audit rollback did not restore baseline')
         print('PASS: full-platform catalog privilege audit, table and column grant negative controls, missing table and RLS negative controls, rollback verified.', flush=True)
 
+        # Read-only memory recovery preflight: verify present, partial,
+        # missing-dependency and absent states on the disposable schema.
+        memory_preflight_sql = (ROOT / 'supabase/recovery/eyra_explicit_memory_preflight.sql').read_text()
+
+        def inspect_memory_recovery(mutation=None):
+            statement = memory_preflight_sql
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            result = json.loads(sql_database('postgres', statement))
+            if any(result[key] is not False for key in (
+                'migration_history_verified', 'hosted_acceptance_proven',
+                'production_application_authorized',
+            )):
+                raise AssertionError('Presence check must not authorize recovery or release')
+            return result
+
+        memory_baseline = inspect_memory_recovery()
+        if (memory_baseline['dependencies_present'], memory_baseline['candidate_objects_present'],
+                memory_baseline['decision']) != (6, 6, 'PRESENT_REQUIRES_CONTRACT_VERIFICATION'):
+            raise AssertionError('Unexpected canonical memory schema: ' + repr(memory_baseline))
+        for mutation, expected in [
+            ('alter table public.eyra_memory_preferences rename to eyra_memory_preferences_preflight_fixture',
+             (6, 5, 'BLOCKED_PARTIAL_SCHEMA')),
+            ('alter function public.set_updated_date() rename to set_updated_date_preflight_fixture',
+             (5, 6, 'BLOCKED_MISSING_DEPENDENCY')),
+            ('alter table public.eyra_memories rename to eyra_memories_preflight_fixture; '
+             'alter table public.eyra_memory_preferences rename to eyra_memory_preferences_preflight_fixture; '
+             'alter function public.set_eyra_memory_consent(boolean) rename to set_eyra_memory_consent_preflight_fixture; '
+             'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_preflight_fixture; '
+             'alter function private.require_eyra_memory_consent() rename to require_eyra_memory_consent_preflight_fixture; '
+             'alter function private.verify_eyra_memory_account_deletion() rename to verify_eyra_memory_account_deletion_preflight_fixture',
+             (6, 0, 'ABSENT_REQUIRES_STAGING_REVIEW')),
+        ]:
+            observed = inspect_memory_recovery(mutation)
+            if (observed['dependencies_present'], observed['candidate_objects_present'], observed['decision']) != expected:
+                raise AssertionError('Memory recovery preflight did not distinguish schema state: ' + repr(observed))
+        if inspect_memory_recovery() != memory_baseline:
+            raise AssertionError('Memory recovery preflight rollback failed to restore baseline')
+        print('PASS: memory recovery metadata states and transaction-local rollback; no hosted authorization.', flush=True)
+
         assert_backend_preflight(True, 'canonical local schema')
         # Negative controls are confined to the disposable container.
         sql('grant execute on function public.search_eyra_memory(text,integer) to anon;')
