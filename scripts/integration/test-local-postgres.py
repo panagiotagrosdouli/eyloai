@@ -589,11 +589,18 @@ try:
                 raise AssertionError('EYRA catalog metadata must never authorize a remote release')
             return result
 
-        def assert_backend_preflight(expected, context):
-            output = subprocess.check_output([
-                *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
-                '-qAt', '-v', 'ON_ERROR_STOP=1',
-            ], env=ENV, input=(ROOT / 'scripts/backend-contract-readiness.sql').read_text(), text=True)
+        def assert_backend_preflight(expected, context, mutation=None):
+            statement = (ROOT / 'scripts/backend-contract-readiness.sql').read_text()
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            try:
+                output = subprocess.check_output([
+                    *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                    '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose',
+                ], env=ENV, input=statement, text=True)
+            except subprocess.CalledProcessError:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
+                raise
             evaluation = subprocess.check_output([
                 'node', '--input-type=module', '-e',
                 "import {evaluateBackendContract as check} from './scripts/check-backend-contract-readiness.mjs';"
@@ -602,7 +609,9 @@ try:
             ], cwd=ROOT, input=output, text=True)
             result = json.loads(evaluation)
             if result['metadata_passed'] is not expected or result['production_authorized']:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
+            return result
 
         # Execute the canonical full-platform grant query against the real
         # disposable database, not just synthetic JavaScript catalog receipts.
@@ -698,6 +707,27 @@ try:
         assert_backend_preflight(False, 'disabled memory RLS')
         sql('alter table public.eyra_memories enable row level security;')
         assert_backend_preflight(True, 'restored local schema')
+        # Names alone are insufficient: a SQL procedure cannot replace a
+        # PostgREST function, and a view cannot replace a supervision table.
+        wrong_rpc = assert_backend_preflight(False, 'procedure impersonating RPC',
+            'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_contract_fixture; '
+            'create procedure public.search_eyra_memory(text,integer) language sql as $ select 1 $; '
+            'revoke execute on procedure public.search_eyra_memory(text,integer) from public, anon; '
+            'grant execute on procedure public.search_eyra_memory(text,integer) to authenticated')
+        if wrong_rpc['failures'] != ['public.search_eyra_memory(text,integer)']:
+            raise AssertionError('Procedure negative control failed: ' + repr(wrong_rpc))
+        wrong_table = assert_backend_preflight(False, 'view impersonating supervision table',
+            'alter table public.eylo_peer_submissions rename to eylo_peer_submissions_contract_fixture; '
+            'create view public.eylo_peer_submissions as select authorization_connection_id, request_id '
+            'from public.eylo_peer_submissions_contract_fixture')
+        if wrong_table['failures'] != ['eylo_peer_submissions.authorization_connection_id', 'eylo_peer_submissions.request_id']:
+            raise AssertionError('View negative control failed: ' + repr(wrong_table))
+        wrong_memory = assert_backend_preflight(False, 'view impersonating memory table',
+            'alter table public.eyra_memory_preferences rename to eyra_memory_preferences_contract_fixture; '
+            'create view public.eyra_memory_preferences as select * from public.eyra_memory_preferences_contract_fixture')
+        if wrong_memory['failures'] != ['public.eyra_memory_preferences']:
+            raise AssertionError('Memory view negative control failed: ' + repr(wrong_memory))
+        assert_backend_preflight(True, 'object-kind controls rolled back')
         print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
 
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')
