@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ResearchPairedPlanner from './ResearchPairedPlanner.jsx';
 import { planResearchZPower } from '@/lib/research-data-power.mjs';
 import { parseResearchSensitivityEffects, planResearchPowerSensitivity } from '@/lib/research-power-sensitivity.mjs';
 import { parseResearchAttritionPercent, planResearchRecruitment } from '@/lib/research-data-recruitment.mjs';
@@ -26,7 +27,7 @@ export default function ResearchPowerPlanner() {
     catch (cause) { sensitivityError = cause instanceof Error ? cause.message : 'Invalid sensitivity assumptions.'; }
   }
   const percent = value => (value * 100).toFixed(4) + '%';
-  return <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="research-power-title">
+  return <><section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="research-power-title">
     <h2 id="research-power-title" className="text-lg font-semibold">Prospective power and sample size</h2>
     <p className="text-sm leading-6 text-muted-foreground">Plan before collecting data. This two-sided normal z-test calculator requires a known population standard deviation (common across two independent groups), independent observations and a prespecified meaningful effect. It does not estimate power from your uploaded dataset or substitute for a t-test design.</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -71,5 +72,7 @@ export default function ResearchPowerPlanner() {
         const link = document.createElement('a'); link.href = url; link.download = 'research-power-plan.json'; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }}>Export power planning report</button>
     </div> : <p role="status" className="text-sm text-muted-foreground">{result?.reason || 'Confirm the assumptions to calculate the sample size.'}</p>}
-  </section>;
+  </section>
+  <ResearchPairedPlanner />
+  </>;
 }
