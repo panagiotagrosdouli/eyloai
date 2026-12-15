@@ -1,5 +1,9 @@
 # Full platform implementation tracker
 
+## P0 combined CI candidate — 2026-12-15
+
+Test-only [#1046](https://github.com/panagiotagrosdouli/eyloai/pull/1046), head `16b060178671178b6ad3653d16bfdba265a9b243`, combines exact heads #1037 `bba81a177b4597b8c3df5a432af2c0c81e783816`, #1044 `7de6779b34e52531a614061c5547a2e76d48c631`, and #1045 `4ddff27bca7b1bb98c160e288d2f2ad758a6f4f3` on main `2c1b0ebfb81fe6faa56bc85e26c2ad5cfda3060c`. Git tree comparison confirmed exactly 17 changed files, all matching source PR blobs, with no overlapping paths. The combined PR is for CI only, not for merge. Preserve individual PR review and owner authorization. Local `node --test tests/*.mjs` rerun in four isolated directories: hybrid 17/17, memory 11/11, retrieval fanout 6/6, graph 4/4; 38 passed, exit 0, Git hashes checked against the candidate files. This is not a full combined test run. Local git ls-remote still exit 128 (DNS failure). Next: inspect #1046 Quality Gate and schema preflight; reconcile failures with the respective source branches; do not promote hosted acceptance. No main merge or production mutation performed.
+
 ## CI blocker and consent epoch follow-up — 2026-12-15
 
 The earlier queued Quality Gate for #1037 completed: [run 49525432111](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49525432111), head `84ae2bb4639d8d38bb4b7f8c81dea0c8eed7d3ac`. Import check, typecheck and lint completed before Node tests; 2,464/2,470 passed, six failed, npm check exit 1. Production build and PostgreSQL checks were not reached. Specific failure groups:
