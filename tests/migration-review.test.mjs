@@ -259,3 +259,25 @@ test("remaining foreign-key indexes are additive and precede peer review hardeni
   assert.deepEqual(statements, expected.map(([index, table, columns]) =>
     `create index if not exists ${index} on public.${table} (${columns})`));
 });
+
+
+test("malformed migration evidence returns a fail-closed report without coercing filenames or reasons", () => {
+  for (const row of [null, 42, [], { ...plan.files[0], name: [plan.files[0].name] },
+    { ...plan.files[0], reason: "   " }, { ...plan.files[0], reason: { reviewed: true } }]) {
+    const altered = structuredClone(plan);
+    altered.files[0] = row;
+    const result = reviewMigrationPlan(altered, sources);
+    assert.equal(result.local_plan_verified, false);
+    assert.equal(result.remote_application_authorized, false);
+    assert.equal(result.remote_history_verified, false);
+  }
+  for (const inventory of [null, [], 42, "not an inventory"]) {
+    assert.equal(reviewMigrationPlan(plan, inventory).local_plan_verified, false);
+  }
+  const altered = structuredClone(plan);
+  altered.canonical_local_order[0] = [altered.canonical_local_order[0]];
+  assert.equal(reviewMigrationPlan(altered, sources).local_plan_verified, false);
+  const name = plan.canonical_local_order[0];
+  const malformed = { ...sources, [name]: [sources[name]] };
+  assert.equal(reviewMigrationPlan(plan, malformed).local_plan_verified, false);
+});
