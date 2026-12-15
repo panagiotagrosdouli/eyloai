@@ -90,3 +90,12 @@ test('large drafts disclose the bounded contradiction screen rather than imply f
   const finding=reviewProposalDraft({sections,methodologyPlan:methods}).find(f=>f.pass==='F');
   assert.equal(finding.status,'needs_review');assert.match(finding.details,/first 200 claims/);
 });
+
+
+test('separate reproducibility section cannot be credited by the legacy data management section', () => {
+  const sections = structuredClone(completeSections).filter(section => section.section_id !== 'reproducibility');
+  const finding = reviewProposalDraft({sections,methodologyPlan:methods,papers:[paper]}).find(item=>item.pass==='G');
+  assert.equal(finding.status,'needs_review');
+  assert.match(finding.details,/data management section is present/);
+  assert.match(finding.details,/reproducibility section needs input/);
+});

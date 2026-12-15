@@ -4,7 +4,7 @@ import {
   bibliographyForProposal,
   buildResearchProposalPrompt,
   exportResearchProposalMarkdown,
-  hasProposalSaveReceipt,
+  hasProposalSaveReceipt, hasCurrentProposalReview, PROPOSAL_REVIEW_SCHEMA_KEY,
   METHODOLOGY_TOPICS,
   PROPOSAL_CLAIM_KINDS,
   PROPOSAL_SECTIONS,
@@ -201,4 +201,14 @@ test('export of legacy proposals preserves old text and marks missing new sectio
     assert.ok(markdown.includes('## ' + label + '\n\n_Requires researcher input._'), id);
   }
   assert.equal(legacy.length, 23);
+});
+
+
+test('export approval is valid only for the current proposal contract and exact revision', () => {
+  const review = {approved:true, scope:'export', draft_revision:4, schema_key:PROPOSAL_REVIEW_SCHEMA_KEY};
+  assert.equal(hasCurrentProposalReview(review,4),true);
+  assert.equal(JSON.parse(PROPOSAL_REVIEW_SCHEMA_KEY).sections.length,35);
+  for (const old of [{...review,schema_key:undefined},{...review,schema_key:'legacy-23'},{...review,scope:'preview'},{...review,draft_revision:'4'},{...review,approved:false},null]) assert.equal(hasCurrentProposalReview(old,4),false);
+  assert.equal(hasCurrentProposalReview(review,5),false);
+  assert.equal(hasCurrentProposalReview({...review,draft_revision:-1},-1),false);
 });
