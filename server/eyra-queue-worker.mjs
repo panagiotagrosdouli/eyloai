@@ -16,7 +16,19 @@ export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
   candidate=Object.fromEntries(policyKeys.map(key=>[key,candidate[key]]));
   if(!validCandidate(candidate))return {status:'invalid_candidate'};
   let now,claimTime,leaseId;
-  try{now=deps.now();}catch{return {status:'invalid_clock'};}
+  // Preserve the most recent validated clock observation across async work.
+  // A rollback or unreadable clock permanently invalidates this invocation.
+  let lastTime=-1,clockFailed=false;
+  function readClock(){
+    if(clockFailed)throw Error('INVALID_CLOCK');
+    try{
+      const at=deps.now();
+      if(!validTime(at)||at<lastTime)throw Error('INVALID_CLOCK');
+      lastTime=at;
+      return at;
+    }catch(error){clockFailed=true;throw error;}
+  }
+  try{now=readClock();}catch{return {status:'invalid_clock'};}
   if(!validTime(now))return {status:'invalid_clock'};
   if(candidate.notBefore>now)return {status:'not_due'};
   if(dispatchDeadline!==null&&now>=dispatchDeadline)return {status:'budget_reached'};
@@ -24,7 +36,7 @@ export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
   try{
     if(await deps.authorize({...candidate},'claim')!==true)return {status:'not_authorized'};
   }catch{return {status:'authorization_unconfirmed'};}
-  try{claimTime=deps.now();}catch{return {status:'invalid_clock'};}
+  try{claimTime=readClock();}catch{return {status:'invalid_clock'};}
   if(!validTime(claimTime)||claimTime<now)return {status:'invalid_clock'};
   if(dispatchDeadline!==null&&claimTime>=dispatchDeadline)return {status:'budget_reached'};
   try{leaseId=deps.newLeaseId();}catch{return {status:'invalid_lease'};}
@@ -40,7 +52,7 @@ export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
   active=expected;
   async function finish(type){
     try{
-      const at=deps.now();
+      const at=readClock();
       if(!validTime(at)||at<claimTime||at>=active.leaseUntil)return {status:'needs_review_unconfirmed'};
       const receipt=await deps.persist({...active},{type,ownerId:active.ownerId,expectedVersion:active.version,leaseId:active.leaseId},at);
       const status=type==='complete'?'completed':'needs_review';
@@ -52,7 +64,7 @@ export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
     if(await deps.authorize({...active},'execute')!==true)return finish('fail');
     const fresh=await deps.read(active.ownerId,active.requestId);
     if(!sameJob(fresh,active))return {status:'needs_review_unconfirmed'};
-    const start=deps.now();
+    const start=readClock();
     if(!validTime(start)||start<claimTime||start>=active.leaseUntil)return {status:'needs_review_unconfirmed'};
     // The host must enforce a deadline and owner-scoped read-only execution.
     // It must persist the result before returning this exact receipt.
