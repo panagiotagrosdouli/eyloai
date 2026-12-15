@@ -17,13 +17,33 @@ function safeEvidenceUrl(value) {
   } catch { return ''; }
 }
 
+// A matching excerpt cannot validate a claim that also cites a nonexistent
+// or noncanonical paper ID. Keep review semantics abstract-level only.
+function referencesAreInSample(evidence, sample) {
+  const references = [...evidence.matchAll(/\[P(\d+)\]/g)];
+  return references.length > 0 && references.every(([, digits]) => {
+    const index = Number(digits);
+    return Number.isSafeInteger(index) && index >= 1 && String(index) === digits
+      && index <= sample.length && sample[index - 1] !== null
+      && typeof sample[index - 1] === 'object' && !Array.isArray(sample[index - 1]);
+  });
+}
+
+/** @param {unknown} value @returns {Record<string, unknown>} */
+function analysisRecord(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? /** @type {Record<string, unknown>} */ (value) : {};
+}
+
 export function reviewableClaims(analysis = {}) {
+  const record = analysisRecord(analysis);
   const result = [];
   for (const [field, contentField, prefix] of [
     ['key_findings', 'finding', 'F'],
     ['trends', 'description', 'T'],
   ]) {
-    const items = Array.isArray(analysis[field]) ? analysis[field] : [];
+    const rawItems = record[field];
+    const items = Array.isArray(rawItems) ? rawItems : [];
     items.forEach((item, index) => {
       if (!item || typeof item[contentField] !== 'string' || !item[contentField].trim()) return;
       // Only claims with an actual paper reference are reviewable against paper abstracts.
@@ -37,17 +57,18 @@ export function reviewableClaims(analysis = {}) {
   }
   // Candidate research gaps are especially prone to overclaiming from a small
   // retrieval sample. Require the same cited-abstract review as other claims.
-  const gaps = Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [];
+  const gaps = Array.isArray(record.research_gaps) ? record.research_gaps : [];
   gaps.forEach((gap, index) => {
-    if (typeof gap !== 'string' || !gap.trim() || !/\[P\d+\]/.test(gap)) return;
+    if (typeof gap !== 'string' || !gap.trim() || !/\[P[1-9]\d*\]/.test(gap)) return;
     result.push({ id: 'G' + index, claim: gap, evidence: gap });
   });
   return result;
 }
 
 export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []) {
+  const record = analysisRecord(analysis);
   const paperSample = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS);
-  const candidates = reviewableClaims(analysis);
+  const candidates = reviewableClaims(record);
   const byId = new Map(candidates.map(claim => [claim.id, claim]));
   const accepted = new Map();
   const disputed = new Set();
@@ -56,6 +77,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     if (!review || typeof review !== 'object' || !['supported', 'contradicted'].includes(review.verdict)) continue;
     const original = byId.get(review.claim_id);
     if (!original || !isReviewableClaimInput(original) || typeof review.source_id !== 'string' || typeof review.quote !== 'string') continue;
+    if (!referencesAreInSample(original.evidence, paperSample)) continue;
     const sourceMatch = /^P([1-9]\d*)$/.exec(review.source_id);
     if (!sourceMatch) continue;
     const sourceNumber = Number(sourceMatch[1]);
@@ -82,16 +104,18 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
 
   for (const id of disputed) accepted.delete(id);
 
-  const filter = (field, prefix) => (Array.isArray(analysis[field]) ? analysis[field] : [])
-    .flatMap((item, index) => {
+  const filter = (field, prefix) => {
+    const rawItems = record[field];
+    return (Array.isArray(rawItems) ? rawItems : []).flatMap((item, index) => {
       const finding = accepted.get(prefix + index);
       return finding ? [{ ...item, ...finding }] : [];
     });
+  };
 
   return {
     key_findings: filter('key_findings', 'F'),
     trends: filter('trends', 'T'),
-    research_gaps: (Array.isArray(analysis.research_gaps) ? analysis.research_gaps : [])
+    research_gaps: (Array.isArray(record.research_gaps) ? record.research_gaps : [])
       .filter((gap, index) => typeof gap === 'string' && accepted.has('G' + index)),
     evidence_review: {
       status: 'model_assessed',
