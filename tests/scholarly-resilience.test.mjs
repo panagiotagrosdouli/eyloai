@@ -108,3 +108,39 @@ test('a shared reservation denial does not open a local provider-wide cooldown o
   assert.equal(next.status, 200);
   assert.equal(calls, 1);
 });
+
+test('a cancelled coalesced subscriber stops waiting without releasing the provider slot', { timeout: 1000 }, async () => {
+  const resilience = createScholarlyResilience();
+  const controller = new AbortController();
+  let release;
+  let calls = 0;
+  const held = new Promise(resolve => { release = resolve; });
+  const operation = async () => { calls++; await held; return success('real'); };
+  const first = resilience.execute('crossref', 'same', operation);
+  const second = resilience.execute('crossref', 'same', operation, { signal: controller.signal });
+  try {
+    controller.abort(new DOMException('Subscriber cancelled', 'AbortError'));
+    await assert.rejects(second, { name: 'AbortError' });
+    const busy = await resilience.execute('crossref', 'different', operation);
+    assert.equal(busy.status, 429);
+    assert.equal(busy.coordinationBusy, true);
+    assert.equal(calls, 1);
+  } finally {
+    release();
+    await first;
+  }
+  assert.equal((await resilience.execute('crossref', 'same', operation)).cache, 'HIT');
+  assert.equal(calls, 1);
+});
+
+test('a non-cancelled coalesced subscriber still receives the shared failure', async () => {
+  const resilience = createScholarlyResilience();
+  const controller = new AbortController();
+  let rejectOperation;
+  const held = new Promise((resolve, reject) => { rejectOperation = reject; });
+  const first = resilience.execute('crossref', 'same', () => held);
+  const second = resilience.execute('crossref', 'same', () => held, { signal: controller.signal });
+  const checks = [assert.rejects(first, /upstream failed/), assert.rejects(second, /upstream failed/)];
+  rejectOperation(new Error('upstream failed'));
+  await Promise.all(checks);
+});
