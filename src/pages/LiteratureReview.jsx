@@ -8,6 +8,8 @@ import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
 import ReviewDataExtraction from '@/components/projects/ReviewDataExtraction';
 import ReviewScreeningFlow from '@/components/projects/ReviewScreeningFlow';
+import ReviewResultMatrix from '@/components/projects/ReviewResultMatrix';
+import { buildReviewResultMatrix, reviewResultMatrixCsv } from '@/lib/literature-review-result-matrix.mjs';
 import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
 import {
   emptyReviewProtocol,
@@ -297,6 +299,22 @@ function OwnedLiteratureReview({ user }) {
     setMessage('Human-reviewed screening log exported. Save separately to persist your decisions in EYLO.');
   };
 
+  const exportResultMatrix = () => {
+    const checked = prepare();
+    if (!checked) return;
+    try {
+      const matrix = buildReviewResultMatrix(checked, papers);
+      const csv = reviewResultMatrixCsv(matrix);
+      const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+      try {
+        const link = document.createElement('a');
+        link.href = url; link.download = 'eylo-extracted-results.csv';
+        document.body.appendChild(link); link.click(); link.remove();
+      } finally { URL.revokeObjectURL(url); }
+      setMessage('Researcher-transcribed result matrix exported. Save separately to persist your decisions in EYLO.');
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Result matrix export failed.'); }
+  };
+
   const startEvidenceOutline = () => {
     if (!user?.id || loadedForUserId !== user.id || !selectedProject || hasUnsavedChanges || savePaused || saveOperation.current) {
       setError('Save your review protocol before preparing an editable evidence outline.');
@@ -406,6 +424,7 @@ function OwnedLiteratureReview({ user }) {
           </section>
 
           <ReviewScreeningFlow protocol={protocol} authorizedPaperIds={papers.map(paper => String(paper.id))} />
+          <ReviewResultMatrix key={selectedProject?.id} protocol={protocol} papers={papers} onExport={exportResultMatrix} />
 
           <section className="mb-6 rounded-xl border border-border bg-card p-5" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>
