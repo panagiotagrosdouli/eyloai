@@ -1,3 +1,4 @@
+import WorkloadOverview from '@/components/learning/WorkloadOverview.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save, Trash2 } from 'lucide-react';
@@ -318,11 +319,12 @@ function OwnedStudyPlanner() {
           { label: 'Plan items', value: counts.total, Icon: BookOpen },
           { label: 'Open', value: counts.open, Icon: GraduationCap },
           { label: 'Overdue', value: counts.overdue, Icon: CalendarDays },
-          { label: 'Upcoming exams', value: counts.exams, Icon: CalendarDays },
+          { label: 'Open exams', value: counts.exams, Icon: CalendarDays },
         ].map(({ label, value, Icon }) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={14} />{label}</div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
 
       {courses.length > 0 && <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-3"><span className="text-xs font-semibold">Courses</span>{courses.map(course => <span key={course} className="rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground">{course}</span>)}</div>}
+      <WorkloadOverview records={items} today={today} kind="study" unavailable={loading || Boolean(error)} />
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
       {loadingTarget && <p role="status" className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-sm">Opening your requested study item…</p>}
