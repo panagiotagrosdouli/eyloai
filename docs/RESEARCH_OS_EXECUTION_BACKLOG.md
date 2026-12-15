@@ -69,3 +69,27 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 
 - Added Jupyter notebook export to Data Lab: an unexecuted local Python 3 starter with exact SHA-256/size checks, CSV dimension checks and user-selected descriptive statistics. No raw data, original filename, column names or execution output is embedded. Explicit fingerprint disclosure required. This is not a cloud Python/R runtime or exact replication of EYLO analysis.
 - Added local RIS preview in Library for Zotero and other compatible managers. Bounded to 256 KiB and 100 records, with duplicate DOI warnings, no imported link trust or automatic save. Users explicitly open public scholarly search to locate records. OAuth connectors and actual reference synchronization remain pending.
+
+## Candidate batch 8 — after PR #1039 merge
+
+- Six additional built-in project templates (meta-analysis, computational research, qualitative research, replication, scoping review and data management). These extend the existing six, and only prefill editable planning text. No marketplace publishing, execution or approval.
+- Added portable JSON of the currently drawn knowledge graph topology, with fresh export-only node IDs, no titles, original identifiers, URLs or content, explicit inferred edge classification and a privacy warning. Topology is not anonymous, and the canvas/loaded-collection limits remain. No server or new external service is involved.
+
+## Candidate batch 9
+
+- Added a local prior-art search log in the project overview alongside Startup Builder, with fixed links to EPO Espacenet, WIPO PATENTSCOPE and USPTO Patent Public Search, official entry pages checked 2026-12-15. User manually records the actual query, date, optional publication number and limitations and explicitly exports JSON. No automatic public search, data transfer, patent result retrieval, project persistence or legal conclusions. USPTO access may require registration. Integrated patent-provider APIs, licensing and hosted acceptance remain pending.
+
+## Candidate batch 10
+
+- Added a base-relative web app manifest, a square vector icon derived from the existing EYLO brand mark, and device installation guidance in Settings. No automatic registration of the offline worker, permission prompts or cache behavior changes. This is a web installation candidate, not native iOS/Android, an App Store release, or evidence of browser installability. Raster fallback and real Chrome/Safari device installation/launch tests remain pending.
+
+## Candidate batch 11
+
+- Manual watchlist retrieval now consumes scholarly source availability and funding partial coverage rather than treating provider failures as empty results. Strict author/institution requests, owner-bound funding lookup, serialized checks within a batch, and separate latest attempt status versus last successful time. Funding partial coverage is a warning, not an exact failed-provider count. Scheduled execution and cross-tab concurrency still need hosted testing; no new scheduling service added.
+- EYRA run ledger now groups recorded action receipts into succeeded, failed and unresolved, suppresses ambiguous counts, and warns against automatic replay. No new autonomous permissions or backend mutations were added.
+
+## Candidate batch 12 — platform-wide engineering visibility
+
+- Master development roadmap now separates recorded implementation stage from release blockers, shows historical inventory counts, flags missing IDs, rejects ambiguous/malformed inventory rows, and filters blocked products. The word incomplete cannot be mistaken for complete. The 77-product inventory and hosted acceptance gate remain unchanged; no live CI or production readiness is inferred.
+
+- Full-platform release compatibility validator now refuses owner-review readiness when a product is marked COMPLETE but still has recorded blockers or malformed explicit blocker metadata. Added synthetic regression tests. This is a conservative evidence gate, not a new acceptance result.

@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "EYLO — Research workspace",
+  "short_name": "EYLO",
+  "description": "Scientific discovery, EYRA assistance and connected research workspaces.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "brand/eylo-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

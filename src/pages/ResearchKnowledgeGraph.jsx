@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { requireSupabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
+import { buildResearchGraphTopology } from '@/lib/research-graph-export.mjs';
 import { loadResearchGraphCollections } from '@/lib/research-graph-collections.mjs';
 import { findCrossProjectLinks } from '@/lib/research-cross-project-links.mjs';
 import {
@@ -137,6 +138,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const [loadError, setLoadError] = useState('');
   const [partialNotice, setPartialNotice] = useState('');
   const [query, setQuery] = useState('');
+  const [exportError, setExportError] = useState('');
   const [projectScope, setProjectScope] = useState('');
   const [showCrossProject, setShowCrossProject] = useState(false);
   const [types, setTypes] = useState(null);
@@ -194,6 +196,18 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const selected = selectedNode ? scopedGraph.nodes.find(node => node.id === selectedNode.id) || null : null;
   const related = selected ? getRelatedKnowledgeNodes(scopedGraph, selected.id) : [];
   const hasSources = graph.nodes.length > 0;
+
+  const exportTopology = () => {
+    if (loading || loadError || !drawnNodes.length) return;
+    if (!window.confirm('Export the displayed graph structure without labels or original IDs? Relationships may still disclose sensitive information.')) return;
+    try {
+      const payload = buildResearchGraphTopology(drawnNodes, drawnEdges);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'eylo-graph-topology.json'; document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); setExportError('');
+    } catch { setExportError('Graph export could not be verified. Refresh the graph and try again.'); }
+  };
 
   const changeType = (type, checked) => {
     setTypes(current => {
@@ -316,6 +330,12 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             </section>
           )}
 
+          <section className="mb-4 space-y-2 rounded-xl border border-border bg-card p-4" aria-label="Export displayed graph structure">
+            <h2 className="text-sm font-semibold">Portable graph structure</h2>
+            <p className="text-xs text-muted-foreground">Export only the {drawnNodes.length} drawn nodes and {drawnEdges.length} drawn links. Original identifiers, labels, URLs, notes and file contents are excluded. Partial retrieval and canvas limits still apply. Relationships are sensitive; this is not guaranteed anonymous.</p>
+            <button type="button" onClick={exportTopology} disabled={loading || Boolean(loadError) || !drawnNodes.length} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Export displayed topology JSON</button>
+            {exportError && <p role="alert" className="text-xs">{exportError}</p>}
+          </section>
           <section className="eylo-surface overflow-hidden" aria-labelledby="graph-view-title">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
               <div><h2 id="graph-view-title" className="text-sm font-semibold">Interactive source map</h2><p className="mt-1 text-xs text-muted-foreground">Select a node to inspect provenance. Drag the canvas to pan; use the controls to zoom.</p></div>

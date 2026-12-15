@@ -1,4 +1,4 @@
-import { searchAllPapers, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
+import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
 import { supabaseEntities } from '@/services/supabase-entities';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
@@ -12,6 +12,7 @@ import {
   overlayPendingMonitoringWrites, monitoringOutboxStatus,
 } from '@/lib/monitoring-outbox.mjs';
 import { createMonitoringRetryScheduler } from '@/lib/monitoring-retry.mjs';
+import { summarizeScholarlyWatchlist, summarizeFundingWatchlist, watchlistCheckPatch } from '@/lib/monitoring-source-summary.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -243,21 +244,21 @@ export async function runWatchlist(watchlist) {
   let failedSources = 0;
 
   if (watchlist.type === 'funding program') {
-    const fundingResult = await searchFundingOpportunities(watchlist.query, 12);
-    candidates = fundingResult.items.map((item) => normalize(item, 'opportunity', watchlist));
+    const fundingResult = summarizeFundingWatchlist(await searchFundingOpportunities(watchlist.query, 12, {}, ownerId));
+    failedSources = fundingResult.failedSources;
+    candidates = fundingResult.items.map(item => normalize(item, 'opportunity', watchlist));
   } else {
     const results = await Promise.allSettled([
-      searchAllPapers(watchlist.query),
-      searchOpenAlexAuthors(watchlist.query, 6),
-      searchOpenAlexInstitutions(watchlist.query, 4),
+      searchAllPapersWithStatus(watchlist.query),
+      searchOpenAlexAuthors(watchlist.query, 6, { throwOnError: true, publicationFallback: false }),
+      searchOpenAlexInstitutions(watchlist.query, 4, { throwOnError: true }),
     ]);
-    failedSources = results.filter(result => result.status === 'rejected').length;
-    const [papers, researchers, institutions] = results.map(result => result.status === 'fulfilled' ? result.value : []);
-    if (failedSources === results.length) throw new Error(`No source answered the watchlist “${watchlist.query}”.`);
+    const summary = summarizeScholarlyWatchlist(results);
+    failedSources = summary.failedSources;
     candidates = [
-      ...papers.map(x => normalize(x, 'paper', watchlist)),
-      ...researchers.map(x => normalize(x, 'researcher', watchlist)),
-      ...institutions.map(x => normalize(x, 'institution', watchlist)),
+      ...summary.papers.map(x => normalize(x, 'paper', watchlist)),
+      ...summary.researchers.map(x => normalize(x, 'researcher', watchlist)),
+      ...summary.institutions.map(x => normalize(x, 'institution', watchlist)),
     ];
   }
   if (!isRadarCacheOwner(localStorage, ownerId)) {
@@ -319,18 +320,31 @@ export async function runWatchlist(watchlist) {
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);
   notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
-  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
+  monitoringStore.updateWatchlist(watchlist.id, watchlistCheckPatch(failedSources, candidates.length, new Date().toISOString()));
   return { discovered: fresh.length, notifications: notifications.length, failedSources };
 }
 
 export async function runAllWatchlists() {
+  const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
+  if (!ownerId || !isRadarCacheOwner(localStorage, ownerId)) throw new Error('Sign in before checking watchlists.');
   const active = monitoringStore.watchlists().filter(item => item.active);
-  const settled = await Promise.allSettled(active.map(runWatchlist));
-  const successful = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  const summary = successful.reduce((total, result) => ({
-    discovered: total.discovered + result.discovered,
-    notifications: total.notifications + result.notifications,
-    failedSources: total.failedSources + result.failedSources,
-  }), { discovered: 0, notifications: 0, failedSources: 0 });
-  return { ...summary, failedWatchlists: settled.length - successful.length };
+  const summary = { discovered: 0, notifications: 0, failedSources: 0, failedWatchlists: 0 };
+  // Serialize scans in this batch so each sees discoveries written by the preceding scan.
+  for (const item of active) {
+    if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    if (!monitoringStore.watchlists().some(current => current.id === item.id && current.active && current.query === item.query && current.type === item.type)) continue;
+    try {
+      const result = await runWatchlist(item);
+      summary.discovered += result.discovered;
+      summary.notifications += result.notifications;
+      summary.failedSources += result.failedSources;
+    } catch {
+      if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('Watchlist check was canceled because the signed-in account changed.');
+      summary.failedWatchlists++;
+      if (monitoringStore.watchlists().some(current => current.id === item.id && current.active && current.query === item.query && current.type === item.type)) {
+        monitoringStore.updateWatchlist(item.id, { lastCheckStatus: 'failed', lastCheckAttemptAt: new Date().toISOString() });
+      }
+    }
+  }
+  return summary;
 }
