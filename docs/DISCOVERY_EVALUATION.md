@@ -81,3 +81,8 @@ A ranking change should not ship solely because it improves one example. Require
 ## Scientific interpretation
 
 Citation count, recency and provider relevance scores are ranking signals, not measures of truth or study quality. EYLO should keep source-backed metadata, model inference and uncertainty visually and semantically distinct.
+
+
+### 2026-12-15 source-error provenance candidate
+
+The frozen December 14 COM-01 run recorded 11,570 ms, four available providers and a Semantic Scholar HTTP 429 with a null error code. The gateway already emits SOURCE_RATE_LIMITED for a provider-side rate limit and INVALID_SOURCE_RESPONSE for malformed successful provider responses, but the client previously discarded these codes. This candidate retains both codes only at their matching HTTP statuses (429 and 502) through paper source status and snapshot capture, and distinguishes invalid responses in the UI. Raw upstream messages are not retained, and quota/coordination policy is unchanged. The historical snapshot is unchanged; the cause of its 429 cannot be established retrospectively from its null code. This is diagnostic fidelity, not a latency or availability improvement. Automated regression coverage is included; full CI, fresh hosted capture and genuine human evaluation remain outstanding. No production changes were made.
