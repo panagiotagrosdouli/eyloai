@@ -178,3 +178,11 @@ Resume EYLO-002 from the existing full-site/security audits and verify current r
 - Remaining next work: inspect explicit source-provided version links; compare the full benchmark with adjudicated human labels; review open integration PRs before further modifications. Overall transformation remains incomplete; no production operations authorized.
 
 - Follow-up exact-blob focused verification: copied the committed identity module (Git blob `8b1a4384dcc29d69011ddd18d0153c00e40bba47`) and new tests (Git blob `8ffe77cc08267d4322c272388c1d17309aef1d28`) to an isolated local directory and confirmed both hashes. Node v22.16.0 `node --test tests/scholarly-publication-versions.test.mjs`: 3/3 passed. This is not a full checkout or Node 24 CI run. Direct Git clone access failed due to DNS resolution; no dependencies, browser tests or hosted environment were exercised. Draft PR #1012 contains this change.
+
+
+## Offline shell bounded preparation (2026-12-15)
+
+- Base `3febd198329b0029cf7cc381bf384c283b108b4b`. Prior PR #1012 Product quality job 152436852174 timed out waiting for the offline shell confirmation. #1013 job 152438526836 failed the catalog cloud metadata deletion assertion; both Build and EYLO Quality Gate succeeded. Root causes of those browser failures are not yet established.
+- Added bounded registration, activation and acknowledgment to Offline shell preparation; closes both message ports, rejects nonpositive acknowledgment and distinguishes a saved encrypted vault from unverified static shell. Does not loosen account locking, encryption or cache policy.
+- Added synthetic helper regression tests; full CI and browser acceptance remain pending. No claim that this fixes the original browser failure until a clean browser rerun.
+- PR #1018 adds query-level bootstrap reporting; CI queued when inspected. Human grades, hosted acceptance, catalog deletion failure investigation and full product integration remain open.
