@@ -52,3 +52,26 @@ test('DOI-only browser preview with a long identifier remains visible without an
 test('unrelated, oversized or malformed JSON is rejected rather than imported',()=>{
  for(const value of ['{}','null','[1]',browserExport({title:'Study',doi:'javascript:alert(1)'}),browserExport({title:'',doi:''}),browserExport({title:'x'.repeat(241),doi:''}),browserExport({title:'Study'}),' '.repeat(262145)])assert.throws(()=>parseBrowserReference(value));
 });
+
+test('RIS retains DOI-only records and flags duplicate identifiers across titled and untitled records',()=>{
+ const result=parseReferenceRis(record+'\nTY  - JOUR\nDO  - 10.1234/EXAMPLE\nER  - \nTY  - GEN\nER  - ');
+ assert.equal(result.records.length,2);
+ assert.equal(result.skipped,1);
+ assert.equal(result.records[1].title,'');
+ assert.ok(result.records.every(row=>row.duplicateDoi));
+ assert.deepEqual(previewReferenceSearch(result.records[1]),{path:'/discover?q=10.1234%2Fexample',kind:'doi'});
+});
+test('unsupported DOI is disclosed without retaining the supplied value or promoting it to an identifier',()=>{
+ const result=parseReferenceRis('TY  - JOUR\nTI  - Study\nDO  - https://private.invalid/?token=secret\nER  - ');
+ assert.equal(result.records[0].invalidDoi,true);
+ assert.equal(result.records[0].doi,'');
+ assert.ok(!JSON.stringify(result).includes('secret'));
+ assert.deepEqual(previewReferenceSearch(result.records[0]),{path:'/discover?q=Study',kind:'title'});
+ assert.throws(()=>parseReferenceRis('TY  - JOUR\nDO  - invalid\nER  - '),/title or valid DOI/);
+});
+test('RIS and browser JSON enforce the actual UTF-8 byte limit, not UTF-16 length',()=>{
+ const oversized='α'.repeat(140000);
+ assert.ok(oversized.length<262144);
+ assert.throws(()=>parseReferenceRis('TY  - JOUR\nTI  - '+oversized+'\nER  - '),/256 KiB/);
+ assert.throws(()=>parseBrowserReference(browserExport({title:'Study',doi:''},{padding:oversized})),/256 KiB/);
+});
