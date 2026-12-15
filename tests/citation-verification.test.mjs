@@ -203,3 +203,25 @@ test('compound family names compare all surname tokens rather than the last toke
   const malformed = compareCitationMetadata(saved, { ...crossref, author: [{ family: ['Smith'] }] });
   assert.equal(malformed.fields.find(item => item.label === 'First author surname').status, 'unavailable');
 });
+
+test('integrity notice types and dates stay separate from bibliographic agreement', () => {
+  const record = compareCitationMetadata(saved, {...crossref, 'updated-by': [
+    {type:'expression_of_concern', DOI:'10.9876/concern', source:'publisher', updated:{'date-parts':[[2025,3,1]]}},
+    {type:'correction', updated:{'date-parts':[[2025,2]]}},
+  ]});
+  assert.equal(record.status,'Verified');
+  assert.equal(record.evidenceCaution,'expression_of_concern');
+  assert.equal(record.integrityNotices[0].noticeDate,'2025-03-01');
+  assert.equal(record.integrityNotices[0].source,'publisher');
+  assert.equal(record.integrityNotices[1].noticeDate,'2025-02');
+  assert.match(citationVerificationPresentation(record).label,/Expression of concern/);
+  const withdrawal=compareCitationMetadata(saved,{...crossref,'updated-by':[{type:'withdrawal'}]});
+  assert.equal(withdrawal.evidenceCaution,'withdrawn_or_removed');
+  const malformed=compareCitationMetadata(saved,{...crossref,'updated-by':[{type:['retraction'],label:'RETRACTED'}]});
+  assert.equal(malformed.evidenceCaution,'review_updates');
+  assert.equal(malformed.integrityNotices[0].kind,'unknown');
+  const inverse=compareCitationMetadata(saved,{...crossref,'update-to':[{type:'retraction'}]});
+  assert.equal(inverse.evidenceCaution,'review_updates');
+  assert.deepEqual(inverse.integrityNotices,[]);
+  assert.equal(compareCitationMetadata(saved,{...crossref,DOI:'10.9999/other','updated-by':[{type:'retraction'}]}).integrityNotices,undefined);
+});
