@@ -1,3 +1,5 @@
+import { REVIEW_SCREENING_LIMIT } from './literature-review-protocol.mjs';
+
 /**
  * A documentation inventory, not a quality score, reporting guideline
  * certification or a claim that a review is exhaustive.
@@ -22,7 +24,7 @@ export function auditReviewMethods(protocol = {}, options = {}) {
   if (searchDate && !validDate) warnings.push('Recorded search date is not a valid calendar date.');
   const exclusionReasons = [];
   const ids = new Set();
-  const validLog = (protocol?.screening === undefined || Array.isArray(protocol.screening)) && Array.from(screenings).every(row => {
+  const validLog = (protocol?.screening === undefined || Array.isArray(protocol.screening)) && screenings.length <= REVIEW_SCREENING_LIMIT && Array.from(screenings).every(row => {
     const id = row?.paper_id;
     if (!row || typeof row !== 'object' || Array.isArray(row) || typeof id !== 'string' || !id || id.length > 150 || id !== id.trim() || ids.has(id) || !['include', 'exclude', 'undecided'].includes(row?.decision) || (row.reason !== undefined && (typeof row.reason !== 'string' || row.reason.length > 500))) return false;
     ids.add(id);
@@ -46,7 +48,7 @@ export function auditReviewMethods(protocol = {}, options = {}) {
     : libraryRowsShown >= listLimit;
   if (olderPapersRemain) warnings.push('Older saved publications remain unloaded; screening may omit them.');
   if (excludedWithoutReason) warnings.push('Some excluded records are missing a researcher-authored reason.');
-  if (!decisions.length) warnings.push('No include or exclude decisions have been documented.');
+  if (validLog && !decisions.length) warnings.push('No include or exclude decisions have been documented.');
   return {
     entries,
     recorded: entries.filter(entry => entry.recorded).length,

@@ -184,7 +184,7 @@ function OwnedLiteratureReview({ user }) {
     const saved = selectedProject?.review_protocol;
     const base = emptyReviewProtocol();
     setProtocol(saved && typeof saved === 'object' && !Array.isArray(saved)
-      ? { ...base, ...saved, screening: Array.isArray(saved.screening) ? saved.screening : [] }
+      ? { ...base, ...saved, screening: saved.screening === undefined ? [] : saved.screening }
       : base);
   }, [selectedProject?.id, selectedProject?.review_protocol]);
 
@@ -312,12 +312,13 @@ function OwnedLiteratureReview({ user }) {
     }
   };
 
-  const screening = Array.isArray(protocol.screening) ? protocol.screening : [];
+  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
+  // Preserve malformed saved logs. Do not treat them as empty or expose numeric totals.
+  const screening = methodsAudit.screeningTotalsAvailable && Array.isArray(protocol.screening) ? protocol.screening : [];
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
   const fullTextCounts = fullTextScreeningCounts({ screening });
   const duplicateCandidates = findLiteratureDuplicateCandidates(papers);
-  const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
   // always use the full screening log rather than the visible subset.
   const visiblePapers = papers.filter(paper => {
@@ -436,17 +437,17 @@ function OwnedLiteratureReview({ user }) {
               <div>
                 <h2 className="text-base font-semibold"><BookOpen size={16} className="mr-2 inline text-primary" />Title and abstract screening</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided.
-                  These are workspace counts, not a completed PRISMA flow.
+                  {methodsAudit.screeningTotalsAvailable ? <>{counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided. These are workspace counts, not a completed PRISMA flow.</> : 'Screening totals unavailable: the saved log needs correction.'}
                 </p>
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
             <div className="mt-4 rounded-lg border border-border p-3" aria-label="Full-text assessment totals">
               <h3 className="text-sm font-semibold">Full-text assessment</h3>
-              <p className="mt-1 text-xs text-muted-foreground">Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{methodsAudit.screeningTotalsAvailable ? <>Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</> : 'Full-text totals unavailable until the screening log is corrected.'}</p>
               <p className="mt-1 text-xs text-muted-foreground">Read the original full text before recording eligibility. EYLO does not retrieve or verify the full text here.</p>
             </div>
+            {methodsAudit.screeningTotalsAvailable ? <>
             <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <label className="block text-sm font-medium" htmlFor="review-paper-search">Find a saved publication
                 <input id="review-paper-search" type="search" value={screeningQuery} onChange={event => setScreeningQuery(event.target.value)}
@@ -550,6 +551,7 @@ function OwnedLiteratureReview({ user }) {
                 {loadingMorePapers ? 'Loading older publications…' : 'Load older publications'}
               </button>
             </div>}
+            </> : <p role="alert" className="mt-4 text-sm text-muted-foreground">Screening editing is paused because this log is invalid. No stored decisions have been removed. Reload the saved project or contact support to recover a valid log before saving or exporting.</p>}
           </section>
 
           <div className="mb-8 flex flex-wrap gap-3">
@@ -557,7 +559,7 @@ function OwnedLiteratureReview({ user }) {
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               <Save size={16} aria-hidden="true" />{saving ? 'Saving…' : 'Save protocol to project'}
             </button>
-            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || counts.included === 0 || fullTextCounts.included + fullTextCounts.not_assessed === 0} onClick={startEvidenceOutline}
+            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || !methodsAudit.screeningTotalsAvailable || counts.included === 0 || fullTextCounts.included + fullTextCounts.not_assessed === 0} onClick={startEvidenceOutline}
               aria-describedby="review-outline-help"
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-sm font-semibold text-foreground hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
               <BookOpen size={16} aria-hidden="true" />Prepare editable evidence outline

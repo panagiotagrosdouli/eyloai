@@ -48,7 +48,7 @@ test('an unfinished paged Library clearly warns when older publications remain',
 });
 
 test('empty or undecided screening is not treated as completed decisions', () => {
-  const result = auditReviewMethods({ screening: [{ decision: 'undecided' }] });
+  const result = auditReviewMethods({ screening: [{ paper_id: 'a', decision: 'undecided' }] });
   assert.equal(result.screenedDecisions, 0);
   assert.ok(result.warnings.some(message => /No include or exclude/.test(message)));
 });
@@ -92,6 +92,7 @@ test('invalid logs never count malformed or duplicated decisions as completed sc
     [{paper_id:'a',decision:'include'},{paper_id:'a',decision:'exclude',reason:'Wrong design'}],
     [{paper_id:'a',decision:'exclude',reason:123}],
     Array(2),
+    Array.from({length:101}, (_, i) => ({paper_id:String(i),decision:'include'})),
     'invalid',
   ]) {
     const r = auditReviewMethods({screening});
@@ -100,5 +101,6 @@ test('invalid logs never count malformed or duplicated decisions as completed sc
     assert.equal(r.exclusionReasonsAvailable,false);
     assert.deepEqual(r.exclusionReasons,[]);
     assert.ok(r.warnings.some(message => /totals are unavailable/.test(message)));
+    assert.ok(!r.warnings.some(message => /No include or exclude/.test(message)));
   }
 });
