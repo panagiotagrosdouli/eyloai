@@ -16,9 +16,18 @@ function asText(value, limit) {
 }
 
 function sourceUrl(value) {
-  const text = asText(value, 180);
-  // Source URLs are evidence pointers, never dynamic instructions.
-  return /^https:\/\//i.test(text) ? text : 'Not provided';
+  // A bounded source pointer must not be a truncated URL or a coerced value.
+  // Never send embedded userinfo or ambiguous whitespace/backslash spellings.
+  if (typeof value !== 'string' || value.length > 180
+    || /[\s\\]/u.test(value) || !/^https:\/\/[^/?#]/i.test(value)
+    || Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return 'Not provided';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password
+      ? value : 'Not provided';
+  } catch {
+    return 'Not provided';
+  }
 }
 
 export function buildEyraAnalysisEvidence(papers = [], researchers = [], institutions = []) {
