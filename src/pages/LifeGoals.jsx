@@ -1,3 +1,4 @@
+import GoalMilestoneOverview from '@/components/learning/GoalMilestoneOverview.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, Plus, Save, Target, Trash2 } from 'lucide-react';
@@ -229,6 +230,7 @@ function OwnedLifeGoals({ user }) {
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
+      <GoalMilestoneOverview goals={goals} owner={user.id} unavailable={loading || Boolean(error)} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.9fr)]">
         <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="life-goals-heading">
           <h2 id="life-goals-heading" className="mb-4 text-sm font-semibold">Your goals <span className="font-normal text-muted-foreground">({goals.length})</span></h2>

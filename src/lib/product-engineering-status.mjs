@@ -10,21 +10,29 @@ export const ENGINEERING_STATUS_LEVELS = Object.freeze([
   'BLOCKED',
 ]);
 
+export const ENGINEERING_INVENTORY_SIZE = 77;
+
 const text = value => typeof value === 'string' ? value : '';
 const list = value => Array.isArray(value) ? value : [];
 
 export function buildProductEngineeringStatusSnapshot(matrix) {
-  if (!matrix || !Array.isArray(matrix.products)) return null;
+  if (!matrix || !Array.isArray(matrix.products) || !matrix.products.length || matrix.products.length > ENGINEERING_INVENTORY_SIZE) return null;
+  const ids = new Set();
+  for (const product of matrix.products) {
+    if (!Number.isInteger(product?.id) || product.id < 1 || product.id > ENGINEERING_INVENTORY_SIZE || ids.has(product.id)
+      || !text(product.name).trim()) return null;
+    ids.add(product.id);
+  }
   const products = matrix.products
-    .filter(product => Number.isInteger(product?.id) && text(product?.name))
     .map(product => {
-      const historicalStatus = text(product.status) || 'Unknown';
-      const sourceStatus = historicalStatus.toLocaleLowerCase();
-      const implementationStage = /not started|not implemented|unimplemented/.test(sourceStatus)
+      const historicalStatus = text(product.status).trim() || 'Unknown';
+      const sourceStatus = historicalStatus.toLowerCase();
+      // Exact vocabulary: "incomplete" must never match "complete".
+      const implementationStage = ['not started','not implemented','unimplemented'].includes(sourceStatus)
         ? 'NOT STARTED'
-        : /partial|in development/.test(sourceStatus)
+        : ['partial','partially implemented','in development','incomplete'].includes(sourceStatus)
           ? 'IN DEVELOPMENT'
-          : /implemented|complete/.test(sourceStatus)
+          : ['implemented','complete','completed'].includes(sourceStatus)
             ? 'IMPLEMENTED' : 'NOT STARTED';
       const blockers = list(product.known_blockers).filter(item => typeof item === 'string');
       return {
@@ -32,6 +40,7 @@ export function buildProductEngineeringStatusSnapshot(matrix) {
         name: product.name,
         status: blockers.length ? 'BLOCKED' : implementationStage,
         historicalStatus,
+        implementationStage,
         verifiedScope: text(product.tracker_statement),
         remainingGaps: text(product.user_workflow_and_remaining_acceptance),
         frontendRoutes: list(product.frontend_routes).filter(route => typeof route?.path === 'string'),
@@ -58,6 +67,21 @@ export function buildProductEngineeringStatusSnapshot(matrix) {
     auditedMainCommit: text(matrix.audited_main_commit),
     inventoryCommit: text(matrix.inventory_commit),
     productCount: products.length,
+    missingIds: Array.from({length:ENGINEERING_INVENTORY_SIZE},(_,index)=>index+1).filter(id=>!ids.has(id)),
     products,
   };
+}
+
+/** A historical status summary, never a release authorization or live verification. */
+export function summarizeProductEngineering(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.products) || !Array.isArray(snapshot.missingIds)) return null;
+  const result = { expected:ENGINEERING_INVENTORY_SIZE, recorded:snapshot.products.length, missing:snapshot.missingIds.length,
+    blocked:0, notStarted:0, inDevelopment:0, implemented:0 };
+  for (const product of snapshot.products) {
+    if(product.status==='BLOCKED') result.blocked++;
+    if(product.implementationStage==='IN DEVELOPMENT') result.inDevelopment++;
+    else if(product.implementationStage==='IMPLEMENTED') result.implemented++;
+    else result.notStarted++;
+  }
+  return result;
 }

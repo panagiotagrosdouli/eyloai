@@ -500,11 +500,20 @@ try {
   await page.getByRole('button', { name: 'Save quiz and questions' }).click();
   await page.getByRole('heading', { name: 'Manual methods quiz' }).waitFor();
   await page.getByRole('button', { name: 'Start quiz', exact: true }).click();
+  assert.equal(await page.getByRole('region', {name:'Saved quiz attempt history'}).count(),0);
   for (let i = 1; i <= 3; i++) await page.getByRole('radio', { name: `Q${i} option 1`, exact: true }).check();
   await page.getByRole('button', { name: 'Submit for grading' }).click();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  const attemptHistory = page.getByRole('region', {name:'Saved quiz attempt history'});
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
+  console.log('PASS fixture: Quiz saved attempt history renders the confirmed score and survives reload.');
   assert.equal(aiCalls, 0, 'manual quiz creation must not invoke AI');
   console.log('PASS fixture: manual quiz creation, saved attempt, grading response and reload.');
 

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, ClipboardCheck, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import productMatrix from '../../docs/integration/product-matrix.json';
-import { buildProductEngineeringStatusSnapshot, ENGINEERING_STATUS_LEVELS } from '@/lib/product-engineering-status.mjs';
+import { buildProductEngineeringStatusSnapshot, summarizeProductEngineering, ENGINEERING_STATUS_LEVELS } from '@/lib/product-engineering-status.mjs';
 import {
   MASTER_DEVELOPMENT_ROADMAP,
   MASTER_ROADMAP_TOTAL,
@@ -42,16 +42,19 @@ export default function MasterDevelopmentRoadmap() {
   const percentage = Math.round(completed.length / MASTER_ROADMAP_TOTAL * 100);
   const engineeringSnapshot = useMemo(() => buildProductEngineeringStatusSnapshot(productMatrix), []);
   const [productQuery, setProductQuery] = useState('');
+  const [blockersOnly, setBlockersOnly] = useState(false);
+  const inventorySummary = useMemo(() => summarizeProductEngineering(engineeringSnapshot), [engineeringSnapshot]);
   const visibleProducts = useMemo(() => {
     const query = productQuery.trim().toLocaleLowerCase();
-    if (!query) return engineeringSnapshot?.products || [];
-    return (engineeringSnapshot?.products || []).filter(product =>
+    const candidates = (engineeringSnapshot?.products || []).filter(product => !blockersOnly || product.status === 'BLOCKED');
+    if (!query) return candidates;
+    return candidates.filter(product =>
       String(product.id).includes(query)
       || product.name.toLocaleLowerCase().includes(query)
       || product.verifiedScope.toLocaleLowerCase().includes(query)
       || product.remainingGaps.toLocaleLowerCase().includes(query)
       || product.status.toLocaleLowerCase().includes(query));
-  }, [engineeringSnapshot, productQuery]);
+  }, [engineeringSnapshot, productQuery, blockersOnly]);
 
   const updateItem = (itemId, checked) => {
     const next = checked
@@ -142,8 +145,16 @@ export default function MasterDevelopmentRoadmap() {
             <p className="mt-1">Inventory commit <code className="break-all">{engineeringSnapshot.inventoryCommit || 'not recorded'}</code>; audited main <code className="break-all">{engineeringSnapshot.auditedMainCommit || 'not recorded'}</code>. Current GitHub pull request states are not fetched here.</p>
           </div>
           <p className="text-xs text-muted-foreground">Evidence stages: {ENGINEERING_STATUS_LEVELS.join(' → ')}. Product status is taken from each row’s documented blockers and implementation label. The latest validated commit below means the inventory’s test-source commit, not proof that the same tests pass on today’s main.</p>
+          {inventorySummary && <section aria-label="Historical product inventory summary" className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[{label:'Recorded products',value:inventorySummary.recorded+' / '+inventorySummary.expected},{label:'In development',value:inventorySummary.inDevelopment},{label:'Implementation recorded',value:inventorySummary.implemented},{label:'Blocked',value:inventorySummary.blocked}].map(item=><div key={item.label} className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{item.value}</p></div>)}
+            </div>
+            <p className="text-xs text-muted-foreground">Implementation and blockers are independent: a product can have working code and still be blocked for release. No current CI, staging or production acceptance is inferred.</p>
+            {inventorySummary.missing>0&&<p role="alert" className="text-sm">Incomplete inventory: missing product IDs {engineeringSnapshot.missingIds.join(', ')}.</p>}
+          </section>}
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <p className="text-sm font-medium">{engineeringSnapshot.productCount} inventory records</p>
+            <div className="space-y-2"><p className="text-sm font-medium">{visibleProducts.length} of {engineeringSnapshot.productCount} inventory records shown</p>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={blockersOnly} onChange={event=>setBlockersOnly(event.target.checked)} /> Show blocked products only</label></div>
             <label className="grid w-full gap-1 text-xs font-medium text-muted-foreground sm:max-w-sm">Search products
               <input type="search" value={productQuery} onChange={event => setProductQuery(event.target.value)} placeholder="ID, name, status or gap" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
             </label>
@@ -157,6 +168,7 @@ export default function MasterDevelopmentRoadmap() {
                 </summary>
                 <div className="mt-3 space-y-3 border-t border-border pt-3 text-sm leading-6">
                   <p><strong>Inventory status:</strong> {product.historicalStatus}</p>
+                  <p><strong>Recorded implementation stage:</strong> {product.implementationStage}</p>
                   <p><strong>Recorded implementation scope:</strong> {product.verifiedScope || 'No scope recorded'}</p>
                   <p><strong>Remaining gaps / acceptance:</strong> {product.remainingGaps || 'No gap record available'}</p>
                   <dl className="grid gap-3 sm:grid-cols-2">
@@ -183,7 +195,7 @@ export default function MasterDevelopmentRoadmap() {
             ))}
             {visibleProducts.length === 0 && <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground" role="status">No products match that search.</p>}
           </div>
-        </> : <p role="status" className="text-sm text-muted-foreground">The product evidence inventory could not be loaded.</p>}
+        </> : <p role="status" className="text-sm text-muted-foreground">The product evidence inventory is missing, malformed or contains ambiguous IDs.</p>}
       </section>
     </main>
   );

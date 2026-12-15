@@ -1,4 +1,5 @@
 import { getBillingStatus } from '@/lib/billing';
+import { validateResearchCatalogDeletionIds, verifyResearchCatalogAbsence } from '@/lib/research-catalog.mjs';
 import { clearOwnedActivityHistory } from '@/lib/activity-history-clear.mjs';
 import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { workspaceSync } from '@/lib/workspace-sync.mjs';
@@ -389,6 +390,18 @@ function entityRepository({ table }) {
       }
       workspaceSync.publish({ ownerId: user.id, table, operation: 'delete' });
       return { id: entityId };
+    },
+    async verifyDeletedResearchDatasets(ids, expectedOwnerId) {
+      if (table !== 'research_datasets' || !expectedOwnerId) throw new Error('A catalog owner is required.');
+      const selectedIds = validateResearchCatalogDeletionIds(ids);
+      const user = await currentUser();
+      if (user.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
+      const { data, error } = await requireSupabase().from(table).select('id')
+        .eq('user_id', user.id).in('id', selectedIds).limit(selectedIds.length);
+      if (error) throw workspaceDataError(error);
+      const after = await currentUser();
+      if (after.id !== expectedOwnerId) throw new Error('The signed-in account changed.');
+      verifyResearchCatalogAbsence(data);
     },
     async clear(expectedOwnerId) {
       if (table !== 'activity_events') throw new Error('Bulk clear is only available for activity history.');

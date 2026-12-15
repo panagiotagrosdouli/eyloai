@@ -1,3 +1,5 @@
+import { calendarDayIndex } from './workload-overview.mjs';
+
 const LIMITS = Object.freeze({ title: 120, description: 2000, cards: 500, front: 2000, back: 5000 });
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -67,8 +69,15 @@ export function normalizeFlashcardDeck(input = {}) {
 }
 
 export function dueFlashcards(deck, today = new Date().toISOString().slice(0, 10)) {
+  const day = calendarDayIndex(today);
+  if (day === null) return [];
   return (Array.isArray(deck?.cards) ? deck.cards : [])
-    .filter(card => !card.due_date || card.due_date <= today)
+    .filter(card => {
+      if (!card || typeof card !== 'object') return false;
+      if (card.due_date == null || card.due_date === '') return true;
+      const due = calendarDayIndex(card.due_date);
+      return due !== null && due <= day;
+    })
     .sort((left, right) => String(left.due_date || '').localeCompare(String(right.due_date || '')));
 }
 

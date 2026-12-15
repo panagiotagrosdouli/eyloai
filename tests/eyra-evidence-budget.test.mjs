@@ -5,6 +5,7 @@ import {
   EYRA_GENERATED_PROMPT_LIMIT,
   buildEyraAnalysisEvidence,
   buildEyraReviewEvidence,
+  filterEyraSubmittedReviews,
   assertEyraGeneratedPromptWithinBudget,
 } from '../src/lib/eyra-evidence-budget.mjs';
 
@@ -99,4 +100,35 @@ test('malformed provider records cannot expand the evidence request or generate 
   assert.match(result.paperContext, /Record: Not provided/);
   assert.match(result.paperContext, /\[P3\] "Valid source"/);
   assert.match(result.paperContext, /Record: https:\/\/example\.org\/paper/);
+});
+
+test('review budget includes findings, trends and research gaps without exceeding twelve', () => {
+  const claims = [
+    null, { id: 'invalid' },
+    ...Array.from({ length: 20 }, (_, i) => ({ id: 'F' + i, claim: 'Finding', evidence: '[P1]' })),
+    { id: 'F0', claim: 'Duplicate' },
+    { id: 'T0', claim: 'Trend', evidence: '[P1]' },
+    { id: 'G0', claim: 'Research gap hypothesis', evidence: '[P1]' },
+  ];
+  const context = buildEyraReviewEvidence([], claims);
+  const rows = JSON.parse(context.claimsJson);
+  assert.equal(rows.length, 12);
+  assert.equal(new Set(context.reviewedClaimIds).size, 12);
+  assert.deepEqual(context.reviewedClaimIds, rows.map(row => row.id));
+  assert.ok(context.reviewedClaimIds.includes('T0'));
+  assert.ok(context.reviewedClaimIds.includes('G0'));
+  assert.ok(!context.reviewedClaimIds.includes('F19'));
+  assert.equal(rows[0].claim, 'Finding');
+});
+
+test('gap-only review is supported and fabricated out-of-budget verdicts are discarded', () => {
+  const context = buildEyraReviewEvidence([], [{ id: 'G0', claim: 'Tentative gap', evidence: '[P1]' }]);
+  assert.deepEqual(context.reviewedClaimIds, ['G0']);
+  const genuine = { claim_id: 'G0', verdict: 'supported' };
+  const contradictory = { claim_id: 'G0', verdict: 'contradicted' };
+  assert.deepEqual(filterEyraSubmittedReviews([null, genuine, { claim_id: 'F99' }, contradictory], context.reviewedClaimIds), [genuine, contradictory]);
+  assert.deepEqual(filterEyraSubmittedReviews([genuine], []), []);
+  assert.deepEqual(filterEyraSubmittedReviews(null, context.reviewedClaimIds), []);
+  const engine = readFileSync(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /return filterEyraSubmittedReviews\(result\.reviews, reviewedClaimIds\)/);
 });

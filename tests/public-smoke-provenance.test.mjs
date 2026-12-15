@@ -12,7 +12,11 @@ test('public smoke requires both browser and server release identity when given 
   let manifest = expected;
   let deployment = expected;
   let verified = true;
+  let missingRoute = null;
+  const visited = new Set();
   const server = createServer((request, response) => {
+    visited.add(request.url);
+    if (request.url === missingRoute) { response.statusCode = 404; return response.end('Missing'); }
     switch (request.url) {
       case '/release.json':
         return response.end(JSON.stringify({ release: 'fixture', git_commit: manifest }));
@@ -37,6 +41,10 @@ test('public smoke requires both browser and server release identity when given 
   });
 
   assert.match((await run()).stdout, /PASS Server deployment commit/);
+  for (const route of ["/academics","/account-deletion","/auth/callback","/careers","/company","/company/what-we-do","/contact","/find-phd","/find-researchers","/offline","/plans","/reset-password","/search","/start"]) assert.ok(visited.has(route), 'Missing public HTTP probe: ' + route);
+  missingRoute = '/contact';
+  await assert.rejects(run(), /FAIL Contact: HTTP 404/);
+  missingRoute = null;
   deployment = stale;
   await assert.rejects(run(), /Server provenance does not identify expected commit/);
   deployment = expected;

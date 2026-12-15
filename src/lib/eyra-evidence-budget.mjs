@@ -52,14 +52,36 @@ export function buildEyraReviewEvidence(papers = [], claims = []) {
   const snippets = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS).map((paper, i) =>
     `[P${i + 1}] Title: ${asText(paper?.title, 180) || 'Untitled'}\nAbstract excerpt: ${asText(paper?.summary, 260) || 'Unavailable'}`
   ).join('\n\n');
-  const safeClaims = (Array.isArray(claims) ? claims : []).slice(0, 12)
-    .filter(claim => /^[FT]\d+$/.test(claim?.id || ''))
+  // Keep the review bounded, but reserve a slot for each available claim kind.
+  // Invalid and repeated identifiers must not consume the review budget.
+  const validClaims = [];
+  const seen = new Set();
+  const firstByKind = new Map();
+  for (const claim of Array.isArray(claims) ? claims : []) {
+    if (typeof claim?.id !== 'string' || !/^[FTG]\d+$/.test(claim.id) || seen.has(claim.id)) continue;
+    seen.add(claim.id);
+    validClaims.push(claim);
+    if (!firstByKind.has(claim.id[0])) firstByKind.set(claim.id[0], claim.id);
+  }
+  const selectedIds = new Set(firstByKind.values());
+  for (const claim of validClaims) {
+    if (selectedIds.size >= 12) break;
+    selectedIds.add(claim.id);
+  }
+  const safeClaims = validClaims.filter(claim => selectedIds.has(claim.id))
     .map(claim => ({
       id: claim.id,
       claim: asText(claim.claim, 450),
       evidence: asText(claim.evidence, 250),
     }));
-  return { snippets, claimsJson: JSON.stringify(safeClaims), reviewedCandidates: safeClaims.length };
+  return { snippets, claimsJson: JSON.stringify(safeClaims), reviewedCandidates: safeClaims.length, reviewedClaimIds: safeClaims.map(claim => claim.id) };
+}
+
+/** A reviewer cannot certify a claim that was not submitted for review. */
+export function filterEyraSubmittedReviews(reviews, reviewedClaimIds) {
+  if (!Array.isArray(reviews) || !Array.isArray(reviewedClaimIds)) return [];
+  const submittedIds = new Set(reviewedClaimIds);
+  return reviews.filter(review => typeof review?.claim_id === 'string' && submittedIds.has(review.claim_id));
 }
 
 export function assertEyraGeneratedPromptWithinBudget(prompt) {

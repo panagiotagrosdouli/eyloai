@@ -187,7 +187,14 @@ try {
     if (request.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
     const url = new URL(request.url());
     if (request.method() === 'GET') {
-      await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(catalogRows) });
+      const ownerFilter = url.searchParams.get('user_id');
+      const idFilter = url.searchParams.get('id');
+      const requestedIds = idFilter?.startsWith('in.(') && idFilter.endsWith(')')
+        ? idFilter.slice(4, -1).split(',').map(id => id.replace(/^"|"$/g, '')) : null;
+      assert.equal(ownerFilter, 'eq.' + testUser.id, 'Catalog reads must be owner-scoped');
+      if (idFilter) assert.ok(requestedIds, 'Unexpected catalog ID filter');
+      const rows = catalogRows.filter(row => row.user_id === testUser.id && (!requestedIds || requestedIds.includes(row.id)));
+      await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(rows) });
       return;
     }
     if (request.method() === 'POST') {
@@ -198,7 +205,8 @@ try {
     }
     if (request.method() === 'DELETE') {
       const id = url.searchParams.get('id')?.replace(/^eq\./, '');
-      const index = catalogRows.findIndex((row) => row.id === id);
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + testUser.id, 'Catalog deletes must be owner-scoped');
+      const index = catalogRows.findIndex((row) => row.id === id && row.user_id === testUser.id);
       const [removed] = index >= 0 ? catalogRows.splice(index, 1) : [];
       await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(removed ? [{ id: removed.id }] : []) });
       return;

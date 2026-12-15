@@ -19,18 +19,32 @@ function normalizeText(value) {
     .replace(/\s+/g, ' ');
 }
 
-function firstSurname(value) {
-  const firstAuthor = String(value || '').split(',')[0] || '';
-  const nameParts = normalizeText(firstAuthor).split(' ').filter(part => part.length > 1);
-  return nameParts.at(-1) || '';
+function metadataText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function firstSurname(value, sourceSurname) {
+  const firstAuthor = metadataText(value).split(',')[0] || '';
+  const nameParts = normalizeText(firstAuthor).split(' ').filter(Boolean);
+  // Compare the entire reported family name, including compound surnames.
+  const surnameLength = sourceSurname.split(' ').filter(Boolean).length || 1;
+  return nameParts.slice(-surnameLength).join(' ');
+}
+
+function metadataYear(value) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^\d{4}$/.test(value.trim()))) return null;
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : null;
 }
 
 function crossrefYear(record) {
-  const date = record?.published?.['date-parts']?.[0]
-    || record?.['published-print']?.['date-parts']?.[0]
-    || record?.['published-online']?.['date-parts']?.[0];
-  const year = Number(date?.[0]);
-  return Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : null;
+  for (const key of ['published', 'published-print', 'published-online']) {
+    const parts = record?.[key]?.['date-parts'];
+    if (!Array.isArray(parts) || !Array.isArray(parts[0])) continue;
+    const year = metadataYear(parts[0][0]);
+    if (year !== null) return year;
+  }
+  return null;
 }
 
 function crossrefUpdates(record, relation) {
@@ -69,15 +83,17 @@ export function compareCitationMetadata(saved, record) {
   }
 
   const fields = [field('DOI', 'match', saved?.doi, record.DOI)];
-  const savedTitle = String(saved?.title || '').trim();
-  const sourceTitle = String(record?.title?.[0] || '').trim();
-  if (savedTitle && sourceTitle) {
-    fields.push(field('Title', normalizeText(savedTitle) === normalizeText(sourceTitle) ? 'match' : 'mismatch', savedTitle, sourceTitle));
+  const savedTitle = metadataText(saved?.title);
+  const sourceTitle = Array.isArray(record?.title) ? metadataText(record.title[0]) : '';
+  const savedTitleKey = normalizeText(savedTitle);
+  const sourceTitleKey = normalizeText(sourceTitle);
+  if (savedTitleKey && sourceTitleKey) {
+    fields.push(field('Title', savedTitleKey === sourceTitleKey ? 'match' : 'mismatch', savedTitle, sourceTitle));
   } else {
     fields.push(field('Title', 'unavailable', savedTitle || 'Not saved', sourceTitle || 'Not returned'));
   }
 
-  const savedYear = Number(saved?.year) || null;
+  const savedYear = metadataYear(saved?.year);
   const sourceYear = crossrefYear(record);
   if (savedYear && sourceYear) {
     fields.push(field('Publication year', savedYear === sourceYear ? 'match' : 'mismatch', savedYear, sourceYear));
@@ -85,8 +101,8 @@ export function compareCitationMetadata(saved, record) {
     fields.push(field('Publication year', 'unavailable', savedYear || 'Not saved', sourceYear || 'Not returned'));
   }
 
-  const savedSurname = firstSurname(saved?.authors);
-  const sourceSurname = normalizeText(record?.author?.[0]?.family || '').split(' ').filter(Boolean).at(-1) || '';
+  const sourceSurname = Array.isArray(record?.author) ? normalizeText(metadataText(record.author[0]?.family)) : '';
+  const savedSurname = firstSurname(saved?.authors, sourceSurname);
   if (savedSurname && sourceSurname) {
     fields.push(field('First author surname', savedSurname === sourceSurname ? 'match' : 'mismatch', savedSurname, sourceSurname));
   } else {

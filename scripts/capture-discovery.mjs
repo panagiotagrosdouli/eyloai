@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, open } from 'node:fs/promises';
 import { searchAllPapersWithStatus } from '../src/lib/eyra-api.js';
 
 const [path, ...ids] = process.argv.slice(2);
@@ -16,27 +16,43 @@ const selected = ids.map(id => {
   if (!item) throw new Error('Unknown query ID: ' + id);
   return item;
 });
-const settings = { goal: 'review', recency: 'balanced', limit: 10, proxyBaseUrl: target.origin };
+const settings = { goal: 'review', recency: 'balanced', limit: 10, proxyBaseUrl: target.origin, includeSourceLatency: true };
 const snapshot = {
   bank_version: bank.version, started_at: new Date().toISOString(), settings,
   human_judged: false, queries: [],
 };
-for (const item of selected) {
-  const start = performance.now();
-  const { papers, source_status } = await searchAllPapersWithStatus(item.query, { ...settings, level: item.level });
-  snapshot.queries.push({
-    ...item, latency_ms: Math.round(performance.now() - start), source_status,
-    results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version }) =>
-      ({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version })),
-  });
-  // Stop on a gateway outage or quota refusal. Preserve the failed query for diagnosis.
-  if (!source_status.some(source => source.status === 'available') ||
-      source_status.some(source => source.error_status === 429 || source.error_code === 'DISCOVERY_RATE_LIMITED')) {
-    process.exitCode = 1;
-    console.error('Retrieval stopped at ' + item.id + '. Inspect source_status before retrying.');
-    break;
+// Reserve the immutable destination before any provider request. A collision
+// or invalid output path must not consume research quota.
+const output = await open(path, 'wx');
+snapshot.requested_ids = ids;
+let activeQueryId = null;
+try {
+  for (const item of selected) {
+    activeQueryId = item.id;
+    const start = performance.now();
+    const { papers, source_status } = await searchAllPapersWithStatus(item.query, { ...settings, level: item.level });
+    snapshot.queries.push({
+      ...item, latency_ms: Math.round(performance.now() - start), source_status,
+      results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version }) =>
+        ({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version })),
+    });
+    // Stop on a gateway outage or quota refusal. Preserve the failed query for diagnosis.
+    if (!source_status.some(source => source.status === 'available') ||
+        source_status.some(source => source.error_status === 429 || source.error_code === 'DISCOVERY_RATE_LIMITED')) {
+      process.exitCode = 1;
+      console.error('Retrieval stopped at ' + item.id + '. Inspect source_status before retrying.');
+      break;
+    }
+  }
+} catch (error) {
+  // Preserve earlier successful queries; never invent a result for the failed one.
+  snapshot.capture_error = { query_id: activeQueryId, code: 'CAPTURE_FAILED' };
+  throw error;
+} finally {
+  snapshot.completed_at = new Date().toISOString();
+  try {
+    await output.writeFile(JSON.stringify(snapshot, null, 2) + '\n');
+  } finally {
+    await output.close();
   }
 }
-snapshot.requested_ids = ids;
-snapshot.completed_at = new Date().toISOString();
-await writeFile(path, JSON.stringify(snapshot, null, 2) + '\n', { flag: 'wx' });

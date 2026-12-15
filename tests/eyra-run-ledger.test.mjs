@@ -52,7 +52,7 @@ test('run identity is reserved once; duplicate, foreign and conflicting IDs neve
       assert.equal(body.user_id, owner);
       assert.equal(body.request_id, requestId);
       assert.equal(body.request_hash, hash);
-      return respond(insertions === 1 ? [{ id: runId, user_id: owner, request_id: requestId }] : []);
+      return respond(insertions === 1 ? [{ id: runId, user_id: owner, request_id: requestId, request_hash: hash, status: 'running' }] : []);
     }
     assert.equal(options.method, 'GET');
     assert.equal(parsed.searchParams.get('user_id'), 'eq.' + owner);
@@ -92,7 +92,7 @@ test('action is reserved only once before a side effect; uncertain result never 
       assert.equal(JSON.parse(options.body).user_id, owner);
       return respond(actionInserts === 1 ? [{
         id: actionId, run_id: runId, user_id: owner,
-        call_id: 'call_1', status: 'started',
+        call_id: 'call_1', status: 'started', tool_name: 'project.create', arguments_hash: JSON.parse(options.body).arguments_hash,
       }] : []);
     }
     assert.equal(options.method, 'PATCH');
@@ -177,4 +177,48 @@ test('only a confirmed running state permits another agent tool action', async (
     globalThis.fetch = async () => respond([]);
     await assert.rejects(() => isAgentRunCancelled(identity, runId), /state unavailable/);
   } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('new run reservation binds the returned fingerprint and running status', async t => {
+  const hash = requestFingerprint({ prompt: 'test' });
+  const row = { id: runId, user_id: owner, request_id: requestId, request_hash: hash, status: 'running' };
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [null, { ...row, request_hash: 'b'.repeat(64) }, { ...row, status: 'completed' }, { ...row, id: [runId] }]) {
+    globalThis.fetch = async () => respond([bad]);
+    await assert.rejects(startAgentRun(identity, requestId, hash, 'test'), /ownership confirmation failed/);
+  }
+  globalThis.fetch = async () => respond([row]);
+  assert.equal((await startAgentRun(identity, requestId, hash, 'test')).created, true);
+});
+
+test('action reservation binds exact tool name and argument fingerprint', async t => {
+  const hash = requestFingerprint({ call: 1 });
+  const row = { id: actionId, user_id: owner, run_id: runId, call_id: 'call_1', status: 'started', tool_name: 'project.create', arguments_hash: hash };
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [null, { ...row, tool_name: 'tasks.create' }, { ...row, arguments_hash: 'b'.repeat(64) }, { ...row, id: [actionId] }]) {
+    globalThis.fetch = async () => respond([bad]);
+    assert.deepEqual(await reserveAgentAction(identity, runId, 'call_1', 'project.create', hash), { reserved: false });
+  }
+  globalThis.fetch = async (url) => {
+    assert.match(new URL(url).searchParams.get('select'), /tool_name,arguments_hash/);
+    return respond([row]);
+  };
+  assert.deepEqual(await reserveAgentAction(identity, runId, 'call_1', 'project.create', hash), { reserved: true, id: actionId });
+});
+
+test('malformed replay receipt and coerced input fingerprints fail closed', async t => {
+  const hash = requestFingerprint({ prompt: 'test' });
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  for (const bad of [{ request_hash: null, status: 'running' }, { request_hash: hash, status: 'unknown' }]) {
+    globalThis.fetch = async (_url, options) => respond(options.method === 'POST' ? [] : [{ id: runId, user_id: owner, request_id: requestId, ...bad }]);
+    await assert.rejects(startAgentRun(identity, requestId, hash, 'test'), /could not be verified/);
+  }
+  globalThis.fetch = async () => { throw Error('unexpected network call'); };
+  await assert.rejects(startAgentRun(identity, requestId, [hash], 'test'), /Invalid durable run identity/);
+  await assert.rejects(reserveAgentAction(identity, [runId], 'call_1', 'project.create', hash), /Invalid agent action identity/);
+  await assert.rejects(reserveAgentAction(identity, runId, 'call_1', 'project.create', [hash]), /Invalid agent action identity/);
 });
