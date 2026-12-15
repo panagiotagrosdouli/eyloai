@@ -1,5 +1,6 @@
 const MAX_BYTES=256*1024;
 const MAX_RECORDS=100;
+const fitsPreview=value=>typeof value==='string'&&value.length<=MAX_BYTES&&new TextEncoder().encode(value).byteLength<=MAX_BYTES;
 const doiPattern=/^10\.\d{4,9}\/[A-Z0-9._;()/:+-]+$/i;
 const clean=(value,max)=>value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
 function validDoi(value){
@@ -8,7 +9,7 @@ function validDoi(value){
 }
 /** Bounded RIS subset. Never evaluate content or trust imported links. */
 export function parseReferenceRis(input) {
-  if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('RIS file exceeds the 256 KiB preview limit.');
+  if(!fitsPreview(input))throw new Error('RIS file exceeds the 256 KiB preview limit.');
   const records=[];let current=null;let skipped=0;let previous='';let doiSeen=false;
   for(const line of input.replace(/^\uFEFF/,'').split(/\r?\n|\r/)){
     if(!line.trim())continue;
@@ -27,7 +28,7 @@ export function parseReferenceRis(input) {
     if(!current)throw new Error('RIS field appeared outside a record.');
     if(tag==='ER'){
       if(records.length+skipped>=MAX_RECORDS)throw new Error('Preview supports at most 100 records.');
-      if(current.title)records.push(current);else skipped++;
+      if(current.title||current.doi)records.push(current);else skipped++;
       current=null;previous='';continue;
     }
     const primaryTitle=(tag==='TI'||tag==='T1')&&!current.title;
@@ -38,11 +39,12 @@ export function parseReferenceRis(input) {
       const doi=validDoi(value);
       if(doiSeen&&doi!==current.doi)throw new Error('Conflicting DOI fields in a record.');
       current.doi=doi;doiSeen=true;
+      if(value.trim()&&!doi)current.invalidDoi=true;
     }
     previous=primaryTitle?tag:'';
   }
   if(current)throw new Error('Incomplete RIS record; missing ER tag.');
-  if(!records.length)throw new Error('No titled RIS records could be previewed.');
+  if(!records.length)throw new Error('No RIS records with a title or valid DOI could be previewed.');
   const counts=new Map();
   for(const row of records)if(row.doi)counts.set(row.doi,(counts.get(row.doi)||0)+1);
   return {records:records.map(row=>({...row,duplicateDoi:Boolean(row.doi&&counts.get(row.doi)>1)})),skipped};
@@ -62,7 +64,7 @@ export function importedReferenceSearchPath(record){
 
 /** Preview the versioned extension export without trusting its URLs or other claims. */
 export function parseBrowserReference(input) {
-  if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('Reference file exceeds the 256 KiB preview limit.');
+  if(!fitsPreview(input))throw new Error('Reference file exceeds the 256 KiB preview limit.');
   const payload=JSON.parse(input.replace(/^\uFEFF/,''));
   if(payload?.format!=='eylo-browser-reference-v1'||!payload.reference||Array.isArray(payload.reference)
     ||typeof payload.reference.title!=='string'||payload.reference.title.length>240
