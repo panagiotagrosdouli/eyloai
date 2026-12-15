@@ -161,7 +161,7 @@ export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColu
  * @param {string} studyColumn
  * @param {string} effectColumn
  * @param {string} seColumn
- * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean}} options
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean, showReferenceLimits?:boolean}} options
  */
 export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn, options = {}) {
   if (options.showStudyLevel !== true) return unavailable('Confirm individual study-level display first.');
