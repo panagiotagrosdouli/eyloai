@@ -8,6 +8,7 @@ import { auditReviewMethods } from '@/lib/literature-review-methods-audit.mjs';
 import { createReviewEvidenceOutline } from '@/lib/literature-review-draft.mjs';
 import ReviewDataExtraction from '@/components/projects/ReviewDataExtraction';
 import ReviewScreeningFlow from '@/components/projects/ReviewScreeningFlow';
+import ReviewSynthesisReadiness from '@/components/projects/ReviewSynthesisReadiness';
 import { loadReviewScreeningPapers, mergeReviewPaperPage, REVIEW_LIBRARY_PAGE_SIZE } from '@/lib/literature-review-sources.mjs';
 import {
   emptyReviewProtocol,
@@ -406,6 +407,7 @@ function OwnedLiteratureReview({ user }) {
           </section>
 
           <ReviewScreeningFlow protocol={protocol} authorizedPaperIds={papers.map(paper => String(paper.id))} />
+          {!hasUnsavedChanges && !savePaused && loadedForUserId === user.id && selectedProject?.review_protocol && <ReviewSynthesisReadiness key={selectedProject.id} protocol={savedProtocol} papers={papers} userId={user.id} />}
 
           <section className="mb-6 rounded-xl border border-border bg-card p-5" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>
