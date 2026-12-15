@@ -146,6 +146,13 @@ export function evaluateFullPlatformReadiness({
     if (String(row?.status || '').trim().toUpperCase() !== 'COMPLETE') {
       reasons.push('Current implementation matrix has not marked the product complete.');
     }
+    if (row && Object.hasOwn(row, 'known_blockers')) {
+      if (!Array.isArray(row.known_blockers) || row.known_blockers.some(value => typeof value !== 'string' || !value.trim())) {
+        reasons.push('The product blocker inventory is malformed.');
+      } else if (row.known_blockers.length) {
+        reasons.push('The current inventory still records unresolved product blockers.');
+      }
+    }
     reasons.push(...verifyReport(report, PRODUCT_ACCEPTANCE, context));
     return { id, name, status: reasons.length ? 'BLOCKED' : 'VERIFIED', reasons };
   });

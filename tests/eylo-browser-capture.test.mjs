@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureActiveReference, normalizeCapture, eyloDiscoveryUrl } from '../extensions/eylo-browser/capture.mjs';
+import { captureActiveReference, normalizeCapture, eyloDiscoveryUrl, captureSearchText } from '../extensions/eylo-browser/capture.mjs';
 
 test('browser capture preserves DOI but never the tab URL query or fragment',()=>{
  const r=captureActiveReference({title:'Paper',url:'https://doi.org/10.1234/EXAMPLE?token=secret#private'});
@@ -19,4 +19,13 @@ test('only reviewed search text is encoded into a fixed EYLO origin',()=>{
  assert.throws(()=>eyloDiscoveryUrl(' '));assert.throws(()=>eyloDiscoveryUrl('a'.repeat(241)));
  assert.throws(()=>normalizeCapture({title:'',doi:'javascript:alert(1)'}));
  assert.throws(()=>normalizeCapture({title:'',doi:'10.1234/../x'}));
+});
+
+test('capture search never truncates an intact DOI into another identity',()=>{
+ const doi='10.1234/'+'x'.repeat(250);
+ assert.equal(normalizeCapture({title:'Paper',doi}).doi,doi);
+ assert.equal(captureSearchText({title:'Paper',doi}),'Paper');
+ assert.equal(captureSearchText({title:'',doi}),'');
+ assert.equal(captureSearchText({title:'Paper',doi:'10.1234/example'}),'10.1234/example');
+ assert.doesNotThrow(()=>eyloDiscoveryUrl(captureSearchText({title:'x'.repeat(239)+'🙂'})));
 });

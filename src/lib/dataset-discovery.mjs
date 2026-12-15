@@ -35,7 +35,27 @@ export async function searchPublicDatasets(query, { signal, fetcher = globalThis
   const url = buildDatasetSearchUrl(query);
   const response = await fetcher(url, { signal, credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', cache:'no-store', headers:{accept:'application/vnd.api+json'} });
   if (!response.ok) throw new Error('DataCite search unavailable (' + response.status + ').');
-  const raw = await response.text();
-  if (raw.length > 2_000_000) throw new Error('Metadata response exceeded the browser limit.');
+  if (!response.body) throw new Error('DataCite metadata response body is unavailable.');
+  // Bound decoded response bytes before buffering, including when Content-Length
+  // is absent or describes compressed transfer bytes rather than the body.
+  const limit = 2_000_000;
+  const bytes = new Uint8Array(limit);
+  const reader = response.body.getReader();
+  let length = 0;
+  let completed = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) { completed = true; break; }
+      if (!(value instanceof Uint8Array)) throw new Error('Unexpected metadata response chunk.');
+      if (value.byteLength > limit - length) throw new Error('Metadata response exceeded the browser byte limit.');
+      bytes.set(value, length);
+      length += value.byteLength;
+    }
+  } finally {
+    if (!completed) void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length));
   return parseDatasetDiscovery(JSON.parse(raw));
 }

@@ -69,3 +69,43 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 
 - Added Jupyter notebook export to Data Lab: an unexecuted local Python 3 starter with exact SHA-256/size checks, CSV dimension checks and user-selected descriptive statistics. No raw data, original filename, column names or execution output is embedded. Explicit fingerprint disclosure required. This is not a cloud Python/R runtime or exact replication of EYLO analysis.
 - Added local RIS preview in Library for Zotero and other compatible managers. Bounded to 256 KiB and 100 records, with duplicate DOI warnings, no imported link trust or automatic save. Users explicitly open public scholarly search to locate records. OAuth connectors and actual reference synchronization remain pending.
+
+## Candidate batch 8 — after PR #1039 merge
+
+- Six additional built-in project templates (meta-analysis, computational research, qualitative research, replication, scoping review and data management). These extend the existing six, and only prefill editable planning text. No marketplace publishing, execution or approval.
+- Added portable JSON of the currently drawn knowledge graph topology, with fresh export-only node IDs, no titles, original identifiers, URLs or content, explicit inferred edge classification and a privacy warning. Topology is not anonymous, and the canvas/loaded-collection limits remain. No server or new external service is involved.
+
+## Candidate batch 9
+
+- Added a local prior-art search log in the project overview alongside Startup Builder, with fixed links to EPO Espacenet, WIPO PATENTSCOPE and USPTO Patent Public Search, official entry pages checked 2026-12-15. User manually records the actual query, date, optional publication number and limitations and explicitly exports JSON. No automatic public search, data transfer, patent result retrieval, project persistence or legal conclusions. USPTO access may require registration. Integrated patent-provider APIs, licensing and hosted acceptance remain pending.
+
+## Candidate batch 10
+
+- Added a base-relative web app manifest, a square vector icon derived from the existing EYLO brand mark, and device installation guidance in Settings. No automatic registration of the offline worker, permission prompts or cache behavior changes. This is a web installation candidate, not native iOS/Android, an App Store release, or evidence of browser installability. Raster fallback and real Chrome/Safari device installation/launch tests remain pending.
+
+## Candidate batch 11
+
+- Manual watchlist retrieval now consumes scholarly source availability and funding partial coverage rather than treating provider failures as empty results. Strict author/institution requests, owner-bound funding lookup, serialized checks within a batch, and separate latest attempt status versus last successful time. Funding partial coverage is a warning, not an exact failed-provider count. Scheduled execution and cross-tab concurrency still need hosted testing; no new scheduling service added.
+- EYRA run ledger now groups recorded action receipts into succeeded, failed and unresolved, suppresses ambiguous counts, and warns against automatic replay. No new autonomous permissions or backend mutations were added.
+
+## Candidate batch 12 — platform-wide engineering visibility
+
+- Master development roadmap now separates recorded implementation stage from release blockers, shows historical inventory counts, flags missing IDs, rejects ambiguous/malformed inventory rows, and filters blocked products. The word incomplete cannot be mistaken for complete. The 77-product inventory and hosted acceptance gate remain unchanged; no live CI or production readiness is inferred.
+
+- Full-platform release compatibility validator now refuses owner-review readiness when a product is marked COMPLETE but still has recorded blockers or malformed explicit blocker metadata. Added synthetic regression tests. This is a conservative evidence gate, not a new acceptance result.
+
+## Candidate batch 13 — daily organization and learning
+
+- Shared, read-only deadline workload summary for Life and Study Planner, with strict calendar date validation, overdue/today/next-seven-days/later/undated buckets, invalid date warning, duplicate-record rejection and local calendar reference. Counts cover only loaded saved records; no notification or task is created. Corrected the Study Planner label from upcoming exams to open exams and separately counted dated upcoming exams.
+- Flashcard scheduled workload forecast distinguishes unscheduled cards from overdue and future review dates; not a mastery prediction. No change to scheduling algorithm or persistence.
+- Meeting list uses the same strict ISO parser as its upcoming preview, avoiding permissive date parsing inconsistencies. No changes to meeting permissions or calling services. Native/browser acceptance pending.
+
+## Candidate batch 14 — CI regression repair
+
+GitHub exact-head `68628f89912b99605714374262703f2404edd40c`: Build passed; Product quality (run 49535955185) and EYLO Quality Gate (run 49535955113) failed with five tests. The discovery duplicate fixture supplied an out-of-pool judgment; the approval integration fixture omitted the fingerprint/status in the run insert representation and tool name/argument fingerprint in the action insert representation, contrary to the hardened ledger contract. Updated the test fixtures, not the production metric or approval validators. Added three negative regressions for extra judgments, missing run fingerprints and mismatched action fingerprints. Full native CI must confirm the fix; no safety guard or release gate bypassed.
+
+## Candidate batch 15 — after PR #1048 merge
+
+PR #1048 passed all three GitHub workflows on head f14bd5fbbfde37fc20c6fdb26a0e8c46b7761056 (2523/2523 core tests) and was merged into main at 38ac68a0db2b2fed6655fc5ebb6d5177802e34f4. New work is reviewed separately; push workflows and hosted release acceptance remain distinct.
+
+- Shared private goal milestone overview for Life Goals and Careers. Aggregates active-goal deadlines, incomplete and completed milestones, missing dates and invalid records using the local calendar day. Paused and completed goals are excluded from deadline counts. Strict owner and identity checks, no writes, reminders or new data transmission. Counts are limited to loaded saved records; no independent outcome verification.

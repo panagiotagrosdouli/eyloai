@@ -1,4 +1,4 @@
-import { captureActiveReference, normalizeCapture, eyloDiscoveryUrl } from './capture.mjs';
+import { captureActiveReference, normalizeCapture, eyloDiscoveryUrl, captureSearchText } from './capture.mjs';
 const byId=id=>document.getElementById(id);
 const title=byId('title'), doi=byId('doi'), query=byId('query'), status=byId('status');
 let reading=false;
@@ -8,8 +8,8 @@ byId('capture').addEventListener('click',async()=>{
   try{
     const [tab]=await globalThis.chrome.tabs.query({active:true,currentWindow:true});
     const result=captureActiveReference(tab);
-    title.value=result.title;doi.value=result.doi;query.value=(result.doi||result.title).slice(0,240);
-    status.textContent='Review captured metadata and public search text before continuing.';
+    title.value=result.title;doi.value=result.doi;query.value=captureSearchText(result);
+    status.textContent=query.value?'Review captured metadata and public search text before continuing.':'No supported automatic search text. Enter a reviewed public query or export the intact reference.';
   }catch{status.textContent='Could not read a supported HTTPS tab.';}
   finally{reading=false;}
 });

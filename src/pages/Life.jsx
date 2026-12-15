@@ -1,3 +1,4 @@
+import WorkloadOverview from '@/components/learning/WorkloadOverview.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, Circle, Clock3, Plus, Save, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -323,6 +324,7 @@ function OwnedLife({ user }) {
         ].map(({ label, value, Icon }) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={14} aria-hidden="true" />{label}</div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
 
+      <WorkloadOverview records={tasks} today={today} kind="life" unavailable={loading || Boolean(error)} />
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 

@@ -14,6 +14,7 @@ import { MAX_DEVICE_PREFERENCES_BYTES, parseDevicePreferencesImport, selectDevic
 import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExportPage } from '@/lib/workspace-export.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
+import MobileInstallGuide from '@/components/settings/MobileInstallGuide.jsx';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -582,6 +583,7 @@ function OwnedSettings({ ownerId }) {
                 </button>
               </div>
               <EyraMemoryManager />
+              <MobileInstallGuide />
               <div className="rounded-xl border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">Download device preferences</h3>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">Export the settings saved in this browser as JSON. This does not export cloud projects, history, papers, billing records or your account.</p>

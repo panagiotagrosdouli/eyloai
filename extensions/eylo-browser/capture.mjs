@@ -1,5 +1,5 @@
 const DOI = /^10\.\d{4,9}\/[A-Z0-9._;()/:+-]+$/i;
-const titleText = value => typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,240) : '';
+const titleText = value => typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,240).replace(/[\uD800-\uDFFF]/gu,'\uFFFD') : '';
 export function captureActiveReference(tab) {
   const url = typeof tab?.url === 'string' ? tab.url : '';
   if (!/^https:\/\//i.test(url)) throw new Error('Open an HTTPS research page first.');
@@ -22,4 +22,10 @@ export function eyloDiscoveryUrl(query) {
   const value=typeof query==='string'?query.trim():'';
   if(!value||value.length>240) throw new Error('Enter a public search query of 1–240 characters.');
   return 'https://eyloai.vercel.app/discover?q='+encodeURIComponent(value);
+}
+
+/** A long DOI cannot be shortened into a different identifier. */
+export function captureSearchText(value) {
+  const {title,doi}=normalizeCapture(value);
+  return doi && doi.length<=240 ? doi : title;
 }

@@ -9,7 +9,7 @@ function validDoi(value){
 /** Bounded RIS subset. Never evaluate content or trust imported links. */
 export function parseReferenceRis(input) {
   if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('RIS file exceeds the 256 KiB preview limit.');
-  const records=[];let current=null;let skipped=0;let previous='';
+  const records=[];let current=null;let skipped=0;let previous='';let doiSeen=false;
   for(const line of input.replace(/^\uFEFF/,'').split(/\r?\n|\r/)){
     if(!line.trim())continue;
     const match=/^([A-Z0-9]{2})  -\s?(.*)$/.exec(line);
@@ -22,7 +22,7 @@ export function parseReferenceRis(input) {
     const [,tag,value]=match;
     if(tag==='TY'){
       if(current)throw new Error('RIS record has no closing ER tag.');
-      current={title:'',authors:[],year:'',doi:'',type:clean(value,30)};previous='';continue;
+      current={title:'',authors:[],year:'',doi:'',type:clean(value,30)};previous='';doiSeen=false;continue;
     }
     if(!current)throw new Error('RIS field appeared outside a record.');
     if(tag==='ER'){
@@ -30,15 +30,16 @@ export function parseReferenceRis(input) {
       if(current.title)records.push(current);else skipped++;
       current=null;previous='';continue;
     }
-    if((tag==='TI'||tag==='T1')&&!current.title)current.title=clean(value,500);
+    const primaryTitle=(tag==='TI'||tag==='T1')&&!current.title;
+    if(primaryTitle)current.title=clean(value,500);
     if((tag==='AU'||tag==='A1')&&current.authors.length<30){const author=clean(value,160);if(author)current.authors.push(author);}
     if((tag==='PY'||tag==='Y1')&&!current.year){const m=/^(\d{4})(?:$|[\/\-])/.exec(value.trim());if(m)current.year=m[1];}
     if(tag==='DO'){
       const doi=validDoi(value);
-      if(current.doi&&doi!==current.doi)throw new Error('Conflicting DOI fields in a record.');
-      current.doi=doi;
+      if(doiSeen&&doi!==current.doi)throw new Error('Conflicting DOI fields in a record.');
+      current.doi=doi;doiSeen=true;
     }
-    previous=tag;
+    previous=primaryTitle?tag:'';
   }
   if(current)throw new Error('Incomplete RIS record; missing ER tag.');
   if(!records.length)throw new Error('No titled RIS records could be previewed.');
@@ -46,8 +47,39 @@ export function parseReferenceRis(input) {
   for(const row of records)if(row.doi)counts.set(row.doi,(counts.get(row.doi)||0)+1);
   return {records:records.map(row=>({...row,duplicateDoi:Boolean(row.doi&&counts.get(row.doi)>1)})),skipped};
 }
+/** Never truncate a DOI into a different identifier. Fall back to the title for long DOI values. */
+export function importedReferenceSearchQuery(record){
+  const doi=validDoi(typeof record?.doi==='string'?record.doi:'');
+  if(doi&&doi.length<=240)return {query:doi,kind:'doi'};
+  // Replace unpaired surrogates, including those introduced by the bounded preview.
+  const title=clean(typeof record?.title==='string'?record.title:'',240).replace(/[\uD800-\uDFFF]/gu,'\uFFFD');
+  if(!title)throw new Error('A title or supported DOI is required.');
+  return {query:title,kind:'title'};
+}
 export function importedReferenceSearchPath(record){
-  const query=validDoi(typeof record?.doi==='string'?record.doi:'')||clean(typeof record?.title==='string'?record.title:'',240);
-  if(!query)throw new Error('A title or DOI is required.');
-  return '/discover?q='+encodeURIComponent(query.slice(0,240));
+  return '/discover?q='+encodeURIComponent(importedReferenceSearchQuery(record).query);
+}
+
+/** Preview the versioned extension export without trusting its URLs or other claims. */
+export function parseBrowserReference(input) {
+  if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('Reference file exceeds the 256 KiB preview limit.');
+  const payload=JSON.parse(input.replace(/^\uFEFF/,''));
+  if(payload?.format!=='eylo-browser-reference-v1'||!payload.reference||Array.isArray(payload.reference)
+    ||typeof payload.reference.title!=='string'||payload.reference.title.length>240
+    ||typeof payload.reference.doi!=='string'||payload.reference.doi.length>300)throw new Error('Choose a supported EYLO Browser reference export.');
+  const title=clean(payload.reference.title,240).replace(/[\uD800-\uDFFF]/gu,'\uFFFD');
+  const rawDoi=payload.reference.doi.trim();
+  const doi=validDoi(rawDoi);
+  if(rawDoi&&!doi)throw new Error('The captured DOI is invalid.');
+  if(!title&&!doi)throw new Error('The reference has no title or valid DOI.');
+  // Deliberately omit supplied links, capture timestamp and untrusted verification claims.
+  return {records:[{title,doi,authors:[],year:'',type:'Browser capture',duplicateDoi:false}],skipped:0};
+}
+export function previewReferenceSearch(record) {
+  try {
+    const {query,kind}=importedReferenceSearchQuery(record);
+    return {path:'/discover?q='+encodeURIComponent(query),kind};
+  } catch {
+    return null;
+  }
 }
