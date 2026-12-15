@@ -134,3 +134,23 @@ test('gap-only review is supported and fabricated out-of-budget verdicts are dis
   const engine = readFileSync(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
   assert.match(engine, /return filterEyraSubmittedReviews\(result\.reviews, reviewedClaimIds\)/);
 });
+
+
+test('analysis source URLs remain exact and bounded, never coerced or truncated', () => {
+  const valid = 'https://example.org/article%20name?version=2#abstract';
+  const atLimit = 'https://example.org/' + 'a'.repeat(160);
+  assert.equal(atLimit.length, 180);
+  for (const url of [valid, atLimit]) {
+    assert.ok(buildEyraAnalysisEvidence([{ url }]).paperContext.includes('Record: ' + url + '\n'));
+  }
+  for (const url of [
+    [valid], { url: valid }, 'https://', 'https:///example.org/paper',
+    'https://user:secret@example.org/paper', 'https://example.org/paper with spaces',
+    'https://example.org/\npaper', 'https://example.org\\paper',
+    atLimit + 'x', 'http://example.org/paper',
+  ]) {
+    const context = buildEyraAnalysisEvidence([{ url }]).paperContext;
+    assert.ok(context.includes('Record: Not provided\n'));
+    assert.ok(!context.includes('user:secret'));
+  }
+});
