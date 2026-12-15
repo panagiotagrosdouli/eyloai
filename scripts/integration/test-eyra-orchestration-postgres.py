@@ -25,7 +25,7 @@ create role authenticated nologin;
 create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users(id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $ select null::uuid $;
+create function auth.uid() returns uuid language sql stable as $auth_uid$ select null::uuid $auth_uid$;
 """
 
 def docker(*args, **kwargs):
