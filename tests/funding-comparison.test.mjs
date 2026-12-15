@@ -61,3 +61,15 @@ test('only secure official Grants.gov and Europa URLs are linkable', () => {
   assert.equal(isSafeFundingSourceUrl('https://user:pass@grants.gov/call'), false);
   assert.equal(isSafeFundingSourceUrl('http://grants.gov/call'), false);
 });
+
+
+test('funding filters never match a missing-value display placeholder or a field name alone', () => {
+  const records = [
+    { id: 'missing', eligibility: { Greece: null }, categories: [] },
+    { id: 'actual', country: ['Greece'], categories: ['Climate adaptation'] },
+  ];
+  assert.deepEqual(filterFundingOpportunities(records, { field: 'Not provided by source' }), []);
+  assert.deepEqual(filterFundingOpportunities(records, { country: 'Not provided by source' }), []);
+  assert.deepEqual(filterFundingOpportunities(records, { country: 'greece' }).map(r => r.id), ['actual']);
+  assert.deepEqual(filterFundingOpportunities(records, { field: 'adaptation' }).map(r => r.id), ['actual']);
+});

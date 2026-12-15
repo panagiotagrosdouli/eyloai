@@ -121,20 +121,32 @@ ${source}
 
 export function verifyPaperClaimResult(source, result) {
   const allowedVerdicts = new Set(['supported', 'partially_supported', 'not_supported_by_supplied_text', 'not_assessable']);
-  let verdict = allowedVerdicts.has(result?.verdict) ? result.verdict : 'not_assessable';
+  const defaultUncertainty = 'This assessment is limited to the supplied source text and does not establish scientific correctness.';
+  const verdict = result?.verdict;
   const evidenceQuote = verifyPaperEvidenceQuote(source, result?.evidence_quote);
-  if ((verdict === 'supported' || verdict === 'partially_supported') && !evidenceQuote) verdict = 'not_assessable';
+  const requiresEvidence = verdict === 'supported' || verdict === 'partially_supported';
+
+  // Do not retain the model's positive explanation after its evidence check fails.
+  if (!allowedVerdicts.has(verdict) || (requiresEvidence && !evidenceQuote)) {
+    return {
+      verdict: 'not_assessable',
+      explanation: 'A source-supported assessment could not be verified against the supplied text.',
+      evidenceQuote: '',
+      uncertainty: defaultUncertainty,
+    };
+  }
   return {
     verdict,
-    explanation: String(result?.explanation || '').trim().slice(0, 2_000),
+    explanation: typeof result.explanation === 'string' ? result.explanation.trim().slice(0, 2_000) : '',
     evidenceQuote,
-    uncertainty: String(result?.uncertainty || 'This assessment is limited to the supplied source text and does not establish scientific correctness.').trim().slice(0, 1_000),
+    uncertainty: (typeof result.uncertainty === 'string' ? result.uncertainty.trim().slice(0, 1_000) : '') || defaultUncertainty,
   };
 }
 
 export function verifyPaperEvidenceQuote(source, quote) {
-  const cleanSource = String(source || '');
-  const cleanQuote = String(quote || '').trim();
+  // Match exactly the bounded, trimmed source used by the Q&A and claim prompts.
+  const cleanSource = typeof source === 'string' ? source.trim().slice(0, 24_000) : '';
+  const cleanQuote = typeof quote === 'string' ? quote.trim() : '';
   if (cleanQuote.length < 16 || cleanQuote.length > 280) return '';
   return cleanSource.includes(cleanQuote) ? cleanQuote : '';
 }

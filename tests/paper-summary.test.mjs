@@ -156,3 +156,37 @@ test('claim verdict requires an exact substantial quote for supported outcomes',
     verdict: 'invented_verdict', explanation: 'Unknown output.', evidence_quote: '',
   }).verdict, 'not_assessable');
 });
+
+test('paper evidence quotes must occur inside the exact bounded prompt source', () => {
+  const quote = 'This statement is outside the supplied excerpt.';
+  const source = 'x'.repeat(24_000) + quote;
+  assert.equal(verifyPaperEvidenceQuote(source, quote), '');
+  assert.equal(verifyPaperEvidenceQuote('  ' + quote + '  ', quote), quote);
+  assert.equal(verifyPaperEvidenceQuote(quote, [quote]), '');
+  assert.equal(verifyPaperEvidenceQuote([quote], quote), '');
+});
+
+test('failed claim evidence validation suppresses the unverified positive explanation', () => {
+  const result = verifyPaperClaimResult('The study measured sleep duration.', {
+    verdict: 'supported',
+    explanation: 'The treatment caused recovery.',
+    evidence_quote: 'The treatment caused recovery.',
+    uncertainty: 'There is no uncertainty.',
+  });
+  assert.equal(result.verdict, 'not_assessable');
+  assert.equal(result.evidenceQuote, '');
+  assert.doesNotMatch(result.explanation, /treatment caused recovery/);
+  assert.match(result.uncertainty, /does not establish scientific correctness/);
+});
+
+test('claim verification uses a meaningful uncertainty fallback for blank model output', () => {
+  const source = 'The study measured sleep duration.';
+  const result = verifyPaperClaimResult(source, {
+    verdict: 'supported',
+    explanation: 'The source reports the measurement.',
+    evidence_quote: source,
+    uncertainty: '   ',
+  });
+  assert.equal(result.verdict, 'supported');
+  assert.match(result.uncertainty, /does not establish scientific correctness/);
+});

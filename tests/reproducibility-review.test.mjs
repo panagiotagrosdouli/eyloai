@@ -79,3 +79,20 @@ test('malformed entries remain open and follow-ups never imply validation', () =
   assert.equal(r.find(item=>item.id==='analysis').reason,'not_assessed');
   assert.equal(r.find(item=>item.id==='ethics').reason,'explanation_required');
 });
+
+
+test('live draft counts never credit documentation or applicability without valid evidence', () => {
+  const draft = {entries:{
+    research_question:{status:'documented',evidence:'Protocol p. 1'},
+    study_design:{status:'documented',evidence:''},
+    variables:{status:'documented',evidence:'x'.repeat(1201)},
+    procedure:{status:'not_applicable',evidence:42},
+    analysis:{status:'missing'},
+    ethics:{status:'not_applicable',evidence:'Synthetic data'},
+  }};
+  const summary = reproducibilityDocumentationSummary(draft);
+  assert.deepEqual(summary.counts,{not_assessed:5,documented:1,missing:1,not_applicable:1});
+  const followUps = reproducibilityFollowUps(draft);
+  assert.equal(followUps.length,summary.counts.not_assessed+summary.counts.missing);
+  for(const id of ['study_design','variables','procedure']) assert.equal(followUps.find(item=>item.id===id).reason,'explanation_required');
+});
