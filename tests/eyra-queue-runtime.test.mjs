@@ -35,7 +35,7 @@ function fixture(t){
   return Response.json([next]);
  };
  const deps={now:()=>now,authorize:async()=>true,executeAndRecord:async(job,{deadline})=>{
-  assert.equal(job.ownerId,owner);assert.equal(job.tool,'library.list_papers');assert.equal(deadline,job.leaseUntil);
+  assert.equal(job.ownerId,owner);assert.equal(job.tool,'library.list_papers');assert.equal(deadline,Math.min(job.leaseUntil,now+30000));
   executions.push(job.requestId);
   return {ownerId:owner,requestId:job.requestId,version:job.version,leaseId:job.leaseId,recorded:true};
  }};
