@@ -189,3 +189,21 @@ test('full-text decisions need title inclusion, valid status and a recorded reas
   assert.equal(fullTextScreeningCounts(full).not_assessed,1);
   assert.equal(validateReviewProtocol(full,['paper-a','paper-b']).ok,true);
 });
+
+
+test('researcher risk-of-bias appraisal requires full-text inclusion and complete instrument-specific fields', () => {
+  const appraisal={instrument:'Researcher selected tool v1',scope:'Primary outcome',judgment:'Tool-specific concern',rationale:'Methods p. 4'};
+  const row={...full.screening[0],full_text_decision:'include',full_text_reason:'Methods read',bias_appraisal:appraisal};
+  const input={...full,screening:[row]};
+  const checked=validateReviewProtocol(input,['paper-a']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(checked.protocol.screening[0].bias_appraisal,appraisal);
+  assert.equal(hasUnsavedReviewChanges(input,{...input,screening:[{...row,bias_appraisal:null}]}),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'}],'now');
+  assert.deepEqual(snapshot.protocol.screening[0].bias_appraisal,appraisal);
+  assert.match(screeningLogCsv(snapshot),/bias_instrument,bias_scope,bias_judgment,bias_rationale/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:[{...row,bias_appraisal:null}]}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
+  for (const patch of [{full_text_decision:'exclude'},{bias_appraisal:{...appraisal,scope:''}},{bias_appraisal:{...appraisal,rationale:123}},{bias_appraisal:{...appraisal,score:99}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
+});
