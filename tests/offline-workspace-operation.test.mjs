@@ -15,3 +15,13 @@ test('locking or leaving the offline workspace invalidates outstanding decryptio
   assert.match(source, /onClick=\{cancelOperation\}/);
   assert.match(source, /useEffect\(\(\) => \(\) => \{ operationRef.current = null; \}, \[\]\)/);
 });
+
+test('online account restoration blocks passphrase and private controls while offline unlock remains possible', () => {
+  assert.match(source, /const restoringOnlineAuth = online && \["idle", "loading"\]\.includes\(status\)/);
+  assert.match(source, /disabled=\{busy \|\| restoringOnlineAuth\}\s*value=\{passphrase\}/);
+  assert.match(source, /disabled=\{busy \|\| status !== "authenticated" \|\| !user\?\.id \|\| !online\} onClick=\{prepare\}/);
+  assert.equal((source.match(/disabled=\{busy \|\| restoringOnlineAuth \|\| !selected\}/g) || []).length, 2);
+  assert.match(source, /window\.addEventListener\("offline", update\)/);
+  assert.match(source, /window\.removeEventListener\("offline", update\)/);
+  assert.match(source, /passphrase\.length < 12 \|\| passphrase\.length > 200[\s\S]*?const session = await getUsableSession/);
+});

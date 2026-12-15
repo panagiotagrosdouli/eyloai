@@ -26,6 +26,17 @@ function OwnedOfflineWorkspace({ auth }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const restoringOnlineAuth = online && ["idle", "loading"].includes(status);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const keys = (() => {
     try {
       return Object.keys(localStorage).filter(
@@ -81,6 +92,8 @@ function OwnedOfflineWorkspace({ auth }) {
   };
   const prepare = () =>
     act(async (isCurrent) => {
+      if (!online || status !== "authenticated" || !user?.id) throw new Error("Wait for the authenticated account before preparing a snapshot.");
+      if (passphrase.length < 12 || passphrase.length > 200) throw new Error("Use an offline passphrase between 12 and 200 characters.");
       if (
         !window.confirm(
           "Store an encrypted read-only snapshot on this browser? It contains up to 500 recent Notes and 100 projects, not a complete backup. Signing out clears this cache.",
@@ -166,18 +179,19 @@ function OwnedOfflineWorkspace({ auth }) {
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {restoringOnlineAuth && <p role="status">Restoring the account. Offline controls will be ready when account checking finishes.</p>}
       <label className="block text-sm">
         Offline passphrase
         <input
           className={input}
           type="password"
           autoComplete="off"
-          disabled={busy}
+          disabled={busy || restoringOnlineAuth}
           value={passphrase}
           onChange={(e) => setPassphrase(e.target.value)}
         />
       </label>
-      <button className={button} disabled={busy || !user?.id || !navigator.onLine} onClick={prepare}>
+      <button className={button} disabled={busy || status !== "authenticated" || !user?.id || !online} onClick={prepare}>
         Prepare encrypted snapshot while online
       </button>
       <label className="block text-sm">
@@ -185,7 +199,7 @@ function OwnedOfflineWorkspace({ auth }) {
         <select
           className={input}
           value={selected}
-          disabled={busy}
+          disabled={busy || restoringOnlineAuth}
           onChange={(e) => {
             setSelected(e.target.value);
             setSnapshot(null);
@@ -205,7 +219,7 @@ function OwnedOfflineWorkspace({ auth }) {
       <div className="flex flex-wrap gap-2">
         <button
           className={button}
-          disabled={busy || !selected}
+          disabled={busy || restoringOnlineAuth || !selected}
           onClick={() =>
             act(async (isCurrent) => {
               const saved = JSON.parse(
@@ -233,7 +247,7 @@ function OwnedOfflineWorkspace({ auth }) {
         </button>
         <button
           className={button}
-          disabled={busy || !selected}
+          disabled={busy || restoringOnlineAuth || !selected}
           onClick={() => {
             if (window.confirm("Delete this browser’s encrypted snapshot?")) {
               localStorage.removeItem(selected);
