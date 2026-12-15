@@ -30,3 +30,24 @@ test("changed lease or cancelled job never dispatches",async()=>{const {deps,cal
 test("unverified result receipt does not complete",async()=>{const {deps,calls}=fixture();deps.executeAndRecord=async()=>({recorded:true});assert.equal((await runQueuedJob(job,deps)).status,'needs_review');assert.equal(calls.at(-1),'fail');});
 test("expired lease after execution never completes or retries",async()=>{const {deps,calls,setClock}=fixture();const original=deps.executeAndRecord;deps.executeAndRecord=async j=>{const r=await original(j);setClock(j.leaseUntil);return r;};assert.equal((await runQueuedJob(job,deps)).status,'needs_review_unconfirmed');assert.equal(calls.at(-1),'execute');});
 test("ambiguous completion does not report success",async()=>{const {deps}=fixture();const original=deps.persist;deps.persist=async(j,e,t)=>e.type==='complete'?null:original(j,e,t);assert.equal((await runQueuedJob(job,deps)).status,'needs_review_unconfirmed');});
+
+test('clock rollback after execution starts never confirms completion or writes a backwards transition',async()=>{
+ const {deps,calls,setClock}=fixture();
+ const read=deps.read,execute=deps.executeAndRecord;
+ deps.read=async()=>{setClock(2000);return read();};
+ deps.executeAndRecord=async j=>{const r=await execute(j);setClock(1500);return r;};
+ assert.equal((await runQueuedJob(job,deps)).status,'needs_review_unconfirmed');
+ assert.equal(calls.at(-1),'execute');assert.ok(!calls.includes('complete'));assert.ok(!calls.includes('fail'));
+});
+test('unreadable clock before dispatch cannot be retried into a terminal write',async()=>{
+ const {deps,calls}=fixture();let reads=0;
+ deps.now=()=>{reads++;if(reads===3)throw Error('clock offline');return 1000;};
+ assert.equal((await runQueuedJob(job,deps)).status,'needs_review_unconfirmed');
+ assert.equal(reads,3);assert.deepEqual(calls,['claim','claim','execute']);
+});
+test('valid forward clock allows receipt settlement after dispatch budget but before lease expiry',async()=>{
+ const {deps,calls,setClock}=fixture();const execute=deps.executeAndRecord;
+ deps.executeAndRecord=async j=>{const receipt=await execute(j);setClock(3000);return receipt;};
+ assert.equal((await runQueuedJob(job,deps,{dispatchDeadline:2000})).status,'completed');
+ assert.equal(calls.at(-1),'complete');
+});
