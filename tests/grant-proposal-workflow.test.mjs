@@ -183,3 +183,21 @@ test('critical requirement approval must enumerate actual requirement identifier
   context.confirmed_requirement_ids = [...grantCriticalRequirementIds(context.requirements), 'invented'];
   assert.equal(hasConfirmedCriticalGrantRequirements(context), false);
 });
+
+test('grant financial provenance compares complete formatted monetary tokens, not substrings', () => {
+  const good = {
+    call_sections: grantRequiredSections(requirements()).map(({name}) => ({section_name:name,status:'needs_input',claims:[]})),
+    work_packages:[{title:'Protocol',objective:'Plan',activities:[],deliverables:[],milestone_keys:[]}],
+    budget_notes:[],
+    requirement_coverage:GRANT_REQUIREMENT_FIELDS.map(({id})=>({requirement_id:id,status:'unverified',note:'Review'})),
+  };
+  const cases=[["€100","€1000",false],["€100","€100 million",false],["EUR 100","EUR 100.50",false],["100 EUR","1000 EUR",false],["€100,000","Budget: €100,000.",true],["USD 2 million","USD 2 million.",true],["100 EUR","100 EUR.",true],["€100","€100 and €1000",true],["GBP 1 000","GBP 1 000",true],["€100","€100k",false],["€100","€100.5",false]];
+  for(const [proposed,source,expected] of cases){
+    const context={requirements:requirements(),source_text:source,applicant_information:''};
+    const draft={...good,budget_notes:[proposed]};
+    if(expected)assert.doesNotThrow(()=>validateGrantProposalFields(draft,context));
+    else assert.throws(()=>validateGrantProposalFields(draft,context),/grant_budget_amount_unsupported/);
+  }
+  assert.doesNotThrow(()=>validateGrantProposalFields({...good,budget_notes:['100 EUR']},{requirements:requirements(),source_text:'',applicant_information:'100 EUR'}));
+  assert.throws(()=>validateGrantProposalFields({...good,budget_notes:['100 EUR']},{requirements:requirements(),source_text:'',applicant_information:'1000 EUR'}),/grant_budget_amount_unsupported/);
+});
