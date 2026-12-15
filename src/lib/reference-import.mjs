@@ -7,10 +7,17 @@ function validDoi(value){
   const doi=value.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,'').toLowerCase();
   return doi.length<=300&&doiPattern.test(doi)&&!doi.split('/').some(part=>part==='.'||part==='..')?doi:'';
 }
-/** Bounded RIS subset. Never evaluate content or trust imported links. */
+/** @typedef {{title:string,authors:string[],year:string,doi:string,type:string,invalidDoi?:boolean}} ImportedReference */
+/** @typedef {{records:(ImportedReference & {duplicateDoi:boolean})[],skipped:number}} ReferencePreview */
+/** Bounded RIS subset. Never evaluate content or trust imported links.
+ * @returns {ReferencePreview}
+ */
 export function parseReferenceRis(input) {
   if(!fitsPreview(input))throw new Error('RIS file exceeds the 256 KiB preview limit.');
-  const records=[];let current=null;let skipped=0;let previous='';let doiSeen=false;
+  /** @type {ImportedReference[]} */
+  const records=[];
+  /** @type {ImportedReference | null} */
+  let current=null;let skipped=0;let previous='';let doiSeen=false;
   for(const line of input.replace(/^\uFEFF/,'').split(/\r?\n|\r/)){
     if(!line.trim())continue;
     const match=/^([A-Z0-9]{2})  -\s?(.*)$/.exec(line);
@@ -62,7 +69,9 @@ export function importedReferenceSearchPath(record){
   return '/discover?q='+encodeURIComponent(importedReferenceSearchQuery(record).query);
 }
 
-/** Preview the versioned extension export without trusting its URLs or other claims. */
+/** Preview the versioned extension export without trusting its URLs or other claims.
+ * @returns {ReferencePreview}
+ */
 export function parseBrowserReference(input) {
   if(!fitsPreview(input))throw new Error('Reference file exceeds the 256 KiB preview limit.');
   const payload=JSON.parse(input.replace(/^\uFEFF/,''));
