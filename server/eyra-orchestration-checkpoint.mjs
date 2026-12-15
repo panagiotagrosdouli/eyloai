@@ -6,6 +6,25 @@ const actionStates = new Set(['started', 'succeeded', 'failed', 'needs_review'])
 const validId = value => typeof value === 'string' && UUID.test(value) && value === value.toLowerCase();
 const CALL_ID = 'orchestration_read_v1';
 
+// Reconciliation is a trust boundary: only dense JSON-like receipts with
+// explicit own data properties may contribute to an approval suggestion.
+function ownData(value, key) {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return Boolean(descriptor?.enumerable && Object.hasOwn(descriptor, 'value'));
+}
+function plainRecord(value, fields) {
+  return Boolean(value && typeof value === 'object'
+    && [Object.prototype, null].includes(Object.getPrototypeOf(value))
+    && fields.every(key => ownData(value, key)));
+}
+function denseReceipts(value, maximum) {
+  if (!Array.isArray(value) || value.length > maximum || Reflect.ownKeys(value).length !== value.length + 1) return false;
+  for (let i=0;i<value.length;i++) if (!ownData(value, String(i))) return false;
+  return true;
+}
+const RUN_FIELDS = ['id','user_id','request_id','request_hash','status'];
+const ACTION_FIELDS = ['id','run_id','user_id','call_id','tool_name','arguments_hash','status'];
+
 /** A versioned contract for future explicitly approved, single read-only tool runs.
  * The host must persist the plan hash independently before any dispatch.
  * A hash is an integrity identifier, not authentication or approval.
@@ -29,19 +48,22 @@ export function prepareOrchestrationCheckpoint(ownerId, input) {
 export function reconcileOrchestrationCheckpoint(ownerId, input, expectedPlanHash, snapshot) {
   const plan = prepareOrchestrationCheckpoint(ownerId, input);
   if (expectedPlanHash !== plan.planHash) throw new Error('PLAN_HASH_MISMATCH');
-  const { runs, actions } = snapshot ?? {};
-  if (!Array.isArray(runs) || !Array.isArray(actions) || runs.length > plan.steps.length || actions.length > plan.steps.length) throw new Error('INVALID_LEDGER_SNAPSHOT');
+  if (!plainRecord(snapshot, ['runs','actions'])) throw new Error('INVALID_LEDGER_SNAPSHOT');
+  const { runs, actions } = snapshot;
+  if (!denseReceipts(runs, plan.steps.length) || !denseReceipts(actions, plan.steps.length)) throw new Error('INVALID_LEDGER_SNAPSHOT');
   const expected = new Map(plan.steps.map(step => [step.requestId, step]));
   const runsByRequest = new Map(), runsById = new Map(), actionByRun = new Map(), actionIds = new Set();
   for (const row of runs) {
-    const step = expected.get(row?.request_id);
+    if (!plainRecord(row, RUN_FIELDS)) throw new Error('INVALID_RUN_RECEIPT');
+    const step = expected.get(row.request_id);
     if (!step || row.user_id !== plan.ownerId || !validId(row.id) || !runStates.has(row.status)
       || row.request_hash !== step.requestHash || runsByRequest.has(row.request_id) || runsById.has(row.id)) throw new Error('INVALID_RUN_RECEIPT');
     runsByRequest.set(row.request_id, row);
     runsById.set(row.id, step);
   }
   for (const row of actions) {
-    const step = runsById.get(row?.run_id);
+    if (!plainRecord(row, ACTION_FIELDS)) throw new Error('INVALID_ACTION_RECEIPT');
+    const step = runsById.get(row.run_id);
     if (!step || row.user_id !== plan.ownerId || !validId(row.id) || actionIds.has(row.id) || actionByRun.has(row.run_id)
       || !actionStates.has(row.status) || row.call_id !== step.callId || row.tool_name !== step.tool
       || row.arguments_hash !== step.argumentsHash) throw new Error('INVALID_ACTION_RECEIPT');
