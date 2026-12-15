@@ -20,11 +20,14 @@ export async function sha256ResearchFile(bytes, subtle = globalThis.crypto?.subt
   const buffer = new ArrayBuffer(source.byteLength);
   new Uint8Array(buffer).set(source);
   const digest = await subtle.digest('SHA-256', buffer);
+  if (!(digest instanceof ArrayBuffer) || digest.byteLength !== 32) {
+    throw Object.assign(new Error('Invalid SHA-256 digest response.'), { code: 'RESEARCH_DIGEST_INVALID' });
+  }
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export function buildResearchDataProvenance({ fileName, byteLength, sha256, rowCount, columnCount }) {
-  if (!/^[a-f0-9]{64}$/.test(String(sha256 || ''))) throw new Error('A verified SHA-256 digest is required.');
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) throw new Error('A verified SHA-256 digest is required.');
   if (!Number.isSafeInteger(byteLength) || byteLength < 0
     || !Number.isSafeInteger(rowCount) || rowCount < 0
     || !Number.isSafeInteger(columnCount) || columnCount < 0) {
