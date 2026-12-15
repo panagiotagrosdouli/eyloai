@@ -6,10 +6,10 @@ function number(value) {
 }
 
 /** Common-effect inverse-variance synthesis of independent study estimates. */
-export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, { confidenceLevel = 0.95, minimumCellSize = 5, confirmed = false } = {}) {
+export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, { confidenceLevel = 0.95, minimumCellSize = 5, confirmed = false, model = 'common' } = {}) {
   if (confirmed !== true) return unavailable('Confirm independent studies and a common effect scale first.');
   const z = Z.get(confidenceLevel);
-  if (z === undefined || ![1, 3, 5, 10].includes(minimumCellSize)) return unavailable('Invalid analysis settings.');
+  if (z === undefined || !['common', 'random-dl'].includes(model) || ![1, 3, 5, 10].includes(minimumCellSize)) return unavailable('Invalid analysis settings.');
   const headers = dataset?.headers, rows = dataset?.rows;
   if (!Array.isArray(headers) || !Array.isArray(rows) || rows.length > 10000 || new Set([studyColumn, effectColumn, seColumn]).size !== 3) return unavailable('Choose three distinct study, effect and standard-error columns.');
   const indices = [studyColumn, effectColumn, seColumn].map(name => headers.indexOf(name));
@@ -36,17 +36,44 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
     sum += weight;
     pooled += (effect - pooled) * (weight / sum);
   }
-  const standardError = minimumSe / Math.sqrt(sum);
-  const halfWidth = z * standardError;
+  let standardError = minimumSe / Math.sqrt(sum);
   let q = 0;
   for (const { effect, se } of values) q += ((effect - pooled) / se) ** 2;
   const df = rows.length - 1;
+  if (!Number.isFinite(q) || !Number.isFinite(pooled)) return unavailable('The synthesis exceeds the supported numerical range.');
+  let tauSquared = null;
+  if (model === 'random-dl') {
+    // DerSimonian–Laird moment estimator. The weights here are proportional
+    // to inverse variance; compute C without subtracting nearly equal sums.
+    let cumulative = 0, pairs = 0;
+    for (const { se } of values) {
+      const w = (minimumSe / se) ** 2;
+      pairs += w * cumulative;
+      cumulative += w;
+    }
+    const scaledC = 2 * pairs / sum;
+    if (!(scaledC > 0) || !Number.isFinite(scaledC)) return unavailable('Between-study variance is numerically unidentifiable.');
+    const tau = minimumSe * Math.sqrt(Math.max(0, q - df) / scaledC);
+    tauSquared = tau ** 2;
+    if (!Number.isFinite(tauSquared) || (tau > 0 && tauSquared === 0)) return unavailable('Between-study variance exceeds the supported numerical range.');
+    const smallestRandomSe = Math.hypot(minimumSe, tau);
+    let randomSum = 0, randomMean = 0;
+    for (const { effect, se } of values) {
+      const weight = (smallestRandomSe / Math.hypot(se, tau)) ** 2;
+      if (!(weight > 0) || !Number.isFinite(weight)) return unavailable('Random-effects weights exceed the supported numerical range.');
+      randomSum += weight;
+      randomMean += (effect - randomMean) * (weight / randomSum);
+    }
+    pooled = randomMean;
+    standardError = smallestRandomSe / Math.sqrt(randomSum);
+  }
+  const halfWidth = z * standardError;
   const lower = pooled - halfWidth, upper = pooled + halfWidth;
   if (![pooled, standardError, lower, upper, q].every(Number.isFinite) || !(standardError > 0) || !(lower < upper)) return unavailable('The synthesis exceeds the supported numerical range.');
   return {
-    available: /** @type {const} */ (true), method: 'Common-effect inverse-variance meta-analysis', studies: rows.length,
+    available: /** @type {const} */ (true), method: model === 'random-dl' ? 'Random-effects meta-analysis (DerSimonian–Laird)' : 'Common-effect inverse-variance meta-analysis', model, tauSquared, studies: rows.length,
     effect: pooled, standardError, confidenceLevel, lower, upper, q, df,
     iSquared: q > 0 ? Math.max(0, (q - df) / q) * 100 : 0,
-    limitation: 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No random-effects model, publication-bias assessment, or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
+    limitation: model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
   };
 }

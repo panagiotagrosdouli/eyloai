@@ -22,3 +22,22 @@ test('numerical overflow and unresolvable uncertainty are not presented as succe
   assert.equal(fit([['a',1e308,1],['b',-1e308,1]]).available,false);
   assert.equal(fit([['a',1,1e-200],['b',3,1e200]]).available,false);
 });
+
+test('DL estimates positive heterogeneity and matches a hand-calculated unequal-weight example', () => {
+  const r = fit([['a', 1, 1], ['b', 5, 2]], { model: 'random-dl' });
+  assert.equal(r.available, true);
+  close(r.q, 3.2); close(r.tauSquared, 5.5);
+  close(r.effect, 2.625); close(r.standardError, Math.sqrt(6.5 * 9.5 / 16));
+  close(r.iSquared, 68.75);
+});
+test('zero heterogeneity reduces random-effects to common-effect estimate', () => {
+  const rows = [['a', 1, 1], ['b', 1.5, 2], ['c', 1, 1]];
+  const common = fit(rows), random = fit(rows, { model: 'random-dl' });
+  assert.equal(random.tauSquared, 0);
+  close(common.effect, random.effect); close(common.standardError, random.standardError);
+});
+test('random-effects uses same fail-closed data and confirmation boundaries', () => {
+  assert.equal(fit([['a', 1, 1], ['a', 3, 1]], { model: 'random-dl' }).available, false);
+  assert.equal(fit([['a', 1, 1], ['b', 3, 1]], { model: 'random-dl', confirmed: false }).available, false);
+  assert.equal(fit([['a', 1, 1], ['b', 3, 1]], { model: 'unknown' }).available, false);
+});
