@@ -10,7 +10,7 @@ const papers=protocol.screening.map(row=>({id:row.paper_id,title:'Private title'
 test('readiness reports recorded coverage and retains scientific review tasks without disclosing source content',()=>{
  const ready=reviewSynthesisReadiness(protocol,papers);
  assert.equal(ready.available,true);
- assert.deepEqual(ready.counts,{recordedPublications:3,titlePending:1,fullTextPending:1,fullTextNotRetrieved:0,fullTextIncluded:1,appraisedPublications:0,extractedPublications:0,resultRecords:0});
+ assert.deepEqual(ready.counts,{recordedPublications:3,loadedWithoutScreening:0,titlePending:1,fullTextPending:1,fullTextNotRetrieved:0,fullTextIncluded:1,appraisedPublications:0,extractedPublications:0,resultRecords:0});
  assert.ok(ready.tasks.some(task=>task.id==='record_appraisal'));
  assert.ok(ready.tasks.some(task=>task.id==='check_study_identity'));
  const request=buildReadinessPrioritization(ready);
@@ -28,6 +28,21 @@ test('readiness withholds all counts on invalid or foreign records and never tre
  }
  const ready=reviewSynthesisReadiness({...protocol,screening:[]},papers);
  assert.equal(ready.counts.fullTextIncluded,0);
- assert.equal(ready.tasks.length,0);
+ assert.equal(ready.counts.loadedWithoutScreening,3);
+ assert.deepEqual(ready.tasks.map(task=>task.id),['review_unscreened_library']);
+ const empty=reviewSynthesisReadiness({...protocol,screening:[]},[]);
+ assert.equal(empty.counts.loadedWithoutScreening,0);
+ assert.equal(empty.tasks.length,0);
  assert.match(ready.limitation,/does not establish/);
+});
+
+test('loaded but unrecorded publications are distinct from undecided screening and never sent as identities',()=>{
+ const ready=reviewSynthesisReadiness(protocol,[...papers,{id:'unrecorded-private',title:'Private extra'}]);
+ assert.equal(ready.counts.loadedWithoutScreening,1);
+ assert.equal(ready.counts.titlePending,1);
+ assert.equal(ready.counts.recordedPublications,3);
+ assert.equal(ready.counts.fullTextIncluded,1);
+ assert.ok(ready.tasks.some(task=>task.id==='review_unscreened_library'));
+ assert.doesNotMatch(JSON.stringify(buildReadinessPrioritization(ready)),/unrecorded-private|Private extra/);
+ assert.match(ready.limitation,/not automatically review candidates/);
 });

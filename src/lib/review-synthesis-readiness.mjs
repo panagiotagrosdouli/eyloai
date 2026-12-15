@@ -1,6 +1,7 @@
 import { validateReviewProtocol, fullTextScreeningCounts, screeningCounts } from './literature-review-protocol.mjs';
 
 const TASKS = Object.freeze({
+  review_unscreened_library: 'Review loaded library publications without a screening record; add only relevant candidates to this review.',
   screen_titles: 'Resolve remaining title and abstract decisions.',
   retrieve_full_text: 'Try to retrieve unavailable full texts and document access limitations.',
   assess_full_text: 'Complete outstanding full-text eligibility assessments.',
@@ -24,12 +25,16 @@ export function reviewSynthesisReadiness(protocol, papers) {
   if (!checked.ok) return unavailable('Resolve incomplete protocol fields or invalid screening, appraisal and extraction records first.');
   const normalized = checked.protocol;
   const title = screeningCounts(normalized);
+  // The loaded library can include unrelated publications and may be paginated.
+  // This is a separate documentation count, never an eligibility decision.
+  const loadedWithoutScreening = ids.size - title.considered;
   const full = fullTextScreeningCounts(normalized);
   const included = normalized.screening.filter(row => row.full_text_decision === 'include');
   const appraised = included.filter(row => row.bias_appraisal).length;
   const extracted = included.filter(row => row.data_extraction).length;
   const resultRecords = included.reduce((sum,row) => sum + (row.data_extraction?.results.length || 0), 0);
   const taskIds = [];
+  if (loadedWithoutScreening) taskIds.push('review_unscreened_library');
   if (title.undecided) taskIds.push('screen_titles');
   if (full.not_retrieved) taskIds.push('retrieve_full_text');
   if (full.not_assessed) taskIds.push('assess_full_text');
@@ -38,9 +43,9 @@ export function reviewSynthesisReadiness(protocol, papers) {
   if (included.length) taskIds.push('check_study_identity', 'check_comparability', 'review_synthesis_method');
   return {
     available: /** @type {const} */ (true),
-    counts: { recordedPublications:title.considered, titlePending:title.undecided, fullTextPending:full.not_assessed, fullTextNotRetrieved:full.not_retrieved, fullTextIncluded:included.length, appraisedPublications:appraised, extractedPublications:extracted, resultRecords },
+    counts: { recordedPublications:title.considered, loadedWithoutScreening, titlePending:title.undecided, fullTextPending:full.not_assessed, fullTextNotRetrieved:full.not_retrieved, fullTextIncluded:included.length, appraisedPublications:appraised, extractedPublications:extracted, resultRecords },
     tasks: taskIds.map(id=>({id,label:TASKS[id]})),
-    limitation: 'Recorded publication rows only, not unique studies or search coverage. Completed documentation does not establish eligibility, scientific validity, independence or readiness for pooling.',
+    limitation: 'Recorded publication rows only, not unique studies or search coverage. Loaded library records without screening may be unrelated or incomplete because of pagination; they are not automatically review candidates. Completed documentation does not establish eligibility, scientific validity, independence or readiness for pooling.',
   };
 }
 
