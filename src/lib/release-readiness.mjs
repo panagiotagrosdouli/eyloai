@@ -25,7 +25,7 @@ export const RELEASE_CHECKS = Object.freeze([
   ['legal_pilot', 'human-review', ['controller_identified', 'terms_privacy_retention_reviewed', 'external_pilot_feedback']],
 ]);
 
-function recent(date, now) {
+export function isRecentReleaseTimestamp(date, now) {
   // Require an explicit, real calendar timestamp; Date.parse alone accepts
   // date-only inputs and silently normalizes impossible dates.
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(date)) return false;
@@ -34,7 +34,7 @@ function recent(date, now) {
   const time = Date.parse(date);
   return Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 7 * 86400_000;
 }
-function evidenceReference(value) {
+export function isReleaseEvidenceReference(value) {
   if (typeof value !== 'string') return false;
   return /^docs\/release\/evidence\/[a-zA-Z0-9_.-]+\.(?:json|md|txt)$/.test(value)
     || /^https:\/\/github\.com\/panagiotagrosdouli\/eyloai\/actions\/runs\/[1-9]\d*$/.test(value);
@@ -58,8 +58,8 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
     if (!report || report.status !== 'PASS') reasons.push('Successful acceptance evidence not recorded.');
     if (report?.scope !== scope) reasons.push(`Required scope is ${scope}; local fixtures cannot replace hosted or human evidence.`);
     if (report?.commit !== expectedCommit) reasons.push('Report belongs to another source commit.');
-    if (!recent(report?.executed_at, now)) reasons.push('Report is missing, stale or dated in the future.');
-    if (!evidenceReference(report?.evidence)) reasons.push('A sanitized acceptance artifact or exact EYLO repository CI run reference is required.');
+    if (!isRecentReleaseTimestamp(report?.executed_at, now)) reasons.push('Report is missing, stale or dated in the future.');
+    if (!isReleaseEvidenceReference(report?.evidence)) reasons.push('A sanitized acceptance artifact or exact EYLO repository CI run reference is required.');
     if (typeof report?.reviewed_by !== 'string' || !report.reviewed_by.trim()) reasons.push('An accountable reviewer must inspect the evidence.');
     for (const assertion of requiredAssertions) if (report?.assertions?.[assertion] !== true) reasons.push(`Unverified: ${assertion}.`);
     if (scope === 'hosted-staging') {
