@@ -10,7 +10,7 @@ import {
   buildPaperSummaryPrompt,
   getPaperAbstract,
   PAPER_SUMMARY_MODES,
-  verifyPaperEvidenceQuote,
+  verifyPaperQuestionResult,
   verifyPaperClaimResult,
 } from '@/lib/paper-summary.mjs';
 
@@ -54,7 +54,7 @@ async function retrieveEuropePmcFullText(pmcid) {
     if (doc.querySelector('parsererror')) throw new Error('Europe PMC returned an unreadable full-text record.');
     const body = doc.querySelector('article > body')?.textContent?.replace(/\s+/g, ' ').trim();
     if (!body) throw new Error('No article body was reported by Europe PMC.');
-    return { text: body.slice(0, 24_000), url: `https://europepmc.org/articles/${id}`, evidence_type: 'full-text-based' };
+    return { text: body.slice(0, 24_000), url: `https://europepmc.org/articles/${id}`, evidence_type: 'full-text-based', source_truncated: body.length > 24_000 };
   } finally {
     clearTimeout(timeout);
   }
@@ -104,7 +104,7 @@ function ScopedPaperSummary({ paper, projectId }) {
       setQuestion('');
       setClaim('');
       setClaimResult(null);
-      toast({ title: 'Accessible full text loaded', description: 'Retrieved from Europe PMC using the paper’s verified PMC identifier.' });
+      toast({ title: 'Accessible article text loaded', description: fullText.source_truncated ? 'Only the first 24,000 characters of the retrieved article body are available for this analysis.' : 'Retrieved article body from Europe PMC using the paper’s PMC identifier.' });
     } catch (error) {
       if (!requestScope.isCurrent(request)) return;
       toast({ title: 'Full text unavailable', description: error?.message || 'Try the official source link.', variant: 'destructive' });
@@ -131,6 +131,7 @@ function ScopedPaperSummary({ paper, projectId }) {
         ...result,
         evidence_type: evidence.evidence_type,
         detail_mode: mode,
+        source_truncated: evidence.source_truncated === true,
         source_url: evidence.url || paper.url || '',
         generated_at: new Date().toISOString(),
       });
@@ -163,9 +164,7 @@ function ScopedPaperSummary({ paper, projectId }) {
       if (!requestScope.isCurrent(request)) return;
       setConversation(previous => [...previous, {
         role: 'assistant',
-        content: result.answer || 'The supplied source does not provide enough information to answer.',
-        evidenceQuote: verifyPaperEvidenceQuote(sourceText, result.evidence_quote),
-        uncertainty: result.uncertainty || `This answer is limited to the supplied ${evidence.evidence_type === 'full-text-based' ? 'full text' : 'abstract'}.`,
+        ...verifyPaperQuestionResult(sourceText, result),
       }]);
     } catch (error) {
       if (!requestScope.isCurrent(request)) return;
@@ -219,7 +218,7 @@ function ScopedPaperSummary({ paper, projectId }) {
     }
   };
 
-  const sourceLabel = evidence.evidence_type === 'full-text-based' ? 'accessible full text' : 'abstract';
+  const sourceLabel = evidence.evidence_type === 'full-text-based' ? (evidence.source_truncated ? 'bounded full-text excerpt' : 'accessible article body') : 'abstract';
   const inputId = `paper-question-${String(paperKey).replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return <section className="mt-3 border-t border-border/40 pt-3">
@@ -238,9 +237,10 @@ function ScopedPaperSummary({ paper, projectId }) {
       <button type="button" onClick={() => { setShowQuestions(true); setClaimResult(null); }} disabled={!sourceText} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"><ShieldCheck size={12} />Check a claim</button>
       {summary && <button type="button" onClick={save} disabled={busy} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60">{saving ? <Loader2 size={12} className="animate-spin" /> : <Bookmark size={12} />}{saving ? 'Saving…' : projectId ? 'Save summary to Project' : 'Save summary to Library'}</button>}
     </div>
+    {evidence.source_truncated && <p role="status" className="mt-2 text-[11px] text-muted-foreground">Only the first 24,000 characters of the retrieved article body are used. Missing information in this excerpt does not establish that it is absent from the complete article.</p>}
     {!sourceText && !summary && <p className="mt-2 text-[11px] text-muted-foreground">An accessible abstract or full text is not available for this record.</p>}
     {summary && <div className="mt-3 rounded-xl border border-primary/15 bg-primary/5 p-4">
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-primary">{PAPER_SUMMARY_MODES[summary.detail_mode]?.label || 'Standard'} · {summary.evidence_type === 'full-text-based' ? 'full-text-based' : 'abstract-based'} summary · verify against source</p>
+      <p className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-primary">{PAPER_SUMMARY_MODES[summary.detail_mode]?.label || 'Standard'} · {summary.evidence_type === 'full-text-based' ? (summary.source_truncated === true ? 'bounded full-text excerpt' : 'full-text-based (retrieved body; coverage not independently verified)') : 'abstract-based'} summary · verify against source</p>
       <div className="grid gap-2 sm:grid-cols-2">{[
         ['Research objective', summary.objective], ['Methodology', summary.methodology], ['Dataset or participants', summary.dataset], ['Principal findings', summary.findings], ['Conclusions', summary.conclusions], ['Limitations', summary.limitations], ['Practical implications', summary.implications], ['Remaining research questions', summary.questions],
       ].map(([label, value]) => <div key={label}><h5 className="text-[11px] font-semibold text-foreground">{label}</h5><p className="mt-0.5 text-xs leading-5 text-muted-foreground">{value || `Not reported in the supplied ${summary.evidence_type === 'full-text-based' ? 'full text' : 'abstract'}.`}</p></div>)}</div>
@@ -248,7 +248,7 @@ function ScopedPaperSummary({ paper, projectId }) {
     </div>}
     {showQuestions && <div className="mt-3 rounded-xl border border-border/70 bg-background p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <div><h5 className="text-xs font-semibold text-foreground">Ask EYRA about this paper</h5><p className="mt-1 text-[10px] text-muted-foreground">Answers use the accessible {sourceLabel} and are limited by what it reports. This conversation is temporary and stays on this page.</p>{(evidence.url || paper.url) && <a href={evidence.url || paper.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-primary underline">Open source used for answers</a>}</div>
+        <div><h5 className="text-xs font-semibold text-foreground">Ask EYRA about this paper</h5><p className="mt-1 text-[10px] text-muted-foreground">Answers use the supplied {sourceLabel} and are limited by what it reports. Exact quotations are checked against the excerpt; interpretation still requires researcher review. This conversation is temporary and stays on this page.</p>{(evidence.url || paper.url) && <a href={evidence.url || paper.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-primary underline">Open source used for answers</a>}</div>
         {conversation.length > 0 && <button type="button" onClick={() => { requestScope.cancel('question'); setAsking(false); setConversation([]); }} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted" aria-label="Clear paper conversation"><Trash2 size={12} />Clear</button>}
       </div>
       {conversation.length > 0 && <div className="mb-3 max-h-80 space-y-3 overflow-y-auto" aria-live="polite">
