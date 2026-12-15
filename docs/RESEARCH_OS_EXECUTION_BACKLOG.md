@@ -45,3 +45,8 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 - Added extraction coverage in Evidence Matrix Studio: loaded versus selected sources, recorded abstracts, human note counts and explicitly unavailable AI draft fields. Duplicate selected source records are excluded from coverage. This is not a full-text extraction or quality certification.
 - Existing funding API already contains EU Funding & Tenders and Grants.gov integration. Tightened EU topic identity, official links and duplicate-record handling; dropped or ambiguous records trigger partial retrieval, and an entirely invalid provider response is not a successful empty search. Live provider acceptance remains outstanding.
 - Added regression cases and explicit type documentation for optional meta-analysis settings. No new provider keys or infrastructure were provisioned.
+
+## Candidate batch 4
+
+- Proposal QC now rejects ambiguous duplicate source IDs and malformed reference lists, counts claims without resolved citations, and explicitly reports when the bounded contradiction screen is incomplete. This is structural review, not semantic scientific validation.
+- EYRA's existing explicit owner-scoped memory manager now has local accent-insensitive content/category/expiry filtering of its latest 50 verified records. No query leaves the device; this is not semantic retrieval, and no new memory is captured or enabled. Full semantic recall, pagination and hosted acceptance remain pending.
