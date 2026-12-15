@@ -3,11 +3,60 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Validate the historical ledger before interpreting any file name or digest.
+const HISTORICAL_FINGERPRINT_FILE = 'supabase-applied-sql-fingerprints-2026-11-20.json';
+const HISTORICAL_PROJECT_REF = 'kbzjngpzxpniaumlupaa';
+const MIGRATION_FILENAME = /^\d{8,14}_[a-z0-9_]+\.sql$/i;
+const VERSION = /^\d{14}$/;
+const MD5 = /^[a-f0-9]{32}$/i;
+export function validateHistoricalReconciliationEvidence(manifest, fingerprints) {
+  const errors = [];
+  if (manifest?.prior_sql_fingerprint_manifest !== HISTORICAL_FINGERPRINT_FILE) errors.push('invalid_historical_fingerprint_path');
+  if (manifest?.project_ref !== HISTORICAL_PROJECT_REF || fingerprints?.project_ref !== HISTORICAL_PROJECT_REF) errors.push('project_reference_mismatch');
+  if (manifest?.observation_mode !== 'read_only' || manifest?.production_changes_made !== false
+    || fingerprints?.version !== 1 || fingerprints?.remote_application_authorized !== false
+    || fingerprints?.sql_text_comparison_only !== true) errors.push('unsafe_historical_evidence_scope');
+  const versions = manifest?.applied_migration_versions;
+  const items = fingerprints?.items;
+  if (!Array.isArray(versions) || versions.length !== 19 || new Set(versions).size !== 19
+    || versions.some(version => typeof version !== 'string' || !VERSION.test(version))) errors.push('invalid_applied_version_inventory');
+  if (!Array.isArray(items) || items.length !== 19) return [...errors, 'invalid_fingerprint_inventory'];
+  const remoteVersions = new Set();
+  const localNames = new Set();
+  let divergentCount = 0;
+  for (const item of items) {
+    if (!item || typeof item.remote_version !== 'string' || !VERSION.test(item.remote_version)
+      || typeof item.remote_name !== 'string' || !/^[a-z0-9_]+$/i.test(item.remote_name)
+      || typeof item.local_file !== 'string' || !MIGRATION_FILENAME.test(item.local_file)
+      || typeof item.remote_md5 !== 'string' || !MD5.test(item.remote_md5)
+      || !['exact_sql_match','divergent_sql_requires_review'].includes(item.classification)) {
+      errors.push('invalid_fingerprint_record');
+      continue;
+    }
+    if (remoteVersions.has(item.remote_version) || localNames.has(item.local_file)) errors.push('duplicate_fingerprint_mapping');
+    remoteVersions.add(item.remote_version);
+    localNames.add(item.local_file);
+    if (item.classification === 'divergent_sql_requires_review') {
+      divergentCount += 1;
+      if (item.remote_version !== manifest?.prior_fingerprint_results?.divergence?.version
+        || item.remote_name !== manifest?.prior_fingerprint_results?.divergence?.migration) errors.push('unexpected_historical_divergence');
+    }
+  }
+  if (!Array.isArray(versions) || versions.some(version => !remoteVersions.has(version))) errors.push('fingerprint_version_inventory_mismatch');
+  if (divergentCount !== 1 || manifest?.prior_fingerprint_results?.divergent_sql_matches !== 1
+    || manifest?.prior_fingerprint_results?.exact_sql_matches !== 18) errors.push('invalid_historical_fingerprint_counts');
+  return errors;
+}
+
 export function verifySupabaseReconciliationManifest(manifest, root) {
   const errors = [];
   const migrationsDir = resolve(root, 'supabase/migrations');
-  const fingerprintPath = resolve(root, 'docs/release', manifest?.prior_sql_fingerprint_manifest || '');
+  // Never resolve an arbitrary manifest-supplied path.
+  if (manifest?.prior_sql_fingerprint_manifest !== HISTORICAL_FINGERPRINT_FILE) return { valid: false, errors: ['invalid_historical_fingerprint_path'] };
+  const fingerprintPath = resolve(root, 'docs/release', HISTORICAL_FINGERPRINT_FILE);
   const fingerprints = JSON.parse(readFileSync(fingerprintPath, 'utf8'));
+  const historicalErrors = validateHistoricalReconciliationEvidence(manifest, fingerprints);
+  if (historicalErrors.length) return { valid: false, errors: historicalErrors };
   const migrationFiles = readdirSync(migrationsDir).filter(file => file.endsWith('.sql')).sort();
   const pendingMigrations = Array.isArray(manifest?.pending_local_migrations) ? manifest.pending_local_migrations : [];
   if (manifest?.schema_version !== 1) errors.push('invalid_schema_version');
@@ -52,12 +101,13 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   let exact = 0;
   let divergent = 0;
   for (const item of fingerprints.items || []) {
+    if (!migrationFiles.includes(item.local_file)) { errors.push('missing_local_migration:' + item.local_file); continue; }
     const file = resolve(migrationsDir, item.local_file);
     let digest = '';
     try { digest = createHash('md5').update(readFileSync(file)).digest('hex'); }
     catch { errors.push('missing_local_migration:' + item.local_file); continue; }
-    if (digest === item.remote_md5) exact += 1;
-    else if (item.classification === 'divergent_sql_requires_review') divergent += 1;
+    if (digest === item.remote_md5.toLowerCase() && item.classification === 'exact_sql_match') exact += 1;
+    else if (digest !== item.remote_md5.toLowerCase() && item.classification === 'divergent_sql_requires_review') divergent += 1;
     else errors.push('unexpected_local_sql_drift:' + item.local_file);
   }
   if (exact !== manifest?.prior_fingerprint_results?.exact_sql_matches) errors.push('exact_sql_match_count_changed');
