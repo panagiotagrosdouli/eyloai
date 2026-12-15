@@ -11,7 +11,7 @@ function reviewedFixture() {
   const target = { environment: 'staging', supabase_ref: 'abcdefghijklmnopqrst', owner_confirmed: true, connector_verified: true, vercel_team_id: 'team_fixture', vercel_project_id: 'prj_fixture', vercel_deployment_id: 'dpl_previewOne', deployment_environment: 'preview', deployment_sha: commit, manifest_sha: commit };
   return { schema_version: 1, scope: 'research-workspace-v1', commit, target,
     checks: Object.fromEntries(RELEASE_CHECKS.map(([id, scope, assertions]) => [id, {
-      status: 'PASS', scope, commit, executed_at: '2026-11-13T12:00:00Z', evidence: 'https://github.com/example/fixture/actions/runs/1', reviewed_by: 'Unit-test fixture only, not live evidence',
+      status: 'PASS', scope, commit, executed_at: '2026-11-13T12:00:00Z', evidence: 'https://github.com/panagiotagrosdouli/eyloai/actions/runs/1', reviewed_by: 'Unit-test fixture only, not live evidence',
       assertions: Object.fromEntries(assertions.map(assertion => [assertion, true])),
       supabase_ref: target.supabase_ref, vercel_project_id: target.vercel_project_id, vercel_deployment_id: target.vercel_deployment_id,
       test_user_ids: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'],
@@ -155,4 +155,53 @@ test('infrastructure identifiers must be strings rather than coercible arrays', 
     }
     assert.equal(evaluate(input).decision, 'NO-GO');
   }
+});
+
+test('release evidence rejects foreign CI repositories and malformed run identities', () => {
+  for (const evidence of [
+    'https://github.com/example/fixture/actions/runs/1',
+    'https://github.com/panagiotagrosdouli/eyloai/actions/runs/0',
+    'https://github.com/panagiotagrosdouli/eyloai/actions/runs/1?attempt=2',
+  ]) {
+    const input = reviewedFixture();
+    input.checks.ci.evidence = evidence;
+    assert.equal(evaluate(input).decision, 'NO-GO');
+    assert.match(evaluate(input).checks.find(check => check.id === 'ci').reasons.join(' '), /exact EYLO repository/);
+  }
+  const input = reviewedFixture();
+  input.checks.ci.evidence = 'docs/release/evidence/fixture.json';
+  assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
+});
+
+test('acceptance timestamps must include time and zone and must not normalize invalid dates', () => {
+  for (const [date, clock] of [
+    ['2026-11-13', now],
+    ['2026-11-13T12:00:00', now],
+    ['2026-11-13T24:00:00Z', Date.parse('2026-11-14T01:00:00Z')],
+    ['2026-02-30T12:00:00Z', Date.parse('2026-03-02T12:01:00Z')],
+    ['2026-11-13T12:00:00+24:00', now],
+  ]) {
+    const input = reviewedFixture();
+    input.checks.ci.executed_at = date;
+    assert.equal(evaluateReleaseReadiness(input, {expectedCommit: commit, now: clock}).decision, 'NO-GO');
+  }
+  for (const date of ['2026-11-13T12:00:00.123Z', '2026-11-13T14:00:00+02:00']) {
+    const input = reviewedFixture();
+    input.checks.ci.executed_at = date;
+    assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
+  }
+});
+
+test('impossible human-reviewed query totals cannot pass research release acceptance', () => {
+  const input = reviewedFixture();
+  input.checks.research.metrics.human_reviewed_queries = 6;
+  assert.equal(evaluate(input).decision, 'NO-GO');
+});
+test('coercible array commit identifiers are not exact source SHA strings', () => {
+  const input = reviewedFixture();
+  input.commit = [commit];
+  for (const report of Object.values(input.checks)) report.commit = input.commit;
+  input.target.deployment_sha = input.commit;
+  input.target.manifest_sha = input.commit;
+  assert.equal(evaluateReleaseReadiness(input, { expectedCommit: input.commit, now }).decision, 'NO-GO');
 });
