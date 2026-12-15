@@ -70,7 +70,7 @@ function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], files = [] } = {}) {
+export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], files = [], opportunities = [] } = {}) {
   const nodes = new Map();
   const edges = new Map();
   const paperNodes = new Map();
@@ -82,8 +82,9 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     uniqueSavedRows(notes),
     uniqueSavedRows(tasks),
     uniqueSavedRows(files),
+    uniqueSavedRows(opportunities),
   ];
-  const [projectRows, paperRows, researcherRows, allNotes, taskRows, fileRows] = collections.map(result => result.rows);
+  const [projectRows, paperRows, researcherRows, allNotes, taskRows, fileRows, opportunityRows] = collections.map(result => result.rows);
   const noteRows = allNotes.filter(row => !row.archived_at && !row.archived);
   const ambiguousSavedIdentities = collections.reduce((sum, result) => sum + result.ambiguous, 0);
 
@@ -141,6 +142,29 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       from: `project:${projectId}`, to: nodeId, kind: 'project-document',
       label: 'File linked to project', source_url: '',
       provenance: 'Explicit project_id on the owner-scoped file record', inferred: false,
+    });
+  }
+
+  for (const opportunity of opportunityRows) {
+    const id = stableRecordId(opportunity?.id);
+    if (!id) continue;
+    const nodeId = `opportunity:${id}`;
+    const projectId = stableRecordId(opportunity.project_id);
+    const title = String(opportunity.title || 'Saved opportunity').slice(0, 180);
+    const linked = projectIds.has(projectId);
+    addNode(nodes, {
+      id: nodeId, entity_id: id, type: 'opportunity',
+      label: title,
+      details: [opportunity.source, opportunity.agency, opportunity.deadline ? `Recorded deadline: ${opportunity.deadline}` : ''].filter(value => typeof value === 'string' && value).join(' · ').slice(0, 500),
+      source_url: safeExternalUrl(opportunity.url) || safeExternalUrl(opportunity.source_url),
+      href: `/library?tab=opportunities${linked ? '&project_id=' + encodeURIComponent(projectId) : ''}`,
+      provenance: 'Saved funding opportunity metadata; current deadline and eligibility are not verified here',
+    });
+    if (linked) addEdge(edges, {
+      from: `project:${projectId}`, to: nodeId, kind: 'project-opportunity',
+      label: 'Opportunity saved to project', source_url: '',
+      provenance: 'Explicit project_id on the saved EYLO opportunity; not an eligibility or award decision',
+      inferred: false,
     });
   }
 
@@ -397,6 +421,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       notes: [...nodes.values()].filter(node => node.type === 'note').length,
       tasks: [...nodes.values()].filter(node => node.type === 'task').length,
       files: [...nodes.values()].filter(node => node.type === 'document').length,
+      opportunities: [...nodes.values()].filter(node => node.type === 'opportunity').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
       citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
       ambiguousCitationIdentities: ambiguousWorkIds.size,
@@ -474,6 +499,7 @@ export function scopeResearchKnowledgeGraph(graph, projectNodeId = '') {
   const directTypes = new Map([
     ['project-paper', ['paper']], ['project-note', ['note']],
     ['project-task', ['task']], ['project-document', ['document']],
+    ['project-opportunity', ['opportunity']],
     ['project-researcher', ['researcher', 'author']],
   ]);
   const keep = edge => {
