@@ -6,6 +6,7 @@ export async function saveOnboardingGoal(goal, expectedOwnerId) {
     throw Object.assign(new Error('Your account changed. Reload onboarding before saving.'), { code: 'ENTITY_OWNER_CHANGED' });
   }
   const { data, error } = await requireSupabase().rpc('save_onboarding_life_goal', {
+    p_expected_owner_id: expectedOwnerId,
     p_title: String(goal.title || '').trim(),
     p_area: goal.area,
   });

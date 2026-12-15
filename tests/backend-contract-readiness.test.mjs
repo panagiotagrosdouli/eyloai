@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateBackendContract } from '../scripts/check-backend-contract-readiness.mjs';
 
-const names = ['accept_eylo_team_invite(uuid)','set_eylo_team_member_role(uuid,uuid,text)','remove_eylo_team_member(uuid,uuid)','complete_recurring_life_task(uuid,timestamptz)','create_research_project_with_papers(text,text,text,jsonb)','set_eyra_memory_consent(boolean)','search_eyra_memory(text,integer)','save_onboarding_life_goal(text,text)','search_learning_records(text,text,integer,integer)','submit_supervision_snapshot(uuid,uuid,text,text)'];
+const names = ['accept_eylo_team_invite(uuid)','set_eylo_team_member_role(uuid,uuid,text)','remove_eylo_team_member(uuid,uuid)','complete_recurring_life_task(uuid,timestamptz)','create_research_project_with_papers(text,text,text,jsonb)','set_eyra_memory_consent(boolean)','search_eyra_memory(text,integer)','save_onboarding_life_goal(uuid,text,text)','search_learning_records(text,text,integer,integer)','submit_supervision_snapshot(uuid,uuid,text,text)'];
 function fixture() {
   return {
     schema_version: 1,

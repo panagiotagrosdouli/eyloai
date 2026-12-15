@@ -264,7 +264,7 @@ try:
             begin;
             set local role authenticated;
             set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-            select (public.save_onboarding_life_goal('{onboarding_title}', 'research')->>'id');
+            select (public.save_onboarding_life_goal('00000000-0000-0000-0000-000000000001', '{onboarding_title}', 'research')->>'id');
             select pg_sleep(0.4);
             commit;
             """
