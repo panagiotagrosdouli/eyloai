@@ -55,7 +55,7 @@ test('editor receives only an unsaved local handoff and requires an explicit sav
   const review = readFileSync(new URL('../src/pages/LiteratureReview.jsx', import.meta.url), 'utf8');
   const editor = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
   assert.match(review, /startEvidenceOutline/);
-  assert.match(review, /hasUnsavedChanges \|\| savePaused \|\| counts\.included === 0/);
+  assert.match(review, /hasUnsavedChanges \|\| savePaused \|\| !methodsAudit\.screeningTotalsAvailable \|\| counts\.included === 0 \|\| fullTextCounts\.included \+ fullTextCounts\.not_assessed === 0/);
   assert.match(review, /state: \{ reviewOutline: \{ userId: user\.id/);
   assert.match(editor, /candidateOutline\.userId === user\.id/);
   assert.match(review, /loadedForUserId !== user\.id/);
