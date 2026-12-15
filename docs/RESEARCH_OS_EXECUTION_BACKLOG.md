@@ -60,3 +60,7 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 ## Candidate batch 6
 
 - Added development-preview Chromium extension at extensions/eylo-browser, with temporary activeTab permission, local reference JSON and explicit public EYLO search. It does not import into the authenticated Library, store browsing history or run background capture. Browser installation, manual security/privacy checks and store review remain outstanding.
+
+## Targeted native test checkpoint
+
+At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git blobs for dataset discovery and browser capture source/tests and verified them with git hash-object (8a100332268c2794c0f968906f74befb75b73cc4, 830c0c773adaf2cfc710169f00a3b6d402bc42c6, 5cc18d1f90ff75a90ac690e0cc3da03910ddd4ec, 21ad069d6021c0c2ea8c1ef3ff676d06985ec04e). Native Node v22.16.0: 7 passed, 0 failed. These are reruns of targeted cases, not additional distinct tests. No real DataCite request, extension installation or full build was executed. Full Git checkout still failed because github.com could not be resolved. Added dedicated EU-provider and extension manifest regression tests; these new test files are pending native CI execution. Release remains NO-GO.
