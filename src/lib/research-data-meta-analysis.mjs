@@ -3,8 +3,16 @@ import { fitPauleMandel } from './research-data-paule-mandel.mjs';
 const Z = new Map([[0.90, 1.6448536269514722], [0.95, 1.959963984540054], [0.99, 2.5758293035489004]]);
 const unavailable = reason => ({ available: /** @type {const} */ (false), reason });
 function number(value) {
-  const text = String(value ?? '').trim();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  if (typeof value !== 'string') return NaN;
+  const text = value.trim();
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+}
+
+// An intentionally empty, manually completed study-level template. Never infer
+// effects or standard errors from narrative result fields.
+export function metaAnalysisInputTemplateCsv() {
+  return 'study_id,effect,se,source_location\r\n';
 }
 
 /** Common-effect inverse-variance synthesis of independent study estimates. */
@@ -14,6 +22,8 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
   if (z === undefined || !['common', 'random-dl', 'random-pm'].includes(model) || ![1, 3, 5, 10].includes(minimumCellSize)) return unavailable('Invalid analysis settings.');
   const headers = dataset?.headers, rows = dataset?.rows;
   if (!Array.isArray(headers) || !Array.isArray(rows) || rows.length > 10000 || new Set([studyColumn, effectColumn, seColumn]).size !== 3) return unavailable('Choose three distinct study, effect and standard-error columns.');
+  if (Array.from(headers).some(name => typeof name !== 'string' || !name.trim() || name !== name.trim()) || new Set(headers).size !== headers.length) return unavailable('Column names must be nonempty and unique. Resolve ambiguous headers before synthesis.');
+  if ([studyColumn, effectColumn, seColumn].some(name => typeof name !== 'string' || !name)) return unavailable('Choose three existing columns.');
   const indices = [studyColumn, effectColumn, seColumn].map(name => headers.indexOf(name));
   if (indices.some(index => index < 0)) return unavailable('Choose three existing columns.');
   if (rows.length < Math.max(2, minimumCellSize)) return unavailable('Too few studies for the selected disclosure threshold (minimum two).');
@@ -22,7 +32,8 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
   let minimumSe = Infinity;
   for (const row of rows) {
     if (!Array.isArray(row) || row.length !== headers.length) return unavailable('Malformed dataset.');
-    const id = String(row[indices[0]] ?? '').trim().toLowerCase();
+    const rawId = row[indices[0]];
+    const id = typeof rawId === 'string' || (typeof rawId === 'number' && Number.isFinite(rawId)) ? String(rawId).trim().toLowerCase() : '';
     const effect = number(row[indices[1]]), se = number(row[indices[2]]);
     if (!id || studies.has(id)) return unavailable('Every row must have a unique nonempty study identifier; duplicates are not silently combined.');
     if (!Number.isFinite(effect) || !Number.isFinite(se) || se <= 0) return unavailable('All effects must be finite and standard errors strictly positive. No rows were silently omitted.');
