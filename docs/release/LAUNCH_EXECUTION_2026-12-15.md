@@ -18,7 +18,7 @@
 2. Owner selects isolated staging, confirms costs and credentials through provider dashboards, verifies backup/restore and migration checksums. Reconcile staging schema, never directly replay production.
 3. Run two-account hosted Auth, RLS, Storage, project, EYRA, research-provider and payment test-mode checks, and all 85 mapped routes plus dynamic/auxiliary controls. Review accessibility, privacy, error recovery and real workflows.
 4. Execute all product-specific remaining criteria below; track source-level fixes separately from hosted evidence. Complete additional-feature inventory and five required journeys. Record only reviewed exact-SHA sanitized evidence.
-5. Run npm run release:full-readiness, require READY_FOR_OWNER_REVIEW, and obtain owner sign-off before promoting or charging customers. Validate rollback, release manifest and post-release smoke checks.
+5. Run npm run release:full-platform, require READY_FOR_OWNER_REVIEW, and obtain owner sign-off before promoting or charging customers. Validate rollback, release manifest and post-release smoke checks.
 
 ## 77 product remaining acceptance register
 
