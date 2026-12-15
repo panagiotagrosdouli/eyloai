@@ -8,7 +8,7 @@ import MeetingDetail from '@/components/meetings/MeetingDetail';
 import { Plus, Calendar, Clock, Loader2, Search, Video } from 'lucide-react';
 import moment from 'moment';
 import { useSearchParams } from 'react-router-dom';
-import { upcomingMeetingPlans } from '@/lib/meeting-plans.mjs';
+import { upcomingMeetingPlans, parseMeetingDate } from '@/lib/meeting-plans.mjs';
 import { getUsableSession } from '@/lib/supabaseClient';
 
 const TABS = ['Upcoming', 'Past', 'All'];
@@ -186,8 +186,8 @@ function PrivateMeetings({ ownerId }) {
 
   const today = moment().startOf('day');
   const filtered = meetings.filter(m => {
-    const d = moment(m.date);
-    if (!d.isValid()) return false;
+    const d = parseMeetingDate(m.date);
+    if (!d) return false;
     const matchesTab = tab === 'Upcoming' ? d.isSameOrAfter(today) : tab === 'Past' ? d.isBefore(today) : true;
     const q = searchTerm.trim().toLowerCase();
     const matchesQuery = !q || [m.title, m.participants, m.project_title, m.agenda, m.notes]

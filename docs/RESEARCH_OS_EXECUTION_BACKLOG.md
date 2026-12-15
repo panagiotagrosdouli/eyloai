@@ -93,3 +93,9 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 - Master development roadmap now separates recorded implementation stage from release blockers, shows historical inventory counts, flags missing IDs, rejects ambiguous/malformed inventory rows, and filters blocked products. The word incomplete cannot be mistaken for complete. The 77-product inventory and hosted acceptance gate remain unchanged; no live CI or production readiness is inferred.
 
 - Full-platform release compatibility validator now refuses owner-review readiness when a product is marked COMPLETE but still has recorded blockers or malformed explicit blocker metadata. Added synthetic regression tests. This is a conservative evidence gate, not a new acceptance result.
+
+## Candidate batch 13 — daily organization and learning
+
+- Shared, read-only deadline workload summary for Life and Study Planner, with strict calendar date validation, overdue/today/next-seven-days/later/undated buckets, invalid date warning, duplicate-record rejection and local calendar reference. Counts cover only loaded saved records; no notification or task is created. Corrected the Study Planner label from upcoming exams to open exams and separately counted dated upcoming exams.
+- Flashcard scheduled workload forecast distinguishes unscheduled cards from overdue and future review dates; not a mastery prediction. No change to scheduling algorithm or persistence.
+- Meeting list uses the same strict ISO parser as its upcoming preview, avoiding permissive date parsing inconsistencies. No changes to meeting permissions or calling services. Native/browser acceptance pending.
