@@ -90,3 +90,29 @@ test('oversized, wrong media type and cross-origin responses fail without reflec
 test('non-string expected SHA cannot pass validation', async () => {
   await assert.rejects(checkHostedRelease({ expectedSha: [SHA] }), /SHA/);
 });
+
+
+test('capability flags must agree across both samples within the revision bracket', async () => {
+  for (const flags of [{...validFlags,ai:false},{...validFlags,contact:true},{...validFlags,billing:true},{ai:true}]) {
+    let calls=0;
+    const fallback=stub(validDeployment,validFlags);
+    const r=await checkHostedRelease({expectedSha:SHA,fetchImpl:async url=>
+      url.pathname==='/api/capabilities' ? json(++calls===1?validFlags:flags) : fallback(url)});
+    assert.equal(calls,2);
+    assert.equal(r.results.capabilities.ok,true);
+    assert.equal(r.results.capability_consistency.ok,false);
+    assert.equal(r.decision,'NO_GO');
+  }
+  const r=await checkHostedRelease({expectedSha:SHA,fetchImpl:stub(validDeployment,validFlags)});
+  assert.equal(r.results.capability_consistency.ok,true);
+  assert.equal(r.decision,'PUBLIC_PROVENANCE_VERIFIED');
+});
+test('a malformed UTF-8 capability response fails safely even if replacement text would parse',async()=>{
+  const prefix=new TextEncoder().encode('{"ai":true,"contact":false,"billing":false,"ignored":"');
+  const bytes=new Uint8Array([...prefix,0xff,34,125]);
+  const fallback=stub(validDeployment,validFlags);
+  const r=await checkHostedRelease({expectedSha:SHA,fetchImpl:async url=>
+    url.pathname==='/api/capabilities' ? new Response(bytes,{headers:{'content-type':'application/json'}}) : fallback(url)});
+  assert.equal(r.results.capabilities.ok,false);
+  assert.equal(r.decision,'NO_GO');
+});

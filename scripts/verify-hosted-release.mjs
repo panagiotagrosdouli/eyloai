@@ -20,7 +20,7 @@ async function readJson(fetchImpl, url, path, timeoutMs) {
   }
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Response body unavailable');
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
   let text = '', size = 0;
   try {
     while (true) {
@@ -63,11 +63,17 @@ export async function checkHostedRelease({
     safeRead('manifest', '/release.json', manifest),
     safeRead('deployment', '/api/deployment-status', deployment),
   ]);
+  const capabilitySnapshot = value => ({
+    ok: CAPABILITY_NAMES.every(name => typeof value[name] === 'boolean'),
+    ai: value.ai === true, contact: value.contact === true, billing: value.billing === true,
+  });
   if (report.results.manifest.ok && report.results.deployment.ok) {
-    await safeRead('capabilities', '/api/capabilities', value => ({
-      ok: CAPABILITY_NAMES.every(name => typeof value[name] === 'boolean'),
-      ai: value.ai === true, contact: value.contact === true, billing: value.billing === true,
-    }));
+    await safeRead('capabilities', '/api/capabilities', capabilitySnapshot);
+    await safeRead('postflight_capabilities', '/api/capabilities', capabilitySnapshot);
+    report.results.capability_consistency = {
+      ok: report.results.capabilities.ok === true && report.results.postflight_capabilities.ok === true
+        && CAPABILITY_NAMES.every(name => report.results.capabilities[name] === report.results.postflight_capabilities[name]),
+    };
     await Promise.all([
       safeRead('postflight_manifest', '/release.json', manifest),
       safeRead('postflight_deployment', '/api/deployment-status', deployment),
@@ -75,7 +81,7 @@ export async function checkHostedRelease({
   } else {
     report.results.capabilities = { ok: false, skipped: true };
   }
-  report.decision = ['manifest', 'deployment', 'capabilities', 'postflight_manifest', 'postflight_deployment']
+  report.decision = ['manifest', 'deployment', 'capabilities', 'postflight_capabilities', 'capability_consistency', 'postflight_manifest', 'postflight_deployment']
     .every(label => report.results[label]?.ok === true)
     ? 'PUBLIC_PROVENANCE_VERIFIED' : 'NO_GO';
   report.note = 'Read-only public health check only. This NEVER verifies live EYRA generation, contact inbox delivery, private data isolation, payments or readiness for external pilots.';
