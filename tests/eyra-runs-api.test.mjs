@@ -169,13 +169,17 @@ test('stale running agent run is marked for manual review without replaying tool
       return reply([{ id: runId, status: 'needs_review' }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
-      assert.equal(options.method, 'PATCH');
       assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
       assert.equal(u.searchParams.get('status'), 'eq.started');
+      if (options.method === 'GET') {
+        assert.equal(u.searchParams.get('limit'), '1');
+        return reply([]);
+      }
+      assert.equal(options.method, 'PATCH');
       const body = JSON.parse(options.body);
       assert.equal(body.status, 'needs_review');
       assert.equal(body.error_code, 'STALE_ACTION_OUTCOME_UNVERIFIED');
-      return reply([{ id: 'action-1', status: 'needs_review' }]);
+      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, status: 'needs_review' }]);
     }
     throw new Error('Unexpected URL ' + u);
   };
@@ -190,6 +194,7 @@ test('stale running agent run is marked for manual review without replaying tool
       '/auth/v1/user',
       '/rest/v1/eyra_agent_runs',
       '/rest/v1/eyra_agent_runs',
+      '/rest/v1/eyra_agent_actions',
       '/rest/v1/eyra_agent_actions',
     ]);
     assert.ok(!calls.some(x => x.pathname.includes('/projects') || x.pathname.includes('/openai')));
@@ -297,6 +302,50 @@ test('cancellation and deletion reject mismatched or incomplete mutation receipt
       await handler({ method, body: { id: runId, action: 'cancel' }, headers: { authorization: 'Bearer fixture' } }, res);
       assert.equal(res.statusCode, 409);
       assert.equal(res.payload.code, expectedCode);
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+
+test('stale reconciliation rejects corrupt receipts and remaining started actions', async () => {
+  const previousFetch = globalThis.fetch;
+  const actionId = '30000000-0000-4000-8000-000000000001';
+  const good = { id: actionId, user_id: owner, run_id: runId, status: 'needs_review' };
+  try {
+    for (const [receipts, pending, expectProbe] of [
+      [[{ ...good, user_id: runId }], [], false],
+      [[{ ...good, run_id: owner }], [], false],
+      [[{ ...good, status: 'started' }], [], false],
+      [[{ ...good, id: 'invalid' }], [], false],
+      [[good, good], [], false],
+      [[null], [], false],
+      [[], [{ id: actionId }], true],
+      [[good], [{ id: actionId }], true],
+    ]) {
+      let probes = 0;
+      globalThis.fetch = async (url, options = {}) => {
+        const u = new URL(String(url));
+        if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+        assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
+        if (u.pathname === '/rest/v1/eyra_agent_runs') {
+          return reply(options.method === 'GET'
+            ? [{ id: runId, status: 'running', updated_at: new Date(Date.now() - 3600000).toISOString() }]
+            : [{ id: runId, status: 'needs_review' }]);
+        }
+        assert.equal(u.pathname, '/rest/v1/eyra_agent_actions');
+        assert.equal(u.searchParams.get('run_id'), 'eq.' + runId);
+        assert.equal(u.searchParams.get('status'), 'eq.started');
+        if (options.method === 'PATCH') return reply(receipts);
+        assert.equal(options.method, 'GET');
+        probes++;
+        return reply(pending);
+      };
+      const res = responseMock();
+      await handler({ method: 'POST', body: { id: runId, action: 'review_stale' },
+        headers: { authorization: 'Bearer fixture' } }, res);
+      assert.equal(res.statusCode, 503);
+      assert.equal(res.payload.code, 'ACTION_REVIEW_INCOMPLETE');
+      assert.equal(probes, expectProbe ? 1 : 0);
     }
   } finally { globalThis.fetch = previousFetch; }
 });

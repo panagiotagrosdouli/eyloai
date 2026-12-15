@@ -19,3 +19,16 @@ test('study planner date refresh and notification filter semantics', () => {
   assert.ok(read('StudyPlanner').includes('[items, filter, today]'));
   assert.ok(read('Notifications').includes('aria-pressed={filter === option.id}'));
 });
+
+
+test('Learn binds progress to loaded course and protects pending authoring inputs', () => {
+  const source = read('Learn');
+  assert.match(source, /loadedCourseId === selectedCourse.id/);
+  assert.match(source, /setLoadedCourseId\(selectedCourseId\)/);
+  assert.match(source, /!courseReady \|\| lesson.course_id !== courseRef.current/);
+  assert.match(source, /setDetailRefresh\(value => value \+ 1\)/);
+  assert.match(source, /aria-label="Preview course title" disabled=\{editorBusy\}/);
+  assert.match(source, /id="learn-source" disabled=\{editorBusy\}/);
+  assert.match(source, /type="checkbox" disabled=\{editorBusy\} checked=\{consent\}/);
+  assert.match(source, /courseReady \? lessons.find/);
+});

@@ -35,7 +35,7 @@ test('exports all user-owned collections, including records beyond the first pag
   assert.equal(result.scope, 'authenticated-workspace-only');
   assert.ok(result.limitations.some(s => s.includes('Not a complete')));
   assert.deepEqual(new Set(Object.keys(result.collections)), new Set(WORKSPACE_EXPORT_TABLES));
-  assert.deepEqual(fetcher.calls.filter(call => call.table === 'saved_papers').map(c => c.offset), [0, 2]);
+  assert.deepEqual(fetcher.calls.filter(call => call.table === 'saved_papers').map(c => c.offset), [0, 2, 3]);
 });
 
 test('aborts on any cross-account record instead of exporting it', async () => {
@@ -199,9 +199,9 @@ test('unavailable optional schema tables are reported as missing, never as empty
   const optional = new Set(OPTIONAL_WORKSPACE_EXPORT_TABLES);
   const response = await collectWorkspaceExport({
     userId: owner,
-    fetchPage: async table => optional.has(table)
+    fetchPage: async (table, { offset }) => optional.has(table)
       ? { data: null, error: { code: 'PGRST205', message: 'Table absent from schema cache' } }
-      : { data: table === 'projects' ? [row('projects', 1)] : [], error: null },
+      : { data: table === 'projects' && offset === 0 ? [row('projects', 1)] : [], error: null },
   });
   assert.equal(response.completeness, 'partial-optional-collections-unavailable');
   assert.deepEqual(response.unavailable_collections, OPTIONAL_WORKSPACE_EXPORT_TABLES);
@@ -260,4 +260,116 @@ test('disposable PostgreSQL export probe uses each table primary key instead of 
   assert.match(runner, /c\.contype = 'p'/);
   assert.match(runner, /order by %I limit 1/);
   assert.doesNotMatch(runner, /target='eylo_directory' then 'user_id' else 'id'/);
+});
+
+test('cancelled workspace exports stop before further reads or file generation', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  controller.abort(new Error('Export cancelled'));
+  await assert.rejects(collectWorkspaceExport({ userId: owner, signal: controller.signal, fetchPage: async () => { calls++; return {data:[]}; } }), /Export cancelled/);
+  assert.equal(calls, 0);
+  const during = new AbortController();
+  await assert.rejects(collectWorkspaceExport({ userId: owner, signal: during.signal, pageSize: 1,
+    fetchPage: async (table, page) => {
+      calls++;
+      assert.equal(page.signal, during.signal);
+      during.abort(new Error('Export cancelled during read'));
+      return {data:[row(table,1)]};
+    },
+  }), /Export cancelled during read/);
+  assert.equal(calls, 1);
+});
+
+test('the safety ceiling probe is also cancellable and does not emit a completed export', async () => {
+  const controller = new AbortController();
+  const offsets = [];
+  await assert.rejects(collectWorkspaceExport({userId:owner, pageSize:1,maxRowsPerTable:1,signal:controller.signal,
+    fetchPage: async (table,page) => {
+      offsets.push(page.offset);
+      if (page.offset === 0) return {data:[row(table,1)]};
+      controller.abort(new Error('Export cancelled at ceiling'));
+      return {data:[]};
+    }
+  }), /Export cancelled at ceiling/);
+  assert.deepEqual(offsets,[0,1]);
+});
+
+test('SDK export queries forward the abort signal and skip pre-cancelled requests', () => {
+  const calls = [];
+  const query = {};
+  for (const method of ['from','select','eq','order','range','abortSignal']) query[method] = (...args) => {calls.push([method,...args]); return query;};
+  const controller = new AbortController();
+  fetchWorkspaceExportPage(query,'projects',{userId:owner,offset:0,limit:10,signal:controller.signal});
+  assert.deepEqual(calls.at(-1),['abortSignal',controller.signal]);
+  controller.abort(new Error('Export cancelled'));
+  const count = calls.length;
+  assert.throws(() => fetchWorkspaceExportPage(query,'projects',{userId:owner,offset:0,limit:10,signal:controller.signal}),/Export cancelled/);
+  assert.equal(calls.length,count);
+});
+
+test('export collector rejects foreign or malformed profiles before any collection reads', async () => {
+  let reads = 0;
+  const fetchPage = async () => { reads++; return { data: [] }; };
+  for (const profile of [{ user_id: 'foreign' }, {}, [], false]) {
+    await assert.rejects(collectWorkspaceExport({ userId: owner, profile, fetchPage }), /profile ownership/);
+  }
+  assert.equal(reads, 0);
+  const profile = { user_id: owner, data: { display_name: 'Fixture' } };
+  const result = await collectWorkspaceExport({ userId: owner, profile, fetchPage });
+  assert.deepEqual(result.profile, profile);
+  assert.equal(reads, WORKSPACE_EXPORT_TABLES.length);
+});
+
+test('cancellation during final export assembly prevents returning a download payload', async () => {
+  const controller = new AbortController();
+  await assert.rejects(collectWorkspaceExport({
+    userId: owner, signal: controller.signal, fetchPage: async () => ({ data: [] }),
+    exportedAt: () => { controller.abort(new Error('Cancelled during assembly')); return '2026-12-13T00:00:00Z'; },
+  }), /Cancelled during assembly/);
+});
+
+test('server row caps below the requested page size do not silently omit records', async () => {
+  const records = Array.from({length: 7}, (_, i) => row('projects', i));
+  const offsets = [];
+  const result = await collectWorkspaceExport({
+    userId: owner, pageSize: 5,
+    fetchPage: async (table, {offset, limit}) => {
+      if (table !== 'projects') return {data:[]};
+      offsets.push(offset);
+      return {data:records.slice(offset, offset + Math.min(limit, 2))};
+    },
+  });
+  assert.deepEqual(result.collections.projects, records);
+  assert.deepEqual(offsets, [0,2,4,6,7]);
+  assert.equal(result.record_counts.projects,7);
+});
+test('a short page at a non-multiple row ceiling probes the exact next unread row', async () => {
+  const records = Array.from({length: 5}, (_, i) => row('projects', i));
+  const calls = [];
+  const result = await collectWorkspaceExport({
+    userId:owner, pageSize:3, maxRowsPerTable:5,
+    fetchPage:async (table,{offset,limit}) => {
+      if(table !== 'projects') return {data:[]};
+      calls.push([offset,limit]);
+      return {data:records.slice(offset,offset+Math.min(limit,2))};
+    },
+  });
+  assert.deepEqual(result.collections.projects,records);
+  assert.deepEqual(calls,[[0,3],[2,3],[4,1],[5,1]]);
+  records.push(row('projects',5));
+  await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:3,maxRowsPerTable:5,fetchPage:makeFetcher({projects:records}).fetchPage}), /safety limit/);
+});
+test('a read failure after a short page aborts rather than emitting a misleading export', async () => {
+  for (const code of ['42P01','42501','PGRST000']) {
+    await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:5,
+      fetchPage:async(table,{offset}) => table !== 'eyra_messages' ? {data:[]} :
+        offset === 0 ? {data:[row(table,1)]} : {data:null,error:{code}},
+    }), /database read failed/);
+  }
+});
+test('pages larger than the remaining per-table budget and blank identifiers are rejected', async () => {
+  await assert.rejects(collectWorkspaceExport({userId:owner,pageSize:3,maxRowsPerTable:4,
+    fetchPage:async(table,{offset})=>({data:table!=='projects'?[]:offset===0?[row(table,1),row(table,2),row(table,3)]:[row(table,4),row(table,5)]}),
+  }), /unexpected page length/);
+  await assert.rejects(collectWorkspaceExport({userId:owner,fetchPage:makeFetcher({projects:[{id:'  ',user_id:owner}]}).fetchPage}),/identifier validation/);
 });

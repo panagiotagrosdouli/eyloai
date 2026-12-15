@@ -8,7 +8,7 @@ import {
   exportLiteratureReviewMarkdown,
   hasLiteratureReviewSaveReceipt,
   projectLinkedPapers,
-  validateLiteratureReviewDraft,
+  validateLiteratureReviewDraft, assertLiteratureReviewSources, literatureReviewContextMatches,
 } from '../src/lib/literature-review-builder.mjs';
 
 const component = readFileSync(new URL('../src/components/projects/LiteratureReviewBuilder.jsx', import.meta.url), 'utf8');
@@ -115,4 +115,27 @@ test('project changes cancel pending Literature Review generation and stale draf
   assert.match(component, /signal: controller\.signal/);
   assert.match(component, /controller\.signal\.aborted \|\| generationControllerRef\.current !== controller/);
   assert.match(component, /generationControllerRef\.current = null;\s+activeController\?\.abort\(\)/);
+});
+
+test('retained review sources cannot silently disappear from the loaded project', () => {
+  const sections=validDraft().sections;
+  const state={selectedIds:['paper-a'],sections,aiDraft:sections,aiDraftMeta:{selected_paper_ids:['paper-a']},papers:[papers[0]]};
+  assert.doesNotThrow(()=>assertLiteratureReviewSources(state));
+  assert.throws(()=>assertLiteratureReviewSources({...state,papers:[]}),/not loaded/);
+  assert.throws(()=>assertLiteratureReviewSources({...state,selectedIds:[]}),/not selected/);
+  assert.throws(()=>assertLiteratureReviewSources({...state,aiDraftMeta:{selected_paper_ids:['paper-b']}}),/not loaded/);
+});
+test('review claim fields and AI context remain bounded and exact', () => {
+  const oversized=validDraft(); oversized.sections[0].claims[0].text='x'.repeat(6001);
+  assert.throws(()=>validateLiteratureReviewDraft(oversized,[papers[0]]),/text and linked sources/);
+  const coerced=validDraft(); coerced.sections[0].claims[0].source_ids=[1];
+  assert.throws(()=>validateLiteratureReviewDraft(coerced,[papers[0]]),/text and linked sources/);
+  assert.throws(()=>buildLiteratureReviewPrompt({question:'Q',searchScope:'',papers:Array(21).fill(papers[0])}),/1 to 20/);
+  const meta={research_question:'Q',search_scope:'Scope',selected_paper_ids:['paper-a','paper-b']};
+  assert.equal(literatureReviewContextMatches(meta,' Q ','Scope',['paper-b','paper-a']),true);
+  assert.equal(literatureReviewContextMatches(meta,'Changed','Scope',['paper-a','paper-b']),false);
+  assert.equal(literatureReviewContextMatches(meta,'Q','Scope',['paper-a']),false);
+  assert.match(component,/expected_user_id: ownerId/);
+  assert.match(component,/updateIfUnchanged\(project.id, \{ literature_review: review \}, baseVersion, ownerId\)/);
+  assert.match(component,/exportOperation.current !== operation/);
 });

@@ -1,0 +1,180 @@
+{
+  "bank_version": "1.0",
+  "started_at": "2026-12-14T20:48:37.500Z",
+  "settings": {
+    "goal": "review",
+    "recency": "balanced",
+    "limit": 10,
+    "proxyBaseUrl": "https://eyloai.vercel.app"
+  },
+  "human_judged": false,
+  "queries": [
+    {
+      "id": "COM-01",
+      "domain": "computer_science",
+      "intent": "review",
+      "level": "student",
+      "query": "visual inertial SLAM robust low light",
+      "latency_ms": 11570,
+      "source_status": [
+        {
+          "id": "openalex",
+          "label": "OpenAlex",
+          "status": "available",
+          "count": 20,
+          "error_status": null,
+          "error_code": null
+        },
+        {
+          "id": "arxiv",
+          "label": "arXiv",
+          "status": "available",
+          "count": 8,
+          "error_status": null,
+          "error_code": null
+        },
+        {
+          "id": "europe_pmc",
+          "label": "Europe PMC",
+          "status": "available",
+          "count": 20,
+          "error_status": null,
+          "error_code": null
+        },
+        {
+          "id": "crossref",
+          "label": "Crossref",
+          "status": "available",
+          "count": 20,
+          "error_status": null,
+          "error_code": null
+        },
+        {
+          "id": "semantic_scholar",
+          "label": "Semantic Scholar",
+          "status": "unavailable",
+          "count": 0,
+          "error_status": 429,
+          "error_code": null
+        }
+      ],
+      "results": [
+        {
+          "id": "https://openalex.org/W4409153147",
+          "doi": "10.1109/jsen.2025.3556257",
+          "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions",
+          "year": 2025,
+          "url": "https://doi.org/10.1109/jsen.2025.3556257",
+          "source_index": "OpenAlex",
+          "indexed_by": [
+            "OpenAlex"
+          ]
+        },
+        {
+          "id": "http://arxiv.org/abs/2407.21348v2",
+          "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions",
+          "year": 2024,
+          "url": "http://arxiv.org/abs/2407.21348v2",
+          "source_index": "arXiv",
+          "indexed_by": [
+            "arXiv"
+          ]
+        },
+        {
+          "id": "42817520",
+          "doi": "10.3390/s26185940",
+          "title": "Feature-PLPD-Aided Visual-Inertial Odometry for Low-Cost Embedded Systems.",
+          "year": 2026,
+          "url": "https://doi.org/10.3390/s26185940",
+          "source_index": "Europe PMC",
+          "indexed_by": [
+            "Europe PMC"
+          ]
+        },
+        {
+          "id": "10.1109/yac66630.2025.11149810",
+          "doi": "10.1109/yac66630.2025.11149810",
+          "title": "Light adaptive visual inertial SLAM: a dynamic optimization framework for low light environments",
+          "year": 2025,
+          "url": "https://doi.org/10.1109/yac66630.2025.11149810",
+          "source_index": "Crossref",
+          "indexed_by": [
+            "Crossref"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W4404623410",
+          "doi": "10.1088/1361-6501/ad9627",
+          "title": "LL-VI SLAM: enhanced visual-inertial SLAM for low-light environments",
+          "year": 2024,
+          "url": "https://doi.org/10.1088/1361-6501/ad9627",
+          "source_index": "OpenAlex",
+          "indexed_by": [
+            "OpenAlex",
+            "Crossref"
+          ]
+        },
+        {
+          "id": "http://arxiv.org/abs/2405.03413v3",
+          "title": "A real-time, robust and versatile visual-SLAM framework based on deep learning networks",
+          "year": 2024,
+          "url": "http://arxiv.org/abs/2405.03413v3",
+          "source_index": "arXiv",
+          "indexed_by": [
+            "arXiv"
+          ]
+        },
+        {
+          "id": "42451305",
+          "doi": "10.3390/s26134063",
+          "title": "EfMAR: An Outdoor Mobile Augmented Reality Framework for Geospatial Measurements.",
+          "year": 2026,
+          "url": "https://doi.org/10.3390/s26134063",
+          "source_index": "Europe PMC",
+          "indexed_by": [
+            "Europe PMC"
+          ]
+        },
+        {
+          "id": "10.1109/iccvdm71812.2026.11709178",
+          "doi": "10.1109/iccvdm71812.2026.11709178",
+          "title": "A Lightweight Temporally Consistent Low-Light Enhancement Module for Visual-Inertial SLAM",
+          "year": 2026,
+          "url": "https://doi.org/10.1109/iccvdm71812.2026.11709178",
+          "source_index": "Crossref",
+          "indexed_by": [
+            "Crossref"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7204658210",
+          "doi": "10.1016/j.oceaneng.2026.127726",
+          "title": "Fast and robust visual–inertial SLAM for underwater low-light and low-texture environments",
+          "year": 2026,
+          "url": "https://doi.org/10.1016/j.oceaneng.2026.127726",
+          "source_index": "OpenAlex",
+          "indexed_by": [
+            "OpenAlex",
+            "Crossref"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W4414871480",
+          "doi": "10.1109/jiot.2025.3617115",
+          "title": "RPLF-VINS: Robust Point–Line Flow-Enhanced Monocular Visual–Inertial SLAM for Low-Light Environments",
+          "year": 2025,
+          "url": "https://doi.org/10.1109/jiot.2025.3617115",
+          "source_index": "OpenAlex",
+          "indexed_by": [
+            "OpenAlex",
+            "Crossref"
+          ]
+        }
+      ]
+    }
+  ],
+  "requested_ids": [
+    "COM-01"
+  ],
+  "completed_at": "2026-12-14T20:48:49.072Z"
+}

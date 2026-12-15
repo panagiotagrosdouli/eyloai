@@ -52,7 +52,7 @@ test('cloud history selects the newest 30 turns and restores chronological displ
   assert.equal(restored[0].content, 'Turn 6');
   assert.equal(restored.at(-1).content, 'Turn 35');
 
-  const source = readFileSync(new URL('../src/lib/eyra-history.js', import.meta.url), 'utf8');
-  assert.match(source, /order\('sequence_number', \{ ascending: false \}\)\.limit\(30\)/);
-  assert.match(source, /restoreEyraConversationMessages\(Array\.isArray\(rows\) \? rows\.slice\(\)\.reverse\(\) : rows\)/);
+  const source = readFileSync(new URL('../src/lib/eyra-history-owner.mjs', import.meta.url), 'utf8');
+  assert.match(source, /order: 'sequence_number\.desc', limit: '30'/);
+  assert.match(source, /restoreMessages\(messages\.slice\(\)\.reverse\(\)\)/);
 });

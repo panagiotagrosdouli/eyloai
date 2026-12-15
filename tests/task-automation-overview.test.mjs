@@ -76,3 +76,15 @@ test('task automations route exposes the actual hub, never a silent project choo
   assert.match(page, /workbench\/workflows/);
   assert.match(page, /manual workflows/);
 });
+
+
+test('history sorts by actual instant before limiting and excludes duplicate run identities', () => {
+  const runs = Array.from({length: 55}, (_, i) => ({ id: id(100 + i), created_at: new Date(Date.UTC(2026, 10, 1, i)).toISOString(), task_ids: [id(500 + i)] })).reverse();
+  runs.push({ ...runs[0] }, { id: id(999), created_at: '2026-11-03T02:00:00-05:00', task_ids: [id(998)] });
+  const output = summarizeTaskAutomations([{id: id(1), product_workflow_runs: runs}]);
+  assert.equal(output.visibleRuns, 50);
+  assert.equal(output.ignoredRuns, 2);
+  assert.equal(output.truncatedRuns, 5);
+  assert.equal(output.projects[0].runs[0].id, id(999));
+  assert.equal(output.projects[0].runs.some(run => run.id === id(154)), false);
+});

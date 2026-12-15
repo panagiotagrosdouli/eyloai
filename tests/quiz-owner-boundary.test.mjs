@@ -14,3 +14,23 @@ test('quiz operations share a synchronous lock and cancel generation on unmount'
   assert.equal((source.match(/operationRef.current = false/g) || []).length, 4);
   assert.ok(source.includes('alive.current = false; loadEpoch.current += 1; abortRef.current?.abort()'));
 });
+
+
+test('quiz actions wait for matching loaded questions and freeze pending edit inputs', () => {
+  assert.match(source, /loadedQuizId === selectedQuiz.id/);
+  assert.match(source, /setLoadedQuizId\(selectedQuizId\)/);
+  assert.match(source, /if \(operationRef.current \|\| !quizReady \|\| loading \|\| !selectedQuiz/);
+  assert.match(source, /quizReady && startedAt && <form/);
+  assert.match(source, /id="quiz-source" disabled=\{editorBusy\}/);
+  assert.match(source, /type="checkbox" disabled=\{editorBusy\} checked=\{consent\}/);
+  assert.match(source, /aria-label="Preview quiz title" disabled=\{editorBusy\}/);
+  assert.match(source, /Leave this quiz\? Unsubmitted answers will be discarded/);
+});
+
+
+test('linked learning attempts cannot attach a fallback quiz to the original lesson', () => {
+  assert.match(source, /selectedQuiz\?\.id === routeQuizId \? linkedLessonId : null/);
+  assert.match(source, /p_lesson_id: assessmentLessonId/);
+  assert.match(source, /setDetailRefresh\(value => value \+ 1\)/);
+  assert.match(source, /Reload this quiz\? Unsubmitted answers will be discarded/);
+});

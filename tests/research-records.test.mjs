@@ -39,3 +39,29 @@ test('deletion removes the exact record and portable export is scoped and disclo
  assert.deepEqual(readResearchRecords('experiments', project), []);
  assert.throws(() => readResearchRecords('unknown', project));
 });
+
+import { researchDraftChanged, verifiedResearchWrite } from '../src/lib/research-records.mjs';
+
+test('reload detects edits, deletes and insert collisions without depending on JSON key order', () => {
+  const before = { ...entry(), future: { a: 1, b: 2 } };
+  assert.equal(researchDraftChanged([{ ...before, future: { b: 2, a: 1 } }], id, before), false);
+  assert.equal(researchDraftChanged([{ ...before, observation: 'Changed' }], id, before), true);
+  assert.equal(researchDraftChanged([], id, before), true);
+  assert.equal(researchDraftChanged([], id, null), false);
+  assert.equal(researchDraftChanged([before], id, null), true);
+});
+
+test('record confirmations bind the project, owner, version and entire ordered collection', () => {
+  const original = { id: 'one', user_id: 'owner', updated_date: '2026-01-01T00:00:00Z' };
+  const patch = researchRecordPatch('journal', original, entry());
+  const saved = { ...original, ...patch, updated_date: '2026-01-02T00:00:00Z' };
+  const verify = changed => verifiedResearchWrite('journal', original, 'owner', patch, { ...saved, ...changed });
+  assert.deepEqual(verify({}), [entry()]);
+  for (const change of [{ id: 'two' }, { user_id: 'other' }, { updated_date: original.updated_date },
+    { updated_date: 'invalid' }, { research_journal: [] }, { research_journal: [{ ...entry(), title: 'Unexpected' }] }]) {
+    assert.throws(() => verify(change), /could not be confirmed/);
+  }
+  const deletion = researchRecordPatch('journal', saved, entry(), true);
+  assert.throws(() => verifiedResearchWrite('journal', saved, 'owner', deletion, { ...original, updated_date: '2026-01-03T00:00:00Z' }));
+  for (const key of ['constructor', 'toString', '__proto__']) assert.throws(() => readResearchRecords(key, {}));
+});

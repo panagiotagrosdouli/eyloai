@@ -34,3 +34,12 @@ test('career workspace links saved goals to the existing milestone editor', () =
  assert.throws(() => verifiedCareerGoal(row, 'owner-b'));
  assert.throws(() => verifiedCareerGoal(row, 'owner-a', 'Other goal'));
 });
+
+
+test('career CV selection discards stale file reads and invalidates prior consent', () => {
+  const page = readFileSync(new URL('../src/pages/Careers.jsx', import.meta.url), 'utf8');
+  assert.match(page, /<OwnedCareers key=\{user.id\}/);
+  assert.match(page, /request !== cvReadGeneration.current/);
+  assert.match(page, /setConsentOpen\(false\); setConsentTerms\(\[\]\)/);
+  assert.match(page, /!consentOpen \|\| cvReading \|\| !consentTerms.length/);
+});
