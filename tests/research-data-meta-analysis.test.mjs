@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot } from '../src/lib/research-data-meta-analysis.mjs';
+import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot, researchModifiedHartungKnapp } from '../src/lib/research-data-meta-analysis.mjs';
 const dataset = rows => ({ headers: ['study', 'effect', 'se'], rows });
 const fit = (rows, extra = {}) => researchCommonEffectMetaAnalysis(dataset(rows), 'study', 'effect', 'se', { confirmed: true, minimumCellSize: 1, ...extra });
 const close = (x, y) => assert.ok(Math.abs(x-y) < 1e-10);
@@ -98,4 +98,36 @@ test('Paule–Mandel is available through the synthesis contract and retains con
   assert.ok(Math.abs(r.effect - 2.625) < 1e-8);
   assert.match(r.method, /Paule–Mandel/);
   assert.equal(fit(rows, { model: 'random-pm', confirmed: false }).available, false);
+});
+
+
+// Critical values from independent SciPy 1.17.0; pooled effects, DL/PM tau²
+// and variance factors independently recomputed from statsmodels 0.14.6.
+// This tests the numerical interval contract, not the UI library import.
+test('modified Hartung–Knapp interval agrees with independent DL and PM reference cases', () => {
+  const cases = [
+    [[1,5],[1,2],'random-dl',.95,12.706204736174694,1,1.9645292056877142,-22.336710297662744,27.586710297662744],
+    [[.2,.8,1.3,-.4,2.1],[.3,.5,.4,.7,.25],'random-pm',.90,2.1318467863266495,1,.42796291054322266,-.022728445507449013,1.8019742655096882],
+    [[1,1.5,1],[1,2,1],'random-dl',.99,9.924843200918287,.027777777777777776,.6666666666666666,-5.56100657838997,7.67211768950108],
+    [[1.4,-2,-1.1,-1.1,-3.6],[1,.5,1.1,.5,1.5],'random-dl',.95,2.7764451051977934,1.3454019552600753,.7110152296684411,-3.156716378324023,.791473129944033],
+  ];
+  for (const [effects, errors, model, confidenceLevel, critical, factor, adjustedSe, lower, upper] of cases) {
+    const rows = effects.map((effect, i) => ['private-'+i,effect,errors[i]]);
+    let calls = 0;
+    const r = researchModifiedHartungKnapp(dataset(rows), 'study', 'effect', 'se', { confirmed:true, minimumCellSize:1, model, confidenceLevel }, (p, df) => {
+      calls++; close(p, (1+confidenceLevel)/2); assert.equal(df,effects.length-1); return critical;
+    });
+    assert.equal(r.available,true); assert.equal(calls,1);
+    for (const [actual, expected] of [[r.scaleFactor,factor],[r.adjustedFactor,Math.max(1,factor)],[r.standardError,adjustedSe],[r.lower,lower],[r.upper,upper]]) assert.ok(Math.abs(actual-expected)<1e-8);
+    const primary = fit(rows,{model,confidenceLevel});
+    assert.ok(r.lower < primary.lower && r.upper > primary.upper);
+    assert.ok(!JSON.stringify(r).includes('private-'));
+  }
+});
+test('modified Hartung–Knapp rejects common model, invalid inputs, missing consent and invalid quantile', () => {
+  const rows = [['a',1,1],['b',5,2]];
+  const calc = (options = {}, quantile = () => 12.706204736174694, input = rows) => researchModifiedHartungKnapp(dataset(input), 'study', 'effect', 'se', {confirmed:true, minimumCellSize:1, model:'random-dl', ...options}, quantile);
+  for (const options of [{model:'common'},{confirmed:false},{minimumCellSize:5}]) assert.equal(calc(options).available,false);
+  for (const q of [null,()=>NaN,()=>0,()=>{throw Error('fixture')}]) assert.equal(calc({},q).available,false);
+  assert.equal(calc({},undefined,[rows[0],rows[0]]).available,false);
 });

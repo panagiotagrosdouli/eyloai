@@ -86,6 +86,45 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
   };
 }
 
+/**
+ * Optional modified Hartung–Knapp interval for a random-effects synthesis.
+ * Uses max(1, generalized Q/(k−1)) to prevent shrinking the conventional
+ * variance estimate. The t-quantile function is supplied by the existing
+ * distribution library at the UI boundary.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
+ * @param {((p:number,df:number)=>number)|null} tQuantile
+ */
+export function researchModifiedHartungKnapp(dataset, studyColumn, effectColumn, seColumn, options = {}, tQuantile = null) {
+  if (!['random-dl', 'random-pm'].includes(options.model || '') || typeof tQuantile !== 'function') return unavailable('Modified Hartung–Knapp requires a random-effects model and a Student t quantile.');
+  const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!fit.available) return unavailable(fit.reason);
+  if (fit.tauSquared === null || !Number.isFinite(fit.tauSquared) || fit.tauSquared < 0) return unavailable('Between-study variance is unavailable.');
+  const effectIndex = dataset.headers.indexOf(effectColumn), seIndex = dataset.headers.indexOf(seColumn);
+  const tau = Math.sqrt(fit.tauSquared);
+  let residualQ = 0;
+  for (const row of dataset.rows) residualQ += ((number(row[effectIndex]) - fit.effect) / Math.hypot(number(row[seIndex]), tau)) ** 2;
+  const scaleFactor = residualQ / fit.df;
+  const adjustedFactor = Math.max(1, scaleFactor);
+  const adjustedStandardError = fit.standardError * Math.sqrt(adjustedFactor);
+  let critical;
+  try { critical = tQuantile((1 + fit.confidenceLevel) / 2, fit.df); }
+  catch { return unavailable('Student t critical value is unavailable.'); }
+  const lower = fit.effect - critical * adjustedStandardError, upper = fit.effect + critical * adjustedStandardError;
+  if (![residualQ, scaleFactor, adjustedStandardError, critical, lower, upper].every(Number.isFinite)
+    || !(adjustedStandardError > 0) || !(critical > 0) || !(lower < fit.effect && fit.effect < upper)) return unavailable('Modified Hartung–Knapp interval exceeds the supported numerical range.');
+  return {
+    available: /** @type {const} */ (true), method: 'Modified Hartung–Knapp (variance factor floored at 1)',
+    model: fit.model, studies: fit.studies, effect: fit.effect, tauSquared: fit.tauSquared,
+    confidenceLevel: fit.confidenceLevel, df: fit.df, scaleFactor, adjustedFactor,
+    standardError: adjustedStandardError, lower, upper,
+    limitation: 'Supplementary t-based interval for the mean underlying random effect, not a prediction interval. Uses max(1, generalized Q/(k−1)); can be conservative, especially with very few studies. Does not verify independence, eligibility, or common scale, and does not guarantee nominal coverage. Aggregate results may be sensitive.',
+  };
+}
+
 /** Bounded, aggregate leave-one-study-out sensitivity on the original input scale.
  * No individual study IDs or omitted-study estimates are returned.
  * @param {any} dataset

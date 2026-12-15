@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import studentTQuantile from '@stdlib/stats-base-dists-t-quantile';
 import ResearchForestPlot from './ResearchForestPlot.jsx';
 import ResearchFunnelPlot from './ResearchFunnelPlot.jsx';
-import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity } from '@/lib/research-data-meta-analysis.mjs';
+import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchModifiedHartungKnapp } from '@/lib/research-data-meta-analysis.mjs';
 
 export default function CommonEffectMetaAnalysis({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
   const [study, setStudy] = useState('');
@@ -11,6 +12,9 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
   const [confirmedDataset, setConfirmedDataset] = useState(null);
   const confirmed = Boolean(dataset && confirmedDataset === dataset);
   const result = useMemo(() => researchCommonEffectMetaAnalysis(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }), [dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
+  const [hkContext, setHkContext] = useState(null);
+  const showHk = Boolean(result.available && model !== 'common' && hkContext === result);
+  const hk = useMemo(() => showHk ? researchModifiedHartungKnapp(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }, studentTQuantile) : null, [showHk, dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
   const [sensitivityContext, setSensitivityContext] = useState(null);
   const showSensitivity = Boolean(sensitivityContext && sensitivityContext.dataset === dataset && sensitivityContext.study === study && sensitivityContext.effect === effect && sensitivityContext.se === se && sensitivityContext.model === model && sensitivityContext.minimumCellSize === minimumCellSize && sensitivityContext.confidenceLevel === confidenceLevel && confirmed);
   const sensitivity = useMemo(() => showSensitivity ? researchMetaAnalysisSensitivity(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed, model }) : null, [showSensitivity, dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed, model]);
@@ -46,6 +50,15 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
         <p className="text-sm font-medium">{result.method}</p>
         <p className="text-sm">{Math.round(confidenceLevel * 100)}% normal confidence interval: {fmt(result.lower)} to {fmt(result.upper)} (input effect scale).</p>
         <p className="text-xs leading-5 text-muted-foreground">{result.limitation}</p>
+        {model !== 'common' && <section className="space-y-2 rounded-lg border border-border p-3" aria-labelledby="meta-hk-title">
+          <h3 id="meta-hk-title" className="font-semibold">Modified Hartung–Knapp interval (optional)</h3>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={showHk} onChange={event => setHkContext(event.target.checked ? result : null)} />Calculate a supplementary t-based confidence interval.</label>
+          {hk && (hk.available ? <div role="status" className="space-y-1 text-sm">
+            <p>{Math.round(hk.confidenceLevel * 100)}% modified Hartung–Knapp interval: {fmt(hk.lower)} to {fmt(hk.upper)} (input effect scale).</p>
+            <p>Adjusted standard error: {fmt(hk.standardError)} · Variance multiplier: {fmt(hk.adjustedFactor)} · Degrees of freedom: {hk.df}.</p>
+            <p className="text-xs leading-5 text-muted-foreground">{hk.limitation} The forest plot continues to show the primary normal confidence interval.</p>
+          </div> : <p role="status" className="text-sm text-muted-foreground">{hk.reason}</p>)}
+        </section>}
         <ResearchForestPlot dataset={dataset} effectColumn={effect} seColumn={se} result={result} />
         <ResearchFunnelPlot dataset={dataset} studyColumn={study} effectColumn={effect} seColumn={se} result={result} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} model={model} />
         <section className="space-y-2 rounded-lg border border-border p-3" aria-labelledby="meta-sensitivity-title">
@@ -58,7 +71,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
           </div> : <p role="status" className="text-sm text-muted-foreground">{sensitivity.reason}</p>)}
         </section>
         <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm" onClick={() => {
-          const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
+          const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, ...(hk?.available ? { supplementaryModifiedHartungKnapp: hk } : {}), rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
           const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'research-meta-analysis.json'; document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         }}>Export aggregate report</button>
       </> : <p role="status" className="text-sm text-muted-foreground">{result.reason}</p>}
