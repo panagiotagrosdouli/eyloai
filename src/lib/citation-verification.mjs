@@ -1,7 +1,8 @@
 import { describeCrossrefIntegrityNotice, crossrefIntegrityCaution } from './citation-integrity-signals.mjs';
 
 export function normalizeDoi(value) {
-  let doi = String(value || '').trim();
+  if (typeof value !== 'string') return '';
+  let doi = value.trim();
   doi = doi.replace(/^doi:\s*/i, '');
   doi = doi.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '');
   try {
@@ -15,7 +16,7 @@ export function normalizeDoi(value) {
 function normalizeText(value) {
   return String(value || '')
     .normalize('NFKC')
-    .toLocaleLowerCase()
+    .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
@@ -170,7 +171,7 @@ export async function verifyCitation(saved, fetchImpl = fetch) {
     : 'Crossref verification failed (' + response.status + ').');
 
   const data = await response.json();
-  if (!data?.message || typeof data.message !== 'object') {
+  if (!data?.message || typeof data.message !== 'object' || Array.isArray(data.message)) {
     throw new Error('Crossref returned an unreadable metadata response.');
   }
   return compareCitationMetadata(saved, data.message);

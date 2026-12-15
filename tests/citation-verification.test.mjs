@@ -225,3 +225,15 @@ test('integrity notice types and dates stay separate from bibliographic agreemen
   assert.deepEqual(inverse.integrityNotices,[]);
   assert.equal(compareCitationMetadata(saved,{...crossref,DOI:'10.9999/other','updated-by':[{type:'retraction'}]}).integrityNotices,undefined);
 });
+
+
+test('malformed DOI types cannot coerce to valid identifiers or trigger a provider request', async () => {
+  for (const doi of [[crossref.DOI], { toString: () => crossref.DOI }, 1234, true, null]) {
+    assert.equal(normalizeDoi(doi), '');
+    assert.equal(compareCitationMetadata({ ...saved, doi }, crossref).status, 'Unverified');
+    assert.equal(compareCitationMetadata(saved, { ...crossref, DOI: doi }).status, 'Unverified');
+    const result = await verifyCitation({ ...saved, doi }, async () => { throw new Error('Unexpected request'); });
+    assert.equal(result.status, 'Unverified');
+  }
+  await assert.rejects(verifyCitation(saved, async () => Response.json({ message: [crossref] })), /unreadable metadata response/);
+});
