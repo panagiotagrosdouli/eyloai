@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { buildPatentSearchLog, PATENT_SEARCH_SOURCES } from '@/lib/patent-search-log.mjs';
+import { buildPatentSearchLog, PATENT_SEARCH_SOURCES, PATENT_RECORD_FIELDS } from '@/lib/patent-search-log.mjs';
 
 export default function PatentSearchWorkspace(){
-  const initial={provider:'epo',searchDate:'',query:'',publicationNumber:'',notes:''};
+  const initial={provider:'epo',searchDate:'',query:'',publicationNumber:'',notes:'',publicationDate:'',statusAsOf:'',...Object.fromEntries(PATENT_RECORD_FIELDS.map(field=>[field.key,'']))};
   const [draft,setDraft]=useState(initial);
   const [notice,setNotice]=useState('');
   const [error,setError]=useState('');
@@ -26,6 +26,15 @@ export default function PatentSearchWorkspace(){
       <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-medium">Source searched<select className={input} value={draft.provider} onChange={event=>update('provider',event.target.value)}>{PATENT_SEARCH_SOURCES.map(source=><option key={source.id} value={source.id}>{source.label}</option>)}</select></label><label className="block text-xs font-medium">Date of actual search<input className={input} type="date" required value={draft.searchDate} onChange={event=>update('searchDate',event.target.value)}/></label></div>
       <label className="block text-xs font-medium">Search expression used<textarea className={input} rows={2} maxLength={500} required value={draft.query} onChange={event=>update('query',event.target.value)}/></label>
       <label className="block text-xs font-medium">Publication number (optional, unverified)<input className={input} maxLength={80} value={draft.publicationNumber} onChange={event=>update('publicationNumber',event.target.value)}/></label>
+      <fieldset className="space-y-3 rounded-lg border border-border p-3">
+        <legend className="px-1 text-xs font-semibold">Optional patent record (user-transcribed, unverified)</legend>
+        <p className="text-xs text-muted-foreground">Copy metadata from the selected official source for the publication number above. Leave unavailable fields blank. Public status is a dated observation, not a legal conclusion.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {PATENT_RECORD_FIELDS.map(field=><label key={field.key} className="block text-xs font-medium">{field.label}<input className={input} maxLength={field.max} value={draft[field.key]} onChange={event=>update(field.key,event.target.value)}/></label>)}
+          <label className="block text-xs font-medium">Publication date<input className={input} type="date" max={draft.searchDate||undefined} value={draft.publicationDate} onChange={event=>update('publicationDate',event.target.value)}/></label>
+          <label className="block text-xs font-medium">Public status observed on<input className={input} type="date" max={draft.searchDate||undefined} value={draft.statusAsOf} onChange={event=>update('statusAsOf',event.target.value)}/></label>
+        </div>
+      </fieldset>
       <label className="block text-xs font-medium">Recorded findings and limitations<textarea className={input} rows={3} maxLength={4000} value={draft.notes} onChange={event=>update('notes',event.target.value)}/></label>
       <div className="flex flex-wrap gap-2"><button type="submit" className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium">Export search log JSON</button><button type="button" onClick={()=>{if(window.confirm('Discard this unsaved patent search log?')){setDraft(initial);setError('');setNotice('');}}} className="min-h-10 rounded-lg border border-border px-3 text-sm">Clear draft</button></div>
       {error&&<p role="alert" className="text-sm">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}
