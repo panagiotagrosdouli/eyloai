@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot, researchModifiedHartungKnapp, metaAnalysisInputTemplateCsv } from '../src/lib/research-data-meta-analysis.mjs';
+import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot, researchModifiedHartungKnapp, researchMetaAnalysisPredictionInterval, metaAnalysisInputTemplateCsv } from '../src/lib/research-data-meta-analysis.mjs';
 const dataset = rows => ({ headers: ['study', 'effect', 'se'], rows });
 const fit = (rows, extra = {}) => researchCommonEffectMetaAnalysis(dataset(rows), 'study', 'effect', 'se', { confirmed: true, minimumCellSize: 1, ...extra });
 const close = (x, y) => assert.ok(Math.abs(x-y) < 1e-10);
@@ -174,4 +174,29 @@ test('synthesis rejects coerced values and ambiguous headers across supported mo
 });
 test('study-level transfer template is empty and explicitly preserves a source location column', () => {
   assert.equal(metaAnalysisInputTemplateCsv(),'study_id,effect,se,source_location\r\n');
+});
+
+// Independent analytical equal-weight examples; t(4) 0.975 quantile from SciPy.
+test('random-effects prediction interval matches analytical DL and PM examples', () => {
+  const critical = 2.7764451051977934;
+  for (const model of ['random-dl','random-pm']) {
+    const rows = Array.from({length:5},(_,i)=>['private-'+i,i,1]);
+    const options={confirmed:true,minimumCellSize:1,model};
+    const r=researchMetaAnalysisPredictionInterval(dataset(rows),'study','effect','se',options,(p,df)=>{
+      close(p,.975);assert.equal(df,4);return critical;
+    });
+    assert.equal(r.available,true);
+    for(const [actual,expected] of [[r.effect,2],[r.tauSquared,1.5],[r.predictionScale,Math.sqrt(2)],[r.lower,-1.9264863229551143],[r.upper,5.926486322955114]]) assert.ok(Math.abs(actual-expected)<1e-8);
+    assert.ok(!JSON.stringify(r).includes('private-'));
+    const zero=researchMetaAnalysisPredictionInterval(dataset(rows.map(([id,,se])=>[id,1,se])),'study','effect','se',options,()=>critical);
+    assert.equal(zero.available,true);assert.equal(zero.tauSquared,0);close(zero.lower,-.24166399820376405);close(zero.upper,2.241663998203764);
+  }
+});
+test('prediction interval requires five studies, consent, valid model and quantile',()=>{
+  const rows=Array.from({length:5},(_,i)=>['s'+i,i,1]);
+  const calc=(extra={},q=()=>2.7764451051977934,input=rows)=>researchMetaAnalysisPredictionInterval(dataset(input),'study','effect','se',{confirmed:true,minimumCellSize:1,model:'random-dl',...extra},q);
+  for(const opts of [{confirmed:false},{model:'common'},{minimumCellSize:10}])assert.equal(calc(opts).available,false);
+  for(const q of [null,()=>NaN,()=>0,()=>{throw Error('fixture')}])assert.equal(calc({},q).available,false);
+  assert.equal(calc({},undefined,rows.slice(0,4)).available,false);
+  assert.equal(calc({},undefined,[...rows.slice(0,4),rows[0]]).available,false);
 });
