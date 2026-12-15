@@ -8,7 +8,7 @@ test('project ID changes invalidate earlier in-flight reads', () => {
   assert.match(source, /const loadGenerationRef = useRef\(0\)/);
   assert.match(source, /const generation = \+\+loadGenerationRef\.current/);
   assert.match(source, /loadGenerationRef\.current !== generation\) return/);
-  assert.match(source, /return \(\) => \{ loadGenerationRef\.current \+= 1; \}/);
+  assert.match(source, /return \(\) => \{ loadGenerationRef\.current \+= 1; analysisOperation\.current\?\.abort\(\); analysisOperation\.current = null; \}/);
 });
 
 test('previous project records are removed before fetching a different project', () => {

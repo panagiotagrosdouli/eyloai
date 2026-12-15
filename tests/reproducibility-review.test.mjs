@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REPRODUCIBILITY_ITEMS, emptyReproducibilityReview, validateReproducibilityReview,
-  reproducibilityDocumentationSummary, reproducibilityReviewSnapshot,
+  reproducibilityDocumentationSummary, reproducibilityReviewSnapshot, verifyReproducibilitySave,
 } from '../src/lib/reproducibility-review.mjs';
 
 const entries = Object.fromEntries(REPRODUCIBILITY_ITEMS.map(([id]) => [
@@ -50,4 +50,18 @@ test('unknown checklist fields and invalid status values are rejected instead of
   assert.equal(value.ok, false);
   assert.match(value.errors.join(' '), /Unknown/);
   assert.match(value.errors.join(' '), /Invalid status/);
+});
+
+test('oversized and malformed checklist data is rejected instead of silently truncated', () => {
+  const base = {manuscript_reference:'Study', version:1};
+  for (const patch of [{version:2},{entries:[]},{entries:{ethics:null}},{entries:{ethics:{status:'',evidence:''}}},{scope_notes:'x'.repeat(2001)},{manuscript_reference:'x'.repeat(401)},{entries:{analysis:{status:'documented',evidence:'x'.repeat(1201)}}},{updated_at:'invalid'},{scope_notes:42}]) {
+    assert.equal(validateReproducibilityReview({...base,...patch}).ok,false);
+  }
+  assert.equal(validateReproducibilityReview(base).ok,true);
+});
+test('checklist save receipts must match project identity, timestamp and submitted evidence', () => {
+  const intended = validateReproducibilityReview({manuscript_reference:'Study',entries:{analysis:{status:'documented',evidence:'Protocol p. 3'}},updated_at:'2026-12-13T10:00:00Z'}).value;
+  const saved = {id:'project-a',updated_date:'2026-12-13T10:00:01Z',reproducibility_review:intended};
+  assert.deepEqual(verifyReproducibilitySave(saved,'project-a',intended),intended);
+  for(const bad of [{...saved,id:'project-b'},{...saved,updated_date:null},{...saved,reproducibility_review:null},{...saved,reproducibility_review:{...intended,manuscript_reference:'Other'}}]) assert.throws(()=>verifyReproducibilitySave(bad,'project-a',intended),/could not be verified/);
 });

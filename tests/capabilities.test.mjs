@@ -58,6 +58,11 @@ test('contact is available only when all email delivery settings are present', (
   handler({ method: 'GET' }, notVerified);
   assert.equal(notVerified.body.contact, false, 'configured credentials are not evidence of verified delivery');
   process.env.CONTACT_PUBLIC_ENABLED = '1';
+  const missingQuota = response();
+  handler({ method: 'GET' }, missingQuota);
+  assert.equal(missingQuota.body.contact, false, 'a contact limiter backend is required');
+  process.env.VITE_SUPABASE_URL = 'https://eylo-capability-test.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'test-only';
   const configured = response();
   handler({ method: 'GET' }, configured);
   assert.equal(configured.body.contact, true);

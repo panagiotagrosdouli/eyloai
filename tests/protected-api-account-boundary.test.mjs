@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionRequest } from '../src/lib/auth/sessionRequest.mjs';
+import { assertProtectedResponseActive, readProtectedJson, sessionRequest } from '../src/lib/auth/sessionRequest.mjs';
 
 const session = (id = 'owner-a', token = 'token-a') => ({ user: { id }, access_token: token });
 function fixture() {
@@ -171,4 +171,36 @@ test('discarding a response cancels its body and releases the auth listener', as
   const response = await sessionRequest('/private', {}, runtime);
   await response.body.cancel();
   assert.equal(state.unsubscribed, 1);
+});
+
+for (const boundary of ['account', 'caller']) {
+  test(`protected JSON preserves ${boundary} cancellation even when native JSON masks the stream error`, async () => {
+    const { state, runtime, change } = fixture();
+    const caller = new AbortController();
+    let cancelled = false;
+    runtime.fetchImpl = async () => new Response(new ReadableStream({ cancel() { cancelled = true; } }));
+    const response = await sessionRequest('/private', { signal: caller.signal }, runtime);
+    const nativeJson = response.json.bind(response);
+    response.json = async () => {
+      try { return await nativeJson(); } catch { throw new TypeError('Failed to fetch'); }
+    };
+    const pending = readProtectedJson(response);
+    if (boundary === 'account') change(session('owner-b', 'token-b'));
+    else caller.abort();
+    const error = boundary === 'account' ? { code: 'SESSION_CHANGED' } : { name: 'AbortError' };
+    await assert.rejects(pending, error);
+    assert.throws(() => assertProtectedResponseActive(response), error);
+    assert.equal(cancelled, true);
+    assert.equal(state.unsubscribed, 1);
+    assert.equal(state.refreshed, 0);
+    assert.deepEqual(state.invalidated, []);
+  });
+}
+
+test('protected JSON preserves valid responses and existing malformed JSON fallback', async () => {
+  const { runtime } = fixture();
+  runtime.fetchImpl = async () => new Response('{"ok":true}');
+  assert.deepEqual(await readProtectedJson(await sessionRequest('/private', {}, runtime)), { ok: true });
+  runtime.fetchImpl = async () => new Response('invalid JSON');
+  assert.deepEqual(await readProtectedJson(await sessionRequest('/private', {}, runtime)), {});
 });

@@ -6,6 +6,7 @@ import { searchFundingOpportunities } from '@/lib/funding-api';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import EyraAgentTaskDraft from './EyraAgentTaskDraft';
+import { verifyAgentWriteReceipt } from '@/lib/eyra-agent-write-receipt.mjs';
 import { buildAgentNote } from '@/lib/eyra-agent-note.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { buildEyraAgentEvidence, buildEyraAgentPrompt, eyraAgentFailureMessage, validateEyraAgentAnswer } from '@/lib/eyra-agent-evidence.mjs';
@@ -291,6 +292,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
     }
     const agent = AGENTS.find(a => a.key === activeAgent);
     if (!agent) return;
+    if ((activeAgent === 'research' || activeAgent === 'funding') && !window.confirm('Send these public search terms to external scholarly or funding indexes? Do not include private project details.')) return;
     const version = ++requestVersion.current;
     const controller = new AbortController();
     abortRef.current?.abort();
@@ -305,6 +307,8 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
     setStage('retrieving');
     let sourceRetrievalComplete = false;
     try {
+      await getUsableSession({required:true,validate:true,expectedUserId:ownerId});
+      if (controller.signal.aborted || requestVersion.current !== version) return;
       let evidence = { status: 'planning_only', context: '', records: [] };
       if (activeAgent === 'research') {
         const bundle = await searchAllPapersWithStatus(topic, {
@@ -318,7 +322,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
         }
         if (!evidence.records.length) throw new Error('NO_VERIFIED_AGENT_SOURCES');
       } else if (activeAgent === 'funding') {
-        const funding = await searchFundingOpportunities(topic, 8, { signal: controller.signal });
+        const funding = await searchFundingOpportunities(topic, 8, { signal: controller.signal }, ownerId);
         if (controller.signal.aborted || requestVersion.current !== version) return;
         evidence = buildEyraAgentEvidence('funding', funding.items);
         if (funding.partial_results) {
@@ -333,7 +337,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
       setStage('analyzing');
       const prompt = buildEyraAgentPrompt(agent.prompt(topic), activeAgent, evidence);
       const answer = await base44.integrations.Core.InvokeLLM({
-        prompt, signal: controller.signal,
+        prompt, signal: controller.signal, expected_user_id: ownerId,
       });
       if (controller.signal.aborted || requestVersion.current !== version) return;
       if (typeof answer !== 'string' || !answer.trim()) {
@@ -373,7 +377,8 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
     setErrorMessage('');
     setSourceNotice('');
     setSources([]);
-    if (contextHint && !query) setQuery(contextHint.slice(0, 500));
+    if (key === 'research' || key === 'funding') setQuery('');
+    else if (contextHint && !query) setQuery(contextHint.slice(0, 500));
   };
 
   const reset = () => {
@@ -410,7 +415,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
       if (!alive.current) return;
       const saved = await base44.entities.Note.create(payload, ownerId);
       await getUsableSession({ required:true, validate:true, expectedUserId:ownerId });
-      if (!saved?.id) throw new Error('Missing receipt');
+      verifyAgentWriteReceipt(saved,ownerId,payload);
       if (alive.current) setNoteStatus('saved');
     } catch {
       // A network failure may occur after the insert. Do not retry blindly.
@@ -505,12 +510,14 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
                 <textarea
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  maxLength={500}
+                  disabled={loading}
+                  maxLength={activeAgent === 'funding' ? 240 : 500}
                   aria-label="EYRA agent research question"
                   placeholder={selectedAgent.placeholder}
                   rows={3}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 resize-none mb-3"
                 />
+                {(activeAgent === 'research' || activeAgent === 'funding') && <p className="mb-2 text-xs text-muted-foreground">Public search terms only. Your query is sent to external source indexes.</p>}
                 <button
                   onClick={handleRun}
                   disabled={!query.trim() || loading}
@@ -559,6 +566,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
                 </div>
                 <p className="text-sm font-semibold text-foreground">{selectedAgent.label} is operating...</p>
                 <p className="text-xs text-muted-foreground">{stage === 'retrieving' ? 'Retrieving real source records…' : 'Analyzing retrieved evidence and drafting a response…'}</p>
+                <button type="button" className="min-h-11 text-sm underline" onClick={cancelPending}>Cancel analysis</button>
                 <div className="flex gap-1.5 mt-2">
                   {[0, 1, 2, 3, 4].map(i => (
                     <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: `${i * 0.1}s` }} />
@@ -600,7 +608,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
                   {noteStatus === 'saved' && <p role="status">Report saved. Open Notes to review it.</p>}
                   {noteStatus === 'uncertain' && <p role="alert">Save could not be confirmed. Check Notes before attempting another save to avoid duplicates.</p>}
                   <EyraAgentTaskDraft key={requestVersion.current} answer={result} kind={activeAgent} query={resultQuery} ownerId={ownerId} operationLock={noteLock} />
-                  <ReactMarkdown>{result}</ReactMarkdown>
+                  <ReactMarkdown components={{img:()=>null,a:({children})=><span>{children}</span>}}>{result}</ReactMarkdown>
                   <p className="mt-5 rounded-lg border border-border p-3 text-xs text-muted-foreground">AI interpretation is not scientific verification. For research and funding, consult the original linked sources above before relying on claims, deadlines or eligibility.</p>
                 </div>
               </motion.div>

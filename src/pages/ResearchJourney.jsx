@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, FolderOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { useCapabilities } from '@/lib/capabilities';
-import { buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '@/lib/research-journey.mjs';
+import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '@/lib/research-journey.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 
 function StepCard({ item, index }) {
@@ -35,6 +36,13 @@ function StepCard({ item, index }) {
 }
 
 export default function ResearchJourney() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  if (!user?.id) return <main className="eylo-page">Sign in to review your research.</main>;
+  return <OwnedJourney key={JSON.stringify([user.id, params.get('project_id')])} ownerId={user.id} />;
+}
+
+function OwnedJourney({ ownerId }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('project_id') || '';
   const [projects, setProjects] = useState([]);
@@ -58,10 +66,10 @@ export default function ResearchJourney() {
       setProject(null);
       setPapers(null);
       try {
-        const recent = await base44.entities.Project.list('-updated_date', 100);
+        const recent = await base44.entities.Project.list('-updated_date', 100, ownerId);
         if (!active) return;
         const chosen = selectedId
-          ? recent.find(item => String(item.id) === selectedId) || await base44.entities.Project.get(selectedId)
+          ? recent.find(item => String(item.id) === selectedId) || await base44.entities.Project.get(selectedId, ownerId)
           : recent[0] || null;
         if (!active) return;
         if (selectedId && (!chosen || String(chosen.id) !== selectedId)) {
@@ -71,8 +79,9 @@ export default function ResearchJourney() {
         setProject(chosen);
         if (!chosen) return;
         try {
-          const linked = await base44.entities.SavedPaper.filter({ project_id: chosen.id }, '-created_date', 100);
+          const linked = await base44.entities.SavedPaper.filter({ project_id: chosen.id }, '-created_date', 100, ownerId);
           if (!active) return;
+          if (linked.some(row => row.project_id !== chosen.id)) throw new Error('Unconfirmed paper link.');
           setPapers(linked);
           setPapersLoaded(true);
           if (linked.length >= 100) setCoverageError('Showing a bounded sample of 100 recently saved project papers. Older linked papers may not be included.');
@@ -87,7 +96,7 @@ export default function ResearchJourney() {
     };
     void load();
     return () => { active = false; };
-  }, [selectedId, attempt]);
+  }, [selectedId, attempt, ownerId]);
 
   const steps = buildResearchJourney(project, { linkedPapers: papers?.length ?? null, papersLoaded, paperLimit: 100 });
   const nextAction = researchJourneyNextAction(steps);
@@ -140,6 +149,18 @@ export default function ResearchJourney() {
           <Link to={links.project} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><FolderOpen size={16} aria-hidden="true" /> Open project</Link>
         </div>
         <ol className="space-y-4">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
+        <section aria-labelledby="journey-records" className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <h2 id="journey-records" className="text-lg font-semibold">Project records and reporting</h2>
+          <p className="mt-2 text-sm text-muted-foreground">These counts reflect your saved entries. They cannot establish reproducibility or confirm a publication decision.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {projectResearchInventory(project).map(item => (
+              <Link key={item.href} to={item.href} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary">
+                <span><span className="block font-semibold">{item.title}</span><span className="mt-1 block text-sm text-muted-foreground">{item.summary}</span></span>
+                <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-primary" />
+              </Link>
+            ))}
+          </div>
+        </section>
         {papersLoaded && papers.length > 0 && <section aria-labelledby="journey-sources" className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="journey-sources" className="text-lg font-semibold">Recently linked research records</h2>

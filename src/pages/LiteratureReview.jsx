@@ -16,7 +16,7 @@ import {
   REVIEW_TYPES,
   REVIEW_SCREENING_LIMIT,
   isSafeLiteratureSourceUrl,
-  hasUnsavedReviewChanges,
+  hasUnsavedReviewChanges, REVIEW_FIELD_LIMITS, verifyReviewProtocolSave,
 } from '@/lib/literature-review-protocol.mjs';
 
 const FIELD_LABELS = [
@@ -29,8 +29,15 @@ const FIELD_LABELS = [
 ];
 
 export default function LiteratureReview() {
-  const navigate = useNavigate();
   const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private review protocols.</main>;
+  return <OwnedLiteratureReview key={user.id} user={user} />;
+}
+
+function OwnedLiteratureReview({ user }) {
+  const navigate = useNavigate();
+  const saveOperation = useRef(null);
+  const [savePaused, setSavePaused] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const preferredProjectId = searchParams.get('project_id') || '';
   const selectionEpochRef = useRef(0);
@@ -62,6 +69,9 @@ export default function LiteratureReview() {
     selectionEpochRef.current += 1;
     let active = true;
     setLoading(true);
+    saveOperation.current = null;
+    setSaving(false);
+    setSavePaused(false);
     setLoadedForUserId('');
     setProjects([]);
     setPapers([]);
@@ -110,7 +120,7 @@ export default function LiteratureReview() {
         setError('Could not load the requested private project and saved papers. Check access and your connection, then retry.');
       }
     }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; loadEpochRef.current += 1; selectionEpochRef.current += 1; };
+    return () => { active = false; loadEpochRef.current += 1; selectionEpochRef.current += 1; saveOperation.current = null; };
   }, [attempt, preferredProjectId, user?.id]);
 
   const loadMorePapers = async () => {
@@ -179,11 +189,13 @@ export default function LiteratureReview() {
   }, [selectedProject?.id, selectedProject?.review_protocol]);
 
   const updateField = (field, value) => {
+    if (saveOperation.current) return;
     setProtocol(current => ({ ...current, [field]: value }));
     setMessage('');
   };
 
   const updateScreening = (paperId, patch) => {
+    if (saveOperation.current) return;
     setProtocol(current => {
       const screening = Array.isArray(current.screening) ? current.screening : [];
       const previous = screening.find(item => item.paper_id === paperId);
@@ -199,6 +211,7 @@ export default function LiteratureReview() {
   };
 
   const removeScreening = (paperId) => {
+    if (saveOperation.current || !window.confirm('Remove this researcher-authored screening decision?')) return;
     setProtocol(current => ({
       ...current,
       screening: current.screening.filter(item => item.paper_id !== paperId),
@@ -221,23 +234,29 @@ export default function LiteratureReview() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saveOperation.current || savePaused) return;
     const checked = prepare();
     if (!checked) return;
+    const operation = {};
+    saveOperation.current = operation;
     setSaving(true);
     setMessage('');
     const target = selectedProject;
     const epoch = selectionEpochRef.current;
     try {
       const next = { ...checked, updated_at: new Date().toISOString() };
-      const saved = await base44.entities.Project.updateIfUnchanged(target.id, { review_protocol: next }, target.updated_date);
-      if (activeProjectRef.current !== target.id || selectionEpochRef.current !== epoch) return;
+      const saved = await base44.entities.Project.updateIfUnchanged(target.id, { review_protocol: next }, target.updated_date, user.id);
+      if (activeProjectRef.current !== target.id || selectionEpochRef.current !== epoch || saveOperation.current !== operation) return;
+      verifyReviewProtocolSave(saved, target.id, next, papers.map(paper => String(paper.id)));
       setProjects(current => current.map(project => project.id === target.id ? saved : project));
       setMessage('Protocol saved privately in this research project.');
     } catch (failure) {
-      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch) setError(failure?.message || 'The protocol could not be saved. Your changes remain in this editor. Reload before retrying.');
+      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch && saveOperation.current === operation) {
+        setSavePaused(true);
+        setError('Protocol save could not be confirmed. Export your draft and reload saved records before retrying.');
+      }
     } finally {
-      if (activeProjectRef.current === target.id && selectionEpochRef.current === epoch) setSaving(false);
+      if (saveOperation.current === operation) { saveOperation.current = null; setSaving(false); }
     }
   };
 
@@ -277,7 +296,7 @@ export default function LiteratureReview() {
   };
 
   const startEvidenceOutline = () => {
-    if (!user?.id || loadedForUserId !== user.id || !selectedProject || hasUnsavedChanges) {
+    if (!user?.id || loadedForUserId !== user.id || !selectedProject || hasUnsavedChanges || savePaused || saveOperation.current) {
       setError('Save your review protocol before preparing an editable evidence outline.');
       return;
     }
@@ -323,7 +342,7 @@ export default function LiteratureReview() {
       </header>
 
       {loading && <p role="status" className="py-8 text-sm text-muted-foreground">Loading your private research workspaces…</p>}
-      {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error} {loading ? null : <button type="button" onClick={() => { if (confirmDiscard()) setAttempt(value => value + 1); }} className="ml-2 underline">Retry load</button>}</p>}
+      {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error} {loading ? null : <button type="button" onClick={() => { if (!saveOperation.current && confirmDiscard()) setAttempt(value => value + 1); }} className="ml-2 underline">Retry load</button>}</p>}
       {pageError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{pageError} Retry the relevant “Load older” control.</p>}
       {hasUnsavedChanges && !loading && <p role="status" className="mb-3 text-xs font-medium text-amber-600 dark:text-amber-400">Unsaved protocol changes — save before leaving this page.</p>}
       {message && <p role="status" className="mb-4 rounded-xl border border-border bg-secondary/40 p-3 text-sm">{message}</p>}
@@ -339,7 +358,7 @@ export default function LiteratureReview() {
             Research project
             <select disabled={saving} aria-label="Select literature review project" value={projectId}
               onChange={event => {
-                if (!confirmDiscard()) return;
+                if (saveOperation.current || !confirmDiscard()) return;
                 const nextProjectId = event.target.value;
                 setProjectId(nextProjectId); setError(''); setMessage('');
                 setSearchParams(current => { const next = new URLSearchParams(current); next.set('project_id', nextProjectId); return next; }, { replace: true });
@@ -370,11 +389,11 @@ export default function LiteratureReview() {
               <label key={field} className={'block text-sm font-medium ' + (type === 'textarea' ? 'sm:col-span-2' : '')}>
                 {label}
                 {type === 'textarea' ? (
-                  <textarea value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
+                  <textarea maxLength={REVIEW_FIELD_LIMITS[field]} value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
                     rows={field === 'search_strings' ? 4 : 3}
                     className="mt-2 block w-full rounded-lg border border-border bg-background p-3 text-sm" />
                 ) : (
-                  <input type="text" value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
+                  <input type="text" maxLength={REVIEW_FIELD_LIMITS[field]} value={protocol[field] || ''} onChange={event => updateField(field, event.target.value)}
                     className="mt-2 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                 )}
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">{help}</span>
@@ -482,7 +501,7 @@ export default function LiteratureReview() {
                           </select>
                         </label>
                         <label className="text-xs font-medium">Reason / screening note
-                          <input value={record.reason || ''} onChange={event => updateScreening(String(paper.id), { reason: event.target.value })}
+                          <input maxLength={500} value={record.reason || ''} onChange={event => updateScreening(String(paper.id), { reason: event.target.value })}
                             placeholder={record.decision === 'exclude' ? 'Required reason for exclusion' : 'Human-reviewed note'}
                             className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                         </label>
@@ -502,11 +521,11 @@ export default function LiteratureReview() {
           </section>
 
           <div className="mb-8 flex flex-wrap gap-3">
-            <button type="button" disabled={saving || !selectedProject} onClick={save}
+            <button type="button" disabled={saving || savePaused || !selectedProject} onClick={save}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               <Save size={16} aria-hidden="true" />{saving ? 'Saving…' : 'Save protocol to project'}
             </button>
-            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || counts.included === 0} onClick={startEvidenceOutline}
+            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || counts.included === 0} onClick={startEvidenceOutline}
               aria-describedby="review-outline-help"
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-sm font-semibold text-foreground hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
               <BookOpen size={16} aria-hidden="true" />Prepare editable evidence outline
@@ -522,7 +541,7 @@ export default function LiteratureReview() {
             <p id="review-outline-help" className="basis-full text-xs leading-5 text-muted-foreground">
               Save a valid protocol with at least one researcher-included publication before preparing a draft. The outline includes recorded source metadata only, opens unsaved in EYLO Create, and requires your review of the original papers.
             </p>
-            <button type="button" disabled={saving} onClick={() => { if (confirmDiscard()) setAttempt(value => value + 1); }}
+            <button type="button" disabled={saving} onClick={() => { if (!saveOperation.current && confirmDiscard()) setAttempt(value => value + 1); }}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm">
               <RefreshCw size={15} aria-hidden="true" />Reload saved records
             </button>

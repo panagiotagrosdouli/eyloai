@@ -1,8 +1,12 @@
+import { PROJECT_DESTINATIONS, productNames } from './product-destinations.mjs';
 import { PRODUCT_TOOLS } from "./product-registry.mjs";
 
 export const DIRECT_TOOLS = [
   { slug: 'research-journey', title: 'Research journey', description: 'Connect a question, saved evidence, review methods and thesis writing.', href: '/research-journey', category: 'Research' },
-  { slug: 'thesis-studio', title: 'Organize my thesis', description: 'Open a research project to plan thesis writing and evidence.', href: '/projects', category: 'Research' },
+  ...PROJECT_DESTINATIONS,
+  { slug: 'home', title: 'Personal dashboard', description: 'Return to your workspace and daily priorities.', href: '/home', category: 'Workspace' },
+  { slug: 'eyra', title: 'Ask EYRA', description: 'Open your research assistant when available.', href: '/home?eyra=open', category: 'Research' },
+  { slug: 'cv-builder', title: 'CV Builder', description: 'Prepare an academic CV for research roles.', href: '/cv-builder', category: 'Learning', keywords: 'βιογραφικό' },
   { slug: 'paper-summary', title: 'Understand a scientific paper', description: 'Open saved publications and request evidence-aware help from EYRA.', href: '/library', category: 'Research' },
   { slug: 'study-plan-goal', title: 'Make a study plan', description: 'Schedule courses, reading and exam preparation.', href: '/study-planner', category: 'Learning' },
   { slug: 'document-editor', title: 'Create document', description: 'Write and save a research document.', href: '/documents/new', category: 'Workspace' },
@@ -67,14 +71,83 @@ const INTENT_ALIASES = {
   'data-lab': 'csv dataset statistics analysis',
   'projects': 'create research project start project',
 };
-const SEARCH_STOPWORDS = new Set(['i','a','an','the','to','for','my','me','want','need','would','like','how','do','can','please','help','with','some','and','of','on','in']);
+const GREEK_ALIASES = Object.freeze({
+  'research-discovery': 'έρευνα επιστημονικά άρθρα δημοσιεύσεις αναζήτηση βιβλιογραφίας',
+  'paper-summary': 'περίληψη επιστημονικού άρθρου κατανόηση',
+  'literature-review': 'βιβλιογραφική ανασκόπηση συστηματική ανασκόπηση βιβλιογραφία prisma',
+  'research-gaps': 'ερευνητικό κενό ελλείψεις βιβλιογραφίας',
+  'thesis-studio': 'διπλωματική πτυχιακή διδακτορική διατριβή',
+  'data-lab': 'δεδομένα στατιστική ανάλυση csv',
+  'grant-builder': 'αίτηση χρηματοδότησης ερευνητική πρόταση',
+  funding: 'χρηματοδότηση υποτροφίες επιχορηγήσεις',
+  'study-planner': 'πλάνο μελέτης διάβασμα εξετάσεις πρόγραμμα σπουδών',
+  'study-plan-goal': 'πλάνο μελέτης πρόγραμμα διαβάσματος',
+  projects: 'έργα ερευνητικά έργα πρότζεκτ',
+  library: 'βιβλιοθήκη αποθηκευμένες πηγές δημοσιεύσεις',
+  notes: 'σημειώσεις',
+  'life-tasks': 'εργασίες προτεραιότητες υποχρεώσεις',
+  calendar: 'ημερολόγιο προθεσμίες',
+  files: 'αρχεία έγγραφα',
+  flashcards: 'κάρτες επανάληψης απομνημόνευση',
+  'workspace-search': 'αναζήτηση προσωπικού χώρου εργασίας',
+  'researchers': 'ερευνητές συνεργάτες επιβλέποντες',
+});
+const SEARCH_STOPWORDS = new Set(['i','a','an','the','to','for','my','me','want','need','would','like','how','do','can','please','help','with','some','and','of','on','in','θελω','να','μου','για','το','τη','την','και','πως','που','ενα','μια','κανω','βρω']);
+
+/** Shared accent-insensitive search for the directory and command center. */
+export function normalizeNavigationText(value) {
+  return typeof value === 'string'
+    ? value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ')
+    : '';
+}
+
+export function directorySearchText(item) {
+  const slug = item?.slug;
+  return [item?.title, item?.description, item?.category, slug, item?.keywords, ...productNames(slug),
+    Object.hasOwn(INTENT_ALIASES, slug) ? INTENT_ALIASES[slug] : '',
+    Object.hasOwn(GREEK_ALIASES, slug) ? GREEK_ALIASES[slug] : ''].filter(value => typeof value === 'string').join(' ');
+}
+
+/** cmdk's custom filter expects a score from 0 to 1. */
+export function scoreNavigationSearch(value, rawQuery) {
+  const query = normalizeNavigationText(rawQuery);
+  if (!query) return 1;
+  const haystack = normalizeNavigationText(value);
+  if (haystack === query) return 1;
+  if (haystack.includes(query)) return 0.9;
+  const terms = query.split(' ').filter(term => term.length > 1 && !SEARCH_STOPWORDS.has(term));
+  return terms.length > 0 && terms.every(term => haystack.includes(term)) ? 0.7 : 0;
+}
+
 export function matchesIntent(item, rawQuery) {
-  const query = rawQuery.trim().toLowerCase();
-  if (!query) return true;
-  const haystack = [item.title, item.description, item.category, item.slug, INTENT_ALIASES[item.slug] || ''].join(' ').toLowerCase();
-  if (haystack.includes(query)) return true;
-  const terms = query.replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(term => term.length > 1 && !SEARCH_STOPWORDS.has(term));
-  return terms.length > 0 && terms.every(term => haystack.includes(term));
+  return scoreNavigationSearch(directorySearchText(item), rawQuery) > 0;
+}
+
+/** Prefer actual titles/slugs, then phrase matches, then all-term matches. */
+export function rankDirectoryTools(items, rawQuery) {
+  const query = normalizeNavigationText(rawQuery);
+  if (!query) return items.slice();
+  return items.map((item, index) => {
+    const score = scoreNavigationSearch(directorySearchText(item), query);
+    const title = normalizeNavigationText(item.title);
+    const slug = normalizeNavigationText(item.slug);
+    const exactName = productNames(item.slug).some(name => normalizeNavigationText(name) === query);
+    const bonus = exactName ? 4 : title === query || slug === query ? 3 : title.includes(query) ? 2 : 0;
+    return { item, index, score: score ? score + bonus : 0 };
+  }).filter(entry => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index).map(entry => entry.item);
+}
+
+/** Preserve every alias for a shared destination, even when navigation deduplicates paths. */
+export function directoryKeywordsByPath(items) {
+  const byPath = new Map();
+  for (const item of items) {
+    const path = toolHref(item);
+    const keywords = directorySearchText(item);
+    byPath.set(path, [byPath.get(path), keywords].filter(Boolean).join(' '));
+  }
+  return byPath;
 }
 
 export const DIRECTORY = [...DIRECT_TOOLS, ...PRODUCT_TOOLS.map(item => ({ ...item, category: toolCategory(item) }))];

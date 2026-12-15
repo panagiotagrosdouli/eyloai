@@ -9,7 +9,7 @@ test('Opportunity Radar retries workspace errors without enabling scan for an an
   assert.match(ui, /const \[contextError, setContextError\] = useState\(''\)/);
   assert.match(ui, /if \(!active\) return;/);
   assert.match(ui, /return \(\) => \{ active = false; \};/);
-  assert.match(ui, /disabled=\{loading \|\| contextLoading \|\| Boolean\(contextError\) \|\| !user\}/);
+  assert.match(ui, /disabled=\{loading \|\| loadingReport \|\| contextLoading \|\| Boolean\(contextError\) \|\| !user\}/);
   assert.match(ui, /role="alert"/);
   assert.match(ui, /Retry workspace connection/);
   assert.match(ui, /setContextRetry\(count => count \+ 1\)/);

@@ -46,5 +46,5 @@ test('peer review note selection verifies the authenticated account at the entit
 test('collaboration actions acquire synchronous locks and reject stale community pages',()=>{
  assert.match(source,/if \(mutationRef.current \|\| loadingRef.current \|\| pagingRef.current\) return/);
  assert.match(source,/!alive.current \|\| epoch !== loadEpoch.current/);
- assert.match(source,/changed.id !== row.id/);
+ assert.match(source,/requireCollaborationUpdate\(changed, row, patch\)/);
 });
