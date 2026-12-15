@@ -14,8 +14,8 @@ export function parseClusterIccScenarios(text) {
   return values;
 }
 
-/** @param {{iccText:string,effect:number,clusterSize:number,alpha:number,targetPower:number}} options */
-export function planClusterIccSensitivity({ iccText, effect, clusterSize, alpha, targetPower }) {
-  if (!Number.isFinite(effect) || effect <= 0 || effect > 10 || !Number.isSafeInteger(clusterSize) || clusterSize < 2 || clusterSize > 1000 || !Number.isFinite(alpha) || alpha < .001 || alpha > .2 || !Number.isFinite(targetPower) || targetPower < .5 || targetPower > .999) throw new Error('Invalid shared cluster planning assumptions.');
-  return parseClusterIccScenarios(iccText).map(icc => ({ icc, ...planResearchClusterZPower({ effect, clusterSize, alpha, targetPower, icc }) }));
+/** @param {{iccText:string,effect:number,clusterSize:number,alpha:number,targetPower:number,clusterAttritionBasisPoints?:number}} options */
+export function planClusterIccSensitivity({ iccText, effect, clusterSize, alpha, targetPower, clusterAttritionBasisPoints = 0 }) {
+  if (!Number.isFinite(effect) || effect <= 0 || effect > 10 || !Number.isSafeInteger(clusterSize) || clusterSize < 2 || clusterSize > 1000 || !Number.isFinite(alpha) || alpha < .001 || alpha > .2 || !Number.isFinite(targetPower) || targetPower < .5 || targetPower > .999 || !Number.isSafeInteger(clusterAttritionBasisPoints) || clusterAttritionBasisPoints < 0 || clusterAttritionBasisPoints > 9500) throw new Error('Invalid shared cluster planning assumptions.');
+  return parseClusterIccScenarios(iccText).map(icc => ({ icc, ...planResearchClusterZPower({ effect, clusterSize, alpha, targetPower, icc, clusterAttritionBasisPoints }) }));
 }
