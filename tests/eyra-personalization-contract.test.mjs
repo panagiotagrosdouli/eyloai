@@ -45,3 +45,9 @@ test('normalizes whitespace and omits unexpected model fields', () => {
     ],
   });
 });
+
+test('sparse task arrays cannot masquerade as three valid tasks', () => {
+  const mission = validMission();
+  delete mission.tasks[1];
+  assert.throws(() => normalizeDailyMission(mission), /did not match the required structure/);
+});
