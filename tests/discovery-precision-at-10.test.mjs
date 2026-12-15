@@ -34,6 +34,7 @@ test('duplicate publication identity earns no second relevance credit', () => {
   const duplicate = { ...records[0], title: 'Same DOI and record indexed twice' };
   const row = evaluateQuery({
     results: [records[0], duplicate, ...records.slice(1, 9)],
+    candidate_pool: records, // independently frozen comparative corpus
     judgments: labels,
   });
   assert.equal(row.duplicates_at_10, 1);

@@ -384,7 +384,8 @@ test('authorized contextual resource is resolved under bearer and owner, not fro
       assert.equal(u.searchParams.get('user_id'), 'eq.user-a');
       assert.equal(u.searchParams.get('id'), 'eq.' + id);
       assert.equal(options.headers.authorization, 'Bearer user-access-token');
-      return new Response(JSON.stringify([{ id, data: {
+      assert.equal(u.searchParams.get('select'), 'id,user_id,data');
+      return new Response(JSON.stringify([{ id, user_id: 'user-a', data: {
         title: 'Research project',
         description: 'Untrusted project description',
         private_token: 'must-not-be-sent',
