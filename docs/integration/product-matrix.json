@@ -6158,5 +6158,45 @@
     "report": "docs/integration/verification-20261214.md",
     "decision": "NO-GO",
     "scope": "Local source and test mappings plus read-only schema comparison. Historical verification fields refer to earlier commits. No product status promoted."
+  },
+  "additional_features": [
+    "Challenges",
+    "Executive briefing",
+    "Grant Proposal Workflow",
+    "Grant proposal builder",
+    "Idea vault",
+    "Impact predictor",
+    "Opportunity discovery",
+    "Paper Intelligence",
+    "Patent Search Workspace",
+    "Research Compute",
+    "Research Proposal Studio",
+    "Research journey",
+    "Research landscape",
+    "Saved research library",
+    "Scenario simulator",
+    "Search history"
+  ],
+  "additional_entities": [
+    "billing_entitlements",
+    "discovery_rate_limits",
+    "eylo_api_token_events",
+    "eyra_agent_actions",
+    "eyra_agent_runs",
+    "eyra_memories",
+    "eyra_memory_preferences",
+    "eyra_usage_actions",
+    "institution_memberships",
+    "scholarly_provider_leases",
+    "scholarly_provider_state",
+    "scholarly_response_cache",
+    "stripe_webhook_events"
+  ],
+  "additional_inventory_checkpoint": {
+    "checked_commit": "eb7fa39ad7475dc22739deb90f1f62acbf8693c8",
+    "scope": "Partial source-backed inventory of known additional features and public tables; not exhaustive or independently accepted.",
+    "evidence": "docs/release/evidence/2026-12-15-additional-inventory-eb7fa39a.json",
+    "review_status": "NOT_RUN",
+    "production_authorized": false
   }
 }
