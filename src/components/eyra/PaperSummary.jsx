@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { BookOpen, Loader2, Bookmark, MessageCircle, Send, Trash2, FileText, ShieldCheck } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { savePaperSummary } from '@/lib/paper-summary-persistence';
+import { createPaperEvidenceScope } from '@/lib/paper-evidence-scope.mjs';
 import { useToast } from '@/components/ui/use-toast';
 import {
   buildPaperQuestionPrompt,
@@ -64,6 +65,12 @@ function initialEvidence(paper) {
 }
 
 export default function PaperSummary({ paper, projectId = '' }) {
+  // Remount even when a paper is revisited, or its supplied evidence changes.
+  const contextKey = JSON.stringify([paper.source_id, paper.id, paper.doi, paper.url, paper.title, paper.authors, paper.year, paper.pmcid, paper.open_access, getPaperAbstract(paper), paper.eyra_summary, projectId]);
+  return <ScopedPaperSummary key={contextKey} paper={paper} projectId={projectId} />;
+}
+
+function ScopedPaperSummary({ paper, projectId }) {
   const [summary, setSummary] = useState(paper.eyra_summary || null);
   const [mode, setMode] = useState('standard');
   const [evidence, setEvidence] = useState(() => initialEvidence(paper));
@@ -80,41 +87,29 @@ export default function PaperSummary({ paper, projectId = '' }) {
   const { toast } = useToast();
   const sourceText = evidence.text;
   const paperKey = paper.source_id || paper.id || paper.doi || paper.url || paper.title;
-  const activePaperKey = useRef(paperKey);
-  const activeRequest = useRef(0);
-  const claimRequest = useRef(0);
-  activePaperKey.current = paperKey;
-
-  useEffect(() => {
-    activeRequest.current += 1;
-    claimRequest.current += 1;
-    setSummary(paper.eyra_summary || null);
-    setMode('standard');
-    setEvidence(initialEvidence(paper));
-    setConversation([]);
-    setQuestion('');
-    setAsking(false);
-    setCheckingClaim(false);
-    setLoading(false);
-    setLoadingFullText(false);
-    setSaving(false);
-    setShowQuestions(false);
-  }, [paperKey, paper.eyra_summary, paper.abstract, paper.summary, paper.url]);
+  const [requestScope] = useState(createPaperEvidenceScope);
+  useLayoutEffect(() => () => { requestScope.clear(); }, [requestScope]);
+  const busy = loading || loadingFullText || asking || checkingClaim || saving;
 
   const loadFullText = async () => {
+    const request = requestScope.begin('fullText');
+    if (!request) return;
     setLoadingFullText(true);
     try {
       const fullText = await retrieveEuropePmcFullText(paper.pmcid);
-      if (activePaperKey.current !== paperKey) return;
+      if (!requestScope.isCurrent(request)) return;
       setEvidence(fullText);
       setSummary(null);
       setConversation([]);
+      setQuestion('');
+      setClaim('');
+      setClaimResult(null);
       toast({ title: 'Accessible full text loaded', description: 'Retrieved from Europe PMC using the paper’s verified PMC identifier.' });
     } catch (error) {
-      if (activePaperKey.current !== paperKey) return;
+      if (!requestScope.isCurrent(request)) return;
       toast({ title: 'Full text unavailable', description: error?.message || 'Try the official source link.', variant: 'destructive' });
     } finally {
-      setLoadingFullText(false);
+      if (requestScope.finish(request)) setLoadingFullText(false);
     }
   };
 
@@ -123,13 +118,15 @@ export default function PaperSummary({ paper, projectId = '' }) {
       if (!sourceText) toast({ title: 'Source text unavailable', description: 'EYRA needs an accessible abstract or full text to produce an evidence based summary.', variant: 'destructive' });
       return;
     }
+    const request = requestScope.begin('summary');
+    if (!request) return;
     setLoading(true);
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         response_json_schema: summarySchema,
         prompt: buildPaperSummaryPrompt(paper, mode, evidence),
       });
-      if (activePaperKey.current !== paperKey) return;
+      if (!requestScope.isCurrent(request)) return;
       setSummary({
         ...result,
         evidence_type: evidence.evidence_type,
@@ -138,21 +135,21 @@ export default function PaperSummary({ paper, projectId = '' }) {
         generated_at: new Date().toISOString(),
       });
     } catch (error) {
-      if (activePaperKey.current === paperKey) toast({ title: 'EYRA could not summarize this paper', description: error?.message || 'Please retry.', variant: 'destructive' });
+      if (requestScope.isCurrent(request)) toast({ title: 'EYRA could not summarize this paper', description: error?.message || 'Please retry.', variant: 'destructive' });
     } finally {
-      if (activePaperKey.current === paperKey) setLoading(false);
+      if (requestScope.finish(request)) setLoading(false);
     }
   };
 
   const ask = async (value = question) => {
     const cleanQuestion = String(value || '').trim();
-    const requestPaperKey = paperKey;
     if (!cleanQuestion || asking) return;
     if (!sourceText) {
       toast({ title: 'Source text unavailable', description: 'EYRA needs an accessible abstract or full text to answer questions about this paper.', variant: 'destructive' });
       return;
     }
-    const requestId = ++activeRequest.current;
+    const request = requestScope.begin('question');
+    if (!request) return;
     setAsking(true);
     setQuestion('');
     setClaim('');
@@ -163,7 +160,7 @@ export default function PaperSummary({ paper, projectId = '' }) {
         response_json_schema: answerSchema,
         prompt: buildPaperQuestionPrompt(paper, cleanQuestion, conversation, sourceText, evidence.evidence_type, evidence.url),
       });
-      if (activePaperKey.current !== requestPaperKey || activeRequest.current !== requestId) return;
+      if (!requestScope.isCurrent(request)) return;
       setConversation(previous => [...previous, {
         role: 'assistant',
         content: result.answer || 'The supplied source does not provide enough information to answer.',
@@ -171,10 +168,10 @@ export default function PaperSummary({ paper, projectId = '' }) {
         uncertainty: result.uncertainty || `This answer is limited to the supplied ${evidence.evidence_type === 'full-text-based' ? 'full text' : 'abstract'}.`,
       }]);
     } catch (error) {
-      if (activePaperKey.current !== requestPaperKey || activeRequest.current !== requestId) return;
+      if (!requestScope.isCurrent(request)) return;
       setConversation(previous => [...previous, { role: 'error', content: error?.message || 'EYRA could not answer. Please retry.' }]);
     } finally {
-      if (activeRequest.current === requestId) setAsking(false);
+      if (requestScope.finish(request)) setAsking(false);
     }
   };
 
@@ -188,8 +185,8 @@ export default function PaperSummary({ paper, projectId = '' }) {
   const verifyClaim = async () => {
     const cleanClaim = String(claim || '').trim();
     if (!cleanClaim || checkingClaim || !sourceText) return;
-    const requestPaperKey = paperKey;
-    const requestId = ++claimRequest.current;
+    const request = requestScope.begin('claim');
+    if (!request) return;
     setCheckingClaim(true);
     setClaimResult(null);
     try {
@@ -197,26 +194,28 @@ export default function PaperSummary({ paper, projectId = '' }) {
         response_json_schema: claimSchema,
         prompt: buildPaperClaimVerificationPrompt(paper, cleanClaim, sourceText, evidence.evidence_type, evidence.url),
       });
-      if (activePaperKey.current !== requestPaperKey || claimRequest.current !== requestId) return;
+      if (!requestScope.isCurrent(request)) return;
       setClaimResult({ claim: cleanClaim, ...verifyPaperClaimResult(sourceText, result) });
     } catch (error) {
-      if (activePaperKey.current !== requestPaperKey || claimRequest.current !== requestId) return;
+      if (!requestScope.isCurrent(request)) return;
       setClaimResult({ error: error?.message || 'EYRA could not check this claim. Please retry.' });
     } finally {
-      if (claimRequest.current === requestId) setCheckingClaim(false);
+      if (requestScope.finish(request)) setCheckingClaim(false);
     }
   };
 
   const save = async () => {
     if (!summary || saving) return;
+    const request = requestScope.begin('save');
+    if (!request) return;
     setSaving(true);
     try {
       await savePaperSummary({ entities: base44.entities, paper, sourceText: getPaperAbstract(paper), summary, projectId });
-      toast({ title: projectId ? 'Summary saved to project' : 'Summary saved to Library' });
+      if (requestScope.isCurrent(request)) toast({ title: projectId ? 'Summary saved to project' : 'Summary saved to Library' });
     } catch (error) {
-      toast({ title: 'Could not save summary', description: error?.message || 'Please retry.', variant: 'destructive' });
+      if (requestScope.isCurrent(request)) toast({ title: 'Could not save summary', description: error?.message || 'Please retry.', variant: 'destructive' });
     } finally {
-      setSaving(false);
+      if (requestScope.finish(request)) setSaving(false);
     }
   };
 
@@ -227,17 +226,17 @@ export default function PaperSummary({ paper, projectId = '' }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {sourceText && <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
         Summary length
-        <select value={mode} onChange={event => setMode(event.target.value)} disabled={loading} aria-label="Summary length" className="min-h-8 rounded-md border border-border bg-background px-2 text-[11px] text-foreground disabled:opacity-60">
+        <select value={mode} onChange={event => setMode(event.target.value)} disabled={busy} aria-label="Summary length" className="min-h-8 rounded-md border border-border bg-background px-2 text-[11px] text-foreground disabled:opacity-60">
           {Object.entries(PAPER_SUMMARY_MODES).map(([key, option]) => <option key={key} value={key}>{option.label}</option>)}
         </select>
       </label>}
-      <button type="button" onClick={generate} disabled={loading || loadingFullText} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-60">
+      <button type="button" onClick={generate} disabled={busy} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-60">
         {loading ? <Loader2 size={12} className="animate-spin" /> : <BookOpen size={12} />}{summary ? 'Regenerate with EYRA' : 'Summarize with EYRA'}
       </button>
-      {paper.open_access && paper.pmcid && evidence.evidence_type !== 'full-text-based' && <button type="button" onClick={loadFullText} disabled={loadingFullText || loading} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60">{loadingFullText ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />}{loadingFullText ? 'Checking Europe PMC…' : 'Use accessible full text'}</button>}
+      {paper.open_access && paper.pmcid && evidence.evidence_type !== 'full-text-based' && <button type="button" onClick={loadFullText} disabled={busy} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60">{loadingFullText ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />}{loadingFullText ? 'Checking Europe PMC…' : 'Use accessible full text'}</button>}
       <button type="button" onClick={() => setShowQuestions(value => !value)} disabled={!sourceText} aria-expanded={showQuestions} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"><MessageCircle size={12} />Ask this paper</button>
       <button type="button" onClick={() => { setShowQuestions(true); setClaimResult(null); }} disabled={!sourceText} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"><ShieldCheck size={12} />Check a claim</button>
-      {summary && <button type="button" onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60">{saving ? <Loader2 size={12} className="animate-spin" /> : <Bookmark size={12} />}{saving ? 'Saving…' : projectId ? 'Save summary to Project' : 'Save summary to Library'}</button>}
+      {summary && <button type="button" onClick={save} disabled={busy} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-60">{saving ? <Loader2 size={12} className="animate-spin" /> : <Bookmark size={12} />}{saving ? 'Saving…' : projectId ? 'Save summary to Project' : 'Save summary to Library'}</button>}
     </div>
     {!sourceText && !summary && <p className="mt-2 text-[11px] text-muted-foreground">An accessible abstract or full text is not available for this record.</p>}
     {summary && <div className="mt-3 rounded-xl border border-primary/15 bg-primary/5 p-4">
@@ -250,7 +249,7 @@ export default function PaperSummary({ paper, projectId = '' }) {
     {showQuestions && <div className="mt-3 rounded-xl border border-border/70 bg-background p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div><h5 className="text-xs font-semibold text-foreground">Ask EYRA about this paper</h5><p className="mt-1 text-[10px] text-muted-foreground">Answers use the accessible {sourceLabel} and are limited by what it reports. This conversation is temporary and stays on this page.</p>{(evidence.url || paper.url) && <a href={evidence.url || paper.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-primary underline">Open source used for answers</a>}</div>
-        {conversation.length > 0 && <button type="button" onClick={() => setConversation([])} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted" aria-label="Clear paper conversation"><Trash2 size={12} />Clear</button>}
+        {conversation.length > 0 && <button type="button" onClick={() => { requestScope.cancel('question'); setAsking(false); setConversation([]); }} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted" aria-label="Clear paper conversation"><Trash2 size={12} />Clear</button>}
       </div>
       {conversation.length > 0 && <div className="mb-3 max-h-80 space-y-3 overflow-y-auto" aria-live="polite">
         {conversation.map((message, index) => <article key={index} className={message.role === 'user' ? 'ml-6 rounded-lg bg-muted p-3' : 'mr-3 rounded-lg border border-primary/10 bg-primary/5 p-3'}>
@@ -258,24 +257,24 @@ export default function PaperSummary({ paper, projectId = '' }) {
           <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-foreground">{message.content}</p>
           {message.evidenceQuote && <blockquote className="mt-2 border-l-2 border-primary/40 pl-2 text-[11px] italic leading-5 text-muted-foreground">“{message.evidenceQuote}” <span className="not-italic">— supplied {sourceLabel}</span></blockquote>}
           {message.uncertainty && <p className="mt-2 text-[10px] leading-4 text-muted-foreground">Limits: {message.uncertainty}</p>}
-          {message.role === 'error' && <button type="button" onClick={retryLastQuestion} className="mt-2 min-h-8 text-[11px] font-semibold text-primary underline">Retry question</button>}
+          {message.role === 'error' && <button type="button" onClick={retryLastQuestion} disabled={busy} className="mt-2 min-h-8 text-[11px] font-semibold text-primary underline">Retry question</button>}
         </article>)}
         {asking && <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 size={12} className="animate-spin" />EYRA is checking the {sourceLabel}…</div>}
       </div>}
       <form onSubmit={event => { event.preventDefault(); ask(); }} className="flex items-end gap-2">
         <label className="sr-only" htmlFor={inputId}>Question about this paper</label>
-        <textarea id={inputId} value={question} onChange={event => setQuestion(event.target.value)} maxLength={2_000} rows={2} placeholder="Ask about the methods, findings, limitations…" disabled={asking} className="min-h-12 flex-1 resize-y rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60" />
-        <button type="submit" disabled={asking || !question.trim()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground disabled:opacity-50">{asking ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}Ask</button>
+        <textarea id={inputId} value={question} onChange={event => setQuestion(event.target.value)} maxLength={2_000} rows={2} placeholder="Ask about the methods, findings, limitations…" disabled={busy} className="min-h-12 flex-1 resize-y rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60" />
+        <button type="submit" disabled={busy || !question.trim()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground disabled:opacity-50">{asking ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}Ask</button>
       </form>
       <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Evidence: supplied {sourceLabel}</span><span>{question.length}/2,000</span></div>
       <form onSubmit={event => { event.preventDefault(); verifyClaim(); }} className="mt-4 border-t border-border/60 pt-3">
         <label className="text-xs font-semibold text-foreground" htmlFor={`${inputId}-claim`}>Check whether the source supports a claim</label>
         <p className="mt-1 text-[10px] leading-4 text-muted-foreground">This checks only the supplied {sourceLabel}; it does not establish whether the research is scientifically correct.</p>
         <div className="mt-2 flex items-end gap-2">
-          <textarea id={`${inputId}-claim`} value={claim} onChange={event => setClaim(event.target.value)} maxLength={2_000} rows={2} placeholder="Paste a claim to check against this source…" disabled={checkingClaim} className="min-h-12 flex-1 resize-y rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60" />
-          <button type="submit" disabled={checkingClaim || !claim.trim()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground disabled:opacity-50">{checkingClaim ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}{checkingClaim ? 'Checking…' : 'Check claim'}</button>
+          <textarea id={`${inputId}-claim`} value={claim} onChange={event => setClaim(event.target.value)} maxLength={2_000} rows={2} placeholder="Paste a claim to check against this source…" disabled={busy} className="min-h-12 flex-1 resize-y rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60" />
+          <button type="submit" disabled={busy || !claim.trim()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground disabled:opacity-50">{checkingClaim ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}{checkingClaim ? 'Checking…' : 'Check claim'}</button>
         </div>
-        {claimResult?.error && <div role="alert" className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">{claimResult.error}<button type="button" onClick={verifyClaim} className="ml-2 font-semibold underline">Retry</button></div>}
+        {claimResult?.error && <div role="alert" className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">{claimResult.error}<button type="button" onClick={verifyClaim} disabled={busy} className="ml-2 font-semibold underline">Retry</button></div>}
         {claimResult && !claimResult.error && <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-border bg-muted/30 p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wide">Source support: {claimResult.verdict.replaceAll('_', ' ')}</p>
           <p className="mt-1 text-xs leading-5">{claimResult.explanation || 'The available source text does not provide a clear explanation.'}</p>
