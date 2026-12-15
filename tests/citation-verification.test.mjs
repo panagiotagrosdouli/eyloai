@@ -237,3 +237,30 @@ test('malformed DOI types cannot coerce to valid identifiers or trigger a provid
   }
   await assert.rejects(verifyCitation(saved, async () => Response.json({ message: [crossref] })), /unreadable metadata response/);
 });
+
+
+test('malformed provider display metadata is not exposed as valid journal or notice year', () => {
+  for (const container of ['Journal', [42], [{ name: 'Journal' }], [null], []]) {
+    const result = compareCitationMetadata(saved, { ...crossref, 'container-title': container });
+    assert.equal(result.journal, '');
+    assert.equal(result.status, 'Verified');
+  }
+  for (const parts of [[2025, 2, 30], [2025, 13], [2025, 1, 1, 1], ['2025'], [true], [{ year: 2025 }]]) {
+    const result = compareCitationMetadata(saved, {
+      ...crossref, 'updated-by': [{ type: 'retraction', updated: { 'date-parts': [parts] } }],
+    });
+    assert.equal(result.updateNotices[0].updated, null);
+    assert.equal(result.integrityNotices[0].noticeDate, null);
+    assert.equal(result.evidenceCaution, 'retracted');
+  }
+  for (const parts of [[2024], [2024, 2], [2024, 2, 29]]) {
+    const result = compareCitationMetadata(saved, {
+      ...crossref, 'updated-by': [{ type: 'correction', updated: { 'date-parts': [parts] } }],
+    });
+    assert.equal(result.updateNotices[0].updated, 2024);
+  }
+  const invalid = compareCitationMetadata({ ...saved, doi: { invalid: true } }, { ...crossref, DOI: [crossref.DOI] });
+  assert.equal(invalid.status, 'Unverified');
+  assert.equal(invalid.fields[0].savedValue, 'Not provided');
+  assert.equal(invalid.fields[0].sourceValue, 'Not returned');
+});
