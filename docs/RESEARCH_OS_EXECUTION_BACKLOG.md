@@ -87,3 +87,7 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 
 - Manual watchlist retrieval now consumes scholarly source availability and funding partial coverage rather than treating provider failures as empty results. Strict author/institution requests, owner-bound funding lookup, serialized checks within a batch, and separate latest attempt status versus last successful time. Funding partial coverage is a warning, not an exact failed-provider count. Scheduled execution and cross-tab concurrency still need hosted testing; no new scheduling service added.
 - EYRA run ledger now groups recorded action receipts into succeeded, failed and unresolved, suppresses ambiguous counts, and warns against automatic replay. No new autonomous permissions or backend mutations were added.
+
+## Candidate batch 12 — platform-wide engineering visibility
+
+- Master development roadmap now separates recorded implementation stage from release blockers, shows historical inventory counts, flags missing IDs, rejects ambiguous/malformed inventory rows, and filters blocked products. The word incomplete cannot be mistaken for complete. The 77-product inventory and hosted acceptance gate remain unchanged; no live CI or production readiness is inferred.
