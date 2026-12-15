@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { planResearchZPower } from '@/lib/research-data-power.mjs';
+import { parseResearchAttritionPercent, planResearchRecruitment } from '@/lib/research-data-recruitment.mjs';
 
 export default function ResearchPowerPlanner() {
   const [design, setDesign] = useState('two-independent');
@@ -7,8 +8,15 @@ export default function ResearchPowerPlanner() {
   const [alpha, setAlpha] = useState('0.05');
   const [target, setTarget] = useState('0.8');
   const [confirmed, setConfirmed] = useState(false);
+  const [attrition, setAttrition] = useState('0');
   const number = value => value.trim() ? Number(value) : NaN;
   const result = confirmed ? planResearchZPower({ design, effect: number(effect), alpha: number(alpha), targetPower: number(target) }) : null;
+  let recruitment = null;
+  let recruitmentError = '';
+  if (result?.available) {
+    try { recruitment = planResearchRecruitment({ analyzablePerGroup: result.perGroup, groups: result.groups, attritionBasisPoints: parseResearchAttritionPercent(attrition) }); }
+    catch (cause) { recruitmentError = cause instanceof Error ? cause.message : 'Invalid recruitment assumption.'; }
+  }
   const percent = value => (value * 100).toFixed(4) + '%';
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="research-power-title">
     <h2 id="research-power-title" className="text-lg font-semibold">Prospective power and sample size</h2>
@@ -26,15 +34,24 @@ export default function ResearchPowerPlanner() {
         { label: 'Target power (probability)', value: target, change: setTarget, min: 0.5, max: 0.999 },
       ].map(({ label, value, change, min, max }) => <label key={label} className="text-sm font-medium">{label}<input type="number" step="any" min={min} max={max} value={value} onChange={event => { change(event.target.value); setConfirmed(false); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2" /></label>)}
     </div>
+    <label className="block text-sm font-medium">Anticipated attrition (%)<input type="text" inputMode="decimal" maxLength={5} value={attrition} onChange={event => { setAttrition(event.target.value); setConfirmed(false); }} className="mt-1 min-h-10 w-full max-w-xs rounded-lg border border-border bg-background px-2" /></label>
+    <p className="text-xs text-muted-foreground">Enter your planned equal attrition percentage across groups, from 0 to 95, with up to two decimal places. This is not an estimate from data.</p>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I confirm that the known-variance z-test assumptions and prespecified effect are appropriate for this planned study.</label>
     {result?.available ? <div className="space-y-3" role="status">
       <dl className="grid gap-3 sm:grid-cols-3">
         {[['Sample per group', result.perGroup.toLocaleString()], ['Total analyzable observations', result.total.toLocaleString()], ['Achieved power', percent(result.achievedPower)]].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
       </dl>
-      <p className="text-xs text-muted-foreground">{result.previousPower === null ? 'Minimum supported sample floor: two per group.' : 'Power at one fewer observation per group: ' + percent(result.previousPower) + '.'} No dropout adjustment is included.</p>
+      <p className="text-xs text-muted-foreground">{result.previousPower === null ? 'Minimum supported sample floor: two per group.' : 'Power at one fewer observation per group: ' + percent(result.previousPower) + '.'} Power applies to analyzable observations before any recruitment inflation.</p>
       <p className="text-xs leading-5 text-muted-foreground">{result.assumptions}</p>
-      <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm" onClick={() => {
-        const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
+      {recruitmentError && <p role="alert" className="text-sm">{recruitmentError}</p>}
+      {recruitment && <div className="rounded-lg border border-border p-3">
+        <h3 className="font-semibold">Recruitment target with anticipated attrition</h3>
+        <p className="text-sm">{recruitment.recruitedPerGroup.toLocaleString()} per group; {recruitment.totalRecruitment.toLocaleString()} total participants to recruit.</p>
+        <p className="text-xs text-muted-foreground">Expected retained per group: {recruitment.expectedRetainedPerGroup.toFixed(2)}. {recruitment.assumptions}</p>
+      </div>}
+      <button type="button" disabled={!recruitment} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50" onClick={() => {
+        if (!recruitment) return;
+        const url = URL.createObjectURL(new Blob([JSON.stringify({ ...result, recruitment, rawDataIncluded: false }, null, 2)], { type: 'application/json' }));
         const link = document.createElement('a'); link.href = url; link.download = 'research-power-plan.json'; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }}>Export power planning report</button>
     </div> : <p role="status" className="text-sm text-muted-foreground">{result?.reason || 'Confirm the assumptions to calculate the sample size.'}</p>}
