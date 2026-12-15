@@ -1,3 +1,5 @@
+import { validateReviewExtraction, extractionDraftKey } from './literature-review-extraction.mjs';
+
 // Human-authored protocol, not an AI-generated claim of PRISMA compliance.
 // Persisted as a user-owned Project JSONB field through existing Supabase RLS.
 export const REVIEW_PROTOCOL_VERSION = 1;
@@ -117,9 +119,15 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
       if (decision !== 'include' || fullTextDecision !== 'include' || !fullTextReason) errors.push('Risk-of-bias appraisal requires recorded full-text inclusion.');
       errors.push(...appraisal.errors);
     }
+    const extraction = item.data_extraction == null ? null : validateReviewExtraction(item.data_extraction);
+    if (extraction) {
+      if (decision !== 'include' || fullTextDecision !== 'include' || !fullTextReason) errors.push('Data extraction requires recorded full-text inclusion.');
+      errors.push(...extraction.errors);
+    }
     result.screening.push({ paper_id: paperId, decision, reason,
       ...(fullTextDecision !== 'not_assessed' ? { full_text_decision: fullTextDecision, full_text_reason: fullTextReason } : {}),
       ...(appraisal?.ok ? { bias_appraisal: appraisal.value } : {}),
+      ...(extraction?.ok ? { data_extraction: extraction.value } : {}),
     });
   }
 
@@ -167,6 +175,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
       reason: record.reason,
       ...(record.full_text_decision && record.full_text_decision !== 'not_assessed' ? { full_text_decision: record.full_text_decision, full_text_reason: record.full_text_reason } : {}),
       ...(record.decision === 'include' && record.full_text_decision === 'include' && typeof record.full_text_reason === 'string' && record.full_text_reason.trim() && validateBiasAppraisal(record.bias_appraisal).ok ? { bias_appraisal: validateBiasAppraisal(record.bias_appraisal).value } : {}),
+      ...(record.decision === 'include' && record.full_text_decision === 'include' && typeof record.full_text_reason === 'string' && record.full_text_reason.trim() && validateReviewExtraction(record.data_extraction).ok ? { data_extraction: validateReviewExtraction(record.data_extraction).value } : {}),
     }];
   });
   return {
@@ -213,6 +222,7 @@ export function reviewProtocolDraftKey(input = {}) {
         full_text_decision: item?.full_text_decision ?? 'not_assessed',
         full_text_reason: item?.full_text_reason ?? '',
         bias_appraisal: item?.bias_appraisal == null ? null : Object.fromEntries(Object.keys(BIAS_APPRAISAL_FIELDS).map(key => [key, item.bias_appraisal?.[key] ?? ''])),
+        data_extraction: extractionDraftKey(item?.data_extraction),
       }))
       .sort((a, b) => a.paper_id.localeCompare(b.paper_id)),
   });
@@ -238,7 +248,8 @@ export function screeningLogCsv(snapshot) {
   if (rows.some(row => row?.full_text_decision && row.full_text_decision !== 'not_assessed')) fields.push('full_text_decision', 'full_text_reason');
   const appraisalFields = Object.keys(BIAS_APPRAISAL_FIELDS).map(key => 'bias_' + key);
   if (rows.some(row => row?.bias_appraisal)) fields.push(...appraisalFields);
-  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(appraisalFields.includes(key) ? row?.bias_appraisal?.[key.slice(5)] : row?.[key])).join(','))].join('\r\n') + '\r\n';
+  if (rows.some(row => row?.data_extraction)) fields.push('data_extraction_json');
+  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(key === 'data_extraction_json' ? (row?.data_extraction ? JSON.stringify(row.data_extraction) : '') : appraisalFields.includes(key) ? row?.bias_appraisal?.[key.slice(5)] : row?.[key])).join(','))].join('\r\n') + '\r\n';
 }
 
 /** Confirm the saved protocol, including the exact submitted revision timestamp. */

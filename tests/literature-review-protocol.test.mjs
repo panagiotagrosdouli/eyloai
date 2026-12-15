@@ -207,3 +207,23 @@ test('researcher risk-of-bias appraisal requires full-text inclusion and complet
   assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
   for (const patch of [{full_text_decision:'exclude'},{bias_appraisal:{...appraisal,scope:''}},{bias_appraisal:{...appraisal,rationale:123}},{bias_appraisal:{...appraisal,score:99}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
 });
+
+
+test('researcher extraction stores multiple result scopes, exports source locations and verifies save receipts', () => {
+  const result={outcome:'Primary outcome',timepoint:'12 weeks',comparison:'A versus B',reported_result:'Reported effect estimate: 1.2',source_location:'Table 2'};
+  const data_extraction={study_design:'Randomized trial',population:'Adults',results:[result,{...result,outcome:'Secondary outcome',source_location:'Table 3'}]};
+  const row={...full.screening[0],full_text_decision:'include',full_text_reason:'Read full text',data_extraction};
+  const input={...full,screening:[row]};
+  const checked=validateReviewProtocol(input,['paper-a']);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(checked.protocol.screening[0].data_extraction,data_extraction);
+  assert.equal(hasUnsavedReviewChanges(input,{...input,screening:[{...row,data_extraction:null}]}),true);
+  const snapshot=reviewProtocolSnapshot({id:'p'},checked.protocol,[{id:'paper-a'}],'now');
+  assert.deepEqual(snapshot.protocol.screening[0].data_extraction,data_extraction);
+  assert.match(screeningLogCsv(snapshot),/data_extraction_json/);
+  assert.match(screeningLogCsv(snapshot),/Table 3/);
+  const intended={...checked.protocol,updated_at:'2026-12-15T10:00:00Z'};
+  const saved={id:'p',updated_date:'2026-12-15T10:00:01Z',review_protocol:{...intended,screening:[{...row,data_extraction:null}]}};
+  assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
+  for(const patch of [{full_text_decision:'exclude'},{data_extraction:{...data_extraction,results:[{...result,source_location:''}]}},{data_extraction:{...data_extraction,results:Array(1)}},{data_extraction:{...data_extraction,results:Array(11).fill(result)}},{data_extraction:{...data_extraction,results:[{...result,reported_result:123}]}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
+});
