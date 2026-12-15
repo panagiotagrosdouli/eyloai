@@ -35,6 +35,7 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
         <select value={model} onChange={event => { setModel(event.target.value); setConfirmedDataset(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
           <option value="common">Common effect (inverse variance)</option>
           <option value="random-dl">Random effects (DerSimonian–Laird, normal CI)</option>
+          <option value="random-pm">Random effects (Paule–Mandel, normal CI)</option>
         </select>
       </label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => { setConfirmedDataset(event.target.checked ? dataset : null); setSensitivityContext(null); }} />I confirm that rows represent independent studies, estimates use the same scale and the selected synthesis model is scientifically appropriate.</label>
