@@ -5,7 +5,8 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
   const [study, setStudy] = useState('');
   const [effect, setEffect] = useState('');
   const [se, setSe] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmedDataset, setConfirmedDataset] = useState(null);
+  const confirmed = Boolean(dataset && confirmedDataset === dataset);
   const result = useMemo(() => researchCommonEffectMetaAnalysis(dataset, study, effect, se, { minimumCellSize, confidenceLevel, confirmed }), [dataset, study, effect, se, minimumCellSize, confidenceLevel, confirmed]);
   const fmt = value => new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 }).format(value);
   return (
@@ -18,13 +19,13 @@ export default function CommonEffectMetaAnalysis({ dataset, numericColumns, mini
           { label: 'Effect estimate', value: effect, setter: setEffect, columns: numericColumns },
           { label: 'Standard error', value: se, setter: setSe, columns: numericColumns },
         ].map(({ label, value, setter, columns }) => <label key={label} className="text-sm font-medium">{label}
-          <select value={columns.includes(value) ? value : ''} onChange={event => { setter(event.target.value); setConfirmed(false); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
+          <select value={columns.includes(value) ? value : ''} onChange={event => { setter(event.target.value); setConfirmedDataset(null); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2">
             <option value="">Choose column</option>
             {columns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>)}
       </div>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />I confirm that rows represent independent studies, estimates use the same scale and a common-effect model is scientifically appropriate.</label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedDataset(event.target.checked ? dataset : null)} />I confirm that rows represent independent studies, estimates use the same scale and a common-effect model is scientifically appropriate.</label>
       {result.available ? <>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[['Studies', result.studies], ['Pooled effect', result.effect], ['Standard error', result.standardError], ['Cochran Q', result.q], ['Degrees of freedom', result.df], ['I² (%)', result.iSquared]].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold">{fmt(value)}</dd></div>)}
