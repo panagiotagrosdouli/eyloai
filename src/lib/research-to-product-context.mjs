@@ -1,5 +1,6 @@
 import { readResearchRecords } from "./research-records.mjs";
 import { normalizeDecisionList, validateDecision } from "./decision-workspace.mjs";
+import { checkReportCitationIds } from "./eyra-citation-ids.mjs";
 
 function projectPath(value) {
   return typeof value === "string" ? value.slice(0, 8000) : "";
@@ -41,7 +42,8 @@ export function buildResearchToProductContext(project, selection = {}) {
   return { context, serialized, included: Object.keys(context) };
 }
 
-export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext }) {
+/** @param {{project: any, papers: any[], funding: any[], selectedContext: string, retrievalStatus?: Record<string, unknown>}} input */
+export function buildStartupHypothesisPrompt({ project, papers, funding, selectedContext, retrievalStatus = { public_search: 'not_recorded' } }) {
   const title = projectPath(project?.title) || "Untitled project";
   const goal = projectPath(project?.goal);
   const description = projectPath(project?.description);
@@ -59,13 +61,16 @@ PROJECT
 EXPLICITLY SELECTED SAVED PROJECT RECORDS
 <project_records>${selectedContext || "{}"}</project_records>
 
+RETRIEVAL COVERAGE (not an exhaustive search)
+${JSON.stringify(retrievalStatus)}
+
 RETRIEVED SCHOLARLY RECORDS
 <papers>${sources || "No matching records were retrieved."}</papers>
 
 RETRIEVED FUNDING RECORDS
 <funding>${grants || "No matching funding records were retrieved."}</funding>
 
-Return a concise markdown product hypothesis with sections: Problem hypothesis; Proposed solution; Target user hypotheses; Evidence and its limits; Evidence-linked product requirements; Experiments to test the problem and solution; Business model assumptions; Competitive alternatives; Team requirements; MVP roadmap; Funding strategy; Go-to-market assumptions; Risks; Next researcher actions. For each proposed experiment include a question, observable measure and a decision rule to be set by the researcher. Separate retrieved evidence, user-authored records, assumptions and recommendations. Do not imply any experiment or market test has already been run.`;
+Return a concise markdown product hypothesis with sections: Problem hypothesis; Proposed solution; Target user hypotheses; Evidence and its limits; Evidence-linked product requirements; Experiments to test the problem and solution; Business model assumptions; Competitive alternatives; Team requirements; MVP roadmap; Funding strategy; Go-to-market assumptions; Risks; Next researcher actions. For each proposed experiment include a question, observable measure and a decision rule to be set by the researcher. Separate retrieved evidence, user-authored records, assumptions and recommendations. Do not imply any experiment or market test has already been run. Never infer absence of competitors or funding from unavailable providers. Use source IDs, not generated external links or images.`;
 }
 
 export function assertProductProjectSnapshot(project, owner, expectedVersion = project?.updated_date) {
@@ -73,8 +78,57 @@ export function assertProductProjectSnapshot(project, owner, expectedVersion = p
   if (!expectedVersion || project.updated_date !== expectedVersion) throw new Error("The saved project changed. Reload before transferring research context.");
   return project;
 }
-export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding }) {
+/** @param {any} project @param {string} owner @param {{plan: string, selection: Record<string, boolean>, selected: {context: object}, sources: any[], funding: any[], retrievalStatus?: Record<string, unknown>}} input */
+export function createProductPlanArtifact(project, owner, { plan, selection, selected, sources, funding, retrievalStatus = { public_search: 'not_recorded' } }) {
   assertProductProjectSnapshot(project, owner);
+  validateProductPlanText(plan, sources, funding);
+  return { version: 1, project_id: project.id, source_project_version: project.updated_date, status: "eyra_draft_hypothesis", plan, selection: { ...selection }, selected_context: selected.context, sources, funding, retrieval_status: retrievalStatus };
+}
+
+export function validateProductPlanText(plan, sources, funding) {
   if (typeof plan !== "string" || !plan.trim() || plan.length > 64000) throw new Error("A bounded product hypothesis is required.");
-  return { version: 1, project_id: project.id, source_project_version: project.updated_date, status: "researcher_reviewed_hypothesis", plan, selection: { ...selection }, selected_context: selected.context, sources, funding };
+  if (!Array.isArray(sources) || !Array.isArray(funding) || sources.length > 8 || funding.length > 5
+    || sources.some((row,i)=>row?.id !== "P"+(i+1)) || funding.some((row,i)=>row?.id !== "F"+(i+1))) throw new Error("Invalid product hypothesis source register.");
+  if (!checkReportCitationIds(plan,[...sources,...funding]).valid) throw new Error("The hypothesis cites an unknown or ambiguous retrieved source.");
+  return plan;
+}
+export function normalizeProductPublicQuery(value) {
+  if (typeof value !== "string" || value.length > 200) throw new Error("Public search query must be at most 200 characters.");
+  return value.trim();
+}
+export function verifyProductPlanReceipt(saved, projectId, owner, intended) {
+  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
+  if (saved?.id !== projectId || saved.user_id !== owner || typeof saved.updated_date !== "string" || !Number.isFinite(Date.parse(saved.updated_date)) || JSON.stringify(stable(saved.startup_plan)) !== JSON.stringify(stable(intended))) throw new Error("The saved hypothesis receipt could not be verified.");
+}
+
+// The shared PPTX writer accepts at most 50 slides. Never silently omit draft text.
+export const PRODUCT_PLAN_MAX_SLIDES = 50;
+const PRODUCT_PLAN_BULLET_CHARACTERS = 120;
+function productPlanTextChunks(value) {
+  const chunks = [];
+  for (const line of value.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const points = Array.from(line);
+    for (let i=0;i<points.length;i+=PRODUCT_PLAN_BULLET_CHARACTERS) chunks.push(points.slice(i,i+PRODUCT_PLAN_BULLET_CHARACTERS).join(""));
+  }
+  return chunks;
+}
+export function buildProductPlanSlides(plan, sources, funding) {
+  validateProductPlanText(plan,sources,funding);
+  const slides = [];
+  const append = (lines,title,headline) => {
+    for(let i=0;i<lines.length;i+=4) slides.push({title,headline,bullets:lines.slice(i,i+4),evidence_ids:[]});
+  };
+  append(productPlanTextChunks(plan),"Product hypothesis","Researcher review required; not market validation.");
+  const references = [...sources,...funding].map(source=>source.id+" · "+String(source.title || "Title unavailable")+" — "+String(source.url || source.source_url || "No URL recorded"));
+  if (references.length) append(references.flatMap(productPlanTextChunks),"Retrieved source register","Recorded metadata does not establish claim validity.");
+  if (slides.length > PRODUCT_PLAN_MAX_SLIDES) throw new Error("This hypothesis exceeds the 50-slide PowerPoint limit. Export the complete draft as text instead, or shorten the hypothesis.");
+  return slides;
+}
+
+/** Recovery is intentionally independent of citation validity. Never label this as a reviewed report. */
+export function buildProductPlanRecoveryText(project, owner, artifact, plan) {
+  assertProductProjectSnapshot(project,owner);
+  if (!artifact || artifact.project_id !== project.id || typeof plan !== "string" || plan.length > 64000) throw new Error("A bounded draft from this project is required.");
+  return "EYLO — private, unverified hypothesis draft\nResearcher review required. Citation validity has not been checked for this recovery copy.\n\n"+plan+"\n\nRetrieved source register (recorded, not independently verified):\n"+JSON.stringify({sources:artifact.sources ?? [],funding:artifact.funding ?? [],retrieval_status:artifact.retrieval_status ?? null},null,2);
 }

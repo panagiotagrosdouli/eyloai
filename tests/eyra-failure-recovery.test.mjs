@@ -71,3 +71,26 @@ test('command-center restores only failed read-only questions without blind tool
   assert.match(client, /throw new EyraRequestError\('EYRA did not complete the response\.', 502, \{ code \}\)/);
   assert.doesNotMatch(client, /throw new EyraRequestError\(event\.error \|\| 'EYRA streaming failed\.'/);
 });
+
+test('provider free text does not impersonate a session error in evidence fallback', () => {
+  const text = buildEvidenceOnlyFallback({ attempted: false, sources: [] },
+    { code: 'OPENAI_QUOTA_EXHAUSTED', status: 503, message: 'auth session sign in private-marker' });
+  assert.match(text, /credits are exhausted/);
+  assert.doesNotMatch(text, /Refresh your secure session|private-marker|Retry after/);
+  assert.match(buildEvidenceOnlyFallback({ attempted: false, sources: [] },
+    { code: 'SESSION_CHANGED' }), /Refresh your secure session/);
+});
+test('uncertain tool outcomes never advise retrying a write from a generic fallback', () => {
+  for (const attempted of [true, false]) {
+    const text = buildEvidenceOnlyFallback({ attempted, sources: [] }, { code: 'TOOL_FOLLOWUP_FAILED', status: 401 });
+    assert.match(text, /Inspect its saved record and run history/);
+    assert.doesNotMatch(text, /Refresh your secure session|Sign in again|Retry after|retry or/);
+  }
+});
+test('retry hints require actual bounded numbers and provider auth is not user auth', () => {
+  for (const retryAfterSeconds of ['15', true, null, Infinity, -5, 121]) {
+    assert.doesNotMatch(describeEyraFailure({ code: 'OPENAI_RATE_LIMITED', retryAfterSeconds }), /delay of about/);
+  }
+  assert.match(describeEyraFailure({ code: 'OPENAI_AUTH_FAILED', status: 401 }), /administrator/);
+  assert.match(describeEyraFailure({ status: 429 }), /cause is unknown/);
+});

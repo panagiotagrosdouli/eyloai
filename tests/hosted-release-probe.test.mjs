@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { checkHostedRelease } from '../scripts/verify-hosted-release.mjs';
 
 const SHA = 'a'.repeat(40);
-const json = body => ({ ok:true, headers:{ get:()=> 'application/json' }, json:async()=>body });
-const stub = (deployment,capabilities) => async url => url.pathname.endsWith('deployment-status') ? json(deployment) : json(capabilities);
+const json = body => Response.json(body);
+const stub = (deployment,capabilities) => async url => url.pathname === '/release.json'
+  ? json({ git_commit: SHA }) : url.pathname.endsWith('deployment-status') ? json(deployment) : json(capabilities);
 
 test('public production SHA and capabilities are checked without asserting pilot readiness', async()=>{
  const fetchImpl=stub({ deployment_sha:SHA, environment:'production',provenance_verified:true },{ai:true,contact:false,billing:false});
@@ -40,4 +41,52 @@ test('only clean HTTPS origins and a full reviewed SHA are accepted',async()=>{
  await assert.rejects(checkHostedRelease({expectedSha:'short'}),/SHA/);
  await assert.rejects(checkHostedRelease({expectedSha:SHA,origin:'http://example.com'}),/HTTPS/);
  await assert.rejects(checkHostedRelease({expectedSha:SHA,origin:'https://example.com/path'}),/HTTPS/);
+});
+
+const validDeployment = { deployment_sha: SHA, environment: 'production', provenance_verified: true };
+const validFlags = { ai: true, contact: false, billing: false };
+
+test('browser manifest mismatch skips capability checks even when the server reports the right SHA', async () => {
+  const calls = [];
+  const fallback = stub(validDeployment, validFlags);
+  const r = await checkHostedRelease({ expectedSha: SHA, fetchImpl: async (url, options) => {
+    calls.push(url.pathname);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    return url.pathname === '/release.json' ? json({ git_commit: 'b'.repeat(40) }) : fallback(url);
+  } });
+  assert.equal(r.decision, 'NO_GO');
+  assert.equal(r.results.manifest.ok, false);
+  assert.equal(r.results.capabilities.skipped, true);
+  assert.equal(calls.includes('/api/capabilities'), false);
+});
+
+test('production revision must remain the same after the capability sample', async () => {
+  let manifestReads = 0;
+  const fallback = stub(validDeployment, validFlags);
+  const r = await checkHostedRelease({ expectedSha: SHA, fetchImpl: async url =>
+    url.pathname === '/release.json' ? json({ git_commit: ++manifestReads === 1 ? SHA : 'b'.repeat(40) }) : fallback(url) });
+  assert.equal(r.results.manifest.ok, true);
+  assert.equal(r.results.capabilities.ok, true);
+  assert.equal(r.results.postflight_manifest.ok, false);
+  assert.equal(r.decision, 'NO_GO');
+});
+
+test('oversized, wrong media type and cross-origin responses fail without reflecting bodies', async () => {
+  for (const response of [
+    () => json({ ...validFlags, privateMarker: 'x'.repeat(70000) }),
+    () => new Response(JSON.stringify(validFlags), { headers: { 'content-type': 'application/jsonp' } }),
+    () => { const r = json(validFlags); Object.defineProperty(r, 'url', { value: 'https://other.example.org/api/capabilities' }); return r; },
+  ]) {
+    const fallback = stub(validDeployment, validFlags);
+    const r = await checkHostedRelease({ expectedSha: SHA, fetchImpl: async url =>
+      url.pathname === '/api/capabilities' ? response() : fallback(url) });
+    assert.equal(r.results.capabilities.ok, false);
+    assert.equal(r.decision, 'NO_GO');
+    assert.ok(!JSON.stringify(r).includes('privateMarker'));
+  }
+});
+
+test('non-string expected SHA cannot pass validation', async () => {
+  await assert.rejects(checkHostedRelease({ expectedSha: [SHA] }), /SHA/);
 });

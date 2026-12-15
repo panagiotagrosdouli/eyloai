@@ -34,10 +34,17 @@ export function createDecisionDraft(id = globalThis.crypto?.randomUUID?.() || ('
   };
 }
 
+export function isSafeDecisionSourceUrl(value) {
+  if (typeof value !== 'string' || value.length > 1000 || /[\s<>]/u.test(value)) return false;
+  try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && Boolean(url.hostname) && !url.username && !url.password; }
+  catch { return false; }
+}
+
 export function validateDecision(value) {
   const errors = [];
   const decision = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  if (!cleanText(decision.id, 80)) errors.push('Decision identifier is required.');
+  if (!cleanText(decision.id, 80) || decision.id.length > 80 || decision.id !== decision.id.trim()) errors.push('Decision identifier is required and must be at most 80 characters.');
+  for (const field of ['title','question','decision','rationale','outcome','review_date']) if (decision[field] !== undefined && typeof decision[field] !== 'string') errors.push('Invalid decision text field: '+field+'.');
   if (!cleanText(decision.title, LIMITS.title)) errors.push('Add a decision title (up to 160 characters).');
   if (String(decision.title || '').trim().length > LIMITS.title) errors.push('Decision title must be 160 characters or fewer.');
   if (!cleanText(decision.question, LIMITS.question)) errors.push('Describe the question this decision addresses.');
@@ -60,7 +67,12 @@ export function validateDecision(value) {
   ];
   for (const [field, label, max] of listLimits) {
     if (!Array.isArray(decision[field])) errors.push(label + ' must be a list.');
-    else if (decision[field].length > max) errors.push('Keep ' + label.toLowerCase() + ' to ' + max + ' or fewer.');
+    else {
+      if (decision[field].length > max) errors.push('Keep ' + label.toLowerCase() + ' to ' + max + ' or fewer.');
+      const ids = decision[field].map(item=>item?.id);
+      if (ids.some(id=>typeof id !== 'string' || !id.trim() || id !== id.trim() || id.length > 80) || new Set(ids).size !== ids.length) errors.push(label + ' need distinct valid row identifiers.');
+      if (field !== 'evidence' && decision[field].some(item=>typeof item?.text !== 'string')) errors.push(label + ' must contain text.');
+    }
   }
   for (const item of Array.isArray(decision.alternatives) ? decision.alternatives : []) {
     if (String(item?.text || '').trim().length > 500) errors.push('Each alternative must be 500 characters or fewer.');
@@ -72,6 +84,7 @@ export function validateDecision(value) {
     errors.push('Rationale must be ' + LIMITS.rationale + ' characters or fewer.');
   }
   for (const item of Array.isArray(decision.evidence) ? decision.evidence : []) {
+    if (item?.source_url !== undefined && typeof item.source_url !== 'string') { errors.push('Evidence URL must be text.'); break; }
     if (item?.stance !== undefined && !EVIDENCE_STANCES.includes(item.stance)) {
       errors.push('Choose whether each evidence item supports, challenges or contextualizes the decision.');
       break;
@@ -87,8 +100,7 @@ export function validateDecision(value) {
     const url = cleanText(item?.source_url, 1000);
     if (url) {
       try {
-        const parsed = new URL(url);
-        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
+        if (!isSafeDecisionSourceUrl(url)) throw new Error();
       } catch {
         errors.push('Evidence links must use a valid HTTP or HTTPS URL.');
         break;
@@ -135,4 +147,15 @@ export function normalizeDecisionList(value) {
   return (Array.isArray(value) ? value : [])
     .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
     .map(normalizeDecision);
+}
+
+/** Preserve untouched stored records; refuse malformed collections rather than silently dropping rows. */
+export function readDecisionCollection(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > 100 || value.some(row=>!validateDecision(row).valid) || new Set(value.map(row=>row.id)).size !== value.length) throw new Error('Stored decisions need review. No records will be overwritten.');
+  return value;
+}
+export function verifyDecisionReceipt(saved, projectId, ownerId, intended) {
+  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
+  if (!ownerId || saved?.id !== projectId || saved.user_id !== ownerId || typeof saved.updated_date !== 'string' || !Number.isFinite(Date.parse(saved.updated_date)) || JSON.stringify(stable(saved.decision_records)) !== JSON.stringify(stable(intended))) throw new Error('Decision change could not be verified. Reload before retrying.');
 }

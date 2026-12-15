@@ -84,6 +84,7 @@ try {
       analyticsHeaders = options.headers || {};
       return mockResponse({
         scope: 'personal',
+        institution_id: 'fixture-workspace',
         institution_name: 'My workspace',
         members: 1,
         ai_actions_this_month: 0,

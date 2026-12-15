@@ -1,3 +1,4 @@
+import { fundingDeadlineState } from './funding-deadline.mjs';
 const MAX_COMPARISON_RECORDS = 3;
 const OFFICIAL_HOSTS = ['grants.gov', 'europa.eu'];
 
@@ -29,9 +30,7 @@ export function filterFundingOpportunities(records, filters = {}) {
   return (Array.isArray(records) ? records : []).filter((record) => {
     if (!record || typeof record !== 'object') return false;
     if (category !== 'all' && record.type !== category) return false;
-    const expired = Number.isFinite(record.deadline_days) && record.deadline_days < 0;
-    if (deadline === 'expired' && !expired) return false;
-    if (deadline === 'active' && expired) return false;
+    if (deadline !== 'all' && fundingDeadlineState(record).dateState !== deadline) return false;
 
     const searchText = formatFundingComparisonValue([
       record.title,

@@ -520,6 +520,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         tool_intent: review.content,
         enable_project_tools: true,
         preview_write_actions: true,
+        expected_user_id: owner,
         stream: false,
         signal: controller.signal,
       });
@@ -566,6 +567,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     try {
       const result = await approveEyraWrite({
         request: review.content, approvalToken: preview.approvalToken, signal: controller.signal,
+        expectedUserId: owner, expectedTool: preview.proposals[0]?.tool,
       });
       controller.signal.throwIfAborted();
       if (ownerRef.current !== owner) return;
@@ -576,7 +578,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         { role: 'user', content: review.content, timestamp: Date.now() },
         {
           role: 'eyra', content: `Approved exact-field action completed. Execution ID: \`${result.run_id}\`.
-The saved record was returned by the server. Check the workspace for the final record.`,
+The server confirmed the approved action and returned a record ID. Check the workspace for the final record.`,
           timestamp: Date.now() + 1, mode: activeMode, sources: [],
         },
       ]);

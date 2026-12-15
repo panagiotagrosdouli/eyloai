@@ -19,20 +19,25 @@ const LEGACY_BUSINESS_FIELDS = new Set([
 export function rowToEntity(row) {
   if (!row) return null;
   const {
-    id, user_id: _userId, created_at: createdAt, updated_at: updatedAt,
+    id, user_id: ownerId, created_at: createdAt, updated_at: updatedAt,
     created_date: createdDate, updated_date: updatedDate, data, ...columns
   } = row;
 
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     for (const key of LEGACY_BUSINESS_FIELDS) if (Object.hasOwn(data, key)) delete columns[key];
   }
-  return {
-    ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}),
+  const entity = {
+    ...(data && typeof data === 'object' && !Array.isArray(data) ? splitPayload(data).data : {}),
     ...columns,
     id,
     created_date: createdDate || createdAt || '',
     updated_date: updatedDate || updatedAt || createdDate || createdAt || '',
   };
+  // Receipts need the canonical owner, while exports and object spreads must omit it.
+  if (typeof ownerId === 'string' && ownerId.trim()) {
+    Object.defineProperty(entity, 'user_id', { value: ownerId, enumerable: false });
+  }
+  return entity;
 }
 
 /** All entity fields belong in `data`; only database metadata uses columns. */

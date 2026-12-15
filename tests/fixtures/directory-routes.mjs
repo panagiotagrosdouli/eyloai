@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { DIRECTORY, toolHref } from '../../src/lib/product-directory.mjs';
+import { PROJECT_DESTINATIONS } from '../../src/lib/product-destinations.mjs';
+
+export async function verifyDirectoryRoutes(page, host, projectId) {
+  const errors = [];
+  const failures = [];
+  const capture = error => errors.push(error.message);
+  page.on('pageerror', capture);
+  const routes = new Set(DIRECTORY.map(toolHref));
+  const project = '/projects/' + projectId;
+  const measure = async (path, width) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const extra = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth);
+    if (extra > 1) failures.push(path + ' at ' + width + 'px overflows by ' + extra + 'px');
+  };
+  const checkWidth = async path => {
+    for (const width of [320, 768, 1440, 390]) await measure(path, width);
+  };
+  try {
+    for (const path of routes) {
+      await page.goto(host + path, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading').first().waitFor({ timeout: 8000 });
+      if (path === '/radar') await page.getByLabel('Focus on', { exact: true }).waitFor();
+      if (path === '/home?eyra=open') await page.getByRole('dialog').first().waitFor();
+      assert.equal(new URL(page.url()).pathname, path.split('?')[0], path);
+      assert.equal(await page.getByText(/^(Unknown tool\.|Page not found)$/i).count(), 0, path);
+      await checkWidth(path);
+      const target = PROJECT_DESTINATIONS.find(item => item.href === path);
+      if (target) {
+        const link = page.getByRole('link', { name: 'Open ' + target.title, exact: true });
+        await link.waitFor();
+        assert.equal(await link.getAttribute('href'), project + target.suffix);
+        await link.click();
+        await page.waitForURL(host + project + target.suffix);
+        if (target.suffix.startsWith('?')) {
+          await page.locator('button[aria-pressed=true]').filter({ hasText: /Overview|Evidence|Reproducibility|Timeline|EYRA/ }).first().waitFor();
+        } else {
+          await page.getByRole('heading').first().waitFor();
+        }
+        await checkWidth(project + target.suffix);
+      }
+      console.log('Directory route checked', path);
+    }
+    await page.goto(host + project + '?tab=evidence');
+    await page.locator('#project-evidence-title').waitFor();
+    await page.keyboard.press('Control+k');
+    await page.locator('[cmdk-input]').fill('Research Journal');
+    await page.getByRole('option', { name: 'Research Journal', exact: true }).click();
+    await page.waitForURL(host + project + '/research/journal');
+    await page.getByRole('heading', { name: 'Research Journal', exact: true }).waitFor();
+    await page.goBack();
+    await page.locator('#project-evidence-title').waitFor();
+    assert.deepEqual([...errors, ...failures], []);
+    console.log('PASS directory routes', routes.size, 'project destinations', PROJECT_DESTINATIONS.length);
+  } finally {
+    page.off('pageerror', capture);
+  }
+}
+
+export async function verifyResearchRecords(page, host, projectId) {
+  const button = (label, target = page) => target.getByRole('button', { name: label, exact: true });
+  const base = host + '/projects/' + projectId + '/research/';
+  for (const [kind, singular, fields] of [
+    ['experiments', 'experiment', ['Hypothesis', 'Method and analysis plan']],
+    ['publications', 'publication', ['Journal or venue']],
+    ['journal', 'entry', ['Observation']],
+  ]) {
+    await page.goto(base + kind);
+    await button('New ' + singular).click();
+    const form = page.getByRole('form', { name: 'Edit ' + singular });
+    await form.getByLabel('Title').fill('Fixture ' + singular);
+    for (const label of fields) await form.getByLabel(label, { exact: true }).fill('Supplied ' + label);
+    await button('Save record').click();
+    await page.getByText('Record saved to this project.', { exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Fixture ' + singular, exact: true }).waitFor();
+    console.log('PASS saved and reloaded', kind);
+  }
+  await button('Edit entry').click();
+  const title = page.getByLabel('Title', { exact: true });
+  await title.fill('Local draft');
+  const second = await page.context().newPage();
+  try {
+    await second.goto(base + 'journal');
+    await button('Edit entry', second).click();
+    await second.getByLabel('Title', { exact: true }).fill('Concurrent revision');
+    await button('Save record', second).click();
+    await second.getByText('Record saved to this project.', { exact: true }).waitFor();
+  } finally {
+    await second.close();
+  }
+  await button('Save record').click();
+  await page.getByRole('alert').filter({ hasText: /another tab/ }).waitFor();
+  await button('Reload latest project').click();
+  await button('Prepare a separate copy').waitFor();
+  assert.equal(await title.inputValue(), 'Local draft');
+  assert.equal(await button('Save record').isDisabled(), true);
+  await button('Prepare a separate copy').click();
+  await button('Save record').click();
+  await page.getByText('Record saved to this project.', { exact: true }).waitFor();
+  await page.reload();
+  for (const name of ['Local draft', 'Concurrent revision']) {
+    await page.getByRole('heading', { name, exact: true }).waitFor();
+  }
+  await page.goto(host + "/research-journey?project_id=" + projectId);
+  const inventory = page.getByRole("region", { name: "Project records and reporting" });
+  await inventory.getByRole("link", { name: /Research Journal.*2 saved records/ }).waitFor();
+  for (const name of [/Experiment Lab.*1 saved record/, /Publication Tracker.*1 saved record/]) {
+    await inventory.getByRole("link", { name }).waitFor();
+  }
+  console.log('PASS stale draft retained as an explicit copy alongside concurrent revision');
+}

@@ -1,5 +1,6 @@
 import { normalizeDoi } from './citation-verification.mjs';
 import { isSafeLiteratureSourceUrl } from './literature-review-protocol.mjs';
+import { recordedOpenAlexWorkId } from './research-knowledge-graph.mjs';
 
 export function researchPaperIdentity(paper = {}) {
   const doi = normalizeDoi(paper.doi || paper.DOI);
@@ -47,6 +48,7 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null, 
   try {
     return await entities.SavedPaper.create({
       source_id: sourceId,
+      openalex_id: recordedOpenAlexWorkId(paper),
       title: paper.title.trim().slice(0, 1000),
       authors: typeof paper.authors === 'string' ? paper.authors : '',
       summary: typeof paper.summary === 'string' ? paper.summary : '',

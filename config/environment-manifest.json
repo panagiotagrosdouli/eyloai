@@ -9,6 +9,14 @@
   ],
   "variables": [
     {
+      "name": "EYRA_QUEUE_STORAGE_ENABLED",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": ["local", "preview", "production", "staging", "test"],
+      "required": false,
+      "description": "Explicit opt-in for durable EYRA queue storage after migration and access checks. Disabled by default."
+    },
+    {
       "name": "VITE_SUPABASE_URL",
       "class": "Public client configuration",
       "kind": "required dependency",

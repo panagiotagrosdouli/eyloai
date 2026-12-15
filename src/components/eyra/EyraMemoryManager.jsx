@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { getUsableSession, invalidateAuthentication, requireSupabase } from '@/lib/supabaseClient';
+import { environment } from '@/lib/config/env';
+import { sessionRequest, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
+import { createEyraMemoryForOwner } from '@/lib/eyra-memory-owner.mjs';
 
-import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT, verifyMemoryView, verifyMemoryConsent } from '@/lib/eyra-memory-view.mjs';
+import { MEMORY_CATEGORIES as CATEGORIES, MEMORY_LIST_LIMIT } from '@/lib/eyra-memory-view.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUTTON = 'min-h-11 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 const INPUT = 'min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm';
@@ -39,7 +42,14 @@ function MemoryForAccount({ accountId }) {
     const session = await getUsableSession({ required: true, validate: true, expectedUserId: accountId, signal });
     signal.throwIfAborted();
     if (session.user.id !== accountId) throw new Error('Account changed.');
-    return { owner: session.user.id, client: requireSupabase() };
+    const memory = createEyraMemoryForOwner({
+      ownerId: accountId, config: environment, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      request: (url, init, expectedUserId) => sessionRequest(url, init, {
+        auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
+      }),
+      readJson: readProtectedJson,
+    });
+    return { owner: session.user.id, memory };
   }, [accountId]);
 
   const run = useCallback(async (work, { resetOnFailure = false } = {}) => {
@@ -67,16 +77,10 @@ function MemoryForAccount({ accountId }) {
     }
   }, [accountId, ownerSession]);
 
-  const readMemory = useCallback(async ({ owner, client }, signal) => {
-    const [preference, saved] = await Promise.all([
-      client.from('eyra_memory_preferences').select('user_id,long_term_memory_enabled').eq('user_id', owner).abortSignal(signal).maybeSingle(),
-      client.from('eyra_memories').select('id,user_id,category,content,provenance,created_date,expires_at').eq('user_id', owner).order('updated_date', { ascending: false }).order('id', { ascending: false }).limit(MEMORY_LIST_LIMIT).abortSignal(signal),
-    ]);
+  const readMemory = useCallback(async ({ owner, memory }, signal) => {
+    const verified = await memory.read();
     await ownerSession(signal);
     signal.throwIfAborted();
-    if (preference.error) throw preference.error;
-    if (saved.error) throw saved.error;
-    const verified = verifyMemoryView(preference.data, saved.data, owner);
     setOwnerId(owner);
     setEnabled(verified.enabled);
     setMemories(verified.rows);
@@ -94,12 +98,10 @@ function MemoryForAccount({ accountId }) {
 
   async function changeConsent(next) {
     if (ownerId !== accountId) return;
-    await run(async ({ owner, client }, signal) => {
-      const { data, error: rpcError } = await client.rpc('set_eyra_memory_consent', { p_enabled: next }).abortSignal(signal);
+    await run(async ({ memory }, signal) => {
+      await memory.consent(next);
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (rpcError) throw rpcError;
-      verifyMemoryConsent(data, owner, next);
       setEnabled(next);
       if (!next) { setContent(''); setEditingId(null); }
       setNotice(next
@@ -115,20 +117,12 @@ function MemoryForAccount({ accountId }) {
     if (!trimmed || trimmed.length > 2000 || !CATEGORIES.includes(category)) {
       setError('Choose a category and enter 1–2,000 characters.'); return;
     }
-    await run(async ({ owner, client }, signal) => {
-      const query = editingId
-        ? client.from('eyra_memories').update({ category, content: trimmed }).eq('id', editingId).eq('user_id', owner)
-        : client.from('eyra_memories').insert({ user_id: owner, category, content: trimmed });
-      const { data, error: writeError } = await query.select('id,user_id,category,content,provenance,created_date,expires_at').abortSignal(signal).single();
+    await run(async ({ owner, memory }, signal) => {
+      await memory.save({ id: editingId, category, content: trimmed });
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (writeError) throw writeError;
-      if (!data || data.user_id !== owner || !UUID.test(data.id) || (editingId && data.id !== editingId)
-        || data.category !== category || data.content !== trimmed || data.provenance !== 'user_asserted') {
-        throw new Error('Memory save was not confirmed.');
-      }
       setContent(''); setEditingId(null);
-      await readMemory({ owner, client }, signal);
+      await readMemory({ owner, memory }, signal);
       signal.throwIfAborted();
       setNotice('Memory saved with user-asserted provenance.');
     }, { resetOnFailure: true });
@@ -136,14 +130,13 @@ function MemoryForAccount({ accountId }) {
 
   async function remove(id) {
     if (!UUID.test(id || '') || ownerId !== accountId) return;
-    await run(async ({ owner, client }, signal) => {
-      const { data, error: deleteError } = await client.from('eyra_memories').delete().eq('user_id', owner).eq('id', id).select('id').abortSignal(signal);
+    await run(async ({ memory }, signal) => {
+      await memory.remove(id);
       await ownerSession(signal);
       signal.throwIfAborted();
-      if (deleteError || !Array.isArray(data) || data.length !== 1 || data[0].id !== id) throw new Error('Memory deletion was not confirmed.');
       setMemories(rows => rows.filter(row => row.id !== id));
       if (editingId === id) { setEditingId(null); setContent(''); }
-      setNotice('Memory permanently deleted.');
+      setNotice('Memory entry deleted from saved memory. This does not remove conversation text.');
     }, { resetOnFailure: true });
   }
 

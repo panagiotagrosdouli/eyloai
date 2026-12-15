@@ -44,16 +44,18 @@ export async function probeReleaseTarget({ baseUrl, expectedCommit, fetcher = fe
   if (typeof billingRequired !== 'boolean' || (mode === 'identity-only' && !billingRequired)) throw new Error('Billing requirements apply only to a full smoke probe.');
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || (base.pathname !== '/' && base.pathname !== '')) throw new Error('Use a public HTTPS origin without credentials, paths or query parameters.');
-  if (!SHA.test(expectedCommit || '')) throw new Error('An exact reviewed commit is required.');
+  if (typeof expectedCommit !== 'string' || !SHA.test(expectedCommit)) throw new Error('An exact reviewed commit is required.');
   const identityOnly = mode === 'identity-only';
-  const paths = ['/release.json', '/api/deployment-status',
-    ...(identityOnly ? [] : ['/api/capabilities', DISCOVERY_PATH])];
-  const reads = await Promise.all(paths.map(async path => {
+  const identityPaths = ['/release.json', '/api/deployment-status'];
+  const readPaths = paths => Promise.all(paths.map(async path => {
     let status = null;
     try {
       const response = await fetcher(new URL(path, base), { headers: { accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
       status = response.status;
-      if (response.url && new URL(response.url).origin !== base.origin) throw new PublicProbeError('Cross-origin redirect cannot establish target identity.');
+      if (response.url && new URL(response.url).origin !== base.origin) {
+        await response.body?.cancel().catch(() => {});
+        throw new PublicProbeError('Cross-origin redirect cannot establish target identity.');
+      }
       if (!response.ok) {
         let code = '';
         if (path === DISCOVERY_PATH) {
@@ -65,13 +67,27 @@ export async function probeReleaseTarget({ baseUrl, expectedCommit, fetcher = fe
       return { path, status: response.status, value: await jsonBody(response), error: null };
     } catch (error) { return { path, status, value: null, error: error?.name === 'TimeoutError' ? 'Public probe timed out.' : error instanceof PublicProbeError ? error.message : 'Public endpoint unavailable.' }; }
   }));
-  const [manifest, deployment, capabilities, discovery] = reads;
-  const issues = reads.filter(read => read.error).map(read => `${read.path}: ${read.error}`);
-  const manifestSha = typeof manifest.value?.git_commit === 'string' && SHA.test(manifest.value.git_commit) ? manifest.value.git_commit : null;
-  const deploymentSha = typeof deployment.value?.deployment_sha === 'string' && SHA.test(deployment.value.deployment_sha) ? deployment.value.deployment_sha : null;
-  const identityVerified = manifestSha === expectedCommit && deploymentSha === expectedCommit && deployment.value?.provenance_verified === true;
-  if (!identityVerified) issues.push('Browser manifest and server deployment provenance do not establish the reviewed commit.');
-  const flags = identityOnly ? null : Object.fromEntries(CAPABILITIES.map(key => [
+  const identify = ([manifest, deployment]) => {
+    const manifestSha = typeof manifest.value?.git_commit === 'string' && SHA.test(manifest.value.git_commit) ? manifest.value.git_commit : null;
+    const deploymentSha = typeof deployment.value?.deployment_sha === 'string' && SHA.test(deployment.value.deployment_sha) ? deployment.value.deployment_sha : null;
+    return { manifestSha, deploymentSha, verified: manifestSha === expectedCommit && deploymentSha === expectedCommit && deployment.value?.provenance_verified === true };
+  };
+  const initialReads = await readPaths(identityPaths);
+  const initial = identify(initialReads);
+  const issues = initialReads.filter(read => read.error).map(read => `${read.path}: ${read.error}`);
+  if (!initial.verified) issues.push('Browser manifest and server deployment provenance do not establish the reviewed commit.');
+  // Never consume discovery quota on a target that does not match the candidate.
+  const smokeAttempted = !identityOnly && initial.verified;
+  const sampleReads = smokeAttempted ? await readPaths(['/api/capabilities', DISCOVERY_PATH]) : [];
+  const [capabilities, discovery] = sampleReads;
+  issues.push(...sampleReads.filter(read => read.error).map(read => `${read.path}: ${read.error}`));
+  // Bracket the sample so a deployment change or unavailable postflight fails closed.
+  const finalReads = smokeAttempted ? await readPaths(identityPaths) : [];
+  const final = smokeAttempted ? identify(finalReads) : null;
+  if (final && !final.verified) issues.push('Deployment identity could not be re-established after the smoke sample.');
+  issues.push(...finalReads.filter(read => read.error).map(read => `Postflight ${read.path}: ${read.error}`));
+  const identityVerified = initial.verified && (!smokeAttempted || final.verified);
+  const flags = !smokeAttempted ? null : Object.fromEntries(CAPABILITIES.map(key => [
     key, typeof capabilities?.value?.[key] === 'boolean' ? capabilities.value[key] : null,
   ]));
   const requiredCapabilities = identityOnly ? [] : billingRequired ? ['ai', 'contact', 'billing'] : ['ai', 'contact'];
@@ -80,19 +96,25 @@ export async function probeReleaseTarget({ baseUrl, expectedCommit, fetcher = fe
     if (Object.values(flags).some(value => value === null)) issues.push('Capabilities response does not match the public boolean contract.');
     for (const key of requiredCapabilities) if (flags[key] !== true) issues.push(`${key} is not reported configured; real provider acceptance is still required even when configured.`);
     discoveryAvailable = !discovery?.error && Array.isArray(discovery?.value?.results)
-      && discovery.value.results.some(record => typeof record?.id === 'string' && record.id.length > 0
+      && discovery.value.results.some(record => typeof record?.id === 'string' && record.id.trim().length > 0
         && typeof record.title === 'string' && record.title.trim().length > 0);
     if (!discoveryAvailable && !discovery?.error) issues.push('Discovery did not return a scholarly record for the public smoke query.');
   }
   const limits = 'This does not verify project ownership, Auth, RLS, Storage, scientific relevance, legal acceptance or authorize any write.';
-  return { schema_version: 1, scope: 'public-readonly', probe_mode: mode, target_origin: base.origin, expected_commit: expectedCommit, observed_manifest_sha: manifestSha, observed_deployment_sha: deploymentSha,
-    identity_verified: identityVerified, configured_capabilities: flags, discovery_available: discoveryAvailable,
+  return { schema_version: 1, scope: 'public-readonly', probe_mode: mode, target_origin: base.origin, expected_commit: expectedCommit, observed_manifest_sha: initial.manifestSha, observed_deployment_sha: initial.deploymentSha,
+    postflight_manifest_sha: final?.manifestSha ?? null, postflight_deployment_sha: final?.deploymentSha ?? null,
+    smoke_attempted: smokeAttempted, identity_verified: identityVerified, configured_capabilities: flags, discovery_available: discoveryAvailable,
     required_capabilities: requiredCapabilities, excluded_capabilities: identityOnly ? CAPABILITIES.slice() : billingRequired ? [] : ['billing'],
     decision: issues.length ? 'PROBE_FAILED' : 'PROBE_PASSED',
     market_readiness_proven: false, production_authorized: false,
     note: (identityOnly ? 'Public GET manifest and server provenance only. Capabilities and scholarly discovery were not run. '
-      : 'Public GET identity/configuration and one scholarly smoke query only. The query consumes normal discovery quota. ') + limits,
-    endpoints: reads.map(({ path, status, error }) => ({ path, status, error })), issues };
+      : smokeAttempted ? 'Public GET identity/configuration and one scholarly smoke query only. The query consumes normal discovery quota. '
+        : 'Smoke sample skipped because the initial deployment identity was not established. ') + limits,
+    endpoints: [
+      ...initialReads.map(({ path, status, error }) => ({ path, status, error, phase: 'preflight' })),
+      ...sampleReads.map(({ path, status, error }) => ({ path, status, error, phase: 'sample' })),
+      ...finalReads.map(({ path, status, error }) => ({ path, status, error, phase: 'postflight' })),
+    ], issues };
 }
 
 const SOURCE_PROBES = ['openalex_works', 'crossref', 'europe_pmc', 'arxiv', 'semantic_scholar'];

@@ -108,7 +108,7 @@ function OwnedSettings({ ownerId }) {
   const importEpoch = useRef(0);
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; importEpoch.current += 1; };
+    return () => { alive.current = false; importEpoch.current += 1; exportOperation.current?.abort(); exportOperation.current = null; };
   }, []);
   useEffect(() => {
     let active = true;
@@ -195,18 +195,25 @@ function OwnedSettings({ ownerId }) {
 
   const exportCloudWorkspace = async () => {
     if (!alive.current || exportOperation.current) return;
-    const operation = {}; exportOperation.current = operation;
+    const operation = new AbortController(); exportOperation.current = operation;
+    const signal = operation.signal;
+    let subscription;
     setExportingWorkspace(true);
     try {
       // Verify the identity with Supabase Auth; never trust the Settings
       // component's cached profile, a local-storage user ID or a form value.
-      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       const client = requireSupabase();
+      // Stop an in-flight export even if another account signs in and back out before the next page.
+      subscription = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || (event !== 'INITIAL_SESSION' && session?.user?.id !== ownerId)) operation.abort();
+      }).data.subscription;
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       const userId = session.user.id;
       const profileResponse = await client.from('profiles')
         .select('user_id,data,created_date,updated_date')
         .eq('user_id', userId)
-        .maybeSingle();
+        .abortSignal(signal).maybeSingle();
+      signal.throwIfAborted();
       if (profileResponse.error) throw new Error('Could not load your workspace profile.');
       if (profileResponse.data && profileResponse.data.user_id !== userId) {
         throw new Error('Unexpected profile ownership. No file was created.');
@@ -217,12 +224,18 @@ function OwnedSettings({ ownerId }) {
         email: session.user.email || '',
         userMetadata: session.user.user_metadata || null,
         profile: profileResponse.data || null,
-        fetchPage: (table, page) => fetchWorkspaceExportPage(client, table, page),
+        signal,
+        fetchPage: async (table, page) => {
+          const current = await getUsableSession({ required: true, expectedUserId: ownerId, signal });
+          assertWorkspaceExportOwner(userId, current?.user);
+          return fetchWorkspaceExportPage(client, table, page);
+        },
       });
       // A shared browser can switch accounts while this potentially long
       // export is collecting pages. Revalidate the current server-confirmed
       // account before any personal-data file is generated or downloaded.
-      const currentSession = await getUsableSession({ required: true, validate: true });
+      const currentSession = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      signal.throwIfAborted();
       assertWorkspaceExportOwner(userId, currentSession?.user);
       if (!alive.current || exportOperation.current !== operation || userId !== ownerId) return;
 
@@ -251,7 +264,7 @@ function OwnedSettings({ ownerId }) {
             description: 'Your saved research records were exported to this device. Keep the JSON file private.',
           });
     } catch (error) {
-      if (alive.current) toast({
+      if (alive.current && exportOperation.current === operation && !signal.aborted) toast({
         title: 'Workspace export could not be completed',
         description: error?.code === 'WORKSPACE_EXPORT_SIZE_LIMIT'
           ? 'The export exceeds the 50 MiB safety limit. Contact support for another way to access your data. No partial file was downloaded.'
@@ -259,6 +272,7 @@ function OwnedSettings({ ownerId }) {
         variant: 'destructive',
       });
     } finally {
+      subscription?.unsubscribe();
       if (exportOperation.current === operation) { exportOperation.current = null; if (alive.current) setExportingWorkspace(false); }
     }
   };
@@ -325,13 +339,13 @@ function OwnedSettings({ ownerId }) {
         return (
           <div>
             <SectionHeader title="Profile" desc="Your identity on EYLO. A complete profile helps EYRA personalize everything." />
-            <div className="p-5 rounded-xl border border-border bg-card flex items-center gap-4">
+            <div className="p-5 rounded-xl border border-border bg-card flex flex-wrap items-center gap-4">
               <div className="w-14 h-14 rounded-2xl eyra-gradient flex items-center justify-center flex-shrink-0">
                 <span className="text-white text-2xl font-bold">{(user?.full_name || user?.email || 'U')[0].toUpperCase()}</span>
               </div>
               <div>
-                <p className="font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
+                <p className="break-words font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
+                <p className="break-all text-xs text-muted-foreground">{user?.email}</p>
               </div>
               <Link to="/profile" className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-xs font-medium hover:bg-secondary transition-colors">
                 Edit Profile <ChevronRight size={12} />
@@ -608,6 +622,7 @@ function OwnedSettings({ ownerId }) {
                   <Download size={14} aria-hidden="true" />
                   {exportingWorkspace ? 'Preparing your workspace…' : 'Download saved workspace'}
                 </button>
+                {exportingWorkspace && <button type="button" className="ml-2 min-h-10 rounded-lg border border-border px-3 text-xs" onClick={() => { exportOperation.current?.abort(); toast({ title: 'Workspace export cancelled', description: 'No workspace file was downloaded.' }); }}>Cancel export</button>}
               </div>
               <Link to="/account-deletion" className="block rounded-xl border border-destructive/30 p-4 text-sm font-semibold text-destructive">Review permanent account deletion</Link>
               <div className="rounded-xl border border-border bg-secondary/20 p-4 text-xs leading-6 text-muted-foreground">

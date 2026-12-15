@@ -1,6 +1,4 @@
-import { isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
-
-const CITATION_ID = /^(?:P|R|I|F)\d+$/;
+import { uniqueEyraSourceRecords } from './eyra-citation-ids.mjs';
 
 /**
  * A citation chip means the answer references a retrieved record. It does NOT
@@ -11,18 +9,11 @@ const CITATION_ID = /^(?:P|R|I|F)\d+$/;
  * @returns {{items: Array<{id:string,title:string,url:string,kind:string,scope:string,meta:string}>, hiddenCount:number, summary:string}}
  */
 export function describeEyraCitedEvidence(sources) {
-  const records = Array.isArray(sources) ? sources.slice(0, 80) : [];
-  const seen = new Set();
+  const records = uniqueEyraSourceRecords(sources).slice(0, 80);
   const items = [];
-  let hiddenCount = 0;
+  const hiddenCount = Array.isArray(sources) ? sources.length - records.length : 0;
   for (const source of records) {
-    const id = typeof source?.id === 'string' ? source.id : '';
-    const url = typeof source?.url === 'string' ? source.url : '';
-    if (!CITATION_ID.test(id) || !isSafeEyraSourceUrl(url) || seen.has(id)) {
-      hiddenCount++;
-      continue;
-    }
-    seen.add(id);
+    const { id, url } = source;
     const kind = id[0] === 'P' ? 'Publication' : id[0] === 'F' ? 'Funding record' : id[0] === 'R' ? 'Researcher profile' : 'Institution record';
     const scope = id[0] === 'P'
       ? 'Bibliographic/abstract record only; full text and claim support not independently verified'
@@ -38,7 +29,6 @@ export function describeEyraCitedEvidence(sources) {
       scope,
     });
   }
-  if (Array.isArray(sources) && sources.length > records.length) hiddenCount += sources.length - records.length;
   const summary = !items.length
     ? 'No linked retrieved records. Check claims against independent sources.'
     : `${items.length} linked retrieved ${items.length === 1 ? 'record' : 'records'}. Links and citation IDs are checked; scientific claims, full texts, eligibility and metadata accuracy are not independently verified.`;

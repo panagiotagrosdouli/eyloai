@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -32,6 +32,15 @@ const FILTERS = [
 
 export default function Projects() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private projects.</div>;
+  return <OwnedProjects key={user.id} user={user} />;
+}
+
+function OwnedProjects({ user }) {
+  const active = useRef(true);
+  const loadEpoch = useRef(0);
+  const mutation = useRef(null);
+  const [uncertainCreate, setUncertainCreate] = useState(false);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
@@ -52,11 +61,13 @@ export default function Projects() {
   const { toast } = useToast();
 
   useEffect(() => {
+    active.current = true;
     setProjects([]);
     setHasMoreProjects(false);
     setLoadingMore(false);
     if (user?.id) void loadProjects(user.id);
     else setLoading(false);
+    return () => { active.current = false; loadEpoch.current += 1; mutation.current = null; };
   }, [user?.id]);
 
   useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
@@ -77,70 +88,88 @@ export default function Projects() {
   }, [searchParams, setSearchParams]);
 
   const loadProjects = async (ownerId = user?.id) => {
-    if (!ownerId || ownerId !== user?.id) return;
+    if (!ownerId || ownerId !== user?.id || !active.current) return;
+    const epoch = ++loadEpoch.current;
+    setLoadingMore(false);
     setLoading(true);
     setLoadError('');
-    setError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects([]);
       setHasMoreProjects(false);
       setLoadError(failure?.message || 'Projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoading(false);
+      if (ownerId === user?.id && active.current && epoch === loadEpoch.current) setLoading(false);
     }
   };
 
   const loadOlderProjects = async () => {
     const ownerId = user?.id;
-    if (!ownerId || loadingMore || !hasMoreProjects) return;
+    if (!ownerId || !active.current || loading || loadingMore || !hasMoreProjects) return;
+    const epoch = ++loadEpoch.current;
     setLoadingMore(true);
     setLoadError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, projects.length, ownerId);
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects(current => {
         const existingIds = new Set(current.map(project => project.id));
         return [...current, ...page.items.filter(project => !existingIds.has(project.id))];
       });
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setLoadError(failure?.message || 'Older projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoadingMore(false);
+      if (ownerId === user?.id && active.current && epoch === loadEpoch.current) setLoadingMore(false);
     }
   };
 
   const createProject = async () => {
-    if (!newTitle.trim() || !newGoal.trim()) return;
+    if (!active.current || mutation.current || uncertainCreate || !newTitle.trim() || !newGoal.trim()) return;
+    const ownerId = user.id;
+    const operation = {};
+    mutation.current = operation;
     setWorking(true);
     setError('');
     try {
-      await base44.entities.Project.create({
-        title: newTitle.trim(),
-        goal: newGoal.trim(),
-        milestones: newMilestones.trim(),
-        tasks: newTasks.trim(),
-        status: 'active',
-      });
+      const payload = { title: newTitle.trim(), goal: newGoal.trim(), milestones: newMilestones.trim(), tasks: newTasks.trim(), status: 'active' };
+      const saved = await base44.entities.Project.create(payload, ownerId);
+      if (!active.current || mutation.current !== operation) return;
+      if (typeof saved?.id !== 'string' || !saved.id || Object.keys(payload).some(key => saved[key] !== payload[key])) {
+        throw new Error('Project creation receipt could not be verified.');
+      }
       setNewTitle(''); setNewGoal(''); setNewMilestones(''); setNewTasks('');
       setSelectedTemplate(null); setShowTemplates(true); setShowNew(false);
-      await loadProjects();
-      toast({ title: 'Project created' });
+      await loadProjects(ownerId);
+      if (active.current && mutation.current === operation) toast({ title: 'Project created' });
     } catch (createError) {
-      setError(createError?.message || 'Project could not be created.');
+      if (!active.current || mutation.current !== operation) return;
+      setError('Project creation could not be confirmed. Your draft is retained. Check saved projects before retrying.');
+      setUncertainCreate(true);
     } finally {
-      setWorking(false);
+      if (mutation.current === operation) { mutation.current = null; setWorking(false); }
+    }
+  };
+
+  const reviewCreate = async () => {
+    if (!active.current || mutation.current || !uncertainCreate) return;
+    await loadProjects(user.id);
+    // Refresh alone is not proof of non-creation: the list is bounded.
+    if (active.current && window.confirm('Have you checked saved projects, including older entries, for the previous creation? Retrying may create a duplicate.')) {
+      setUncertainCreate(false);
+      setError('');
     }
   };
 
   const applyTemplate = (t) => {
+    if (mutation.current || uncertainCreate) return;
+    if ((newGoal.trim() || newMilestones.trim() || newTasks.trim()) && !window.confirm('Replace the current goal, milestones and tasks with this template?')) return;
     setSelectedTemplate(t);
     setNewGoal(t.goal);
     setNewMilestones(t.milestones);
@@ -149,6 +178,8 @@ export default function Projects() {
   };
 
   const resetForm = () => {
+    if (mutation.current || uncertainCreate) return;
+    if ((newTitle.trim() || newGoal.trim() || newMilestones.trim() || newTasks.trim()) && !window.confirm('Discard this project draft?')) return;
     setShowNew(false);
     setSelectedTemplate(null);
     setShowTemplates(true);
@@ -158,13 +189,22 @@ export default function Projects() {
   const deleteProject = async (id, e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!window.confirm('Delete this project? This cannot be undone.')) return;
+    if (!active.current || mutation.current || !window.confirm('Delete this project? This cannot be undone.')) return;
+    const ownerId = user.id;
+    const operation = {};
+    mutation.current = operation;
+    setWorking(true);
     try {
-      await base44.entities.Project.delete(id);
-      setProjects(prev => prev.filter(p => p.id !== id));
-      toast({ title: 'Project deleted' });
+      const receipt = await base44.entities.Project.delete(id, ownerId);
+      if (!active.current || mutation.current !== operation) return;
+      if (receipt?.id !== id) throw new Error('Deletion receipt could not be verified.');
+      await loadProjects(ownerId);
+      if (active.current && mutation.current === operation) toast({ title: 'Project deleted' });
     } catch (deleteError) {
-      toast({ title: 'Could not delete project', description: deleteError?.message || 'Please try again.', variant: 'destructive' });
+      if (!active.current || mutation.current !== operation) return;
+      toast({ title: 'Deletion not confirmed', description: 'Reload saved projects before retrying.', variant: 'destructive' });
+    } finally {
+      if (mutation.current === operation) { mutation.current = null; setWorking(false); }
     }
   };
 
@@ -241,7 +281,7 @@ export default function Projects() {
 
             {/* Template picker */}
             {showTemplates && (
-              <ProjectTemplates onSelect={applyTemplate} onClose={() => setShowTemplates(false)} />
+              <ProjectTemplates disabled={working || uncertainCreate} onSelect={applyTemplate} onClose={() => setShowTemplates(false)} />
             )}
 
             {/* Selected template badge */}
@@ -257,6 +297,7 @@ export default function Projects() {
               <label htmlFor="new-project-title" className="block text-sm font-medium text-foreground">Project title <span aria-hidden="true">*</span></label>
               <input
                 id="new-project-title"
+                disabled={working || uncertainCreate}
                 type="text"
                 required
                 maxLength={180}
@@ -269,6 +310,7 @@ export default function Projects() {
               <label htmlFor="new-project-goal" className="block text-sm font-medium text-foreground">Research goal <span aria-hidden="true">*</span></label>
               <textarea
                 id="new-project-goal"
+                disabled={working || uncertainCreate}
                 required
                 value={newGoal}
                 onChange={e => setNewGoal(e.target.value)}
@@ -281,6 +323,7 @@ export default function Projects() {
                   <label htmlFor="new-project-milestones" className="block text-sm font-medium text-foreground">Milestones</label>
                   <textarea
                     id="new-project-milestones"
+                disabled={working || uncertainCreate}
                     value={newMilestones}
                     onChange={e => setNewMilestones(e.target.value)}
                     placeholder="Milestones..."
@@ -290,6 +333,7 @@ export default function Projects() {
                   <label htmlFor="new-project-tasks" className="block text-sm font-medium text-foreground">Tasks</label>
                   <textarea
                     id="new-project-tasks"
+                disabled={working || uncertainCreate}
                     value={newTasks}
                     onChange={e => setNewTasks(e.target.value)}
                     placeholder="Tasks..."
@@ -298,10 +342,11 @@ export default function Projects() {
                   />
                 </>
               )}
+              {uncertainCreate && <button type="button" disabled={working || loading} onClick={() => void reviewCreate()} className="min-h-11 rounded-lg border border-border px-3 text-sm">Review previous creation before retrying</button>}
               <div className="flex items-center gap-2">
                 <button
                   onClick={createProject}
-                  disabled={!newTitle.trim() || !newGoal.trim() || working}
+                  disabled={!newTitle.trim() || !newGoal.trim() || working || uncertainCreate}
                   className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-40"
                 >
                   {working ? 'Creating…' : 'Create Project'}
@@ -416,6 +461,7 @@ export default function Projects() {
                 </Link>
                 <button
                   onClick={(e) => deleteProject(p.id, e)}
+                  disabled={working}
                   aria-label={`Delete ${p.title}`}
                   className="absolute top-3.5 right-3.5 p-1.5 rounded-lg hover:bg-destructive/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                 >

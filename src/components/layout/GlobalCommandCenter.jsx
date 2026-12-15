@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
-import { useNavigate } from 'react-router-dom';
-import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
+import { contextualToolPath } from "@/lib/product-destinations.mjs";
+import { useLocation, useNavigate } from 'react-router-dom';
+import { DIRECTORY, toolHref, directoryKeywordsByPath, scoreNavigationSearch } from '@/lib/product-directory.mjs';
+import { selectCommandReturnFocus } from '@/lib/navigation/command-focus.mjs';
 import {
   BookOpen, FolderOpen, History, Lightbulb, Plus, Search,
   Settings, Sparkles, Users, Video, X, Award,
@@ -28,12 +30,14 @@ const COMMANDS = [
   { group: 'Actions', label: 'New project', path: '/projects?new=1', icon: Plus, keywords: 'create' },
   { group: 'Actions', label: 'New search', path: '/home', icon: Search, keywords: 'discover literature evidence' },
   { group: 'Actions', label: 'Save an idea', path: '/ideas?new=1', icon: Lightbulb, keywords: 'capture' },
-  { group: 'Intelligence', label: 'Ask EYRA', action: 'eyra', icon: Sparkles, keywords: 'ai assistant reason' },
+  { group: 'Intelligence', label: 'Ask EYRA', action: 'eyra', icon: Sparkles, keywords: 'ai assistant reason EYLO Agent EYLO AI Workspace Command Center' },
 ];
 
 // Keep the curated quick actions first; discover the full canonical directory when searching.
 const existingPaths = new Set(COMMANDS.map(item => item.path).filter(Boolean));
-const directoryCommands = DIRECTORY.filter(item => !existingPaths.has(toolHref(item))).map(item => ({
+const keywordsByPath = directoryKeywordsByPath(DIRECTORY);
+const commandKeywords = item => [item.keywords, keywordsByPath.get(item.path)].filter(Boolean).join(' ');
+const directoryCommands = DIRECTORY.filter(item => item.slug !== 'eyra' && !existingPaths.has(toolHref(item))).map(item => ({
   group: 'Tools', label: String(item.title), path: toolHref(item), action: undefined, icon: BookOpen,
   keywords: [item.category, item.description, item.slug].join(' '),
 }));
@@ -46,6 +50,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   const returnFocusRef = useRef(null);
   const closeReasonRef = useRef('dismiss');
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => { if (open) setQuery(''); }, [open]);
 
@@ -58,7 +63,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       window.dispatchEvent(new Event('eylo:open-eyra'));
       return;
     }
-    navigate(command.path);
+    navigate(contextualToolPath(command.path, pathname));
   };
   const searchActions = query.trim().length >= 2
     ? [
@@ -79,7 +84,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
         <Dialog.Content aria-modal="true" aria-describedby={undefined}
-          className="fixed left-1/2 top-[12vh] z-[101] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50"
+          className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-[101] flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px))-max(0.75rem,env(safe-area-inset-bottom,0px)))] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50 sm:top-[min(12dvh,6rem)] sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)]"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
             closeReasonRef.current = 'dismiss';
@@ -91,22 +96,22 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
           onCloseAutoFocus={event => {
             event.preventDefault();
             if (closeReasonRef.current === 'handoff') return;
-            const opener = returnFocusRef.current;
-            if (closeReasonRef.current === 'dismiss' && opener instanceof HTMLElement
-                && opener.isConnected && opener.getClientRects().length) {
-              opener.focus({ preventScroll: true });
-            } else {
-              document.getElementById('main-content')?.focus({ preventScroll: true });
-            }
+            const target = selectCommandReturnFocus({
+              reason: closeReasonRef.current,
+              opener: returnFocusRef.current,
+              triggers: Array.from(document.querySelectorAll('[data-eylo-command-trigger]')),
+              main: document.getElementById('main-content'),
+            });
+            target?.focus({ preventScroll: true });
           }}>
         <Dialog.Title className="sr-only">EYLO command center</Dialog.Title>
-        <Command label="EYLO command center" loop shouldFilter>
-          <div className="flex items-center gap-3 border-b border-border px-4">
+        <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="flex min-h-0 flex-col">
+          <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             <Command.Input ref={inputRef} value={query} onValueChange={setQuery} placeholder="Search or jump to…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
-            <Dialog.Close type="button" aria-label="Close command center" className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"><X size={15} aria-hidden="true" /></Dialog.Close>
+            <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
-          <Command.List className="max-h-[min(65vh,32rem)] overflow-y-auto p-2">
+          <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</Command.Empty>
             {searchActions.length > 0 && (
               <Command.Group heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
@@ -121,7 +126,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
                 {availableCommands.filter(item => item.group === group).map(item => {
                   const Icon = item.icon;
                   return (
-                    <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${item.keywords}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+                    <Command.Item key={`${item.group}-${item.label}`} value={`${item.label} ${commandKeywords(item)}`} onSelect={() => selectCommand(item)} disabled={item.action === 'eyra' && !aiAvailable} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-foreground aria-selected:bg-secondary aria-selected:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
                       <Icon size={15} className="text-muted-foreground" aria-hidden="true" />
                       <span className="flex-1">{item.label}</span>
                       {item.action === 'eyra' && !aiAvailable && <span className="text-xs text-muted-foreground">Unavailable</span>}
@@ -131,7 +136,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
               </Command.Group>
             ))}
           </Command.List>
-          <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <div className="hidden shrink-0 items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:flex">
             <span>Move with ↑ ↓ · Open with ↵</span><span className="font-mono">ESC</span>
           </div>
         </Command>

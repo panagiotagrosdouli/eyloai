@@ -71,3 +71,36 @@ export function noteToMarkdown(note) {
 export function sameNoteSelection(selected, targetId, currentEpoch, targetEpoch) {
   return (selected?.id ?? null) === (targetId ?? null) && currentEpoch === targetEpoch;
 }
+
+/** Only bounded, typed browser drafts may enter the editor. Recovered drafts
+ * always require explicit review before any remote write. */
+export function parseNoteRecovery(value) {
+  const editor = value?.editor;
+  if (value?.version !== 1 || !editor || typeof editor !== 'object' || Array.isArray(editor)
+    || typeof editor.title !== 'string' || editor.title.length > NOTE_LIMITS.title
+    || typeof editor.content !== 'string' || editor.content.length > NOTE_LIMITS.content
+    || !Array.isArray(editor.tags) || editor.tags.length > NOTE_LIMITS.tags
+    || editor.tags.some(tag => typeof tag !== 'string' || tag.length > NOTE_LIMITS.tag)
+    || typeof editor.project_id !== 'string' || editor.project_id.length > 100
+    || typeof value.tagInput !== 'string' || value.tagInput.length > 1300) return null;
+  return { editor: { title: editor.title, content: editor.content, tags: [...editor.tags], project_id: editor.project_id },
+    tagInput: value.tagInput, uncertain: value.uncertain === true, requiresReview: true };
+}
+
+export function canAutoSaveNote({ noteId, dirty, paused, saving, title }) {
+  return Boolean(noteId && dirty && !paused && !saving && typeof title === 'string' && title.trim());
+}
+
+/** Verify the stored note before removing its recoverable editor draft. */
+export function verifyNoteSaveReceipt(saved, intended, targetId = null) {
+  if (!saved || typeof saved.id !== 'string' || !saved.id
+    || (targetId && saved.id !== targetId)
+    || !Number.isSafeInteger(saved.version) || saved.version < 1
+    || typeof saved.updated_date !== 'string' || !Number.isFinite(Date.parse(saved.updated_date))
+    || saved.title !== intended.title || saved.content !== intended.content
+    || !Array.isArray(saved.tags) || JSON.stringify(saved.tags) !== JSON.stringify(intended.tags)
+    || saved.project_id !== intended.project_id) {
+    throw new Error('Note save could not be confirmed. Your draft remains here.');
+  }
+  return saved;
+}
