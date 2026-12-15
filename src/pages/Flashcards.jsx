@@ -6,7 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck, reconcileFlashcardReload } from '@/lib/flashcards-domain.mjs';
-import { parseFlashcardTsv } from '@/lib/flashcard-tsv-import.mjs';
+import { parseFlashcardTsv, exportFlashcardTsv } from '@/lib/flashcard-tsv-import.mjs';
 
 const EMPTY_DECK = { title: '', description: '', course: '', project_id: '', cards: [] };
 const copyDeck = deck => ({ ...EMPTY_DECK, ...(deck || {}), project_id: deck?.project_id || '', cards: Array.isArray(deck?.cards) ? deck.cards.map(card => ({ ...card })) : [] });
@@ -162,6 +162,23 @@ function OwnedFlashcards() {
       setNotice('Imported cards are in a new unsaved deck. Review them and choose Save deck to persist.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The cards could not be imported. Current work is unchanged.');
+    }
+  };
+
+  const exportSavedDeck = () => {
+    if (!ownerRef.current || ownerRef.current !== user?.id || operationRef.current || loadingRef.current || !selected || dirty || reviewQueue.length > 0) return;
+    try {
+      const text = exportFlashcardTsv(selected.cards);
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/tab-separated-values;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'eylo-flashcards.tsv';
+      document.body.append(anchor);
+      try { anchor.click(); } finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      setError('');
+      setNotice('Export prepared locally. Only front and back text is included; review progress and account data are not included.');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The deck could not be exported.');
     }
   };
 
@@ -340,6 +357,10 @@ function OwnedFlashcards() {
             </fieldset>
           </section>
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={loading || saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, reviewDay).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
+            {selected && <div className="mb-4 space-y-1 rounded-lg border border-border p-3">
+              <button type="button" onClick={exportSavedDeck} disabled={dirty || !selected.cards?.length} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50">Export saved cards (TSV)</button>
+              <p className="text-xs text-muted-foreground">Save edits before exporting. This local file includes card text only, not review history or identifiers. Review private content before sharing. Intended for re-import as a new deck; text that cannot be represented safely is rejected.</p>
+            </div>}
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Deck title<input required maxLength={120} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Cell biology" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground">Course<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Optional course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<textarea maxLength={2000} rows={2} value={editor.description} onChange={event => setEditor(current => ({ ...current, description: event.target.value }))} placeholder="What this deck covers" className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Project link<select value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{projectNames.get(project.id)}</option>)}</select></label></div>
             <div className="mt-5 border-t border-border pt-4"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Cards <span className="font-normal text-muted-foreground">({editor.cards.length}/500)</span></h3><button type="button" onClick={addCard} disabled={!selected || editor.cards.length >= 500} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium disabled:opacity-50"><Plus size={13} /> Add card</button></div>
               {!selected && <p className="mb-3 text-[11px] text-muted-foreground">Save the deck before adding cards.</p>}
