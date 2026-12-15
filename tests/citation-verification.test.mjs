@@ -170,3 +170,36 @@ test('presentation never portrays matching bibliographic metadata as scientific 
   assert.equal(citationVerificationPresentation(notice).tone, 'warning');
   assert.equal(citationVerificationPresentation(compareCitationMetadata({}, crossref)).label, 'Metadata unverified');
 });
+
+
+test('empty normalized titles and malformed title shapes cannot produce verified metadata', () => {
+  for (const [savedTitle, sourceTitle] of [['...', ['!!!']], ['A', 'A Trial Results'], [42, [42]], ['[object Object]', [{}]]]) {
+    const result = compareCitationMetadata({ ...saved, title: savedTitle }, { ...crossref, title: sourceTitle });
+    assert.equal(result.status, 'Partially verified');
+    assert.equal(result.fields.find(item => item.label === 'Title').status, 'unavailable');
+  }
+});
+
+test('publication years require valid four-digit values and fall back only to a valid source date', () => {
+  for (const year of [true, [2024], '2.024e3', 999, 2024.5]) {
+    const result = compareCitationMetadata({ ...saved, year }, crossref);
+    assert.equal(result.status, 'Partially verified');
+    assert.equal(result.fields.find(item => item.label === 'Publication year').status, 'unavailable');
+  }
+  const valid = compareCitationMetadata({ ...saved, year: '2024' }, {
+    ...crossref, published: { 'date-parts': [[[]]] }, 'published-online': { 'date-parts': [[2024]] },
+  });
+  assert.equal(valid.status, 'Verified');
+  const invalid = compareCitationMetadata(saved, { ...crossref, published: { 'date-parts': [[true]] } });
+  assert.equal(invalid.fields.find(item => item.label === 'Publication year').status, 'unavailable');
+});
+
+test('compound family names compare all surname tokens rather than the last token alone', () => {
+  const record = { ...crossref, author: [{ given: 'Alice', family: 'van Vries' }] };
+  assert.equal(compareCitationMetadata({ ...saved, authors: 'Alice van Vries, Bob Jones' }, record).status, 'Verified');
+  const mismatch = compareCitationMetadata({ ...saved, authors: 'Alice de Vries, Bob Jones' }, record);
+  assert.equal(mismatch.status, 'Partially verified');
+  assert.equal(mismatch.fields.find(item => item.label === 'First author surname').status, 'mismatch');
+  const malformed = compareCitationMetadata(saved, { ...crossref, author: [{ family: ['Smith'] }] });
+  assert.equal(malformed.fields.find(item => item.label === 'First author surname').status, 'unavailable');
+});
