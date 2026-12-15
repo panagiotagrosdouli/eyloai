@@ -27,6 +27,7 @@ export default function ReviewSynthesisReadiness({protocol,papers,userId}) {
     <p className="mt-1 text-xs text-muted-foreground">A checklist from the saved review protocol. Not a scientific readiness score.</p>
     {!readiness.available?<p role="status" className="mt-3 text-sm text-muted-foreground">{readiness.reason}</p>:<>
       <p className="mt-3 text-sm">{readiness.counts.fullTextIncluded} full-text-included publications · {readiness.counts.appraisedPublications} appraised · {readiness.counts.extractedPublications} with complete extraction · {readiness.counts.resultRecords} result records</p>
+      <p className="mt-2 text-sm text-muted-foreground">{readiness.counts.loadedWithoutScreening} loaded library publications without a screening record for this review. These are not automatically candidates or pending eligibility decisions.</p>
       {readiness.tasks.length?<><ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{(ai?priority.tasks:readiness.tasks).map(task=><li key={task.id}>{task.label}</li>)}</ol>
       <button type="button" disabled={busy||!userId} onClick={prioritize} className="mt-3 min-h-11 rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">{busy?'Prioritizing…':'Ask EYRA to prioritize checklist'}</button>
       {ai&&<p role="status" className="mt-2 text-xs text-muted-foreground">EYRA suggested an order for the same checklist. No task has been completed or dispatched.</p>}
