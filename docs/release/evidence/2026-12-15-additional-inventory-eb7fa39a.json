@@ -1,0 +1,173 @@
+{
+  "checked_commit": "eb7fa39ad7475dc22739deb90f1f62acbf8693c8",
+  "scope": "Partial additional source inventory only",
+  "method": "Read canonical adjacent-route mappings, named embedded component paths and seven exact migration files. Checked tree existence and literal public CREATE TABLE/ENABLE RLS declarations. No SQL or runtime checks executed.",
+  "features": [
+    {
+      "name": "Executive briefing",
+      "source": "src/pages/ExecutiveBriefing.jsx",
+      "route": "/briefing",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Challenges",
+      "source": "src/pages/Challenges.jsx",
+      "route": "/challenges",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Grant proposal builder",
+      "source": "src/pages/GrantBuilder.jsx",
+      "route": "/grant-builder",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Search history",
+      "source": "src/pages/History.jsx",
+      "route": "/history",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Idea vault",
+      "source": "src/pages/IdeaVault.jsx",
+      "route": "/ideas",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Impact predictor",
+      "source": "src/pages/ImpactPredictor.jsx",
+      "route": "/labs/impact",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Research landscape",
+      "source": "src/pages/ResearchBattlefield.jsx",
+      "route": "/labs/research-landscape",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Scenario simulator",
+      "source": "src/pages/FutureSimulator.jsx",
+      "route": "/labs/scenario",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Saved research library",
+      "source": "src/pages/Library.jsx",
+      "route": "/library",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Opportunity discovery",
+      "source": "src/pages/Opportunities.jsx",
+      "route": "/opportunities",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Research journey",
+      "source": "src/pages/ResearchJourney.jsx",
+      "route": "/research-journey",
+      "scope": "Adjacent route; implementation not accepted"
+    },
+    {
+      "name": "Research Proposal Studio",
+      "source": "src/components/projects/ResearchProposalBuilder.jsx",
+      "scope": "Embedded proposal workflow; 65-section source catalog, not accepted"
+    },
+    {
+      "name": "Paper Intelligence",
+      "source": "src/components/eyra/PaperSummary.jsx",
+      "scope": "Embedded paper analysis; not accepted"
+    },
+    {
+      "name": "Research Compute",
+      "source": "src/components/research-data/ResearchNotebookExport.jsx",
+      "scope": "Local notebook export/verification; not accepted"
+    },
+    {
+      "name": "Patent Search Workspace",
+      "source": "src/components/projects/PatentSearchWorkspace.jsx",
+      "scope": "Local patent search log; not accepted"
+    },
+    {
+      "name": "Grant Proposal Workflow",
+      "source": "src/components/projects/GrantProposalBuilder.jsx",
+      "scope": "Embedded call-grounded project proposal workflow; not accepted"
+    }
+  ],
+  "entities": [
+    {
+      "name": "billing_entitlements",
+      "source": "supabase/migrations/20260811053718_production_billing_entitlements.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "stripe_webhook_events",
+      "source": "supabase/migrations/20260811053718_production_billing_entitlements.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eyra_usage_actions",
+      "source": "supabase/migrations/20260811053718_production_billing_entitlements.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "institution_memberships",
+      "source": "supabase/migrations/20260817090000_operational_services.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "discovery_rate_limits",
+      "source": "supabase/migrations/20261113113010_shared_discovery_quota.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eyra_agent_runs",
+      "source": "supabase/migrations/20261115233000_eyra_agent_runs.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eyra_agent_actions",
+      "source": "supabase/migrations/20261115233000_eyra_agent_runs.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eylo_api_token_events",
+      "source": "supabase/migrations/20261128141000_eylo_api_token_events.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "scholarly_provider_state",
+      "source": "supabase/migrations/20261128145000_scholarly_provider_coordination.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "scholarly_provider_leases",
+      "source": "supabase/migrations/20261128145000_scholarly_provider_coordination.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "scholarly_response_cache",
+      "source": "supabase/migrations/20261128145000_scholarly_provider_coordination.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eyra_memory_preferences",
+      "source": "supabase/migrations/20261202120000_eyra_explicit_memory.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    },
+    {
+      "name": "eyra_memories",
+      "source": "supabase/migrations/20261202120000_eyra_explicit_memory.sql",
+      "scope": "Public table declared in source; hosted presence and RLS not verified by this batch"
+    }
+  ],
+  "private_schema_note": "Private schema objects and additional tables or feature dependencies require a separate comprehensive inventory; do not treat this public-table list as exhaustive.",
+  "known_blockers": [
+    "No independent review of advertised feature/backend scope",
+    "No authorized staging or current hosted schema/RLS acceptance",
+    "No product acceptance promotion"
+  ],
+  "review_status": "NOT_RUN",
+  "production_authorized": false
+}
