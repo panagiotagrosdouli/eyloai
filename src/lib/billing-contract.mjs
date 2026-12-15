@@ -32,10 +32,20 @@ export function requireStripeRedirect(value, action) {
 }
 
 export function subscriptionControls(entitlement) {
+  const customer = entitlement?.stripe_customer_id;
+  const subscription = entitlement?.stripe_subscription_id;
+  const customerPresent = customer != null && customer !== '';
+  const subscriptionPresent = subscription != null && subscription !== '';
+  const customerValid = typeof customer === 'string' && /^cus_[A-Za-z0-9]+$/.test(customer);
+  const subscriptionValid = typeof subscription === 'string' && /^sub_[A-Za-z0-9]+$/.test(subscription);
+  // Only an explicitly terminal, well-formed subscription binding permits
+  // a replacement checkout. Missing or unknown provider status is not proof
+  // of cancellation. This does not eliminate simultaneous checkout races.
+  const terminal = ['canceled', 'incomplete_expired'].includes(entitlement?.subscription_status);
   return {
-    can_manage_subscription: typeof entitlement?.stripe_customer_id === 'string' && /^cus_[A-Za-z0-9]+$/.test(entitlement.stripe_customer_id),
-    checkout_blocked: Boolean(entitlement?.stripe_subscription_id
-      && ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(entitlement.subscription_status)),
+    can_manage_subscription: customerValid,
+    checkout_blocked: (customerPresent && !customerValid)
+      || (subscriptionPresent && (!subscriptionValid || !customerValid || !terminal)),
   };
 }
 

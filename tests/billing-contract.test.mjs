@@ -35,3 +35,17 @@ test('checkout return query never grants or certifies payment', () => {
   assert.match(checkoutReturnNotice('success',{...status,plan:'pro',billing_configured:false}),/not proof/);
   assert.equal(checkoutReturnNotice('unknown',status),'');
 });
+
+test('unknown subscription state and malformed existing Stripe bindings block another checkout',()=>{
+ for(const subscription_status of [undefined,null,'','unknown','future_provider_status','CANCELED']){
+   assert.deepEqual(subscriptionControls({stripe_customer_id:'cus_fixture',stripe_subscription_id:'sub_fixture',subscription_status}),{can_manage_subscription:true,checkout_blocked:true});
+ }
+ for(const entitlement of [
+   {stripe_customer_id:'bad'},
+   {stripe_customer_id:42},
+   {stripe_subscription_id:'sub_fixture',subscription_status:'canceled'},
+   {stripe_customer_id:'cus_fixture',stripe_subscription_id:'bad',subscription_status:'canceled'},
+ ])assert.equal(subscriptionControls(entitlement).checkout_blocked,true);
+ assert.deepEqual(subscriptionControls({stripe_customer_id:'cus_fixture',stripe_subscription_id:'sub_fixture',subscription_status:'incomplete_expired'}),{can_manage_subscription:true,checkout_blocked:false});
+ assert.deepEqual(subscriptionControls({stripe_customer_id:'cus_fixture'}),{can_manage_subscription:true,checkout_blocked:false});
+});
