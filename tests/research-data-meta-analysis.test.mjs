@@ -131,3 +131,28 @@ test('modified Hartung–Knapp rejects common model, invalid inputs, missing con
   for (const q of [null,()=>NaN,()=>0,()=>{throw Error('fixture')}]) assert.equal(calc({},q).available,false);
   assert.equal(calc({},undefined,[rows[0],rows[0]]).available,false);
 });
+
+
+test('nominal funnel limits follow the selected pooled estimate and preserve all points', () => {
+  for (const model of ['common', 'random-dl', 'random-pm']) {
+    const r = funnel(funnelRows, { model, showReferenceLimits: true });
+    assert.equal(r.available, true, model);
+    const limits = r.referenceLimits;
+    assert.equal(limits.multiplier, 1.96);
+    close(limits.lower, r.referenceEffect - 1.96 * r.maximumSe);
+    close(limits.upper, r.referenceEffect + 1.96 * r.maximumSe);
+    assert.ok(limits.lowerX >= 0 && limits.lowerX < r.referenceX);
+    assert.ok(limits.upperX <= 1 && limits.upperX > r.referenceX);
+    for (const point of r.points) {
+      assert.ok(point.x >= 0 && point.x <= 1);
+      close(r.minimumEffect + point.x * (r.maximumEffect - r.minimumEffect), point.effect);
+    }
+    assert.ok(!JSON.stringify(r).includes('secret-'));
+  }
+});
+
+test('funnel reference limits remain opt-in in the numerical contract and cannot bypass consent', () => {
+  assert.equal(funnel(funnelRows).referenceLimits, null);
+  assert.equal(funnel(funnelRows, { showReferenceLimits: true, showStudyLevel: false }).available, false);
+  assert.equal(funnel(funnelRows.slice(0, 9), { showReferenceLimits: true }).available, false);
+});
