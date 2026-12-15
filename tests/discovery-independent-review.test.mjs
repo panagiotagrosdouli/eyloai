@@ -66,3 +66,17 @@ test('rejects reserved and case-equivalent reviewer identities', () => {
   const adjudication = { snapshot_sha256: comparison.snapshot_sha256, review_sha256: comparison.review_sha256, adjudicator: 'R1', judgments: [{ query_id: 'q1', record_id: 'id:b', grade: 1, note: 'Synthetic decision' }] };
   assert.throws(() => finalizeReviews(snapshot, a, b, adjudication), /adjudicator/);
 });
+
+test('comparative annotation includes the exact frozen candidate union and rejects incomplete or foreign reviews', () => {
+  const pooled = { queries: [{ id: 'q1', query: 'example', results: [{ id: 'a', title: 'A' }], candidate_pool: [{ id: 'a', title: 'A' }, { id: 'b', title: 'Comparator-only B' }] }] };
+  const make = reviewer => {
+    const packet = independentTemplate(pooled, reviewer);
+    return { ...packet, judgments: packet.judgments.map(row => ({ ...row, grade: 1, note: 'Synthetic fixture' })) };
+  };
+  const left = make('r1'), right = make('r2');
+  assert.deepEqual(left.judgments.map(row => row.record_id).sort(), ['id:a', 'id:b']);
+  assert.equal(compareReviews(pooled, left, right).agreement.records, 2);
+  assert.throws(() => compareReviews(pooled, left, { ...right, judgments: right.judgments.slice(0, 1) }), /Incomplete/);
+  assert.throws(() => compareReviews(pooled, left, { ...right, judgments: [...right.judgments, { ...right.judgments[0], record_id: 'id:outside' }] }), /Invalid/);
+  assert.throws(() => independentTemplate({ queries: [{ ...pooled.queries[0], candidate_pool: [{ id: 'b' }] }] }, 'r1'), /Retrieved record missing/);
+});

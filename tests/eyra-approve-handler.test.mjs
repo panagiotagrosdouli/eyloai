@@ -43,6 +43,9 @@ function mockBackend(events, replay = false) {
       assert.equal(options.headers.prefer, 'resolution=ignore-duplicates,return=representation');
       assert.equal(JSON.parse(options.body).user_id, owner);
       const body = JSON.parse(options.body);
+      assert.match(parsed.searchParams.get('select'), /request_hash,status/);
+      assert.match(body.request_hash, /^[0-9a-f]{64}$/);
+      assert.equal(body.status, 'running');
       // The persisted representation must return the exact signed request hash and running status.
       return respond(replay ? [] : [{ id: runId, user_id: owner, request_id: body.request_id, request_hash: body.request_hash, status: body.status }]);
     }
@@ -53,6 +56,9 @@ function mockBackend(events, replay = false) {
     if (path === '/rest/v1/eyra_agent_actions' && method === 'POST') {
       assert.equal(JSON.parse(options.body).user_id, owner);
       const body = JSON.parse(options.body);
+      assert.match(parsed.searchParams.get('select'), /tool_name,arguments_hash/);
+      assert.equal(body.run_id, runId);
+      assert.equal(body.status, 'started');
       assert.equal(body.call_id, 'exact_fields_approved');
       assert.equal(body.tool_name, proposal.tool);
       assert.match(body.arguments_hash, /^[0-9a-f]{64}$/);
@@ -310,6 +316,53 @@ test('mismatched action arguments fingerprint cannot authorize the workspace wri
     await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { request, approval_token: token } }, res);
     assert.equal(res.statusCode, 503);
     assert.equal(res.payload.code, 'APPROVED_WRITE_NOT_STARTED');
+    assert.equal(events.some(e => e.path === '/rest/v1/projects'), false);
+  } finally { globalThis.fetch = prior; }
+});
+
+test('approval rejects a malformed run reservation before any action or workspace write', async () => {
+  enable();
+  const prior = globalThis.fetch;
+  const events = [];
+  const normal = mockBackend(events);
+  globalThis.fetch = async (url, options = {}) => {
+    if (new URL(String(url)).pathname === '/rest/v1/eyra_agent_runs' && options.method === 'POST') {
+      const row = JSON.parse(options.body);
+      return respond([{ id: runId, user_id: owner, request_id: row.request_id, request_hash: '0'.repeat(64), status: 'running' }]);
+    }
+    return normal(url, options);
+  };
+  try {
+    const response = responseMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { request, approval_token: sealEyraWriteProposal({ ownerId: owner, request, proposal }) } }, response);
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.payload.code, 'AGENT_LEDGER_UNAVAILABLE');
+    assert.equal(events.some(e => e.path === '/rest/v1/eyra_agent_actions' || e.path === '/rest/v1/projects'), false);
+  } finally { globalThis.fetch = prior; }
+});
+
+test('approval rejects a mismatched action receipt without executing the signed write', async () => {
+  enable();
+  const prior = globalThis.fetch;
+  const events = [];
+  const normal = mockBackend(events);
+  globalThis.fetch = async (url, options = {}) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/rest/v1/eyra_agent_actions' && options.method === 'POST') {
+      const row = JSON.parse(options.body);
+      return respond([{ id: actionId, run_id: runId, user_id: owner, call_id: row.call_id, status: 'started', tool_name: 'tasks.create', arguments_hash: row.arguments_hash }]);
+    }
+    if (path === '/rest/v1/eyra_agent_runs' && options.method === 'PATCH') {
+      assert.equal(JSON.parse(options.body).status, 'failed');
+      return respond([{ id: runId, status: 'failed' }]);
+    }
+    return normal(url, options);
+  };
+  try {
+    const response = responseMock();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { request, approval_token: sealEyraWriteProposal({ ownerId: owner, request, proposal }) } }, response);
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.payload.code, 'APPROVED_WRITE_NOT_STARTED');
     assert.equal(events.some(e => e.path === '/rest/v1/projects'), false);
   } finally { globalThis.fetch = prior; }
 });

@@ -27,7 +27,30 @@ export function ndcgAtK(grades, idealGrades, k = 10) {
   return max ? dcgAtK(grades, k) / max : 0;
 }
 
-export function evaluateQuery({ results, judgments, k = 10, latency_ms = null, source_status = null }) {
+// A comparative pool must be explicitly frozen in the retrieval snapshot, never
+// inferred from the submitted grades. Default: unique retrieved top-k records.
+export function benchmarkCandidateRecords(results, candidatePool, k = 10) {
+  if (!Array.isArray(results) || !Number.isInteger(k) || k < 1) throw new Error('Invalid retrieval pool or k.');
+  const top = new Map();
+  for (const record of results.slice(0, k)) {
+    const id = canonicalRecordId(record);
+    if (!top.has(id)) top.set(id, record);
+  }
+  if (candidatePool === undefined) return [...top.values()];
+  if (!Array.isArray(candidatePool)) throw new Error('Frozen candidate_pool must be an array.');
+  const pool = new Map();
+  for (const record of candidatePool) {
+    const id = canonicalRecordId(record);
+    if (pool.has(id)) throw new Error('Duplicate frozen pool record: ' + id);
+    pool.set(id, record);
+  }
+  for (const id of top.keys()) {
+    if (!pool.has(id)) throw new Error('Retrieved record missing from frozen candidate_pool: ' + id);
+  }
+  return [...pool.values()];
+}
+
+export function evaluateQuery({ results, judgments, candidate_pool, k = 10, latency_ms = null, source_status = null }) {
   if (!Array.isArray(results) || !Array.isArray(judgments)) throw new Error('results and judgments must be arrays.');
   if (latency_ms !== null && (!Number.isFinite(latency_ms) || latency_ms < 0)) throw new Error('Invalid latency_ms.');
   let availability = null;
@@ -53,13 +76,13 @@ export function evaluateQuery({ results, judgments, k = 10, latency_ms = null, s
     seen.add(id);
     return false;
   }).length;
-  // This evaluator measures the frozen single-system top-k pool, not pooled
-  // cross-system recall. Extra labels would distort the ideal DCG denominator.
-  const unexpected = [...map.keys()].filter(id => !seen.has(id));
-  if (unexpected.length) throw new Error('Judgments outside the frozen top-' + k + ' pool: ' + unexpected.join(', '));
-  const missing = top.map(canonicalRecordId).filter(id => !map.has(id));
-  // Never turn missing labels into zero-relevance labels: that biases metrics.
-  if (missing.length) throw new Error(`Unjudged top-${k} records: ${missing.join(', ')}`);
+  const candidates = benchmarkCandidateRecords(results, candidate_pool, k);
+  const candidateIds = new Set(candidates.map(canonicalRecordId));
+  const unexpected = [...map.keys()].filter(id => !candidateIds.has(id));
+  if (unexpected.length) throw new Error('Judgments outside the frozen ' + (candidate_pool === undefined ? 'top-' + k : 'comparative') + ' pool: ' + unexpected.join(', '));
+  const missing = [...candidateIds].filter(id => !map.has(id));
+  // The ideal ranking is only defined over completely judged frozen candidates.
+  if (missing.length) throw new Error(`Unjudged ${candidate_pool === undefined ? 'top-' + k : 'comparative pool'} records: ${missing.join(', ')}`);
   const credited = new Set();
   const grades = top.map(row => {
     const id = canonicalRecordId(row);
@@ -71,6 +94,8 @@ export function evaluateQuery({ results, judgments, k = 10, latency_ms = null, s
   const sources = new Set(top.map(row => row.source_index).filter(Boolean));
   return {
     latency_ms, provider_availability: availability,
+    judgment_pool: candidate_pool === undefined ? 'retrieved-top-k' : 'explicit-comparative',
+    judgment_pool_size: candidateIds.size,
     precision_at_5: precisionAtK(grades, 5),
     precision_at_10: precisionAtK(grades, 10),
     ndcg_at_10: ndcgAtK(grades, idealGrades, 10),
