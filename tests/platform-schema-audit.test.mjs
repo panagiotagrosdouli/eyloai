@@ -48,3 +48,18 @@ test('privilege audit refuses missing, duplicated, malformed and contradictory c
    assert.throws(()=>evaluatePlatformPrivilegeAudit(privilegeInventory,rows));
  }
 });
+
+
+test('disposable PostgreSQL harness executes canonical privilege audit and rolls back negative controls', async()=>{
+ const {readFileSync}=await import('node:fs');
+ const runner=readFileSync(new URL('../scripts/integration/test-local-postgres.py',import.meta.url),'utf8');
+ const block=runner.split('# Execute the canonical full-platform grant query')[1].split("assert_backend_preflight(True, 'canonical local schema')")[0];
+ assert.match(block,/scripts\/check-platform-privileges\.mjs', '--sql'/);
+ assert.match(block,/sql_database\('postgres', statement\)/);
+ assert.match(block,/evaluatePlatformPrivilegeAudit as check/);
+ assert.match(block,/BEGIN; .*ROLLBACK;/);
+ for(const sql of ['grant select on public.billing_entitlements to anon','grant select(user_id) on public.billing_entitlements to authenticated','alter table public.eyra_memories disable row level security','alter table public.eyra_memory_preferences rename to eyra_memory_preferences_audit_fixture'])assert.ok(block.includes(sql));
+ assert.match(block,/inspect_platform_privileges\(\) != platform_baseline/);
+ assert.match(block,/hosted_acceptance_proven/);
+ assert.doesNotMatch(block,/db push|--remote|https:\/\//);
+});
