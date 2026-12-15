@@ -1,5 +1,18 @@
 # Full platform implementation tracker
 
+## Integrated quality gate remediation — 2026-12-15
+
+Product quality run [49531531144](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49531531144) on aggregate `d60ae6c58cec2d60e3a411f5d5b21a08bc6e7b53` reported 2558/2560 passing, 2 failures. The previous six regression cases no longer failed in this integrated run. Remaining failures: discovery snapshot fixture omitted required judgment justification; project-template UI disclosure differed in capitalization/wording from the existing source guard.
+
+- #1044 head `34d980d2875ed35e8ae5700f6c3957aa3c60c6f6`: explicitly assert rejection when synthetic label justification is missing, then add a synthetic fixture note and retain frozen snapshot/DOI assertions. No relaxation of benchmark policy.
+- #1048 head `68628f89912b99605714374262703f2404edd40c`: retain complete explicit planning-only template disclosure, not completed tasks, ethics approval or verified outcomes. No mutation policy changes.
+- Aggregate test-only #1046 refreshed to `014cb55b35b629dd83dcbcdd0471beb4adf67bb9`, exactly two changed files vs prior aggregate, verified matching source PR blobs `154f1c7be2890cfa8062434ee9d0e69aa003568d` and `730c558df8a2b7cad90feb733ccabc0e05c17fe5`. Total delta 71 files vs main `c8639cc60d957d94cdbd9ba6c54f5042bd0f5db6`; seven pinned source PRs, no merge authorization.
+- Native Node 22.16.0 in /tmp/eylo-ci-fix: `node --test --test-name-pattern='frozen synthetic snapshot|availability and nearest-rank' tests/discovery-snapshot.test.mjs`: 2/2 pass, exit 0. Exact local Git hashes verified for updated test (154f1c7be2890cfa8062434ee9d0e69aa003568d), CLI (fe974842d775d496125fa64a48d562c2cb3486b2), metrics (642c6943905087038345b21edeaec9dfd2cda6b0), bootstrap (2c7debb16ed876905be969f352e8d3f789f44dd9), identity (8b1a4384dcc29d69011ddd18d0153c00e40bba47). Two capture tests not selected. No live search or human judgments.
+- Exact aggregate source assertions from tests/projects-loading-vs-create-error.test.mjs evaluated in connector-side JS: 20/20 pass; not native test runner or browser acceptance.
+- Independent #1051 Quality Gate 49532312772: 2502/2507 passing; #1050 Quality Gate 49531322285: 2497/2502 passing. Each had the five known baseline discovery/approval failures; not green builds. Do not equate independent branch results with integrated acceptance.
+
+Full new-head CI still required. Local git ls-remote exit 128 (DNS); psql and Supabase CLI absent. No schema writes, production activation, billing, or main merge. No functional acceptance promotions; release NO-GO.
+
 ## Durable orchestration and independent statistical checkpoint — 2026-12-15
 
 - New [#1051](https://github.com/panagiotagrosdouli/eyloai/pull/1051) head `14c00e94e546d244bcaab532df49bff7a6ccad6b`, main base `c8639cc60d957d94cdbd9ba6c54f5042bd0f5db6`: versioned manifest binds validated owner/plan/dependencies to exact run and action fingerprints; reconcile completed/running/needs_review from actual ledger column shapes. Both completed run and succeeded action required; no new approvals on uncertain work. Native Node 22.16.0 `node --test tests/*.test.mjs` in /tmp/eyra-orch-checkpoint exit 0, 22/22 (13 existing + 9 new); local and GitHub source/test hashes match. Pure reconciliation component TESTED, no persistence, snapshot reader or dispatch implemented. Requires independently stored plan digest and a complete consistent authenticated snapshot.
