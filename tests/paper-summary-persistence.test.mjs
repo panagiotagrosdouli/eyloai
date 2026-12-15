@@ -51,7 +51,7 @@ test('paper summary save does not create a duplicate when lookup fails', async (
   assert.equal(creates, 0);
 });
 
-test('paper summary save attaches an unlinked record but preserves another project association', async () => {
+test('paper summary save attaches an unlinked record but rejects another project association without writing', async () => {
   const updates = [];
   const entities = { SavedPaper: {
     filter: async () => [{ id: 'saved-1', source_id: 'W123', project_id: 'project-a' }],
@@ -59,12 +59,12 @@ test('paper summary save attaches an unlinked record but preserves another proje
     create: async () => { throw new Error('unexpected create'); },
   } };
 
-  await savePaperSummary({ entities, paper, sourceText: 'Abstract', summary: {}, projectId: 'project-b' });
-  assert.deepEqual(updates[0], ['saved-1', { eyra_summary: {}, }]);
+  await assert.rejects(() => savePaperSummary({ entities, paper, sourceText: 'Abstract', summary: {}, projectId: 'project-b' }), /already linked to another project/);
+  assert.deepEqual(updates, []);
 
   entities.SavedPaper.filter = async () => [{ id: 'saved-2', source_id: 'W123', project_id: null }];
   await savePaperSummary({ entities, paper, sourceText: 'Abstract', summary: {}, projectId: 'project-b' });
-  assert.deepEqual(updates[1], ['saved-2', { eyra_summary: {}, project_id: 'project-b' }]);
+  assert.deepEqual(updates[0], ['saved-2', { eyra_summary: {}, project_id: 'project-b' }]);
 });
 
 test('new summary records can be created directly in the selected project', async () => {
@@ -76,4 +76,28 @@ test('new summary records can be created directly in the selected project', asyn
   } };
   await savePaperSummary({ entities, paper, sourceText: 'Abstract', summary: {}, projectId: 'project-new' });
   assert.equal(saved.project_id, 'project-new');
+});
+
+test('title-only and malformed identifiers never authorize a Library lookup or write', async () => {
+  let calls=0;
+  const entities={SavedPaper:{filter:async()=>{calls++;return [];},update:async()=>{calls++;},create:async()=>{calls++;}}};
+  for(const record of [{title:'Same title'},{title:'Same title',source_id:'Same title'},{title:'Same title',id:['W1']},{title:'Same title',doi:'invalid DOI',url:'javascript:alert(1)'},{title:''}]) {
+    await assert.rejects(()=>savePaperSummary({entities,paper:record,sourceText:'Abstract',summary:{}}));
+  }
+  assert.equal(calls,0);
+});
+test('ambiguous lookup, conflicting DOI or malformed receipt cannot update or create a summary', async () => {
+  let writes=0;
+  const selected={...paper,doi:'10.1234/one'};
+  for(const matches of [null,[{id:'wrong',source_id:'different'}],[{id:'one',source_id:'W123'},{id:'two',source_id:'W123'}],[{id:'one',source_id:'W123',doi:'10.1234/two'}]]) {
+    const entities={SavedPaper:{filter:async()=>matches,update:async()=>{writes++;},create:async()=>{writes++;}}};
+    await assert.rejects(()=>savePaperSummary({entities,paper:selected,sourceText:'Abstract',summary:{}}));
+  }
+  assert.equal(writes,0);
+});
+test('valid DOI fallback is canonical and never stores executable source links', async () => {
+  const entities={SavedPaper:{filter:async()=>[],create:async value=>value}};
+  const result=await savePaperSummary({entities,paper:{title:'Study',doi:'https://doi.org/10.1234/ABC',url:'javascript:alert(1)'},sourceText:'Abstract',summary:{}});
+  assert.equal(result.source_id,'doi:10.1234/abc');
+  assert.equal(result.url,'');
 });
