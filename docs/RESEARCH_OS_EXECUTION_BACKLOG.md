@@ -50,3 +50,9 @@ References: [master roadmap](EYLO_MASTER_ROADMAP.md), [14–15 December verifica
 
 - Proposal QC now rejects ambiguous duplicate source IDs and malformed reference lists, counts claims without resolved citations, and explicitly reports when the bounded contradiction screen is incomplete. This is structural review, not semantic scientific validation.
 - EYRA's existing explicit owner-scoped memory manager now has local accent-insensitive content/category/expiry filtering of its latest 50 verified records. No query leaves the device; this is not semantic retrieval, and no new memory is captured or enabled. Full semantic recall, pagination and hosted acceptance remain pending.
+
+## Candidate batch 5
+
+- Data Lab now compares a current local CSV fingerprint and file size to the loaded private catalog records. File identity is not data correctness or independent reproduction.
+- Added first-page public dataset DOI metadata discovery through DataCite's documented public REST endpoint (https://support.datacite.org/docs/api-queries). Explicit search only, credentials omitted, no local data sent, no automatic downloading or license claims. Browser cross-origin access and live provider acceptance still require validation. Invalid or duplicate records are suppressed and partial coverage labeled.
+- Added a UTC-calendar deadline overview for existing journal, experiment and publication records. Dates are user-supplied; no notifications, external submission, or publisher integration were added.
