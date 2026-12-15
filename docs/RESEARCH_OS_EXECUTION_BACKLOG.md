@@ -103,3 +103,9 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 ## Candidate batch 14 — CI regression repair
 
 GitHub exact-head `68628f89912b99605714374262703f2404edd40c`: Build passed; Product quality (run 49535955185) and EYLO Quality Gate (run 49535955113) failed with five tests. The discovery duplicate fixture supplied an out-of-pool judgment; the approval integration fixture omitted the fingerprint/status in the run insert representation and tool name/argument fingerprint in the action insert representation, contrary to the hardened ledger contract. Updated the test fixtures, not the production metric or approval validators. Added three negative regressions for extra judgments, missing run fingerprints and mismatched action fingerprints. Full native CI must confirm the fix; no safety guard or release gate bypassed.
+
+## Candidate batch 15 — after PR #1048 merge
+
+PR #1048 passed all three GitHub workflows on head f14bd5fbbfde37fc20c6fdb26a0e8c46b7761056 (2523/2523 core tests) and was merged into main at 38ac68a0db2b2fed6655fc5ebb6d5177802e34f4. New work is reviewed separately; push workflows and hosted release acceptance remain distinct.
+
+- Shared private goal milestone overview for Life Goals and Careers. Aggregates active-goal deadlines, incomplete and completed milestones, missing dates and invalid records using the local calendar day. Paused and completed goals are excluded from deadline counts. Strict owner and identity checks, no writes, reminders or new data transmission. Counts are limited to loaded saved records; no independent outcome verification.

@@ -1,3 +1,4 @@
+import GoalMilestoneOverview from '@/components/learning/GoalMilestoneOverview.jsx';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -263,6 +264,7 @@ function OwnedCareers({ user, owner }) {
           </form>
           {careerGoalError && <p role="alert" className="mt-3 text-sm text-destructive">{careerGoalError} <button type="button" onClick={() => setCareerReload(n => n + 1)} className="underline">Reload</button></p>}
           {careerGoalNotice && <p role="status" className="mt-3 text-sm text-muted-foreground">{careerGoalNotice}</p>}
+          <GoalMilestoneOverview goals={careerGoals} owner={owner} unavailable={careerGoalsLoading || Boolean(careerGoalError)} />
           <div className="mt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved career goals</h3>
             {careerGoalsLoading ? <p role="status" className="mt-2 text-sm text-muted-foreground">Loading your goals…</p>
