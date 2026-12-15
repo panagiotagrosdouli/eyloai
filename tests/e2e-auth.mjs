@@ -338,10 +338,10 @@ try {
     'Removing a catalog entry must remove its saved fingerprint');
   assert.equal(catalogRows.length, 0, 'Removing a catalog entry must delete its cloud metadata');
   await dataLab.getByRole('button', { name: 'Save metadata to Data Catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Clear catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Confirm clear catalog' }).click();
-  await dataLab.getByRole('status').filter({ hasText: 'Cloud catalog cleared.' }).waitFor();
-  assert.equal(catalogRows.length, 0, 'Clear catalog must remove the cloud metadata');
+  await dataLab.getByRole('button', { name: 'Remove loaded entries' }).click();
+  await dataLab.getByRole('alertdialog', { name: 'Remove the loaded catalog entries?' }).getByRole('button', { name: 'Confirm removal' }).click();
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
+  assert.equal(catalogRows.length, 0, 'Removal must delete the selected cloud metadata');
 
   await dataLab.getByRole('button', { name: 'Clear data' }).click();
   await dataLab.getByRole('heading', { name: 'Column summary' }).waitFor({ state: 'detached' });

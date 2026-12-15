@@ -78,7 +78,7 @@ export function updateScientificReview(project, itemId, update, { now = new Date
   const item = matches.length === 1 ? matches[0] : null;
   if (!item) throw new Error('The reviewed research claim is no longer present. Reload before saving.');
   if (update?.claim_binding !== undefined && update.claim_binding !== item.claim_binding) throw new Error('The reviewed research claim changed. Reload before saving.');
-  for (const [field, limit] of [['annotation', 2000], ['limitation', 1000]]) {
+  for (const [field, limit] of /** @type {const} */ ([['annotation', 2000], ['limitation', 1000]])) {
     if (update?.[field] !== undefined && (typeof update[field] !== 'string' || update[field].length > limit)) throw new Error('Invalid or oversized reviewer ' + field + '.');
   }
   if (typeof now !== 'string' || !Number.isFinite(Date.parse(now))) throw new Error('Invalid review timestamp.');

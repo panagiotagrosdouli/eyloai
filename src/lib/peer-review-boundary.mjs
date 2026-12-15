@@ -13,7 +13,7 @@ export function preparePeerReview(review, submission, connections, ownerId, stat
   if (review.status !== 'draft' || (review.id && (review.user_id !== ownerId || typeof review.updated_date !== 'string' || !Number.isFinite(Date.parse(review.updated_date)))))
     throw new Error('Only your current private draft can be edited.');
   if (!['draft', 'submitted'].includes(status)) throw new Error('Invalid review status.');
-  for (const [field, limit] of [['summary',6000], ['strengths',4000], ['concerns',4000]]) {
+  for (const [field, limit] of /** @type {const} */ ([['summary',6000], ['strengths',4000], ['concerns',4000]])) {
     if (typeof review[field] !== 'string' || review[field].length > limit) throw new Error('Invalid or oversized review field.');
   }
   if (status === 'submitted' && !review.summary.trim()) throw new Error('Enter a review summary before final submission.');

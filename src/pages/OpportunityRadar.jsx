@@ -329,7 +329,7 @@ Rules:
     <div className="eylo-page">
       <div className="mb-6"><WatchlistManager /></div>
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="eylo-page-heading">Opportunity Radar</h1>
           {feed.length > 0 && <button type="button" onClick={() => downloadResearchReport({ tool: 'opportunity-review', query: scannedQuery, analysis: { opportunities: feed, recommendation: boardReport }, sources: feed, caveat: 'Official notice controls deadlines, eligibility and amount; ranking is AI-derived relevance, never award probability.' })} className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export opportunity review (JSON)</button>}
@@ -378,21 +378,21 @@ Rules:
 
       {/* Project selector */}
       {projects.length > 0 && (
-        <div className="mb-4 flex items-center gap-3 p-3.5 rounded-xl border border-border bg-card">
+        <div className="mb-4 flex flex-wrap items-center gap-3 p-3.5 rounded-xl border border-border bg-card">
           <FolderOpen size={14} className="text-primary flex-shrink-0" />
-          <p className="text-xs text-muted-foreground flex-shrink-0">Focus on:</p>
+          <label htmlFor="radar-project" className="text-xs text-muted-foreground">Focus on</label>
           <select
-            value={selectedProjectId}
+            id="radar-project" value={selectedProjectId}
             disabled={loading || loadingReport}
             onChange={e => { setSelectedProjectId(e.target.value); setFeed([]); setBoardReport(''); setSourceMeta(null); setHasRun(false); setRadarError(''); setRankingError(''); }}
-            className="flex-1 bg-transparent text-xs text-foreground focus:outline-none"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary"
           >
             <option value="">All projects</option>
             {projects.map(p => (
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
           </select>
-          <span className="text-[10px] text-muted-foreground flex-shrink-0">EYRA will tailor results to this project</span>
+          <span className="basis-full text-xs text-muted-foreground">EYRA will tailor results to this project</span>
         </div>
       )}
 

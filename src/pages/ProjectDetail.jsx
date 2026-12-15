@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import {
@@ -75,7 +75,13 @@ function OwnedProjectDetail({ id, ownerId }) {
   const analysisOperation = useRef(null);
   const [saving, setSaving] = useState(false);
   const [savingGapReview, setSavingGapReview] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.find(tab => tab.key === params.get('tab'))?.key || 'overview';
+  const setActiveTab = tab => setParams(current => {
+    const next = new URLSearchParams(current);
+    next.set('tab', tab);
+    return next;
+  }, { preventScrollReset: true });
   const [editing, setEditing] = useState(/** @type {any} */ ({}));
   const [projectConflict, setProjectConflict] = useState(/** @type {any} */ (null));
   const [checkingConflict, setCheckingConflict] = useState(false);
@@ -382,7 +388,7 @@ function OwnedProjectDetail({ id, ownerId }) {
         papersResult.status === 'rejected' ? 'scholarly papers' : null,
         ...(papersResult.status === 'fulfilled' ? papersResult.value.source_status.filter(source => source.status === 'unavailable').map(source => source.label) : []),
         researchersResult.status === 'rejected' ? 'OpenAlex researchers' : null,
-        fundingResult.status === 'rejected' || fundingResult.value?.error ? 'official funding opportunities' : null,
+        fundingResult.status !== 'fulfilled' || ('error' in fundingResult.value && fundingResult.value.error) ? 'official funding opportunities' : null,
       ].filter(Boolean);
 
       // Avoid presenting a sourced project report when nothing could be verified.
@@ -520,8 +526,8 @@ Rules:
       </Link>
 
       {/* Header */}
-      <div className="mb-6 flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row">
-        <div className="min-w-0 w-full sm:flex-1">
+      <div className="mb-6 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="min-w-0 w-full">
           <input
             type="text"
             aria-label="Project title"
@@ -546,7 +552,7 @@ Rules:
             </span>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 w-full flex-wrap items-center gap-2">
           <label className="w-full text-xs font-medium">Optional public research query<input maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Public keywords only" /><span className="block mt-1 text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
           {analysisPaused && <p role="alert" className="text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
           <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
@@ -601,6 +607,7 @@ Rules:
           return (
             <button
               key={tab.key}
+              aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px whitespace-nowrap ${
                 activeTab === tab.key

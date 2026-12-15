@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { PROJECT_DESTINATIONS, projectDestination } from "@/lib/product-destinations.mjs";
 import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
 import { CATEGORIES, DIRECTORY, rankDirectoryTools, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
@@ -13,7 +14,7 @@ import {
 } from "@/components/projects/ProjectDocumentWorkspace";
 export default function ProductTools() {
   const { tool } = useParams();
-  const config = PRODUCT_TOOLS.find((p) => p.slug === tool);
+  const config = [...PRODUCT_TOOLS, ...PROJECT_DESTINATIONS].find((p) => p.slug === tool);
   if (!tool) return <ToolDirectory />;
   if (!config) return <main className="eylo-page">Unknown tool.</main>;
   return config.kind === "project" || config.kind === "personal-project" ? (
@@ -150,7 +151,7 @@ function ToolDirectory() {
   );
 }
 
-function ToolCard({ item, tone, Icon, onOpen, favorite, onFavorite }) {
+function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, onFavorite }) {
   const visual = CATEGORY_VISUALS[item.category];
   const CardIcon = Icon || visual?.Icon || Shapes;
   const cardTone = tone || visual?.tone || 'specialized';
@@ -287,9 +288,9 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
         <Link
           className={button}
           to={
-            config.slug === "spreadsheets"
+            projectDestination(config.slug, selected) ?? (config.slug === "spreadsheets"
               ? `/projects/${selected}/spreadsheet`
-              : `/projects/${selected}/workbench/${config.slug}`
+              : `/projects/${selected}/workbench/${config.slug}`)
           }
         >
           Open {config.title}
