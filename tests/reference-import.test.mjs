@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReferenceRis, importedReferenceSearchPath, importedReferenceSearchQuery } from '../src/lib/reference-import.mjs';
+import { parseReferenceRis, importedReferenceSearchPath, importedReferenceSearchQuery, parseBrowserReference, previewReferenceSearch } from '../src/lib/reference-import.mjs';
 const record='TY  - JOUR\nTI  - Study\nAU  - Doe, A\nPY  - 2024/01/01\nDO  - https://doi.org/10.1234/EXAMPLE\nUR  - https://private.example/?token=secret\nER  - ';
 test('RIS metadata preview ignores URL fields and preserves duplicate DOI warnings',()=>{
  const r=parseReferenceRis(record+'\n'+record);
@@ -34,4 +34,21 @@ test('invalid first DOI cannot silently become a conflicting valid DOI',()=>{
 test('bounded Unicode title query remains encodable',()=>{
  const title='x'.repeat(239)+'🙂';
  assert.ok(importedReferenceSearchPath({title}).endsWith('%EF%BF%BD'));
+});
+
+const browserExport=(reference,extra={})=>JSON.stringify({format:'eylo-browser-reference-v1',reference,capturedAt:'2026-12-15T00:00:00Z',...extra});
+test('browser export preview retains only bounded metadata, never imported URLs or trust claims',()=>{
+ const result=parseBrowserReference(browserExport({title:'Captured article',doi:'10.1234/EXAMPLE',sourceUrl:'https://private.example/?token=secret',verification:'Certified'},{privateId:'secret-id'}));
+ assert.deepEqual(result,{records:[{title:'Captured article',doi:'10.1234/example',authors:[],year:'',type:'Browser capture',duplicateDoi:false}],skipped:0});
+ assert.deepEqual(previewReferenceSearch(result.records[0]),{path:'/discover?q=10.1234%2Fexample',kind:'doi'});
+ assert.ok(!JSON.stringify(result).includes('secret'));
+});
+test('DOI-only browser preview with a long identifier remains visible without an invalid search link',()=>{
+ const doi='10.1234/'+'x'.repeat(250);
+ const result=parseBrowserReference(browserExport({title:'',doi}));
+ assert.equal(result.records[0].doi,doi);
+ assert.equal(previewReferenceSearch(result.records[0]),null);
+});
+test('unrelated, oversized or malformed JSON is rejected rather than imported',()=>{
+ for(const value of ['{}','null','[1]',browserExport({title:'Study',doi:'javascript:alert(1)'}),browserExport({title:'',doi:''}),browserExport({title:'x'.repeat(241),doi:''}),browserExport({title:'Study'}),' '.repeat(262145)])assert.throws(()=>parseBrowserReference(value));
 });

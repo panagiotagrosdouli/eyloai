@@ -59,3 +59,27 @@ export function importedReferenceSearchQuery(record){
 export function importedReferenceSearchPath(record){
   return '/discover?q='+encodeURIComponent(importedReferenceSearchQuery(record).query);
 }
+
+/** Preview the versioned extension export without trusting its URLs or other claims. */
+export function parseBrowserReference(input) {
+  if(typeof input!=='string'||input.length>MAX_BYTES)throw new Error('Reference file exceeds the 256 KiB preview limit.');
+  const payload=JSON.parse(input.replace(/^\uFEFF/,''));
+  if(payload?.format!=='eylo-browser-reference-v1'||!payload.reference||Array.isArray(payload.reference)
+    ||typeof payload.reference.title!=='string'||payload.reference.title.length>240
+    ||typeof payload.reference.doi!=='string'||payload.reference.doi.length>300)throw new Error('Choose a supported EYLO Browser reference export.');
+  const title=clean(payload.reference.title,240).replace(/[\uD800-\uDFFF]/gu,'\uFFFD');
+  const rawDoi=payload.reference.doi.trim();
+  const doi=validDoi(rawDoi);
+  if(rawDoi&&!doi)throw new Error('The captured DOI is invalid.');
+  if(!title&&!doi)throw new Error('The reference has no title or valid DOI.');
+  // Deliberately omit supplied links, capture timestamp and untrusted verification claims.
+  return {records:[{title,doi,authors:[],year:'',type:'Browser capture',duplicateDoi:false}],skipped:0};
+}
+export function previewReferenceSearch(record) {
+  try {
+    const {query,kind}=importedReferenceSearchQuery(record);
+    return {path:'/discover?q='+encodeURIComponent(query),kind};
+  } catch {
+    return null;
+  }
+}
