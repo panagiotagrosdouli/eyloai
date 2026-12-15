@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, BriefcaseBusiness, FolderKanban, GraduationCap, Search, UsersRound } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 
 const entries = [
   { title: "Research", description: "Find papers and explore evidence.", path: "/discover", Icon: Search, public: true },
@@ -14,7 +15,7 @@ const entries = [
 export default function ProductEcosystem() {
   const { status } = useAuth();
   const signedIn = status === "authenticated";
-  const workspaceHref = path => signedIn ? path : "/register?from=" + encodeURIComponent(path);
+  const workspaceHref = path => publicWorkspaceHref(path, signedIn);
   return (
     <section id="ecosystem" aria-labelledby="ecosystem-heading" className="scroll-mt-24 px-5 py-9 sm:px-9 sm:py-12 lg:px-16">
       <div className="mx-auto max-w-[1350px]">

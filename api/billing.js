@@ -2,6 +2,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { isBillingTestEnabled } from '../server/billing-activation.mjs';
 import crypto from 'node:crypto';
+import { subscriptionControls, requireStripeRedirect } from '../src/lib/billing-contract.mjs';
 
 const STRIPE_API_VERSION = '2026-06-24.dahlia';
 const CHECKOUT_INTEGRATION_IDENTIFIER = 'eylo_checkout_tkqrmxva';
@@ -152,6 +153,7 @@ export default async function handler(request, response) {
         renewal_at: auth.entitlement.subscription_renewal_at || '',
         limits: PLANS[plan],
         billing_configured: stripeConfigured(),
+        ...subscriptionControls(auth.entitlement),
       });
     }
 
@@ -167,14 +169,14 @@ export default async function handler(request, response) {
     const appUrl = applicationUrl();
 
     if (action === 'portal') {
-      if (!auth.entitlement.stripe_customer_id) {
+      if (!subscriptionControls(auth.entitlement).can_manage_subscription) {
         return response.status(400).json({ error: 'No Stripe customer is linked to this account.' });
       }
       const portal = await stripeRequest('billing_portal/sessions', {
         customer: auth.entitlement.stripe_customer_id,
         return_url: `${appUrl}/pricing`,
       });
-      return response.status(200).json({ url: portal.url });
+      return response.status(200).json({ url: requireStripeRedirect(portal.url, 'portal') });
     }
 
     const requestedPlan = String(request.body?.plan || '');
@@ -183,8 +185,7 @@ export default async function handler(request, response) {
     }
     // An existing active subscription must be managed in Stripe's portal.
     // Starting another Checkout Session could charge the same user twice.
-    if (auth.entitlement.stripe_subscription_id
-      && ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(auth.entitlement.subscription_status)) {
+    if (subscriptionControls(auth.entitlement).checkout_blocked) {
       return response.status(409).json({
         error: 'An existing subscription is linked to this account. Use Manage subscription to change or review it.',
         code: 'EXISTING_SUBSCRIPTION',
@@ -218,7 +219,7 @@ export default async function handler(request, response) {
     const session = await stripeRequest('checkout/sessions', body, {
       idempotencyKey: checkoutIdempotencyKey(auth.user.id, requestedPlan),
     });
-    return response.status(200).json({ url: session.url });
+    return response.status(200).json({ url: requireStripeRedirect(session.url, 'checkout') });
   } catch (error) {
     // Upstream billing errors may contain customer details or provider data.
     // Log only a bounded error class; the client already receives a generic error.

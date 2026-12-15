@@ -50,9 +50,19 @@ test('CSV contains real source provenance and editable draft and researcher fiel
     question: 'Does treatment improve outcome?',
     rows: [{ paper: selected[0], draft: row('paper-1'), notes: { findings: '=HYPERLINK("unsafe")' } }],
   });
-  assert.match(csv, /Verified source URL/);
+  assert.match(csv, /Recorded source URL \(not independently verified\)/);
   assert.match(csv, /https:\/\/doi\.org\/10\.1234\/example/);
   assert.match(csv, /Study design \(editable EYRA draft\)/);
   assert.match(csv, /Key findings \(researcher note\)/);
   assert.match(csv, /'=HYPERLINK/);
+});
+
+test('AI evidence validation rejects empty, oversized and non-string source identifiers', () => {
+  for (const bad of [{...row('paper-1'), findings:' '},{...row('paper-1'), findings:'x'.repeat(2001)},{...row('paper-1'), paper_id:1}]) {
+    assert.throws(() => validateEvidenceMatrixDraft({rows:[bad,row('paper-2')]},selected),/invalid matrix field|invalid source reference/);
+  }
+  assert.throws(() => validateEvidenceMatrixDraft({rows:[]},[selected[0],selected[0]]),/Duplicate selected/);
+  assert.throws(() => buildEvidenceMatrixPrompt('Question',Array(21).fill(selected[0])),/1 to 20/);
+  const csv=exportEvidenceMatrixStudioCsv({question:'Question',rows:[{paper:selected[0],notes:{findings:'\uFEFF\n=1+1'}}]});
+  assert.ok(csv.includes('"\'\uFEFF\n=1+1"'));
 });

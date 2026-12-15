@@ -34,3 +34,17 @@ export function ownSupervisionSubmissions(submissions, ownerId) {
     ? submissions.filter(row => row?.user_id === ownerId)
     : [];
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function prepareSupervisionAttempt({requestId, reviewerId, title, content}, ownerId) {
+  if (![requestId,reviewerId,ownerId].every(value=>typeof value==='string' && UUID.test(value)) || reviewerId.toLowerCase()===ownerId.toLowerCase()) throw new Error('Invalid manuscript submission identity.');
+  if (typeof title!=='string' || !title.trim() || title.length>200 || typeof content!=='string' || !content.trim() || content.length>50000) throw new Error('Manuscript title or content exceeds the permitted limits or is empty.');
+  if (title.startsWith('EYLO Supervision · v') && (!parseSupervisionRevisionTitle(title) || formatSupervisionRevisionTitle(parseSupervisionRevisionTitle(title).baseTitle,parseSupervisionRevisionTitle(title).version)!==title)) throw new Error('Invalid supervision revision title.');
+  return Object.freeze({requestId,reviewerId,title,content});
+}
+export function verifySupervisionReceipt(data, attempt, ownerId) {
+  const row=Array.isArray(data)?(data.length===1?data[0]:null):data;
+  const {requestId,reviewerId,title,content}=attempt;
+  if (!row || typeof row.id!=='string' || !UUID.test(row.id) || row.user_id !== ownerId || row.request_id !== requestId || row.reviewer_id !== reviewerId || row.title !== title || row.content !== content || typeof row.authorization_connection_id!=='string' || !UUID.test(row.authorization_connection_id)) throw new Error('The saved manuscript snapshot could not be verified. Retain the exact submission and retry with the same request ID.');
+  return row;
+}

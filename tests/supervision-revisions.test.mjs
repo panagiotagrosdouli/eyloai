@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatSupervisionRevisionTitle, nextSupervisionRevision, parseSupervisionRevisionTitle, ownSupervisionSubmissions } from '../src/lib/supervision-revisions.mjs';
+import { formatSupervisionRevisionTitle, nextSupervisionRevision, parseSupervisionRevisionTitle, ownSupervisionSubmissions, prepareSupervisionAttempt, verifySupervisionReceipt } from '../src/lib/supervision-revisions.mjs';
 
 test('supervision revisions increment only within the same author-selected contact and title', () => {
   const records = [
@@ -60,10 +60,28 @@ test('supervision retries reuse a request ID and return the exact committed snap
   assert.match(migration, /where user_id=owner_id and request_id=p_request_id/);
   assert.match(migration, /return pg_catalog\.to_jsonb\(saved\)/);
   assert.match(migration, /grant execute on function public\.submit_supervision_snapshot\(uuid, uuid, text, text\) to authenticated/i);
-  assert.match(service, /row\.request_id !== requestId/);
+  assert.match(service, /verifySupervisionReceipt\(data, attempt, expectedOwnerId\)/);
   assert.match(ui, /submissionRequestId\.current \|\| crypto\.randomUUID\(\)/);
   assert.match(ui, /submissionRequestId\.current = null;[\s\S]*setSubmissionTitle\(""\)/);
   assert.match(postgresRunner, /concurrent_supervision_submission/);
   assert.match(postgresRunner, /submission_ids\[0\] != submission_ids\[1\]/);
   assert.match(postgresRunner, /Concurrent supervision retries did not return one snapshot identity/);
+});
+
+test('supervision retries preserve exact request identity and reject ambiguous receipts',()=>{
+  const owner='00000000-0000-4000-8000-000000000001', reviewerId='00000000-0000-4000-8000-000000000002', requestId='00000000-0000-4000-8000-000000000003';
+  const attempt=prepareSupervisionAttempt({requestId,reviewerId,title:formatSupervisionRevisionTitle('Chapter',1),content:'Draft'},owner);
+  const row={id:'00000000-0000-4000-8000-000000000004',user_id:owner,request_id:requestId,reviewer_id:reviewerId,title:attempt.title,content:attempt.content,authorization_connection_id:'00000000-0000-4000-8000-000000000005'};
+  assert.equal(Object.isFrozen(attempt),true);
+  assert.equal(nextSupervisionRevision([row],reviewerId,'Chapter'),2);
+  assert.equal(attempt.title,formatSupervisionRevisionTitle('Chapter',1));
+  assert.deepEqual(verifySupervisionReceipt(row,attempt,owner),row);
+  assert.deepEqual(verifySupervisionReceipt([row],attempt,owner),row);
+  for(const bad of [[],[row,row],{...row,title:formatSupervisionRevisionTitle('Chapter',2)},{...row,authorization_connection_id:null},{...row,content:'changed'},{...row,user_id:reviewerId}]) assert.throws(()=>verifySupervisionReceipt(bad,attempt,owner),/could not be verified/);
+  assert.throws(()=>prepareSupervisionAttempt({...attempt,content:'x'.repeat(50001)},owner),/permitted limits/);
+  assert.throws(()=>prepareSupervisionAttempt({...attempt,reviewerId:owner},owner),/identity/);
+  const ui=readFileSync(new URL('../src/pages/CollaborationTools.jsx',import.meta.url),'utf8');
+  assert.match(ui,/attempt = submissionAttempt.current \|\| prepareSupervisionAttempt/);
+  assert.match(ui,/await submitSupervisionSnapshot\(attempt, ownerId\)/);
+  assert.match(ui,/readOnly=\{Boolean\(pendingSubmission\)\}/);
 });
