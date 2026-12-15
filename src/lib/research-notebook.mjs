@@ -1,3 +1,5 @@
+import { PAIRED_DESCRIPTIVE_CELL } from './research-notebook-paired.mjs';
+
 /** Export a local, dependency-free Python notebook; never execute or upload user code. */
 export function buildResearchNotebook({sha256,byteLength,rowCount,columnCount}) {
   if(typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256)||!Number.isSafeInteger(byteLength)||byteLength<1||byteLength>5*1024*1024||!Number.isSafeInteger(rowCount)||rowCount<1||rowCount>10000||!Number.isSafeInteger(columnCount)||columnCount<1||columnCount>50) throw new Error('A valid local CSV fingerprint and dimensions are required.');
@@ -44,7 +46,9 @@ export function buildResearchNotebook({sha256,byteLength,rowCount,columnCount}) 
         '    number = float(text)','    if not math.isfinite(number):','        raise ValueError("Nonfinite numeric observation")','    values.append(number)',
         'if not values:','    raise ValueError("No numeric observations")',
         'print({"n": len(values), "missing": missing, "mean": statistics.mean(values), "median": statistics.median(values), "sample_sd": statistics.stdev(values) if len(values) > 1 else None})'
-      ].join('\n'))
+      ].join('\n')),
+      markdown('paired-notes','## Optional paired descriptive statistics\nSet BEFORE and AFTER to distinct numeric headers. Each row must represent one matched unit; verify this yourself. Differences are AFTER minus BEFORE. Rows with either value missing are excluded and counted; nonnumeric or nonfinite observations stop analysis. The sample SD of differences uses n−1. No hypothesis test, confidence interval or causal conclusion is computed.'),
+      code('paired-descriptive', PAIRED_DESCRIPTIVE_CELL)
     ]
   };
 }
