@@ -39,6 +39,8 @@ import CommonEffectMetaAnalysis from '@/components/research-data/CommonEffectMet
 import DatasetDiscovery from '@/components/research-data/DatasetDiscovery.jsx';
 import ResearchNotebookExport from '@/components/research-data/ResearchNotebookExport.jsx';
 import ResearchPowerPlanner from '@/components/research-data/ResearchPowerPlanner.jsx';
+import ResearchAllocationPlanner from '@/components/research-data/ResearchAllocationPlanner.jsx';
+import ResearchClusterPlanner from '@/components/research-data/ResearchClusterPlanner.jsx';
 import ResearchMultiplicity from '@/components/research-data/ResearchMultiplicity.jsx';
 
 import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '@/lib/research-figure.mjs';
@@ -778,6 +780,8 @@ function OwnedResearchDataLab({ user }) {
 
       {dataset && !loading && fileDigest && <ResearchNotebookExport sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
       <ResearchPowerPlanner />
+      <ResearchAllocationPlanner />
+      <ResearchClusterPlanner />
       <ResearchMultiplicity />
       <DatasetDiscovery />
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="catalog-title">
