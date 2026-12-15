@@ -93,7 +93,7 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
     available: /** @type {const} */ (true), method: model === 'random-pm' ? 'Random-effects meta-analysis (Paule–Mandel)' : model === 'random-dl' ? 'Random-effects meta-analysis (DerSimonian–Laird)' : 'Common-effect inverse-variance meta-analysis', model, tauSquared, studies: rows.length,
     effect: pooled, standardError, confidenceLevel, lower, upper, q, df,
     iSquared: q > 0 ? Math.max(0, (q - df) / q) * 100 : 0,
-    limitation: model === 'random-pm' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. Paule–Mandel estimates nonnegative between-study variance using generalized Q. The plug-in normal interval ignores uncertainty in estimated heterogeneity; coverage can be poor with few studies. Q and I-squared shown refer to the common-effect weights. No REML, Hartung–Knapp adjustment, prediction interval, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. No prediction interval, REML, Hartung–Knapp adjustment, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
+    limitation: model === 'random-pm' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. Paule–Mandel estimates nonnegative between-study variance using generalized Q. The plug-in normal interval ignores uncertainty in estimated heterogeneity; coverage can be poor with few studies. Q and I-squared shown refer to the common-effect weights. This primary normal interval is not a prediction interval. No REML or publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : model === 'random-dl' ? 'Assumes independent estimates on a common scale with exchangeable underlying effects. DerSimonian–Laird moment estimator and plug-in normal interval ignore uncertainty in estimated between-study variance; coverage can be poor with few studies. Q and I-squared refer to the common-effect weights. This primary normal interval is not a prediction interval. No REML, publication-bias assessment, or eligibility verification. Aggregate output is not guaranteed anonymous.' : 'Assumes independent estimates of one common effect on the same scale. Normal approximation; Q and I-squared are descriptive and can be unreliable with few studies. No publication-bias assessment or scientific eligibility verification. Aggregate output is not guaranteed anonymous.',
   };
 }
 
@@ -133,6 +133,36 @@ export function researchModifiedHartungKnapp(dataset, studyColumn, effectColumn,
     confidenceLevel: fit.confidenceLevel, df: fit.df, scaleFactor, adjustedFactor,
     standardError: adjustedStandardError, lower, upper,
     limitation: 'Supplementary t-based interval for the mean underlying random effect, not a prediction interval. Uses max(1, generalized Q/(k−1)); can be conservative, especially with very few studies. Does not verify independence, eligibility, or common scale, and does not guarantee nominal coverage. Aggregate results may be sensitive.',
+  };
+}
+
+/** Approximate plug-in t prediction interval for a similar study's underlying
+ * effect, using k−1 degrees of freedom (Cochrane Handbook 10.10.4.3).
+ * Deliberately require at least five studies; this does not ensure calibration.
+ * @param {any} dataset
+ * @param {string} studyColumn
+ * @param {string} effectColumn
+ * @param {string} seColumn
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string}} options
+ * @param {((p:number,df:number)=>number)|null} tQuantile
+ */
+export function researchMetaAnalysisPredictionInterval(dataset, studyColumn, effectColumn, seColumn, options = {}, tQuantile = null) {
+  if (!['random-dl', 'random-pm'].includes(options.model || '') || typeof tQuantile !== 'function') return unavailable('Prediction interval requires a random-effects model and a Student t quantile.');
+  const fit = researchCommonEffectMetaAnalysis(dataset, studyColumn, effectColumn, seColumn, options);
+  if (!fit.available) return unavailable(fit.reason);
+  if (fit.studies < 5) return unavailable('This approximate prediction interval requires at least five independent studies.');
+  if (fit.tauSquared === null || !Number.isFinite(fit.tauSquared) || fit.tauSquared < 0) return unavailable('Between-study variance is unavailable.');
+  const predictionScale = Math.hypot(Math.sqrt(fit.tauSquared), fit.standardError);
+  let critical;
+  try { critical = tQuantile((1 + fit.confidenceLevel) / 2, fit.df); }
+  catch { return unavailable('Student t critical value is unavailable.'); }
+  const lower = fit.effect - critical * predictionScale, upper = fit.effect + critical * predictionScale;
+  if (![predictionScale, critical, lower, upper].every(Number.isFinite) || !(predictionScale > 0) || !(critical > 0) || !(lower < fit.effect && fit.effect < upper)) return unavailable('Prediction interval exceeds the supported numerical range.');
+  return {
+    available: /** @type {const} */ (true), method: 'Approximate random-effects prediction interval (plug-in t, k−1 df)',
+    model: fit.model, studies: fit.studies, effect: fit.effect, tauSquared: fit.tauSquared,
+    confidenceLevel: fit.confidenceLevel, df: fit.df, predictionScale, lower, upper,
+    limitation: 'Describes the possible underlying effect in a similar study on the input scale (log scale for ratio measures), not a new observed estimate or a confidence interval for the mean. Uses the estimated between-study variance and conventional pooled standard error; not the modified Hartung–Knapp standard error. Assumes approximately normal exchangeable underlying effects; coverage can be poor with few studies or uncertain heterogeneity, including when estimated tau-squared is zero. No guarantee of nominal coverage or study eligibility.',
   };
 }
 
