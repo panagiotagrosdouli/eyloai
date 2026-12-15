@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { parseReferenceRis, importedReferenceSearchPath } from '@/lib/reference-import.mjs';
+import { parseReferenceRis, importedReferenceSearchPath, importedReferenceSearchQuery } from '@/lib/reference-import.mjs';
 
 export default function ReferenceImportPreview() {
   const [preview,setPreview]=useState(null);
@@ -31,7 +31,7 @@ export default function ReferenceImportPreview() {
         <h4 className="text-sm font-medium">{row.title}</h4>
         <p className="text-xs text-muted-foreground">{row.authors.join('; ')||'Authors not recorded'} · {row.year||'Year not recorded'}</p>
         {row.doi&&<p className="text-xs">DOI: {row.doi}{row.duplicateDoi?' · Duplicate DOI in file':''}</p>}
-        <Link to={importedReferenceSearchPath(row)} className="inline-flex min-h-10 items-center text-sm text-primary underline">Find public record in EYLO</Link>
+        <Link to={importedReferenceSearchPath(row)} className="inline-flex min-h-10 items-center text-sm text-primary underline">Find public record in EYLO by {importedReferenceSearchQuery(row).kind==='doi'?'DOI':'title'}</Link>
       </article>)}</div>
     </>}
   </section>;
