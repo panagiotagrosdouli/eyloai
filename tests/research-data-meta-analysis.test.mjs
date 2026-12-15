@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot, researchModifiedHartungKnapp } from '../src/lib/research-data-meta-analysis.mjs';
+import { researchCommonEffectMetaAnalysis, researchMetaAnalysisSensitivity, researchFunnelPlot, researchModifiedHartungKnapp, metaAnalysisInputTemplateCsv } from '../src/lib/research-data-meta-analysis.mjs';
 const dataset = rows => ({ headers: ['study', 'effect', 'se'], rows });
 const fit = (rows, extra = {}) => researchCommonEffectMetaAnalysis(dataset(rows), 'study', 'effect', 'se', { confirmed: true, minimumCellSize: 1, ...extra });
 const close = (x, y) => assert.ok(Math.abs(x-y) < 1e-10);
@@ -155,4 +155,23 @@ test('funnel reference limits remain opt-in in the numerical contract and cannot
   assert.equal(funnel(funnelRows).referenceLimits, null);
   assert.equal(funnel(funnelRows, { showReferenceLimits: true, showStudyLevel: false }).available, false);
   assert.equal(funnel(funnelRows.slice(0, 9), { showReferenceLimits: true }).available, false);
+});
+
+
+test('synthesis rejects coerced values and ambiguous headers across supported models', () => {
+  for (const model of ['common','random-dl','random-pm']) {
+    for (const row of [[['a'],1,1],[{},1,1],[true,1,1],[Infinity,1,1],['a',[1],1],['a',1,[1]],['a',true,1],['a',1,{toString:()=> '1'}]]) {
+      assert.equal(fit([row,['b',3,1]],{model}).available,false);
+    }
+    const rows=[['a',1,1],['b',3,1]];
+    for (const headers of [['study','effect','se','effect'],['study','effect','se',''],['study','effect','se',' se'],['study','effect','se',null]]) {
+      assert.equal(researchCommonEffectMetaAnalysis({headers,rows:rows.map(row=>[...row,''])},'study','effect','se',{confirmed:true,minimumCellSize:1,model}).available,false);
+    }
+    const valid=fit([[1,'1','1'],[2,3,1]],{model});
+    assert.equal(valid.available,true);
+    close(valid.effect,2);
+  }
+});
+test('study-level transfer template is empty and explicitly preserves a source location column', () => {
+  assert.equal(metaAnalysisInputTemplateCsv(),'study_id,effect,se,source_location\r\n');
 });
