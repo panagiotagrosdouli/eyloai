@@ -55,12 +55,14 @@ export async function verifyStagingWorkspaceSchema(env, fetchImpl = globalThis.f
           authorization: `Bearer ${config.bearer}`,
           accept: 'application/json',
         },
+        redirect: 'error',
+        cache: 'no-store',
         signal: AbortSignal.timeout(5000),
       });
       // No body is read; never fetch or log private staging rows.
       result = {
         table,
-        status: response.ok ? 'verified' : ([400, 404].includes(response.status) ? 'schema_or_visibility_failure' : 'request_failed'),
+        status: response.ok && !response.redirected && response.status >= 200 && response.status < 300 ? 'verified' : ([400, 404].includes(response.status) ? 'schema_or_visibility_failure' : 'request_failed'),
         http_status: response.status,
       };
     } catch {
@@ -71,6 +73,8 @@ export async function verifyStagingWorkspaceSchema(env, fetchImpl = globalThis.f
   return {
     decision: results.every(row => row.status === 'verified') ? 'PASS' : 'FAIL',
     mode: 'isolated_staging_read_only',
+    scope: 'postgrest_schema_visibility_only',
+    rls_acceptance_proven: false,
     checked: results.length,
     results,
   };

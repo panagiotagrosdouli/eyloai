@@ -85,11 +85,15 @@ try {
       return route.abort();
     },
   );
+  const calls = [];
+  let holdRetry;
   let phase = "unavailable";
-  await page.route("**/api/discovery?**", (route) => {
+  await page.route("**/api/discovery?**", async (route) => {
     const provider = new URL(route.request().url()).searchParams.get(
       "provider",
     );
+    calls.push(provider);
+    if (holdRetry) await holdRetry.promise;
     if (phase === "partial" && provider === "openalex_authors")
       return route.fulfill({
         status: 200,
@@ -112,8 +116,11 @@ try {
               title: "Fixture: Sleep and learning",
               publication_year: 2025,
               cited_by_count: 0,
-              type: "article",
-              authorships: [],
+              type: "conference-abstract",
+              authorships: [{ author: {
+                id: "https://openalex.org/A5033953099",
+                display_name: "Fixture Researcher",
+              } }],
               abstract_inverted_index: { Sleep: [0], learning: [1] },
             },
           ],
@@ -123,9 +130,10 @@ try {
       status: phase === "limited" ? 429 : 503,
       contentType: "application/json",
       body: JSON.stringify({
-        code:
-          phase === "limited"
-            ? "DISCOVERY_RATE_LIMITED"
+        code: phase === "limited"
+          ? "DISCOVERY_RATE_LIMITED"
+          : phase === "coordination"
+            ? "PROVIDER_COORDINATION_UNAVAILABLE"
             : "DISCOVERY_RATE_LIMIT_UNAVAILABLE",
         error: "Private upstream information must not be displayed",
       }),
@@ -140,6 +148,17 @@ try {
       .getByText(/The scholarly paper indexes are temporarily unavailable/)
       .count(),
     0,
+  );
+  assert.equal(await page.getByText(/Private upstream information/).count(), 0);
+  phase = "coordination";
+  await page.reload();
+  await page
+    .getByText(/EYLO’s research connection is temporarily unavailable/)
+    .waitFor();
+  assert.equal(
+    await page.getByText(/The scholarly paper indexes are temporarily unavailable/).count(),
+    0,
+    "a shared provider-coordination outage must be attributed to EYLO's connection, not to the source indexes",
   );
   assert.equal(await page.getByText(/Private upstream information/).count(), 0);
   // A direct ?q= link still searches immediately, but visitors can now
@@ -168,7 +187,19 @@ try {
   await page
     .getByRole("heading", { name: "Fixture: Sleep and learning", exact: true })
     .waitFor();
+  await page.getByText("Conference abstract only", { exact: true }).waitFor();
   await page.getByText(/through EYLO’s research connection/).waitFor();
+  calls.length = 0;
+  const retry = page.getByRole("button", { name: "Retry missing sources", exact: true });
+  holdRetry = Promise.withResolvers();
+  await retry.click();
+  await page.getByRole("button", { name: "Retrying missing sources…" }).waitFor();
+  await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).waitFor();
+  holdRetry.resolve();
+  holdRetry = null;
+  await retry.waitFor();
+  assert.deepEqual(calls.sort(), ["arxiv", "crossref", "europe_pmc", "openalex_institutions", "semantic_scholar"]);
+  assert.equal(await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).count(), 1);
   // Researcher outreach must never retain the old draft/recipient when the
   // user searches for a different researcher or topic.
   await page.goto(origin + "/find-researchers?q=sleep%20learning");

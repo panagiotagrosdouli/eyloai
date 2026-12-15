@@ -1,22 +1,52 @@
-const OPENALEX_ENTITY = /^https:\/\/openalex\.org\/([WATPI]\d+)$/i;
-const OPENALEX_AUTHOR = /^https:\/\/openalex\.org\/A\d+$/i;
-const OPENALEX_INSTITUTION = /^https:\/\/openalex\.org\/I\d+$/i;
-const OPENALEX_TOPIC = /^https:\/\/openalex\.org\/T\d+$/i;
-const OPENALEX_WORK = /^https:\/\/openalex\.org\/W\d+$/i;
+function canonicalOpenAlexEntity(value, kind) {
+  if (typeof value !== 'string') return '';
+  const match = /^https:\/\/openalex\.org\/([AIT]\d+)$/i.exec(value.trim());
+  return match && match[1][0].toUpperCase() === kind ? 'https://openalex.org/' + match[1].toUpperCase() : '';
+}
 const MAX_SAVED_RECORDS = 250;
 
 function safeExternalUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    return url.protocol === 'https:' ? url.href : '';
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
   } catch {
     return '';
   }
 }
 
+/** Accept exact OpenAlex work IDs, never a DOI or an inferred title match. */
+export function canonicalOpenAlexWorkId(value) {
+  if (typeof value !== 'string') return '';
+  const match = /^(?:https:\/\/openalex\.org\/)?(W\d+)$/i.exec(value.trim());
+  return match ? 'https://openalex.org/' + match[1].toUpperCase() : '';
+}
+
+export function recordedOpenAlexWorkId(paper) {
+  if (!paper || paper.metadata_conflict) return '';
+  const candidates = new Set([paper.id, paper.source_id, paper.openalex_id, paper.url]
+    .map(canonicalOpenAlexWorkId).filter(Boolean));
+  return candidates.size === 1 ? [...candidates][0] : '';
+}
+
 function stableRecordId(value) {
-  const id = String(value ?? '').trim();
+  if (typeof value !== 'string') return '';
+  const id = value.trim();
   return id && id.length <= 240 ? id : '';
+}
+
+// Discard all conflicting copies before applying the graph's display limit.
+// In particular, a hidden duplicate must not supply an edge for a visible node.
+function uniqueSavedRows(value, idFor = row => stableRecordId(row?.id)) {
+  const rows = listOf(value);
+  const counts = new Map();
+  for (const row of rows) {
+    const id = idFor(row);
+    if (id) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return {
+    rows: rows.filter(row => counts.get(idFor(row)) === 1).slice(0, MAX_SAVED_RECORDS),
+    ambiguous: [...counts.values()].filter(count => count > 1).length,
+  };
 }
 
 function addNode(nodes, node) {
@@ -26,29 +56,36 @@ function addNode(nodes, node) {
 
 function addEdge(edges, edge) {
   if (!edge.from || !edge.to || edge.from === edge.to) return;
-  const id = `${edge.kind}:${edge.from}->${edge.to}`;
+  // Evidence-specific edges preserve separate source works for affiliations.
+  const id = JSON.stringify([edge.kind, edge.from, edge.to, edge.evidence_work || '']);
   if (!edges.has(id)) edges.set(id, { ...edge, id, source_url: safeExternalUrl(edge.source_url) });
 }
 
 function topicKey(topic) {
-  const id = String(topic?.id || '');
-  return OPENALEX_TOPIC.test(id) ? `topic:${id}` : '';
+  const id = canonicalOpenAlexEntity(topic?.id, 'T');
+  return id ? `topic:${id}` : '';
 }
 
 function listOf(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [] } = {}) {
+export function buildResearchKnowledgeGraph({ papers = [], researchers = [], projects = [], notes = [], tasks = [], files = [] } = {}) {
   const nodes = new Map();
   const edges = new Map();
   const paperNodes = new Map();
   const projectIds = new Set();
-  const projectRows = listOf(projects).slice(0, MAX_SAVED_RECORDS);
-  const paperRows = listOf(papers).slice(0, MAX_SAVED_RECORDS);
-  const researcherRows = listOf(researchers).slice(0, MAX_SAVED_RECORDS);
-  const noteRows = listOf(notes).filter(row => !row?.archived_at && !row?.archived).slice(0, MAX_SAVED_RECORDS);
-  const taskRows = listOf(tasks).slice(0, MAX_SAVED_RECORDS);
+  const collections = [
+    uniqueSavedRows(projects),
+    uniqueSavedRows(papers, row => stableRecordId(row?.id) || stableRecordId(row?.source_id)),
+    uniqueSavedRows(researchers),
+    uniqueSavedRows(notes),
+    uniqueSavedRows(tasks),
+    uniqueSavedRows(files),
+  ];
+  const [projectRows, paperRows, researcherRows, allNotes, taskRows, fileRows] = collections.map(result => result.rows);
+  const noteRows = allNotes.filter(row => !row.archived_at && !row.archived);
+  const ambiguousSavedIdentities = collections.reduce((sum, result) => sum + result.ambiguous, 0);
 
   for (const project of projectRows) {
     const id = stableRecordId(project?.id);
@@ -88,14 +125,30 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     }
   }
 
+  for (const file of fileRows) {
+    const id = stableRecordId(file?.id);
+    if (!id) continue;
+    const nodeId = `document:${id}`;
+    addNode(nodes, {
+      id: nodeId, entity_id: id, type: 'document',
+      label: String(file.name || 'Private document').slice(0, 180),
+      details: [file.mime_type, file.size_bytes ? `${file.size_bytes} bytes` : ''].filter(Boolean).join(' · ').slice(0, 300),
+      source_url: '', href: `/files?focus=${encodeURIComponent(id)}`,
+      provenance: 'Private file metadata only; contents were not extracted or indexed',
+    });
+    const projectId = String(file.project_id || '');
+    if (projectIds.has(projectId)) addEdge(edges, {
+      from: `project:${projectId}`, to: nodeId, kind: 'project-document',
+      label: 'File linked to project', source_url: '',
+      provenance: 'Explicit project_id on the owner-scoped file record', inferred: false,
+    });
+  }
+
   for (const paper of paperRows) {
     const recordId = stableRecordId(paper?.id) || stableRecordId(paper?.source_id);
     if (!recordId) continue;
     const nodeId = `paper:${recordId}`;
-    const rawWorkId = String(paper.source_id || paper.openalex_id || '').trim();
-    const workId = rawWorkId.match(OPENALEX_ENTITY)?.[1] || rawWorkId.match(/^(W\d+)$/i)?.[1];
-    const normalizedWorkId = workId && workId.startsWith('W') ? `https://openalex.org/${workId}` : '';
-    const openalexId = normalizedWorkId || (OPENALEX_WORK.test(String(paper.source_id || '')) ? String(paper.source_id) : '');
+    const openalexId = recordedOpenAlexWorkId(paper);
     const sourceUrl = safeExternalUrl(paper.url) || openalexId;
     addNode(nodes, {
       id: nodeId,
@@ -122,8 +175,8 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     }
 
     for (const authorship of listOf(paper.authorships).slice(0, 100)) {
-      const authorId = String(authorship?.author_id || '');
-      if (!OPENALEX_AUTHOR.test(authorId)) continue;
+      const authorId = canonicalOpenAlexEntity(authorship?.author_id, 'A');
+      if (!authorId) continue;
       const authorNodeId = `author:${authorId}`;
       addNode(nodes, {
         id: authorNodeId,
@@ -145,8 +198,8 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       });
 
       for (const institution of listOf(authorship.institutions).slice(0, 5)) {
-        const institutionId = String(institution?.id || '');
-        if (!OPENALEX_INSTITUTION.test(institutionId)) continue;
+        const institutionId = canonicalOpenAlexEntity(institution?.id, 'I');
+        if (!institutionId) continue;
         const institutionNodeId = `institution:${institutionId}`;
         addNode(nodes, {
           id: institutionNodeId,
@@ -161,6 +214,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
           from: authorNodeId,
           to: institutionNodeId,
           kind: 'publication-affiliation',
+          evidence_work: nodeId,
           label: 'Affiliated on this work',
           source_url: sourceUrl,
           provenance: 'OpenAlex authorship affiliation; not necessarily current',
@@ -174,11 +228,11 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       if (!nodeIdForTopic) continue;
       addNode(nodes, {
         id: nodeIdForTopic,
-        entity_id: topic.id,
+        entity_id: canonicalOpenAlexEntity(topic.id, 'T'),
         type: 'topic',
         label: String(topic.name || 'Indexed topic').slice(0, 180),
         details: 'OpenAlex topic classification',
-        source_url: topic.id,
+        source_url: canonicalOpenAlexEntity(topic.id, 'T'),
         provenance: 'OpenAlex indexed topic for this publication',
       });
       addEdge(edges, {
@@ -218,8 +272,8 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
   }
 
   for (const researcher of researcherRows) {
-    const openalexId = String(researcher?.openalex_id || '');
-    if (!OPENALEX_AUTHOR.test(openalexId)) continue;
+    const openalexId = canonicalOpenAlexEntity(researcher?.openalex_id, 'A');
+    if (!openalexId) continue;
     const nodeId = `author:${openalexId}`;
     addNode(nodes, {
       id: nodeId,
@@ -256,11 +310,11 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       if (!topicNodeId) continue;
       addNode(nodes, {
         id: topicNodeId,
-        entity_id: topic.id,
+        entity_id: canonicalOpenAlexEntity(topic.id, 'T'),
         type: 'topic',
         label: String(topic.name || 'Indexed topic').slice(0, 180),
         details: 'OpenAlex topic classification',
-        source_url: topic.id,
+        source_url: canonicalOpenAlexEntity(topic.id, 'T'),
         provenance: 'OpenAlex indexed topic for this researcher record',
       });
       addEdge(edges, {
@@ -275,15 +329,20 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     }
   }
 
-  const openAlexPapers = new Map([...paperNodes.entries()]
-    .filter(([, row]) => row.openalexId)
-    .map(([nodeId, row]) => [row.openalexId, { nodeId, paper: row.paper }]));
+  const openAlexPapers = new Map();
+  const ambiguousWorkIds = new Set();
+  for (const [nodeId, row] of paperNodes) {
+    if (!row.openalexId) continue;
+    if (openAlexPapers.has(row.openalexId)) ambiguousWorkIds.add(row.openalexId);
+    else openAlexPapers.set(row.openalexId, { nodeId, paper: row.paper });
+  }
 
   for (const [nodeId, { paper, openalexId }] of paperNodes) {
-    if (openalexId) {
+    if (openalexId && !ambiguousWorkIds.has(openalexId)) {
       for (const referencedWorkId of listOf(paper.referenced_work_ids).slice(0, 100)) {
-        if (!OPENALEX_WORK.test(String(referencedWorkId))) continue;
-        const cited = openAlexPapers.get(String(referencedWorkId));
+        const canonical = canonicalOpenAlexWorkId(referencedWorkId);
+        if (!canonical || canonical === openalexId || ambiguousWorkIds.has(canonical)) continue;
+        const cited = openAlexPapers.get(canonical);
         if (!cited) continue;
         addEdge(edges, {
           from: nodeId,
@@ -337,8 +396,11 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       projects: projectRows.length,
       notes: [...nodes.values()].filter(node => node.type === 'note').length,
       tasks: [...nodes.values()].filter(node => node.type === 'task').length,
+      files: [...nodes.values()].filter(node => node.type === 'document').length,
       authorshipRecords: [...edges.values()].filter(edge => edge.kind === 'authorship').length,
       citationLinks: [...edges.values()].filter(edge => edge.kind === 'citation').length,
+      ambiguousCitationIdentities: ambiguousWorkIds.size,
+      ambiguousSavedIdentities,
       inferredTopicLinks: [...edges.values()].filter(edge => edge.inferred).length,
     },
   };
@@ -385,4 +447,10 @@ export function getRelatedKnowledgeNodes(graph, nodeId) {
     const node = nodes.get(relatedId);
     return node ? [{ node, edge }] : [];
   });
+}
+
+/** The selected node's relationship to the other record, not a reversed citation. */
+export function describeRelatedKnowledgeEdge(edge, selectedId) {
+  if (edge?.kind === 'citation') return edge.from === selectedId ? 'Cites' : 'Cited by';
+  return edge?.label || '';
 }

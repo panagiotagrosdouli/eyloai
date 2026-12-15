@@ -95,6 +95,12 @@ npm ci
 npm run dev
 ```
 
+During `npm run dev`, same-origin `/api/*` requests run through the repository's
+Vercel API handlers and aliases. Put server credentials in `.env.local`; they stay
+in the Node process and are never added to browser variables. Missing credentials
+keep the handlers' normal unavailable or unauthorized responses. `npm run preview`
+serves only the static production build.
+
 The public client needs:
 
 ```env

@@ -1,6 +1,9 @@
 create function pg_temp.assert(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'Deletion assertion failed: %',message;end if;end$$;
 -- Disposable SQL identities only; Storage rows are metadata, not file bytes.
 insert into auth.users(id) values('b0000000-0000-4000-8000-000000000001'),('b0000000-0000-4000-8000-000000000002'),('b0000000-0000-4000-8000-000000000003');
+insert into public.institution_memberships(user_id,institution_id,institution_name) values
+  ('b0000000-0000-4000-8000-000000000001','fixture','Fixture University'),
+  ('b0000000-0000-4000-8000-000000000002','fixture','Fixture University');
 insert into auth.sessions(id,user_id) values('b0000000-0000-4000-8000-000000000009','b0000000-0000-4000-8000-000000000001');
 insert into billing_entitlements(user_id,plan,stripe_customer_id) values('b0000000-0000-4000-8000-000000000003','pro','cus_disposable_fixture');
 set request.jwt.claim.sub='b0000000-0000-4000-8000-000000000001';
@@ -66,10 +69,17 @@ select public.progress_account_deletion('b0000000-0000-4000-8000-000000000020','
 select public.progress_account_deletion('b0000000-0000-4000-8000-000000000020','b0000000-0000-4000-8000-000000000030',0,'auth');
 do $$begin begin perform public.finish_account_deletion('b0000000-0000-4000-8000-000000000020','b0000000-0000-4000-8000-000000000030');raise exception 'Unconfirmed deletion completed';exception when raise_exception then if sqlerrm<>'Account deletion incomplete' then raise;end if;end;end$$;
 reset role;
+select pg_temp.assert((select authorization_connection_id='b0000000-0000-4000-8000-000000000012'
+  from eylo_peer_submissions where id='b0000000-0000-4000-8000-000000000016'),'manuscript linked before deletion');
 delete from auth.users where id='b0000000-0000-4000-8000-000000000001';
+select pg_temp.assert(not exists(select from institution_memberships where user_id='b0000000-0000-4000-8000-000000000001'),'deleted membership removed');
+select pg_temp.assert(exists(select from institution_memberships where user_id='b0000000-0000-4000-8000-000000000002' and institution_id='fixture'),'author membership preserved');
 select pg_temp.assert((select count(*)=0 from projects where id='b0000000-0000-4000-8000-000000000010'),'owner project cascaded');
+select pg_temp.assert((select count(*)=0 from eylo_api_token_events where user_id='b0000000-0000-4000-8000-000000000001'),'token audit events cascade with Auth identity');
 select pg_temp.assert((select count(*)=0 from eylo_directory where user_id='b0000000-0000-4000-8000-000000000001'),'directory profile removed');
-select pg_temp.assert((select count(*)=1 from eylo_peer_submissions where id='b0000000-0000-4000-8000-000000000016' and reviewer_id is null),'other author manuscript preserved and deleted reviewer detached');
+select pg_temp.assert((select count(*)=1 from eylo_peer_submissions where id='b0000000-0000-4000-8000-000000000016' and reviewer_id is null
+  and authorization_connection_id is null and user_id='b0000000-0000-4000-8000-000000000002'
+  and content='Other account original content' and title='Keep the author manuscript'),'other author manuscript preserved and deleted reviewer detached');
 set role service_role;
 select pg_temp.assert(public.finish_account_deletion('b0000000-0000-4000-8000-000000000020','b0000000-0000-4000-8000-000000000030')->>'phase'='complete','verified completed receipt');
 select pg_temp.assert(public.claim_account_deletion('b0000000-0000-4000-8000-000000000020','b0000000-0000-4000-8000-000000000031')->>'phase'='complete','completed job retry is idempotent');

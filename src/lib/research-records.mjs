@@ -1,3 +1,4 @@
+import { matchesJson } from './atomic-rpc-receipts.mjs';
 // Project-owned records use the existing projects.data contract and project CAS.
 export const RESEARCH_WORKSPACES = {
   journal: { title: 'Research Journal', key: 'research_journal', singular: 'entry', statuses: ['recorded', 'follow_up', 'resolved'], description: 'Keep dated observations, interpretations and next steps together.', fields: [['observation', 'Observation', 6000, true], ['interpretation', 'Interpretation and uncertainty', 4000], ['next_step', 'Next step', 2000]] },
@@ -8,12 +9,12 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const text = value => typeof value === 'string' ? value.trim() : '';
 export function createResearchRecord(kind, id = crypto.randomUUID(), today = new Date().toISOString().slice(0, 10)) {
-  const config = RESEARCH_WORKSPACES[kind];
+  const config = Object.hasOwn(RESEARCH_WORKSPACES, kind) ? RESEARCH_WORKSPACES[kind] : null;
   if (!config) throw new Error('Unknown research workspace.');
   return { version: 1, id, title: '', date: today, due_date: '', status: config.statuses[0], source_url: '', ...Object.fromEntries(config.fields.map(([key]) => [key, ''])) };
 }
 export function validateResearchRecord(kind, record) {
-  const config = RESEARCH_WORKSPACES[kind];
+  const config = Object.hasOwn(RESEARCH_WORKSPACES, kind) ? RESEARCH_WORKSPACES[kind] : null;
   if (!config || !record || typeof record !== 'object' || Array.isArray(record)) throw new Error('Unsupported research record.');
   if (record.version !== 1 || !uuid.test(record.id)) throw new Error('Unsupported record version or identifier.');
   const fields = [['title', 'Title', 160, true], ['source_url', 'Source URL', 1500], ...config.fields];
@@ -31,7 +32,7 @@ export function validateResearchRecord(kind, record) {
   return record;
 }
 export function readResearchRecords(kind, project) {
-  const config = RESEARCH_WORKSPACES[kind];
+  const config = Object.hasOwn(RESEARCH_WORKSPACES, kind) ? RESEARCH_WORKSPACES[kind] : null;
   if (!config) throw new Error('Unknown research workspace.');
   const rows = project[config.key] ?? [];
   if (!Array.isArray(rows) || rows.length > 100) throw new Error('Saved research records have an unsupported format or exceed the 100-record limit.');
@@ -56,4 +57,22 @@ export function researchRecordPatch(kind, project, record, remove = false) {
 }
 export function exportResearchRecords(kind, project) {
   return { format: 'eylo-project-research-records', version: 1, workspace: kind, project: { id: project.id, title: project.title }, records: readResearchRecords(kind, project), disclosure: 'Private user-entered records. Source links and publication statuses are not independently verified. This is a portable snapshot, not an immutable audit trail or proof of reproducibility.' };
+}
+
+// Compare the original edit target, including metadata, after a conflict reload.
+// A deleted record must never silently become an insert.
+export function researchDraftChanged(rows, id, baseline) {
+  return !matchesJson(rows.find(row => row.id === id) || null, baseline);
+}
+
+export function verifiedResearchWrite(kind, original, ownerId, patch, saved) {
+  const expected = readResearchRecords(kind, patch);
+  const key = RESEARCH_WORKSPACES[kind].key;
+  if (!ownerId || !original?.id || original.user_id !== ownerId ||
+      saved?.id !== original.id || saved.user_id !== ownerId ||
+      !Number.isFinite(Date.parse(saved.updated_date)) || saved.updated_date === original.updated_date ||
+      !Object.hasOwn(patch, key) || !matchesJson(saved[key], expected)) {
+    throw new Error('Save could not be confirmed. Reload the latest project before retrying.');
+  }
+  return readResearchRecords(kind, saved);
 }

@@ -1,5 +1,6 @@
 import { normalizeDoi } from './citation-verification.mjs';
 import { isSafeLiteratureSourceUrl } from './literature-review-protocol.mjs';
+import { recordedOpenAlexWorkId } from './research-knowledge-graph.mjs';
 
 export function researchPaperIdentity(paper = {}) {
   const doi = normalizeDoi(paper.doi || paper.DOI);
@@ -15,7 +16,7 @@ function matchingRecord(matches, identity) {
     || null;
 }
 
-export async function saveDiscoveredGapPaper({ entities, paper, project = null }) {
+export async function saveDiscoveredGapPaper({ entities, paper, project = null, expectedOwnerId = null }) {
   if (!entities?.SavedPaper || !paper || typeof paper.title !== 'string' || !paper.title.trim()) {
     throw new Error('The scholarly source record is incomplete.');
   }
@@ -24,10 +25,10 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
   if (!sourceId) throw new Error('The source record has no stable identifier.');
 
   const findExisting = async () => {
-    const lookups = [entities.SavedPaper.filter({ source_id: sourceId }, '-created_date', 100)];
+    const lookups = [entities.SavedPaper.filter({ source_id: sourceId }, '-created_date', 100, expectedOwnerId)];
     if (identity.doi) {
       for (const doi of [identity.doi, `doi:${identity.doi}`, `https://doi.org/${identity.doi}`, `https://dx.doi.org/${identity.doi}`]) {
-        lookups.push(entities.SavedPaper.filter({ doi }, '-created_date', 100));
+        lookups.push(entities.SavedPaper.filter({ doi }, '-created_date', 100, expectedOwnerId));
       }
     }
     const matchSets = await Promise.all(lookups);
@@ -39,7 +40,7 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
       throw Object.assign(new Error('This source is already linked to another project; its existing association was preserved.'), { code: 'PAPER_PROJECT_CONFLICT', record: existing });
     }
     if (project && !existing.project_id) {
-      return entities.SavedPaper.update(existing.id, { project_id: project.id, project_title: project.title || '' });
+      return entities.SavedPaper.update(existing.id, { project_id: project.id, project_title: project.title || '' }, expectedOwnerId);
     }
     return existing;
   }
@@ -47,6 +48,7 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
   try {
     return await entities.SavedPaper.create({
       source_id: sourceId,
+      openalex_id: recordedOpenAlexWorkId(paper),
       title: paper.title.trim().slice(0, 1000),
       authors: typeof paper.authors === 'string' ? paper.authors : '',
       summary: typeof paper.summary === 'string' ? paper.summary : '',
@@ -58,6 +60,9 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
       source_records: Array.isArray(paper.source_records) ? paper.source_records : [],
       summary_source: typeof paper.summary_source === 'string' ? paper.summary_source : '',
       metadata_conflict: Boolean(paper.metadata_conflict),
+      identity_basis: ['doi', 'title_author_year_metadata', 'provider_record_id', 'provider_record_url', 'insufficient_metadata'].includes(paper.identity_basis)
+        ? paper.identity_basis : '',
+      identity_warning: Boolean(paper.identity_warning),
       authorships: Array.isArray(paper.authorships) ? paper.authorships : [],
       openalex_topics: Array.isArray(paper.openalex_topics) ? paper.openalex_topics : [],
       referenced_work_ids: Array.isArray(paper.referenced_work_ids) ? paper.referenced_work_ids : [],
@@ -65,7 +70,7 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
       cited_by_count: Number.isFinite(paper.cited_by_count) ? paper.cited_by_count : null,
       open_access: typeof paper.open_access === 'boolean' ? paper.open_access : null,
       ...(project ? { project_id: project.id, project_title: project.title || '' } : {}),
-    });
+    }, expectedOwnerId);
   } catch (error) {
     // A per-user source identity unique index closes the read-then-insert race.
     // Re-read and apply the same project-isolation rules for the winning row.
@@ -76,7 +81,7 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null }
       throw Object.assign(new Error('This source is already linked to another project; its existing association was preserved.'), { code: 'PAPER_PROJECT_CONFLICT', record: raced });
     }
     if (project && !raced.project_id) {
-      return entities.SavedPaper.update(raced.id, { project_id: project.id, project_title: project.title || '' });
+      return entities.SavedPaper.update(raced.id, { project_id: project.id, project_title: project.title || '' }, expectedOwnerId);
     }
     return raced;
   }

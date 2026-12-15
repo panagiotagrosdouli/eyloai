@@ -4,7 +4,29 @@
  * credentials from being sent to an arbitrary host by a mistyped env value.
  */
 export function readSupabaseApiConfig(env = process.env) {
-  const url = String(env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const forbiddenStagingRefs = new Set([
+    'kbzjngpzxpniaumlupaa',
+    'umzrggayitzfgrrofjnw',
+    'eqgukmgmmbpxjstleipe',
+  ]);
+  const normalizeUrl = value => String(value || '').trim().replace(/\/$/, '');
+  const serverUrl = normalizeUrl(env.SUPABASE_URL);
+  const browserUrl = normalizeUrl(env.VITE_SUPABASE_URL);
+  // Runtime configuration need not duplicate Vite's build-time variable.
+  // A disagreement is unsafe: never silently select a different tenant.
+  const urlConflict = Boolean(serverUrl && browserUrl && serverUrl !== browserUrl);
+  const url = serverUrl || browserUrl;
+  const previewRef = String(env.EYLO_STAGING_SUPABASE_REF || '').trim();
+  const previewUrl = /^[a-z]{20}$/.test(previewRef) && !forbiddenStagingRefs.has(previewRef)
+    ? `https://${previewRef}.supabase.co`
+    : '';
+  const previewIdentityValid = env.VERCEL_ENV !== 'preview' || (
+    env.EYLO_ENVIRONMENT === 'staging'
+    && env.EYLO_STAGING_CONFIRMED_REF === previewRef
+    && Boolean(previewUrl)
+    && serverUrl === previewUrl
+    && browserUrl === previewUrl
+  );
   const publicKey = String(
     env.SUPABASE_PUBLISHABLE_KEY
     || env.SUPABASE_ANON_KEY
@@ -27,16 +49,19 @@ export function readSupabaseApiConfig(env = process.env) {
       && !parsed.port
       && parsed.pathname === '/'
       && !parsed.search
-      && !parsed.hash;
+      && !parsed.hash
+      && (env.VERCEL_ENV !== 'production' || url === 'https://kbzjngpzxpniaumlupaa.supabase.co')
+      && previewIdentityValid;
   } catch {
     // Missing and invalid configuration both fail closed.
   }
 
   return {
-    url: validUrl ? url : '',
+    url: validUrl && !urlConflict ? url : '',
+    urlConflict,
     publicKey,
     serverKey,
-    hasPublicConfig: validUrl && Boolean(publicKey),
-    hasServerConfig: validUrl && Boolean(serverKey),
+    hasPublicConfig: validUrl && !urlConflict && Boolean(publicKey),
+    hasServerConfig: validUrl && !urlConflict && Boolean(serverKey),
   };
 }

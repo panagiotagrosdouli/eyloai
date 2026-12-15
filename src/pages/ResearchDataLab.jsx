@@ -6,17 +6,37 @@ import {
   DATA_LAB_LIMITS,
   DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE,
   DATA_LAB_DISCLOSURE_THRESHOLDS,
+  DATA_LAB_CONFIDENCE_LEVELS,
   compareResearchNumericColumns,
   exportResearchDataComparisonCsv,
   exportResearchDataSummaryCsv,
+  exportOneSampleTTestCsv,
   getResearchDataChartRows,
+  oneSampleTTest,
+  pairedResearchTTest,
+  independentResearchTTest,
+  researchOneWayAnova,
+  researchWelchAnova,
+  researchMannWhitney,
+  exportResearchMannWhitneyCsv,
+  researchKruskalWallis,
+  researchDunnPostHoc,
+  exportResearchAnovaCsv,
+  exportResearchKruskalWallisCsv,
+  exportIndependentResearchTTestCsv,
+  exportPairedResearchTTestCsv,
   parseResearchCsv,
   summarizeResearchData,
   summarizeResearchNumericByCategory,
 } from '@/lib/research-data.mjs';
-import { auditResearchDataQuality } from '@/lib/research-data-quality.mjs';
+import { researchWilcoxon, exportResearchWilcoxonCsv } from '@/lib/research-data-wilcoxon.mjs';
+import { auditResearchDataQuality, prepareQualityAuditExport } from '@/lib/research-data-quality.mjs';
 import { sha256ResearchFile, buildResearchDataProvenance } from '@/lib/research-data-provenance.mjs';
-import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '@/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '@/lib/research-catalog.mjs';
+import { researchLinearRegression, exportResearchRegressionCsv } from '@/lib/research-data-regression.mjs';
+import LogisticRegression from '@/components/research-data/LogisticRegression.jsx';
+
+import { buildResearchFigureSvg, researchFigureScale, defaultResearchFigureTitle } from '@/lib/research-figure.mjs';
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 
@@ -28,15 +48,351 @@ function downloadCsv(content, filename) {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function displayNumber(value) {
   return value == null ? '—' : numberFormat.format(value);
 }
 
+function LinearRegression({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [outcomeState, setOutcome] = useState(numericColumns[0] || '');
+  const [predictorState, setPredictors] = useState(() => numericColumns.slice(1));
+  const outcome = numericColumns.includes(outcomeState) ? outcomeState : numericColumns[0] || '';
+  const availablePredictors = numericColumns.filter(column => column !== outcome);
+  const predictors = predictorState.filter(column => availablePredictors.includes(column));
+  const result = useMemo(() => researchLinearRegression(dataset, outcome, predictors, { minimumCellSize, confidenceLevel }), [dataset, outcome, predictors.join('\u0000'), minimumCellSize, confidenceLevel]);
+
+  function chooseOutcome(nextOutcome) {
+    setOutcome(nextOutcome);
+    setPredictors(current => {
+      const retained = current.filter(column => column !== nextOutcome && numericColumns.includes(column));
+      if (retained.length) return retained;
+      return numericColumns.filter(column => column !== nextOutcome).slice(0, 1);
+    });
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="regression-title">
+      <h2 id="regression-title" className="text-lg font-semibold">Linear regression</h2>
+      <p className="mt-1 max-w-4xl text-sm text-muted-foreground">Ordinary least squares with an intercept; choose one outcome and one or more predictors for simple or multiple regression. The model uses complete cases and reports unadjusted coefficient p-values.</p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_2fr]">
+        <label className="grid content-start gap-1 text-xs font-medium text-muted-foreground">Outcome
+          <select aria-label="Regression outcome" value={outcome} onChange={event => chooseOutcome(event.target.value)} disabled={!numericColumns.length} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <fieldset className="grid gap-2">
+          <legend className="text-xs font-medium text-muted-foreground">Predictors</legend>
+          <div className="flex flex-wrap gap-2">
+            {availablePredictors.map(column => <label key={column} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+              <input type="checkbox" checked={predictors.includes(column)} onChange={event => setPredictors(current => event.target.checked ? [...new Set([...current, column])] : current.filter(item => item !== column))} />
+              {column}
+            </label>)}
+            {!availablePredictors.length && <p className="text-sm text-muted-foreground">At least two numeric columns are needed.</p>}
+          </div>
+        </fieldset>
+      </div>
+      {result.available ? <div className="mt-4 space-y-3" role="status" aria-live="polite">
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Complete observations', result.n], ['Rows skipped', result.skipped], ['R² / adjusted R²', `${displayNumber(result.rSquared)} / ${displayNumber(result.adjustedRSquared)}`],
+            ['RMSE', displayNumber(result.rmse)], ['Overall F (df)', `${displayNumber(result.fStatistic)} (${result.fDegreesOfFreedom.numerator}, ${result.fDegreesOfFreedom.denominator})`],
+            ['Overall p-value', result.fPValue < 0.001 ? '<0.001' : displayNumber(result.fPValue)],
+          ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+        </dl>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full min-w-[42rem] text-left text-sm"><caption className="sr-only">Regression coefficient estimates and confidence intervals</caption>
+            <thead className="bg-secondary/60"><tr>{['Term', 'Estimate', 'SE', 't', 'Unadjusted p', `${Math.round(confidenceLevel * 100)}% CI`].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>{result.coefficients.map(item => <tr key={item.term} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.term}</th><td className="p-3 tabular-nums">{displayNumber(item.estimate)}</td><td className="p-3 tabular-nums">{displayNumber(item.standardError)}</td><td className="p-3 tabular-nums">{displayNumber(item.statistic)}</td><td className="p-3 tabular-nums">{item.pValue < 0.001 ? '<0.001' : displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.confidenceInterval.lower)} to {displayNumber(item.confidenceInterval.upper)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <section className="rounded-lg border border-border p-4" aria-labelledby="regression-diagnostics-title">
+          <h3 id="regression-diagnostics-title" className="font-semibold">Residual assumption diagnostics</h3>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {[
+              { label: 'Residual shape (unadjusted, descriptive)', diagnostic: result.diagnostics.residualShape },
+              { label: 'Breusch–Pagan variance (classical)', diagnostic: result.diagnostics.heteroscedasticity },
+            ].map(({ label, diagnostic }) => <div key={label} className="rounded-lg bg-secondary/40 p-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-sm font-medium">{diagnostic.available ? (diagnostic.skewness !== undefined ? `Moment skewness g₁ ${displayNumber(diagnostic.skewness)}; excess kurtosis g₂ ${displayNumber(diagnostic.excessKurtosis)}` : `${displayNumber(diagnostic.statistic)} (df ${diagnostic.degreesOfFreedom}); p=${diagnostic.pValue < 0.001 ? '<0.001' : displayNumber(diagnostic.pValue)}`) : diagnostic.reason}</dd>
+            </div>)}
+          </dl>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Unadjusted residual moment skewness and excess kurtosis are descriptive only; no normality-test p-value is reported because fitted residuals are dependent and have leverage-dependent variances. Conventional OLS standard errors assume constant error variance; the Breusch–Pagan screen does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors. Interpret these results with residual plots, study design, sample size and subject knowledge. Independence is not tested.</p>
+        </section>
+        <section className="rounded-lg border border-border p-4" aria-labelledby="regression-collinearity-title">
+          <h3 id="regression-collinearity-title" className="font-semibold">Predictor collinearity (VIF)</h3>
+          {result.diagnostics.multicollinearity.available ? <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm"><caption className="sr-only">Variance inflation factors for regression predictors</caption>
+              <thead className="bg-secondary/60"><tr><th scope="col" className="p-3 font-semibold">Predictor</th><th scope="col" className="p-3 font-semibold">VIF</th></tr></thead>
+              <tbody>{result.diagnostics.multicollinearity.predictors.map(item => <tr key={item.predictor} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.predictor}</th><td className="p-3 tabular-nums">{displayNumber(item.value)}</td></tr>)}</tbody>
+            </table>
+          </div> : <p className="mt-2 text-sm text-muted-foreground">{result.diagnostics.multicollinearity.reason}</p>}
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">VIF describes how linear dependence among included predictors inflates coefficient variance. It is not a hypothesis test, does not identify a causal remedy, and has no universal cutoff; interpret it with the design and predictor definitions.</p>
+        </section>
+        <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
+        <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>
+      </div> : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+
+function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const a = numericColumns.includes(first) ? first : numericColumns[0] || '';
+  const b = numericColumns.includes(second) && second !== a ? second : numericColumns.find(column => column !== a) || '';
+  const result = useMemo(() => pairedResearchTTest(dataset, a, b, { minimumCellSize, confidenceLevel }), [dataset, a, b, minimumCellSize, confidenceLevel]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="paired-test-title">
+      <h2 id="paired-test-title" className="text-lg font-semibold">Paired-samples mean test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements in the same row, using first minus second. Do not use this test for independent groups.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
+          <select aria-label="Paired test first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
+          <select aria-label="Paired test second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportPairedResearchTTestCsv(result), 'research-paired-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+          <Download size={15} aria-hidden="true" /> Export paired test CSV
+        </button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['Complete pairs', result.count], ['Rows skipped', result.skipped], ['Mean difference', displayNumber(result.meanDifference)],
+              ['t statistic (df)', displayNumber(result.statistic) + ' (' + result.degreesOfFreedom + ')'],
+              ['Two-sided p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+              ['Cohen’s dz', displayNumber(result.cohensD)],
+              [Math.round(confidenceLevel * 100) + '% CI', displayNumber(result.confidenceInterval.lower) + ' to ' + displayNumber(result.confidenceInterval.upper)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted-foreground">H₀: mean paired difference = 0. H₁: mean paired difference ≠ 0. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+
+function WilcoxonTest({ dataset, numericColumns, minimumCellSize }) {
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const a = numericColumns.includes(first) ? first : numericColumns[0] || '';
+  const b = numericColumns.includes(second) && second !== a ? second : numericColumns.find(column => column !== a) || '';
+  const result = useMemo(() => researchWilcoxon(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="wilcoxon-title">
+      <h2 id="wilcoxon-title" className="text-lg font-semibold">Wilcoxon signed-rank test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements within each row (first minus second). Zero differences are excluded. Exact inference is limited to 20 complete pairs without zeros or tied absolute differences.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
+          <select aria-label="Wilcoxon first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
+          <select aria-label="Wilcoxon second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchWilcoxonCsv(result), 'research-wilcoxon.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+          <Download size={15} aria-hidden="true" /> Export Wilcoxon CSV
+        </button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Complete pairs', result.completePairs], ['Nonzero pairs', result.nonzeroPairs],
+              ['Zero differences', result.zeroCount], ['Excluded rows', result.skipped],
+              ['Signed-rank statistic (smaller rank sum)', displayNumber(result.statistic)],
+              ['Positive rank sum', displayNumber(result.positiveRankSum)], ['Negative rank sum', displayNumber(result.negativeRankSum)],
+              ['Signed rank-biserial (first minus second)', displayNumber(result.rankBiserial)],
+              ['Exact two-sided p-value', result.pValue === null ? 'Not calculated' : result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          {result.pValue === null && <p className="text-sm text-muted-foreground">Descriptive only: zeros, tied absolute differences or more than 20 pairs prevent exact inference in this implementation.</p>}
+          <p className="text-xs text-muted-foreground">Assumptions are not tested: {result.assumptions.join(' ')} Floating-point subtraction can affect ties; check the precision of measurements before interpreting results. Statistical significance does not establish causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const [method, setMethod] = useState('welch');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => independentResearchTTest(dataset, a, b, { minimumCellSize, confidenceLevel, method }), [dataset, a, b, minimumCellSize, confidenceLevel, method]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="independent-test-title">
+      <h2 id="independent-test-title" className="text-lg font-semibold">Independent-samples mean test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare exactly two independent groups. Welch is the default; choose pooled Student only when equal population variances are justified.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="Independent test outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="Independent test group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
+          <select aria-label="Independent test method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            <option value="welch">Welch (unequal variances)</option><option value="student">Student (equal variances)</option>
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportIndependentResearchTTestCsv(result), 'research-independent-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export independent test CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <p className="text-sm break-words">First group: {result.firstLabel} (n={result.n}); second group: {result.secondLabel} (n={result.m}). Difference is first minus second. Excluded rows: {result.skipped}.</p>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['First mean', displayNumber(result.firstMean)], ['Second mean', displayNumber(result.secondMean)], ['Mean difference', displayNumber(result.difference)],
+              ['t statistic (df)', displayNumber(result.statistic) + ' (' + displayNumber(result.df) + ')'],
+              ['Two-sided p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)], ['Cohen’s d (pooled SD)', displayNumber(result.cohensD)],
+              [Math.round(confidenceLevel * 100) + '% CI', displayNumber(result.confidenceInterval.lower) + ' to ' + displayNumber(result.confidenceInterval.upper)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted-foreground">H₀: group population means are equal. H₁: they differ. Assumptions are not tested: {result.assumptions.join(' ')} Statistical significance does not establish practical importance or causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+
+function MannWhitneyTest({ dataset, numericColumns, minimumCellSize }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => researchMannWhitney(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize]);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="mann-whitney-title">
+      <h2 id="mann-whitney-title" className="text-lg font-semibold">Mann–Whitney U test</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare ranks in two independent groups. Exact two-sided inference is limited to 20 total observations without ties; otherwise results are descriptive.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="Mann–Whitney outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="Mann–Whitney group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchMannWhitneyCsv(result), 'research-mann-whitney.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export Mann–Whitney CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['First group U', displayNumber(result.statistic)], ['Second group U', displayNumber(result.secondU)],
+              ['Rank-biserial (first minus second)', displayNumber(result.rankBiserial)],
+              ['Exact two-sided p-value', result.pValue === null ? 'Not calculated' : result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          <p className="break-words text-sm">{result.firstLabel}: n={result.n}; {result.secondLabel}: n={result.m}. Excluded rows: {result.skipped}.</p>
+          {result.pValue === null && <p className="text-sm text-muted-foreground">Descriptive only: ties or a total sample size above 20 prevent exact inference in this implementation.</p>}
+          <p className="text-xs text-muted-foreground">Assumptions are not tested: {result.assumptions.join(' ')} The null concerns equal distributions, not necessarily equal medians. Statistical significance does not establish causation. Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
+function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
+  const [outcome, setOutcome] = useState('');
+  const [group, setGroup] = useState('');
+  const [method, setMethod] = useState('classical');
+  const a = numericColumns.includes(outcome) ? outcome : numericColumns[0] || '';
+  const groups = (dataset?.headers || []).filter(column => column !== a);
+  const b = groups.includes(group) ? group : groups[0] || '';
+  const result = useMemo(() => method === 'welch'
+    ? researchWelchAnova(dataset, a, b, { minimumCellSize })
+    : method === 'kruskal'
+      ? researchKruskalWallis(dataset, a, b, { minimumCellSize })
+      : researchOneWayAnova(dataset, a, b, { minimumCellSize }), [dataset, a, b, minimumCellSize, method]);
+  const kruskal = result.kind === 'kruskal-wallis';
+  const postHoc = useMemo(() => kruskal && result.available
+    ? researchDunnPostHoc(dataset, a, b, { minimumCellSize })
+    : { available: false, reason: 'Dunn follow-up is available only for Kruskal–Wallis.' }, [dataset, a, b, minimumCellSize, kruskal, result.available]);
+  const csvResult = kruskal ? { ...result, postHoc } : result;
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="anova-title">
+      <h2 id="anova-title" className="text-lg font-semibold">Compare groups</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Compare independent groups with a one-way ANOVA or a rank-based Kruskal–Wallis omnibus test.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
+          <select aria-label="Group comparison outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
+          <select aria-label="Group comparison group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            {groups.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
+          <select aria-label="Group comparison method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+            <option value="classical">Classical (equal variances)</option>
+            <option value="welch">Welch (unequal variances)</option>
+            <option value="kruskal">Kruskal–Wallis (rank-based)</option>
+          </select>
+        </label>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(kruskal ? exportResearchKruskalWallisCsv(csvResult) : exportResearchAnovaCsv(result), kruskal ? 'research-kruskal-wallis.csv' : 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export results CSV</button>
+      </div>
+      {result.available ? (
+        <div className="mt-4 space-y-3" role="status" aria-live="polite">
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              [kruskal ? 'H statistic (tie corrected)' : 'F statistic', displayNumber(result.statistic)], ['p-value', result.pValue < 0.001 ? '<0.001' : displayNumber(result.pValue)],
+              ...(kruskal ? [['Degrees of freedom', displayNumber(result.degreesOfFreedom)], ['Tie correction', displayNumber(result.tieCorrection)]] : result.kind === 'one-way-anova' ? [['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)]] : [['Numerator df', displayNumber(result.dfBetween)], ['Denominator df', displayNumber(result.dfWithin)]]),
+            ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
+          </dl>
+          {kruskal ? <><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Group medians</caption><thead><tr>{['Group', 'n', 'Median'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{result.groups.map(item => <tr key={item.label} className="border-t border-border"><th scope="row" className="p-3">{item.label}</th><td className="p-3 tabular-nums">{item.count}</td><td className="p-3 tabular-nums">{displayNumber(item.median)}</td></tr>)}</tbody></table></div>
+            {postHoc.available ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Dunn pairwise comparisons (Holm adjusted)</caption><thead><tr>{['Groups', 'Mean rank difference', 'z', 'Raw p', 'Holm-adjusted p'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{postHoc.comparisons.map(item => <tr key={`${item.firstLabel}:${item.secondLabel}`} className="border-t border-border"><th scope="row" className="p-3">{item.firstLabel} vs {item.secondLabel}</th><td className="p-3 tabular-nums">{displayNumber(item.meanRankDifference)}</td><td className="p-3 tabular-nums">{displayNumber(item.z)}</td><td className="p-3 tabular-nums">{displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.adjustedPValue)}{item.significant ? ' *' : ''}</td></tr>)}</tbody></table><p className="p-3 text-xs text-muted-foreground">Two-sided pooled-rank z approximations; Holm controls family-wise error across all pairs. * Adjusted p &lt; α={postHoc.alpha}.</p></div> : result.pValue < 0.05 ? <p role="status" className="text-sm text-muted-foreground">{postHoc.reason}</p> : null}
+          </> : result.kind === 'one-way-anova' ? <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">ANOVA table</caption>
+              <thead><tr>{['Source', 'SS', 'df', 'MS', 'F'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
+              <tbody>{[
+                ['Between groups', result.ssBetween, result.dfBetween, result.msBetween, result.statistic],
+                ['Within groups', result.ssWithin, result.dfWithin, result.msWithin, null],
+                ['Total', result.ssTotal, result.n - 1, null, null],
+              ].map(([label, ...values]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th>{values.map((value, index) => <td key={index} className="p-3 tabular-nums">{displayNumber(value)}</td>)}</tr>)}</tbody>
+            </table>
+          </div> : <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Welch ANOVA results</caption><thead><tr><th scope="col" className="p-3">Statistic</th><th scope="col" className="p-3">Value</th></tr></thead><tbody>{[['F', result.statistic], ['Numerator degrees of freedom', result.dfBetween], ['Denominator degrees of freedom', result.dfWithin], ['p-value', result.pValue]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th><td className="p-3 tabular-nums">{displayNumber(value)}</td></tr>)}</tbody></table></div>}
+          <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. {kruskal ? <>H₀: group distributions are equal. A median/location interpretation also requires similarly shaped distributions. {postHoc.available ? 'Dunn follow-up compares pooled mean ranks; its normal-tail p-values are approximate.' : 'The omnibus result alone does not identify which groups differ.'} </> : <>H₀: all population means are equal. H₁: at least one differs. </>}Assumptions are not tested: {result.assumptions.join(' ')} {result.kind === 'one-way-anova' && <>Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. </>}Aggregate exports do not guarantee anonymity.</p>
+        </div>
+      ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
+    </section>
+  );
+}
+
 export default function ResearchDataLab() {
   const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private research data lab.</main>;
+  return <OwnedResearchDataLab key={user.id} user={user} />;
+}
+
+function OwnedResearchDataLab({ user }) {
   const inputRef = useRef(null);
   const loadGenerationRef = useRef(0);
   useEffect(() => () => { loadGenerationRef.current += 1; }, []);
@@ -46,38 +402,72 @@ export default function ResearchDataLab() {
   const [fileBytes, setFileBytes] = useState(0);
   const [digestError, setDigestError] = useState('');
   const [chartColumn, setChartColumn] = useState('');
+  const [figureLabels, setFigureLabels] = useState({ title: '', yAxisLabel: '' });
+  const [figureError, setFigureError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [comparisonColumns, setComparisonColumns] = useState([]);
   const [minimumCellSize, setMinimumCellSize] = useState(DATA_LAB_DEFAULT_MINIMUM_CELL_SIZE);
-  const [catalogEntries, setCatalogEntries] = useState([]);
+  const [catalogSnapshot, setCatalogSnapshot] = useState({ owner: '', entries: [] });
+  const [confidenceLevel, setConfidenceLevel] = useState(0.95);
+  const [testColumn, setTestColumn] = useState('');
+  const [testNullMean, setTestNullMean] = useState('0');
   const [catalogError, setCatalogError] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
   const [confirmCatalogClear, setConfirmCatalogClear] = useState(false);
   const catalogOwner = user?.id || '';
-  const [catalogLoading, setCatalogLoading] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setCatalogEntries([]);
-    setCatalogStatus('');
-    setCatalogError('');
-    setConfirmCatalogClear(false);
-    if (!catalogOwner) {
-      setCatalogError('Sign in to access your cloud catalog.');
-      return () => { active = false; };
+  const catalogEntries = getResearchCatalogEntriesForOwner(catalogSnapshot, catalogOwner);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const catalogOperation = useRef(null);
+  const catalogAlive = useRef(true);
+  const activeCatalogOperation = operation => catalogAlive.current && catalogOperation.current === operation;
+  const beginCatalogOperation = () => {
+    if (!catalogOwner || !catalogAlive.current || catalogOperation.current) return null;
+    const operation = {};
+    catalogOperation.current = operation;
+    setCatalogLoading(true); setCatalogError(''); setCatalogStatus('');
+    return operation;
+  };
+  const finishCatalogOperation = operation => {
+    if (!activeCatalogOperation(operation)) return;
+    catalogOperation.current = null;
+    setCatalogLoading(false);
+  };
+  const refreshCatalog = async operation => {
+    const rows = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
+    const entries = verifyResearchCatalogRows(rows);
+    if (activeCatalogOperation(operation)) {
+      setCatalogSnapshot({ owner: catalogOwner, entries });
+      setCatalogReady(true);
     }
-    setCatalogLoading(true);
-    base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner)
-      .then((rows) => {
-        if (active) setCatalogEntries(rows.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })));
-      })
-      .catch((cause) => { if (active) setCatalogError(cause.message || 'The cloud catalog could not be loaded.'); })
-      .finally(() => { if (active) setCatalogLoading(false); });
-    return () => { active = false; };
+    return entries;
+  };
+  const reloadCatalog = async () => {
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    setCatalogReady(false); setConfirmCatalogClear(false);
+    try { await refreshCatalog(operation); }
+    catch (cause) { if (activeCatalogOperation(operation)) setCatalogError(cause?.message || 'Catalog could not be loaded.'); }
+    finally { finishCatalogOperation(operation); }
+  };
+  useEffect(() => {
+    catalogAlive.current = true;
+    void reloadCatalog();
+    return () => { catalogAlive.current = false; catalogOperation.current = null; };
+    // Owner-keyed workspace; mount and explicit reload own the catalog lifecycle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogOwner]);
-  const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize }), [dataset, minimumCellSize]);
+  const summaries = useMemo(() => summarizeResearchData(dataset, { minimumCellSize, confidenceLevel }), [dataset, minimumCellSize, confidenceLevel]);
   const quality = useMemo(() => dataset ? auditResearchDataQuality(dataset) : null, [dataset]);
   const numericColumns = summaries.filter((summary) => summary.type === 'numeric').map((summary) => summary.column);
+  const selectedTestColumn = numericColumns.includes(testColumn) ? testColumn : numericColumns[0] || '';
+  const oneSampleTest = useMemo(
+    () => selectedTestColumn
+      ? oneSampleTTest(dataset, selectedTestColumn, testNullMean, { minimumCellSize, confidenceLevel })
+      : { available: false, reason: 'Choose a dataset with a numeric column.' },
+    [dataset, selectedTestColumn, testNullMean, minimumCellSize, confidenceLevel],
+  );
   const comparableColumns = summaries.filter((summary) => summary.type === 'numeric' || summary.type === 'text').map((summary) => summary.column);
   const summaryByColumn = new Map(summaries.map((summary) => [summary.column, summary]));
   const selectedComparisonColumns = [
@@ -111,10 +501,21 @@ export default function ResearchDataLab() {
   );
   const plottedRows = chartRows.slice(0, 80);
   const plot = { left: 54, top: 12, width: 730, height: 216 };
-  const chartMin = Math.min(0, ...plottedRows.map(({ value }) => value));
-  const chartMax = Math.max(1, ...plottedRows.map(({ value }) => value));
-  const chartRange = chartMax - chartMin || 1;
-  const zeroY = plot.top + ((chartMax / chartRange) * plot.height);
+  const chartScale = researchFigureScale(plottedRows);
+  const zeroY = plot.top + chartScale.zero * plot.height;
+  const displayedFigureTitle = figureLabels.title.trim() || defaultResearchFigureTitle(selectedChartColumn);
+  const displayedFigureYAxis = figureLabels.yAxisLabel.trim() || selectedChartColumn;
+  const exportFigure = () => {
+    setFigureError('');
+    try {
+      const svg = buildResearchFigureSvg(selectedChartColumn, plottedRows, { title: displayedFigureTitle, yAxisLabel: displayedFigureYAxis });
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = 'research-figure.svg';
+      document.body.append(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setFigureError(cause.message || 'Figure export failed.'); }
+  };
   const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
   const barWidth = Math.max(2, Math.min(28, barStep * 0.7));
 
@@ -124,34 +525,36 @@ export default function ResearchDataLab() {
     const generation = ++loadGenerationRef.current;
     setError('');
     setLoading(true);
-    setDataset(null);
-    setFilename('');
-    setFileDigest(null);
-    setFileBytes(0);
-    setDigestError('');
-    setComparisonColumns([]);
+    // Keep the last successfully parsed dataset until the replacement is ready.
     try {
       if (!file.name.toLowerCase().endsWith('.csv')) throw new Error('Choose a .csv file.');
       if (file.size > DATA_LAB_LIMITS.bytes) throw new Error('The CSV exceeds the 5 MB limit.');
       const rawBytes = await file.arrayBuffer();
       if (generation !== loadGenerationRef.current) return;
-      const result = parseResearchCsv(new TextDecoder('utf-8').decode(rawBytes));
+      const result = parseResearchCsv(new TextDecoder('utf-8', { fatal: true }).decode(rawBytes));
+      let digest = null;
+      let fingerprintError = '';
+      try {
+        digest = await sha256ResearchFile(rawBytes);
+        if (generation !== loadGenerationRef.current) return;
+      } catch {
+        if (generation !== loadGenerationRef.current) return;
+        fingerprintError = 'File fingerprint unavailable in this browser. Data analysis remains local.';
+      }
+      if (generation !== loadGenerationRef.current) return;
+      const firstNumeric = summarizeResearchData(result).find(item => item.type === 'numeric')?.column || '';
       setDataset(result);
       setFilename(file.name);
       setFileBytes(rawBytes.byteLength);
-      try {
-        const digest = await sha256ResearchFile(rawBytes);
-        if (generation !== loadGenerationRef.current) return;
-        setFileDigest(digest);
-      } catch {
-        if (generation !== loadGenerationRef.current) return;
-        setDigestError('File fingerprint unavailable in this browser. Data analysis remains local.');
-      }
-      if (generation !== loadGenerationRef.current) return;
-      setChartColumn(result.headers.find((header) => summarizeResearchData(result).find((item) => item.column === header && item.type === 'numeric')) || '');
+      setFileDigest(digest);
+      setDigestError(fingerprintError);
+      setComparisonColumns([]);
+      setFigureLabels({ title: '', yAxisLabel: '' });
+      setFigureError('');
+      setChartColumn(firstNumeric);
     } catch (cause) {
       if (generation === loadGenerationRef.current) {
-        setError(cause instanceof Error ? cause.message : 'The CSV could not be read. Check its format and try again.');
+        setError(cause instanceof Error ? cause.message : 'The CSV could not be read. Check its format and UTF-8 encoding, then try again.');
       }
     } finally {
       if (generation === loadGenerationRef.current) setLoading(false);
@@ -168,6 +571,8 @@ export default function ResearchDataLab() {
     setFileBytes(0);
     setDigestError('');
     setChartColumn('');
+    setFigureLabels({ title: '', yAxisLabel: '' });
+    setFigureError('');
     setComparisonColumns([]);
     setError('');
     if (inputRef.current) inputRef.current.value = '';
@@ -182,18 +587,25 @@ export default function ResearchDataLab() {
     downloadCsv(exportResearchDataComparisonCsv(comparison), 'research-variable-comparison.csv');
   };
 
+  const exportOneSampleTest = () => {
+    downloadCsv(exportOneSampleTTestCsv(oneSampleTest), 'research-one-sample-t-test.csv');
+  };
+
   const exportQualityReport = () => {
     if (!quality) return;
     // Only aggregate counts and column names are included; never raw rows.
     const blob = new Blob([JSON.stringify({
-      format: 'eylo-local-data-quality-v1',
+      format: 'eylo-local-data-quality-v2',
       generated_at: new Date().toISOString(),
       file_name: filename,
       disclosure: {
         minimum_cell_size: minimumCellSize,
+        count_masking: 'Positive counts or their complements below k are null; associated missing percentages are null.',
+        flags_and_notes_omitted: minimumCellSize > 1,
+        file_dimensions_and_column_names_unmasked: true,
         aggregate_only_output_guarantees_anonymity: false,
       },
-      audit: quality,
+      audit: prepareQualityAuditExport(quality, minimumCellSize),
       provenance: fileDigest && dataset
         ? buildResearchDataProvenance({
           fileName: filename, byteLength: fileBytes, sha256: fileDigest,
@@ -209,57 +621,74 @@ export default function ResearchDataLab() {
       link.click();
       link.remove();
     } finally {
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   };
 
   const saveToCatalog = async () => {
-    if (!dataset) return;
-    if (!catalogOwner) { setCatalogError('Sign in before saving dataset metadata.'); return; }
-    const entry = normalizeResearchCatalogEntry({
-      id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
-      byteLength: fileBytes, rowCount: dataset.rows.length, columnCount: dataset.headers.length,
-      addedAt: new Date().toISOString(),
-    });
+    if (!dataset || loading || !catalogReady) return;
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    let entry;
     try {
+      entry = normalizeResearchCatalogEntry({
+        id: window.crypto.randomUUID(), fileName: filename, sha256: fileDigest,
+        byteLength: fileBytes, rowCount: dataset.rows.length, columnCount: dataset.headers.length,
+        addedAt: new Date().toISOString(),
+      });
       const saved = await base44.entities.ResearchDataset.create(entry, catalogOwner);
-      const savedEntry = normalizeResearchCatalogEntry({ ...saved, addedAt: saved.addedAt || saved.created_date });
-      setCatalogEntries((previous) => [savedEntry, ...previous].slice(0, 100));
-      setCatalogError('');
+      if (!activeCatalogOperation(operation)) return;
+      const verified = verifyResearchCatalogSave(saved, entry);
+      const refreshed = await refreshCatalog(operation);
+      if (!activeCatalogOperation(operation)) return;
+      verifyResearchCatalogRefresh(refreshed, verified);
       setCatalogStatus('Dataset metadata saved to your EYLO workspace.');
     } catch (cause) {
-      if (cause?.code === '23505' && entry.sha256) {
+      if (!activeCatalogOperation(operation)) return;
+      setCatalogReady(false);
+      if (cause?.code === '23505' && entry?.sha256) {
         try {
-          const current = await base44.entities.ResearchDataset.list('-created_date', 100, catalogOwner);
-          setCatalogEntries(current.map((row) => normalizeResearchCatalogEntry({ ...row, addedAt: row.addedAt || row.created_date })));
-        } catch { /* Preserve the verified unique-conflict result when refresh is unavailable. */ }
-        setCatalogStatus('This exact file fingerprint is already in your catalog.');
-        return;
+          const refreshed = await refreshCatalog(operation);
+          if (!activeCatalogOperation(operation)) return;
+          if (refreshed.some(row => row.sha256 === entry.sha256)) {
+            setCatalogStatus('This exact file fingerprint is already in your loaded catalog.');
+            return;
+          }
+        } catch { /* Do not claim a duplicate without a matching record. */ }
+        if (!activeCatalogOperation(operation)) return;
       }
-      setCatalogError(cause.message || 'The cloud catalog could not save this entry.');
-    }
+      setCatalogReady(false);
+      setCatalogError('Catalog save could not be confirmed. Reload the catalog and check saved entries before retrying.');
+    } finally { finishCatalogOperation(operation); }
   };
 
-  const deleteCatalogEntry = async (id) => {
+  const deleteCatalogEntries = async ids => {
+    if (!catalogReady || !ids.length) return;
+    const operation = beginCatalogOperation();
+    if (!operation) return;
+    setConfirmCatalogClear(false);
     try {
-      await base44.entities.ResearchDataset.delete(id, catalogOwner);
-      setCatalogEntries((previous) => previous.filter((item) => item.id !== id));
-      setCatalogError('');
-      setCatalogStatus('Catalog entry removed from your EYLO workspace.');
-    } catch (cause) { setCatalogError(cause.message || 'The catalog entry could not be removed.'); }
+      for (const id of ids) {
+        if (!activeCatalogOperation(operation)) return;
+        const receipt = await base44.entities.ResearchDataset.delete(id, catalogOwner);
+        if (!activeCatalogOperation(operation)) return;
+        verifyResearchCatalogDelete(receipt, id);
+      }
+      const refreshed = await refreshCatalog(operation);
+      if (!activeCatalogOperation(operation)) return;
+      if (refreshed.some(row => ids.includes(row.id))) throw new Error('Deleted entries still appear in the catalog.');
+      setCatalogStatus(ids.length === 1 ? 'Selected metadata entry removed.' : 'Selected loaded metadata entries removed. Older entries may remain.');
+    } catch {
+      if (!activeCatalogOperation(operation)) return;
+      setCatalogReady(false);
+      setCatalogError('Catalog deletion could not be confirmed completely. Reload to review remaining entries before retrying.');
+    } finally { finishCatalogOperation(operation); }
   };
-
-  const deleteCatalog = async () => {
-    try {
-      for (const entry of catalogEntries) await base44.entities.ResearchDataset.delete(entry.id, catalogOwner);
-      setCatalogEntries([]);
-      setCatalogError('');
-      setCatalogStatus('Cloud catalog cleared.');
-      setConfirmCatalogClear(false);
-    } catch (cause) { setCatalogError(cause.message || 'The cloud catalog could not be cleared completely. Reload to see saved entries.'); }
-  };
+  const deleteCatalogEntry = id => deleteCatalogEntries([id]);
+  const deleteCatalog = () => deleteCatalogEntries(catalogEntries.map(entry => entry.id));
 
   const exportCatalog = () => {
+    if (!catalogReady || catalogOperation.current) return;
     try {
       const blob = new Blob([exportResearchCatalogJson(catalogEntries)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -269,7 +698,7 @@ export default function ResearchDataLab() {
       document.body.append(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) { setCatalogError(cause.message || 'The catalog export could not be created.'); }
   };
 
@@ -332,7 +761,7 @@ export default function ResearchDataLab() {
               It is not a scientific validation or a digital signature. Private, predictable datasets may be identifiable from their hash. Aggregate exports are not guaranteed to be anonymous.
               The optional fingerprint is included in the aggregate JSON report.
             </p>
-            <button type="button" onClick={saveToCatalog} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+            <button type="button" onClick={saveToCatalog} disabled={loading || catalogLoading || !catalogReady} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
               <Database size={15} aria-hidden="true" /> Save metadata to Data Catalog
             </button>
           </div>
@@ -346,25 +775,27 @@ export default function ResearchDataLab() {
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Opt in to save a dataset name, dimensions, file size, saved date and optional SHA-256 fingerprint to your private EYLO workspace. Metadata syncs across devices. CSV contents and column values remain in this browser session only; reselect the original file to analyze it again after leaving this page. Names and hashes can still be sensitive; catalog exports do not guarantee anonymity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportCatalog} disabled={!catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={exportCatalog} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
               <Download size={15} aria-hidden="true" /> Export catalog metadata
             </button>
-            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={!catalogOwner || (!catalogEntries.length && !catalogError)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
-              <Trash2 size={15} aria-hidden="true" /> Clear catalog
+            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+              <Trash2 size={15} aria-hidden="true" /> Remove loaded entries
             </button>
           </div>
         </div>
+        <button type="button" disabled={catalogLoading} onClick={() => void reloadCatalog()} className="mt-3 min-h-10 rounded-lg border border-border px-3 text-sm">Reload catalog</button>
+        {catalogEntries.length >= 100 && <p role="note" className="mt-3 text-xs text-muted-foreground">Showing up to 100 recent entries. Older metadata may exist. Export and removal cover only the loaded entries.</p>}
         {confirmCatalogClear && <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3" role="alertdialog" aria-labelledby="clear-catalog-title" aria-describedby="clear-catalog-description">
-          <h3 id="clear-catalog-title" className="text-sm font-semibold">Clear all catalog metadata?</h3>
-          <p id="clear-catalog-description" className="mt-1 text-sm text-muted-foreground">This removes {catalogEntries.length} cloud metadata entries for this account. It does not affect source files or analysis data.</p>
+          <h3 id="clear-catalog-title" className="text-sm font-semibold">Remove the loaded catalog entries?</h3>
+          <p id="clear-catalog-description" className="mt-1 text-sm text-muted-foreground">This removes {catalogEntries.length} loaded cloud metadata entries for this account. Older entries may remain. Source files and analysis data are unchanged.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setConfirmCatalogClear(false)} className="min-h-10 rounded-lg border border-border px-3 text-sm">Cancel</button>
-            <button type="button" onClick={deleteCatalog} className="min-h-10 rounded-lg bg-destructive px-3 text-sm font-semibold text-destructive-foreground">Confirm clear catalog</button>
+            <button type="button" onClick={deleteCatalog} disabled={catalogLoading || !catalogReady} className="min-h-10 rounded-lg bg-destructive px-3 text-sm font-semibold text-destructive-foreground">Confirm removal</button>
           </div>
         </div>}
         {catalogError && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{catalogError}</p>}
         {catalogStatus && <p role="status" className="mt-3 text-sm text-muted-foreground">{catalogStatus}</p>}
-        {catalogLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your cloud catalog…</p> : catalogEntries.length ? (
+        {catalogLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your cloud catalog…</p> : !catalogReady ? <p className="mt-3 text-sm">Reload the catalog before making changes or exporting metadata.</p> : catalogEntries.length ? (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {catalogEntries.map((entry) => (
               <li key={entry.id} className="min-w-0 rounded-xl border border-border p-3">
@@ -376,7 +807,7 @@ export default function ResearchDataLab() {
                     {entry.sha256 && <code className="mt-2 block break-all text-[11px] text-muted-foreground">SHA-256 · {entry.sha256}</code>}
                     {!entry.sha256 && <p className="mt-2 text-[11px] text-muted-foreground">File fingerprint unavailable when saved.</p>}
                   </div>
-                  <button type="button" onClick={() => deleteCatalogEntry(entry.id)} aria-label={`Remove ${entry.fileName} from catalog`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-xs hover:bg-secondary">
+                  <button type="button" onClick={() => deleteCatalogEntry(entry.id)} disabled={catalogLoading || !catalogReady} aria-label={`Remove ${entry.fileName} from catalog`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-xs hover:bg-secondary">
                     <Trash2 size={14} aria-hidden="true" /> Remove
                   </button>
                 </div>
@@ -391,20 +822,28 @@ export default function ResearchDataLab() {
       {dataset && (
         <>
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="summary-title">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="summary-title" className="text-lg font-semibold">Column summary</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Numeric statistics use finite decimal values only.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Blank cells count as missing. Variance and SD use n−1; quartiles use type 7. Adjusted skewness needs n≥3 and unbiased excess kurtosis n≥4; both are undefined for constant data.</p>
               </div>
-              <button type="button" onClick={handleExport} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
-                <Download size={15} aria-hidden="true" /> Export summary CSV
-              </button>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Mean interval level
+                  <select value={confidenceLevel} onChange={(event) => setConfidenceLevel(Number(event.target.value))} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" aria-label="Mean interval confidence level">
+                    {DATA_LAB_CONFIDENCE_LEVELS.map((level) => <option key={level} value={level}>{Math.round(level * 100)}%</option>)}
+                  </select>
+                </label>
+                <button type="button" onClick={handleExport} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                  <Download size={15} aria-hidden="true" /> Export summary CSV
+                </button>
+              </div>
             </div>
-            <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. An aggregate-only export is not guaranteed to be anonymous.</p>
+            <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. The Student’s t interval estimates a population mean under independent, representative sampling and a roughly normal sampling distribution; these assumptions are not tested here. An interval is not a significance or causal claim. An aggregate-only export is not guaranteed to be anonymous.</p>
             <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[880px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1680px] border-collapse text-left text-sm">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
-                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Min', 'Max', 'Sample SD'].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
+                  <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Raw median absolute deviation', 'Adjusted skewness', 'Unbiased excess kurtosis', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
                 <tbody>
                   {summaries.map((summary) => (
@@ -416,9 +855,24 @@ export default function ResearchDataLab() {
                       <td className="p-3">{summary.statisticsSuppressed ? '—' : summary.distinct}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.mean)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.median)}</td>
+                      <td className="p-3">{summary.statistics?.modes?.length ? summary.statistics.modes.map(displayNumber).join(', ') : '—'}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.min)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.max)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.range)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.sampleVariance)}</td>
                       <td className="p-3">{displayNumber(summary.statistics?.sampleStandardDeviation)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.standardError)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.firstQuartile)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.thirdQuartile)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.interquartileRange)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.medianAbsoluteDeviation)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.skewness)}</td>
+                      <td className="p-3">{displayNumber(summary.statistics?.excessKurtosis)}</td>
+                      <td className="p-3 tabular-nums" title={summary.statistics?.meanConfidenceInterval?.available ? summary.statistics.meanConfidenceInterval.method : summary.statistics?.meanConfidenceInterval?.reason}>
+                        {summary.statistics?.meanConfidenceInterval?.available
+                          ? `${displayNumber(summary.statistics.meanConfidenceInterval.lower)} to ${displayNumber(summary.statistics.meanConfidenceInterval.upper)}`
+                          : summary.type === 'numeric' && !summary.statisticsSuppressed ? 'Not estimable' : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -431,7 +885,7 @@ export default function ResearchDataLab() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="data-quality-title" className="text-lg font-semibold">Missing-data and consistency audit</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Descriptive, local-only review. No missing values are imputed and identical rows are not automatically deleted.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Descriptive, local-only review. No missing values are imputed and identical rows are not automatically deleted. This on-device table shows exact counts.</p>
                 </div>
                 <button type="button" onClick={exportQualityReport}
                   className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
@@ -476,9 +930,57 @@ export default function ResearchDataLab() {
                   {quality.notes.map(note => <li key={note}>{note}</li>)}
                 </ul>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">{quality.disclaimer} The JSON export includes column names and aggregates but no raw dataset rows.</p>
+              <p className="mt-3 text-xs text-muted-foreground">{quality.disclaimer} The JSON export includes column names and aggregates but no raw dataset rows. At k={minimumCellSize}, positive counts and their complements below k are masked, along with associated missing percentages. Flags and notes are omitted when k is greater than 1. File dimensions, names and fingerprints can still be sensitive; this is not anonymization.</p>
             </section>
           )}
+
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="one-sample-test-title">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="one-sample-test-title" className="text-lg font-semibold">One-sample mean test</h2>
+                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Compare one numeric sample mean with a specified null value using a two-sided Student’s t test.</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Numeric column
+                  <select aria-label="One-sample test numeric column" value={selectedTestColumn} onChange={(event) => setTestColumn(event.target.value)} disabled={!numericColumns.length} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                  Null mean (H₀)
+                  <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+                </label>
+                <button type="button" onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                  <Download size={15} aria-hidden="true" /> Export test CSV
+                </button>
+              </div>
+            </div>
+            {oneSampleTest.available ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-live="polite">
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Complete observations used</p><p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(oneSampleTest.count)}</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">t statistic (df)</p><p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(oneSampleTest.statistic)} ({oneSampleTest.degreesOfFreedom})</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Two-sided p-value</p><p className="mt-1 text-2xl font-semibold tabular-nums">{oneSampleTest.pValue < 0.001 ? '<0.001' : displayNumber(oneSampleTest.pValue)}</p></div>
+                <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Cohen’s d</p><p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(oneSampleTest.cohensD)}</p></div>
+                <div className="rounded-lg border border-border p-4 sm:col-span-2"><p className="text-xs text-muted-foreground">Mean difference (sample − null)</p><p className="mt-1 text-lg font-semibold tabular-nums">{displayNumber(oneSampleTest.meanDifference)}</p></div>
+                <div className="rounded-lg border border-border p-4 sm:col-span-2"><p className="text-xs text-muted-foreground">{Math.round(confidenceLevel * 100)}% CI for mean difference</p><p className="mt-1 text-lg font-semibold tabular-nums">{displayNumber(oneSampleTest.confidenceInterval.lower)} to {displayNumber(oneSampleTest.confidenceInterval.upper)}</p></div>
+                <div className="space-y-1 text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-4">
+                  <p><strong className="font-semibold text-foreground">H₀:</strong> {oneSampleTest.nullHypothesis} <strong className="font-semibold text-foreground">H₁:</strong> {oneSampleTest.alternativeHypothesis}</p>
+                  <p>Assumptions are not tested: observations should be independent and representative, with an approximately normal population distribution especially for small samples. A p-value does not measure effect importance; evaluate the confidence interval and Cohen’s d in context. This test does not establish causation.</p>
+                  {oneSampleTest.skipped > 0 && <p>{numberFormat.format(oneSampleTest.skipped)} blank or non-numeric rows were excluded.</p>}
+                  <p>Aggregate-only export is not guaranteed to be anonymous.</p>
+                </div>
+              </div>
+            ) : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{oneSampleTest.reason}</p>}
+          </section>
+
+          <PairedTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <WilcoxonTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
+          <IndependentTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <AnovaTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
+          <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
+          <LinearRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <LogisticRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} datasetFingerprint={fileDigest} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -523,10 +1025,18 @@ export default function ResearchDataLab() {
               <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">At least two non-empty columns are needed for comparison.</p>
             ) : comparison?.available && comparison.kind === 'pearson-correlation' ? (
               <>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3" role="status" aria-live="polite">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-live="polite">
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Pearson correlation, r</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.pearsonR)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Spearman rank correlation, ρ</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.spearmanRho)}</p>
+                </div>
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-xs text-muted-foreground">Kendall rank correlation, τ-b</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{displayNumber(comparison.kendallTauB)}</p>
                 </div>
                 <div className="rounded-lg border border-border p-4">
                   <p className="text-xs text-muted-foreground">Complete pairs used</p>
@@ -536,7 +1046,7 @@ export default function ResearchDataLab() {
                   <p className="text-xs text-muted-foreground">Rows skipped for blanks or non-numeric cells</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{numberFormat.format(comparison.incomplete)}</p>
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground sm:col-span-3">Pearson r is a descriptive measure of linear association for complete pairs in this file. It is not an inferential test or causal estimate. The deterministic value-hash sample can omit rare patterns and outliers; r is calculated from all complete pairs.</p>
+                <p className="text-xs leading-5 text-muted-foreground sm:col-span-2 xl:col-span-5">Pearson r measures linear association; Spearman ρ measures monotonic association using average ranks for ties; Kendall τ-b measures ordinal association with correction for ties. All three use every complete pair, not just plotted points. They are descriptive, not inferential tests or causal estimates. The deterministic value-hash sample can omit rare patterns and outliers.</p>
                 <div className="sm:col-span-3">
                   {comparisonExportControl}
                 </div>
@@ -546,7 +1056,7 @@ export default function ResearchDataLab() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-semibold">Pairwise pattern</h3>
                     <p className="text-xs text-muted-foreground">
-                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; r uses all pairs.
+                      Showing {numberFormat.format(comparison.scatterSampleSize)} of {numberFormat.format(comparison.pairs)} complete pairs with a deterministic value-hash sample; all three correlations use all pairs.
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -625,7 +1135,7 @@ export default function ResearchDataLab() {
                 {numericColumns.length > 0 && (
                   <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Numeric column
-                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => setChartColumn(event.target.value)} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => { setChartColumn(event.target.value); setFigureLabels({ title: '', yAxisLabel: '' }); setFigureError(''); }} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
                       {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
                     </select>
                   </label>
@@ -633,28 +1143,33 @@ export default function ResearchDataLab() {
               </div>
               {selectedChartColumn ? (
                 <div className="mt-4">
-                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${selectedChartColumn} by row number`} preserveAspectRatio="none">
-                    <title>{selectedChartColumn} values by row</title>
+                  <div className="grid gap-2 sm:grid-cols-2"><label className="text-sm">Figure title<input aria-label="Figure title" maxLength={200} value={figureLabels.title} placeholder={displayedFigureTitle} onChange={event => setFigureLabels(previous => ({ ...previous, title: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label><label className="text-sm">Y-axis label or units<input aria-label="Y-axis label or units" maxLength={200} value={figureLabels.yAxisLabel} placeholder={displayedFigureYAxis} onChange={event => setFigureLabels(previous => ({ ...previous, yAxisLabel: event.target.value }))} className="block w-full rounded-lg border border-border bg-background p-2" /></label></div>
+                  <p className="mt-2 text-xs text-muted-foreground">Labels change the figure only; EYLO does not convert or verify dataset units. Export includes only the displayed numeric rows (maximum 80). Bars are equally spaced observations, not a continuous row-number scale; missing rows are omitted.</p>
+                  <p className="mt-2 text-center text-sm font-medium">{displayedFigureTitle} · {displayedFigureYAxis}</p>
+                  <button type="button" disabled={!plottedRows.length} onClick={exportFigure} className="mt-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">Export editable SVG</button>
+                  {figureError && <p role="alert" className="mt-2 text-sm text-destructive">{figureError}</p>}
+                  <svg className="h-72 w-full overflow-visible" viewBox="0 0 800 270" role="img" aria-label={`Bar chart of ${displayedFigureYAxis} by row number`} preserveAspectRatio="none">
+                    <title>{displayedFigureTitle}</title>
                     {[0, 1, 2, 3, 4].map((tick) => {
-                      const value = chartMax - ((chartRange * tick) / 4);
+                      const value = chartScale.tick(tick);
                       const y = plot.top + ((tick / 4) * plot.height);
-                      return <g key={tick}><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} stroke="hsl(var(--border))" strokeDasharray="4 4" /><text x={plot.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="currentColor">{numberFormat.format(value)}</text></g>;
+                      return <g key={tick}><line x1={plot.left} y1={y} x2={plot.left + plot.width} y2={y} stroke="hsl(var(--border))" strokeDasharray="4 4" /><text x={plot.left - 8} y={y + 4} textAnchor="end" fontSize="11" fill="currentColor">{value === 0 ? '0' : value.toExponential(3)}</text></g>;
                     })}
                     <line x1={plot.left} y1={zeroY} x2={plot.left + plot.width} y2={zeroY} stroke="currentColor" strokeOpacity="0.45" />
                     {plottedRows.map(({ row, value }, index) => {
-                      const valueY = plot.top + (((chartMax - value) / chartRange) * plot.height);
-                      const y = value >= 0 ? valueY : zeroY;
-                      const height = Math.max(1, Math.abs(zeroY - valueY));
-                      return <rect key={row} x={plot.left + (index * barStep) + ((barStep - barWidth) / 2)} y={y} width={barWidth} height={height} rx="2" fill="hsl(var(--primary))"><title>Row {row}: {numberFormat.format(value)}</title></rect>;
+                      const bar = chartScale.bar(value);
+                      const y = plot.top + bar.top * plot.height;
+                      const height = bar.height * plot.height;
+                      return <rect key={row} x={plot.left + (index * barStep) + ((barStep - barWidth) / 2)} y={y} width={barWidth} height={height} rx="2" fill="hsl(var(--primary))"><title>Row {row}: {value}</title></rect>;
                     })}
                     {plottedRows.length > 0 && [...new Set([0, Math.floor((plottedRows.length - 1) / 2), plottedRows.length - 1])].map((index) => {
                       const { row } = plottedRows[index];
                       return <text key={index} x={plot.left + (index * barStep) + (barStep / 2)} y="250" textAnchor="middle" fontSize="11" fill="currentColor">{row}</text>;
                     })}
-                    <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Row number</text>
+                    <text x={plot.left + (plot.width / 2)} y="267" textAnchor="middle" fontSize="11" fill="currentColor">Observed row (file order)</text>
                   </svg>
                   <div className="sr-only">
-                    <table><caption>{selectedChartColumn} chart values by row</caption><thead><tr><th>Row</th><th>Value</th></tr></thead><tbody>{plottedRows.slice(0, 20).map(({ row, value }) => <tr key={row}><td>{row}</td><td>{value}</td></tr>)}</tbody></table>
+                    <table><caption>{selectedChartColumn} chart values by row</caption><thead><tr><th>Row</th><th>Value</th></tr></thead><tbody>{plottedRows.map(({ row, value }) => <tr key={row}><td>{row}</td><td>{value}</td></tr>)}</tbody></table>
                   </div>
                 </div>
               ) : <p className="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No numeric column is available to chart.</p>}
@@ -669,7 +1184,7 @@ export default function ResearchDataLab() {
                 <li>Use comma delimiters and standard double-quote escaping.</li>
                 <li>Trim whitespace; blank cells are missing.</li>
                 <li>Treat a column as numeric only when every present cell is a finite decimal or exponent value.</li>
-                <li>Compute arithmetic mean, median, minimum, maximum, and sample standard deviation (n−1 denominator).</li>
+                <li>Compute mean, median, all tied modes, range, sample variance and standard deviation (n−1 denominator), standard error, type 7 quartiles/IQR, raw median absolute deviation, adjusted Fisher–Pearson skewness (n≥3), unbiased excess kurtosis (n≥4), and selectable Student’s t mean intervals.</li>
               </ol>
               <p className="mt-4 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">These calculations describe the uploaded rows. They do not test a hypothesis or establish scientific significance.</p>
             </aside>

@@ -37,7 +37,7 @@ test('empty or one-sided owner fixtures return inconclusive exit2 rather than a 
   assert.match(result.stdout, /inconclusive empty table/);
 });
 test('same authenticated identity or leaked foreign rows fail the probe', () => {
-  for (const mode of ['same-user', 'leak', 'wrong-owner']) {
+  for (const mode of ['same-user', 'leak', 'wrong-owner', 'third-owner-leak']) {
     const result = spawnSync(process.execPath, ['tests/helpers/rls-probe-fixture.mjs', mode], { env: stagingEnv(), encoding: 'utf8', timeout: 5000 });
     assert.notEqual(result.status, 0); assert.match(result.stderr, /distinct disposable|Cross-account data exposure|unexpected owner/);
   }

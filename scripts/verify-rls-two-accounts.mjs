@@ -32,13 +32,13 @@ async function signIn({ email, password }) {
   return { userId: data.user.id, accessToken: data.access_token };
 }
 
-async function rows(identity, table, userId) {
-  const query = new URLSearchParams({ select: 'user_id', user_id: `eq.${userId}`, limit: '1' });
+async function rows(identity, table, userId, operator = 'eq') {
+  const query = new URLSearchParams({ select: 'user_id', user_id: `${operator}.${userId}`, limit: '1' });
   const data = await request(`/rest/v1/${table}?${query}`, {
     headers: { apikey: apiKey, authorization: `Bearer ${identity.accessToken}` },
   });
   if (!Array.isArray(data)) throw new Error('Unexpected database response.');
-  if (data.some(row => !row || row.user_id !== userId)) throw new Error('RLS response returned an unexpected owner.');
+  if (data.some(row => !row || (operator === 'eq' ? row.user_id !== userId : row.user_id === userId))) throw new Error('RLS response returned an unexpected owner.');
   return data;
 }
 
@@ -50,11 +50,12 @@ const tables = ['profiles', ...PRIVATE_WORKSPACE_EXPORT_TABLES];
 let checked = 0;
 let inconclusive = 0;
 for (const table of tables) {
-  const [ownA, ownB, foreignA, foreignB] = await Promise.all([
+  const [ownA, ownB, foreignA, foreignB, nonOwnerA, nonOwnerB] = await Promise.all([
     rows(a, table, a.userId), rows(b, table, b.userId),
     rows(a, table, b.userId), rows(b, table, a.userId),
+    rows(a, table, a.userId, 'neq'), rows(b, table, b.userId, 'neq'),
   ]);
-  if (foreignA.length || foreignB.length) throw new Error(`Cross-account data exposure detected in ${table}`);
+  if (foreignA.length || foreignB.length || nonOwnerA.length || nonOwnerB.length) throw new Error(`Cross-account data exposure detected in ${table}`);
   if (table === 'profiles' && (!ownA.length || !ownB.length)) {
     throw new Error('Both disposable accounts require their own profile rows to establish the isolation fixture.');
   }

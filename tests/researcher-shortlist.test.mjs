@@ -80,3 +80,11 @@ test('requires a stable OpenAlex identity before saving', async () => {
   );
   assert.equal(store.saved.length, 0);
 });
+
+
+test('shortlist forwards the initiating account to every repository operation', async () => {
+ const calls = []; const ownerId = 'account-a';
+ const entities = {SavedResearcher:{async filter(...args){calls.push(args);return [];},async create(...args){calls.push(args);}}};
+ await saveResearcherCandidate({entities,researcher,ownerId});
+ assert.equal(calls[0].at(-1),ownerId);assert.equal(calls[1].at(-1),ownerId);
+});

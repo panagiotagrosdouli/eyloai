@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exportResearchCatalogJson, normalizeResearchCatalogEntry } from '../src/lib/research-catalog.mjs';
+import { exportResearchCatalogJson, getResearchCatalogEntriesForOwner, normalizeResearchCatalogEntry, verifyResearchCatalogRows, verifyResearchCatalogSave, verifyResearchCatalogDelete, verifyResearchCatalogRefresh } from '../src/lib/research-catalog.mjs';
 
 const entry = (overrides = {}) => ({
   id: '20000000-0000-4000-8000-000000000001', fileName: 'study.csv', sha256: 'a'.repeat(64),
@@ -19,6 +19,15 @@ test('cloud catalog metadata rejects invalid names, sizes, dimensions, timestamp
   assert.throws(() => normalizeResearchCatalogEntry(entry({ addedAt: 'invalid' })), /saved date/);
 });
 
+test('a catalog snapshot is visible only to the account that loaded it', () => {
+  const entries = [entry()];
+  const snapshot = { owner: 'account-a', entries };
+  assert.equal(getResearchCatalogEntriesForOwner(snapshot, 'account-a'), entries);
+  assert.deepEqual(getResearchCatalogEntriesForOwner(snapshot, 'account-b'), []);
+  assert.deepEqual(getResearchCatalogEntriesForOwner(snapshot, ''), []);
+  assert.deepEqual(getResearchCatalogEntriesForOwner({ owner: 'account-a', entries: 'invalid' }, 'account-a'), []);
+});
+
 test('catalog export contains only validated metadata and does not claim anonymity', () => {
   const serialized = exportResearchCatalogJson([entry()]);
   const parsed = JSON.parse(serialized);
@@ -29,4 +38,25 @@ test('catalog export contains only validated metadata and does not claim anonymi
   assert.equal(serialized.includes('participant-secret'), false);
   assert.equal(serialized.includes('rawRows'), false);
   assert.throws(() => exportResearchCatalogJson([entry(), entry()]), /duplicate/);
+});
+
+test('catalog lists and receipts fail closed on malformed, duplicate or mismatched metadata', () => {
+  assert.deepEqual(verifyResearchCatalogRows([entry()]), [entry()]);
+  for (const bad of [null, {}, [entry(), entry()], Array(101).fill(entry()), [entry({rowCount:0})]]) assert.throws(() => verifyResearchCatalogRows(bad));
+  const saved = entry({id:'20000000-0000-4000-8000-000000000002'});
+  assert.deepEqual(verifyResearchCatalogSave(saved,entry()),saved);
+  for (const bad of [entry({sha256:null}),entry({rowCount:13}),entry({fileName:'other.csv'}),entry({addedAt:'2026-11-13T10:00:00Z'})]) assert.throws(() => verifyResearchCatalogSave(bad,entry()));
+  assert.doesNotThrow(() => verifyResearchCatalogDelete({id:saved.id},saved.id));
+  for (const bad of [null, [{id:saved.id}], {id:'other'}]) assert.throws(() => verifyResearchCatalogDelete(bad,saved.id));
+});
+
+test('catalog refresh must confirm the same entry identity and metadata', () => {
+  const saved = entry();
+  assert.deepEqual(verifyResearchCatalogRefresh([saved], saved), saved);
+  assert.throws(() => verifyResearchCatalogRefresh([], saved), /not found/);
+  assert.throws(() => verifyResearchCatalogRefresh([entry({ id: '20000000-0000-4000-8000-000000000002' })], saved), /not found/);
+  for (const patch of [{ fileName: 'other.csv' }, { rowCount: 13 }, { sha256: null }, { addedAt: '2026-11-13T10:00:00Z' }]) {
+    assert.throws(() => verifyResearchCatalogRefresh([entry(patch)], saved), /could not be verified/);
+  }
+  assert.throws(() => verifyResearchCatalogRefresh([saved, saved], saved), /duplicate/);
 });

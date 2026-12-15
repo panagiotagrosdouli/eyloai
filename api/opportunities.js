@@ -1,3 +1,4 @@
+import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const GRANTS_SEARCH_URL = 'https://api.grants.gov/v1/api/search2';
@@ -40,13 +41,6 @@ function moneyRange(record = {}) {
   return '';
 }
 
-function daysUntil(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return Math.ceil((date.getTime() - Date.now()) / 86_400_000);
-}
-
 async function fetchGrantDetail(hit) {
   try {
     const detailResponse = await fetch(GRANTS_DETAIL_URL, {
@@ -62,7 +56,8 @@ async function fetchGrantDetail(hit) {
     const eligibility = (record.applicantTypes || []).map((item) => item.description).filter(Boolean);
     const instruments = (record.fundingInstruments || []).map((item) => item.description).filter(Boolean);
     const deadline = hit.closeDate || detail.originalDueDateDesc || record.responseDateDesc || '';
-    const deadlineDays = daysUntil(deadline);
+    const openDate = hit.openDate || record.postingDate || '';
+    const status = hit.oppStatus || '';
 
     return {
       id: String(hit.id),
@@ -73,23 +68,17 @@ async function fetchGrantDetail(hit) {
       eligibility: eligibility.join('; '),
       amount: moneyRange(record),
       deadline,
-      deadline_days: deadlineDays,
-      open_date: hit.openDate || record.postingDate || '',
-      status: hit.oppStatus || '',
+      open_date: openDate,
+      status,
       agency: hit.agency || hit.agencyName || record.agencyName || detail.agencyDetails?.agencyName || '',
       instruments,
       categories: (record.fundingActivityCategories || []).map((item) => item.description).filter(Boolean),
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: (() => {
-        const opened = daysUntil(hit.openDate);
-        return opened !== null && opened <= 0 && opened >= -30;
-      })(),
+      ...fundingDateSignals({ deadline, open_date: openDate, status, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   } catch {
-    const deadlineDays = daysUntil(hit.closeDate);
     return {
       id: String(hit.id),
       source_id: hit.number || String(hit.id),
@@ -99,7 +88,6 @@ async function fetchGrantDetail(hit) {
       eligibility: '',
       amount: '',
       deadline: hit.closeDate || '',
-      deadline_days: deadlineDays,
       open_date: hit.openDate || '',
       status: hit.oppStatus || '',
       agency: hit.agency || hit.agencyName || '',
@@ -107,8 +95,7 @@ async function fetchGrantDetail(hit) {
       categories: [],
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: false,
+      ...fundingDateSignals({ deadline: hit.closeDate, open_date: hit.openDate, status: hit.oppStatus, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   }
@@ -157,6 +144,8 @@ function euCall(item) {
   const status = ({ '31094501': 'Open', '31094502': 'Closed', '31094503': 'Forthcoming' })[rawStatus] || rawStatus || 'Unknown';
   const title = read('title', 'callTitle', 'topicTitle') || euText(item?.content) || 'Untitled EU funding opportunity';
   const programme = read('programmeName', 'programme') || (/^HORIZON/i.test(identifier) ? 'Horizon Europe' : 'European Commission');
+  const deadline = read('deadlineDate', 'deadline', 'submissionDeadline');
+  const openDate = read('openingDate', 'openDate', 'publicationDate');
   return {
     id: `eu:${identifier || read('id') || sourceUrl}`,
     source_id: identifier || read('id'),
@@ -165,8 +154,9 @@ function euCall(item) {
     description: read('description', 'objective', 'scope', 'summary') || euText(item?.summary),
     eligibility: read('eligibility', 'eligibleApplicants', 'eligibleBeneficiaries', 'conditions'),
     amount: read('budget', 'topicBudget', 'maxGrantAmount', 'callBudget'),
-    deadline: read('deadlineDate', 'deadline', 'submissionDeadline'),
-    deadline_days: daysUntil(read('deadlineDate', 'deadline', 'submissionDeadline')),
+    deadline,
+    open_date: openDate,
+    ...fundingDateSignals({ deadline, open_date: openDate, status }),
     status,
     agency: programme,
     country: read('country', 'geographicalZone', 'countries'),

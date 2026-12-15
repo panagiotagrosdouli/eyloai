@@ -31,7 +31,8 @@ test('schema preflight verifies actual table and column selections using HEAD on
   const result = await verifyStagingWorkspaceSchema(valid, fetchImpl);
   assert.equal(result.decision, 'PASS');
   assert.equal(result.checked, WORKSPACE_SCHEMA_CONTRACTS.length);
-  assert.ok(seen.every(({ options }) => options.method === 'HEAD'));
+  assert.ok(seen.every(({ options }) => options.method === 'HEAD' && options.redirect === 'error' && options.cache === 'no-store'));
+  assert.equal(result.rls_acceptance_proven, false);
   assert.ok(seen.some(({ url }) => url.includes('/rest/v1/projects?select=id%2Cuser_id%2Ccreated_date%2Cupdated_date')));
   assert.ok(seen.some(({ url }) => url.includes('/rest/v1/eylo_files?select=id%2Cuser_id%2Cproject_id%2Cupdated_at')));
   assert.doesNotMatch(JSON.stringify(result), /disposable-user-token|disposable-public-test-key|supabase\.co/);
@@ -56,4 +57,12 @@ test('network errors are reported per table without leaking secrets or failing o
   assert.equal(result.results.length, WORKSPACE_SCHEMA_CONTRACTS.length);
   assert.ok(result.results.every(row => row.status === 'connection_failed'));
   assert.doesNotMatch(JSON.stringify(result), /secret stuff/);
+});
+
+test('redirected or contradictory HTTP responses never establish schema visibility', async () => {
+  for (const response of [{ ok: true, status: 200, redirected: true }, { ok: true, status: 302 }, { ok: true, status: 401 }]) {
+    const result = await verifyStagingWorkspaceSchema(valid, async () => response);
+    assert.equal(result.decision, 'FAIL');
+    assert.ok(result.results.every(row => row.status !== 'verified'));
+  }
 });

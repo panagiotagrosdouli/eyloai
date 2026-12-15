@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {
   emptyReviewProtocol,
   validateReviewProtocol,
+  REVIEW_SCREENING_LIMIT,
   screeningCounts,
   reviewProtocolSnapshot,
   isSafeLiteratureSourceUrl,
   hasUnsavedReviewChanges,
   reviewProtocolDraftKey,
-  screeningLogCsv,
+  screeningLogCsv, verifyReviewProtocolSave,
 } from '../src/lib/literature-review-protocol.mjs';
 
 const full = {
@@ -65,6 +66,7 @@ test('duplicate decisions and exclusion without human explanation fail validatio
 });
 
 test('invalid calendar dates and oversized screening sets are rejected', () => {
+  assert.equal(REVIEW_SCREENING_LIMIT, 100);
   const invalid = validateReviewProtocol({ ...full, search_date: '2026-02-30' }, ['paper-a', 'paper-b']);
   assert.equal(invalid.ok, false);
   const oversizedIds = Array.from({ length: 101 }, (_, i) => 'paper-' + i);
@@ -142,4 +144,22 @@ test('CSV also neutralizes leading whitespace or tab before spreadsheet formulas
   }] } });
   assert.ok(csv.includes(`"'\t=1+1"`));
   assert.ok(csv.includes(`"'  +1+1"`));
+});
+
+test('malformed decisions, types and oversized criteria are rejected instead of silently rewritten', () => {
+  for (const patch of [{version:2},{review_type:'unknown'},{question:'x'.repeat(501)},{inclusion_criteria:'x'.repeat(4001)},{screening:{}},{screening:[{paper_id:'paper-a',decision:'unknown'}]},{screening:[{paper_id:'paper-a',decision:'exclude',reason:'x'.repeat(501)}]},{screening:[{paper_id:' paper-a',decision:'include'}]},{screening:[null]}]) {
+    assert.equal(validateReviewProtocol({...full,...patch},['paper-a','paper-b']).ok,false);
+  }
+});
+test('protocol receipt must match project, revision timestamp and screening decisions', () => {
+  const ids=['paper-a','paper-b'];
+  const intended={...validateReviewProtocol(full,ids).protocol,updated_at:'2026-12-13T10:00:00Z'};
+  const saved={id:'project-a',updated_date:'2026-12-13T10:00:01Z',review_protocol:intended};
+  assert.doesNotThrow(()=>verifyReviewProtocolSave(saved,'project-a',intended,ids));
+  for (const bad of [{...saved,id:'other'},{...saved,updated_date:null},{...saved,review_protocol:null},{...saved,review_protocol:{...intended,screening:[]}},{...saved,review_protocol:{...intended,updated_at:'2026-12-13T11:00:00Z'}}]) assert.throws(()=>verifyReviewProtocolSave(bad,'project-a',intended,ids),/could not be verified/);
+});
+test('protocol export does not emit credential-bearing source URLs', () => {
+  const snapshot=reviewProtocolSnapshot({id:'project-a'},full,[{id:'paper-a',url:'https://user:secret@example.com/paper'},{id:'paper-b',url:'https://doi.org/10.1234/example'}],'2026-12-13T10:00:00Z');
+  assert.equal(snapshot.protocol.screening[0].url,'');
+  assert.equal(snapshot.protocol.screening[1].url,'https://doi.org/10.1234/example');
 });

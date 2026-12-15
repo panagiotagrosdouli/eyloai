@@ -1,0 +1,121 @@
+{
+  "snapshot_sha256": "766c74e0def4107865f9d58fdcc08b693a1cbf3e7eaabbd9d75a9bea38acbe69",
+  "warning": "Unjudged template. Assign independent relevance grades before calculating metrics.",
+  "rubric": {
+    "0": "Not relevant",
+    "1": "Partially relevant",
+    "2": "Directly relevant"
+  },
+  "judgments": [
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1109/jsen.2025.3556257",
+      "year": 2025,
+      "record_id": "doi:10.1109/jsen.2025.3556257",
+      "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "http://arxiv.org/abs/2407.21348v2",
+      "year": 2024,
+      "record_id": "id:http://arxiv.org/abs/2407.21348v2",
+      "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.3390/s26185940",
+      "year": 2026,
+      "record_id": "doi:10.3390/s26185940",
+      "title": "Feature-PLPD-Aided Visual-Inertial Odometry for Low-Cost Embedded Systems.",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1109/yac66630.2025.11149810",
+      "year": 2025,
+      "record_id": "doi:10.1109/yac66630.2025.11149810",
+      "title": "Light adaptive visual inertial SLAM: a dynamic optimization framework for low light environments",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1088/1361-6501/ad9627",
+      "year": 2024,
+      "record_id": "doi:10.1088/1361-6501/ad9627",
+      "title": "LL-VI SLAM: enhanced visual-inertial SLAM for low-light environments",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "http://arxiv.org/abs/2405.03413v3",
+      "year": 2024,
+      "record_id": "id:http://arxiv.org/abs/2405.03413v3",
+      "title": "A real-time, robust and versatile visual-SLAM framework based on deep learning networks",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.3390/s26134063",
+      "year": 2026,
+      "record_id": "doi:10.3390/s26134063",
+      "title": "EfMAR: An Outdoor Mobile Augmented Reality Framework for Geospatial Measurements.",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1109/iccvdm71812.2026.11709178",
+      "year": 2026,
+      "record_id": "doi:10.1109/iccvdm71812.2026.11709178",
+      "title": "A Lightweight Temporally Consistent Low-Light Enhancement Module for Visual-Inertial SLAM",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1016/j.oceaneng.2026.127726",
+      "year": 2026,
+      "record_id": "doi:10.1016/j.oceaneng.2026.127726",
+      "title": "Fast and robust visual–inertial SLAM for underwater low-light and low-texture environments",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    },
+    {
+      "query_id": "COM-01",
+      "query": "visual inertial SLAM robust low light",
+      "url": "https://doi.org/10.1109/jiot.2025.3617115",
+      "year": 2025,
+      "record_id": "doi:10.1109/jiot.2025.3617115",
+      "title": "RPLF-VINS: Robust Point–Line Flow-Enhanced Monocular Visual–Inertial SLAM for Low-Light Environments",
+      "grade": null,
+      "annotator": "",
+      "note": ""
+    }
+  ]
+}

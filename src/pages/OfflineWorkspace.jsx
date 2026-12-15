@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { Link } from "react-router-dom";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
@@ -12,7 +12,13 @@ import {
   workspaceInput as input,
 } from "@/components/projects/ProjectDocumentWorkspace";
 export default function OfflineWorkspace() {
-  const { user, status, initializeAuth } = useAuth();
+  const auth = useAuth();
+  return <OwnedOfflineWorkspace key={auth.user?.id || "offline-local"} auth={auth} />;
+}
+
+function OwnedOfflineWorkspace({ auth }) {
+  const { user, status, initializeAuth } = auth;
+  const operationRef = useRef(null);
   const [passphrase, setPassphrase] = useState(""),
     [vault, setVault] = useState(null),
     [snapshot, setSnapshot] = useState(null),
@@ -30,7 +36,14 @@ export default function OfflineWorkspace() {
       return [];
     }
   })();
-  const [selected, setSelected] = useState(keys[0] || "");
+  const [selected, setSelected] = useState(() => keys.length === 1 ? keys[0] : "");
+  const cancelOperation = () => {
+    operationRef.current = null;
+    setBusy(false);
+    setSnapshot(null);
+    setPassphrase("");
+  };
+  useEffect(() => () => { operationRef.current = null; }, []);
   useEffect(() => {
     const restore = () => {
       if (navigator.onLine && ["idle", "error"].includes(status))
@@ -38,8 +51,7 @@ export default function OfflineWorkspace() {
     };
     const lock = () => {
       if (document.visibilityState === "hidden") {
-        setSnapshot(null);
-        setPassphrase("");
+        cancelOperation();
       }
     };
     restore();
@@ -50,25 +62,23 @@ export default function OfflineWorkspace() {
       document.removeEventListener("visibilitychange", lock);
     };
   }, [status, initializeAuth]);
-  useEffect(() => {
-    setSnapshot(null);
-    setPassphrase("");
-    setVault(null);
-    setSelected("");
-  }, [user?.id]);
   const act = async (fn) => {
+    if (operationRef.current) return;
+    const operation = {};
+    operationRef.current = operation;
+    const isCurrent = () => operationRef.current === operation;
     setBusy(true);
     setError("");
     try {
-      await fn();
+      await fn(isCurrent);
     } catch (f) {
-      setError(f.message);
+      if (isCurrent()) setError(f.message);
     } finally {
-      setBusy(false);
+      if (isCurrent()) { operationRef.current = null; setBusy(false); }
     }
   };
   const prepare = () =>
-    act(async () => {
+    act(async (isCurrent) => {
       if (
         !window.confirm(
           "Store an encrypted read-only snapshot on this browser? It contains up to 500 recent Notes and 100 projects, not a complete backup. Signing out clears this cache.",
@@ -79,6 +89,8 @@ export default function OfflineWorkspace() {
         required: true,
         validate: true,
       });
+      if (!isCurrent()) return;
+      if (!user?.id || session.user.id !== user.id) throw new Error("Account changed; snapshot cancelled.");
       const [notes, projects] = await Promise.all(
         ["notes", "projects"].map((table, i) =>
           requireSupabase()
@@ -112,6 +124,7 @@ export default function OfflineWorkspace() {
       });
       if (verified.user.id !== session.user.id)
         throw new Error("Account changed; snapshot cancelled.");
+      if (!isCurrent()) return;
       localStorage.setItem(
         OFFLINE_PREFIX + session.user.id,
         JSON.stringify(encrypted),
@@ -150,6 +163,7 @@ export default function OfflineWorkspace() {
           [channel.port2],
         );
         await ready;
+        if (!isCurrent()) return;
         setNotice(
           "Encrypted snapshot and static Offline shell prepared. Test an offline reload before relying on it.",
         );
@@ -174,11 +188,12 @@ export default function OfflineWorkspace() {
           className={input}
           type="password"
           autoComplete="off"
+          disabled={busy}
           value={passphrase}
           onChange={(e) => setPassphrase(e.target.value)}
         />
       </label>
-      <button className={button} disabled={busy} onClick={prepare}>
+      <button className={button} disabled={busy || !user?.id || !navigator.onLine} onClick={prepare}>
         Prepare encrypted snapshot while online
       </button>
       <label className="block text-sm">
@@ -186,6 +201,7 @@ export default function OfflineWorkspace() {
         <select
           className={input}
           value={selected}
+          disabled={busy}
           onChange={(e) => {
             setSelected(e.target.value);
             setSnapshot(null);
@@ -207,13 +223,15 @@ export default function OfflineWorkspace() {
           className={button}
           disabled={busy || !selected}
           onClick={() =>
-            act(async () => {
+            act(async (isCurrent) => {
               const saved = JSON.parse(
                 localStorage.getItem(selected) || "null",
               );
-              if (user && saved?.owner_id !== user.id)
+              if (!saved || selected !== OFFLINE_PREFIX + saved.owner_id || (user && saved.owner_id !== user.id))
                 throw new Error("Choose a snapshot belonging to this account.");
-              setSnapshot(await decryptOfflineSnapshot(saved, passphrase));
+              const decrypted = await decryptOfflineSnapshot(saved, passphrase);
+              if (!isCurrent()) return;
+              setSnapshot(decrypted);
               setPassphrase("");
               setNotice(
                 "Read-only snapshot unlocked locally. Server authorization and current data are not verified offline.",
@@ -225,16 +243,13 @@ export default function OfflineWorkspace() {
         </button>
         <button
           className={button}
-          onClick={() => {
-            setSnapshot(null);
-            setPassphrase("");
-          }}
+          onClick={cancelOperation}
         >
           Lock snapshot
         </button>
         <button
           className={button}
-          disabled={!selected}
+          disabled={busy || !selected}
           onClick={() => {
             if (window.confirm("Delete this browser’s encrypted snapshot?")) {
               localStorage.removeItem(selected);
