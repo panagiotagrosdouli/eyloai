@@ -168,13 +168,13 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
   return (
     <div className="space-y-5">
       {/* Twin Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl eyra-gradient flex items-center justify-center animate-pulse-glow">
             <Zap size={20} className="text-white" />
           </div>
           <div>
-            <div className="flex items-center gap-2 mb-0.5">
+            <div className="flex flex-wrap items-center gap-2 mb-0.5">
               <EyraSectionLabel label="EYRA Project Twin" />
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-400 font-medium">On demand</span>
             </div>
@@ -184,7 +184,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         <button
           onClick={runTwinScan}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl eyra-gradient text-white text-sm font-semibold disabled:opacity-60"
+          className="flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl eyra-gradient text-white text-sm font-semibold disabled:opacity-60"
         >
           {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
           {loading ? 'Scanning...' : twinReport ? 'Rescan' : 'Run Twin Scan'}

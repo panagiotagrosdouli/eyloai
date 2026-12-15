@@ -1,7 +1,7 @@
 const CITATION_ID = /^(?:P|R|I|F)[1-9]\d{0,2}$/;
 
 /** Count ambiguity before filtering unsafe links or limiting the visible list. */
-export function uniqueEyraSourceRecords(sources) {
+function uniqueRecords(sources) {
   const records = Array.isArray(sources) ? sources : [];
   const counts = new Map();
   for (const source of records) {
@@ -9,7 +9,17 @@ export function uniqueEyraSourceRecords(sources) {
       counts.set(source.id, (counts.get(source.id) || 0) + 1);
     }
   }
-  return records.filter(source => counts.get(source?.id) === 1 && isSafeEyraSourceUrl(source.url));
+  return records.filter(source => counts.get(source?.id) === 1);
+}
+
+export function uniqueEyraSourceRecords(sources) {
+  return uniqueRecords(sources).filter(source => isSafeEyraSourceUrl(source.url));
+}
+
+// Local report manifests carry positional IDs only. Never return them as links.
+export function checkReportCitationIds(answer, sources) {
+  const { valid, invalidIds, citedIds } = checkAgainstRecords(answer, uniqueRecords(sources));
+  return { valid, invalidIds, citedIds };
 }
 
 /**
@@ -18,7 +28,10 @@ export function uniqueEyraSourceRecords(sources) {
  * Citation-like ranges or malformed groups are rejected rather than guessed.
  */
 export function checkEyraCitationIds(answer, sources = []) {
-  const records = uniqueEyraSourceRecords(sources);
+  return checkAgainstRecords(answer, uniqueEyraSourceRecords(sources));
+}
+
+function checkAgainstRecords(answer, records) {
   const allowed = new Set(records.map(source => source.id));
   const cited = new Set();
   const invalid = new Set();

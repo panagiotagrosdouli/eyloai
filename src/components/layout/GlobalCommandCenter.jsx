@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
-import { useNavigate } from 'react-router-dom';
+import { contextualToolPath } from "@/lib/product-destinations.mjs";
+import { useLocation, useNavigate } from 'react-router-dom';
 import { DIRECTORY, toolHref, directoryKeywordsByPath, scoreNavigationSearch } from '@/lib/product-directory.mjs';
 import { selectCommandReturnFocus } from '@/lib/navigation/command-focus.mjs';
 import {
@@ -29,14 +30,14 @@ const COMMANDS = [
   { group: 'Actions', label: 'New project', path: '/projects?new=1', icon: Plus, keywords: 'create' },
   { group: 'Actions', label: 'New search', path: '/home', icon: Search, keywords: 'discover literature evidence' },
   { group: 'Actions', label: 'Save an idea', path: '/ideas?new=1', icon: Lightbulb, keywords: 'capture' },
-  { group: 'Intelligence', label: 'Ask EYRA', action: 'eyra', icon: Sparkles, keywords: 'ai assistant reason' },
+  { group: 'Intelligence', label: 'Ask EYRA', action: 'eyra', icon: Sparkles, keywords: 'ai assistant reason EYLO Agent EYLO AI Workspace Command Center' },
 ];
 
 // Keep the curated quick actions first; discover the full canonical directory when searching.
 const existingPaths = new Set(COMMANDS.map(item => item.path).filter(Boolean));
 const keywordsByPath = directoryKeywordsByPath(DIRECTORY);
 const commandKeywords = item => [item.keywords, keywordsByPath.get(item.path)].filter(Boolean).join(' ');
-const directoryCommands = DIRECTORY.filter(item => !existingPaths.has(toolHref(item))).map(item => ({
+const directoryCommands = DIRECTORY.filter(item => item.slug !== 'eyra' && !existingPaths.has(toolHref(item))).map(item => ({
   group: 'Tools', label: String(item.title), path: toolHref(item), action: undefined, icon: BookOpen,
   keywords: [item.category, item.description, item.slug].join(' '),
 }));
@@ -49,6 +50,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
   const returnFocusRef = useRef(null);
   const closeReasonRef = useRef('dismiss');
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => { if (open) setQuery(''); }, [open]);
 
@@ -61,7 +63,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
       window.dispatchEvent(new Event('eylo:open-eyra'));
       return;
     }
-    navigate(command.path);
+    navigate(contextualToolPath(command.path, pathname));
   };
   const searchActions = query.trim().length >= 2
     ? [

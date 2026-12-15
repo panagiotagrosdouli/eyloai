@@ -15,7 +15,7 @@ const canonicalJson = value => Array.isArray(value)
   : isRecord(value)
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalJson(value[key])]))
     : value;
-const matchesJson = (left, right) => JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
+export const matchesJson = (left, right) => JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
 
 /** @param {any} data @param {{inviteId?: string, teamId?: string, recipientId?: string}} [options] */
 export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recipientId } = {}) {

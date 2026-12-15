@@ -16,6 +16,8 @@ import ThemeToggle from '@/components/marketing/ThemeToggle';
 import { useCapabilities } from '@/lib/capabilities';
 import { trackActivatedReturn } from '@/lib/product-analytics';
 import { useAuth } from '@/lib/AuthContext';
+import { contextualToolPath } from '@/lib/product-destinations.mjs';
+import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
 import { filterToolGroups } from '@/lib/tool-directory-search.mjs';
 
 // Keep primary destinations stable and human-readable; secondary workflows live in All tools.
@@ -97,6 +99,16 @@ const TOOL_GROUPS = [
   },
 ];
 
+// Add missing destinations once, keeping the curated labels for shared paths.
+const listedPaths = new Set(TOOL_GROUPS.flatMap(group => group.items.map(item => item.path)));
+const additionalTools = [];
+for (const tool of DIRECTORY) {
+  const path = toolHref(tool);
+  if (listedPaths.has(path)) continue;
+  listedPaths.add(path);
+  additionalTools.push({ path, label: String(tool.title), desc: String(tool.description), icon: BookOpen });
+}
+TOOL_GROUPS.push({ section: 'More tools', description: '', items: additionalTools });
 const ALL_TOOLS = TOOL_GROUPS.flatMap(group => group.items);
 // Curated first view: the complete, searchable catalog lives at /tools.
 const FEATURED_TOOL_PATHS = new Set([
@@ -108,11 +120,12 @@ const FEATURED_TOOL_GROUPS = TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
 
-function ToolLink({ item, active, onNavigate }) {
+function ToolLink({ item, active, onNavigate = undefined }) {
   const Icon = item.icon;
+  const { pathname } = useLocation();
   return (
     <Link
-      to={item.path}
+      to={contextualToolPath(item.path, pathname)}
       onClick={onNavigate}
       className={`group flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
         active ? 'border-primary/15 bg-secondary/60' : 'border-transparent hover:bg-secondary/50'
@@ -226,12 +239,13 @@ export default function AppLayout() {
   }, []);
 
   useEffect(() => {
-    if (commandOpen || eyraOpen) {
+    // Keep the mobile search opener mounted until a destination is selected.
+    if (eyraOpen) {
       setMobileOpen(false);
       setToolsOpen(false);
       setToolQuery('');
     }
-  }, [commandOpen, eyraOpen]);
+  }, [eyraOpen]);
 
   useEffect(() => {
     const open = event => {

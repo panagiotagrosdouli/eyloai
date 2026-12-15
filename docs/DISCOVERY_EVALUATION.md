@@ -51,6 +51,8 @@ Report metrics by domain and user intent, not only as a single aggregate number.
 
 The script also reports **heuristic anchor coverage**, based on literal concept groups. This is not precision, judged relevance, or evidence of scientific quality. It is a coarse diagnostic for obviously off-topic results and must not be used as a substitute for the human-judged set below.
 
+Coalesced subscribers must respect their own cancellation/deadline without releasing the initiating request's provider slot. The initiating request still owns the upstream deadline; a failure of that request can affect all subscribers. The regression fixtures are synthetic and do not establish a measured live latency improvement.
+
 Track:
 
 - provider availability,

@@ -1,4 +1,4 @@
-import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
+import { checkReportCitationIds } from './eyra-citation-ids.mjs';
 import { safeResearchSourceUrl } from './research-source-url.mjs';
 
 /**
@@ -14,7 +14,7 @@ export function validateProjectEyraReport(result, { papers = [], researchers = [
     ...researchers.slice(0, 8).map((_, index) => ({ id: `R${index + 1}` })),
     ...opportunities.slice(0, 8).map((_, index) => ({ id: `F${index + 1}` })),
   ];
-  const check = checkEyraCitationIds(result, sources);
+  const check = checkReportCitationIds(result, sources);
   if (!check.valid) {
     throw new Error('EYRA cited an unverified source ID. No analysis was saved; regenerate before relying on the report.');
   }

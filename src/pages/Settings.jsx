@@ -339,13 +339,13 @@ function OwnedSettings({ ownerId }) {
         return (
           <div>
             <SectionHeader title="Profile" desc="Your identity on EYLO. A complete profile helps EYRA personalize everything." />
-            <div className="p-5 rounded-xl border border-border bg-card flex items-center gap-4">
+            <div className="p-5 rounded-xl border border-border bg-card flex flex-wrap items-center gap-4">
               <div className="w-14 h-14 rounded-2xl eyra-gradient flex items-center justify-center flex-shrink-0">
                 <span className="text-white text-2xl font-bold">{(user?.full_name || user?.email || 'U')[0].toUpperCase()}</span>
               </div>
               <div>
-                <p className="font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
-                <p className="text-xs text-muted-foreground">{user?.email}</p>
+                <p className="break-words font-semibold text-foreground">{user?.full_name || 'Researcher'}</p>
+                <p className="break-all text-xs text-muted-foreground">{user?.email}</p>
               </div>
               <Link to="/profile" className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-xs font-medium hover:bg-secondary transition-colors">
                 Edit Profile <ChevronRight size={12} />
