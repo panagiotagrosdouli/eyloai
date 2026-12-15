@@ -8,16 +8,20 @@ const [mode, resultsPath, judgmentsPath, outputPath] = process.argv.slice(2);
 const usage = 'Usage: node scripts/evaluate-discovery.mjs template <retrieval.json> <labels.json> OR node scripts/evaluate-discovery.mjs evaluate <retrieval.json> <labels.json> [report.json]';
 if (!['template', 'evaluate'].includes(mode) || !resultsPath || !judgmentsPath) throw new Error(usage);
 const dataset = JSON.parse(await readFile(resolve(resultsPath), 'utf8'));
-if (!Array.isArray(dataset.queries)) throw new Error('Retrieval must have {queries:[{id,domain,intent,results:[{id,doi,title,source_index}]}]}.');
+if (!Array.isArray(dataset.queries) || !dataset.queries.length) throw new Error('Retrieval must have {queries:[{id,domain,intent,results:[{id,doi,title,source_index}]}]}.');
 const snapshot_sha256 = createHash('sha256').update(JSON.stringify(dataset)).digest('hex');
 if (dataset.requested_ids && JSON.stringify(dataset.requested_ids) !== JSON.stringify(dataset.queries.map(q => q.id))) {
   throw new Error('Incomplete retrieval snapshot.');
 }
 const ids = new Set();
+const expectedEvidence = new Map();
 for (const query of dataset.queries) {
-  if (!query.id || ids.has(query.id) || !Array.isArray(query.results)) throw new Error('Every query needs a unique id and a results array.');
+  if (typeof query.id !== 'string' || !query.id.trim() || ids.has(query.id) || !Array.isArray(query.results)) throw new Error('Every query needs a unique id and a results array.');
   ids.add(query.id);
-  benchmarkCandidateRecords(query.results, query.candidate_pool);
+  const records = benchmarkCandidateRecords(query.results, query.candidate_pool);
+  expectedEvidence.set(query.id, new Map(records.map(record => [canonicalRecordId(record), {
+    query: query.query || '', title: record.title || '', year: record.year ?? null, url: record.url || '',
+  }])));
 }
 const poolModes = new Set(dataset.queries.map(q => q.candidate_pool === undefined ? 'retrieved-top-k' : 'explicit-comparative'));
 if (poolModes.size > 1) throw new Error('Do not aggregate mixed judgment-pool protocols in one benchmark.');
@@ -46,6 +50,12 @@ if (mode === 'template') {
   for (const label of payload.judgments) {
     if (!ids.has(label.query_id)) throw new Error(`Unknown query ID: ${label.query_id}`);
     if (typeof label.annotator !== 'string' || !label.annotator.trim()) throw new Error(`Missing annotator for ${label.query_id}/${label.record_id}`);
+    const frozen = expectedEvidence.get(label.query_id)?.get(label.record_id);
+    if (!frozen) throw new Error(`Judgment outside frozen candidate pool: ${label.query_id}/${label.record_id}`);
+    for (const field of ['query', 'title', 'year', 'url']) {
+      if (label[field] !== frozen[field]) throw new Error(`Altered judgment evidence metadata: ${label.query_id}/${label.record_id}/${field}`);
+    }
+    if (typeof label.note !== 'string' || !label.note.trim()) throw new Error(`Missing judgment justification: ${label.query_id}/${label.record_id}`);
     const labels = judgmentsByQuery.get(label.query_id) || [];
     labels.push(label);
     judgmentsByQuery.set(label.query_id, labels);
@@ -67,9 +77,9 @@ if (mode === 'template') {
     overall: summarize(rows), by_domain: byDomain, by_intent: byIntent, per_query: rows,
     uncertainty: queryBootstrapIntervals(rows),
   };
-  console.log(JSON.stringify({ overall: report.overall, by_domain: byDomain, by_intent: byIntent, judgment_pool: report.judgment_pool, uncertainty: report.uncertainty }, null, 2));
   if (outputPath) {
     await mkdir(dirname(resolve(outputPath)), { recursive: true });
-    await writeFile(resolve(outputPath), JSON.stringify(report, null, 2) + '\n');
+    await writeFile(resolve(outputPath), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   }
+  console.log(JSON.stringify({ overall: report.overall, by_domain: byDomain, by_intent: byIntent, judgment_pool: report.judgment_pool, uncertainty: report.uncertainty }, null, 2));
 }
