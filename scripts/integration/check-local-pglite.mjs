@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { evaluateBackendContract } from '../check-backend-contract-readiness.mjs';
 import assert from 'node:assert/strict';
 
 const requireLocal = createRequire(import.meta.url);
@@ -18,7 +19,7 @@ const bootstrap = fixture.match(/BOOTSTRAP = '''([\s\S]*?)'''/);
 const storage = fixture.match(/sql\("(alter table storage.objects [^"]+)"\)/);
 assert.ok(bootstrap && storage, 'Review changes to the PostgreSQL fixture before replaying.');
 const suites = [
-  'workspace-foreign-key-indexes', 'remaining-foreign-key-indexes', 'account-deletion-auth-privileges',
+  'membership-peer-cascade', 'workspace-foreign-key-indexes', 'remaining-foreign-key-indexes', 'account-deletion-auth-privileges',
   'workspace', 'analytics', 'learning-time', 'timer-pauses', 'discovery-quota',
   'scholarly-provider-coordination', 'funding', 'eyra-conversations', 'eyra-memory',
   'eyra-run-ledger', 'research-records', 'planning-documents', 'complete-products',
@@ -46,7 +47,24 @@ async function productChecks(sql) {
 
 try {
   await db.exec(bootstrap[1]);
-  for (const name of migrations) await apply(name);
+  for (const name of migrations) {
+    if (name === '20261214212000_auth_membership_peer_cascade.sql') {
+      await db.exec('begin; alter table public.eylo_peer_submissions rename column authorization_connection_id to unexpected_fixture_key;');
+      try {
+        await assert.rejects(apply(name), /Unexpected membership or peer cascade schema/);
+      } finally {
+        await db.exec('rollback;');
+      }
+      await apply(name);
+      console.log('PASS cascade schema drift rejection, retrying valid migration');
+    }
+    await apply(name);
+  }
+  const { rows } = await db.query(read('scripts/backend-contract-readiness.sql'));
+  assert.deepEqual(evaluateBackendContract(rows[0].backend_contract_report), {
+    metadata_passed: true, failures: [], production_authorized: false,
+  });
+  console.log('PASS local backend contract');
   console.log('Replayed migrations:', migrations.length);
   for (const suite of suites) {
     if (suite === 'account-deletion-auth-privileges') {
