@@ -8,6 +8,7 @@ import {
   filterFundingOpportunities,
   formatFundingComparisonValue,
   getFundingComparisonRecords,
+  ambiguousFundingComparisonIds,
   isSafeFundingSourceUrl,
   toggleFundingComparisonSelection,
 } from '@/lib/funding-comparison.mjs';
@@ -253,7 +254,8 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
   });
 
   const difficultyColor = { Low: 'text-green-400', Medium: 'text-amber-400', High: 'text-red-400' };
-  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds);
+  const ambiguousComparisonIds = ambiguousFundingComparisonIds(results);
+  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds, results);
   const comparisonFields = [
     ['type', 'Opportunity type'],
     ['agency', 'Agency / programme'],
@@ -353,6 +355,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
         <input value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} placeholder="Filter by country or eligibility" aria-label="Filter by country" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
       </div>}
 
+      {ambiguousComparisonIds.size > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Some retrieved opportunities have ambiguous source identifiers and cannot be compared. Refine the query or consult the official notice.</p>}
       {comparisonRecords.length > 0 && (
         <section aria-labelledby="funding-comparison-heading" className="mb-6 overflow-hidden rounded-xl border border-primary/25 bg-card">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -478,6 +481,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                       <button
                         type="button"
                         onClick={() => {
+                          if (ambiguousComparisonIds.has(opp.id)) return;
                           const next = toggleFundingComparisonSelection(comparisonIds, opp.id);
                           if (next === null) {
                             toast({ title: 'Comparison limit reached', description: 'Compare up to three opportunities at a time.' });
@@ -485,7 +489,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             setComparisonIds(next);
                           }
                         }}
-                        disabled={!comparisonIds.includes(opp.id) && comparisonIds.length >= 3}
+                        disabled={typeof opp.id !== 'string' || !opp.id.trim() || ambiguousComparisonIds.has(opp.id) || (!comparisonIds.includes(opp.id) && comparisonIds.length >= 3)}
                         aria-label={`${comparisonIds.includes(opp.id) ? 'Remove' : 'Add'} ${opp.title} ${comparisonIds.includes(opp.id) ? 'from' : 'to'} comparison`}
                         aria-pressed={comparisonIds.includes(opp.id)}
                         className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${comparisonIds.includes(opp.id) ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}

@@ -4,6 +4,7 @@ import {
   filterFundingOpportunities,
   formatFundingComparisonValue,
   getFundingComparisonRecords,
+  ambiguousFundingComparisonIds,
   isSafeFundingSourceUrl,
   toggleFundingComparisonSelection,
 } from '../src/lib/funding-comparison.mjs';
@@ -72,4 +73,22 @@ test('funding filters never match a missing-value display placeholder or a field
   assert.deepEqual(filterFundingOpportunities(records, { country: 'Not provided by source' }), []);
   assert.deepEqual(filterFundingOpportunities(records, { country: 'greece' }).map(r => r.id), ['actual']);
   assert.deepEqual(filterFundingOpportunities(records, { field: 'adaptation' }).map(r => r.id), ['actual']);
+});
+
+test('ambiguous opportunity IDs cannot bypass comparison by filtering one duplicate out', () => {
+  const first = {id:'same', title:'First call', type:'grant'};
+  const second = {id:'same', title:'Second call', type:'call'};
+  const unique = {id:'unique', title:'Unique call', type:'grant'};
+  const records = [first,second,unique];
+  assert.deepEqual([...ambiguousFundingComparisonIds(records)],['same']);
+  assert.deepEqual(getFundingComparisonRecords(records,['same','unique']),[unique]);
+  const filtered = filterFundingOpportunities(records,{category:'grant'});
+  assert.deepEqual(getFundingComparisonRecords(filtered,['same','unique'],records),[unique]);
+  assert.deepEqual(getFundingComparisonRecords([unique,unique],['unique'],records),[]);
+  assert.deepEqual(getFundingComparisonRecords([{id:'foreign'}],['foreign'],records),[]);
+});
+test('comparison rejects blank and nonstring identities without exceeding three unique columns', () => {
+  assert.equal(toggleFundingComparisonSelection([], ' '),null);
+  const records=[{id:' '},{id:1},{id:'a'},{id:'b'},{id:'c'},{id:'d'}];
+  assert.deepEqual(getFundingComparisonRecords(records,[' ',1,'a','b','c','d']).map(row=>row.id),['a','b','c']);
 });
