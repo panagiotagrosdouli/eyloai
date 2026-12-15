@@ -78,3 +78,7 @@ At commit bbd7c5f210e647b6871aa5ac562f793693d46ea9, reconstructed four exact Git
 ## Candidate batch 9
 
 - Added a local prior-art search log in the project overview alongside Startup Builder, with fixed links to EPO Espacenet, WIPO PATENTSCOPE and USPTO Patent Public Search, official entry pages checked 2026-12-15. User manually records the actual query, date, optional publication number and limitations and explicitly exports JSON. No automatic public search, data transfer, patent result retrieval, project persistence or legal conclusions. USPTO access may require registration. Integrated patent-provider APIs, licensing and hosted acceptance remain pending.
+
+## Candidate batch 10
+
+- Added a base-relative web app manifest, a square vector icon derived from the existing EYLO brand mark, and device installation guidance in Settings. No automatic registration of the offline worker, permission prompts or cache behavior changes. This is a web installation candidate, not native iOS/Android, an App Store release, or evidence of browser installability. Raster fallback and real Chrome/Safari device installation/launch tests remain pending.
