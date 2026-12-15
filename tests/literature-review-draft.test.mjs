@@ -74,3 +74,11 @@ test('evidence outline excludes full-text rejections and distinguishes pending c
   assert.match(draft.body,/Not assessed — candidate only/);
   assert.doesNotMatch(draft.body,/Full text excluded/);
 });
+
+
+test('outline records researcher appraisal without scoring it or inventing evidence', () => {
+  const draft=createReviewEvidenceOutline({project,papers,protocol:{...protocol,screening:[{paper_id:'saved-1',decision:'include',full_text_decision:'include',full_text_reason:'Full text read',bias_appraisal:{instrument:'Selected tool v1',scope:'Outcome A',judgment:'Some concerns',rationale:'Methods p. 3'}}]}});
+  assert.match(draft.body,/researcher-authored appraisal, not independently verified/);
+  assert.match(draft.body,/Some concerns/);
+  assert.match(draft.body,/Extracted findings: \*\*Not provided/);
+});

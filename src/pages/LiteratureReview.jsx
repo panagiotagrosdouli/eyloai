@@ -12,7 +12,7 @@ import {
   validateReviewProtocol,
   reviewProtocolSnapshot,
   screeningLogCsv,
-  screeningCounts, fullTextScreeningCounts,
+  screeningCounts, fullTextScreeningCounts, BIAS_APPRAISAL_FIELDS,
   REVIEW_TYPES,
   REVIEW_SCREENING_LIMIT,
   isSafeLiteratureSourceUrl,
@@ -522,7 +522,7 @@ function OwnedLiteratureReview({ user }) {
                         <button type="button" onClick={() => removeScreening(String(paper.id))} aria-label={`Remove ${paper.title || 'publication'} from screening log`} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove</button>
                         {(record.decision === 'include' || record.full_text_decision) && <div className="space-y-2 rounded-lg border border-border p-3 sm:col-span-3">
                           <label className="block text-xs font-medium">Full-text decision
-                            <select aria-label={`Full-text decision for ${paper.title}`} value={record.full_text_decision || 'not_assessed'} onChange={event => {
+                            <select aria-label={`Full-text decision for ${paper.title}`} value={record.full_text_decision || 'not_assessed'} disabled={Boolean(record.bias_appraisal)} onChange={event => {
                               const next = event.target.value;
                               if (next === 'not_assessed' && record.full_text_reason && !window.confirm('Clear this full-text assessment and its reason?')) return;
                               updateScreening(String(paper.id), { full_text_decision: next, full_text_reason: next === 'not_assessed' ? '' : record.full_text_reason || '' });
@@ -537,6 +537,17 @@ function OwnedLiteratureReview({ user }) {
                             <textarea maxLength={500} rows={2} value={record.full_text_reason || ''} onChange={event => updateScreening(String(paper.id), { full_text_reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/>
                           </label>}
                           <p className="text-xs text-muted-foreground">Reset full-text assessment before changing the title/abstract decision. Excluded and not-retrieved records are not included in the editable evidence outline.</p>
+                          {(record.full_text_decision === 'include' || record.bias_appraisal) && <div className="space-y-2 border-t border-border pt-3">
+                            <h4 className="text-sm font-semibold">Researcher risk-of-bias appraisal</h4>
+                            <p className="text-xs text-muted-foreground">Record your own assessment with the appropriate instrument and version, outcome or result assessed, tool-specific judgment and source locations. EYLO does not administer or score a validated instrument. One appraisal record per publication; document additional outcomes separately.</p>
+                            {!record.bias_appraisal ? <button type="button" disabled={!record.full_text_reason?.trim()} onClick={() => updateScreening(String(paper.id), { bias_appraisal: { instrument: '', scope: '', judgment: '', rationale: '' } })} className="min-h-11 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add appraisal</button> : <>
+                              {Object.entries({instrument:'Instrument and version',scope:'Outcome or result assessed',judgment:'Tool-specific judgment',rationale:'Domain judgments, rationale and source locations'}).map(([key,label]) => <label key={key} className="block text-xs font-medium">{label}
+                                <textarea rows={key === 'rationale' ? 4 : 2} maxLength={BIAS_APPRAISAL_FIELDS[key]} value={record.bias_appraisal[key] || ''} onChange={event => updateScreening(String(paper.id), {bias_appraisal:{...record.bias_appraisal,[key]:event.target.value}})} className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/>
+                              </label>)}
+                              <button type="button" onClick={() => { if (window.confirm('Remove this researcher-authored risk-of-bias appraisal?')) updateScreening(String(paper.id), { bias_appraisal: null }); }} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove appraisal</button>
+                              <p className="text-xs text-muted-foreground">Remove the appraisal before changing full-text eligibility. All four fields are required to save or export.</p>
+                            </>}
+                          </div>}
                         </div>}
                       </div>
                     )}

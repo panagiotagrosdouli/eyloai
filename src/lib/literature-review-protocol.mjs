@@ -11,6 +11,21 @@ function clean(value, limit = 6000) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
 }
 
+// Store the researcher's own tool-specific terminology; do not map unlike
+// appraisal instruments to a shared risk score or infer an overall judgment.
+export const BIAS_APPRAISAL_FIELDS = Object.freeze({ instrument: 200, scope: 500, judgment: 200, rationale: 2000 });
+
+export function validateBiasAppraisal(input) {
+  const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['Invalid risk-of-bias appraisal.'], value: null };
+  if (Object.keys(input).some(key => !Object.hasOwn(BIAS_APPRAISAL_FIELDS, key))) errors.push('Unknown appraisal field.');
+  const value = Object.fromEntries(Object.entries(BIAS_APPRAISAL_FIELDS).map(([field, limit]) => {
+    if (typeof input[field] !== 'string' || !input[field].trim() || input[field].length > limit) errors.push('Record a valid appraisal ' + field + '.');
+    return [field, clean(input[field], limit)];
+  }));
+  return { ok: errors.length === 0, errors, value };
+}
+
 export function emptyReviewProtocol() {
   return {
     version: REVIEW_PROTOCOL_VERSION,
@@ -97,8 +112,14 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
       if (decision !== 'include') errors.push('Full-text assessment requires title and abstract inclusion.');
       if (!fullTextReason) errors.push('Record a reason or source location for each full-text decision.');
     } else if (fullTextReason) errors.push('Choose a full-text decision for the recorded reason.');
+    const appraisal = item.bias_appraisal == null ? null : validateBiasAppraisal(item.bias_appraisal);
+    if (appraisal) {
+      if (decision !== 'include' || fullTextDecision !== 'include' || !fullTextReason) errors.push('Risk-of-bias appraisal requires recorded full-text inclusion.');
+      errors.push(...appraisal.errors);
+    }
     result.screening.push({ paper_id: paperId, decision, reason,
       ...(fullTextDecision !== 'not_assessed' ? { full_text_decision: fullTextDecision, full_text_reason: fullTextReason } : {}),
+      ...(appraisal?.ok ? { bias_appraisal: appraisal.value } : {}),
     });
   }
 
@@ -145,6 +166,7 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
       decision: record.decision,
       reason: record.reason,
       ...(record.full_text_decision && record.full_text_decision !== 'not_assessed' ? { full_text_decision: record.full_text_decision, full_text_reason: record.full_text_reason } : {}),
+      ...(record.decision === 'include' && record.full_text_decision === 'include' && typeof record.full_text_reason === 'string' && record.full_text_reason.trim() && validateBiasAppraisal(record.bias_appraisal).ok ? { bias_appraisal: validateBiasAppraisal(record.bias_appraisal).value } : {}),
     }];
   });
   return {
@@ -190,6 +212,7 @@ export function reviewProtocolDraftKey(input = {}) {
         reason: item?.reason ?? '',
         full_text_decision: item?.full_text_decision ?? 'not_assessed',
         full_text_reason: item?.full_text_reason ?? '',
+        bias_appraisal: item?.bias_appraisal == null ? null : Object.fromEntries(Object.keys(BIAS_APPRAISAL_FIELDS).map(key => [key, item.bias_appraisal?.[key] ?? ''])),
       }))
       .sort((a, b) => a.paper_id.localeCompare(b.paper_id)),
   });
@@ -213,7 +236,9 @@ export function screeningLogCsv(snapshot) {
   };
   const rows = Array.isArray(snapshot?.protocol?.screening) ? snapshot.protocol.screening : [];
   if (rows.some(row => row?.full_text_decision && row.full_text_decision !== 'not_assessed')) fields.push('full_text_decision', 'full_text_reason');
-  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(row?.[key])).join(','))].join('\r\n') + '\r\n';
+  const appraisalFields = Object.keys(BIAS_APPRAISAL_FIELDS).map(key => 'bias_' + key);
+  if (rows.some(row => row?.bias_appraisal)) fields.push(...appraisalFields);
+  return [fields.join(','), ...rows.map(row => fields.map(key => escapeCell(appraisalFields.includes(key) ? row?.bias_appraisal?.[key.slice(5)] : row?.[key])).join(','))].join('\r\n') + '\r\n';
 }
 
 /** Confirm the saved protocol, including the exact submitted revision timestamp. */
