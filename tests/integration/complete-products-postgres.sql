@@ -35,7 +35,7 @@ do $$declare first_goal jsonb;retry_goal jsonb;begin
     raise exception 'Personalized onboarding goal RPC is missing';
   end if;
   begin
-    perform public.save_onboarding_life_goal('00000000-0000-4000-8000-000000000002'::uuid,'Wrong owner sentinel','research');
+    perform public.save_onboarding_life_goal('00000000-0000-0000-0000-000000000002'::uuid,'Wrong owner sentinel','research');
     raise exception 'Onboarding RPC accepted a different expected owner';
   exception when insufficient_privilege then null; end;
   begin

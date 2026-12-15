@@ -49,3 +49,12 @@ test('disposable PostgreSQL acceptance checks onboarding retry identity and owne
   assert.match(sql, /onboarding goal belongs to the authenticated owner/);
   assert.match(sql, /onboarding goal has one canonical stored row/);
 });
+
+test('concurrent onboarding fixture binds the expected owner to its authenticated actor', () => {
+  const runner = read('../scripts/integration/test-local-postgres.py');
+  const fixture = runner.split('def concurrent_onboarding_goal(_request):')[1]?.split('with ThreadPoolExecutor')[0] || '';
+  const actor = fixture.match(/set local request\.jwt\.claim\.sub = '([^']+)'/);
+  const expected = fixture.match(/save_onboarding_life_goal\('([^']+)'/);
+  assert.ok(actor && expected, 'fixture must identify both authenticated and expected owner');
+  assert.equal(expected[1], actor[1]);
+});
