@@ -334,6 +334,19 @@ export function stableProposalStringify(value) {
   return JSON.stringify(stable(value));
 }
 
+// Bind export approval to the rendered section and methodology contract.
+export const PROPOSAL_REVIEW_SCHEMA_KEY = JSON.stringify({
+  sections: PROPOSAL_SECTIONS.map(({ id, label }) => [id, label]),
+  methodology: METHODOLOGY_TOPICS.map(({ id, label }) => [id, label]),
+});
+
+export function hasCurrentProposalReview(review, draftRevision) {
+  return Boolean(review?.approved === true && review.scope === 'export'
+    && Number.isSafeInteger(draftRevision) && draftRevision >= 0
+    && review.draft_revision === draftRevision
+    && review.schema_key === PROPOSAL_REVIEW_SCHEMA_KEY);
+}
+
 export function hasProposalSaveReceipt(saved, projectId, proposal) {
   return Boolean(saved && String(saved.id) === String(projectId) && saved.research_proposal
     && stableProposalStringify(saved.research_proposal) === stableProposalStringify(proposal));

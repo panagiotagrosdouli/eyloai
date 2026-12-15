@@ -161,7 +161,7 @@ export function researchMetaAnalysisSensitivity(dataset, studyColumn, effectColu
  * @param {string} studyColumn
  * @param {string} effectColumn
  * @param {string} seColumn
- * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean}} options
+ * @param {{confidenceLevel?:number, minimumCellSize?:number, confirmed?:boolean, model?:string, showStudyLevel?:boolean, showReferenceLimits?:boolean}} options
  */
 export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn, options = {}) {
   if (options.showStudyLevel !== true) return unavailable('Confirm individual study-level display first.');
@@ -170,14 +170,23 @@ export function researchFunnelPlot(dataset, studyColumn, effectColumn, seColumn,
   if (fit.studies < 10 || fit.studies > 100) return unavailable('This exploratory funnel plot requires 10–100 studies.');
   const effectIndex = dataset.headers.indexOf(effectColumn), seIndex = dataset.headers.indexOf(seColumn);
   const values = dataset.rows.map(row => ({ effect: number(row[effectIndex]), se: number(row[seIndex]) }));
-  const minimumEffect = Math.min(fit.effect, ...values.map(row => row.effect));
-  const maximumEffect = Math.max(fit.effect, ...values.map(row => row.effect));
-  const span = maximumEffect - minimumEffect;
+  const observedMinimum = Math.min(fit.effect, ...values.map(row => row.effect));
+  const observedMaximum = Math.max(fit.effect, ...values.map(row => row.effect));
   const maximumSe = Math.max(...values.map(row => row.se));
   const minimumSe = Math.min(...values.map(row => row.se));
-  if (!Number.isFinite(span) || !(span > 0) || minimumSe === maximumSe) return unavailable('Study effects and standard errors must span distinguishable ranges.');
+  if (!(observedMaximum > observedMinimum) || minimumSe === maximumSe) return unavailable('Study effects and standard errors must span distinguishable ranges.');
+  // Fixed nominal 95% normal reference lines, not a pooled CI or prediction interval.
+  const multiplier = 1.96;
+  const showReferenceLimits = options.showReferenceLimits === true;
+  const lower = fit.effect - multiplier * maximumSe;
+  const upper = fit.effect + multiplier * maximumSe;
+  const minimumEffect = showReferenceLimits ? Math.min(observedMinimum, lower) : observedMinimum;
+  const maximumEffect = showReferenceLimits ? Math.max(observedMaximum, upper) : observedMaximum;
+  const span = maximumEffect - minimumEffect;
+  if (!Number.isFinite(span) || !(span > 0) || (showReferenceLimits && (!(lower < fit.effect) || !(upper > fit.effect)))) return unavailable('Plot exceeds the supported numerical range.');
   const points = values.map(({ effect, se }, index) => ({ label: 'Study ' + (index + 1), effect, se, x: (effect - minimumEffect) / span, y: se / maximumSe }));
   if (points.some(row => !Number.isFinite(row.x) || !Number.isFinite(row.y) || !(row.y > 0))) return unavailable('Plot exceeds the supported numerical range.');
   return { available: /** @type {const} */ (true), points, minimumEffect, maximumEffect, maximumSe, referenceX: (fit.effect - minimumEffect) / span, referenceEffect: fit.effect, model: fit.model,
+    referenceLimits: showReferenceLimits ? { multiplier, lower, upper, lowerX: (lower - minimumEffect) / span, upperX: (upper - minimumEffect) / span } : null,
     limitation: 'Exploratory plot only: asymmetry can arise from heterogeneity, study design, chance or selective reporting. Symmetry does not rule out publication bias. No formal test or bias adjustment is performed. Individual study values are sensitive and are not exported.' };
 }

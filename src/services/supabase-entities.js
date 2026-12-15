@@ -5,7 +5,7 @@ import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { mergeWorkspaceProfile, assertCanonicalProfileWrite } from '@/lib/profile-merge.mjs';
 import { isLegacyProfileShapeError, normalizeLegacyProfileWrite } from '@/lib/legacy-profile-schema.mjs';
-import { requireEntityVersion, requireVersionedWriteResult } from '@/lib/entity-optimistic-version.mjs';
+import { requireEntityVersion, requireVersionedWriteResult, assertVersionedWriteBase } from '@/lib/entity-optimistic-version.mjs';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
 import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
@@ -338,15 +338,18 @@ function entityRepository({ table }) {
       const user = await currentUser();
       if (expectedOwnerId && user.id !== expectedOwnerId) throw Object.assign(new Error('The signed-in account changed.'), { code: 'ENTITY_OWNER_CHANGED' });
       const existing = await this.get(entityId, user.id);
+      assertVersionedWriteBase(existing, entityId, version);
       const { id: _id, created_date: _created, updated_date: _updated, ...current } = existing;
       const write = splitPayload({ ...current, ...patch });
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       const result = await requireSupabase().from(table).update(write)
         .eq('id', entityId)
         .eq('user_id', user.id)
         .eq('updated_date', version)
         .select('*')
         .maybeSingle();
-      const row = requireVersionedWriteResult(result);
+      const row = requireVersionedWriteResult(result, { entityId, ownerId: user.id });
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       if (table === 'projects' && containsSavedEyraOutput(patch)) {
         trackEyraFollowthrough('project');
       }
