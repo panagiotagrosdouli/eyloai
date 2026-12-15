@@ -886,9 +886,12 @@ try {
     "PASS fixture: Peer Review explicit snapshot sharing to an accepted connection; real draft privacy SQL checked separately.",
   );
   await page.goto(host + "/offline");
-  await page
-    .getByLabel("Offline passphrase")
-    .fill("Fixture offline passphrase");
+  // The account-bound Offline component deliberately remounts on session restoration.
+  // Wait for the authenticated prepare control before entering a private passphrase.
+  const prepareSnapshot = page.getByRole("button", { name: "Prepare encrypted snapshot while online", exact: true });
+  await prepareSnapshot.and(page.locator(":enabled")).waitFor();
+  await page.getByLabel("Offline passphrase").fill("Fixture offline passphrase");
+  assert.equal(await page.getByLabel("Offline passphrase").inputValue(), "Fixture offline passphrase");
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Prepare encrypted snapshot while online" })
