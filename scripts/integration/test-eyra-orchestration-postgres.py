@@ -25,6 +25,7 @@ create role authenticated nologin;
 create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $auth_uid$ select null::uuid $auth_uid$;
 """
 
 def docker(*args, **kwargs):
@@ -68,7 +69,8 @@ def main():
             time.sleep(0.25)
         else:
             raise RuntimeError('Disposable PostgreSQL did not become ready.')
-        sql(BOOTSTRAP + schema)
+        ledger = (ROOT / 'supabase/migrations/20261115233000_eyra_agent_runs.sql').read_text()
+        sql(BOOTSTRAP + ledger + schema)
         sql(f"insert into auth.users values ('{OWNER}'), ('{OTHER}');")
         require(sql(f"select relrowsecurity from pg_class where oid='{table}'::regclass;"),
                 't', 'RLS enabled on proposed table')
@@ -101,6 +103,34 @@ def main():
                 '1', 'exact owner and plan lookup')
         require(service(f"select plan_hash from {table} where user_id='{OTHER}' and plan_id='{REQUEST}';"),
                 fingerprint, 'other owner record preserved')
+        # An independently prepared saved plan and exact run/action identities.
+        step_request = '30000000-0000-4000-8000-000000000001'
+        run_id = '40000000-0000-4000-8000-000000000001'
+        other_run = '40000000-0000-4000-8000-000000000002'
+        payload = f"jsonb_build_object('planId','{other_plan}','steps',jsonb_build_array(jsonb_build_object('requestId','{step_request}')))"
+        service(insert(OWNER, other_plan, payload=payload))
+        service(f"""insert into public.eyra_agent_runs
+            (id,user_id,request_id,request_hash,input_preview,status,finished_at,response_text)
+            values ('{run_id}','{OWNER}','{step_request}','{fingerprint}','fixture','completed',now(),'private response'),
+            ('{other_run}','{OTHER}','{step_request}','{fingerprint}','fixture','completed',now(),'other response');""")
+        service(f"""insert into public.eyra_agent_actions
+            (run_id,user_id,call_id,tool_name,arguments_hash,status,finished_at,outcome)
+            values ('{run_id}','{OWNER}','orchestration_read_v1','library.list_papers','{fingerprint}','succeeded',now(),'{{"private":"outcome"}}'),
+            ('{other_run}','{OTHER}','orchestration_read_v1','library.list_papers','{fingerprint}','succeeded',now(),'{{"private":"other"}}');""")
+        rpc = f"public.eyra_orchestration_snapshot('{OWNER}','{other_plan}','{fingerprint}')"
+        for role in ('anon','authenticated'):
+            sql(f"set role {role}; select {rpc};", '42501')
+        require(service(f"select jsonb_array_length({rpc}->'runs') || ':' || jsonb_array_length({rpc}->'actions');"),
+                '1:1','snapshot contains only owner plan receipts')
+        require(service(f"select {rpc}->'runs'->0->>'id';"),run_id,'exact run identity')
+        require(service(f"select ({rpc}::text like '%private response%' or {rpc}::text like '%outcome%')::text;"),
+                'false','snapshot excludes private content')
+        require(service(f"select (public.eyra_orchestration_snapshot('{OWNER}','{other_plan}',repeat('b',64)) is null)::text;"),
+                'true','wrong plan hash yields no snapshot')
+        service(f"""insert into public.eyra_agent_actions
+            (run_id,user_id,call_id,tool_name,arguments_hash)
+            select '{run_id}','{OWNER}','extra-'||n,'library.list_papers','{fingerprint}' from generate_series(1,10) n;""")
+        require(service(f"select jsonb_array_length({rpc}->'actions');"),'9','overflow sentinel is not silently accepted as a valid eight-step batch')
         sql(f"delete from auth.users where id='{OWNER}';")
         require(sql(f"select count(*) from {table} where user_id='{OWNER}';"),
                 '0', 'account deletion cascades owner plans')

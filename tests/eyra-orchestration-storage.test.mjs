@@ -1,6 +1,6 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
-import {insertOrchestrationPlan,readOrchestrationPlan} from '../server/eyra-orchestration-storage.mjs';
+import {insertOrchestrationPlan,readOrchestrationPlan,readOrchestrationProgress} from '../server/eyra-orchestration-storage.mjs';
 import {prepareOrchestrationCheckpoint} from '../server/eyra-orchestration-checkpoint.mjs';
 const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const planId='bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
@@ -55,4 +55,35 @@ test('foreign, corrupt, duplicated and substituted plans cannot be accepted',asy
  await assert.rejects(insertOrchestrationPlan(identity,input),/WRITE_UNCONFIRMED/);
  globalThis.fetch=async()=>reply([]);
  assert.equal(await readOrchestrationPlan(identity,planId),null);
+});
+
+test('advisory snapshot binds independently expected hash and exact owner without exposing approval or results',async t=>{
+ const prior=globalThis.fetch;t.after(()=>{globalThis.fetch=prior;});
+ process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED='true';
+ const step=manifest.steps[0];
+ const run={id:'cccccccc-cccc-4ccc-8ccc-000000000001',user_id:owner,request_id:step.requestId,request_hash:step.requestHash,status:'completed',response_text:'private research'};
+ const action={id:'cccccccc-cccc-4ccc-8ccc-000000000002',run_id:run.id,user_id:owner,call_id:step.callId,tool_name:step.tool,arguments_hash:step.argumentsHash,status:'succeeded',outcome:{secret:'private outcome'}};
+ let snapshot={plan:row,runs:[run],actions:[action]};
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(new URL(url).pathname,'/rest/v1/rpc/eyra_orchestration_snapshot');
+  assert.equal(options.method,'POST');
+  assert.deepEqual(JSON.parse(options.body),{p_owner:owner,p_plan_id:planId,p_plan_hash:manifest.planHash});
+  assert.equal(options.headers.prefer,undefined);
+  return reply(snapshot);
+ };
+ const progress=await readOrchestrationProgress(identity,planId,manifest.planHash);
+ assert.equal(progress.status,'completed');
+ assert.deepEqual(progress.completed,['papers']);
+ assert.equal(progress.dispatchAllowed,false);
+ assert.equal('readyForApproval' in progress,false);
+ assert.doesNotMatch(JSON.stringify(progress),/private/);
+ snapshot={plan:row,runs:[],actions:[]};
+ const missing=await readOrchestrationProgress(identity,planId,manifest.planHash);
+ assert.deepEqual(missing.unobserved,['papers']);
+ assert.equal(missing.dispatchAllowed,false);
+ assert.equal('readyForApproval' in missing,false);
+ for(const invalid of [null,{plan:{...row,user_id:planId},runs:[],actions:[]},{plan:{...row,plan_hash:'0'.repeat(64)},runs:[],actions:[]},{plan:row,runs:[run],actions:[action,action]},{plan:row,runs:[{...run,request_hash:'0'.repeat(64)}],actions:[]}]){
+  snapshot=invalid;
+  await assert.rejects(readOrchestrationProgress(identity,planId,manifest.planHash),/INVALID_/);
+ }
 });

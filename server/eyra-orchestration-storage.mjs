@@ -1,7 +1,7 @@
 // Staging-only storage contract for immutable read-only orchestration plans.
 // Not wired to a public API, scheduler or worker. A saved plan is not approval.
 import { validateOrchestrationPlan } from './eyra-orchestration-policy.mjs';
-import { prepareOrchestrationCheckpoint } from './eyra-orchestration-checkpoint.mjs';
+import { prepareOrchestrationCheckpoint, reconcileOrchestrationCheckpoint } from './eyra-orchestration-checkpoint.mjs';
 import { UUID } from './eyra-run-ledger.mjs';
 
 const TABLE='eyra_orchestration_plans';
@@ -26,19 +26,19 @@ function verifyRow(row,ownerId,planId){
   if(expected.plan_id!==planId||expected.plan_hash!==row.plan_hash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
   return expected;
 }
-async function request(identity,method,params,body){
+async function request(identity,method,params,body,rpc=false){
   owner(identity);
   if(process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED!=='true')throw Error('ORCHESTRATION_STORAGE_DISABLED');
-  const url=new URL(identity.supabaseUrl+'/rest/v1/'+TABLE);
+  const url=new URL(identity.supabaseUrl+'/rest/v1/'+(rpc?'rpc/eyra_orchestration_snapshot':TABLE));
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
   const key=identity.serverKey;
   const response=await fetch(url,{method,headers:{apikey:key,accept:'application/json','content-type':'application/json',
     ...(key.startsWith('sb_')?{}:{authorization:'Bearer '+key}),
-    ...(method==='POST'?{prefer:'resolution=ignore-duplicates,return=representation'}:{})},
+    ...(method==='POST'&&!rpc?{prefer:'resolution=ignore-duplicates,return=representation'}:{})},
     ...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('ORCHESTRATION_STORAGE_UNAVAILABLE');
   const rows=await response.json();
-  if(!Array.isArray(rows))throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  if(!rpc&&!Array.isArray(rows))throw Error('ORCHESTRATION_INVALID_RECEIPT');
   return rows;
 }
 /** Insert once, never overwrite. Duplicates or uncertain results require an explicit read. */
@@ -60,4 +60,22 @@ export async function readOrchestrationPlan(identity,planId){
   if(rows.length===0)return null;
   if(rows.length!==1)throw Error('ORCHESTRATION_INVALID_RECEIPT');
   return verifyRow(rows[0],ownerId,id);
+}
+
+/** Advisory progress only. The existing run history permits deletion, so even
+ * an atomic snapshot cannot establish that an absent step was never executed.
+ * Never expose approval candidates or automatically reserve/replay work.
+ */
+export async function readOrchestrationProgress(identity,planId,expectedPlanHash){
+  const ownerId=owner(identity);
+  if(typeof planId!=='string'||!UUID.test(planId)||typeof expectedPlanHash!=='string'||!/^[a-f0-9]{64}$/.test(expectedPlanHash))throw Error('ORCHESTRATION_INVALID_ID');
+  const id=planId.toLowerCase();
+  const data=await request(identity,'POST',{}, {p_owner:ownerId,p_plan_id:id,p_plan_hash:expectedPlanHash},true);
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  const plan=verifyRow(data.plan,ownerId,id);
+  if(plan.plan_hash!==expectedPlanHash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  const progress=reconcileOrchestrationCheckpoint(ownerId,plan.plan_input,expectedPlanHash,{runs:data.runs,actions:data.actions});
+  const observed=new Set([...progress.completed,...progress.running,...progress.needsReview]);
+  const unobserved=plan.plan_input.steps.filter(step=>!observed.has(step.stepId)).map(step=>step.stepId);
+  return {planId:id,planHash:expectedPlanHash,status:progress.status,completed:progress.completed,running:progress.running,needsReview:progress.needsReview,unobserved,dispatchAllowed:false};
 }
