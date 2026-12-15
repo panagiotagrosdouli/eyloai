@@ -22,7 +22,9 @@ function normalizeBatch(rows,owner,at,limit){
   return jobs.sort((a,b)=>a.notBefore-b.notBefore||a.requestId.localeCompare(b.requestId));
 }
 
-/** One bounded, explicitly invoked owner-scoped cycle. No auto-retry or recurring schedule.
+/** One explicitly invoked owner-scoped cycle with a bounded dispatch budget.
+ * Host dependencies must enforce their own I/O timeouts; receipt settlement can
+ * finish after the dispatch budget. No auto-retry or recurring schedule.
  * @param {string} ownerId
  * @param {{now:Function,listDue:Function,worker:object}} deps
  * @param {{limit?:number,budgetMs?:number}} options
@@ -31,6 +33,7 @@ export async function runOwnerQueueTick(ownerId,deps,{limit=5,budgetMs=30000}={}
   if(typeof ownerId!=='string'||!UUID.test(ownerId)||ownerId!==ownerId.toLowerCase()||!Number.isInteger(limit)||limit<1||limit>8||!Number.isInteger(budgetMs)||budgetMs<1||budgetMs>30000)throw Error('INVALID_TICK');
   const started=deps.now();
   if(!validClock(started))throw Error('INVALID_CLOCK');
+  const dispatchDeadline=started+budgetMs;
   const jobs=normalizeBatch(await deps.listDue(ownerId,started,limit),ownerId,started,limit);
   const receipts=[];
   let previous=started;
@@ -42,8 +45,9 @@ export async function runOwnerQueueTick(ownerId,deps,{limit=5,budgetMs=30000}={}
     // The existing worker must perform fresh authorization, CAS claim and
     // durable result recording. Never assume a due row is permission.
     let result;
-    try{result=await runQueuedJob(job,{...deps.worker,now:deps.now});}
+    try{result=await runQueuedJob(job,{...deps.worker,now:deps.now},{dispatchDeadline});}
     catch{return {status:'needs_review',receipts,remaining:jobs.length-receipts.length};}
+    if(result.status==='budget_reached')return {status:'budget_reached',receipts,remaining:jobs.length-receipts.length};
     receipts.push({requestId:job.requestId,status:result.status});
     if(!['completed','not_authorized','not_due'].includes(result.status))return {status:'needs_review',receipts,remaining:jobs.length-receipts.length};
   }

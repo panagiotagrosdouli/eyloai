@@ -70,15 +70,41 @@ export async function readQueueIntent(identity, requestId) {
   if (job.ownerId!==owner || job.requestId!==id) throw new Error('QUEUE_INVALID_RECEIPT');
   return job;
 }
-export async function persistQueueTransition(identity, requestId, event, now) {
+/** Read a bounded owner-scoped due batch. Reading is not authorization or a claim.
+ * Intended for the proposed scheduler; only trusted server callers may invoke it.
+ */
+export async function listDueQueueIntents(identity, now, limit = 5) {
+  const owner = ownerId(identity);
+  if (!integer(now) || now > Number.MAX_SAFE_INTEGER - 60000 || !Number.isInteger(limit) || limit < 1 || limit > 8) throw new Error('QUEUE_INVALID_DUE_QUERY');
+  const rows = await request(identity, 'GET', {
+    user_id: 'eq.' + owner, status: 'eq.queued', not_before_ms: 'lte.' + now,
+    select: FIELDS, order: 'not_before_ms.asc,request_id.asc', limit: String(limit),
+  });
+  if (rows.length > limit) throw new Error('QUEUE_INVALID_RECEIPT');
+  const seen = new Set(), jobs = [];
+  for (const row of rows) {
+    const job = fromRow(row);
+    if (job.ownerId !== owner || job.requestId !== job.requestId.toLowerCase() || seen.has(job.requestId)
+      || job.status !== 'queued' || job.notBefore > now || job.version < 1 || job.version >= Number.MAX_SAFE_INTEGER - 1) throw new Error('QUEUE_INVALID_RECEIPT');
+    seen.add(job.requestId);
+    jobs.push(job);
+  }
+  return jobs.sort((a,b) => a.notBefore - b.notBefore || a.requestId.localeCompare(b.requestId));
+}
+
+export async function persistQueueTransition(identity, requestId, event, now, expectedJob = null) {
   const owner = ownerId(identity);
   if (event?.ownerId!==owner) throw new Error('QUEUE_IDENTITY_REQUIRED');
   const current = await readQueueIntent(identity, requestId);
   if (!current) throw new Error('QUEUE_NOT_FOUND');
+  if (expectedJob !== null && !keys.every(key => current[key] === expectedJob[key])) throw new Error('QUEUE_SNAPSHOT_CHANGED');
   const next = transitionQueueIntent(current,event,now);
   // Single conditional PATCH is the proposed compare-and-swap. No retry.
   const rows = await request(identity,'PATCH',{user_id:'eq.'+owner,request_id:'eq.'+current.requestId,
-    version:'eq.'+current.version,status:'eq.'+current.status,select:FIELDS},
+    version:'eq.'+current.version,status:'eq.'+current.status,
+    tool:'eq.'+current.tool,not_before_ms:'eq.'+current.notBefore,
+    lease_id:current.leaseId === null ? 'is.null' : 'eq.'+current.leaseId,
+    lease_until_ms:current.leaseUntil === null ? 'is.null' : 'eq.'+current.leaseUntil,select:FIELDS},
     {status:next.status,version:next.version,lease_id:next.leaseId,lease_until_ms:next.leaseUntil});
   return exact(rows,next);
 }
