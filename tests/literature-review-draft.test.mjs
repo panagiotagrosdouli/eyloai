@@ -64,3 +64,13 @@ test('editor receives only an unsaved local handoff and requires an explicit sav
   assert.match(editor, /Select Save version/);
   assert.match(editor, /async function save\(\)/);
 });
+
+
+test('evidence outline excludes full-text rejections and distinguishes pending candidates', () => {
+  const additional = {id:'saved-3',title:'Full text excluded'};
+  const input={...protocol,screening:[{paper_id:'saved-1',decision:'include'},{paper_id:'saved-3',decision:'include',full_text_decision:'exclude',full_text_reason:'Wrong design'}]};
+  const draft=createReviewEvidenceOutline({project,protocol:input,papers:[...papers,additional]});
+  assert.equal(draft.includedCount,1);
+  assert.match(draft.body,/Not assessed — candidate only/);
+  assert.doesNotMatch(draft.body,/Full text excluded/);
+});

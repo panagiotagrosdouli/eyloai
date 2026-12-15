@@ -12,7 +12,7 @@ import {
   validateReviewProtocol,
   reviewProtocolSnapshot,
   screeningLogCsv,
-  screeningCounts,
+  screeningCounts, fullTextScreeningCounts,
   REVIEW_TYPES,
   REVIEW_SCREENING_LIMIT,
   isSafeLiteratureSourceUrl,
@@ -315,6 +315,7 @@ function OwnedLiteratureReview({ user }) {
   const screening = Array.isArray(protocol.screening) ? protocol.screening : [];
   const unavailableScreening = screening.filter(record => unavailablePaperIds.includes(record.paper_id));
   const counts = screeningCounts({ screening });
+  const fullTextCounts = fullTextScreeningCounts({ screening });
   const duplicateCandidates = findLiteratureDuplicateCandidates(papers);
   const methodsAudit = auditReviewMethods(protocol, { libraryRowsShown: papers.length, listLimit: REVIEW_LIBRARY_PAGE_SIZE, hasMoreLibraryPapers: hasMorePapers });
   // Filtering affects presentation only. Unsaved reviewer decisions and exports
@@ -441,6 +442,11 @@ function OwnedLiteratureReview({ user }) {
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
+            <div className="mt-4 rounded-lg border border-border p-3" aria-label="Full-text assessment totals">
+              <h3 className="text-sm font-semibold">Full-text assessment</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Read the original full text before recording eligibility. EYLO does not retrieve or verify the full text here.</p>
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <label className="block text-sm font-medium" htmlFor="review-paper-search">Find a saved publication
                 <input id="review-paper-search" type="search" value={screeningQuery} onChange={event => setScreeningQuery(event.target.value)}
@@ -501,7 +507,7 @@ function OwnedLiteratureReview({ user }) {
                     ) : (
                       <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-start">
                         <label className="text-xs font-medium">Decision
-                          <select aria-label={`Screening decision for ${paper.title}`} value={record.decision} onChange={event => updateScreening(String(paper.id), { decision: event.target.value })}
+                          <select aria-label={`Screening decision for ${paper.title}`} value={record.decision} disabled={Boolean(record.full_text_decision && record.full_text_decision !== 'not_assessed')} onChange={event => updateScreening(String(paper.id), { decision: event.target.value })}
                             className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-2 text-sm">
                             <option value="undecided">Undecided</option>
                             <option value="include">Include</option>
@@ -514,6 +520,24 @@ function OwnedLiteratureReview({ user }) {
                             className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                         </label>
                         <button type="button" onClick={() => removeScreening(String(paper.id))} aria-label={`Remove ${paper.title || 'publication'} from screening log`} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove</button>
+                        {(record.decision === 'include' || record.full_text_decision) && <div className="space-y-2 rounded-lg border border-border p-3 sm:col-span-3">
+                          <label className="block text-xs font-medium">Full-text decision
+                            <select aria-label={`Full-text decision for ${paper.title}`} value={record.full_text_decision || 'not_assessed'} onChange={event => {
+                              const next = event.target.value;
+                              if (next === 'not_assessed' && record.full_text_reason && !window.confirm('Clear this full-text assessment and its reason?')) return;
+                              updateScreening(String(paper.id), { full_text_decision: next, full_text_reason: next === 'not_assessed' ? '' : record.full_text_reason || '' });
+                            }} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm">
+                              <option value="not_assessed">Not assessed</option>
+                              <option value="include">Include after full-text review</option>
+                              <option value="exclude">Exclude after full-text review</option>
+                              <option value="not_retrieved">Full text not retrieved</option>
+                            </select>
+                          </label>
+                          {record.full_text_decision && record.full_text_decision !== 'not_assessed' && <label className="block text-xs font-medium">Full-text reason or source location (required)
+                            <textarea maxLength={500} rows={2} value={record.full_text_reason || ''} onChange={event => updateScreening(String(paper.id), { full_text_reason: event.target.value })} className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/>
+                          </label>}
+                          <p className="text-xs text-muted-foreground">Reset full-text assessment before changing the title/abstract decision. Excluded and not-retrieved records are not included in the editable evidence outline.</p>
+                        </div>}
                       </div>
                     )}
                   </div>
@@ -533,7 +557,7 @@ function OwnedLiteratureReview({ user }) {
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               <Save size={16} aria-hidden="true" />{saving ? 'Saving…' : 'Save protocol to project'}
             </button>
-            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || counts.included === 0} onClick={startEvidenceOutline}
+            <button type="button" disabled={saving || loadedForUserId !== user?.id || !selectedProject || hasUnsavedChanges || savePaused || counts.included === 0 || fullTextCounts.included + fullTextCounts.not_assessed === 0} onClick={startEvidenceOutline}
               aria-describedby="review-outline-help"
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-sm font-semibold text-foreground hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">
               <BookOpen size={16} aria-hidden="true" />Prepare editable evidence outline
@@ -547,7 +571,7 @@ function OwnedLiteratureReview({ user }) {
               <Download size={16} aria-hidden="true" />Export screening CSV
             </button>
             <p id="review-outline-help" className="basis-full text-xs leading-5 text-muted-foreground">
-              Save a valid protocol with at least one researcher-included publication before preparing a draft. The outline includes recorded source metadata only, opens unsaved in EYLO Create, and requires your review of the original papers.
+              Save a valid protocol with at least one researcher-included publication before preparing a draft. The outline includes recorded source metadata only, excludes full-text exclusions and non-retrieved records, opens unsaved in EYLO Create, and requires your review of the original papers. The CSV includes full-text fields when recorded.
             </p>
             <button type="button" disabled={saving} onClick={() => { if (!saveOperation.current && confirmDiscard()) setAttempt(value => value + 1); }}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm">
