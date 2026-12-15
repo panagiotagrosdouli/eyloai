@@ -1,0 +1,5 @@
+# Citation metadata verification — boundary hardening
+
+Base: `3febd198329b0029cf7cc381bf384c283b108b4b`. The existing Crossref check could mark punctuation-only titles as matching, coerce malformed year values, and compare compound family names only by their final token. The candidate requires nonempty normalized textual titles, validates four-digit publication years and checks complete family-name suffixes against the existing comma-delimited first-author format. Valid date fields keep the prior precedence (published, print, online). The check is still a bibliographic comparison, not scientific validation or comprehensive author identity verification. It does not resolve family-name ordering, aliases or author identifiers. Retraction and correction caution remains unchanged.
+
+Added three regression groups. Full CI, hosted Crossref acceptance and independent scientific evaluation remain unverified. No production changes. Status: IMPLEMENTED pending test evidence. Full-platform status remains NO-GO.
