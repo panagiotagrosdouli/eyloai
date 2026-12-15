@@ -53,6 +53,7 @@ function fixture() {
     schema_version: 1,
     products: REQUIRED_PRODUCT_NAMES.map((name, i) => ({ id: i + 1, name, status: 'COMPLETE',
       supabase_entities: i === 0 ? ['life_tasks', 'life_goals'] : [],
+      known_blockers: [],
     })),
     additional_features: [],
     additional_entities: [],
@@ -314,4 +315,16 @@ test('overlapping public and private route classifications cannot establish site
   assert.equal(result.decision, 'NO-GO');
   assert.equal(result.site.status, 'BLOCKED');
   assert.match(result.site.reasons.join(' '), /both public and private/);
+});
+
+
+test('removing the explicit blocker inventory cannot turn a product into a release candidate', () => {
+  const input = fixture();
+  delete input.inventory.products[0].known_blockers;
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.products[0].status, 'BLOCKED');
+  assert.match(result.products[0].reasons.join(' '), /blocker inventory is malformed or missing/);
+  input.inventory.products[0].known_blockers = [];
+  assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
 });
