@@ -8,7 +8,7 @@ import { createDiscoveryProgressEmitter } from './eyra-discovery-progress.mjs';
 import { searchFundingOpportunities } from './funding-api';
 import { filterUnsupportedEvidenceClaims } from './research-provenance.mjs';
 import { reviewableClaims, selectExcerptSupportedClaims } from './evidence-verification.mjs';
-import { buildEyraAnalysisEvidence, buildEyraReviewEvidence, assertEyraGeneratedPromptWithinBudget } from './eyra-evidence-budget.mjs';
+import { buildEyraAnalysisEvidence, buildEyraReviewEvidence, filterEyraSubmittedReviews, assertEyraGeneratedPromptWithinBudget } from './eyra-evidence-budget.mjs';
 
 import { createDiscoveryCache, discoveryCacheKey } from './discovery-cache.mjs';
 
@@ -327,7 +327,7 @@ Return JSON with:
  * every returned quote occurs in the cited abstract.
  */
 async function requestEvidenceReview(claims, papers, signal, ownerId) {
-  const { snippets, claimsJson } = buildEyraReviewEvidence(papers, claims);
+  const { snippets, claimsJson, reviewedClaimIds } = buildEyraReviewEvidence(papers, claims);
 
   const result = await base44.integrations.Core.InvokeLLM({
     signal,
@@ -373,5 +373,5 @@ Respond with JSON "reviews" containing claim_id, verdict, source_id, quote, expl
     },
   });
   if (!Array.isArray(result?.reviews)) throw new Error('Evidence reviewer returned no valid reviews.');
-  return result.reviews;
+  return filterEyraSubmittedReviews(result.reviews, reviewedClaimIds);
 }
