@@ -604,6 +604,51 @@ try:
             if result['metadata_passed'] is not expected or result['production_authorized']:
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
 
+        # Execute the canonical full-platform grant query against the real
+        # disposable database, not just synthetic JavaScript catalog receipts.
+        # Each deliberately unsafe change is transaction-local and rolled back.
+        platform_query = subprocess.check_output([
+            'node', 'scripts/check-platform-privileges.mjs', '--sql',
+        ], cwd=ROOT, text=True).strip().rstrip(';')
+        platform_json_query = (
+            'WITH audit AS (' + platform_query + ') '
+            'SELECT jsonb_agg(to_jsonb(audit) ORDER BY name) FROM audit;'
+        )
+
+        def inspect_platform_privileges(mutation=None):
+            statement = platform_json_query
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            observed = sql_database('postgres', statement)
+            evaluation = subprocess.check_output([
+                'node', '--input-type=module', '-e',
+                "import {readFileSync} from 'node:fs';"
+                "import {evaluatePlatformPrivilegeAudit as check} from './scripts/platform-schema-audit.mjs';"
+                "const inventory=JSON.parse(readFileSync('docs/integration/product-matrix.json','utf8'));"
+                "let data='';for await(const part of process.stdin)data+=part;"
+                "process.stdout.write(JSON.stringify(check(inventory,JSON.parse(data))));",
+            ], cwd=ROOT, input=observed, text=True)
+            result = json.loads(evaluation)
+            if result['production_authorized'] or result['hosted_acceptance_proven'] or result['target_identity_verified']:
+                raise AssertionError('Local metadata must not authorize hosted release')
+            return result
+
+        platform_baseline = inspect_platform_privileges()
+        if not platform_baseline['metadata_check_passed']:
+            raise AssertionError('Canonical platform catalog incomplete: ' + repr(platform_baseline))
+        for mutation, field, table in [
+            ('grant select on public.billing_entitlements to anon', 'server_only_exposed', 'billing_entitlements'),
+            ('grant select(user_id) on public.billing_entitlements to authenticated', 'server_only_exposed', 'billing_entitlements'),
+            ('alter table public.eyra_memories disable row level security', 'rlsDisabled', 'eyra_memories'),
+            ('alter table public.eyra_memory_preferences rename to eyra_memory_preferences_audit_fixture', 'missing', 'eyra_memory_preferences'),
+        ]:
+            result = inspect_platform_privileges(mutation)
+            if result['metadata_check_passed'] or result[field] != [table]:
+                raise AssertionError('Full platform catalog negative control failed: ' + repr(result))
+        if inspect_platform_privileges() != platform_baseline:
+            raise AssertionError('Disposable privilege audit rollback did not restore baseline')
+        print('PASS: full-platform catalog privilege audit, table and column grant negative controls, missing table and RLS negative controls, rollback verified.', flush=True)
+
         assert_backend_preflight(True, 'canonical local schema')
         # Negative controls are confined to the disposable container.
         sql('grant execute on function public.search_eyra_memory(text,integer) to anon;')
