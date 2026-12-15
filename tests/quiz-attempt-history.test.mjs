@@ -16,3 +16,13 @@ test('duplicate, unrelated, malformed or inconsistent attempts cannot be summari
  for(const rows of [[attempt('a'),attempt('a')],[attempt('a',{quiz_id:'quiz-b'})],[attempt('a',{correct_count:2})],[attempt('a',{completed_at:'invalid'})],[attempt('a',{answers:[{question_id:'a',selected_index:4,is_correct:true},{question_id:'b',selected_index:1,is_correct:false}]})],[attempt('a',{answers:[{question_id:'a',selected_index:0,is_correct:true},{question_id:'a',selected_index:1,is_correct:false}]})]])assert.throws(()=>summarizeQuizAttemptHistory(rows,'quiz-a'));
  assert.equal(summarizeQuizAttemptHistory([],'quiz-a').count,0);
 });
+
+test('same question count with changed question identities does not produce a best-score comparison',()=>{
+ const result=summarizeQuizAttemptHistory([attempt('a'),attempt('b',{answers:[{question_id:'a',selected_index:0,is_correct:true},{question_id:'c',selected_index:1,is_correct:false}]})],'quiz-a');
+ assert.equal(result.comparable,false);assert.equal(result.best,null);assert.equal(result.count,2);
+});
+test('reordered identical question identities retain descriptive comparison without exposing question IDs',()=>{
+ const result=summarizeQuizAttemptHistory([attempt('a'),attempt('b',{answers:[{question_id:'b',selected_index:1,is_correct:false},{question_id:'a',selected_index:0,is_correct:true}]})],'quiz-a');
+ assert.equal(result.comparable,true);assert.equal(result.best,50);
+ assert.deepEqual(Object.keys(result.attempts[0]).sort(),['completedAt','correct','id','percent','total']);
+});
