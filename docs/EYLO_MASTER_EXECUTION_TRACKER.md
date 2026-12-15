@@ -1,3 +1,10 @@
+## Continuation — scientific evaluation integrity (2026-12-15)
+
+- Baseline inspected: `f0ce810c9f1231a9424750c7f4adecb8999b8c15` (merged #1013 independent reviewer workflow); 1,616 Git tree entries, 59 open PRs at the time of inspection. Existing #941 product inventory and #830 execution tracker were identified; no duplicate platform-wide audit PR was opened. This was a targeted source review, not a full fresh 77-product audit.
+- Branch `fix/discovery-review-metadata-integrity-20261215`: **IMPLEMENTED, tests pending**. The independent reviewer comparison now rejects changed query/title/year/URL fields despite matching record IDs and snapshot hashes; reserved agreement identity and case-equivalent reviewer/adjudicator identities are rejected. Reordered authentic rows remain acceptable. Two synthetic regression tests added; no human judgments fabricated. The change does not authenticate reviewer identities and does not measure scientific relevance.
+- Local repository clone failed with DNS resolution for github.com. GitHub API source access and draft PR are available; exact-head CI evidence must be collected before marking TESTED. Hosted staging, separate authorized test accounts, human judgments, real provider measurements and production readiness remain unverified in this session. The December 14 11.57 s latency/429/duplicate findings are not claimed resolved.
+- Next: inspect exact-head CI; if green, run frozen human benchmark with genuine independent reviews; independently continue open #1009 (approved EYRA writes), #943 (workspace receipts), #940 (learning) and #941 (product inventory) from exact heads rather than duplicating their work. Do not merge or deploy to production automatically. No release GO claim.
+
 ## Current continuation — Phase 7 evidence refresh (2026-12-09)
 
 - **Current `main` after PR #896:** `1aa51a7c74f340cd160d555c57d4ea38fcc93d1d`. The bounded source audit below compares the reviewed PR set against its prior baseline `f77b7926bcfc92d7c0dc6a1bdfcb309d50cb7755`; it does not claim a fresh audit of all 77 products or advance product acceptance status.

@@ -5,7 +5,7 @@ export const snapshotHash = snapshot => createHash('sha256').update(JSON.stringi
 const keyOf = (queryId, recordId) => JSON.stringify([queryId, recordId]);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const validGrade = grade => Number.isInteger(grade) && grade >= 0 && grade <= 2;
-const validReviewer = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
+const validReviewer = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value) && value.toLowerCase() !== 'agreement';
 
 function pool(snapshot) {
   if (!Array.isArray(snapshot?.queries) || !snapshot.queries.length) throw new Error('Empty snapshot');
@@ -39,6 +39,11 @@ function checkedLabels(snapshot, payload, expected) {
   for (const row of payload.judgments) {
     const key = keyOf(row.query_id, row.record_id);
     if (!expected.has(key) || labels.has(key) || row.annotator !== payload.reviewer || !validGrade(row.grade) || typeof row.note !== 'string' || !row.note.trim()) throw new Error('Invalid, duplicate or unjudged reviewer record');
+    const frozen = expected.get(key);
+    // Bind the displayed evidence to the same frozen record as its grade.
+    for (const field of ['query', 'title', 'year', 'url']) {
+      if (row[field] !== frozen[field]) throw new Error(`Altered review record metadata: ${field}`);
+    }
     labels.set(key, row);
   }
   if (labels.size !== expected.size) throw new Error('Incomplete reviewer labels');
@@ -49,7 +54,7 @@ export function compareReviews(snapshot, first, second) {
   const expected = pool(snapshot);
   const a = checkedLabels(snapshot, first, expected);
   const b = checkedLabels(snapshot, second, expected);
-  if (first.reviewer === second.reviewer) throw new Error('Two distinct reviewers required');
+  if (first.reviewer.toLowerCase() === second.reviewer.toLowerCase()) throw new Error('Two distinct reviewers required');
   const matrix = Array.from({ length: 3 }, () => [0, 0, 0]);
   const judgments = [];
   let agreements = 0;
@@ -76,7 +81,7 @@ export function compareReviews(snapshot, first, second) {
 
 export function finalizeReviews(snapshot, first, second, adjudication) {
   const comparison = compareReviews(snapshot, first, second);
-  if (adjudication?.snapshot_sha256 !== comparison.snapshot_sha256 || JSON.stringify(adjudication.review_sha256) !== JSON.stringify(comparison.review_sha256) || !validReviewer(adjudication.adjudicator) || [...comparison.reviewers, 'agreement'].includes(adjudication.adjudicator) || !Array.isArray(adjudication.judgments)) throw new Error('Invalid adjudication or non-independent adjudicator');
+  if (adjudication?.snapshot_sha256 !== comparison.snapshot_sha256 || JSON.stringify(adjudication.review_sha256) !== JSON.stringify(comparison.review_sha256) || !validReviewer(adjudication.adjudicator) || comparison.reviewers.some(reviewer => reviewer.toLowerCase() === adjudication.adjudicator.toLowerCase()) || !Array.isArray(adjudication.judgments)) throw new Error('Invalid adjudication or non-independent adjudicator');
   const expected = new Map(comparison.judgments.map(row => [keyOf(row.query_id, row.record_id), row]));
   const resolved = new Map();
   for (const row of adjudication.judgments) {
