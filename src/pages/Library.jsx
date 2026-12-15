@@ -8,6 +8,7 @@ import {
 import EyraResearchCompanion from '@/components/eyra/EyraResearchCompanion';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import CitationVerification from '@/components/library/CitationVerification';
+import { citationVerificationScopeKey } from '@/lib/citation-verification-scope.mjs';
 import ReferenceImportPreview from '@/components/library/ReferenceImportPreview.jsx';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
 import { motion } from 'framer-motion';
@@ -436,7 +437,7 @@ export default function Library() {
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}
                         {p.doi && <p className="mt-1 text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
-                        <CitationVerification paper={p} />
+                        <CitationVerification key={citationVerificationScopeKey(user?.id, p)} paper={p} />
                         {p.summary && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{p.summary}</p>}
                         <EyraResearchCompanion paper={p} />
                         <PaperSummary paper={p} projectId={p.project_id || ''} />
