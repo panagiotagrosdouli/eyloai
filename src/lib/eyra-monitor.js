@@ -6,15 +6,33 @@
 import { searchOpenAlexWorks, searchOpenAlexAuthors } from '@/lib/eyra-api';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
-import { makeEyraCacheKey } from '@/lib/eyra-cache-key.mjs';
+import { clearEyraCache, makeEyraCacheKey, rememberEyraCacheValue, resetEyraCacheForOwner } from '@/lib/eyra-cache-key.mjs';
 
 // Personalized content is kept in volatile memory, never persisted across browser sessions.
 const monitorCache = new Map();
 const analysisCache = new Map();
+let cacheOwnerId = null;
 
 async function currentCacheUserId() {
-  const session = await getUsableSession({ required: true, validate: true });
-  if (!session?.user?.id) throw new Error('Sign in to access personalized EYRA intelligence.');
+  let session;
+  try {
+    session = await getUsableSession({ required: true, validate: true });
+  } catch (error) {
+    clearEyraCache(monitorCache);
+    clearEyraCache(analysisCache);
+    cacheOwnerId = null;
+    throw error;
+  }
+  if (!session?.user?.id) {
+    clearEyraCache(monitorCache);
+    clearEyraCache(analysisCache);
+    cacheOwnerId = null;
+    throw new Error('Sign in to access personalized EYRA intelligence.');
+  }
+  const previousOwnerId = cacheOwnerId;
+  resetEyraCacheForOwner(monitorCache, previousOwnerId, session.user.id);
+  resetEyraCacheForOwner(analysisCache, previousOwnerId, session.user.id);
+  cacheOwnerId = session.user.id;
   return session.user.id;
 }
 
@@ -44,7 +62,8 @@ function assignPriority(item) {
  * Returns structured discoveries grouped by type, each with source + evidence.
  */
 export async function runMonitor(projects, searchHistory = []) {
-  const cacheKey = makeEyraCacheKey('monitor', await currentCacheUserId(), {
+  const userId = await currentCacheUserId();
+  const cacheKey = makeEyraCacheKey('monitor', userId, {
     projects: projects.slice(0, 3).map(({ id, title, goal }) => ({ id, title, goal })),
     searches: searchHistory.slice(0, 3).map(({ query }) => query),
   });
@@ -129,7 +148,7 @@ export async function runMonitor(projects, searchHistory = []) {
     noData: uniquePapers.length === 0 && uniqueResearchers.length === 0,
   };
 
-  if (!result.noData) monitorCache.set(cacheKey, result);
+  if (!result.noData && cacheOwnerId === userId) rememberEyraCacheValue(monitorCache, cacheKey, result);
   return result;
 }
 
@@ -138,7 +157,8 @@ export async function runMonitor(projects, searchHistory = []) {
  * Strictly only references real data passed in — no invention allowed in prompt.
  */
 export async function analyzeDiscoveries(monitorResult, projects) {
-  const cacheKey = makeEyraCacheKey('analysis', await currentCacheUserId(), {
+  const userId = await currentCacheUserId();
+  const cacheKey = makeEyraCacheKey('analysis', userId, {
     projects: projects.slice(0, 3).map(({ id, title, goal }) => ({ id, title, goal })),
     papers: monitorResult.papers.slice(0, 8).map(({ id, title, year, authors }) => ({ id, title, year, authors })),
     researchers: monitorResult.researchers.slice(0, 5).map(({ id, name, institution }) => ({ id, name, institution })),
@@ -215,6 +235,6 @@ CRITICAL: Only reference [P1]-[P${Math.min(8, monitorResult.papers.length)}] and
   });
 
   const analysis = { items: result?.items || [], trend: result?.trend || null, gap: result?.gap || null };
-  analysisCache.set(cacheKey, analysis);
+  if (cacheOwnerId === userId) rememberEyraCacheValue(analysisCache, cacheKey, analysis);
   return analysis;
 }

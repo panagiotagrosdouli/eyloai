@@ -5,8 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # react-quill@2.0.0 only supports React <=18. Keep React 19 out of
-    # automated dependency batches until the editor is replaced or upgraded.
+    # React, React DOM and react-leaflet must be migrated together.
+    # eslint-plugin-react currently supports ESLint 9, not 10 (PR #624).
+    # Keep these breaking upgrades out of automated batches until their
+    # coordinated migration has passed the full application quality gate.
     ignore:
       - dependency-name: react
         update-types:
@@ -14,16 +16,26 @@ updates:
       - dependency-name: react-dom
         update-types:
           - version-update:semver-major
-      # react-leaflet v5 requires React 19; keep the v4 line with React 18.
-      # Revisit this when the React/react-quill migration is completed.
       - dependency-name: react-leaflet
+        update-types:
+          - version-update:semver-major
+      - dependency-name: eslint
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@eslint/js"
         update-types:
           - version-update:semver-major
     groups:
       production-dependencies:
         dependency-type: production
+        update-types:
+          - minor
+          - patch
       development-dependencies:
         dependency-type: development
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /

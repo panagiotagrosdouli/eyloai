@@ -4,10 +4,13 @@
 
 import { base44 } from '@/api/base44Client';
 import { getUsableSession } from '@/lib/supabaseClient';
-import { makeEyraCacheKey } from '@/lib/eyra-cache-key.mjs';
+import { clearEyraCache, makeEyraCacheKey, rememberEyraCacheValue, resetEyraCacheForOwner } from '@/lib/eyra-cache-key.mjs';
+import { formatWorkspaceCoverage } from '@/lib/eyra-workspace-coverage.mjs';
+import { normalizeDailyMission } from '@/lib/eyra-personalization-contract.mjs';
 
 // A mission must never be reused across different accounts on the same browser.
 const dailyMissionCache = new Map();
+let dailyMissionCacheOwnerId = null;
 
 /**
  * Build the full user knowledge profile from all data sources.
@@ -22,6 +25,9 @@ export async function buildUserProfile() {
     ['opportunities', base44.entities.SavedOpportunity.list('-created_date', 20), []],
     ['searches', base44.entities.SearchHistory.list('-created_date', 20), []],
     ['ideas', base44.entities.Idea.list('-created_date', 10), []],
+    ['notes', base44.entities.Note.list('-updated_date', 10), []],
+    ['tasks', base44.entities.LifeTask.list('-updated_date', 20), []],
+    ['decks', base44.entities.FlashcardDeck.list('-updated_date', 10), []],
   ];
   const settled = await Promise.allSettled(requests.map(([, request]) => request));
   const values = settled.map((result, index) => (
@@ -32,7 +38,7 @@ export async function buildUserProfile() {
       ? [{ source: requests[index][0], message: result.reason?.message || 'Temporarily unavailable' }]
       : []
   ));
-  const [user, projects, papers, researchers, opportunities, searches, ideas] = values;
+  const [user, projects, papers, researchers, opportunities, searches, ideas, notes, tasks, decks] = values;
 
   // Derive top research topics from searches + paper titles
   const searchTerms = searches.map(s => s.query).filter(Boolean);
@@ -58,6 +64,7 @@ export async function buildUserProfile() {
     opportunities,
     searches,
     ideas,
+    notes, tasks, decks,
     stats: {
       papers: papers.length,
       researchers: researchers.length,
@@ -76,10 +83,11 @@ export async function buildUserProfile() {
 }
 
 function buildContextString(profile) {
-  const { user, activeProjects, papers, researchers, opportunities, searches, ideas } = profile;
+  const { user, activeProjects, papers, researchers, opportunities, searches, ideas, notes = [], tasks = [], decks = [] } = profile;
   
   const lines = [
     `USER PROFILE`,
+    formatWorkspaceCoverage(profile.workspaceStatus, profile.workspaceWarnings),
     `User type: ${user?.user_type || 'researcher'}`,
     `Organization: ${user?.organization || 'Not specified'} | Country: ${user?.country || 'Not specified'}`,
     `Research Interests: ${user?.research_interests || 'Not yet specified — learn from activity below'}`,
@@ -91,6 +99,12 @@ function buildContextString(profile) {
     `ACTIVE PROJECTS (${activeProjects.length}):`,
     ...activeProjects.map(p => `- "${p.title}" [${p.status}]: ${p.goal}`),
     activeProjects.length === 0 ? '- No active projects yet' : '',
+    'PRIVATE NOTES (user-authored, not independently verified):',
+    ...notes.map(note => `- ${String(note.title || '').slice(0, 200)}: ${String(note.content || '').slice(0, 1500)}`),
+    'LIFE AND STUDY TASKS (user-authored):',
+    ...tasks.map(task => `- ${String(task.title || '').slice(0, 160)} [${task.status || 'todo'}] due ${task.due_date || 'not set'}`),
+    'FLASHCARD COLLECTIONS:',
+    ...decks.map(deck => `- ${String(deck.title || '').slice(0, 120)} (${Array.isArray(deck.cards) ? deck.cards.length : 0} cards)`),
     ``,
     `RECENT SEARCHES (${searches.length} total, last 10):`,
     ...searches.slice(0, 10).map(s => `- "${s.query}"`),
@@ -121,8 +135,22 @@ function buildContextString(profile) {
  * Cached in user-scoped volatile memory per day and profile.
  */
 export async function getDailyMission(profile) {
-  const session = await getUsableSession({ required: true, validate: true });
-  const cacheKey = makeEyraCacheKey('daily-mission', session.user.id, profile.contextString);
+  let session;
+  try {
+    session = await getUsableSession({ required: true, validate: true });
+  } catch (error) {
+    clearEyraCache(dailyMissionCache);
+    dailyMissionCacheOwnerId = null;
+    throw error;
+  }
+  if (!session?.user?.id) {
+    clearEyraCache(dailyMissionCache);
+    dailyMissionCacheOwnerId = null;
+    throw new Error('Sign in to access a personalized daily mission.');
+  }
+  const userId = session.user.id;
+  dailyMissionCacheOwnerId = resetEyraCacheForOwner(dailyMissionCache, dailyMissionCacheOwnerId, userId);
+  const cacheKey = makeEyraCacheKey('daily-mission', userId, profile.contextString);
   const cached = dailyMissionCache.get(cacheKey);
   if (cached) return cached;
 
@@ -164,8 +192,9 @@ Respond as JSON:
     },
   });
 
-  dailyMissionCache.set(cacheKey, result);
-  return result;
+  const mission = normalizeDailyMission(result);
+  if (dailyMissionCacheOwnerId === userId) rememberEyraCacheValue(dailyMissionCache, cacheKey, mission);
+  return mission;
 }
 
 /**

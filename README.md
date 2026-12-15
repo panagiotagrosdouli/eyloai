@@ -38,7 +38,7 @@ Public evidence discovery is available before account creation. Saving work, pro
 - Supabase authentication and user-scoped saved data
 - Evidence, researcher and opportunity collections
 - Projects, milestones, ideas and research history
-- A local-only CSV Research Data Lab with previews, descriptive summaries, charts and export; dataset contents stay in the browser and are not saved to EYLO
+- A Research Data Lab with in-browser CSV previews, descriptive summaries, charts and export; dataset contents stay in page memory, while optional file metadata syncs to a private, user-scoped Supabase catalog
 - A private Knowledge Graph derived from your saved papers, researchers and projects, with source-backed OpenAlex authorship, topic and citation links where those IDs are available
 - EYRA analysis through the OpenAI Responses API
 - Project-aware research, team, impact and planning workflows
@@ -95,6 +95,12 @@ npm ci
 npm run dev
 ```
 
+During `npm run dev`, same-origin `/api/*` requests run through the repository's
+Vercel API handlers and aliases. Put server credentials in `.env.local`; they stay
+in the Node process and are never added to browser variables. Missing credentials
+keep the handlers' normal unavailable or unauthorized responses. `npm run preview`
+serves only the static production build.
+
 The public client needs:
 
 ```env
@@ -115,6 +121,8 @@ npm run build
 ```
 
 GitHub Actions and Vercel preview deployments run the production build for proposed changes.
+
+For server configuration failures, see [production troubleshooting](docs/PRODUCTION_TROUBLESHOOTING.md). `npm run config:check` reports missing variable names without printing secrets; it checks the environment where it runs. `npm run release:probe -- https://eyloai.vercel.app` checks deployment identity, capability flags and one actual scholarly query, including discovery quota failures.
 
 ## Known limitations
 

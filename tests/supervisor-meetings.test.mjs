@@ -171,7 +171,7 @@ test('author discovery requests server-cached worldwide pages for six hours', ()
   const proxy = readFileSync(new URL('../api/discovery.js', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../src/lib/eyra-api.js', import.meta.url), 'utf8');
   assert.match(proxy, /page: String\(page\)/);
-  assert.match(proxy, /s-maxage=21600/);
+  assert.match(proxy, /providerCacheTtl = provider => \['openalex_authors', 'openalex_institutions'\].*21_600 : 300/);
   assert.match(proxy, /Page must be between 1 and 200/);
   assert.match(client, /params\.set\('page', String\(page\)\)/);
 });
@@ -194,6 +194,10 @@ test('topic searches can show named OpenAlex paper authors without inventing pro
   assert.match(api, /searchResearchPeopleByPublications/);
   assert.match(api, /work\.authorships/);
   assert.match(api, /academic_role_verified: false/);
-  assert.match(ui, /publicationAuthors/);
+  assert.match(ui, /searchResearcherCandidates\(searches/);
+  assert.match(ui, /searchPeople: searchResearchPeopleByPublications/);
+  assert.match(ui, /includeAllAuthors: true/);
+  assert.match(ui, /All named individual authors on the returned publication pages are included/);
+  assert.doesNotMatch(ui, /searchOpenAlexAuthors/);
   assert.match(ui, /Professor rank and PhD supervision require university verification/);
 });

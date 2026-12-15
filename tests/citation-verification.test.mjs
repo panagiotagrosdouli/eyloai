@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareCitationMetadata,
+  citationVerificationPresentation,
   normalizeDoi,
   verifyCitation,
 } from '../src/lib/citation-verification.mjs';
@@ -42,7 +43,7 @@ test('matching DOI, title, year and first author surname are verified against Cr
 test('Crossref retraction notices are surfaced with their source, related DOI, and date', () => {
   const result = compareCitationMetadata(saved, {
     ...crossref,
-    'update-to': [{
+    'updated-by': [{
       DOI: '10.9876/retraction-notice',
       type: 'retraction',
       label: 'Retraction',
@@ -51,7 +52,7 @@ test('Crossref retraction notices are surfaced with their source, related DOI, a
     }],
   });
   assert.equal(result.status, 'Verified');
-  assert.equal(result.retractionStatus, 'Retraction notice found');
+  assert.equal(result.retractionStatus, 'Retraction notice found for this work');
   assert.deepEqual(result.updateNotices, [{
     doi: '10.9876/retraction-notice',
     type: 'retraction',
@@ -65,10 +66,32 @@ test('Crossref retraction notices are surfaced with their source, related DOI, a
 test('other Crossref update notices are not mislabelled as retractions', () => {
   const result = compareCitationMetadata(saved, {
     ...crossref,
-    'update-to': [{ DOI: '10.9876/correction', type: 'correction', label: 'Correction', source: 'publisher' }],
+    'updated-by': [{ DOI: '10.9876/correction', type: 'correction', label: 'Correction', source: 'publisher' }],
   });
   assert.equal(result.retractionStatus, 'Other update notice listed');
   assert.equal(result.updateNotices[0].isRetraction, false);
+});
+
+test('a retraction notice DOI is not described as being retracted itself', () => {
+  const result = compareCitationMetadata(saved, {
+    ...crossref,
+    'update-to': [{ DOI: '10.9876/original-work', type: 'retraction', label: 'Retraction' }],
+  });
+  assert.equal(result.retractionStatus, 'This DOI is an update notice for another work');
+  assert.deepEqual(result.updateNotices, []);
+  assert.equal(result.updatedWorks[0].doi, '10.9876/original-work');
+});
+
+test('partial retractions and explicitly typed corrections preserve their distinct meanings', () => {
+  const result = compareCitationMetadata(saved, {
+    ...crossref,
+    'updated-by': [
+      { DOI: '10.9876/partial', type: 'partial_retraction' },
+      { DOI: '10.9876/corr', type: 'correction', label: 'Correction about a prior retraction notice' },
+    ],
+  });
+  assert.equal(result.retractionStatus, 'Partial retraction notice found for this work');
+  assert.deepEqual(result.updateNotices.map(update => update.isRetraction), [true, false]);
 });
 
 test('disagreements and missing fields remain visible as partial verification', () => {
@@ -104,6 +127,18 @@ test('verification requests only the exact DOI proxy and handles missing records
   assert.equal(new URL('https://eylo.test' + requestedUrl).searchParams.get('doi'), '10.1234/example');
   assert.equal(requestedOptions.headers.accept, 'application/json');
 
+  const retracted = await verifyCitation(saved, async () => Response.json({
+    message: {
+      ...crossref,
+      'updated-by': [{ DOI: '10.9876/retraction-notice', type: 'retraction', source: 'publisher' }],
+    },
+  }));
+  assert.equal(retracted.status, 'Verified', 'bibliographic fields still match');
+  assert.match(retracted.note, /does not establish scientific correctness/);
+  assert.equal(retracted.retractionStatus, 'Retraction notice found for this work');
+  assert.equal(retracted.updateNotices[0].doi, '10.9876/retraction-notice');
+
+
   const notFound = await verifyCitation(saved, async () => new Response('', { status: 404 }));
   assert.equal(notFound.status, 'Unverified');
   assert.match(notFound.note, /did not return a record/);
@@ -121,4 +156,17 @@ test('verification with no DOI performs no network request', async () => {
   });
   assert.equal(result.status, 'Unverified');
   assert.equal(called, false);
+});
+
+test('presentation never portrays matching bibliographic metadata as scientific validation', () => {
+  assert.deepEqual(citationVerificationPresentation(compareCitationMetadata(saved, crossref)), { label: 'Metadata match only', tone: 'neutral' });
+  for (const [type, tone, caution] of [['retraction', 'danger', 'retracted'], ['partial_retraction', 'warning', 'partially_retracted'], ['correction', 'warning', 'review_updates']]) {
+    const result = compareCitationMetadata(saved, { ...crossref, 'updated-by': [{ type }] });
+    assert.equal(result.status, 'Verified');
+    assert.equal(result.evidenceCaution, caution);
+    assert.equal(citationVerificationPresentation(result).tone, tone);
+  }
+  const notice = compareCitationMetadata(saved, { ...crossref, 'update-to': [{ type: 'retraction' }] });
+  assert.equal(citationVerificationPresentation(notice).tone, 'warning');
+  assert.equal(citationVerificationPresentation(compareCitationMetadata({}, crossref)).label, 'Metadata unverified');
 });

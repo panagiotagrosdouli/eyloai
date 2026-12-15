@@ -1,10 +1,46 @@
+import { bindLegacyPrivateCacheOwner, clearLegacyPrivateCaches } from '@/lib/auth/privateBrowserData.mjs';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { appPath, stripAppBase } from '@/lib/auth/routePaths';
 import { environment } from '@/lib/config/env';
 import { shouldApplyAuthResult } from '@/lib/auth/authOperation';
+import { shouldClearPrivateCache } from '@/lib/auth/privateSessionBoundary';
+import { bindRadarBrowserCache, clearRadarBrowserCache } from '@/lib/auth/privateRadarCache.mjs';
+import { clearOfflineVaults } from '@/lib/offline-vault.mjs';
+import { queryClientInstance } from '@/lib/query-client';
+import { workspaceSync } from '@/lib/workspace-sync.mjs';
 import { AppErrorCode, createAppError, mapSupabaseError } from '@/lib/supabase/errors';
 
 const AuthContext = createContext(null);
+
+function clearPrivateSessionData() {
+  try { clearLegacyPrivateCaches(window.localStorage); } catch { /* Restricted browser storage. */ }
+  queryClientInstance.clear();
+  try {
+    clearRadarBrowserCache(window.localStorage);
+  } catch {
+    // Restricted browser storage should not block signing out.
+  }
+  try { clearOfflineVaults(window.localStorage); } catch { /* Unavailable storage must not block sign-out. */ }
+  try {
+    window.sessionStorage.removeItem('eyra_command_conversation');
+    window.sessionStorage.removeItem('eyra_command_conversation_v2');
+    for (let index = window.sessionStorage.length - 1; index >= 0; index--) {
+      const key = window.sessionStorage.key(index);
+      if (key?.startsWith('eyra:conversation:v3:') || key?.startsWith('eylo:product-operation:')) window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Some browsers restrict storage access.
+  }
+}
+
+function setPrivateRadarCacheOwner(userId) {
+  try { bindLegacyPrivateCacheOwner(window.localStorage, userId); } catch { /* Restricted browser storage. */ }
+  try {
+    bindRadarBrowserCache(window.localStorage, userId);
+  } catch {
+    // Browsers may disable localStorage; Supabase remains the source of truth.
+  }
+}
 
 const idleState = { status: 'idle', user: null, session: null, error: null };
 const SESSION_RESTORE_TIMEOUT_MS = 8000;
@@ -26,6 +62,7 @@ export const AuthProvider = ({ children }) => {
   const runtimePromiseRef = useRef(null);
   const initializePromiseRef = useRef(null);
   const authEventVersionRef = useRef(0);
+  const activeUserIdRef = useRef(null);
   const cleanupAuthRef = useRef(null);
   const mountedRef = useRef(true);
 
@@ -37,6 +74,17 @@ export const AuthProvider = ({ children }) => {
       cleanupAuthRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const ownerId = state.status === 'authenticated' ? state.user?.id : null;
+    if (!ownerId) return undefined;
+    return workspaceSync.subscribe(change => {
+      if (change.sourceId === workspaceSync.sourceId || change.ownerId !== ownerId) return;
+      window.dispatchEvent(new CustomEvent('eylo:workspace-updated', {
+        detail: { table: change.table, operation: change.operation },
+      }));
+    }, ownerId);
+  }, [state.status, state.user?.id]);
 
   const loadAuthRuntime = useCallback(async () => {
     if (!runtimeRef.current) {
@@ -63,6 +111,8 @@ export const AuthProvider = ({ children }) => {
       const setAnonymous = () => {
         if (!mountedRef.current) return;
         authEventVersionRef.current += 1;
+        activeUserIdRef.current = null;
+        clearPrivateSessionData();
         setState({ status: 'anonymous', user: null, session: null, error: null });
       };
 
@@ -71,14 +121,12 @@ export const AuthProvider = ({ children }) => {
         if (!mountedRef.current || event === 'INITIAL_SESSION') return;
         authEventVersionRef.current += 1;
 
-        if (event === 'SIGNED_IN') {
-          try {
-            window.sessionStorage.removeItem('eyra_command_conversation');
-            window.sessionStorage.removeItem('eyra_command_conversation_v2');
-          } catch {
-            // Storage may be unavailable in privacy-restricted browsers.
-          }
+        const nextUserId = session?.user?.id ?? null;
+        if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, event)) {
+          clearPrivateSessionData();
         }
+        activeUserIdRef.current = nextUserId;
+        setPrivateRadarCacheOwner(nextUserId);
 
         setState(session
           ? { status: 'authenticated', user: session.user, session, error: null }
@@ -123,6 +171,12 @@ export const AuthProvider = ({ children }) => {
         }
 
         const session = result.data;
+        const nextUserId = session?.user?.id ?? null;
+        if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, 'SESSION_RESTORED')) {
+          clearPrivateSessionData();
+        }
+        activeUserIdRef.current = nextUserId;
+        setPrivateRadarCacheOwner(nextUserId);
         setState(session
           ? { status: 'authenticated', user: session.user, session, error: null }
           : { status: 'anonymous', user: null, session: null, error: null });
@@ -150,6 +204,7 @@ export const AuthProvider = ({ children }) => {
     if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
     if (result.ok && result.data?.session) {
       const session = result.data.session;
+      setPrivateRadarCacheOwner(session.user.id);
       setState({ status: 'authenticated', user: session.user, session, error: null });
     }
     return result;
@@ -162,6 +217,7 @@ export const AuthProvider = ({ children }) => {
     if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
     if (result.ok && result.data?.session) {
       const session = result.data.session;
+      setPrivateRadarCacheOwner(session.user.id);
       setState({ status: 'authenticated', user: session.user, session, error: null });
     }
     return result;
@@ -203,6 +259,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       const session = result.data;
+      setPrivateRadarCacheOwner(session?.user?.id ?? null);
       setState(session
         ? { status: 'authenticated', user: session.user, session, error: null }
         : { status: 'anonymous', user: null, session: null, error: null });
@@ -223,6 +280,8 @@ export const AuthProvider = ({ children }) => {
       const result = await runtime.authModule.signOut();
       if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
       if (result.ok) {
+        activeUserIdRef.current = null;
+        clearPrivateSessionData();
         setState({ status: 'anonymous', user: null, session: null, error: null });
       } else {
         setState((current) => ({ ...current, error: result.error }));

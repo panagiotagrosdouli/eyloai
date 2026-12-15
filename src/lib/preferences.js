@@ -1,13 +1,15 @@
-import { applyTheme } from '@/lib/theme';
+import { applyTheme } from './theme.js';
+import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, normalizeMonitoringNotificationPreferences } from './notification-preferences.mjs';
 
 export const DEFAULT_PREFERENCES = {
   language: 'en',
-  theme: 'light',
+  theme: 'system',
   accent: 'blue',
   voice_style: 'professional',
   accessibility: [],
   ai_response_style: 'balanced',
   notifications_browser: false,
+  notifications_by_type: DEFAULT_MONITORING_NOTIFICATION_PREFERENCES,
   data_personalization: true,
 };
 
@@ -47,6 +49,7 @@ function normalize(raw = {}) {
     ...DEFAULT_PREFERENCES,
     ...raw,
     accessibility,
+    notifications_by_type: normalizeMonitoringNotificationPreferences(raw.notifications_by_type),
   };
 }
 
@@ -96,7 +99,7 @@ export function applyPreferences(preferences = loadPreferences()) {
 
 export function savePreferences(patch) {
   const preferences = normalize({ ...loadPreferences(), ...patch });
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); } catch { /* Keep this session usable when persistence is unavailable. */ }
   applyPreferences(preferences);
   window.dispatchEvent(new CustomEvent(EVENT, { detail: preferences }));
   return preferences;

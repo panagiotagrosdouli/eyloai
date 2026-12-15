@@ -47,7 +47,8 @@
 
 ### 5. AI Research Project Planner — partial
 
-- [ ] Extend Projects beyond milestones/ideas into tasks, dependencies, deliverables and progress.
+- [x] Add a structured, project-scoped workplan with researcher-set tasks, deliverables, target dates, status, prerequisite links and deterministic completion progress.
+- [x] Reject missing task titles, duplicate IDs, dangling dependencies and dependency cycles; retain explicit save and optimistic version checks.
 - [ ] Generate a reviewable draft plan from project context; require user acceptance before saving.
 - [ ] Link accepted plan items to EYRA, evidence, grants and monitoring.
 - [ ] Test ownership, persistence, editing, deletion and failure recovery.
@@ -73,13 +74,14 @@
 - [ ] Mark model-generated proposal text as draft and require human review.
 - [ ] Add project linking, export and tests for missing/expired funding metadata.
 
-### 9. Research Data Lab — implemented for local analysis; hosted persistence intentionally off
+### 9. Research Data Lab — local analysis with a private cloud metadata catalog
 
 - [x] Add browser-only CSV parsing with 5 MB, 10,000 row, 50 column and per-cell limits; files are not uploaded or sent to AI.
 - [x] Add preview, missingness/distinct counts, numeric summaries, sample standard deviation, selectable row chart, and reproducible calculation notes.
 - [x] Export the summary as CSV with formula-safe text fields; clear local data on demand and on page exit.
+- [x] Save opt-in file metadata and fingerprints to the user-scoped Supabase catalog; enforce bounds, per-user fingerprint uniqueness and RLS. Include metadata in workspace export and account-deletion cascade.
 - [x] Cover quoted fields, malformed rows, bounds, missing data, statistics, chart selection and safe export with deterministic tests.
-- [ ] Add desktop/mobile browser E2E and review screen-reader chart rendering; data remains session-only until a user-controlled project-save design is specified.
+- [ ] Verify the cloud catalog on isolated staging with two real Auth users and Storage permissions; review screen-reader chart rendering. Dataset bytes remain session-only pending a separate user-controlled project-save design.
 
 ### 10. Reproducibility Checker — not implemented
 
@@ -119,6 +121,13 @@
 
 ## Work recorded
 
+- **2026-11-12:** Project Timeline now includes structured workplan records stored in the owner-scoped project's JSON data. Researchers can add and edit tasks, deliverables, target dates, status and one prerequisite; progress is derived from completed tasks. Task relationships are validated for unique IDs, valid references and cycles. Edits require explicit save using the project's optimistic updated-date check, and conflict errors preserve the local draft. Added helper coverage and a browser workflow using an isolated PostgREST fixture for task creation, persistence and reload; live Supabase authorization/concurrency remains unverified.
+- **2026-11-12:** Replaced the single saved-opportunity draft slot with owner-scoped `grant_applications` keyed by saved opportunity and project. Composite owner foreign keys, RLS, unique project/opportunity pairs, and version-based compare-and-set writes prevent cross-project disclosure and stale overwrites. The existing legacy draft is read only for its recorded project and is copied forward only after an explicit scoped save. Isolation/concurrency tests pass locally; an authenticated project-switch/reload browser scenario is included for CI but was not executed here because the sandbox cannot launch Chromium. The migration and two-account RLS behavior still require an authorized staging database; no production migration was applied.
+- **2026-11-12:** The grant project-switch browser scenario now runs after the authenticated funding ranking/comparison flow in the same regression suite. Funding fixes include provider-structured budget rendering found by CI. Local browser execution is still blocked by sandbox Chromium permissions; CI must verify both workflows together.
+
+- **2026-11-12:** Funding search now supports comparing up to three current official-source opportunities side by side. The comparison uses the current filtered records, only renders approved official HTTPS links, displays structured source metadata safely, and labels missing source data. Keyboard access, mobile overflow, the three-item cap, and new-search cleanup are covered in an authenticated browser test. Node tests include provider-shaped Grants.gov and EU response fixtures plus ranking/compare compatibility. Updated-branch `npm run check` and `node --check tests/e2e-auth.mjs` passed; Chromium execution is blocked in this sandbox. The original Vercel check failed at the account build-rate-limit URL.
+- **2026-11-12:** Funding ranking validates known IDs and score/difficulty data before merging model estimates, keeps official-source facts immutable, and leaves partial/invalid ranks explicitly unscored. Updated branch `npm run check` passed locally; the authenticated browser fixture is in CI but browser execution in this sandbox is blocked by Chromium socket permissions.
+
 - **2026-11-10:** Research Landscape now labels model output as candidate questions, includes retrieved abstract excerpts in the model context, requires exact paper IDs, drops candidates without a matching retrieved context record, links context and counterevidence records, and explains that retrieved papers do not establish a research gap. Added unit coverage for source-ID validation.
 - **2026-11-10:** Project Evidence adds a source-linked, editable matrix for linked papers; notes are stored on the project and exported as CSV with spreadsheet formula escaping. Missing notes are shown as unrecorded rather than inferred.
 - **2026-11-10:** Research Data Lab adds private, in-browser CSV preview, validation, missingness and numeric summaries, an accessible row chart, reproducible analysis steps, and formula-safe summary export. Dataset contents are not uploaded, persisted, or sent to AI.
@@ -130,3 +139,8 @@
 - **Validation:** `npm run check` passed after the native meeting implementation: local imports, frontend/API type checks, ESLint, 297 unit/API tests and Vite production build. Vite reports existing dependency annotation and large-chunk warnings. Live two-account media, microphone/camera, screen share and deployed authorization remain untested because no staging LiveKit endpoint or credentials are configured.
 - **Validation:** Local `npm run check` passed on this Knowledge Graph branch: imports, both TypeScript projects, ESLint, 265 tests and Vite production build. `node --check tests/e2e-auth.mjs` and `git diff --check` passed. Local Playwright launch of system Chromium was denied by host socket permissions; the expanded browser scenario awaits GitHub Actions. Vite emitted dependency annotation and large-chunk warnings.
 - **Live public smoke:** HTTP 200 for `/`, `/manifest.webmanifest`, `/robots.txt`, `/discover`, `/login`, `/register`, `/forgot-password`, and `/api/capabilities`. This checks HTTP availability only; authenticated workflows, deployed commit, database isolation and provider readiness were not verified.
+- **2026-11-12:** Research Gap Finder cancels superseded literature retrieval on query, project, and unmount changes; saves normalize DOI identity across provider IDs, look up existing source/DOI records, preserve existing project links, and discard unsafe record URLs. Added a per-user unique source identity migration with a preflight that fails without deleting legacy duplicate data. Unit and full `npm run check` passed locally; an authenticated browser search/save/reload test with provider-shaped fixtures is included for CI but could not be executed locally because Chromium launch is denied in this sandbox. Actual database uniqueness/RLS and live provider behavior remain staging verification dependencies; no production data was written.
+- **2026-11-12:** The funding browser regression now scopes its official-link count to exact comparison-table link names; the prior broad locator counted both card links and comparison links. CI is rerunning the combined flow after correcting that assertion.
+- **2026-11-12:** The combined browser suite returns to a desktop viewport before the shared sign-out assertion so the mobile navigation collapse does not hide that control. GitHub Actions confirmed the funding flow itself passes; the suite rerun now covers sign-out and the downstream grant/literature scenarios.
+- **2026-11-12:** The Research Gap Finder browser test targets the labeled textbox explicitly because its enclosing search region shares the accessible name. GitHub CI progressed through funding and grant project isolation before detecting this locator ambiguity; the corrected full workflow is being rerun.
+- **2026-11-12:** The saved-paper reload browser assertion now checks the rendered paper text instead of requiring a heading role; the Library list intentionally presents saved paper titles as labels. CI confirmed funding, grant isolation, live-provider fixtures, save, and analysis gating before reaching this assertion. The final end-to-end rerun is pending.

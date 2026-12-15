@@ -1,5 +1,11 @@
 import { apiUrl } from './api-url.js';
+import { classifyRemotiveLocation, filterCareerItemsByRegion, normalizeRemotiveItem, parseRemotiveSnapshot, remotiveSnapshotAgeHours } from './remotive-feed.mjs';
 const REMOTIVE_SNAPSHOT_URL = 'https://raw.githubusercontent.com/panagiotagrosdouli/eyloai/career-feed/remotive-jobs.json';
+function requestSignal(signal) {
+  const timeout = AbortSignal.timeout(15000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 const REMOTIVE_ATTRIBUTION_URL = 'https://remotive.com/remote-jobs/api';
 
 export async function searchCareers(query, page = 0, signal) {
@@ -8,11 +14,15 @@ export async function searchCareers(query, page = 0, signal) {
   const params = new URLSearchParams({ q: cleanQuery, page: String(page) });
   const response = await fetch(apiUrl('/api/euraxess?' + params.toString()), {
     headers: { accept: 'application/json' },
-    signal,
+    signal: requestSignal(signal),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Research role search is unavailable.');
-  return { ...result, items: Array.isArray(result.items) ? result.items : [] };
+  if (!Array.isArray(result.items)) throw new Error('Research role search returned an invalid response. Please retry.');
+  return {
+    ...result,
+    items: result.items.map(item => ({ ...classifyRemotiveLocation(item.country), ...item })),
+  };
 }
 
 const STOP_WORDS = new Set(('about after again against all also among another around because been before being between both ' +
@@ -20,19 +30,41 @@ const STOP_WORDS = new Set(('about after again against all also among another ar
   'this those through under until very what when where which while with within your yours researcher research position ' +
   'experience skills ability knowledge role work team candidate application university project').split(/\s+/));
 
+function normalizeSearchText(value) {
+  return String(value || '').toLowerCase()
+    .replace(/ph[.\s-]*d\.?/g, 'phd')
+    .replace(/post[\s-]+doc(?:toral)?/g, 'postdoctoral')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function searchTerms(query) {
+  // Ignore filler only in multi-term queries; a standalone research search
+  // remains useful. Role and discipline terms must still match together.
+  const terms = [...new Set(normalizeSearchText(query).split(' ').filter(term => term.length > 1))];
+  const meaningful = terms.filter(term => !['in', 'on', 'of', 'for', 'and', 'the', 'position', 'positions', 'job', 'jobs'].includes(term)
+    && !(term === 'research' && terms.length > 2));
+  return meaningful.length ? meaningful : terms;
+}
+
 const SEARCH_TERM_VARIANTS = {
   ai: ['ai', 'artificial intelligence', 'artificial intelligent'],
   writer: ['writer', 'copywriter', 'contentwriter'],
   copywriter: ['copywriter', 'writer', 'contentwriter'],
   postdoctoral: ['postdoctoral', 'postdoc', 'post doctoral'],
   postdoc: ['postdoc', 'postdoctoral', 'post doctoral'],
+  phd: ['phd', 'doctoral', 'doctorate'],
+  doctoral: ['doctoral', 'phd', 'doctorate'],
+  doctorate: ['doctorate', 'doctoral', 'phd'],
+  laboratory: ['laboratory', 'lab'],
+  lab: ['lab', 'laboratory'],
+  professor: ['professor', 'professorship'],
 };
 
 function termMatches(text, term) {
-  const normalized = ` ${String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const normalized = ` ${normalizeSearchText(text)} `;
   const variants = SEARCH_TERM_VARIANTS[term] || [term];
   return variants.some(variant => normalized.includes(
-    ` ${variant.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `,
+    ` ${normalizeSearchText(variant)} `,
   ));
 }
 
@@ -52,7 +84,7 @@ export function cvSearchTerms(text, limit = 6) {
 export function rankCareers(items, cvText, query = '') {
   const words = [...new Set((String(cvText || '').toLowerCase().match(/[a-z][a-z-]{3,}/g) || [])
     .filter(word => !STOP_WORDS.has(word)))];
-  const queryTerms = [...new Set(String(query || '').toLowerCase().match(/[a-z0-9][a-z0-9-]{1,}/g) || [])];
+  const queryTerms = searchTerms(query);
   return items.map(item => {
     const searchable = [item.title, item.organization, item.country, item.description].join(' ').toLowerCase();
     const overlaps = words.filter(word => searchable.includes(word)).slice(0, 8);
@@ -71,42 +103,62 @@ export function rankCareers(items, cvText, query = '') {
 
 
 export function normalizeRemotiveSnapshot(snapshot) {
-  if (snapshot?.source !== 'Remotive' || !Array.isArray(snapshot.items) || !snapshot.retrieved_at) {
-    throw new Error('Remotive snapshot is invalid.');
-  }
-
-  const items = snapshot.items.slice(0, 100).flatMap(job => {
-    try {
-      const sourceUrl = new URL(job?.source_url || job?.url);
-      if (sourceUrl.protocol !== 'https:' || !['remotive.com', 'www.remotive.com'].includes(sourceUrl.hostname.toLowerCase())) return [];
-      const title = String(job?.title || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
-      const id = String(job?.id || '').trim().slice(0, 180);
-      if (!title || !id) return [];
-      return [{
-        id,
-        title,
-        organization: String(job?.organization || job?.company_name || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180),
-        country: String(job?.country || job?.candidate_required_location || 'Remote').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180),
-        description: String(job?.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700),
-        deadline: '',
-        source: 'Remotive',
-        source_url: sourceUrl.toString(),
-      }];
-    } catch {
-      return [];
-    }
-  });
-  if (!items.length) throw new Error('Remotive snapshot has no usable listings.');
-  return { items, retrieved_at: snapshot.retrieved_at };
+  const parsed = parseRemotiveSnapshot(JSON.stringify(snapshot));
+  const ageHours = remotiveSnapshotAgeHours(parsed.retrieved_at);
+  return {
+    items: parsed.items.slice(0, 500).map(job => ({
+      ...normalizeRemotiveItem(job),
+      snapshot_retrieved_at: parsed.retrieved_at,
+      snapshot_is_stale: ageHours !== null && ageHours > 48,
+    })),
+    retrieved_at: parsed.retrieved_at,
+    age_hours: ageHours,
+  };
 }
 
 async function loadRemotiveSnapshot(signal) {
   const response = await fetch(REMOTIVE_SNAPSHOT_URL, {
     headers: { accept: 'application/json' },
-    signal,
+    signal: requestSignal(signal),
   });
   if (!response.ok) throw new Error('Remotive snapshot returned ' + response.status);
   return normalizeRemotiveSnapshot(await response.json());
+}
+
+function itemCompleteness(item) {
+  return ['organization', 'country', 'description', 'salary', 'job_type', 'published_at', 'deadline']
+    .reduce((score, key) => score + (item[key] ? 1 : 0), 0);
+}
+
+export function deduplicateCareerItems(items) {
+  const selected = new Map();
+  const aliases = new Map();
+  let anonymous = 0;
+  for (const item of items) {
+    const keys = [
+      ...(item.id ? [`id:${item.source || 'unknown'}:${item.id}`] : []),
+      ...(item.source_url ? [`url:${item.source_url}`] : []),
+    ];
+    if (!keys.length) {
+      selected.set(`anonymous:${anonymous++}`, item);
+      continue;
+    }
+    const existingAlias = keys.find(alias => aliases.has(alias));
+    const key = existingAlias ? aliases.get(existingAlias) : keys[0];
+    const current = selected.get(key);
+    if (!current) {
+      selected.set(key, item);
+      for (const alias of keys) aliases.set(alias, key);
+      continue;
+    }
+    const newDate = Date.parse(item.published_at || '') || 0;
+    const oldDate = Date.parse(current.published_at || '') || 0;
+    if (newDate > oldDate || (newDate === oldDate && itemCompleteness(item) > itemCompleteness(current))) {
+      selected.set(key, item);
+    }
+    for (const alias of keys) aliases.set(alias, key);
+  }
+  return [...selected.values()];
 }
 
 export async function loadGeneralCareerListings(signal) {
@@ -114,11 +166,12 @@ export async function loadGeneralCareerListings(signal) {
     (async () => {
       const response = await fetch(apiUrl('/api/general-jobs'), {
         headers: { accept: 'application/json' },
-        signal,
+        signal: requestSignal(signal),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'General career listings are unavailable.');
-      return { ...result, items: Array.isArray(result.items) ? result.items : [] };
+      if (!Array.isArray(result.items)) throw new Error('Research role search returned an invalid response. Please retry.');
+  return result;
     })(),
     loadRemotiveSnapshot(signal),
   ]);
@@ -127,7 +180,11 @@ export async function loadGeneralCareerListings(signal) {
   const snapshot = remotiveResult.status === 'fulfilled' ? remotiveResult.value : null;
   const apiItems = general?.items || [];
   const remoteApiItems = apiItems.filter(item => item.source === 'Remotive');
-  const remoteItems = remoteApiItems.length ? remoteApiItems : (snapshot?.items || []);
+  const apiSnapshotAt = general?.remotive_snapshot_retrieved_at || '';
+  // A timestamp without usable listings is not a successful source response.
+  const useBrowserSnapshot = snapshot && (!remoteApiItems.length || !apiSnapshotAt
+    || (Date.parse(snapshot.retrieved_at) || 0) > (Date.parse(apiSnapshotAt) || 0));
+  const remoteItems = useBrowserSnapshot ? snapshot.items : remoteApiItems;
   if (!general && !snapshot) {
     throw new Error('General career listings are unavailable.');
   }
@@ -136,14 +193,9 @@ export async function loadGeneralCareerListings(signal) {
   if (!general) failedSources.add('General listings');
   if (remoteItems.length) failedSources.delete('Remotive');
   else failedSources.add('Remotive');
-  const seen = new Set();
-  const items = [...apiItems.filter(item => item.source !== 'Remotive'), ...remoteItems]
-    .filter(item => {
-      const key = String(item.id || item.source_url || item.title || '');
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  const items = deduplicateCareerItems([...apiItems.filter(item => item.source !== 'Remotive'), ...remoteItems]);
+  const snapshotRetrievedAt = useBrowserSnapshot ? snapshot.retrieved_at : (apiSnapshotAt || snapshot?.retrieved_at || '');
+  const snapshotAgeHours = remotiveSnapshotAgeHours(snapshotRetrievedAt);
 
   return {
     ...(general || {}),
@@ -151,14 +203,16 @@ export async function loadGeneralCareerListings(signal) {
     retrieved_at: [general?.retrieved_at, snapshot?.retrieved_at].filter(Boolean).sort().at(-1) || '',
     remotive_attribution_url: REMOTIVE_ATTRIBUTION_URL,
     remotive_provider_delay_hours: 24,
-    remotive_snapshot_retrieved_at: snapshot?.retrieved_at || general?.remotive_snapshot_retrieved_at || null,
+    remotive_snapshot_retrieved_at: snapshotRetrievedAt || null,
+    remotive_snapshot_age_hours: snapshotAgeHours,
+    remotive_snapshot_is_stale: snapshotAgeHours !== null && snapshotAgeHours > 48,
     failed_sources: [...failedSources],
     items,
   };
 }
 
 export function filterCareerListings(items, query) {
-  const terms = [...new Set(String(query || '').toLowerCase().match(/[a-z0-9][a-z0-9-]{1,}/g) || [])];
+  const terms = searchTerms(query);
   if (!terms.length) return [];
   const requiredMatches = terms.length === 1 ? 1 : terms.length === 2 ? 2 : Math.ceil(terms.length * 0.6);
   return items.filter(item => {
@@ -171,13 +225,15 @@ export function filterCareerListings(items, query) {
 }
 
 export function broaderCareerSearchTerm(query) {
-  const terms = [...new Set(String(query || '').toLowerCase().match(/[a-z0-9][a-z0-9-]{1,}/g) || [])];
+  const terms = searchTerms(query);
   return terms.length > 1 ? terms[0] : '';
 }
 
 export function combineCareerSearchResults(researchItems, generalItems, query) {
-  return filterCareerListings([
+  return deduplicateCareerItems(filterCareerListings([
     ...(Array.isArray(researchItems) ? researchItems : []),
     ...(Array.isArray(generalItems) ? generalItems : []),
-  ], query);
+  ], query));
 }
+
+export { filterCareerItemsByRegion };

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getDailyMission } from '@/lib/second-brain';
+import { missionProgressKey, readMissionProgress } from '@/lib/eyra-mission-progress.mjs';
 import { CheckCircle2, Clock, Loader2, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 
 const TYPE_CONFIG = {
@@ -15,26 +16,55 @@ export default function DailyMission({ profile }) {
   const [loading, setLoading] = useState(true);
   const [completed, setCompleted] = useState({});
   const [collapsed, setCollapsed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [error, setError] = useState('');
+  const requestGeneration = useRef(0);
 
   useEffect(() => {
-    if (!profile) return;
-    loadMission();
-    // Restore completed state from localStorage
-    const saved = localStorage.getItem('eyra_mission_completed_' + new Date().toDateString());
-    if (saved) try { setCompleted(JSON.parse(saved)); } catch {}
-  }, [profile]);
-
-  const loadMission = async () => {
+    const generation = ++requestGeneration.current;
+    if (!profile) {
+      setMission(null);
+      setError('');
+      setLoading(false);
+      return () => { requestGeneration.current += 1; };
+    }
     setLoading(true);
-    const m = await getDailyMission(profile);
-    setMission(m);
-    setLoading(false);
-  };
+    setError('');
+    getDailyMission(profile)
+      .then(m => {
+        if (generation === requestGeneration.current) setMission(m);
+      })
+      .catch(() => {
+        if (generation !== requestGeneration.current) return;
+        setMission(null);
+        setError('EYRA could not generate a mission. Check the AI service and try again.');
+      })
+      .finally(() => {
+        if (generation === requestGeneration.current) setLoading(false);
+      });
+    return () => { requestGeneration.current += 1; };
+  }, [profile, loadAttempt]);
+
+  const ownerId = profile?.user?.id;
+  const progressKey = !loading && mission ? missionProgressKey(ownerId, mission) : null;
+  useEffect(() => {
+    setCompleted({});
+    if (!progressKey) return;
+    try {
+      setCompleted(readMissionProgress(localStorage.getItem(progressKey)));
+    } catch {
+      // Mission completion remains usable when browser storage is unavailable.
+    }
+  }, [progressKey]);
 
   const toggleComplete = (i) => {
     const next = { ...completed, [i]: !completed[i] };
     setCompleted(next);
-    localStorage.setItem('eyra_mission_completed_' + new Date().toDateString(), JSON.stringify(next));
+    if (progressKey) {
+      try { localStorage.setItem(progressKey, JSON.stringify(next)); } catch {
+        // Keep the current in-memory session usable when storage is unavailable.
+      }
+    }
   };
 
   const doneCount = Object.values(completed).filter(Boolean).length;
@@ -68,7 +98,7 @@ export default function DailyMission({ profile }) {
             ))}
           </div>
         )}
-        <button onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
+        <button type="button" aria-label={collapsed ? 'Expand daily mission' : 'Collapse daily mission'} onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground transition-colors">
           {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
         </button>
       </div>
@@ -81,6 +111,11 @@ export default function DailyMission({ profile }) {
               <Loader2 size={13} className="animate-spin text-primary" />
               <span className="text-xs text-muted-foreground">EYRA is generating your mission...</span>
             </div>
+          ) : error ? (
+            <div role="alert" className="space-y-2 py-2">
+              <p className="text-xs text-destructive">{error}</p>
+              <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)} className="min-h-10 rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Retry mission</button>
+            </div>
           ) : mission ? (
             <>
               <div className="space-y-2 mb-3">
@@ -88,7 +123,9 @@ export default function DailyMission({ profile }) {
                   const cfg = TYPE_CONFIG[task.type] || TYPE_CONFIG.review;
                   return (
                     <button
+                      type="button"
                       key={i}
+                      aria-pressed={Boolean(completed[i])}
                       onClick={() => toggleComplete(i)}
                       className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
                         completed[i] ? 'opacity-50 line-through' : 'hover:border-primary/25'
