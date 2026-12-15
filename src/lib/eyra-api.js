@@ -207,7 +207,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
     // OpenAlex's author search may return no rows for multiword research topics
     // even when its works index has matching papers. Recover real people from
     // those papers' authorship records instead of returning an empty list.
-    if (!authors.length) return searchResearchPeopleByPublications(query, limit, strictOptions);
+    if (!authors.length && strictOptions.publicationFallback !== false) return searchResearchPeopleByPublications(query, limit, strictOptions);
     return authors;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
@@ -690,7 +690,15 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   // Semantic Scholar relevance search has a 1,000-record provider ceiling.
   const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
     && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
-  const settled = await Promise.allSettled(enabled.map(source => source.load()));
+  const settled = await Promise.allSettled(enabled.map(async source => {
+    if (!options.sourceSession || page !== 1) return source.load();
+    const result = await options.sourceSession.run(source.id, async () => {
+      const records = await source.load();
+      return { records, cursor: source.id === 'europe_pmc' ? nextEuropePmcCursor : null };
+    }, options.signal);
+    if (source.id === 'europe_pmc') nextEuropePmcCursor = result.cursor;
+    return result.records;
+  }));
   options.signal?.throwIfAborted();
   const sourceStatus = settled.map((result, sourceIndex) => ({
     id: enabled[sourceIndex].id,

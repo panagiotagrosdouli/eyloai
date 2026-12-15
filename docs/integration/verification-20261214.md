@@ -1,5 +1,19 @@
 # EYLO product verification · 14–15 December 2026
 
+## Recovery update · 15 December 2026
+
+**Release remains NO-GO.** PR #1010 merged into `ff07db47a9b69e3c3cc6ddad32abbbbc721a7f53`. Vercel listed that commit as READY for production. The earlier identity and availability observations below are historical. The new changes described here are a separate candidate.
+
+One public search for “solar energy storage” returned 24 deduplicated papers from Europe PMC, arXiv and Crossref. OpenAlex works were deferred and Semantic Scholar returned HTTP 429. The retry retained 24 papers and increased researcher matches from 8 to 12. This sample establishes partial retrieval only.
+
+The new candidate keeps successful first-page sources in component memory during an explicit partial retry. It preserves paginated results, serializes OpenAlex calls and cancels abandoned work. The mobile browser fixture checked that successful sources were skipped and the previous article stayed visible. The gateway still enforces quota and coordination. Use `npm run test:e2e:discovery-gateway` and `npm test`. The latter passed 2,394 tests. Local imports, types, lint, build and five deterministic ranking cases passed.
+
+A read-only check on the intended hosted database still found ten missing function signatures, two missing tables and two missing columns. The reviewer field allows null. The 20261204150000 migration was unregistered and its counter table absent. No manuscript contents were read. With a synthetic reviewerless submission, the original migration failed a NOT NULL constraint. The revised pending migration omits detached snapshots only from counter allocation. Review the changed checksum before applying anywhere. Never reapply this file to a database that has already recorded the old version.
+
+The embedded PostgreSQL test now starts at the 34-migration local baseline with the same 14 contract gaps. It verifies all 14 checks after the remaining 13 migrations, preserves both manuscripts and checks the active revision counter. Rolling back restores the original contract result. The normal replay then passed 47 migrations and 21 SQL fixture groups. This baseline does not reproduce all hosted schema or data. No production migration, deployment or billing action was performed in this update. Revert the candidate commits for code rollback before application. Use an isolated staging copy and verify backup recovery before requesting any production change.
+
+## Earlier verification
+
 **NO-GO.** Base `8c1e5d0fc38f2a60e3a72582a438529b97f02b80`. All 77 products remain partial. Each row compares the candidate matrix with local files, literal App routes and read-only public schema metadata from the intended EYLO project.
 
 Directory destinations are candidate paths for the 77 names. For an embedded capability the path opens its host, and a private project chooser may follow. Availability depends on access and configuration. Names such as Accessibility and Auto-Save describe shared behavior. A search result alone does not demonstrate feature completion.
@@ -43,7 +57,7 @@ Source and API counts indicate files present. Route counts include exact literal
 | 33 | EYLO Meetings AI | `/meetings` | 3/3 | 1/1 | 1/1 | 5/5 | 2/2 | — | PARTIAL: meetings, project links and action/follow-up records exist; transcription/recording require configured consent and provider verification. Next: validate the complete authorized meeting journey. |
 | 34 | EYLO Connect | `/collaboration/connect` | 3/3 | 3/3 | — | 2/4 | 2/2 | — | Messaging, blocking/reporting and moderation/trust workflows. |
 | 35 | EYLO Community | `/collaboration/community` | 3/3 | 3/3 | — | 2/4 | 1/1 | — | Moderation, abuse response, policy/legal and community pilot acceptance. |
-| 36 | EYLO Discover | `/search` | 5/5 | 4/4 | 2/2 | 17/18 | 1/1 | — | Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed. |
+| 36 | EYLO Discover | `/search` | 6/6 | 4/4 | 2/2 | 18/19 | 1/1 | — | Verify sustained provider health and independently judge relevance and citation quality. |
 | 37 | EYLO Studio | `/tools/studio` | 4/4 | 3/3 | — | 2/4 | 2/2 | — | Linked media assets and advanced presentation/media authoring. |
 | 38 | EYLO Activity History | `/activity` | 1/1 | 1/1 | — | 1/1 | 1/1 | — | PARTIAL: metadata-only owner-scoped records for supported writes; coverage is not a complete security audit trail. Next: verify transactional event coverage and retention in staging. |
 | 39 | EYLO Admin Operations | `/tools/admin` | 3/3 | 2/2 | 1/1 | 2/4 | 1/1 | — | Hosted operational monitoring, audit/retention policy and approved rollout tools; configuration flags are not health proof. |
@@ -60,7 +74,7 @@ Source and API counts indicate files present. Route counts include exact literal
 | 50 | Research Collaboration Matcher | `/researchers` | 4/4 | 2/2 | 2/2 | 2/2 | 2/2 | — | PARTIAL: researcher matching/discovery exists; availability and willingness are not verified. Next: retain only public evidence and state matching limits. |
 | 51 | Academic Writing Assistant | `/tools/evidence-ledger` | 1/1 | 1/1 | 1/1 | 2/2 | 1/1 | — | PARTIAL: EYRA and project writing assistance exist; complete source-grounded drafting/revision workflow is unverified. Next: add citation-linked editing with provenance and export. |
 | 52 | Methodology Coach | `/tools/methodology` | 3/3 | 3/3 | — | 2/4 | 1/1 | — | Expert/human review and richer method/analysis planning. |
-| 53 | Peer Review Workspace | `/collaboration/peer-review` | 3/3 | 3/3 | — | 2/4 | 3/3 | — | Hosted consent/revocation/deletion acceptance, blind/multi-round review, inline annotations and pinned versions. |
+| 53 | Peer Review Workspace | `/collaboration/peer-review` | 3/3 | 3/3 | — | 2/5 | 3/3 | — | Hosted consent/revocation/deletion acceptance, blind/multi-round review, inline annotations and pinned versions. |
 | 54 | Project Intelligence | `/tools/project-intelligence` | 3/3 | 1/1 | 1/1 | 15/15 | 1/1 | — | Hosted project acceptance, user assessment of risk/progress interpretation, full project intelligence scope and actual source-grounded AI acceptance. No scientific success score is claimed. |
 | 55 | Knowledge Timeline | `/tools/project-timeline` | 1/1 | 1/1 | — | 14/14 | 1/1 | — | PARTIAL: project timeline surface and saved dates exist; it is not a cross-workspace knowledge history. Next: connect source records and decision history with provenance. |
 | 56 | Decision Workspace | `/tools/decisions` | 2/2 | 1/1 | — | 1/1 | 1/1 | — | PARTIAL: PARTIAL in draft PR #397: project-scoped alternatives, criteria, sources, choice, rationale, review date and outcome with compare-and-set saves. No score is fabricated. Next: staging persistence, concurrency, permission and mobile acceptance. |
@@ -74,7 +88,7 @@ Source and API counts indicate files present. Route counts include exact literal
 | 64 | Research Ethics | `/tools/ethics` | 3/3 | 3/3 | — | 2/4 | 1/1 | — | Institutional ethics approval, document verification and regulated review acceptance. |
 | 65 | Scientific Figures | `/labs/data` | 4/4 | 1/1 | — | 5/5 | — | — | PARTIAL: Research Data Lab plots local user datasets; it is not a general editable figure editor. Next: validate units, labels, calculations and export integrity. |
 | 66 | Research Journal | `/tools/journal` | 2/2 | 1/1 | — | 1/3 | 1/1 | — | hosted persistence and user acceptance; records are editable, not an immutable lab notebook. |
-| 67 | Academic Supervisor | `/researchers` | 4/4 | 2/2 | 2/2 | 1/1 | 2/2 | — | PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states. |
+| 67 | Academic Supervisor | `/researchers` | 4/4 | 2/2 | 2/2 | 1/2 | 2/2 | — | PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states. |
 | 68 | Conference Hub | `/tools/conferences` | 4/4 | 3/3 | — | 2/4 | 2/2 | — | Real conference-provider discovery, currency confirmation and hosted acceptance. |
 | 69 | Publication Tracker | `/tools/publications` | 2/2 | 1/1 | — | 1/3 | 1/1 | — | hosted persistence/user acceptance and configured reminders or publisher integration; no publisher status verification. |
 | 70 | Research Budget | `/tools/research-budget` | 3/3 | 1/1 | — | 1/2 | 1/1 | — | hosted acceptance, accounting integration and multi-currency workflows; no payments or banking connection. |

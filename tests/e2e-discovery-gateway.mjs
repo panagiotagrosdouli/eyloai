@@ -85,11 +85,15 @@ try {
       return route.abort();
     },
   );
+  const calls = [];
+  let holdRetry;
   let phase = "unavailable";
-  await page.route("**/api/discovery?**", (route) => {
+  await page.route("**/api/discovery?**", async (route) => {
     const provider = new URL(route.request().url()).searchParams.get(
       "provider",
     );
+    calls.push(provider);
+    if (holdRetry) await holdRetry.promise;
     if (phase === "partial" && provider === "openalex_authors")
       return route.fulfill({
         status: 200,
@@ -185,6 +189,17 @@ try {
     .waitFor();
   await page.getByText("Conference abstract only", { exact: true }).waitFor();
   await page.getByText(/through EYLO’s research connection/).waitFor();
+  calls.length = 0;
+  const retry = page.getByRole("button", { name: "Retry missing sources", exact: true });
+  holdRetry = Promise.withResolvers();
+  await retry.click();
+  await page.getByRole("button", { name: "Retrying missing sources…" }).waitFor();
+  await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).waitFor();
+  holdRetry.resolve();
+  holdRetry = null;
+  await retry.waitFor();
+  assert.deepEqual(calls.sort(), ["arxiv", "crossref", "europe_pmc", "openalex_institutions", "semantic_scholar"]);
+  assert.equal(await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).count(), 1);
   // Researcher outreach must never retain the old draft/recipient when the
   // user searches for a different researcher or topic.
   await page.goto(origin + "/find-researchers?q=sleep%20learning");

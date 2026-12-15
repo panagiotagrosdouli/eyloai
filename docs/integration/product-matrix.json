@@ -2277,8 +2277,9 @@
       "directory_slug": "research-discovery",
       "name": "EYLO Discover",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed.",
+      "tracker_statement": "PARTIAL: Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: On 2026-12-15 one hosted search returned 24 papers from three indexes. Verify sustained gateway availability, provider quotas and independent relevance and citation quality in staging.",
       "source_files": [
+        "src/lib/discovery-source-session.mjs",
         "src/lib/eyra-api.js",
         "src/lib/scholarly-query.mjs",
         "src/pages/ForYou.jsx",
@@ -2330,6 +2331,7 @@
         89
       ],
       "automated_test_files": [
+        "tests/discovery-source-session.test.mjs",
         "tests/arxiv-feed.test.mjs",
         "tests/discovery-candidate-budget.test.mjs",
         "tests/discovery-gateway-error.test.mjs",
@@ -2349,7 +2351,7 @@
         "tests/scholarly-resilience.test.mjs",
         "tests/scholarly-work-attribution.test.mjs"
       ],
-      "user_workflow_and_remaining_acceptance": "Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: Hosted proxy currently returns503 DISCOVERY_RATE_LIMIT_UNAVAILABLE; server credentials/RPC/trusted-IP setup must be verified in authorized staging. Human relevance/citation review and provider health remain open; Semantic Scholar429 is disclosed.",
+      "user_workflow_and_remaining_acceptance": "Provider-native retrieval retains DOI/provenance and passes real public-provider5/5 source and anchor gates through the local candidate handler. Gateway quota outages/shared429 are now identified separately from provider outages with bounded safe-body parsing and no direct hosted fallback. Remaining: On 2026-12-15 one hosted search returned 24 papers from three indexes. Verify sustained gateway availability, provider quotas and independent relevance and citation quality in staging.",
       "workflow_entry_path": "/discover",
       "workflow_project_path": null,
       "workflow_acceptance": "Scoped local workflow verified; full product acceptance remains unestablished",
@@ -3393,6 +3395,7 @@
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "open_prs": [],
       "automated_test_files": [
+        "tests/integration/pre-contract-snapshots-postgres.sql",
         "tests/complete-products.test.mjs",
         "tests/e2e-products.mjs",
         "tests/integration/complete-products-postgres.sql",
@@ -4398,6 +4401,7 @@
         93
       ],
       "automated_test_files": [
+        "tests/integration/pre-contract-snapshots-postgres.sql",
         "tests/supervisor-meetings.test.mjs"
       ],
       "user_workflow_and_remaining_acceptance": "PARTIAL: supervisor discovery and meeting planning exist; secure review/version workflow is absent. Next: add role-bound feedback and revision states.",

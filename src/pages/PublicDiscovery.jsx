@@ -1,3 +1,4 @@
+import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
@@ -83,6 +84,9 @@ export default function PublicDiscovery() {
   const [loading, setLoading] = useState(refined);
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
+  const sourceSessionRef = useRef(null);
+  const retryMissing = useRef(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [paperPage, setPaperPage] = useState(2);
   const [europePmcCursor, setEuropePmcCursor] = useState(null);
@@ -142,31 +146,51 @@ export default function PublicDiscovery() {
   }, [initialQuery, scope, scopeKey]);
 
   useEffect(() => {
-    if (!refined) return;
+    if (!refined) {
+      sourceSessionRef.current = null;
+      retryMissing.current = false;
+      setRetrying(false);
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
     let active = true;
     const profile = normalizeDiscoveryRequest({ topic: initialQuery, level, goal, recency });
+
+    const reuse = retryMissing.current && sourceSessionRef.current?.matches(profile);
+    retryMissing.current = false;
+    if (!reuse) sourceSessionRef.current = createDiscoverySourceSession(profile);
+    const sourceSession = sourceSessionRef.current;
+    // A null cursor can also mean the reader has exhausted all later pages.
+    const retainCursor = reuse && sourceSession.has('europe_pmc');
+    const strict = { throwOnError: true, signal };
 
     const retrieve = async () => {
       pageController.current?.abort();
       pageController.current = null;
-      setPaging(false); setPaperPage(2); setEuropePmcCursor(null); setPageNotice('');
-      setLoading(true);
-      setError('');
-      setSourceStatus([]);
-      setData({ papers: [], researchers: [], institutions: [] });
+      setPaging(false);
+      setRetrying(Boolean(reuse));
+      if (!reuse) {
+        setPaperPage(2); setEuropePmcCursor(null); setPageNotice('');
+        setLoading(true);
+        setError('');
+        setSourceStatus([]);
+        setData({ papers: [], researchers: [], institutions: [] });
+      }
 
       const [paperResult, researcherResult, institutionResult] = await Promise.allSettled([
-        searchAllPapersWithStatus(initialQuery, { ...profile, limit: 24 }),
+        searchAllPapersWithStatus(initialQuery, { ...profile, limit: 24, sourceSession, signal }),
         Promise.allSettled([
-          searchOpenAlexAuthors(initialQuery, 8, { throwOnError: true }),
-          searchResearchPeopleByPublications(initialQuery, 12, { throwOnError: true }),
+          sourceSession.run('openalex_authors', () => searchOpenAlexAuthors(initialQuery, 8, { ...strict, publicationFallback: false }), signal),
+          sourceSession.run('openalex_authorships', () => searchResearchPeopleByPublications(initialQuery, 12, strict), signal),
         ]).then(outcomes => {
           if (outcomes.every(outcome => outcome.status === 'rejected')) throw new Error('Researcher sources unavailable');
           const direct = outcomes[0].status === 'fulfilled' ? outcomes[0].value : [];
           const fromPapers = outcomes[1].status === 'fulfilled' ? outcomes[1].value : [];
           return [...direct, ...fromPapers.filter(person => !direct.some(author => author.id === person.id))].slice(0, 12);
         }),
-        searchOpenAlexInstitutions(initialQuery, 6, { throwOnError: true }),
+        sourceSession.run('openalex_institutions', () => searchOpenAlexInstitutions(initialQuery, 6, strict), signal),
       ]);
       if (!active) return;
 
@@ -196,9 +220,14 @@ export default function PublicDiscovery() {
       const totalRecords = nextData.papers.length + researchers.length + institutions.length;
       const availablePaperIndexCount = countAvailablePaperIndexes(nextSourceStatus);
 
+      if (reuse && paperResult.status === 'rejected') throw new Error('Retry failed');
+      setError('');
       setSourceStatus(nextSourceStatus);
-      setData(nextData);
-      setEuropePmcCursor(paperBundle.europe_pmc_cursor || null);
+      setData(previous => reuse
+        ? { ...nextData, papers: retainDiscoveryPapers(previous.papers, nextData.papers) }
+        : nextData);
+      if (!retainCursor) setEuropePmcCursor(paperBundle.europe_pmc_cursor || null);
+      setRetrying(false);
       if (!totalRecords) {
         const paperStatuses = nextSourceStatus.filter(source => PAPER_INDEX_SOURCE_IDS.includes(source.id));
         if (paperStatuses.length === PAPER_INDEX_SOURCE_IDS.length && paperStatuses.every(source => 'error_code' in source && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE'].includes(source.error_code))) {
@@ -218,14 +247,19 @@ export default function PublicDiscovery() {
 
     retrieve().catch(() => {
       if (!active) return;
+      setRetrying(false);
+      if (reuse) {
+        setPageNotice('Could not refresh missing sources. Your existing results are still available.');
+        return;
+      }
       setError('The live research indexes could not be reached. No records have been invented.');
       setLoading(false);
     });
-    return () => { active = false; pageController.current?.abort(); pageController.current = null; };
+    return () => { active = false; controller.abort(); pageController.current?.abort(); pageController.current = null; };
   }, [attempt, goal, initialQuery, level, recency, refined]);
 
   const loadMorePapers = async () => {
-    if (loading || pageController.current || paperPage > 200) return;
+    if (loading || retrying || pageController.current || paperPage > 200) return;
     const controller = new AbortController();
     pageController.current = controller;
     setPaging(true); setPageNotice('');
@@ -420,9 +454,9 @@ export default function PublicDiscovery() {
                 {' '}{unavailableSources.map(formatUnavailableSource).join('; ')}.
               </p>
             </div>
-            <button type="button" onClick={() => setAttempt(value => value + 1)}
+            <button type="button" disabled={paging || retrying} onClick={() => { retryMissing.current = true; setAttempt(value => value + 1); }}
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-300/10">
-              <RefreshCw size={13} aria-hidden="true" /> Retry missing sources
+              <RefreshCw size={13} aria-hidden="true" /> {retrying ? 'Retrying missing sources…' : 'Retry missing sources'}
             </button>
           </div>
         )}
@@ -431,7 +465,7 @@ export default function PublicDiscovery() {
           <EmptyState>
             <AlertTriangle className="mx-auto mb-3 text-amber-400" size={22} aria-hidden="true" />
             <p className="mx-auto max-w-xl leading-6">{error}</p>
-            <button type="button" onClick={() => setAttempt(value => value + 1)}
+            <button type="button" disabled={retrying} onClick={() => setAttempt(value => value + 1)}
               className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold text-foreground hover:border-primary/40">
               <RefreshCw size={13} aria-hidden="true" /> Retry live retrieval
             </button>
@@ -473,7 +507,7 @@ export default function PublicDiscovery() {
             <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
             <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
-            {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
+            {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
 
             <section>

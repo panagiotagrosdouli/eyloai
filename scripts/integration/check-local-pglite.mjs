@@ -45,9 +45,45 @@ async function productChecks(sql) {
   return statements.replace(/^\\(?:if :\w+|endif)$/gm, '');
 }
 
+const contract = async () => {
+  const { rows } = await db.query(read('scripts/backend-contract-readiness.sql'));
+  return evaluateBackendContract(rows[0].backend_contract_report);
+};
+
+// Rehearse from the local pre-contract schema, never from hosted user data.
+async function rehearseUpgrade(pending) {
+  const before = await contract();
+  assert.equal(before.failures.length, 14);
+  await db.exec('begin;');
+  try {
+    await db.exec(read('tests/integration/pre-contract-snapshots-postgres.sql'));
+    for (const migration of pending) await apply(migration);
+    assert.deepEqual(await contract(), { metadata_passed: true, failures: [], production_authorized: false });
+    const author = 'd0000000-0000-4000-8000-000000000001';
+    const manuscripts = await db.query(`select content, authorization_connection_id as connection
+      from public.eylo_peer_submissions where user_id = $1 order by content`, [author]);
+    assert.deepEqual(manuscripts.rows, [
+      { content: 'Preserve active manuscript', connection: 'd0000000-0000-4000-8000-000000000003' },
+      { content: 'Preserve detached manuscript', connection: null },
+    ]);
+    const counters = await db.query(`select manuscript_key, last_version from private.eylo_supervision_revision_counters
+      where author_id = $1`, [author]);
+    assert.deepEqual(counters.rows, [{ manuscript_key: 'active', last_version: 3 }]);
+  } finally {
+    await db.exec('rollback;');
+  }
+  assert.deepEqual(await contract(), before);
+  console.log('PASS upgrade and rollback with active and detached manuscripts');
+}
+
 try {
   await db.exec(bootstrap[1]);
-  for (const name of migrations) {
+  const start = migrations.indexOf('20261130100000_atomic_workflows.sql');
+  assert.ok(start > 0);
+  for (const name of migrations.slice(0, start)) await apply(name);
+  const pending = migrations.slice(start);
+  await rehearseUpgrade(pending);
+  for (const name of pending) {
     if (name === '20261214212000_auth_membership_peer_cascade.sql') {
       await db.exec('begin; alter table public.eylo_peer_submissions rename column authorization_connection_id to unexpected_fixture_key;');
       try {
