@@ -348,8 +348,14 @@ try {
     if (request.method() !== 'GET') {
       if (request.method() === 'POST') {
         const payload = request.postDataJSON(); assert.equal(payload.user_id, user.id);
-        const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
-        tables[table].push(row); rows = [row];
+        const conflictTarget = url.searchParams.get('on_conflict')?.split(',') || [];
+        const conflict = conflictTarget.length ? tables[table].find(row => conflictTarget.every(key => row[key] === payload[key])) : null;
+        if (conflict && request.headers().prefer?.includes('resolution=merge-duplicates')) {
+          Object.assign(conflict, payload, { updated_date: now() }); rows = [conflict];
+        } else {
+          const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
+          tables[table].push(row); rows = [row];
+        }
       } else {
         assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'writes must be owner filtered');
         if (request.method() === 'PATCH') rows.forEach(row => {
@@ -383,15 +389,16 @@ try {
   assert.equal(aiCalls, beforePublicAiCalls, 'new visitors do not trigger an AI call on the public guide');
   await capture(page, 'getting-started-mobile');
   await page.getByRole('link', { name: 'See plans and availability' }).click();
-  await page.waitForURL('**/pricing');
+  await page.waitForURL('**/plans');
   await page.goBack();
   await page.getByRole('link', { name: 'Contact EYLO' }).click();
   await page.getByRole('heading', { name: 'Get in touch.' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/contact');
   await page.goBack();
   await page.getByRole('link', { name: 'Search publications' }).click();
-  await page.waitForURL('**/search');
-  assert.equal(new URL(page.url()).pathname, '/search');
+  await page.waitForURL('**/discover');
+  assert.equal(new URL(page.url()).pathname, '/discover');
+  await page.locator('input[aria-label="Research topic"]:visible').first().waitFor();
   console.log('PASS fixture: public first-use guide opens on mobile, presents real reachable research goals and works without AI or sign-in.');
 
   await page.goto(`${origin}/login`);
@@ -701,7 +708,8 @@ try {
   tables.projects[0].updated_date = '2026-11-14T00:00:00.000Z';
   tables.projects[0].data.reproducibility_review = { ...tables.projects[0].data.reproducibility_review, manuscript_reference: 'Other session revision' };
   await page.getByRole('button', { name: 'Save checklist', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Checklist save could not be confirmed. Export your draft or reload the latest saved checklist before retrying.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Save checklist', exact: true }).isDisabled());
   assert.equal(await page.getByLabel('Materials assessed (required)').inputValue(), 'My unsaved revision');
   assert.equal(tables.projects[0].data.reproducibility_review.manuscript_reference, 'Other session revision');
   console.log('PASS fixture: reproducibility checklist save/reload and stale-write rejection preserve both the winning record and unsaved draft.');
@@ -712,6 +720,9 @@ try {
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const question = 'Do randomized interventions improve clinical outcomes?';
   await page.getByLabel('Research question', { exact: true }).fill(question);
+  const publicSearch = page.getByRole('button', { name: 'Search scholarly sources', exact: true });
+  assert.ok(await publicSearch.isDisabled(), 'Private research questions must not trigger provider queries');
+  await page.getByLabel('Public search query', { exact: true }).fill('randomized interventions clinical outcomes');
   await page.getByRole('button', { name: 'Search scholarly sources', exact: true }).click();
   await page.getByRole('heading', { name: 'Randomized intervention improves clinical outcome in a controlled trial' }).waitFor();
   await page.getByRole('button', { name: 'Add to project', exact: true }).click();
@@ -1022,6 +1033,10 @@ try {
   await page.waitForFunction(() => document.querySelector('section[aria-labelledby="grant-proposal-builder-title"]')?.innerText.includes('Grant draft is ready for researcher review'));
   console.log('PASS fixture: local PDF/DOCX/TXT/Markdown extraction with provenance, untrusted-text filtering, exact-revision reapproval, 429 retry without duplicate writes, active-request cancellation, account-switch write isolation and actual Markdown/DOCX files.');
   const methodologySection = page.locator('section[aria-labelledby="research-methodology-studio-title"]');
+  // A grant checkpoint advanced the project version. Do not spend AI quota on a stale editor.
+  assert.ok(await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).isDisabled());
+  await page.reload();
+  await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const methodologyQuestion = methodologySection.locator('label').filter({ hasText: 'Methodology research question' }).locator('textarea');
   assert.equal(await methodologyQuestion.inputValue(), question, 'methodology must reuse the saved project question');
   await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).click();
@@ -1213,7 +1228,7 @@ try {
   tables.projects[0].updated_date = '2026-11-16T00:00:00.000Z';
   tables.projects[0].data.review_protocol = { ...protocolSnapshot, question: 'Other session protocol' };
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Protocol save could not be confirmed. Export your draft and reload saved records before retrying.').waitFor();
   assert.equal(await page.getByLabel('Research question').inputValue(), 'My protocol draft');
   assert.equal(tables.projects[0].data.review_protocol.question, 'Other session protocol');
   page.once('dialog', dialog => dialog.dismiss());
@@ -1282,6 +1297,10 @@ try {
   await capture(page, 'review-unavailable-source-mobile');
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'One screening record is not in your authorized saved Library.' }).waitFor();
+  page.once("dialog", async dialog => {
+    assert.equal(dialog.message(), "Remove this researcher-authored screening decision?");
+    await dialog.accept();
+  });
   await page.getByRole('button', { name: `Remove unavailable publication ${retainedRows[0].id}`, exact: true }).click();
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByText('Protocol saved privately in this research project.').waitFor();
@@ -1613,6 +1632,32 @@ try {
   delete tables.eylo_directory[0].id;
   tables.eylo_api_tokens[0].token_hash='digest-never-export';
   tables.eylo_api_tokens[0].raw_token='secret-never-export';
+  const notificationProfile = {
+    user_id: user.id,
+    data: { monitoring_notifications: { paper: true, researcher: true, institution: true, opportunity: true } },
+  };
+  tables.profiles.push(notificationProfile);
+  await page.goto(`${origin}/settings`);
+  await page.getByLabel('Settings section').selectOption('notifications');
+  const paperAlertSwitch = page.getByRole('switch', { name: 'Papers alerts' });
+  await paperAlertSwitch.waitFor();
+  await page.waitForFunction(() => {
+    const control = [...document.querySelectorAll('[role="switch"]')].find(item => item.getAttribute('aria-label') === 'Papers alerts');
+    return control && !control.disabled && JSON.parse(localStorage.getItem('eylo_prefs') || '{}').notifications_by_type?.paper === true;
+  });
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'true');
+  const savedCategoryChange = page.waitForResponse(response => response.url().includes('/rest/v1/profiles') && response.request().method() === 'POST' && response.ok());
+  await paperAlertSwitch.click();
+  await savedCategoryChange;
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'false');
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'category choices sync to the authenticated owner profile');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('eylo_prefs')).notifications_by_type.paper), false);
+  await page.evaluate(async () => {
+    const { supabaseProfile } = await import('/src/services/supabase-entities.js');
+    await supabaseProfile.updateMe({ full_name: 'Updated fixture profile' });
+  });
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'later profile edits preserve custom notification preferences');
+  console.log('PASS fixture: notification category switches persist to the signed-in owner profile and local preferences.');
   await page.goto(`${origin}/settings`);
   await page.getByLabel('Settings section').selectOption('privacy');
   const workspaceDownloadEvent = page.waitForEvent('download');

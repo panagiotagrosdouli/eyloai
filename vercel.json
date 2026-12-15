@@ -66,6 +66,46 @@
       "destination": "/api/system?endpoint=deployment-status"
     },
     {
+      "source": "/discover",
+      "destination": "/discover/index.html"
+    },
+    {
+      "source": "/academics",
+      "destination": "/academics/index.html"
+    },
+    {
+      "source": "/careers",
+      "destination": "/careers/index.html"
+    },
+    {
+      "source": "/start",
+      "destination": "/start/index.html"
+    },
+    {
+      "source": "/plans",
+      "destination": "/plans/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/company",
+      "destination": "/company/index.html"
+    },
+    {
+      "source": "/company/what-we-do",
+      "destination": "/company/what-we-do/index.html"
+    },
+    {
+      "source": "/company/vision",
+      "destination": "/company/vision/index.html"
+    },
+    {
+      "source": "/company/careers",
+      "destination": "/company/careers/index.html"
+    },
+    {
       "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }

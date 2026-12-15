@@ -128,8 +128,8 @@ export default async function handler(request, response) {
         // Preserve any confirmed succeeded or failed outcomes. Pending actions
         // are explicitly uncertain; never execute them again.
         try {
-          await db('eyra_agent_actions', 'PATCH', {
-            select: 'id,status', user_id: 'eq.' + owner,
+          const reviewed = await db('eyra_agent_actions', 'PATCH', {
+            select: 'id,user_id,run_id,status', user_id: 'eq.' + owner,
             run_id: 'eq.' + id, status: 'eq.started',
           }, {
             status: 'needs_review',
@@ -137,6 +137,23 @@ export default async function handler(request, response) {
             error_code: 'STALE_ACTION_OUTCOME_UNVERIFIED',
             finished_at: new Date().toISOString(),
           }, { prefer: 'return=representation' });
+          const seen = new Set();
+          for (const action of reviewed) {
+            if (!action || typeof action.id !== 'string' || !UUID.test(action.id)
+              || action.user_id !== owner || action.run_id !== id
+              || action.status !== 'needs_review' || seen.has(action.id)) {
+              throw new Error('Unverified stale action receipt.');
+            }
+            seen.add(action.id);
+          }
+          // A worker might have reserved an action just before the run stopped.
+          // Verify that no started action remains visible at this observation.
+          // This is not a transaction or proof that an external write stopped.
+          const pending = await db('eyra_agent_actions', 'GET', {
+            select: 'id', user_id: 'eq.' + owner, run_id: 'eq.' + id,
+            status: 'eq.started', limit: '1',
+          });
+          if (pending.length !== 0) throw new Error('Pending action requires manual inspection.');
         } catch {
           // The parent is still needs_review. The caller must inspect the
           // actions before any additional attempt, rather than claiming success.

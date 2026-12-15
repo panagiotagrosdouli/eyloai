@@ -1,3 +1,4 @@
+import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbookSheet, removeWorkbookSheet, replaceWorkbookSheet, MAX_WORKBOOK_SHEETS, savedWorkbookMatchesDraft, requireSavedWorkbookExport } from '@/lib/multi-sheet-workbook.mjs';
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
@@ -16,7 +17,6 @@ import ProjectDocumentWorkspace, {
 import {
   createPersonalToken,
   evaluateSheetCell,
-  readSheet,
   runRecoveryChecks,
   searchCanonicalMemory,
   sheetCsv,
@@ -244,23 +244,41 @@ export function Spreadsheet() {
       key={id}
       id={id}
       title="Spreadsheets"
-      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN and MAX over cell ranges, for example =SUM(A1:A3). No scripts or external links execute."
-      read={readSheet}
-      patch={sheetPatch}
-      compare={(sheet) => sheetCsv(sheet)}
+      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN, MAX, COUNT, MEDIAN and PRODUCT over numeric cell ranges (text produces an error), for example =SUM(A1:A3). No scripts or external links execute."
+      read={readWorkbook}
+      patch={workbookPatch}
+      compare={compareWorkbook}
       loadExtras={null}
       beforeSave={null}
     >
-      {(state) => <SheetEditor {...state} />}
+      {(state) => <WorkbookEditor {...state} />}
     </ProjectDocumentWorkspace>
   );
 }
-function SheetEditor({ project, draft, setDraft, busy, setError }) {
+function WorkbookEditor(state) {
+  const { draft, setDraft, busy, setError } = state;
+  const [selected, setSelected] = useState(0);
+  const sheets = workbookSheets(draft);
+  const index = Math.min(selected, sheets.length - 1);
+  return <div className="space-y-4">
+    <div role="group" aria-label="Workbook sheets" className="flex flex-wrap gap-2">
+      {sheets.map((sheet, i) => <button key={i} type="button" className={button} aria-pressed={i === index} disabled={busy} onClick={() => setSelected(i)}>{sheet.title || 'Untitled sheet'}</button>)}
+      <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
+      <button type="button" className={button} disabled={busy || sheets.length < 2} onClick={() => { if (!window.confirm('Remove this sheet from the workbook draft?')) return; try { setDraft(removeWorkbookSheet(draft, index)); setSelected(Math.max(0, index - 1)); } catch (failure) { setError(failure.message); } }}>Remove selected sheet</button>
+    </div>
+    <p className="text-xs text-muted-foreground">Up to eight sheets; formulas reference only the current sheet. Save Spreadsheets to persist all sheets. Save pending changes before exporting. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
+    <SheetEditor key={index} {...state} workbookDraft={draft} sheetIndex={index} draft={sheets[index]} setDraft={sheet => setDraft(previous => replaceWorkbookSheet(previous, index, sheet))} />
+  </div>;
+}
+function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, sheetIndex }) {
   const [showValues, setShowValues] = useState(false);
+  const savedWorkbook = readWorkbook(project);
+  const exportReady = !busy && savedWorkbookMatchesDraft(savedWorkbook, workbookDraft);
   const exportWorkbook = (evaluated) => {
     try {
-      const sheet = readSheet(project);
-      const bytes = createWorkbookXlsx(sheet, evaluated);
+      if (busy) return;
+      const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+      const bytes = createWorkbookXlsx(workbook, evaluated);
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = evaluated ? "eylo-workbook-values.xlsx" : "eylo-workbook.xlsx";
@@ -278,10 +296,10 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
   return (
     <div className="space-y-4">
       <label className="block text-sm">
-        Workbook title
+        Sheet name
         <input
           className={input}
-          maxLength={160}
+          maxLength={31}
           disabled={busy}
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -316,34 +334,34 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         <button className={button} onClick={() => setShowValues(!showValues)}>
           {showValues ? "Show formulas / edit" : "Show evaluated values"}
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              sheetCsv(readSheet(project), true),
-              "eylo-workbook-values.csv",
-              "text/csv",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { sheet } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(sheetCsv(sheet, true), "eylo-workbook-values.csv", "text/csv");
+            } catch (failure) { setError(failure.message || "CSV export failed."); }
+          }}
         >
           Export saved values CSV
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              JSON.stringify(readSheet(project), null, 2),
-              "eylo-workbook.json",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(JSON.stringify(workbook, null, 2), "eylo-workbook.json");
+            } catch (failure) { setError(failure.message || "JSON export failed."); }
+          }}
         >
           Export saved workbook JSON
         </button>
-        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
-        <button type="button" className={button} disabled={busy} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
 
 
       </div>
+      <p className="text-xs text-muted-foreground" role="status">{exportReady ? 'Exports use the saved workbook and selected sheet.' : 'Save your workbook changes and resolve any conflicts before exporting.'}</p>
       <label className="block text-sm">CSV delimiter
         <select className={input} value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
           <option value="auto">Detect automatically</option><option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
@@ -372,7 +390,7 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.{csvPreview.formulaCells > 0 ? ` ${csvPreview.formulaCells} formula cells use only their last saved value; formulas are never recalculated.` : ''}</p>
         {csvPreview.headers.map((header,i) => <label key={i} className="block text-sm">Column {i+1}: {header}<input className={input} value={csvLabels[i]} maxLength={100} disabled={busy} onChange={e => setCsvLabels(labels => labels.map((label,j) => i===j ? e.target.value : label))}/></label>)}
         <div className="overflow-auto"><table><thead><tr>{csvLabels.map((label,i)=><th key={i}>{label}</th>)}</tr></thead><tbody>{csvPreview.rows.slice(0,5).map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
-        <button type="button" className={button} disabled={busy} onClick={() => { try { const next = mapSmartImportWorkbook(csvPreview,csvLabels); sheetPatch(project,next); if (window.confirm("Replace workbook draft with all previewed file observations? Save separately to persist.")) { setDraft(next); setCsvPreview(null); } } catch (failure) { setError(failure.message); } }}>Confirm import into draft</button>
+        <button type="button" className={button} disabled={busy} onClick={() => { try { const next = mapSmartImportWorkbook(csvPreview,csvLabels); sheetPatch(project,next); if (window.confirm("Replace selected sheet with all previewed file observations? Save separately to persist.")) { setDraft({ ...next, title: draft.title }); setCsvPreview(null); } } catch (failure) { setError(failure.message); } }}>Confirm import into draft</button>
         <button type="button" className={button} onClick={() => { csvGeneration.current++; setCsvPreview(null); }}>Cancel import</button>
       </section>}
       <div className="max-h-[32rem] w-full min-w-0 max-w-full overflow-auto rounded-xl border border-border">

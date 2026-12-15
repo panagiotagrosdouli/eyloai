@@ -23,9 +23,14 @@ test('EYRA uses account-scoped session state and the canonical conversation cont
   assert.match(commandCenter, /saveEyraConversation/);
   assert.doesNotMatch(commandCenter, /source: 'eyra_conversation'/);
   const history = read('../src/lib/eyra-history.js');
-  assert.match(history, /from\('eyra_conversations'\)/);
-  assert.match(history, /save_eyra_conversation_snapshot/);
-  assert.doesNotMatch(history, /Idea/);
+  const lifecycle = read('../src/lib/eyra-history-owner.mjs');
+  const snapshot = read('../src/lib/eyra-snapshot-owner.mjs');
+  assert.match(history, /sessionRequest\(url, init,/);
+  assert.match(history, /createEyraHistoryForOwner\(/);
+  assert.match(lifecycle, /send\('eyra_conversations'/);
+  assert.match(lifecycle, /user_id: 'eq\.' \+ ownerId/);
+  assert.match(snapshot, /save_eyra_conversation_snapshot/);
+  assert.doesNotMatch(history + lifecycle + snapshot, /Idea/);
 });
 
 test('canonical entity reads remain owner-filtered and do not authorize conversation reads', () => {

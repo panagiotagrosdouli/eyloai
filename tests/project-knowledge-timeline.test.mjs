@@ -38,3 +38,24 @@ test("project Timeline tab renders the read-only source timeline", () => {
   assert.match(component, /Open source/);
   assert.match(component, /not an audit log/);
 });
+
+test("review dates and deadlines are separate from recorded history",()=>{
+  const journal={...createResearchRecord("journal",id(30),"2026-11-02"),title:"Follow-up",observation:"Observation",due_date:"2026-12-20"};
+  const decision={...createDecisionDraft(id(31)),title:"Review design",question:"Which?",created_date:"",updated_date:"",review_date:"2026-12-21"};
+  const result=buildProjectKnowledgeTimeline({id:"p",research_journal:[journal],decision_records:[decision]});
+  assert.deepEqual(result.entries.map(row=>[row.title,row.date_kind]),[["Follow-up","recorded_date"]]);
+  assert.deepEqual(result.scheduled.map(row=>[row.date,row.date_kind]),[["2026-12-20","due_date"],["2026-12-21","review_date"]]);
+  assert.deepEqual(result.unavailable,[]);
+});
+test("duplicate or malformed decision collections do not produce partial history",()=>{
+  const valid={...createDecisionDraft(id(40)),title:"Valid",question:"Which?",created_date:"2026-11-02T00:00:00Z",updated_date:"2026-11-03T00:00:00Z"};
+  const duplicate=buildProjectKnowledgeTimeline({id:"p",decision_records:[valid,valid]});
+  assert.deepEqual(duplicate.entries,[]);
+  assert.deepEqual(duplicate.unavailable,["Decision Workspace"]);
+  const malformed=buildProjectKnowledgeTimeline({id:"p",decision_records:[valid,{...valid,id:id(41),updated_date:"2026-11-03garbage",created_date:""}]});
+  assert.deepEqual(malformed.entries,[]);
+  assert.deepEqual(malformed.unavailable,["Decision Workspace"]);
+  const fallback=buildProjectKnowledgeTimeline({id:"p",decision_records:[{...valid,updated_date:"2026-11-03garbage"}]});
+  assert.equal(fallback.entries[0].date,"2026-11-02");
+  assert.equal(fallback.entries[0].date_kind,"created_date");
+});

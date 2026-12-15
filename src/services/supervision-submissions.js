@@ -1,7 +1,9 @@
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { prepareSupervisionAttempt, verifySupervisionReceipt } from '@/lib/supervision-revisions.mjs';
 
 export async function submitSupervisionSnapshot({ requestId, reviewerId, title, content }, expectedOwnerId) {
-  const session = await getUsableSession({ required: true, validate: true });
+  const attempt = prepareSupervisionAttempt({requestId, reviewerId, title, content}, expectedOwnerId);
+  const session = await getUsableSession({ required: true, validate: true, expectedUserId: expectedOwnerId });
   if (!session?.user?.id || session.user.id !== expectedOwnerId) {
     throw Object.assign(new Error('Your account changed. Reload the supervision workspace before retrying.'), { code: 'ENTITY_OWNER_CHANGED' });
   }
@@ -12,11 +14,8 @@ export async function submitSupervisionSnapshot({ requestId, reviewerId, title, 
     p_content: content,
   });
   if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.id || row.user_id !== expectedOwnerId || row.request_id !== requestId || row.reviewer_id !== reviewerId || row.title !== title || row.content !== content) {
-    throw new Error('The saved manuscript snapshot could not be verified. Your draft is retained; retry safely.');
-  }
-  const current = await getUsableSession({ required: true, validate: true });
+  const row = verifySupervisionReceipt(data, attempt, expectedOwnerId);
+  const current = await getUsableSession({ required: true, validate: true, expectedUserId: expectedOwnerId });
   if (current?.user?.id !== expectedOwnerId) {
     throw Object.assign(new Error('Your account changed while the manuscript was being saved.'), { code: 'ENTITY_OWNER_CHANGED' });
   }

@@ -1,0 +1,59 @@
+// Dependency-injected worker contract only. Not connected to a timer, API or live tools.
+// Host must supply trusted clock, fresh revocable grants, atomic storage, and
+// owner-scoped bounded execution with durable result receipts. A final read
+// cannot eliminate races with cancellation or revocation; no production activation.
+const policyKeys=["ownerId","requestId","tool","notBefore","status","version","leaseId","leaseUntil"];
+const allowed=new Set(["project.list","tasks.list","calendar.list_events","library.list_papers"]);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function sameJob(a,b){return !!a&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
+function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&Number.isSafeInteger(job.version)&&job.version>=1&&job.version<Number.MAX_SAFE_INTEGER-1&&job.leaseId===null&&job.leaseUntil===null;}
+function validTime(value){return Number.isSafeInteger(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER-60000;}
+export async function runQueuedJob(candidate,deps){
+  // Capture only the validated policy fields before calling any asynchronous dependency.
+  if(!candidate||typeof candidate!=='object')return {status:'invalid_candidate'};
+  candidate=Object.fromEntries(policyKeys.map(key=>[key,candidate[key]]));
+  if(!validCandidate(candidate))return {status:'invalid_candidate'};
+  let now,claimTime,leaseId;
+  try{now=deps.now();}catch{return {status:'invalid_clock'};}
+  if(!validTime(now))return {status:'invalid_clock'};
+  if(candidate.notBefore>now)return {status:'not_due'};
+  // Distinguish an unavailable authorization service from an explicit denial.
+  try{
+    if(await deps.authorize({...candidate},'claim')!==true)return {status:'not_authorized'};
+  }catch{return {status:'authorization_unconfirmed'};}
+  try{claimTime=deps.now();}catch{return {status:'invalid_clock'};}
+  if(!validTime(claimTime)||claimTime<now)return {status:'invalid_clock'};
+  try{leaseId=deps.newLeaseId();}catch{return {status:'invalid_lease'};}
+  if(typeof leaseId!=='string'||!uuid.test(leaseId))return {status:'invalid_lease'};
+  const claim={type:'claim',ownerId:candidate.ownerId,expectedVersion:candidate.version,leaseId:leaseId.toLowerCase(),leaseUntil:claimTime+60000};
+  const expected={...candidate,status:'running',version:candidate.version+1,leaseId:claim.leaseId,leaseUntil:claim.leaseUntil};
+  let active;
+  try{
+    active=await deps.persist({...candidate},claim,claimTime);
+    if(!sameJob(active,expected))return {status:'claim_unconfirmed'};
+  }catch{return {status:'claim_unconfirmed'};}
+  // Use only the independently calculated snapshot, never extra receipt fields.
+  active=expected;
+  async function finish(type){
+    try{
+      const at=deps.now();
+      if(!validTime(at)||at<claimTime||at>=active.leaseUntil)return {status:'needs_review_unconfirmed'};
+      const receipt=await deps.persist({...active},{type,ownerId:active.ownerId,expectedVersion:active.version,leaseId:active.leaseId},at);
+      const status=type==='complete'?'completed':'needs_review';
+      const next={...active,status,version:active.version+1,leaseId:null,leaseUntil:null};
+      return sameJob(receipt,next)?{status}:{status:'needs_review_unconfirmed'};
+    }catch{return {status:'needs_review_unconfirmed'};}
+  }
+  try{
+    if(await deps.authorize({...active},'execute')!==true)return finish('fail');
+    const fresh=await deps.read(active.ownerId,active.requestId);
+    if(!sameJob(fresh,active))return {status:'needs_review_unconfirmed'};
+    const start=deps.now();
+    if(!validTime(start)||start<claimTime||start>=active.leaseUntil)return {status:'needs_review_unconfirmed'};
+    // The host must enforce a deadline and owner-scoped read-only execution.
+    // It must persist the result before returning this exact receipt.
+    const receipt=await deps.executeAndRecord({...active},{deadline:active.leaseUntil});
+    if(!receipt||receipt.ownerId!==active.ownerId||receipt.requestId!==active.requestId||receipt.version!==active.version||receipt.leaseId!==active.leaseId||receipt.recorded!==true)return finish('fail');
+    return finish('complete');
+  }catch{return finish('fail');}
+}

@@ -20,7 +20,7 @@ export default function handler(request, response) {
   return response.status(200).json({
     ai: Boolean(process.env.OPENAI_API_KEY && supabaseServerConfigured()),
     // Delivery credentials alone do not establish verified provider/inbox acceptance.
-    contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL),
+    contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL && readSupabaseApiConfig().hasServerConfig),
     // Never advertise paid checkout from credential presence alone.
     billing: isBillingTestEnabled(),
     // Manual watchlist checks remain available. The production daily schedule

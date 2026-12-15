@@ -1,6 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries, safeMonitoringSourceUrl } from '../src/lib/monitoring-records.mjs';
+import { selectHighPriorityNotificationSuppressions, selectMissingHighPriorityNotifications, selectNewMonitoringDiscoveries, safeMonitoringSourceUrl } from '../src/lib/monitoring-records.mjs';
+import { clearPendingMonitoringNotificationPreferences, DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, isMonitoringAlertEnabled, normalizeMonitoringNotificationPreferences, readPendingMonitoringNotificationPreferences, savePendingMonitoringNotificationPreferences } from '../src/lib/notification-preferences.mjs';
+
+test('notification category preferences default on and accept only explicit booleans for known types', () => {
+  assert.deepEqual(normalizeMonitoringNotificationPreferences(), DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
+  assert.deepEqual(normalizeMonitoringNotificationPreferences({
+    paper: false, researcher: true, opportunity: 0, unknown: false,
+  }), { paper: false, researcher: true, institution: true, opportunity: true });
+  assert.deepEqual(normalizeMonitoringNotificationPreferences(null), DEFAULT_MONITORING_NOTIFICATION_PREFERENCES);
+  assert.equal(isMonitoringAlertEnabled({ paper: false }, 'paper'), false);
+  assert.equal(isMonitoringAlertEnabled({}, 'opportunity'), true);
+  assert.equal(isMonitoringAlertEnabled({ paper: false }, 'unknown'), true);
+});
+
+test('pending category choices win over stale account reads and stay owner scoped until the matching save succeeds', () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const accountA = 'account-a';
+  const accountB = 'account-b';
+  const muted = { ...DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, paper: false };
+  const other = { ...DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, opportunity: false };
+  assert.equal(savePendingMonitoringNotificationPreferences(storage, accountA, muted), true);
+  assert.equal(savePendingMonitoringNotificationPreferences(storage, accountB, other), true);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA).paper, false);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountB).opportunity, false);
+  assert.equal(clearPendingMonitoringNotificationPreferences(storage, accountA, DEFAULT_MONITORING_NOTIFICATION_PREFERENCES), false);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA).paper, false);
+  assert.equal(clearPendingMonitoringNotificationPreferences(storage, accountA, muted), true);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountA), null);
+  assert.equal(readPendingMonitoringNotificationPreferences(storage, accountB).opportunity, false);
+});
 
 test('removes provider duplicates within the same batch and against saved discoveries', () => {
   const candidates = [
@@ -49,6 +82,22 @@ test('notification backfill ignores low-priority and legacy records without a st
   ]), []);
 });
 
+test('muted high-priority discoveries stay available but do not backfill alerts after re-enable', () => {
+  const discovery = {
+    id: 'd1', notificationId: 'n1', priority: 'HIGH', type: 'paper',
+    title: 'Paper', notificationSuppressed: true,
+  };
+  assert.deepEqual(selectMissingHighPriorityNotifications([discovery], [], []), []);
+  assert.deepEqual(selectHighPriorityNotificationSuppressions([
+    { ...discovery, notificationSuppressed: false },
+    { ...discovery, id: 'd2', notificationId: 'n2', notificationSuppressed: false },
+    { ...discovery, id: 'd3', notificationId: 'n3', notificationSuppressed: false, type: 'researcher' },
+  ], [{ discoveryId: 'd2' }], [], ['paper']), ['d1']);
+  assert.deepEqual(selectHighPriorityNotificationSuppressions([
+    { ...discovery, notificationSuppressed: false },
+  ], [], [{ bucket: 'notifications', operation: 'create', payload: { discoveryId: 'd1' } }], ['paper']), []);
+});
+
 test('ignores malformed provider rows rather than storing unidentifiable notifications', () => {
   assert.deepEqual(selectNewMonitoringDiscoveries([null, {}, {source:'',externalId:'A'}, {source:'x',externalId:0}]), [{source:'x',externalId:0}]);
   assert.deepEqual(selectNewMonitoringDiscoveries('bad', null), []);
@@ -69,10 +118,29 @@ test('watchlist and notification screens apply the shared safety rules', async (
   assert.match(monitor, /selectNewMonitoringDiscoveries\(candidates, existing\)/);
   assert.match(monitor, /item\.notificationId = id\(\)/);
   assert.match(monitor, /selectMissingHighPriorityNotifications\(/);
+  assert.match(monitor, /selectHighPriorityNotificationSuppressions\(/);
+  assert.match(monitor, /notificationSuppressed: true/);
+  assert.match(monitor, /readPendingMonitoringNotificationPreferences\(localStorage, ownerId\)/);
+  assert.match(monitor, /accountPreferences\.userId !== ownerId[\s\S]*?ENTITY_OWNER_CHANGED/);
+  assert.match(monitor, /if \(!isRadarCacheOwner\(localStorage, ownerId\)\)/);
+  const preferenceService = await readFile(new URL('../src/lib/notification-preferences.js', import.meta.url), 'utf8');
+  assert.match(preferenceService, /currentSession\.user\.id !== userId/);
+  const scheduled = await readFile(new URL('../supabase/functions/scheduled-monitoring/index.ts', import.meta.url), 'utf8');
+  assert.match(scheduled, /isMonitoringAlertEnabled\(preferencesByUser\.get\(row\.user_id\), record\.type\)/);
+  assert.match(scheduled, /record\.priority === "HIGH" && categoryEnabled/);
   assert.match(monitor, /pendingMonitoringWrites\(localStorage, ownerId\)/);
   assert.match(monitor, /sourceUrl: safeMonitoringSourceUrl\(/);
   assert.match(notifications, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
   assert.match(bell, /safeMonitoringSourceUrl\(item\.sourceUrl\)/);
   assert.match(bell, /href=\{sourceUrl\}/);
   assert.doesNotMatch(bell, /href=\{item\.sourceUrl\}/);
+});
+
+test('notification settings expose accessible per-category switches and explain account sync scope', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const settings = await readFile(new URL('../src/pages/Settings.jsx', import.meta.url), 'utf8');
+  assert.match(settings, /MONITORING_NOTIFICATION_TYPES\.map/);
+  assert.match(settings, /role="switch"[\s\S]*?aria-label=\{`\$\{label\} alerts`\}[\s\S]*?aria-checked=\{checked\}/);
+  assert.match(settings, /saved in this browser/);
+  assert.match(settings, /does not create alerts for earlier findings/);
 });

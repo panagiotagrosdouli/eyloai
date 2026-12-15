@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { boundedOpenAlexAbstract, readMonitorProviderRecords } from "../_shared/monitor-provider-response.mjs";
+import { isMonitoringAlertEnabled, normalizeMonitoringNotificationPreferences } from "../_shared/notification-preferences.mjs";
 
 const OPENALEX_URL = "https://api.openalex.org/works";
 const GRANTS_URL = "https://api.grants.gov/v1/api/search2";
@@ -128,6 +129,16 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Could not load monitoring records." }, 500);
   }
 
+  const userIds = [...new Set((watchlists || []).map((row) => row.user_id).filter(Boolean))];
+  const { data: preferenceRows, error: preferenceError } = userIds.length
+    ? await client.from("profiles").select("user_id,data").in("user_id", userIds)
+    : { data: [], error: null };
+  if (preferenceError) return json({ error: "Could not load monitoring notification preferences." }, 500);
+  const preferencesByUser = new Map((preferenceRows || []).map((row) => [
+    row.user_id,
+    normalizeMonitoringNotificationPreferences(row.data?.monitoring_notifications),
+  ]));
+
   const seen = new Set((discoveries || []).map((row) => `${row.user_id}:${row.data?.externalId || ""}`));
   let inserted = 0;
   let notifications = 0;
@@ -148,12 +159,14 @@ Deno.serve(async (request: Request) => {
         const dedupeKey = `${row.user_id}:${record.externalId}`;
         if (!record.externalId || seen.has(dedupeKey)) continue;
         seen.add(dedupeKey);
+        const categoryEnabled = isMonitoringAlertEnabled(preferencesByUser.get(row.user_id), record.type);
 
         const discovery = {
           ...record,
           watchlistId: row.id,
           watchQuery: query,
           watchlistType: String(watchlist.type || "topic"),
+          ...(categoryEnabled ? {} : { notificationSuppressed: true }),
         };
         const { error: insertError } = await client
           .from("monitoring_discoveries")
@@ -161,7 +174,7 @@ Deno.serve(async (request: Request) => {
         if (insertError && insertError.code !== "23505") throw insertError;
         if (!insertError) inserted += 1;
 
-        if (record.priority === "HIGH" && !insertError) {
+        if (record.priority === "HIGH" && categoryEnabled && !insertError) {
           const { error: notificationError } = await client.from("notifications").insert({
             user_id: row.user_id,
             data: {

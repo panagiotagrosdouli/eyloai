@@ -70,7 +70,7 @@ export function evaluateSheetCell(sheet, row, column) {
       return raw;
     }
     const match =
-      /^=(SUM|AVERAGE|MIN|MAX)\(([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i.exec(
+      /^=(SUM|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT)\(([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i.exec(
         raw,
       );
     if (!match) return "#FORMULA!";
@@ -112,7 +112,19 @@ export function evaluateSheetCell(sheet, row, column) {
       return failure;
     }
     const op = match[1].toUpperCase();
+    if (op === "COUNT") return String(values.length);
     if (!values.length) return op === "SUM" ? "0" : "#EMPTY!";
+    if (op === "MEDIAN") {
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      const median = sorted.length % 2 ? sorted[middle]
+        : sorted[middle - 1] / 2 + sorted[middle] / 2;
+      return Number.isFinite(median) ? String(median) : "#VALUE!";
+    }
+    if (op === "PRODUCT") {
+      const result = values.reduce((a, b) => a * b, 1);
+      return Number.isFinite(result) ? String(result) : "#VALUE!";
+    }
     const result =
       op === "SUM"
         ? values.reduce((a, b) => a + b, 0)

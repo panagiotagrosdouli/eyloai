@@ -1,4 +1,4 @@
-import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
+import { checkReportCitationIds } from './eyra-citation-ids.mjs';
 
 /**
  * Check identity of cited retrieved metadata. Does not verify whether a
@@ -21,7 +21,7 @@ export function assertPitchDeckEvidenceReferences(deck, papers = [], funding = [
       throw new Error('Pitch deck has a citation that does not exist in retrieved sources.');
     }
     const text = [slide.title, slide.headline, ...slide.bullets, slide.speaker_notes].join('\n');
-    const citationCheck = checkEyraCitationIds(text, availableIds);
+    const citationCheck = checkReportCitationIds(text, availableIds);
     if (!citationCheck.valid) {
       throw new Error('Pitch deck text refers to a citation that does not exist in retrieved sources.');
     }

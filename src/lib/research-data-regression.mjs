@@ -220,6 +220,17 @@ export function researchLinearRegression(dataset, outcome, predictors, options =
   });
   const rmse = yNormalization.scale * Math.sqrt(residualSumSquares / complete.length);
   const diagnostics = residualAssumptionDiagnostics(design, residualsScaled, meanSquareErrorScaled, complete.length, selected.length);
+  const varianceInflationFactors = qr.covarianceBase.map((row, index) => ({
+    predictor: selected[index],
+    value: row[index],
+  }));
+  diagnostics.multicollinearity = varianceInflationFactors.every(item => Number.isFinite(item.value) && item.value >= 1 - 1e-10)
+    ? {
+      available: true,
+      method: 'Variance inflation factor from the inverse centered predictor correlation matrix',
+      predictors: varianceInflationFactors.map(item => ({ ...item, value: Math.max(1, item.value) })),
+    }
+    : { available: false, reason: 'Variance inflation factors are outside the supported numeric range.' };
   const residualMinMseUnits = residualsScaled.reduce((value, residual) => Math.min(value, residual), Infinity) / Math.sqrt(meanSquareErrorScaled);
   const residualMaxMseUnits = residualsScaled.reduce((value, residual) => Math.max(value, residual), -Infinity) / Math.sqrt(meanSquareErrorScaled);
   const resultNumbers = [rSquared, adjustedRSquared, fStatistic, fPValue, critical, rmse, residualMinMseUnits, residualMaxMseUnits,
@@ -249,7 +260,7 @@ export function researchLinearRegression(dataset, outcome, predictors, options =
     residualSummary: { minResidualInMseUnits: residualMinMseUnits, maxResidualInMseUnits: residualMaxMseUnits },
     sumsOfSquares: { total: Number.isFinite(totalSumSquares) ? totalSumSquares : null, residual: Number.isFinite(residualSumSquaresRaw) ? residualSumSquaresRaw : null },
     diagnostics,
-    assumptions: ['The conditional mean is linear in the included predictors and the model includes an intercept.', 'Observations should be independent; independence is not tested here.', 'Conventional OLS standard errors assume constant error variance; the Breusch–Pagan diagnostic does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors; large-sample approximations require their own regularity conditions.', 'Residual skewness and excess kurtosis are descriptive only, not a calibrated normality test. The classical Breusch–Pagan LM test is an asymptotic screen that assumes normal errors; neither result proves an assumption holds.', 'Predictors must not be perfectly collinear; near-collinearity diagnostics are not included.', 'Complete-case analysis is used; missing values are not imputed.', 'Coefficient p-values are unadjusted across predictors; prespecify any multiplicity correction.'],
+    assumptions: ['The conditional mean is linear in the included predictors and the model includes an intercept.', 'Observations should be independent; independence is not tested here.', 'Conventional OLS standard errors assume constant error variance; the Breusch–Pagan diagnostic does not correct them. Classical finite-sample t/F inference also assumes normally distributed errors; large-sample approximations require their own regularity conditions.', 'Residual skewness and excess kurtosis are descriptive only, not a calibrated normality test. The classical Breusch–Pagan LM test is an asymptotic screen that assumes normal errors; neither result proves an assumption holds.', 'Predictors must not be perfectly collinear. Variance inflation factors describe linear dependence among included predictors; no universal cutoff is applied.', 'Complete-case analysis is used; missing values are not imputed.', 'Coefficient p-values are unadjusted across predictors; prespecify any multiplicity correction.'],
   };
 }
 
@@ -267,6 +278,7 @@ export function exportResearchRegressionCsv(result) {
       ['Confidence level', result.confidenceLevel], ['Assumptions (not tested)', result.assumptions.join('; ')],
       ['Residual shape descriptors (unadjusted moment skewness g1; excess kurtosis g2; descriptive only)', result.diagnostics.residualShape.available ? `${result.diagnostics.residualShape.skewness}; ${result.diagnostics.residualShape.excessKurtosis}` : `Not available: ${result.diagnostics.residualShape.reason}`],
       ['Breusch-Pagan residual variance diagnostic (classical; assumes normal errors)', result.diagnostics.heteroscedasticity.available ? `${result.diagnostics.heteroscedasticity.statistic}; df=${result.diagnostics.heteroscedasticity.degreesOfFreedom}; p=${result.diagnostics.heteroscedasticity.pValue}` : `Not available: ${result.diagnostics.heteroscedasticity.reason}`],
+      ['Variance inflation factors (no universal cutoff applied)', result.diagnostics.multicollinearity.available ? result.diagnostics.multicollinearity.predictors.map(item => `${item.predictor}: ${item.value}`).join('; ') : `Not available: ${result.diagnostics.multicollinearity.reason}`],
       ['Scope', 'Aggregate coefficient model; complete cases only; no source rows or fitted values exported. Aggregate output does not guarantee anonymity.'],
       ['', ''], ['Term', 'Estimate'], ['Term standard error', ''],
     );
