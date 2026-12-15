@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck, reconcileFlashcardReload } from '@/lib/flashcards-domain.mjs';
+import { parseFlashcardTsv } from '@/lib/flashcard-tsv-import.mjs';
 
 const EMPTY_DECK = { title: '', description: '', course: '', project_id: '', cards: [] };
 const copyDeck = deck => ({ ...EMPTY_DECK, ...(deck || {}), project_id: deck?.project_id || '', cards: Array.isArray(deck?.cards) ? deck.cards.map(card => ({ ...card })) : [] });
@@ -41,6 +42,8 @@ function OwnedFlashcards() {
   const [reviewTotal, setReviewTotal] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
+  const [importTitle, setImportTitle] = useState('');
+  const [importText, setImportText] = useState('');
   const dirty = !sameDeck(editor, baseline);
 
   useWorkspaceSyncRefresh(user?.id, ['study_flashcard_decks', 'projects'], () => {
@@ -135,6 +138,31 @@ function OwnedFlashcards() {
     setRevealed(false);
     setError('');
     setNotice('New deck. Save it before adding cards.');
+  };
+
+  const prepareImportedDeck = () => {
+    if (!ownerRef.current || operationRef.current || loadingRef.current || reviewQueue.length > 0) return;
+    try {
+      const pairs = parseFlashcardTsv(importText);
+      const day = todayLocal();
+      const draft = normalizeFlashcardDeck({
+        title: importTitle,
+        cards: pairs.map(pair => ({ ...pair, id: crypto.randomUUID(), due_date: day, last_reviewed_date: null, interval: 0, repetitions: 0, ease_factor: 2.5 })),
+      });
+      if (dirty && !window.confirm('Replace unsaved deck changes with the imported draft?')) return;
+      setSelected(null);
+      setEditor(copyDeck(draft));
+      setBaseline(EMPTY_DECK);
+      setReviewQueue([]);
+      setReviewTotal(0);
+      setRevealed(false);
+      setImportTitle('');
+      setImportText('');
+      setError('');
+      setNotice('Imported cards are in a new unsaved deck. Review them and choose Save deck to persist.');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The cards could not be imported. Current work is unchanged.');
+    }
   };
 
   const chooseDeck = deck => {
@@ -302,6 +330,15 @@ function OwnedFlashcards() {
         <aside className="rounded-xl border border-border bg-card p-3" aria-label="Flashcard decks"><div className="flex items-center justify-between px-2 pb-3"><h2 className="text-sm font-semibold">Your decks</h2><span className="text-xs text-muted-foreground">{decks.length}</span></div>{loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading decks…</p> : decks.length ? <ul className="space-y-1">{decks.map(deck => <li key={deck.id}><button type="button" onClick={() => chooseDeck(deck)} disabled={loading || saving || reviewSaving} aria-current={selected?.id === deck.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === deck.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}><span className="block truncate text-sm font-medium">{deck.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{deck.cards?.length || 0} cards · {dueFlashcards(deck, reviewDay).length} due</span>{deck.course && <span className="mt-1 block truncate text-[10px] text-muted-foreground">{deck.course}</span>}</button></li>)}</ul> : <p className="px-2 py-5 text-sm text-muted-foreground">Create your first deck to begin.</p>}</aside>
 
         <div className="min-w-0 space-y-5">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Bulk flashcard import">
+            <h2 className="mb-2 text-sm font-semibold">Import cards into a new deck</h2>
+            <p className="mb-3 text-xs text-muted-foreground">Paste one front and one back per line, separated by a single tab (for example, two columns copied from a spreadsheet). No header row. Up to 500 cards and 1,000,000 characters. Imported cards start with fresh review progress. Nothing is saved until you choose Save deck.</p>
+            <fieldset disabled={loading || saving || reviewSaving || reviewQueue.length > 0} className="min-w-0 space-y-3">
+              <label className="block text-xs font-medium text-muted-foreground">Imported deck title<input maxLength={120} value={importTitle} onChange={event => setImportTitle(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
+              <label className="block text-xs font-medium text-muted-foreground">Tab-separated cards<textarea rows={4} value={importText} onChange={event => setImportText(event.target.value)} className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label>
+              <button type="button" onClick={prepareImportedDeck} disabled={!importTitle.trim() || !importText.trim()} className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">Prepare imported deck</button>
+            </fieldset>
+          </section>
           <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deck editor"><form onSubmit={saveDeck}><fieldset disabled={loading || saving || reviewSaving || reviewQueue.length > 0} className="min-w-0"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{selected ? 'Edit deck' : 'New deck'}</h2><div className="flex gap-2">{selected && <button type="button" onClick={() => void deleteDeck()} aria-label="Delete deck" className="grid min-h-9 w-9 place-items-center rounded-lg border border-destructive/30 text-destructive"><Trash2 size={15} /></button>}{selected && <button type="button" onClick={startReview} disabled={!dueFlashcards(selected, reviewDay).length} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50"><BookOpen size={14} /> Review due cards</button>}<button type="submit" disabled={saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Save size={14} />{saving ? 'Saving…' : 'Save deck'}</button></div></div>
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-muted-foreground">Deck title<input required maxLength={120} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Cell biology" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground">Course<input maxLength={160} value={editor.course} onChange={event => setEditor(current => ({ ...current, course: event.target.value }))} placeholder="Optional course name" className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<textarea maxLength={2000} rows={2} value={editor.description} onChange={event => setEditor(current => ({ ...current, description: event.target.value }))} placeholder="What this deck covers" className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 text-sm" /></label><label className="text-xs font-medium text-muted-foreground sm:col-span-2">Project link<select value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{projectNames.get(project.id)}</option>)}</select></label></div>
             <div className="mt-5 border-t border-border pt-4"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Cards <span className="font-normal text-muted-foreground">({editor.cards.length}/500)</span></h3><button type="button" onClick={addCard} disabled={!selected || editor.cards.length >= 500} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium disabled:opacity-50"><Plus size={13} /> Add card</button></div>
