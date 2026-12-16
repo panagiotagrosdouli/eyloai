@@ -5,6 +5,7 @@ import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 
 const TOKEN_TTL_SECONDS = 600;
 const MAX_PARTICIPANTS = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function jsonHeaders(key) {
   const headers = { apikey: key, 'content-type': 'application/json', accept: 'application/json' };
@@ -23,17 +24,20 @@ function readMediaConfig() {
 }
 
 async function identify(request, config) {
-  const bearer = request.headers.authorization;
-  if (!bearer?.startsWith('Bearer ')) return null;
-  const response = await fetch(`${config.url}/auth/v1/user`, { headers: { authorization: bearer, apikey: config.publicKey }, signal: AbortSignal.timeout(8000) });
+  const bearer = request.headers?.authorization;
+  if (typeof bearer !== 'string' || !/^Bearer \S+$/.test(bearer)) return null;
+  const response = await fetch(`${config.url}/auth/v1/user`, { headers: { authorization: bearer, apikey: config.publicKey }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
   const user = await response.json();
-  return user?.id && user?.email ? user : null;
+  return typeof user?.id === 'string' && UUID.test(user.id)
+    && typeof user.email === 'string' && user.email.trim() ? user : null;
 }
 
 async function db(config, path, options = {}) {
   const response = await fetch(`${config.url}/rest/v1/${path}`, {
     ...options,
+    cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(8000),
     headers: { ...jsonHeaders(config.serverKey), ...(options.headers || {}) },
   });
@@ -43,7 +47,28 @@ async function db(config, path, options = {}) {
 
 async function meetingFor(config, id) {
   const rows = await db(config, `meetings?id=eq.${encodeURIComponent(id)}&select=id,user_id,data&limit=1`);
-  return rows?.[0] || null;
+  if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid meeting lookup.');
+  if (!rows.length) return null;
+  if (rows[0]?.id !== id || !UUID.test(rows[0]?.user_id || '')) throw new Error('Meeting identity could not be verified.');
+  return rows[0];
+}
+
+async function acceptedMembership(config, meeting, user) {
+  const params = new URLSearchParams({
+    meeting_id: 'eq.' + meeting.id,
+    user_id: 'eq.' + user.id,
+    owner_user_id: 'eq.' + meeting.user_id,
+    status: 'eq.accepted',
+    select: 'id,meeting_id,user_id,owner_user_id,status',
+    limit: '2',
+  });
+  const rows = await db(config, 'meeting_participants?' + params);
+  if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid meeting membership response.');
+  if (rows.length === 0) return false;
+  const row = rows[0];
+  return typeof row?.id === 'string' && UUID.test(row.id)
+    && row.meeting_id === meeting.id && row.user_id === user.id
+    && row.owner_user_id === meeting.user_id && row.status === 'accepted';
 }
 
 function roomClient(media) {
@@ -110,7 +135,7 @@ export default async function handler(request, response) {
     if (!user) return send(response, 401, { error: 'Sign in with a verified EYLO account to access this meeting.' });
     const action = String(request.body?.action || '');
     const meetingId = String(request.body?.meetingId || '');
-    if (!/^[0-9a-f-]{36}$/i.test(meetingId)) return send(response, 400, { error: 'A valid meeting is required.' });
+    if (!UUID.test(meetingId)) return send(response, 400, { error: 'A valid meeting is required.' });
     const meeting = await meetingFor(supabase, meetingId);
     if (!meeting) return send(response, 404, { error: 'Meeting not found.' });
     const host = meeting.user_id === user.id;
@@ -140,15 +165,39 @@ export default async function handler(request, response) {
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(raw) || !user.email_confirmed_at) return send(response, 403, { error: 'A valid invitation and verified account are required.' });
       const rows = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&invite_token_hash=eq.${hashInvitation(raw)}&status=eq.invited&select=id,invited_email,expires_at`);
       const invitation = rows?.[0];
-      if (!invitation || invitation.invited_email !== user.email.toLowerCase() || new Date(invitation.expires_at).getTime() < Date.now()) return send(response, 403, { error: 'This invitation is invalid, expired or addressed to another account.' });
-      await db(supabase, `meeting_participants?id=eq.${encodeURIComponent(invitation.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: user.id, status: 'accepted', invite_token_hash: null, accepted_at: new Date().toISOString() }) });
+      const expiry = Date.parse(invitation?.expires_at || '');
+      if (!invitation || invitation.invited_email !== user.email.toLowerCase()
+        || !Number.isFinite(expiry) || expiry <= Date.now()) {
+        return send(response, 403, { error: 'This invitation is invalid, expired or addressed to another account.' });
+      }
+      // Consume the exact token with a compare-and-set update. A host may
+      // revoke or reissue an invitation after the read above; filtering on its
+      // hash, status and expiry prevents a stale request from accepting the
+      // replacement invitation or racing another acceptance.
+      const acceptedAt = new Date().toISOString();
+      const acceptFilters = new URLSearchParams({
+        id: `eq.${invitation.id}`,
+        meeting_id: `eq.${meetingId}`,
+        invited_email: `eq.${user.email.toLowerCase()}`,
+        invite_token_hash: `eq.${hashInvitation(raw)}`,
+        status: 'eq.invited',
+        expires_at: `gt.${acceptedAt}`,
+      });
+      const accepted = await db(supabase, `meeting_participants?${acceptFilters}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ user_id: user.id, status: 'accepted', invite_token_hash: null, accepted_at: acceptedAt }),
+      });
+      if (accepted?.length !== 1 || accepted[0]?.id !== invitation.id
+        || accepted[0]?.user_id !== user.id || accepted[0]?.status !== 'accepted') {
+        return send(response, 409, { error: 'This invitation changed while it was being accepted. Request a current invitation and retry.' });
+      }
       return send(response, 200, { accepted: true });
     }
 
     if (action === 'info') {
       if (!host) {
-        const membership = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.accepted&select=id&limit=1`);
-        if (!membership?.length) return send(response, 403, { error: 'You are not an authorized participant in this meeting.' });
+        if (!await acceptedMembership(supabase, meeting, user)) return send(response, 403, { error: 'You are not an authorized participant in this meeting.' });
       }
       return send(response, 200, {
         id: meeting.id,
@@ -166,10 +215,9 @@ export default async function handler(request, response) {
     if (action === 'end' && !host) return send(response, 403, { error: 'Only the meeting host can end this room.' });
 
     const data = meeting.data || {};
-    const storedRoomName = String(data.livekit_room_name || '');
-    const roomName = /^eylo-[a-f0-9]{36}$/.test(storedRoomName)
-      ? storedRoomName
-      : privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
+    // Meeting JSON is not a trusted media authorization boundary. Derive the
+    // room from its verified identity, never from a client-editable room name.
+    const roomName = privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
     if (action === 'start') {
       const service = roomClient(media);
       await ensureRoom(service, roomName);
@@ -188,15 +236,14 @@ export default async function handler(request, response) {
     } else {
       if (data.native_status !== 'live') return send(response, 409, { error: 'The host has not started this meeting.' });
       if (!host) {
-        const membership = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.accepted&select=id&limit=1`);
-        if (!membership?.length) return send(response, 403, { error: 'You are not an invited participant in this meeting.' });
+        if (!await acceptedMembership(supabase, meeting, user)) return send(response, 403, { error: 'You are not an invited participant in this meeting.' });
       }
     }
     const role = host ? 'host' : 'participant';
     const displayName = String(request.body?.displayName || user.user_metadata?.full_name || user.email).slice(0, 80);
     return send(response, 200, { token: await issueToken(media, roomName, user, role, displayName), serverUrl: media.clientUrl, roomName, role, expiresInSeconds: TOKEN_TTL_SECONDS });
   } catch (error) {
-    console.error('Native meeting request failed:', error?.message || 'unknown error');
-    return send(response, error.status === 404 ? 404 : 503, { error: 'The meeting service could not complete this request. Please retry.' });
+    console.error('Native meeting request failed', { error_class: ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name) ? error.name : 'Error' });
+    return send(response, error?.status === 404 ? 404 : 503, { error: 'The meeting service could not complete this request. Please retry.' });
   }
 }

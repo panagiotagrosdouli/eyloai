@@ -1,4 +1,6 @@
 // Export available scholarly metadata without inventing missing fields.
+import { normalizeDoi } from '../lib/citation-verification.mjs';
+
 const plain = value => String(value ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim();
 
 // Escape one character at a time: a blanket second-pass brace escape would
@@ -15,12 +17,55 @@ export const escapeBibTeXText = value =>
 const escapeRis = value => plain(value).replace(/\s+-\s+/g, ' - ');
 const authorList = value => Array.isArray(value)
   ? value.map(person => typeof person === 'string' ? person : (person?.name || person?.display_name || '')).map(plain).filter(Boolean)
-  : plain(value).split(/\s+(?:and|;)\s+/i).filter(Boolean);
+  : plain(value).split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean);
 const firstNonempty = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim()) || '';
-const doiValue = paper => {
-  const doi = plain(firstNonempty(paper.doi, paper.DOI)).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '');
-  return /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi : '';
+const doiValue = paper => normalizeDoi(firstNonempty(paper.doi, paper.DOI));
+const INDEX_NAMES = new Set(['arxiv', 'crossref', 'europe pmc', 'openalex', 'pubmed', 'semantic scholar', 'web of science']);
+const publicationContainer = (...values) => values.find(value =>
+  typeof value === 'string' && plain(value) && !INDEX_NAMES.has(plain(value).toLowerCase())) || '';
+const journalValue = paper => publicationContainer(
+  paper.journal, paper.venue, paper.container_title, paper.containerTitle,
+  paper.publication_title, paper.journal_name, paper.publication, paper.source);
+const pagesValue = paper => firstNonempty(paper.pages, paper.page_range, paper.page);
+const pageRange = value => {
+  const match = /^(.*?)\s*[-–—]\s*(.*?)$/.exec(plain(value));
+  return match ? [match[1], match[2]] : [plain(value), ''];
 };
+const JOURNAL_TYPES = new Set(['article','journal','journal-article','article-journal','journalarticle','review-article','reviewarticle']);
+const CHAPTER_TYPES = new Set(['book-chapter','chapter','chapter-book','bookchapter','reference-entry']);
+const CONFERENCE_TYPES = new Set(['conference-paper','conferencepaper','proceedings-article','paper-conference','inproceedings']);
+// Explicit non-journal or unknown types must not become articles merely
+// because a provider supplied a container or venue name.
+function normalizedType(value) {
+  return typeof value === 'string' ? plain(value).toLowerCase().replace(/[\s_]+/g, '-') : '';
+}
+function kindForType(type) {
+  if (JOURNAL_TYPES.has(type)) return 'article';
+  if (type === 'book' || type === 'monograph') return 'book';
+  if (CHAPTER_TYPES.has(type)) return 'incollection';
+  if (CONFERENCE_TYPES.has(type)) return 'inproceedings';
+  if (type === 'dissertation' || type === 'thesis') return 'thesis';
+  if (type === 'report') return 'report';
+  return 'misc';
+}
+function exportRecordKind(paper) {
+  if ((paper.type != null && typeof paper.type !== 'string')
+    || (paper.publication_type != null && typeof paper.publication_type !== 'string')) return 'misc';
+  const primary = normalizedType(paper.type);
+  const secondary = normalizedType(paper.publication_type);
+  // A contradictory type cannot establish a specific publication class.
+  if (primary && secondary && kindForType(primary) !== kindForType(secondary)) return 'misc';
+  const type = primary || secondary;
+  if (type) return kindForType(type);
+  // Retain the prior journal fallback only for untyped records without a
+  // book-title field. No inference of peer review or publication status.
+  if (!plain(paper.booktitle) && journalValue(paper)) return 'article';
+  return 'misc';
+}
+const RIS_TYPES = new Map([['article','JOUR'],['book','BOOK'],['incollection','CHAP'],['inproceedings','CPAPER'],['thesis','THES'],['report','RPRT']]);
+const containerValue = paper => publicationContainer(paper.booktitle, paper.container_title, paper.containerTitle, paper.publication_title, paper.venue, paper.journal);
+const containerFor = (paper, kind) => kind === 'article' ? journalValue(paper)
+  : (kind === 'incollection' || kind === 'inproceedings') ? containerValue(paper) : '';
 
 const privateHostname = hostname => {
   const name = hostname.toLowerCase().replace(/\.$/, '');
@@ -35,7 +80,14 @@ const privateHostname = hostname => {
       || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
       || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19));
   }
-  return name.startsWith('[') && (name.includes('::1') || name.includes('fc') || name.includes('fd') || name.includes('fe80'));
+  if (name === '[::]' || name === '[::1]' || /^\[(?:f[cd]|fe[89ab])/i.test(name)) return true;
+  // URL canonicalization turns IPv4-mapped IPv6 into two final hex groups.
+  const mapped = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/i.exec(name);
+  if (mapped) {
+    const high = parseInt(mapped[1], 16), low = parseInt(mapped[2], 16);
+    return privateHostname(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+  }
+  return false;
 };
 
 // Do not export signed URLs, tokens, internal app routes, or tenant-local
@@ -63,7 +115,7 @@ export function publicBibliographyUrl(value) {
 }
 const labelFor = (paper, index) => {
   const surname = authorList(paper.authors)[0]?.split(/\s+/).pop()?.replace(/[^a-z0-9]/gi, '') || 'source';
-  return (surname + (paper.year || 'nd') + String(index + 1)).toLowerCase();
+  return (surname + (yearValue(paper.year) || 'nd') + String(index + 1)).toLowerCase();
 };
 const yearValue = value => {
   const year = plain(value);
@@ -72,19 +124,31 @@ const yearValue = value => {
 
 export function toBibTeX(papers) {
   return papers.map((paper, index) => {
+    const kind = exportRecordKind(paper);
     const fields = [['title', paper.title], ['author', authorList(paper.authors).join(' and ')],
-      ['year', yearValue(paper.year)], ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
-    return '@misc{' + labelFor(paper, index) + ',\n'
+      [kind === 'article' ? 'journal' : 'booktitle', containerFor(paper, kind)], ['volume', paper.volume], ['number', firstNonempty(paper.issue, paper.number)],
+      ['pages', pagesValue(paper)], ['publisher', paper.publisher], ['year', yearValue(paper.year)],
+      ['doi', doiValue(paper)], ['url', publicBibliographyUrl(paper.url)]];
+    const bibKind = kind === 'thesis' || kind === 'report' ? 'misc' : kind;
+    return '@' + bibKind + '{' + labelFor(paper, index) + ',\n'
       + fields.filter(([, value]) => value).map(([key, value]) =>
-        '  ' + key + ' = {' + (key === 'url' || key === 'doi' ? plain(value) : escapeBibTeXText(value)) + '}').join(',\n') + '\n}';
+        '  ' + key + ' = {' + escapeBibTeXText(value) + '}').join(',\n') + '\n}';
   }).join('\n\n');
 }
 export function toRIS(papers) {
   return papers.map(paper => {
-    const lines = ['TY  - GEN'];
+    const kind = exportRecordKind(paper);
+    const lines = ['TY  - ' + (RIS_TYPES.get(kind) || 'GEN')];
     const add = (tag, value) => { if (value) lines.push(tag + '  - ' + escapeRis(value)); };
     add('TI', paper.title);
     for (const author of authorList(paper.authors)) add('AU', author);
+    add('T2', containerFor(paper, kind));
+    add('VL', paper.volume);
+    add('IS', firstNonempty(paper.issue, paper.number));
+    const [startPage, endPage] = pageRange(pagesValue(paper));
+    add('SP', startPage);
+    add('EP', endPage);
+    add('PB', paper.publisher);
     add('PY', yearValue(paper.year));
     add('DO', doiValue(paper));
     add('UR', publicBibliographyUrl(paper.url));

@@ -1,29 +1,32 @@
-/**
- * Allow only explicitly cited hypotheses for which every cited index exists
- * in the analysis sample. Citation presence is NOT evidence of scientific truth.
- */
-export function traceableGapHypotheses(gaps, paperCount) {
-  const available = Math.min(12, Math.max(0, Number(paperCount) || 0));
-  if (!Array.isArray(gaps) || available === 0) return [];
-  return gaps.filter(gap => {
-    if (typeof gap !== 'string' || !gap.trim()) return false;
-    const citations = [...gap.matchAll(/\[P(\d+)\]/g)].map(match => Number(match[1]));
-    return citations.length > 0 && citations.every(index =>
-      Number.isInteger(index) && index >= 1 && index <= available
-    );
-  });
+// The analysis prompt emits individual canonical [P1] or [Researcher 1]
+// identifiers. Do not silently skip a malformed citation next to a valid one.
+function availableCount(value, maximum) {
+  return Number.isSafeInteger(value) && value >= 0 ? Math.min(value, maximum) : 0;
 }
-
 function citedEvidence(text, counts = {}, allowResearchers = false) {
   if (typeof text !== 'string' || !text.trim()) return false;
-  const citations = [...text.matchAll(/\[(P|Researcher)\s*(\d+)\]/gi)];
-  if (!citations.length) return false;
-  return citations.every(([, kind, rawIndex]) => {
-    const index = Number(rawIndex);
-    if (!Number.isInteger(index) || index < 1) return false;
-    if (kind.toLowerCase() === 'p') return index <= Math.min(12, Math.max(0, Number(counts.paperCount) || 0));
-    return allowResearchers && index <= Math.min(6, Math.max(0, Number(counts.researcherCount) || 0));
-  });
+  let found = false;
+  for (const [, raw] of text.matchAll(/\[([^\[\]\r\n]*)\]/g)) {
+    const token = raw.trim();
+    // Ordinary bracketed prose is not a citation. Recognize source-like
+    // tokens even if spacing, zero padding, ranges or groups are malformed.
+    if (!/^(?:P|R|I|F|Researcher|Institution)\s*\d/i.test(token)) continue;
+    const match = /^(P|Researcher )([1-9]\d*)$/.exec(raw);
+    if (!match) return false;
+    const index = Number(match[2]);
+    if (!Number.isSafeInteger(index)) return false;
+    if (match[1] === 'P') {
+      if (index > availableCount(counts.paperCount, 12)) return false;
+    } else if (!allowResearchers || index > availableCount(counts.researcherCount, 6)) return false;
+    found = true;
+  }
+  return found;
+}
+
+/** Keep explicitly cited gap hypotheses; citation identity is not proof of a gap. */
+export function traceableGapHypotheses(gaps, paperCount) {
+  if (!Array.isArray(gaps)) return [];
+  return gaps.filter(gap => citedEvidence(gap, { paperCount }));
 }
 
 /** Keep structured EYRA claims only when every cited source exists in its prompt context. */

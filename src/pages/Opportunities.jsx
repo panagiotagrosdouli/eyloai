@@ -1,3 +1,5 @@
+import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
+import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -6,6 +8,7 @@ import {
   filterFundingOpportunities,
   formatFundingComparisonValue,
   getFundingComparisonRecords,
+  ambiguousFundingComparisonIds,
   isSafeFundingSourceUrl,
   toggleFundingComparisonSelection,
 } from '@/lib/funding-comparison.mjs';
@@ -251,7 +254,8 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
   });
 
   const difficultyColor = { Low: 'text-green-400', Medium: 'text-amber-400', High: 'text-red-400' };
-  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds);
+  const ambiguousComparisonIds = ambiguousFundingComparisonIds(results);
+  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds, results);
   const comparisonFields = [
     ['type', 'Opportunity type'],
     ['agency', 'Agency / programme'],
@@ -285,23 +289,22 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       </div>
 
       {/* Search */}
-      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="relative max-w-2xl mb-4">
-        <Sparkles size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-primary" />
-        <input
-          type="text"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Describe your research area or project goal..."
-          aria-label="Funding search"
-          className="w-full h-12 pl-11 pr-36 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
-        />
-        <button
-          type="submit"
-          disabled={!query.trim() || loading}
-          className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 transition-opacity flex items-center gap-2"
-        >
-          {loading && <Loader2 size={13} className="animate-spin" />}
-          Find
+      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-4 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" aria-busy={loading}>
+        <div className="min-w-0 flex-1">
+          <label htmlFor="funding-query" className="mb-2 block text-sm font-medium text-foreground">Research topic or project goal</label>
+          <input
+            id="funding-query"
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="e.g. Renewable energy research"
+            className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 text-base text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
+        <button type="submit" disabled={!query.trim() || loading}
+          className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-40">
+          {loading && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
+          {loading ? 'Searching funding…' : 'Find funding'}
         </button>
       </form>
 
@@ -312,7 +315,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             <button
               key={qs}
               onClick={() => handleSearch(qs)}
-              className="px-3 py-1.5 rounded-full border border-border/60 bg-secondary/40 text-xs text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
+              className="min-h-11 rounded-full border border-border/60 bg-secondary/40 px-4 text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
             >
               {qs}
             </button>
@@ -321,13 +324,13 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       )}
 
       {searchError && (
-        <div role="alert" className="mb-5 max-w-2xl rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">
+        <div role="alert" className="mb-5 max-w-2xl rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-foreground">
           {searchError}
         </div>
       )}
 
       {rankingError && (
-        <div role="status" className="mb-5 max-w-2xl rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300">
+        <div role="status" className="mb-5 max-w-2xl rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-foreground">
           {rankingError}
         </div>
       )}
@@ -338,20 +341,21 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             {results.length} verified records
           </span>
           <span>Source: {sourceMeta.source}</span>
-          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success.</span>
+          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success. Deadline filters use UTC calendar dates, not official closing times. Check the notice and current status before applying.</span>
           {sourceMeta.partial_results && <span className="text-amber-300">One official provider was unavailable; results may be incomplete.</span>}
           <span>Retrieved {new Date(sourceMeta.retrieved_at).toLocaleString()}</span>
         </div>
       )}
 
       {hasSearched && !loading && results.length > 0 && <div className="mb-4 grid gap-2 sm:grid-cols-3">
-        <select value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} aria-label="Filter calls by deadline" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground">
-          <option value="all">All deadlines</option><option value="active">Not expired / deadline unknown</option><option value="expired">Expired</option>
+        <select value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} aria-label="Filter calls by deadline" className="min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm text-foreground">
+          <option value="all">All deadlines</option><option value="active">Date today or later (UTC)</option><option value="expired">Date passed (UTC)</option><option value="unknown">Unknown / ambiguous date</option>
         </select>
         <input value={fieldFilter} onChange={(event) => setFieldFilter(event.target.value)} placeholder="Filter by research field" aria-label="Filter by research field" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
         <input value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} placeholder="Filter by country or eligibility" aria-label="Filter by country" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
       </div>}
 
+      {ambiguousComparisonIds.size > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Some retrieved opportunities have ambiguous source identifiers and cannot be compared. Refine the query or consult the official notice.</p>}
       {comparisonRecords.length > 0 && (
         <section aria-labelledby="funding-comparison-heading" className="mb-6 overflow-hidden rounded-xl border border-primary/25 bg-card">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -359,7 +363,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
               <h2 id="funding-comparison-heading" className="text-sm font-semibold text-foreground">Compare official opportunities</h2>
               <p className="mt-1 text-[11px] text-muted-foreground">Source-provided fields only. Missing values are marked explicitly.</p>
             </div>
-            <button type="button" onClick={() => setComparisonIds([])} className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => setComparisonIds([])} className="min-h-11 rounded-lg border border-border px-4 text-sm text-muted-foreground hover:text-foreground">
               Clear
             </button>
           </div>
@@ -453,7 +457,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             {opp.difficulty === 'Unranked' ? 'Difficulty unranked' : `AI difficulty estimate: ${opp.difficulty}`}
                           </span>
                         )}
-                        {opp.deadline_days !== null && opp.deadline_days < 0 && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Expired</span>}
+                        {fundingDeadlineState(opp).dateState === 'expired' && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Date passed</span>}
                         {opp.country && <span className="text-[10px] text-muted-foreground">{opp.country}</span>}
                       </div>
                       <h4 className="font-semibold text-sm text-foreground mb-1">{opp.title}</h4>
@@ -477,6 +481,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                       <button
                         type="button"
                         onClick={() => {
+                          if (ambiguousComparisonIds.has(opp.id)) return;
                           const next = toggleFundingComparisonSelection(comparisonIds, opp.id);
                           if (next === null) {
                             toast({ title: 'Comparison limit reached', description: 'Compare up to three opportunities at a time.' });
@@ -484,7 +489,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             setComparisonIds(next);
                           }
                         }}
-                        disabled={!comparisonIds.includes(opp.id) && comparisonIds.length >= 3}
+                        disabled={typeof opp.id !== 'string' || !opp.id.trim() || ambiguousComparisonIds.has(opp.id) || (!comparisonIds.includes(opp.id) && comparisonIds.length >= 3)}
                         aria-label={`${comparisonIds.includes(opp.id) ? 'Remove' : 'Add'} ${opp.title} ${comparisonIds.includes(opp.id) ? 'from' : 'to'} comparison`}
                         aria-pressed={comparisonIds.includes(opp.id)}
                         className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${comparisonIds.includes(opp.id) ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
@@ -500,16 +505,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                         <Bookmark size={14} className="text-muted-foreground" />
                       </button>
                       {isSafeFundingSourceUrl(opp.source_url) && (
-                        <a
-                          href={opp.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2.5 rounded-lg hover:bg-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                          title="Open official source"
-                          aria-label={`Open official source for ${opp.title}`}
-                        >
-                          <ExternalLink size={14} className="text-primary" />
-                        </a>
+                        <SourceRecordDetails record={opp} label="View funding details" />
                       )}
                     </div>
                   </div>

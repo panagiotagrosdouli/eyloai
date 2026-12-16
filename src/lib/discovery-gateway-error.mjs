@@ -1,6 +1,10 @@
 const SAFE_CODES = new Map([
   ["DISCOVERY_RATE_LIMIT_UNAVAILABLE", 503],
+  ["PROVIDER_COORDINATION_UNAVAILABLE", 503],
   ["DISCOVERY_RATE_LIMITED", 429],
+  ["SOURCE_COORDINATION_DEFERRED", 429],
+  ["SOURCE_RATE_LIMITED", 429],
+  ["INVALID_SOURCE_RESPONSE", 502],
 ]);
 
 /** Consume only a small, time-bounded gateway error. Never reflect its raw body. */

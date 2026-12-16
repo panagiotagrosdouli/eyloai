@@ -38,6 +38,37 @@ test('valid HTTPS DOI and publication URL remain usable in bibliography exports'
   assert.match(toRIS([source]), /DO  - 10\.1000\/xyz/);
 });
 
+test('journal records export publication, issue, page and publisher metadata in reference-manager fields', () => {
+  const paper = {
+    title: 'Evidence in practice', authors: ['Ada Lovelace', 'Grace Hopper'], year: 2025,
+    type: 'journal-article', source: 'OpenAlex', journal: 'Journal of Research', volume: '12', issue: '4',
+    page: '101–118', publisher: 'Academic Press', doi: '10.1234/research',
+  };
+  const bib = toBibTeX([paper]);
+  const ris = toRIS([paper]);
+
+  assert.match(bib, /^@article\{/);
+  assert.match(bib, /journal = \{Journal of Research\}/);
+  assert.match(bib, /volume = \{12\}/);
+  assert.match(bib, /number = \{4\}/);
+  assert.match(bib, /pages = \{101–118\}/);
+  assert.match(bib, /publisher = \{Academic Press\}/);
+  assert.match(ris, /^TY  - JOUR/);
+  assert.match(ris, /T2  - Journal of Research/);
+  assert.match(ris, /VL  - 12/);
+  assert.match(ris, /IS  - 4/);
+  assert.match(ris, /SP  - 101\r\nEP  - 118/);
+  assert.match(ris, /PB  - Academic Press/);
+});
+
+test('reference exports never mislabel a scholarly index as a journal', () => {
+  const paper = { title: 'Preprint', source: 'arXiv', type: 'preprint' };
+  assert.match(toBibTeX([paper]), /^@misc\{/);
+  assert.doesNotMatch(toBibTeX([paper]), /journal = /);
+  assert.match(toRIS([paper]), /^TY  - GEN/);
+  assert.doesNotMatch(toRIS([paper]), /T2  - /);
+});
+
 test('BibTeX escapes all TeX syntax characters without corrupting introduced commands', () => {
   assert.equal(escapeBibTeXText('A&B 50% #1_$ \\ {note} ~ ^'),
     String.raw`A\&B 50\% \#1\_\$ \textbackslash{} \{note\} \textasciitilde{} \textasciicircum{}`);
@@ -100,4 +131,93 @@ test('large collections have one distinct well-delimited bibliography record per
   assert.equal([...ris.matchAll(/^AU  - /gm)].length, 1000);
   assert.ok(!bib.includes('undefined'));
   assert.ok(!ris.includes('undefined'));
+});
+
+test('untrusted years cannot inject BibTeX keys or fields', () => {
+  const bib = toBibTeX([{ title: 'Study', authors: 'Ada Lovelace', year: '2025}, injected={value' }]);
+  assert.match(bib, /^@misc\{lovelacend1,\n/);
+  assert.doesNotMatch(bib, /injected|year = /);
+});
+
+test('DOI and URL values are escaped as literal BibTeX fields', () => {
+  const bib = toBibTeX([{ title: 'Study', doi: '10.1234/a}#b_{c}%25d', url: 'https://publisher.example/a%20b?q=x_y&z=2' }]);
+  assert.ok(bib.includes(String.raw`doi = {10.1234/a\}\#b\_\{c\}\%d}`));
+  assert.ok(bib.includes(String.raw`url = {https://publisher.example/a\%20b?q=x\_y\&z=2}`));
+});
+
+test('exports share DOI prefix/encoding validation with citation verification', () => {
+  for (const doi of ['doi:10.1234/EXAMPLE', 'https://doi.org/10.1234%2FEXAMPLE']) {
+    assert.match(toRIS([{ title: 'Study', doi }]), /DO  - 10\.1234\/example/);
+    assert.match(toBibTeX([{ title: 'Study', doi }]), /doi = \{10\.1234\/example\}/);
+  }
+  assert.doesNotMatch(toRIS([{ title: 'Study', doi: '10.1234/bad%ZZ' }]), /DO  - /);
+});
+
+test('semicolon-separated authors with ordinary spacing remain distinct RIS authors', () => {
+  for (const authors of ['Ada Lovelace; Grace Hopper', 'Ada Lovelace;Grace Hopper', 'Ada Lovelace ; Grace Hopper']) {
+    const ris = toRIS([{ title: 'Study', authors }]);
+    assert.equal([...ris.matchAll(/^AU  - /gm)].length, 2);
+    assert.match(ris, /AU  - Ada Lovelace\r\nAU  - Grace Hopper/);
+  }
+});
+
+test('IPv6 local and mapped-private hosts stay private while public IPv6 remains usable', () => {
+  for (const url of ['http://[::]/study', 'http://[::ffff:127.0.0.1]/study', 'http://[::ffff:192.168.1.1]/study', 'http://[fd00::abcd]/study', 'http://[fe90::1]/study']) {
+    assert.equal(publicBibliographyUrl(url), '', url);
+  }
+  assert.equal(publicBibliographyUrl('https://[2606:4700:4700::fc]/study'), 'https://[2606:4700:4700::fc]/study');
+});
+
+test('publishing export preserves explicit books, chapters and conference papers without false journal fields', () => {
+  for (const [type,bibKind,risKind] of [
+    ['book','book','BOOK'], ['book-chapter','incollection','CHAP'],
+    ['conference-paper','inproceedings','CPAPER'], ['proceedings-article','inproceedings','CPAPER'],
+    ['dissertation','misc','THES'], ['report','misc','RPRT'],
+    ['preprint','misc','GEN'], ['conference-abstract','misc','GEN'],
+    ['unrecognized-provider-type','misc','GEN']
+  ]) {
+    const paper={title:'Scholarly record',type,booktitle:'Collected research',venue:'Provider venue',publisher:'Academic Press'};
+    const bib=toBibTeX([paper]),ris=toRIS([paper]);
+    assert.ok(bib.startsWith('@'+bibKind+'{'),type);
+    assert.ok(ris.startsWith('TY  - '+risKind+'\r\n'),type);
+    assert.doesNotMatch(bib,/journal = /);
+    if(bibKind==='incollection'||bibKind==='inproceedings'){
+      assert.ok(bib.includes('booktitle = {Collected research}'));
+      assert.ok(ris.includes('T2  - Collected research'));
+    }
+  }
+});
+test('untyped books are not inferred as journal articles; explicit journal aliases remain supported',()=>{
+  assert.ok(toBibTeX([{title:'Unknown record',booktitle:'Collected works'}]).startsWith('@misc{'));
+  for(const type of ['article-journal','JournalArticle','review-article']){
+    const paper={title:'Paper',publication_type:type,journal:'Journal of Methods'};
+    assert.ok(toBibTeX([paper]).startsWith('@article{'));
+    assert.ok(toRIS([paper]).startsWith('TY  - JOUR'));
+  }
+  assert.ok(toBibTeX([{title:'Paper',journal:'Journal of Methods'}]).startsWith('@article{'));
+});
+
+test('index names in explicit journal or container fields are never exported as publication venues',()=>{
+  for(const name of ['Crossref','OpenAlex','PubMed','arXiv','Europe PMC','Semantic Scholar','Web of Science']){
+    const record={title:'Paper',journal:name,venue:name,container_title:name,source:name};
+    assert.match(toBibTeX([record]),/^@misc\{/);
+    assert.doesNotMatch(toBibTeX([record]),/journal = /);
+    assert.doesNotMatch(toRIS([{...record,type:'journal-article'}]),/T2  - /);
+    assert.doesNotMatch(toBibTeX([{...record,type:'book-chapter',booktitle:name}]),/booktitle = /);
+    assert.match(toBibTeX([{...record,publication_title:'Journal of Methods'}]),/journal = \{Journal of Methods\}/);
+  }
+});
+test('conflicting explicit publication classifications remain generic; aliases agree',()=>{
+  for(const [type,publication_type] of [['journal-article','preprint'],['book','journal-article'],['conference-paper','book-chapter'],['unknown','journal-article']]){
+    const record={title:'Study',type,publication_type,journal:'Journal of Methods'};
+    assert.match(toBibTeX([record]),/^@misc\{/);assert.match(toRIS([record]),/^TY  - GEN/);
+    assert.doesNotMatch(toBibTeX([record]),/journal = |booktitle = /);
+  }
+  for(const record of [
+    {type:'journal-article',publication_type:'article-journal',journal:'Journal of Methods'},
+    {type:' ',publication_type:'journal-article',journal:'Journal of Methods'},
+  ])assert.match(toBibTeX([{title:'Study',...record}]),/^@article\{/);
+  assert.match(toBibTeX([{title:'Study',type:{},journal:'Journal of Methods'}]),/^@misc\{/);
+  assert.match(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/^@article\{/);
+  assert.doesNotMatch(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/journal = /);
 });

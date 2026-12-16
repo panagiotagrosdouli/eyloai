@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
-const FORBIDDEN = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw']);
+// Read-only connector inventory, 2026-11-27: production EYLO, legacy forbidden ref, and inactive unrelated job project.
+const FORBIDDEN = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw', 'eqgukmgmmbpxjstleipe']);
 export function verifyStagingConfig(env) {
   const ref = String(env.EYLO_STAGING_SUPABASE_REF || '').trim();
   const errors = [];
@@ -10,10 +11,17 @@ export function verifyStagingConfig(env) {
   if (env.EYLO_ENVIRONMENT !== 'staging' || env.VERCEL_ENV === 'production') errors.push('This configuration is for staging/Preview only.');
   if (env.VITE_SUPABASE_USE_PROXY === 'true') errors.push('Staging must use its own Supabase URL directly. Disable the legacy production proxy.');
   const publicKey = String(env.VITE_SUPABASE_ANON_KEY || '');
-  if (!publicKey || publicKey.startsWith('sb_secret_')) errors.push('A public staging Supabase key is required; never use a server key in VITE variables.');
-  if (publicKey.split('.').length === 3) {
-    try { if (JSON.parse(Buffer.from(publicKey.split('.')[1], 'base64url').toString()).role !== 'anon') errors.push('The legacy browser key must have the anon role.'); }
-    catch { errors.push('The legacy public key is malformed.'); }
+  // This checks format and legacy claims, not signatures or key ownership.
+  // Opaque publishable keys cannot be bound to a project offline.
+  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(publicKey)) {
+    const segments = publicKey.split('.');
+    try {
+      if (segments.length !== 3 || segments.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) throw new Error('Invalid JWT shape');
+      const header = JSON.parse(Buffer.from(segments[0], 'base64url').toString('utf8'));
+      const claims = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
+      if (typeof header?.alg !== 'string' || !header.alg.trim() || header.alg.toLowerCase() === 'none'
+        || claims?.role !== 'anon' || claims?.ref !== ref) throw new Error('Invalid public-key claims');
+    } catch { errors.push('Use a valid publishable key or legacy anon JWT for the exact staging project; server and unrelated keys are forbidden.'); }
   }
   return { ok: errors.length === 0, errors, projectRef: ref };
 }

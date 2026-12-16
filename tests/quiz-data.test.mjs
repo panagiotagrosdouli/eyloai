@@ -38,3 +38,15 @@ test('server grade is verified against selected answers and saved question IDs',
   assert.throws(() => validateQuizAttempt([{ ...result, answers: [{ ...result.answers[0], selected_index: 3 }, ...result.answers.slice(1)] }], questions, submitted), /match/);
   assert.throws(() => validateQuizAttempt([{ ...result, correct_count: 3 }], questions, submitted), /score/);
 });
+
+
+test('quiz validation never coerces empty or malformed choices into the first answer', () => {
+  for (const value of [null, undefined, false, true, '', ' ', [], {}, '00', ' 0']) {
+    assert.throws(() => buildQuizAnswers([{ id: 'q1' }], { q1: value }), /every quiz question/);
+    assert.throws(() => normalizeQuizQuestions([{ ...sample()[0], correct_index: value }, ...sample().slice(1)]), /invalid/);
+  }
+  assert.deepEqual(buildQuizAnswers([{ id: 'q1' }], { q1: '0' }), [{ question_id: 'q1', selected_index: 0 }]);
+  assert.throws(() => normalizeQuizQuestions([{ ...sample()[0], prompt: {} }, ...sample().slice(1)]), /invalid/);
+  assert.throws(() => normalizeQuizQuestions([{ ...sample()[0], options: [1, 'B', 'C', 'D'] }, ...sample().slice(1)]), /invalid/);
+  assert.throws(() => buildQuizAnswers([{ id: 'q1' }], Object.create({ q1: 0 })), /every quiz question/);
+});

@@ -121,25 +121,68 @@ try {
   });
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  await screenshot(page, "company-landing-desktop");
+  if (process.env.EYLO_E2E_ARTIFACT_DIR)
+    await page.locator("#ecosystem").screenshot({
+      path: path.join(
+        process.env.EYLO_E2E_ARTIFACT_DIR,
+        "product-ecosystem-desktop.png",
+      ),
+    });
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.match(
     await page.getByRole("heading", { level: 1 }).innerText(),
-    /A better way to\s*explore research/,
+    /Your research,\s*all in one place/,
   );
   assert.equal(
     await page.locator('link[rel="canonical"]').getAttribute("href"),
     "https://panagiotagrosdouli.github.io/eyloai/",
   );
+  const sitemap = await page.request.get(base + "sitemap.xml");
+  assert.equal(sitemap.ok(), true);
+  const sitemapBody = await sitemap.text();
+  assert.match(sitemapBody, /<loc>https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/academics\/<\/loc>/);
+  assert.doesNotMatch(sitemapBody, /eyloai\.vercel\.app/);
+  const routeHtml = await page.request.get(base + "company/vision/");
+  assert.equal(routeHtml.ok(), true);
+  assert.match(await routeHtml.text(), /<title>Our vision \| EYLO<\/title>/);
+  const robots = await page.request.get(base + "robots.txt");
+  assert.match(await robots.text(), /Sitemap: https:\/\/panagiotagrosdouli\.github\.io\/eyloai\/sitemap\.xml/);
+  const favicon = page.locator('link[rel="icon"]');
+  assert.equal(await favicon.getAttribute("href"), "/eyloai/brand/eylo-mark.svg");
+  const iconResponse = await page.request.get(new URL("/eyloai/brand/eylo-mark.svg", base).href);
+  assert.equal(iconResponse.ok(), true);
+  assert.match(await iconResponse.text(), /<svg[\s\S]*<title id="title">EYLO<\/title>/);
   for (const heading of [
-    "Less scattered.",
-    "Your questions.",
-    "Different starting points.",
-    "Built around evidence.",
+    "Find it. Think it through. Move it forward.",
+    "Explore the EYLO ecosystem.",
+    "Your research keeps its thread.",
+    "Students. Academics. Researchers.",
+    "Start exploring. Keep moving.",
   ])
     assert.ok(
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
         0,
     );
+  const ecosystem = page.locator("#ecosystem");
+  const productLinks = [
+    ["Research", "/discover"],
+    ["Researchers", "/academics"],
+    ["Opportunities", "/careers"],
+    ["Workspace", "/register?from=%2Fprojects"],
+    ["Library", "/register?from=%2Flibrary"],
+    ["Learning", "/register?from=%2Flearn"],
+  ];
+  for (const [title, destination] of productLinks) {
+    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " ") });
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
+  }
+  assert.equal(await ecosystem.getByRole("link").count(), 8);
+  assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
+  assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
+  assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);
+  await screenshot(page, "company-landing-product-entry");
   for (const link of await page.locator('a[href^="#"]').all()) {
     const href = await link.getAttribute("href");
     assert.equal(
@@ -184,6 +227,18 @@ try {
   assert.equal(await question.evaluate((el) => el.parentElement.open), false);
   assert.equal(authRequests, 0, "public company landing never calls Auth");
   await screenshot(page, "company-landing-desktop");
+  // First visits have no fixed appearance chooser covering the research UI.
+  assert.equal(await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(), 0);
+  // Respect the current system preference and let the visitor switch explicitly.
+  const dayToggle = page.getByRole("button", { name: "Switch to day mode", exact: true });
+  if (await dayToggle.count()) await dayToggle.click();
+  else {
+    await page.getByRole("button", { name: "Switch to night mode", exact: true }).click();
+    await dayToggle.click();
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("light")), true);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("eylo_prefs")).theme), "light");
+  assert.equal(await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(), 0);
   // Theme uses the canonical preference and survives route changes and reloads.
   await page
     .getByRole("button", { name: "Switch to night mode", exact: true })
@@ -213,6 +268,8 @@ try {
   );
   await screenshot(page, "company-landing-night");
   await page.reload();
+  assert.equal(await page.getByRole("complementary", { name: "Choose your EYLO appearance" }).count(), 0,
+    "existing saved preference suppresses first-visit chooser");
   await page
     .getByRole("button", { name: "Switch to day mode", exact: true })
     .waitFor();
@@ -241,6 +298,14 @@ try {
         .evaluate((el) => getComputedStyle(el).backgroundColor),
       "rgb(16, 29, 44)",
     );
+    if (route === "contact") {
+      await page.getByText("Message delivery is not enabled right now.").waitFor();
+      assert.equal(await page.getByRole("button", { name: "Send your message" }).isDisabled(), true);
+      const retry = page.getByRole("button", { name: "Check availability again" });
+      await retry.click();
+      await page.getByText("Message delivery is not enabled right now.").waitFor();
+      assert.equal(await page.getByRole("button", { name: "Send your message" }).isDisabled(), true);
+    }
     if (route === "plans") {
       await page.getByText("$19", { exact: true }).waitFor();
       await page
@@ -282,6 +347,46 @@ try {
   await page
     .getByRole("button", { name: "Switch to day mode", exact: true })
     .click();
+  for (const width of [1920, 1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const horizontalLayout = await page.evaluate(() => ({
+      innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      overflowingElements: [...document.querySelectorAll("body *")]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            tag: element.tagName.toLowerCase(),
+            id: element.id || undefined,
+            className:
+              typeof element.className === "string"
+                ? element.className.slice(0, 120)
+                : undefined,
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          };
+        })
+        .filter(
+          (element) =>
+            element.right > innerWidth + 1 ||
+            element.left < -1 ||
+            element.scrollWidth > element.clientWidth + 1,
+        )
+        .slice(0, 12),
+    }));
+    assert.ok(
+      horizontalLayout.documentWidth <= horizontalLayout.innerWidth + 1,
+      "no root overflow at " + width + ": " + JSON.stringify(horizontalLayout),
+    );
+  }
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -310,7 +415,7 @@ try {
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     await page
       .getByRole("navigation", { name: "Mobile navigation", exact: true })
-      .getByRole("link", { name: "Meet EYRA", exact: true })
+      .getByRole("link", { name: "Products", exact: true })
       .click();
     assert.equal(
       await page
@@ -318,7 +423,7 @@ try {
         .getAttribute("aria-expanded"),
       "false",
     );
-    assert.equal(new URL(page.url()).hash, "#eyra");
+    assert.equal(new URL(page.url()).hash, "#ecosystem");
     for (const tab of ["Workspace", "EYRA", "Discover"]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       assert.ok(
@@ -340,10 +445,10 @@ try {
       );
       await screenshot(page, "company-landing-mobile-night");
       if (process.env.EYLO_E2E_ARTIFACT_DIR)
-        await page.locator("#premium").screenshot({
+        await page.locator("#ecosystem").screenshot({
           path: path.join(
             process.env.EYLO_E2E_ARTIFACT_DIR,
-            "premium-mobile-night.png",
+            "product-ecosystem-mobile-night.png",
           ),
         });
       await page
@@ -351,6 +456,13 @@ try {
         .click();
       await page.evaluate(() => window.scrollTo(0, 0));
       await screenshot(page, "company-landing-mobile");
+      if (process.env.EYLO_E2E_ARTIFACT_DIR)
+        await page.locator("#ecosystem").screenshot({
+          path: path.join(
+            process.env.EYLO_E2E_ARTIFACT_DIR,
+            "product-ecosystem-mobile.png",
+          ),
+        });
     }
   }
   await page.goto(base);
@@ -388,9 +500,23 @@ try {
         .getAttribute("src")
     ).startsWith("/eyloai/brand/"),
   );
+  await page.goto(`${base}#ecosystem`);
+  await page
+    .locator("#ecosystem")
+    .getByRole("link", { name: /^Workspace / })
+    .click();
+  await page
+    .getByRole("heading", {
+      name: "Create your private workspace",
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/register");
+  assert.equal(new URL(page.url()).searchParams.get("from"), "/projects");
   await page.goto(base);
   await page
-    .getByRole("link", { name: "Create your workspace", exact: true })
+    .getByRole("navigation", { name: "The platform", exact: true })
+    .getByRole("link", { name: "Create a workspace", exact: true })
     .click();
   await page
     .getByRole("heading", {
@@ -405,6 +531,19 @@ try {
     .first()
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
+  await page.goto(base);
+  const eyraEntry = page.getByRole("link", { name: "Open EYRA", exact: true }).filter({ visible: true });
+  await eyraEntry.waitFor({ state: "visible" });
+  assert.equal(await eyraEntry.count(), 1);
+  await eyraEntry.click();
+  await page.getByRole("heading", { name: "Create your private workspace", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/eyloai/register");
+  assert.equal(new URL(page.url()).searchParams.get("from"), "/home?eyra=open");
+  await page.goto(base);
+  const researchInput = page.getByRole("searchbox", { name: "What are you researching?" });
+  await researchInput.fill("climate & health");
+  await researchInput.press("Enter");
+  await page.waitForURL(url => url.pathname === "/eyloai/discover" && url.searchParams.get("q") === "climate & health");
   await page.evaluate(() =>
     localStorage.setItem(
       "eylo_prefs",

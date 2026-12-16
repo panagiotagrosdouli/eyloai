@@ -13,7 +13,7 @@ The first release is a research workspace, not a claim that all 77 products are 
 
 Use `docs/release/market-readiness-evidence.json` as a NOT_RUN template. Produce actual acceptance artifacts outside the checked-in template for the exact candidate commit; reports can live under `docs/release/evidence/` or reference exact GitHub Actions runs. A report containing its own commit should be generated after checkout/testing and kept as an artifact, not committed with a self-referential SHA.
 
-For every gate provide PASS only after execution, the required scope, exact commit, UTC execution time, artifact reference, accountable reviewer and all required assertions. Hosted reports must name the same independently verified staging ref and Vercel project. Isolation/media/privacy need two distinct disposable users. Research needs at least five sufficiently covered real-provider queries plus independent human review of those queries. Stripe must explicitly report test_mode=true and livemode=false. All gates require current evidence within 7 days. These are compatibility checks on reviewed reports, not cryptographic attestations or independent reruns.
+For every gate provide PASS only after execution, the required scope, exact commit, UTC execution time, artifact reference, accountable reviewer and all required assertions. Hosted reports must name the same independently verified staging ref, Vercel project and immutable Preview deployment ID (`target.vercel_deployment_id` and the matching report `vercel_deployment_id`). A rebuilt Preview is a new deployment even when the source SHA is unchanged: rerun hosted checks on that specific deployment. The JSON result preserves the reported outcome (`PASS`, `FAIL`, `BLOCKED`, or `NOT_RUN`) separately from the gate’s evidence verdict (`VERIFIED` or `BLOCKED`). Isolation/media/privacy need two distinct disposable users. Research needs at least five sufficiently covered real-provider queries plus independent human review of those queries. Stripe must explicitly report test_mode=true and livemode=false. All gates require current evidence within 7 days. These are compatibility checks on reviewed reports, not cryptographic attestations or independent reruns. Both release readiness CLIs require a clean exact Git checkout before returning READY_FOR_OWNER_REVIEW. Keep candidate evidence outside the checkout (for example an absolute path in a separate artifact directory). Staged, unstaged and untracked changes block owner review. Ignored build output and local configuration are not attested by this hygiene check; independently verify the deployment and artifacts.
 
 ```sh
 npm run check
@@ -28,7 +28,7 @@ npm run release:readiness -- /path/to/real-candidate-evidence.json
 
 Local fixtures, disposable PostgreSQL, hosted staging, real public-provider calls, human review and production observations are different scopes. Do not relabel one as another. A complete compatibility result is READY_FOR_OWNER_REVIEW, not permission to deploy. Production migrations/promotion and live payments require a separately reviewed rollout, backup/recovery plan and explicit owner authorization.
 
-## Current constraints
+## Historical constraints (2026-11-14)
 
 - Connected Supabase access still excludes live EYLO and no separate staging project is connected.
 - The connected Vercel team lists no EYLO project; project and deployment logs return404. Earlier quota failures do not establish the cause of later deployment failures.
@@ -39,7 +39,23 @@ Local fixtures, disposable PostgreSQL, hosted staging, real public-provider call
 
 ## Public deployment identity probe
 
-Run `NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 npm run release:probe` in this managed environment (or `npm run release:probe` with direct network access). It only GETs public release, deployment-status and capabilities JSON and expects the current checkout SHA. A feature checkout is intentionally different from deployed main. HTTP200 HTML, missing/mismatched SHAs or disabled AI/contact/billing fail the probe. Even a pass does not prove ownership, hosted acceptance or market readiness. The latest explicit-main comparison matched `efbb07251ffced13ff3fabf6d1ee83eabad3129a` in both JSON endpoints but failed the capability requirements. Earlier SPA HTML failures are historical.
+Use the two-request path, which does not use scholarly discovery quota, to compare the public browser manifest and
+server provenance with any exact reviewed SHA, without checking out that commit:
+
+```sh
+NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 npm run release:probe -- --identity-only --commit <40-character-sha>
+```
+
+Omit `--commit` to use the current checkout. The default `npm run release:probe`
+also checks public capabilities and performs one scholarly smoke query, which
+consumes standard discovery quota. Use `--without-billing` for the non-paying
+pilot smoke scope (adapted from [#597](https://github.com/panagiotagrosdouli/eyloai/pull/597));
+this leaves AI, contact, and discovery checks enabled and does not change any
+billing settings. An identity-only report returns null for unexecuted capability
+and discovery checks. Mismatched SHAs, redirects, or HTML in place of JSON
+never establish deployment identity. Neither mode proves hosted account
+isolation, market readiness, or authorizes a release.
+
 
 ## Hosted discovery503: owner-side configuration checks
 

@@ -3,7 +3,8 @@
 import { normalizeMeetingLink } from './meeting-links.mjs';
 
 const escapeCalendar = value => String(value || '')
-  .replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n')
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+  .replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n')
   .replace(/,/g, '\\,').replace(/;/g, '\\;');
 
 export function createMeetingCalendarDraft(meeting) {
@@ -32,7 +33,7 @@ export function createMeetingCalendarDraft(meeting) {
     `UID:${uid}`, `DTSTAMP:${now}`,
     `DTSTART:${utcStamp(start)}`, `DTEND:${utcStamp(end)}`,
     `SUMMARY:${escapeCalendar(meeting.title || 'EYLO proposed meeting')}`,
-    `DESCRIPTION:${escapeCalendar([meeting.agenda, 'Proposed meeting only. Confirmation required.'].filter(Boolean).join('\\n'))}`,
+    `DESCRIPTION:${escapeCalendar([meeting.agenda, 'Proposed meeting only. Confirmation required.'].filter(Boolean).join('\n'))}`,
     `LOCATION:${escapeCalendar(meetingLink)}`,
     'STATUS:TENTATIVE', 'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');

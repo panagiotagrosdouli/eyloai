@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown,
+  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt,
 } from '../src/lib/notes-domain.mjs';
 import { splitPayload } from '../src/services/entity-serialization.js';
 
@@ -55,7 +55,7 @@ test('authenticated Notes repository uses the private search RPC and owner-scope
   assert.match(repository, /Note: \{ table: 'notes' \}/);
   assert.match(repository, /rpc\('search_notes'/);
   assert.match(repository, /from\('note_versions'\)[\s\S]*\.eq\('user_id', user\.id\)/);
-  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate\)/);
+  assert.match(repository, /updateIfUnchanged\(entityId, patch, expectedUpdatedDate, expectedOwnerId = null\)/);
   assert.deepEqual(splitPayload({ title: 'Example', version: 99 }), { data: { title: 'Example' } });
 });
 
@@ -72,4 +72,43 @@ test('Notes page exposes saved CRUD, project links, full-text search, history an
   assert.match(page, /saveNoteRef\.current\?\.\(null, true\)/);
   assert.match(page, /Recovered this note’s unsynced browser-tab draft/);
   assert.match(app, /path="\/notes" element=\{<Notes \/>\}/);
+});
+
+
+test('notes search and workspace refresh share latest-request protection', () => {
+  assert.equal((page.match(/const epoch = \+\+listEpochRef\.current/g) || []).length, 2);
+  assert.match(page, /const query = queryRef\.current/);
+  assert.match(page, /query \? base44\.entities\.Note\.search\(query, 100, ownerId\)/);
+  assert.match(page, /ownerId !== ownerRef\.current \|\| epoch !== listEpochRef\.current/);
+  assert.match(page, /epoch === listEpochRef\.current\) setLoading\(false\)/);
+  assert.match(page, /const clearSearch = \(\) => \{\s*queryRef\.current = ''/);
+});
+
+test('bounded browser drafts always require review and reject malformed recovered editor fields', () => {
+  const value = { version: 1, editor: { title: 'Draft', content: 'Research', tags: ['science'], project_id: '' }, tagInput: 'science' };
+  assert.deepEqual(parseNoteRecovery(value), { editor: value.editor, tagInput: 'science', uncertain: false, requiresReview: true });
+  assert.equal(parseNoteRecovery({ ...value, uncertain: true }).uncertain, true);
+  for (const bad of [null, { ...value, version: 2 }, { ...value, editor: { ...value.editor, content: {} } }, { ...value, editor: { ...value.editor, title: 'a'.repeat(201) } }, { ...value, tagInput: 'a'.repeat(1301) }]) assert.equal(parseNoteRecovery(bad), null);
+});
+test('auto-save is limited to already-created, dirty and unpaused notes', () => {
+  const ready = { noteId: 'note-a', dirty: true, paused: false, saving: false, title: 'Research' };
+  assert.equal(canAutoSaveNote(ready), true);
+  for (const change of [{ noteId: null }, { dirty: false }, { paused: true }, { saving: true }, { title: ' ' }]) assert.equal(canAutoSaveNote({ ...ready, ...change }), false);
+  assert.match(page, /automatic && \(!selected\?\.id \|\| pauseRef.current\)/);
+  assert.match(page, /dispatched = true;[\s\S]*?uncertain: true[\s\S]*?await base44.entities.Note.updateIfUnchanged/);
+  assert.match(page, /if \(dispatched\) \{\s*pauseSaving\(true\)/);
+  assert.match(page, /Reload latest saved note for comparison/);
+});
+
+test('note save receipts must confirm exact persisted fields before recovery is cleared', () => {
+  const intended = normalizeNote({ title: ' Draft ', content: 'Research', tags: 'Methods', project_id: '' });
+  const saved = { ...intended, id: 'note-a', version: 2, updated_date: '2026-12-13T10:00:00Z' };
+  assert.equal(verifyNoteSaveReceipt(saved, intended, 'note-a'), saved);
+  assert.equal(verifyNoteSaveReceipt(saved, intended), saved);
+  for (const patch of [{ id: 'note-b' }, { title: 'Other' }, { content: '' }, { tags: [] }, { project_id: 'other' }, { version: 0 }, { updated_date: 'invalid' }]) {
+    assert.throws(() => verifyNoteSaveReceipt({ ...saved, ...patch }, intended, 'note-a'), /could not be confirmed/);
+  }
+  assert.throws(() => verifyNoteSaveReceipt(null, intended), /could not be confirmed/);
+  assert.ok(page.indexOf('verifyNoteSaveReceipt(saved, savePayload, targetId)') < page.indexOf('if (!newerEditsExist)'));
+  assert.match(page, /else if \(automatic\) \{\s*pauseSaving\(true\)/);
 });

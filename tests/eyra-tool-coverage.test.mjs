@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DIRECTORY as directory } from '../src/lib/product-directory.mjs';
+import { PROJECT_TOOLS as registry } from '../server/eyra-tool-registry.mjs';
+import { buildToolCoverage } from '../server/eyra-tool-coverage.mjs';
+test("inventory counts partition the real catalog",()=>{const r=buildToolCoverage(directory,registry);assert.equal(r.directoryEntries,directory.length);assert.equal(r.mappedEntries+r.unmappedEntries,r.directoryEntries);assert.equal(r.mappedFunctions+r.unmappedFunctions.length,r.declaredFunctions);});
+test("four queue-policy candidates are read-only",()=>{const r=buildToolCoverage(directory,registry);const q=r.entries.flatMap(e=>e.tools.filter(t=>t.queuePolicyCandidate));assert.equal(q.length,4);assert.equal(q.every(t=>t.kind==='read'),true);});
+test("writes explicitly require confirmation and are never queue candidates",()=>{const r=buildToolCoverage(directory,registry);const w=r.entries.flatMap(e=>e.tools.filter(t=>t.kind==='write_requires_confirmation'));assert.equal(w.length,2);assert.equal(w.every(t=>!t.queuePolicyCandidate),true);});
+test("unmapped product does not imply execution",()=>{const r=buildToolCoverage(directory,registry);const e=r.entries.find(e=>e.slug==='admin');assert.equal(e.coverage,'not_mapped');assert.equal(e.tools.length,0);});
+test("duplicate slugs and names are rejected",()=>{assert.throws(()=>buildToolCoverage([...directory,directory[0]],registry),/INVALID_DIRECTORY_SLUG/);assert.throws(()=>buildToolCoverage(directory,[...registry,registry[0]]),/INVALID_REGISTRY_NAME/);});
+test("removed mapped surface or function fails closed",()=>{assert.throws(()=>buildToolCoverage(directory.filter(e=>e.slug!=='projects'),registry),/STALE_COVERAGE_MAPPING/);assert.throws(()=>buildToolCoverage(directory,registry.filter(e=>e.name!=='project.list')),/STALE_COVERAGE_MAPPING/);});
+test("new declared function stays unmapped",()=>{const r=buildToolCoverage(directory,[...registry,{name:'future.write'}]);assert.equal(r.unmappedFunctions.includes('future.write'),true);});

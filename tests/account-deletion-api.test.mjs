@@ -7,8 +7,9 @@ const env = {
   EYLO_ENVIRONMENT: "staging",
   EYLO_STAGING_SUPABASE_REF: "abcdefghijklmnopqrst",
   EYLO_STAGING_CONFIRMED_REF: "abcdefghijklmnopqrst",
+  SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
   VITE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
-  VITE_SUPABASE_ANON_KEY: "public-fixture",
+  VITE_SUPABASE_ANON_KEY: "sb_publishable_fixture",
   SUPABASE_SECRET_KEY: "sb_secret_fixture_not_real",
   EYLO_PRIVACY_DELETION_ENABLED: "true",
   EYLO_PRIVACY_WORKER_SECRET: "worker-fixture-secret-only-".repeat(2),
@@ -188,6 +189,7 @@ test("deletion stays disabled for production, forbidden refs, unconfirmed stagin
     { STRIPE_WEBHOOK_SECRET: "whsec_fixture_not_real" },
     { EYLO_ENVIRONMENT: "production" },
     { EYLO_STAGING_CONFIRMED_REF: "" },
+    { VITE_SUPABASE_ANON_KEY: "public-fixture" },
     { EYLO_PRIVACY_WORKER_SECRET: "" },
     { EYLO_PRIVACY_DELETION_ENABLED: "false" },
     {

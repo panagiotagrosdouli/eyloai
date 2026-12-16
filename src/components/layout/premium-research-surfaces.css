@@ -1,0 +1,36 @@
+/* ATHENA — shared publication, research desk and project surfaces. */
+.premium-page-banner, .premium-results-header {
+  background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-left:4px solid hsl(var(--primary));
+  padding:clamp(1.125rem,3vw,2rem); border-radius:1.125rem; box-shadow:0 12px 32px -28px hsl(var(--foreground) / .3);
+}
+.premium-results-title { font-size:clamp(1.375rem,2.4vw,2.125rem); line-height:1.2; letter-spacing:-.04em; overflow-wrap:anywhere; }
+.premium-discovery-results { max-width:74rem; }
+.premium-publication-card { border-radius:1.125rem; border-left:3px solid hsl(var(--primary) / .4); padding:clamp(1rem,2.5vw,1.5rem); box-shadow:0 12px 30px -27px hsl(var(--foreground) / .3); min-width:0; }
+.premium-publication-card .premium-publication-title { font-family:var(--font-heading); font-size:clamp(1rem,1.45vw,1.2rem); font-weight:650; line-height:1.4; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.premium-publication-card p { overflow-wrap:anywhere; }
+.premium-library-metric { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.25rem .875rem; align-items:center; text-align:left; border-radius:1rem; padding:1rem 1.25rem; }
+.premium-library-metric > div:first-child { grid-row:span 2; width:2.75rem; height:2.75rem; margin:0; }
+.premium-library-metric > div:nth-child(2) { font-size:1.6rem; line-height:1.1; }
+.premium-tabstrip { padding:.375rem; border:1px solid hsl(var(--border)); border-radius:.875rem; background:hsl(var(--card)); gap:.25rem; }
+.premium-tabstrip button { min-height:2.75rem; border-radius:.625rem; border:0; margin:0; }
+.premium-tabstrip button[aria-pressed="true"] { background:hsl(var(--primary) / .12); font-weight:700; }
+.premium-paper-reader { border:1px solid hsl(var(--border)); border-radius:.875rem; background:hsl(var(--muted) / .45); padding:.875rem; }
+.premium-reader-heading { display:flex; align-items:flex-start; gap:.625rem; color:hsl(var(--primary)); margin-bottom:.75rem; }
+.premium-reader-heading h5 { color:hsl(var(--foreground)); font-weight:700; font-size:.875rem; }
+.premium-reader-heading p { color:hsl(var(--muted-foreground)); font-size:.75rem; line-height:1.4; }
+.premium-paper-reader button, .premium-paper-reader select { min-height:2.75rem; }
+.premium-reader-evidence-grid > div { background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-radius:.625rem; padding:.75rem; }
+.premium-projects-page { max-width:74rem; }
+.premium-project-card { display:flex; flex-direction:column; min-width:0; background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-radius:1.125rem; box-shadow:0 12px 32px -28px hsl(var(--foreground) / .3); }
+.premium-project-card-main { flex:1; border:0; background:transparent; padding:1.25rem; }
+.premium-project-mark { display:grid; width:2.75rem; height:2.75rem; place-items:center; border-radius:.875rem; background:hsl(var(--primary) / .10); color:hsl(var(--primary)); margin-block:.75rem; }
+.premium-project-title { font-size:1.125rem; font-weight:650; overflow-wrap:anywhere; }
+.premium-project-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; border-top:1px solid hsl(var(--border)); padding:.75rem 1rem; background:hsl(var(--muted) / .20); border-radius:0 0 1.125rem 1.125rem; }
+.premium-project-card-actions > a { margin:0; min-height:2.75rem; }
+.premium-project-remove { margin-left:auto; }
+@media (max-width:639px) {
+  .premium-publication-layout { flex-direction:column; align-items:stretch; }
+  .premium-publication-layout > div:last-child { align-self:flex-end; }
+  .premium-page-banner > div, .premium-results-header > div { min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) { .premium-publication-card,.premium-project-card { transition:none; } }

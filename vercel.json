@@ -2,9 +2,45 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
+  "ignoreCommand": "node scripts/check-vercel-supabase-environment.mjs --vercel-ignore",
   "outputDirectory": "dist",
   "installCommand": "npm ci --no-audit --no-fund",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=(), payment=(self)"
+        }
+      ]
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/api/general-jobs",
+      "destination": "/api/system?endpoint=general-jobs"
+    },
+    {
+      "source": "/api/euraxess",
+      "destination": "/api/system?endpoint=euraxess"
+    },
     {
       "source": "/api/account-deletion",
       "destination": "/api/system?endpoint=account-deletion"
@@ -30,8 +66,44 @@
       "destination": "/api/system?endpoint=deployment-status"
     },
     {
-      "source": "/supabase/:path*",
-      "destination": "https://kbzjngpzxpniaumlupaa.supabase.co/:path*"
+      "source": "/discover",
+      "destination": "/discover/index.html"
+    },
+    {
+      "source": "/academics",
+      "destination": "/academics/index.html"
+    },
+    {
+      "source": "/careers",
+      "destination": "/careers/index.html"
+    },
+    {
+      "source": "/start",
+      "destination": "/start/index.html"
+    },
+    {
+      "source": "/plans",
+      "destination": "/plans/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/company",
+      "destination": "/company/index.html"
+    },
+    {
+      "source": "/company/what-we-do",
+      "destination": "/company/what-we-do/index.html"
+    },
+    {
+      "source": "/company/vision",
+      "destination": "/company/vision/index.html"
+    },
+    {
+      "source": "/company/careers",
+      "destination": "/company/careers/index.html"
     },
     {
       "source": "/((?!api(?:/|$)).*)",

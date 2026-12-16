@@ -12,24 +12,25 @@ export const blankSheet = () => ({
 export function validateSheet(sheet) {
   if (
     !sheet ||
+    typeof sheet !== "object" || Array.isArray(sheet) ||
     sheet.version !== 1 ||
     typeof sheet.title !== "string" ||
     sheet.title.length > 160 ||
     !Array.isArray(sheet.headers) ||
     !sheet.headers.length ||
     sheet.headers.length > 12 ||
-    new Set(sheet.headers.map((h) => String(h).toLowerCase())).size !==
-      sheet.headers.length ||
-    sheet.headers.some(
+    Array.from(sheet.headers).some(
       (h) => typeof h !== "string" || !h.trim() || h.length > 100,
     ) ||
+    new Set(sheet.headers.map((h) => h.toLowerCase())).size !==
+      sheet.headers.length ||
     !Array.isArray(sheet.rows) ||
     sheet.rows.length > 100 ||
-    sheet.rows.some(
+    Array.from(sheet.rows).some(
       (row) =>
         !Array.isArray(row) ||
         row.length !== sheet.headers.length ||
-        row.some((cell) => typeof cell !== "string" || cell.length > 500),
+        Array.from(row).some((cell) => typeof cell !== "string" || cell.length > 500),
     )
   )
     throw new Error(
@@ -64,13 +65,14 @@ export function evaluateSheetCell(sheet, row, column) {
     const id = `${r}:${c}`;
     if (stack.has(id)) return "#CYCLE!";
     if (memo.has(id)) return memo.get(id);
-    const raw = sheet.rows[r][c];
+    const raw = sheet.rows[r]?.[c];
+    if (typeof raw !== "string") return "#VALUE!";
     if (!raw.startsWith("=")) {
       memo.set(id, raw);
       return raw;
     }
     const match =
-      /^=(SUM|AVERAGE|MIN|MAX)\(([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i.exec(
+      /^=(SUM|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT)\(([A-L])(\d{1,3}):([A-L])(\d{1,3})\)$/i.exec(
         raw,
       );
     if (!match) return "#FORMULA!";
@@ -97,14 +99,16 @@ export function evaluateSheetCell(sheet, row, column) {
           break outer;
         }
         if (!value) continue;
+        const number = Number(value);
         if (
-          !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) ||
-          !Number.isFinite(Number(value))
+          !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
+          !Number.isFinite(number) ||
+          (number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]))
         ) {
           failure = "#VALUE!";
           break outer;
         }
-        values.push(Number(value));
+        values.push(number);
       }
     stack.delete(id);
     if (failure) {
@@ -112,7 +116,24 @@ export function evaluateSheetCell(sheet, row, column) {
       return failure;
     }
     const op = match[1].toUpperCase();
+    if (op === "COUNT") return String(values.length);
     if (!values.length) return op === "SUM" ? "0" : "#EMPTY!";
+    if (op === "MEDIAN") {
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      const median = sorted.length % 2 ? sorted[middle]
+        : sorted[middle - 1] / 2 + sorted[middle] / 2;
+      return Number.isFinite(median) ? String(median) : "#VALUE!";
+    }
+    if (op === "PRODUCT") {
+      let result = 1;
+      for (const value of values) {
+        const next = result * value;
+        if (!Number.isFinite(next) || (next === 0 && result !== 0 && value !== 0)) return "#VALUE!";
+        result = next;
+      }
+      return String(result);
+    }
     const result =
       op === "SUM"
         ? values.reduce((a, b) => a + b, 0)
@@ -131,7 +152,7 @@ export function sheetCsv(sheet, evaluated = false) {
   validateSheet(sheet);
   const cell = (value) => {
     let text = String(value);
-    if (/^[\s\uFEFF]*[=+@\t\r-]/u.test(text)) text = "'" + text;
+    if (/^[\s\uFEFF]*[=+@\t\r\n-]/u.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   };
   return (

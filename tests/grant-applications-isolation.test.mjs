@@ -95,3 +95,28 @@ test('migration enforces owner scoped parent references, pair uniqueness, RLS, a
   assert.match(sql, /auth\.uid\(\)\) = user_id/i);
   assert.match(sql, /version integer not null default 1/i);
 });
+
+
+test('grant application reads and writes reject unverified owner, pair and version receipts', async () => {
+  const valid = { id: 'application-1', user_id: 'user-1', saved_opportunity_id: 'opportunity-1', project_id: 'project-a', version: 1 };
+  let receipt = valid;
+  const builder = {
+    select() { return this; }, insert() { return this; }, update() { return this; },
+    eq() { return this; }, async single() { return { data: receipt, error: null }; },
+    async maybeSingle() { return { data: receipt, error: null }; },
+  };
+  const repo = createGrantApplicationRepository({ from: () => builder }, 'user-1');
+  const input = { opportunityId: 'opportunity-1', projectId: 'project-a', status: 'drafting', notes: '', draft: null };
+  for (const patch of [{ user_id: 'foreign' }, { project_id: 'project-b' }, { saved_opportunity_id: 'other' }, { version: 0 }, { id: null }]) {
+    receipt = { ...valid, ...patch };
+    await assert.rejects(repo.get(input.opportunityId, input.projectId), /could not be verified/);
+    await assert.rejects(repo.save(input), /could not be verified/);
+  }
+  receipt = null;
+  assert.equal(await repo.get(input.opportunityId, input.projectId), null);
+  await assert.rejects(repo.save(input), /could not be verified/);
+  receipt = valid;
+  await assert.rejects(repo.save({ ...input, expectedVersion: 1 }), /could not be verified/);
+  receipt = { ...valid, version: 2 };
+  assert.equal((await repo.save({ ...input, expectedVersion: 1 })).version, 2);
+});

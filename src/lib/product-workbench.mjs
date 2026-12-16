@@ -1,3 +1,4 @@
+import { parseWorkflowTaskTitles } from "./product-operation-recovery.mjs";
 import { moneyToMinor } from "./project-budget.mjs";
 export const WORKBENCH_TOOLS = {
   spaces: {
@@ -151,7 +152,8 @@ export function createWorkbenchRecord(tool) {
   };
 }
 export function parseFormDefinition(value) {
-  const lines = String(value || "")
+  if (typeof value !== "string") throw new Error("Form definition must be text.");
+  const lines = value
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -185,8 +187,13 @@ export function parseFormDefinition(value) {
 export function validateFormAnswers(definition, answers) {
   const fields = parseFormDefinition(definition),
     result = {};
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)
+    || Object.keys(answers).some(key => !fields.some(field => field.id === key))
+    || Object.values(answers).some(value => typeof value !== "string")) {
+    throw new Error("Form answers must match the defined fields and contain only text values.");
+  }
   for (const field of fields) {
-    const value = String(answers?.[field.id] ?? "").trim();
+    const value = (Object.hasOwn(answers, field.id) ? answers[field.id] : "").trim();
     if (value.length > 2000 || (field.required && !value))
       throw new Error(`Complete ${field.label} (maximum 2,000 characters).`);
     if (
@@ -208,6 +215,8 @@ export function validateWorkbenchRecord(tool, row) {
   if (
     !config ||
     !row ||
+    typeof row !== "object" ||
+    Array.isArray(row) ||
     row.version !== 1 ||
     !uuid(row.id) ||
     typeof row.title !== "string" ||
@@ -221,8 +230,8 @@ export function validateWorkbenchRecord(tool, row) {
       if (
         !Array.isArray(value) ||
         value.length > 20 ||
-        new Set(value).size !== value.length ||
-        value.some((id) => !uuid(id))
+        Array.from(value).some((id) => !uuid(id)) ||
+        new Set(value.map(id => id.toLowerCase())).size !== value.length
       )
         throw new Error("Select at most 20 distinct owned projects.");
       continue;
@@ -251,15 +260,7 @@ export function validateWorkbenchRecord(tool, row) {
     throw new Error(
       "Add an interview goal, question and a bounded practice duration.",
     );
-  if (
-    tool === "workflows" &&
-    (!row.steps.trim() ||
-      row.steps.split("\n").filter((s) => s.trim()).length > 20 ||
-      row.steps.split("\n").some((s) => s.trim().length > 160))
-  )
-    throw new Error(
-      "Use between 1 and 20 nonempty task titles, at most 160 characters each.",
-    );
+  if (tool === "workflows") parseWorkflowTaskTitles(row.steps);
   if (tool === "studio" && (!row.content.trim() || !row.purpose.trim()))
     throw new Error("Add a purpose and document content.");
   if (tool === "methodology" && (!row.question.trim() || !row.approach.trim()))
@@ -286,14 +287,14 @@ export function validateWorkbenchRecord(tool, row) {
     const seen = new Set();
     for (const answer of row.responses) {
       if (
-        !uuid(answer.id) ||
-        seen.has(answer.id) ||
+        !answer || typeof answer !== "object" || Array.isArray(answer) || !uuid(answer.id) ||
+        seen.has(answer.id.toLowerCase()) ||
         answer.definition !== row.definition
       )
         throw new Error(
           "Form responses require unique IDs and the unchanged definition.",
         );
-      seen.add(answer.id);
+      seen.add(answer.id.toLowerCase());
       validateFormAnswers(answer.definition, answer.answers);
     }
   }
@@ -304,24 +305,25 @@ export function readWorkbench(project, tool) {
     throw new Error("Unknown product.");
   const doc = project.product_workbench?.[tool] ?? { version: 1, records: [] };
   if (
-    doc.version !== 1 ||
+    typeof doc !== "object" || Array.isArray(doc) || doc.version !== 1 ||
     !Array.isArray(doc.records) ||
     doc.records.length > 100
   )
     throw new Error("Unsupported saved workspace format.");
+  const ids = new Set();
+  for (const row of doc.records) {
+    validateWorkbenchRecord(tool, row);
+    const identity = row.id.toLowerCase();
+    if (ids.has(identity)) throw new Error("Duplicate saved record.");
+    ids.add(identity);
+  }
   if (
     tool === "spaces" &&
-    new Set(doc.records.flatMap((row) => row.project_ids || [])).size > 50
+    new Set(doc.records.flatMap(row => row.project_ids.map(id => id.toLowerCase()))).size > 50
   )
     throw new Error(
       "A Spaces workspace supports at most 50 distinct linked projects.",
     );
-  const ids = new Set();
-  for (const row of doc.records) {
-    validateWorkbenchRecord(tool, row);
-    if (ids.has(row.id)) throw new Error("Duplicate saved record.");
-    ids.add(row.id);
-  }
   if (new TextEncoder().encode(JSON.stringify(doc)).length > 262144)
     throw new Error("Workspace exceeds the 256 KiB limit.");
   return doc;
@@ -347,10 +349,7 @@ export function previewWorkbenchRecord(tool, row, projectNames = {}) {
   if (tool === "interview")
     return `Goal: ${row.role}\nQuestion: ${row.question}\nPractice duration: ${row.seconds}s\nAnswer: ${row.answer}\nNo automated competency score.`;
   if (tool === "workflows")
-    return row.steps
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean)
+    return parseWorkflowTaskTitles(row.steps)
       .map((s, i) => `${i + 1}. Create task: ${s}`)
       .join("\n");
   if (tool === "studio")
@@ -386,4 +385,24 @@ export function formResponsesCsv(record) {
       return [response.id, ...fields.map(field => answers[field.id])];
     }),
   ].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Field IDs are positional, so a response draft is valid only for the exact
+ * form identity and definition the user opened. */
+export function applyPrivateFormResponse(document, target, answers, responseId, createdAt) {
+  if (!document || !Array.isArray(document.records)) throw new Error("Unsupported saved workspace format.");
+  readWorkbench({ product_workbench: { forms: document } }, "forms");
+  const record = document.records.find(row => row.id === target?.id);
+  if (!record || record.definition !== target?.definition) throw new Error("The form changed. Reopen it before applying your response.");
+  // Newly authored responses need a real UTC timestamp. Legacy responses without
+  // timestamps remain readable; do not manufacture historical metadata.
+  if (typeof createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(createdAt)
+    || !Number.isFinite(Date.parse(createdAt))
+    || new Date(createdAt).toISOString() !== (createdAt.includes(".") ? createdAt : createdAt.replace(/Z$/, ".000Z"))) {
+    throw new Error("A new form response requires a valid UTC creation timestamp.");
+  }
+  const response = { id: responseId, definition: record.definition, answers: validateFormAnswers(record.definition, answers), created_at: createdAt };
+  const updated = { ...record, responses: [...record.responses, response] };
+  const next = { ...document, records: document.records.map(row => row.id === record.id ? updated : row) };
+  return readWorkbench({ product_workbench: { forms: next } }, "forms");
 }

@@ -1,3 +1,5 @@
+import { normalizeNote, verifyNoteSaveReceipt } from './notes-domain.mjs';
+
 const MAX_ITEMS = 10;
 
 function text(value, maxLength = 1200) {
@@ -145,4 +147,18 @@ export function executiveBriefingNoteContent(briefing) {
     ...(briefing.priority_actions?.length ? [] : ['No priority actions were returned.']),
   ];
   return lines.join('\n').slice(0, 90_000);
+}
+
+
+export function executiveBriefingNotePayload(briefing) {
+  const snapshot = normalizeStoredExecutiveBriefing(briefing);
+  return { ...normalizeNote({ title: 'Executive Briefing — ' + snapshot.generated_at.slice(0, 10), content: executiveBriefingNoteContent(snapshot), tags: ['executive-briefing'], project_id: null }), kind: 'executive_briefing', briefing_payload: snapshot };
+}
+export function verifyExecutiveBriefingNote(saved, payload, ownerId) {
+  verifyNoteSaveReceipt(saved, payload);
+  if (!ownerId || saved.user_id !== ownerId || saved.kind !== 'executive_briefing' ||
+      JSON.stringify(normalizeStoredExecutiveBriefing(saved.briefing_payload)) !== JSON.stringify(payload.briefing_payload)) {
+    throw new Error('Briefing note save could not be confirmed.');
+  }
+  return saved;
 }

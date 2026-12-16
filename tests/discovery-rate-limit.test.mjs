@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/discovery.js';
-import { consumeDiscoveryQuota, getTrustedDiscoveryClientIp, makeDiscoveryRateLimitSubject } from '../server/discovery-rate-limit.mjs';
+import { consumeContactQuota, consumeDiscoveryQuota, getTrustedDiscoveryClientIp, makeDiscoveryRateLimitSubject } from '../server/discovery-rate-limit.mjs';
 
 function responseRecorder() {
   return {
@@ -66,6 +66,44 @@ test('fails closed on database error or malformed RPC output', async () => {
   });
   assert.deepEqual(serverError, { status: 'unavailable' });
   assert.deepEqual(malformed, { status: 'unavailable' });
+});
+
+test('transient quota gateway failure retries once and recovers without skipping the shared RPC', async () => {
+  const request = { headers: { 'x-vercel-forwarded-for': '203.0.113.12' } };
+  const calls = [];
+  const result = await consumeDiscoveryQuota(request, {
+    env: vercelEnv,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, method: options.method });
+      return calls.length === 1
+        ? new Response('temporary gateway failure', { status: 503 })
+        : Response.json([{ allowed: true, remaining: 118, retry_after_seconds: 60 }]);
+    },
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.allowed, true);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url.endsWith('/rpc/consume_discovery_rate_limit') && call.method === 'POST'));
+});
+
+test('quota guard never retries auth, missing RPC, rate-limit, malformed output or ambiguous network failures', async () => {
+  const request = { headers: { 'x-vercel-forwarded-for': '203.0.113.12' } };
+  for (const status of [401, 403, 404, 429]) {
+    let calls = 0;
+    const result = await consumeDiscoveryQuota(request, {
+      env: vercelEnv,
+      fetchImpl: async () => { calls++; return new Response('', { status }); },
+    });
+    assert.deepEqual(result, { status: 'unavailable' });
+    assert.equal(calls, 1, `unexpected retry for HTTP ${status}`);
+  }
+  let calls = 0;
+  const result = await consumeDiscoveryQuota(request, {
+    env: vercelEnv,
+    fetchImpl: async () => { calls++; throw new Error('network unavailable'); },
+  });
+  assert.deepEqual(result, { status: 'unavailable' });
+  assert.equal(calls, 1);
 });
 
 test('quota diagnostics classify failures without disclosing request, credentials or upstream content', async () => {
@@ -193,10 +231,14 @@ test('allowed Vercel request receives shared quota before provider response', as
   const originalFetch = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url) => {
-    requests.push(String(url));
-    if (String(url).includes('/rpc/consume_discovery_rate_limit')) {
+    const address = String(url);
+    requests.push(address);
+    if (address.includes('/rpc/consume_discovery_rate_limit')) {
       return Response.json([{ allowed: true, remaining: 119, retry_after_seconds: 300 }]);
     }
+    if (address.includes('/rpc/read_scholarly_provider_cache')) return Response.json([]);
+    if (address.includes('/rpc/reserve_scholarly_provider_slot')) return Response.json([{ allowed: true, status: 'acquired', retry_after_seconds: 0, lease_id: '00000000-0000-4000-8000-000000000001' }]);
+    if (address.includes('/rpc/write_scholarly_provider_cache') || address.includes('/rpc/finish_scholarly_provider_request')) return Response.json(true);
     return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   t.after(() => {
@@ -213,7 +255,83 @@ test('allowed Vercel request receives shared quota before provider response', as
   assert.equal(response.headers['x-ratelimit-limit'], undefined);
   assert.equal(response.headers['x-ratelimit-remaining'], undefined,
     'shared successful provider responses must not cache one client’s quota metadata');
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 6);
   assert.match(requests[0], /rpc\/consume_discovery_rate_limit$/);
-  assert.match(requests[1], /^https:\/\/api\.openalex\.org\/works\?/);
+  assert.match(requests[1], /rpc\/read_scholarly_provider_cache$/);
+  assert.match(requests[2], /rpc\/reserve_scholarly_provider_slot$/);
+  assert.match(requests[3], /^https:\/\/api\.openalex\.org\/works\?/);
+  assert.match(requests[4], /rpc\/write_scholarly_provider_cache$/);
+  assert.match(requests[5], /rpc\/finish_scholarly_provider_request$/);
+});
+
+test('shared quota accepts server-only project URL without a Vite build variable', async () => {
+  let requestedUrl;
+  const result = await consumeDiscoveryQuota({ headers: { 'x-vercel-forwarded-for': '203.0.113.12' } }, {
+    env: { VERCEL: '1', SUPABASE_URL: 'https://server-only.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_fixture' },
+    fetchImpl: async url => { requestedUrl = url; return Response.json([{ allowed: true, remaining: 119, retry_after_seconds: 300 }]); },
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.allowed, true);
+  assert.equal(requestedUrl, 'https://server-only.supabase.co/rest/v1/rpc/consume_discovery_rate_limit');
+});
+
+test('all scholarly gateway providers keep shared quota enforcement with runtime-only configuration', async t => {
+  const keys = ['VERCEL', 'SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+  process.env.VERCEL = '1';
+  process.env.SUPABASE_URL = 'https://server-gateway.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
+  delete process.env.VITE_SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  for (const provider of ['openalex_works', 'openalex_authors', 'openalex_institutions', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar']) {
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes('/rpc/consume_discovery_rate_limit')) return Response.json([{ allowed: true, remaining: 119, retry_after_seconds: 300 }]);
+      if (String(url).includes('/rpc/read_scholarly_provider_cache')) return Response.json([]);
+      if (String(url).includes('/rpc/reserve_scholarly_provider_slot')) return Response.json([{ allowed: true, status: 'acquired', retry_after_seconds: 0, lease_id: '00000000-0000-4000-8000-000000000001' }]);
+      if (String(url).includes('/rpc/write_scholarly_provider_cache') || String(url).includes('/rpc/finish_scholarly_provider_request')) return Response.json(true);
+      const payload = provider === 'arxiv' ? '<feed></feed>'
+        : provider === 'europe_pmc' ? '{"resultList":{"result":[]}}'
+          : provider === 'crossref' ? '{"message":{"items":[]}}'
+            : provider === 'semantic_scholar' ? '{"data":[]}' : '{"results":[]}';
+      return new Response(payload, { headers: { 'content-type': provider === 'arxiv' ? 'application/atom+xml' : 'application/json' } });
+    };
+    const response = responseRecorder();
+    await handler({ method: 'GET', headers: { 'x-vercel-forwarded-for': '203.0.113.12' }, query: { provider, q: 'shared runtime config regression' } }, response);
+    assert.equal(response.statusCode, 200, provider);
+    assert.match(calls[0], /^https:\/\/server-gateway\.supabase\.co\/rest\/v1\/rpc\/consume_discovery_rate_limit$/);
+    assert.ok(calls.length >= 4, `${provider} obtains quota and shared-cache coordination before upstream access`);
+    assert.ok(calls[0].endsWith('/rpc/consume_discovery_rate_limit'));
+  }
+});
+
+test('shared quota rejects ambiguous or inconsistent decisions for both discovery and contact', async () => {
+  const request = { headers: { 'x-vercel-forwarded-for': '203.0.113.12' } };
+  for (const [consume, limit, windowSeconds] of [[consumeDiscoveryQuota, 120, 600], [consumeContactQuota, 3, 3600]]) {
+    const good = { allowed: true, remaining: limit - 1, retry_after_seconds: windowSeconds };
+    for (const payload of [[], [good, good], [null], { ...good, remaining: -1 },
+      { ...good, remaining: limit }, { ...good, allowed: false },
+      { ...good, retry_after_seconds: -1 }, { ...good, retry_after_seconds: windowSeconds + 1 }]) {
+      const diagnostics = [];
+      const result = await consume(request, {
+        env: vercelEnv, fetchImpl: async () => Response.json(payload),
+        onUnavailable: diagnostic => diagnostics.push(diagnostic),
+      });
+      assert.deepEqual(result, { status: 'unavailable' });
+      assert.deepEqual(diagnostics, [{ reason: 'invalid_rpc_response', http_status: null }]);
+    }
+    for (const payload of [good, [good], [{ ...good, remaining: 0 }], [{ ...good, allowed: false, remaining: 0 }]]) {
+      const result = await consume(request, { env: vercelEnv, fetchImpl: async () => Response.json(payload) });
+      assert.equal(result.status, 'available');
+      assert.equal(result.allowed, (Array.isArray(payload) ? payload[0] : payload).allowed);
+    }
+  }
 });

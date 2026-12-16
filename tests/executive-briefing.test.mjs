@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  executiveBriefingNoteContent,
+  executiveBriefingNoteContent, executiveBriefingNotePayload, verifyExecutiveBriefingNote,
   normalizeExecutiveBriefing,
   normalizeStoredExecutiveBriefing,
 } from '../src/lib/executive-briefing.mjs';
@@ -68,11 +68,23 @@ test('stored briefing snapshots are revalidated before render and Notes export',
   assert.throws(() => normalizeStoredExecutiveBriefing({ generated_at: 'yesterday' }));
 });
 
-test('Executive Briefing restores and saves through owner-scoped canonical Notes instead of localStorage', () => {
+test('Executive Briefing uses owner-scoped canonical Notes and retains current-session recovery', () => {
   const source = readFileSync(new URL('../src/pages/ExecutiveBriefing.jsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /localStorage/);
-  assert.match(source, /Note\.filter\(\{ kind: 'executive_briefing' \}.*me\.id\)/);
-  assert.match(source, /Note\.create\([\s\S]*?\}, user\.id\)/);
-  assert.match(source, /Export JSON/);
+  assert.match(source, /Note\.filter\(\{ kind: 'executive_briefing' \}.*ownerId\)/);
+  assert.match(source, /Note\.create\(payload, ownerId\)/);
+  assert.match(source, /verifyExecutiveBriefingNote\(note, payload, ownerId\)/);
+  assert.match(source, /key=\{user.id\}/);
   assert.match(source, /Save to Notes/);
+  assert.match(source, /readPrivateResearchCache/);
+  assert.match(source, /Check Notes before retrying/);
+});
+test('exact canonical note receipt confirms owner and briefing snapshot before reporting success', () => {
+  const snapshot = normalizeStoredExecutiveBriefing({ generated_at: '2026-11-15T12:00:00Z', weekly_focus: 'Review evidence' });
+  const payload = executiveBriefingNotePayload(snapshot);
+  const ownerId = 'owner-fixture';
+  const saved = { ...payload, id: 'note-fixture', user_id: ownerId, version: 1, updated_date: snapshot.generated_at };
+  assert.equal(verifyExecutiveBriefingNote(saved, payload, ownerId), saved);
+  for (const row of [{ ...saved, user_id: 'foreign' }, { ...saved, content: 'substituted' }, { ...saved, kind: 'other' }, { ...saved, briefing_payload: { ...snapshot, weekly_focus: 'substituted' } }]) {
+    assert.throws(() => verifyExecutiveBriefingNote(row, payload, ownerId));
+  }
 });

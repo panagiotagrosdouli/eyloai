@@ -4,9 +4,10 @@ import { Analytics } from '@vercel/analytics/react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
+import { WorkspaceNavigationProvider } from '@/components/layout/WorkspaceNavigationProvider';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { redactAnalyticsEvent } from '@/lib/product-analytics';
 import Login from '@/pages/Login';
@@ -17,6 +18,7 @@ import AuthCallback from '@/pages/AuthCallback';
 
 // Auth routes are eager so login and recovery render without waiting for a route chunk. Workspace surfaces remain lazy.
 const Landing = lazy(() => import('@/pages/Landing'));
+const GettingStarted = lazy(() => import('@/pages/GettingStarted'));
 const Contact = lazy(() => import('@/pages/Contact'));
 const CompanyPage = lazy(() => import('@/pages/CompanyPage'));
 const PublicDiscovery = lazy(() => import('@/pages/PublicDiscovery'));
@@ -42,10 +44,12 @@ const Calendar = lazy(() => import('@/pages/Calendar'));
 const UniversalSearch = lazy(() => import('@/pages/UniversalSearch'));
 const ActivityHistory = lazy(() => import('@/pages/ActivityHistory'));
 const ResearchGaps = lazy(() => import('@/pages/ResearchGaps'));
+const ResearchJourney = lazy(() => import('@/pages/ResearchJourney'));
 const LiteratureReview = lazy(() => import('@/pages/LiteratureReview'));
 const Projects = lazy(() => import('@/pages/Projects'));
 const ProjectDetail = lazy(() => import('@/pages/ProjectDetail'));
 const ProductTools = lazy(() => import('@/pages/ProductTools'));
+const TaskAutomations = lazy(() => import('@/pages/TaskAutomations'));
 const ProductWorkbench = lazy(() => import('@/pages/ProductWorkbench'));
 const CollaborationTools = lazy(() => import('@/pages/CollaborationTools'));
 const OfflineWorkspace = lazy(() => import('@/pages/OfflineWorkspace'));
@@ -56,6 +60,8 @@ const ProjectResearchRecords = lazy(() => import('@/pages/ProjectResearchRecords
 const ProjectDecisions = lazy(() => import('@/pages/ProjectDecisions'));
 const Researchers = lazy(() => import('@/pages/Researchers'));
 const PublicCareers = lazy(() => import('@/pages/PublicCareers'));
+const Careers = lazy(() => import('@/pages/Careers'));
+const CvBuilder = lazy(() => import('@/pages/CvBuilder'));
 const Opportunities = lazy(() => import('@/pages/Opportunities'));
 const History = lazy(() => import('@/pages/History'));
 const Profile = lazy(() => import('@/pages/Profile'));
@@ -80,6 +86,7 @@ const PitchDeckBuilder = lazy(() => import('@/pages/PitchDeckBuilder'));
 const GrantBuilder = lazy(() => import('@/pages/GrantBuilder'));
 const InstitutionAdmin = lazy(() => import('@/pages/InstitutionAdmin'));
 const ResearchDataLab = lazy(() => import('@/pages/ResearchDataLab'));
+const MasterDevelopmentRoadmap = lazy(() => import('@/pages/MasterDevelopmentRoadmap'));
 const ResearchKnowledgeGraph = lazy(() => import('@/pages/ResearchKnowledgeGraph'));
 
 const AiTool = ({ minimum, children }) => (
@@ -101,10 +108,11 @@ const PageLoader = () => (
 // workspace instead of being sent back to the public marketing experience.
 const PublicEntry = ({ children, workspacePath = '/home' }) => {
   const { status, initializeAuth } = useAuth();
+  const { search } = useLocation();
   useEffect(() => {
     if (status === 'idle') void initializeAuth();
   }, [initializeAuth, status]);
-  if (status === 'authenticated') return <Navigate to={workspacePath} replace />;
+  if (status === 'authenticated') return <Navigate to={{ pathname: workspacePath, search }} replace />;
   return children;
 };
 
@@ -123,8 +131,9 @@ const AuthenticatedApp = () => {
         <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/home" element={<Home />} />
-          <Route path="/workspace/careers" element={<PublicCareers />} />
-          <Route path="/search" element={<Home searchOnly />} />
+          <Route path="/workspace/careers" element={<Careers />} />
+          <Route path="/cv-builder" element={<CvBuilder />} />
+          <Route path="/workspace/literature-search" element={<Home searchOnly />} />
           <Route path="/library" element={<Library />} />
           <Route path="/files" element={<EyloFiles />} />
           <Route path="/documents/new" element={<DocumentEditor />} />
@@ -142,11 +151,13 @@ const AuthenticatedApp = () => {
           <Route path="/workspace/search" element={<UniversalSearch />} />
           <Route path="/activity" element={<ActivityHistory />} />
           <Route path="/research-gaps" element={<ResearchGaps />} />
+              <Route path="/research-journey" element={<ResearchJourney />} />
           <Route path="/literature-review" element={<LiteratureReview />} />
           <Route path="/labs/data" element={<ResearchDataLab />} />
+          <Route path="/roadmap" element={<MasterDevelopmentRoadmap />} />
           <Route path="/knowledge-graph" element={<ResearchKnowledgeGraph />} />
           <Route path="/projects" element={<Projects />} />
-          <Route path="/automations" element={<Navigate to="/tools/workflows" replace />} />
+          <Route path="/automations" element={<TaskAutomations />} />
           <Route path="/tools" element={<ProductTools />} />
           <Route path="/tools/:tool" element={<ProductTools />} />
           <Route path="/collaboration/:tool" element={<CollaborationTools />} />
@@ -199,17 +210,23 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router basename={import.meta.env.BASE_URL === '/eyloai/' ? '/eyloai' : '/'}>
+          <WorkspaceNavigationProvider>
           <ScrollToTop />
           <RouteErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<PublicEntry><Landing /></PublicEntry>} />
+              <Route path="/start" element={<GettingStarted />} />
               <Route path="/plans" element={<PublicPlans standalone />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/company" element={<CompanyPage />} />
               <Route path="/company/:section" element={<CompanyPage />} />
+              {/* EYLO's three public academic entry points work without an AI login. */}
+              <Route path="/search" element={<PublicDiscovery />} />
               <Route path="/discover" element={<PublicEntry workspacePath="/search"><PublicDiscovery /></PublicEntry>} />
-              <Route path="/find-researchers" element={<PublicEntry workspacePath="/researchers"><PublicResearchers /></PublicEntry>} />
+              <Route path="/academics" element={<PublicResearchers />} />
+              <Route path="/find-phd" element={<Navigate to="/careers?q=PhD" replace />} />
+              <Route path="/find-researchers" element={<PublicResearchers />} />
               <Route path="/careers" element={<PublicEntry workspacePath="/workspace/careers"><PublicCareers /></PublicEntry>} />
               {/* Authentication pages stay reachable even if session bootstrap fails. */}
               <Route path="/login" element={<Login />} />
@@ -221,6 +238,7 @@ function App() {
             </Routes>
           </Suspense>
           </RouteErrorBoundary>
+          </WorkspaceNavigationProvider>
         </Router>
         <Analytics beforeSend={redactAnalyticsEvent} />
         <Toaster />

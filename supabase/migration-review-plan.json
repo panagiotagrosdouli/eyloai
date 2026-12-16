@@ -3,7 +3,10 @@
   "scope": "disposable-canonical-test-replay-only",
   "remote_application_authorized": false,
   "canonical_local_order": [
+    "20261115190203_bridge_legacy_workspace_schema.sql",
     "20260803_eylo_core_entities.sql",
+    "20261115191510_workspace_timestamp_support.sql",
+    "20261110_native_video_meetings.sql",
     "20260803_eylo_monitoring_entities.sql",
     "20260811053718_production_billing_entitlements.sql",
     "20261112154425_private_notes.sql",
@@ -24,7 +27,30 @@
     "20261113120556_eyra_snapshot_retry_identity.sql",
     "20261113180517_complete_workspace_products.sql",
     "20261115090000_research_dataset_catalog.sql",
-    "20261114063216_account_deletion_lifecycle.sql"
+    "20261114063216_account_deletion_lifecycle.sql",
+    "20261115181809_time_tracker_pause_resume.sql",
+    "20261115233000_eyra_agent_runs.sql",
+    "20261129163112_learning_lesson_progress_policy_qualification.sql",
+    "20261129163111_index_uncovered_foreign_keys.sql",
+    "20261128141000_eylo_api_token_events.sql",
+    "20261128145000_scholarly_provider_coordination.sql",
+    "20261128152000_auth_account_cascade_privileges.sql",
+    "20261128170000_auth_account_cascade_key_reads.sql",
+    "20261128180000_auth_cascade_skip_project_unlink.sql",
+    "20261130100000_atomic_workflows.sql",
+    "20261130113000_atomic_research_project.sql",
+    "20261201193000_billing_webhook_owner_binding.sql",
+    "20261202120000_eyra_explicit_memory.sql",
+    "20261203123000_analytics_canonical_profiles.sql",
+    "20261203220000_eyra_memory_update_consent.sql",
+    "20261204073400_cover_remaining_foreign_keys.sql",
+    "20261204150000_peer_review_authorization_and_revisions.sql",
+    "20261204170000_personalized_onboarding_goals.sql",
+    "20261204190000_universal_learning_search.sql",
+    "20261204200000_supervision_first_revision_validation.sql",
+    "20261204210000_supervision_idempotent_submission.sql",
+    "20261214212000_auth_membership_peer_cascade.sql",
+    "20261208110000_onboarding_goal_owner_binding.sql"
   ],
   "files": [
     {
@@ -84,8 +110,8 @@
     {
       "name": "20261110_native_video_meetings.sql",
       "sha256": "36bf1d7df1925f8dddc4a8791db385181ae5686e28e2b8a8d310908421cbfced",
-      "classification": "excluded-pending-review",
-      "reason": "Native media/invitation schema is outside the21-migration local replay and requires separate hosted media acceptance."
+      "classification": "canonical-local-replay",
+      "reason": "Native meeting participant schema and read-isolation policies are validated in disposable PostgreSQL; live media acceptance remains a separate hosted gate."
     },
     {
       "name": "20261112090000_project_scoped_grant_applications.sql",
@@ -200,6 +226,156 @@
       "sha256": "127b102ef59c0925b5326dd7ec9b24916d3573f542c178d3fd8cd690f505ea52",
       "classification": "canonical-local-replay",
       "reason": "User-scoped Research Data Lab metadata catalog with database-enforced bounds, deduplication and RLS; local replay only, not hosted migration authorization."
+    },
+    {
+      "name": "20261115181809_time_tracker_pause_resume.sql",
+      "sha256": "fb7c2a4883311062dfe1d8e2b1c604a4000fe2b290156c08596c9e6b11b425e8",
+      "classification": "canonical-local-replay",
+      "reason": "Additive pause history, validated owner/RLS timer transitions and revision concurrency; local replay only, no remote approval."
+    },
+    {
+      "name": "20261115190203_bridge_legacy_workspace_schema.sql",
+      "sha256": "a27964a76263ad0de9976db6a33ccf81cc5b3c0e904140995a21678bba0d6dd0",
+      "classification": "canonical-local-replay",
+      "reason": "Additive legacy-schema bridge replayed before canonical foundations; no remote application approval is conveyed."
+    },
+    {
+      "name": "20261115191510_workspace_timestamp_support.sql",
+      "sha256": "5dba26b99255a3d38d5c0cccb7a57bce7f2b3a89134eed360d7a9682888a12db",
+      "classification": "canonical-local-replay",
+      "reason": "Shared existing canonical trigger dependency; tested with canonical and legacy schemas. This manifest remains local-only."
+    },
+    {
+      "name": "20261115233000_eyra_agent_runs.sql",
+      "sha256": "99914aa4650382600f1c66513a3e0fe903a8d66385d4c7a9ee55837e7bd9aeee",
+      "classification": "canonical-local-replay",
+      "reason": "Owner-scoped execution ledger for idempotent run identity and once-only tool action reservations; validated on disposable PostgreSQL only. No remote migration approval."
+    },
+    {
+      "name": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+      "sha256": "503cbfd822fbcda4bbe5d9ac2141760cec810098fe0795a3960b3622500923a2",
+      "classification": "canonical-local-replay",
+      "reason": "Forward-only correction explicitly qualifies the owner-scoped course relationship in the lesson-progress write policy; disposable PostgreSQL validation required, no remote migration approval."
+    },
+    {
+      "name": "20261129163111_index_uncovered_foreign_keys.sql",
+      "sha256": "a34db2f2548cdd32d2d0042ca056314f67ec067d74449d757f30085c86861620",
+      "classification": "canonical-local-replay",
+      "reason": "Additive coverage for the 13 read-only advisor foreign-key gaps; disposable PostgreSQL replay only, no remote application approval."
+    },
+    {
+      "name": "20261128141000_eylo_api_token_events.sql",
+      "sha256": "07383da3a48bfd0ba12804424c76d597bf5638fc9daab37a86003a013fe1bfb3",
+      "classification": "canonical-local-replay",
+      "reason": "Owner-scoped personal-token audit events with no credential material; validated in complete disposable Supabase and PostgreSQL two-account checks."
+    },
+    {
+      "name": "20261128145000_scholarly_provider_coordination.sql",
+      "sha256": "aefd33f4589ec8201245e95611e11294de455cc745c6f082b2687c5166e69d53",
+      "classification": "canonical-local-replay",
+      "reason": "Shared provider-specific pacing, concurrency leases, Retry-After cooldowns, failure circuit state, and hashed-key expiring response cache; no query text is persisted."
+    },
+    {
+      "name": "20261128152000_auth_account_cascade_privileges.sql",
+      "sha256": "e9dba2227d9876abfb91adf031e9dfb18ab13e563932aeebddcdd5fd72b16858",
+      "classification": "canonical-local-replay",
+      "reason": "Grants Auth's internal deletion role only the DELETE privilege on public tables reachable by user cascade; no remote application approval is conveyed."
+    },
+    {
+      "name": "20261128170000_auth_account_cascade_key_reads.sql",
+      "sha256": "bf23606c098324c0ea8ab8207371dcff81b2cfa03f9b293432a8f70ab87b1ab6",
+      "classification": "canonical-local-replay",
+      "reason": "Column-only SELECT privileges for Auth FK cascade key checks; disposable Supabase acceptance only, no remote application approval."
+    },
+    {
+      "name": "20261128180000_auth_cascade_skip_project_unlink.sql",
+      "sha256": "270aa3a1ccc8f044c892d198d49bae9998c68ab8f6012ee730ff0b390cafd48f",
+      "classification": "canonical-local-replay",
+      "reason": "Skip redundant project-linked record updates during Auth account cascades without broadening Auth write grants; local-only acceptance."
+    },
+    {
+      "name": "20261130100000_atomic_workflows.sql",
+      "sha256": "85efdc3fc555db1f1051bd701cd98425c12dcf5f5b00a1e34b628f496c5135cc",
+      "classification": "canonical-local-replay",
+      "reason": "Disposable PostgreSQL verification of atomic invitation acceptance, team role changes and membership revocation, and recurring task completion; no hosted migration authorization."
+    },
+    {
+      "name": "20261130113000_atomic_research_project.sql",
+      "sha256": "f2f542eb728f745cafde5cf763cb42d1c6fccaa2fb5acba0357a4a64b1b1b9fc",
+      "classification": "canonical-local-replay",
+      "reason": "Disposable PostgreSQL replay for atomic creation of a project with owner-verified evidence snapshots; no hosted migration authorization."
+    },
+    {
+      "name": "20261201193000_billing_webhook_owner_binding.sql",
+      "sha256": "546e3bf40c043c5450b7abe25082dae43662a4ef25395ab9ab2cb69b06b544d1",
+      "classification": "canonical-local-replay",
+      "reason": "Require an authenticated checkout owner/customer/subscription binding before lifecycle events can change entitlements; disposable database verification only, no hosted migration authorization."
+    },
+    {
+      "name": "20261202120000_eyra_explicit_memory.sql",
+      "sha256": "021cd916cc8d826d95ecd6f720321ffc64237c30631f4047cb26964c08b90440",
+      "classification": "canonical-local-replay",
+      "reason": "Explicit user-consented memory with owner RLS, provenance, expiry and account deletion checks; local disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261203123000_analytics_canonical_profiles.sql",
+      "sha256": "54a490fc7fd7f6c0f889c1100130ff4f5a050943181a6aaeda83f25849d382cb",
+      "classification": "canonical-local-replay",
+      "reason": "Forward-only canonical analytics and trusted membership authorization; disposable replay only, no hosted application authorization."
+    },
+    {
+      "name": "20261203220000_eyra_memory_update_consent.sql",
+      "sha256": "316556e3642f748dad51f7a333d2aa699a9ecb9ef293f91f5a00e5ef27140c7e",
+      "classification": "canonical-local-replay",
+      "reason": "Enforce active owner consent for memory edits at the database boundary; disposable replay only, no hosted application authorization."
+    },
+    {
+      "name": "20261204073400_cover_remaining_foreign_keys.sql",
+      "sha256": "44496e71f69e5595cd819ebe72c5ea474a04c06b77ecae2d60717703e7aceb34",
+      "classification": "canonical-local-replay",
+      "reason": "Additive coverage for five remaining foreign keys; disposable PostgreSQL replay only, no remote application approval."
+    },
+    {
+      "name": "20261204150000_peer_review_authorization_and_revisions.sql",
+      "sha256": "0ff9a0f6935fb9995876cea5282d6938b6b5ba4e6a15b25ce8ba8148b9840be6",
+      "classification": "canonical-local-replay",
+      "reason": "Bind manuscript access to a specific accepted connection and atomically reserve supervision revisions. Disposable replay only; no remote application approval."
+    },
+    {
+      "name": "20261204170000_personalized_onboarding_goals.sql",
+      "sha256": "7cc5155949fe52e6056f4de1efe3398e0f4faee6fcb1e06bb4af58d231e19ad1",
+      "classification": "canonical-local-replay",
+      "reason": "Persist optional first-run goals through the canonical LifeGoal table with owner-bound idempotency; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261204190000_universal_learning_search.sql",
+      "sha256": "6421eb9b536702da2117f61e34548e8555bbf3fe7b1696128d7023f683d9c7dc",
+      "classification": "canonical-local-replay",
+      "reason": "Add bounded, authenticated owner-scoped full-text search for learning courses and lesson content; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261204200000_supervision_first_revision_validation.sql",
+      "sha256": "8e1817c43404f86ccba291923b77f37af2269274bceaa474f74c47ace17c410e",
+      "classification": "canonical-local-replay",
+      "reason": "Require v1 for an unseen supervision manuscript and preserve monotonic server revision numbering after deletion; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261204210000_supervision_idempotent_submission.sql",
+      "sha256": "bc600505f1b0ac5d973c820b8289c271bf04579ce24e76d2c0a1beb355c6b017",
+      "classification": "canonical-local-replay",
+      "reason": "Bind supervision submission retries to an owner-scoped UUID and exact immutable snapshot; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261214212000_auth_membership_peer_cascade.sql",
+      "sha256": "232533ea28ae8389e3c4a013975f882c98c175be45793b46ec9c9cd144353696",
+      "classification": "canonical-local-replay",
+      "reason": "Complete Auth cascade permissions on the two late foreign keys after checking their target, action and RLS. Disposable replay only."
+    },
+    {
+      "name": "20261208110000_onboarding_goal_owner_binding.sql",
+      "sha256": "918c246dec1d8e06a986112ca04b46515f91448d2c4d2fbe1d885eedefffb9f9",
+      "classification": "canonical-local-replay",
+      "reason": "Bind the authenticated database owner to the onboarding request owner so an account switch before RPC dispatch cannot mutate the wrong account. Disposable replay only; no hosted migration authorization."
     }
   ]
 }

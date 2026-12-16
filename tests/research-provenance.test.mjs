@@ -48,3 +48,18 @@ test('filters EYRA findings and trends with missing or out-of-range evidence cit
   assert.deepEqual(analysis.research_gaps, ['Cited sample limitation [P1]']);
   assert.equal(analysis.goal_analysis, 'The source-grounded summary is retained.');
 });
+
+test('valid citations cannot hide malformed, grouped, padded or out-of-scope source identifiers', () => {
+  const malformed = ['[P1, P99]', '[P1-P2]', '[P01]', '[p2]', '[P 2]', '[Researcher 1]', '[Institution 1]', '[R1]', '[P999999999999999999999]'];
+  for (const token of malformed) {
+    const text = 'Candidate [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([text], 2), [], token);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ trends: [{ evidence: text }] }, {paperCount: 2, researcherCount: 1}).trends, [], token);
+  }
+  assert.deepEqual(traceableGapHypotheses(['Candidate [P1] [P2] [sample limitation]'],2), ['Candidate [P1] [P2] [sample limitation]']);
+});
+test('researcher references retain their explicit scope and malformed counts fail closed', () => {
+  const items = [{evidence:'[P1] [Researcher 1]'}, {evidence:'[P1] [Researcher 01]'}, {evidence:'[P1] [Researcher 2]'}];
+  assert.deepEqual(filterUnsupportedEvidenceClaims({key_findings:items},{paperCount:1,researcherCount:1}).key_findings,[items[0]]);
+  for (const count of [Infinity, NaN, 1.5, '2', -1, null]) assert.deepEqual(traceableGapHypotheses(['Gap [P1]'],count),[]);
+});

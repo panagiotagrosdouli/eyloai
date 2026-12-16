@@ -67,7 +67,7 @@ Scientific grounding rules:
 - If the supplied source text does not answer the question, say so plainly and identify what information is missing.
 - Do not claim that source-limited evidence establishes causality, generalizability, or overall study quality unless the supplied text supports that conclusion.
 - Cite evidence only as "the supplied ${evidenceLabel}"; do not invent page, section, figure, or passage numbers.
-- Keep evidence_quote verbatim from the supplied source and use an empty string if no short supporting passage exists.
+- Provide a substantive answer only with a short verbatim supporting passage from the supplied source in evidence_quote (16–280 characters). If there is no such passage, return an empty evidence_quote and state that the question cannot be answered from the supplied excerpt. An exact quotation is not proof that your interpretation is correct.
 - Separate what the source reports from cautious interpretation in the uncertainty field.
 
 <paper-metadata>
@@ -121,20 +121,47 @@ ${source}
 
 export function verifyPaperClaimResult(source, result) {
   const allowedVerdicts = new Set(['supported', 'partially_supported', 'not_supported_by_supplied_text', 'not_assessable']);
-  let verdict = allowedVerdicts.has(result?.verdict) ? result.verdict : 'not_assessable';
+  const defaultUncertainty = 'This assessment is limited to the supplied source text and does not establish scientific correctness.';
+  const verdict = result?.verdict;
   const evidenceQuote = verifyPaperEvidenceQuote(source, result?.evidence_quote);
-  if ((verdict === 'supported' || verdict === 'partially_supported') && !evidenceQuote) verdict = 'not_assessable';
+  const requiresEvidence = verdict === 'supported' || verdict === 'partially_supported';
+
+  // Do not retain the model's positive explanation after its evidence check fails.
+  if (!allowedVerdicts.has(verdict) || (requiresEvidence && !evidenceQuote)) {
+    return {
+      verdict: 'not_assessable',
+      explanation: 'A source-supported assessment could not be verified against the supplied text.',
+      evidenceQuote: '',
+      uncertainty: defaultUncertainty,
+    };
+  }
   return {
     verdict,
-    explanation: String(result?.explanation || '').trim().slice(0, 2_000),
+    explanation: typeof result.explanation === 'string' ? result.explanation.trim().slice(0, 2_000) : '',
     evidenceQuote,
-    uncertainty: String(result?.uncertainty || 'This assessment is limited to the supplied source text and does not establish scientific correctness.').trim().slice(0, 1_000),
+    uncertainty: (typeof result.uncertainty === 'string' ? result.uncertainty.trim().slice(0, 1_000) : '') || defaultUncertainty,
   };
 }
 
+/** A substantive answer requires an exact quote from the bounded input.
+ * This is a literal source check, not a semantic entailment judgment.
+ */
+export function verifyPaperQuestionResult(source, result) {
+  const evidenceQuote = verifyPaperEvidenceQuote(source, result?.evidence_quote);
+  const answer = typeof result?.answer === 'string' ? result.answer.trim() : '';
+  const fallback = 'A source-supported answer could not be verified against the supplied excerpt.';
+  const limitation = 'Exact quotation matching does not establish that the answer is scientifically correct or that the passage supports every part of it. Review the original source.';
+  if (!evidenceQuote || !answer || answer.length > 6000) {
+    return { content: fallback, evidenceQuote: '', uncertainty: 'The available excerpt may be incomplete. No substantive answer is retained without an exact supporting passage.' };
+  }
+  const supplied = typeof result?.uncertainty === 'string' ? result.uncertainty.trim().slice(0, 1000) : '';
+  return { content: answer, evidenceQuote, uncertainty: [supplied, limitation].filter(Boolean).join(' ') };
+}
+
 export function verifyPaperEvidenceQuote(source, quote) {
-  const cleanSource = String(source || '');
-  const cleanQuote = String(quote || '').trim();
+  // Match exactly the bounded, trimmed source used by the Q&A and claim prompts.
+  const cleanSource = typeof source === 'string' ? source.trim().slice(0, 24_000) : '';
+  const cleanQuote = typeof quote === 'string' ? quote.trim() : '';
   if (cleanQuote.length < 16 || cleanQuote.length > 280) return '';
   return cleanSource.includes(cleanQuote) ? cleanQuote : '';
 }

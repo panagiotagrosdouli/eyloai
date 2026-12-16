@@ -1,35 +1,40 @@
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { normalizeEyraConversation } from './eyra-conversation.mjs';
+import { environment } from '@/lib/config/env';
+import { sessionRequest, readProtectedJson } from './auth/sessionRequest.mjs';
+import { saveEyraSnapshotForOwner } from './eyra-snapshot-owner.mjs';
+import { createEyraHistoryForOwner } from './eyra-history-owner.mjs';
+import { getUsableSession, invalidateAuthentication, requireSupabase } from '@/lib/supabaseClient';
+import { restoreEyraConversationMessages } from './eyra-cloud-history-restore.mjs';
 import { snapshotPayload } from './eyra-snapshot.mjs';
 
-async function authenticatedClient() {
-  const session = await getUsableSession({ required: true, validate: true });
-  return { client: requireSupabase(), owner: session.user.id };
+function request(url, init, expectedUserId) {
+  return sessionRequest(url, init, {
+    auth: requireSupabase().auth, getUsableSession, invalidateAuthentication, expectedUserId,
+  });
 }
-export async function listEyraConversations() {
-  const { client, owner } = await authenticatedClient();
-  const { data, error } = await client.from('eyra_conversations').select('id,title,version,updated_date').eq('user_id', owner).order('updated_date', { ascending: false }).order('id', { ascending: false }).limit(20);
-  if (error) throw new Error('Saved conversations are unavailable. Separate staging migrations may still be required.');
-  return data;
+function history(ownerId, callerSignal) {
+  const deadline = AbortSignal.timeout(15000);
+  const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
+  return createEyraHistoryForOwner({
+    ownerId, config: environment, signal, request, readJson: readProtectedJson,
+    restoreMessages: restoreEyraConversationMessages,
+  });
 }
-export async function saveEyraConversation(title, messages, snapshotId) {
-  const { client } = await authenticatedClient();
-  const { data, error } = await client.rpc('save_eyra_conversation_snapshot', { ...snapshotPayload(title, messages), p_snapshot_id: snapshotId });
-  if (error) throw new Error('Save was not confirmed. Retry without editing to reuse the same snapshot ID.');
-  if (!data || data.id !== snapshotId) throw new Error('Save confirmation did not match this snapshot. Retry to verify.');
-  return data;
+export async function listEyraConversations(expectedOwnerId = null) {
+  return history(expectedOwnerId).list();
 }
-export async function deleteEyraConversation(id, expectedVersion) {
-  if (!id || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new Error('Reload the snapshot before deleting it.');
-  const { client, owner } = await authenticatedClient();
-  const { data, error } = await client.from('eyra_conversations').delete().eq('user_id', owner).eq('id', id).eq('version', expectedVersion).select('id');
-  if (error || data?.length !== 1 || data[0].id !== id) throw new Error('Deletion was not confirmed. Reload saved conversations before retrying.');
+export async function saveEyraConversation(title, messages, snapshotId, expectedOwnerId = null) {
+  return saveEyraSnapshotForOwner({
+    ownerId: expectedOwnerId, snapshotId, payload: snapshotPayload(title, messages),
+    config: environment, signal: AbortSignal.timeout(15000), request, readJson: readProtectedJson,
+  });
 }
-export async function loadEyraConversation(id) {
-  const { client, owner } = await authenticatedClient();
-  const { data: thread, error } = await client.from('eyra_conversations').select('id,title,version,updated_date').eq('user_id', owner).eq('id', id).single();
-  if (error || !thread) throw new Error('Conversation not found.');
-  const { data: rows, error: messagesError } = await client.from('eyra_messages').select('role,content,sources,created_date').eq('user_id', owner).eq('conversation_id', id).order('sequence_number', { ascending: true }).limit(30);
-  if (messagesError) throw new Error('Conversation messages could not be loaded.');
-  return { ...thread, messages: normalizeEyraConversation(rows.map(row => ({ role: row.role === 'assistant' ? 'eyra' : row.role, content: row.content.text, sources: row.sources, mode: 'saved', timestamp: Date.parse(row.created_date) }))) };
+export async function renameEyraConversation(id, expectedVersion, requestedTitle, expectedOwnerId = null) {
+  const title = typeof requestedTitle === 'string' ? requestedTitle.trim() : '';
+  return history(expectedOwnerId).rename(id, expectedVersion, title);
+}
+export async function deleteEyraConversation(id, expectedVersion, expectedOwnerId = null) {
+  return history(expectedOwnerId).remove(id, expectedVersion);
+}
+export async function loadEyraConversation(id, signal, expectedOwnerId = null) {
+  return history(expectedOwnerId, signal).load(id);
 }

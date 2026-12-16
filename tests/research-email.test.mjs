@@ -29,3 +29,23 @@ test('research email drafts without a subject remain intact', () => {
     body: draft,
   });
 });
+
+test('edited research email without a blank separator retains its first body line', () => {
+  assert.deepEqual(parseResearchEmailDraft('Subject: Collaboration\nDear Professor,\nCan we discuss this project?'), {
+    subject: 'Collaboration',
+    body: 'Dear Professor,\nCan we discuss this project?',
+  });
+});
+
+test('single-line research email body survives CRLF without a separator', () => {
+  assert.deepEqual(parseResearchEmailDraft('Subject: Inquiry\r\nThank you for your time.'), {
+    subject: 'Inquiry',
+    body: 'Thank you for your time.',
+  });
+});
+
+test('research email removes only one conventional blank separator', () => {
+  assert.equal(parseResearchEmailDraft('Subject: Inquiry\r\n\r\n\r\nHello\r\n').body, '\nHello\n');
+  assert.equal(parseResearchEmailDraft('Subject: Inquiry').body, '');
+  assert.equal(parseResearchEmailDraft('Subject: Inquiry\n\n').body, '');
+});

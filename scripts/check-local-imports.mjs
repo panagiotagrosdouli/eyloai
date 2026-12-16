@@ -3,8 +3,9 @@ import path from 'node:path';
 
 const root = process.cwd();
 const sourceRoot = path.join(root, 'src');
-const extensions = ['', '.js', '.jsx', '.ts', '.tsx', '.json'];
-const indexFiles = ['index.js', 'index.jsx', 'index.ts', 'index.tsx'];
+// Match Vite's default extension resolution; explicit imports are checked too.
+const extensions = ['', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const indexFiles = extensions.filter(Boolean).map(extension => `index${extension}`);
 const sourceExtensions = new Set(['.js', '.jsx', '.ts', '.tsx']);
 
 async function walk(directory) {
@@ -22,10 +23,9 @@ async function walk(directory) {
 
 async function exists(filePath) {
   try {
-    await stat(filePath);
-    return true;
+    return (await stat(filePath)).isFile();
   } catch (error) {
-    if (error.code === 'ENOENT') return false;
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
     throw error;
   }
 }
