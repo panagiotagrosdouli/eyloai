@@ -10,7 +10,10 @@ const id = (value, type = 'pmc') => el('article-id', [], value, type);
 const article = (ids, bodies = [el('body', [], ' Study\n results. ')], extra = []) => el('article', [
   el('front', [el('article-meta', ids)]), ...bodies, ...extra,
 ]);
-const doc = (...articles) => ({ getElementsByTagName: name => name === 'article' ? articles : [] });
+const doc = (...articles) => ({
+  getElementsByTagName: name => name === 'article' ? articles : [],
+  getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? articles : [],
+});
 
 test('matches numeric and prefixed PMC article identifiers', () => {
   for (const value of ['12345', 'PMC12345', ' pmc12345 ']) {
@@ -49,4 +52,25 @@ test('malformed requested PMC identities fail closed', () => {
   for (const value of [null, {}, 'PMC0', 'PMC12345 extra', 'PMC012345']) {
     assert.throws(() => verifiedPmcArticleBody(doc(article([id('12345')])), value), /identity/);
   }
+});
+
+test('mixed qualified and namespace-prefixed articles are ambiguous in either order', () => {
+  const matching = article([id('12345')]);
+  const sibling = article([id('12346')]);
+  for (const all of [[matching, sibling], [sibling, matching]]) {
+    const xml = {
+      getElementsByTagName: name => name === 'article' ? [matching] : [],
+      getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? all : [],
+    };
+    assert.throws(() => verifiedPmcArticleBody(xml, 'PMC12345'), /identity could not be verified/);
+  }
+});
+
+test('preserves rejection of a single namespace-prefixed primary article', () => {
+  const matching = article([id('12345')]);
+  const xml = {
+    getElementsByTagName: () => [],
+    getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? [matching] : [],
+  };
+  assert.throws(() => verifiedPmcArticleBody(xml, 'PMC12345'), /identity could not be verified/);
 });
