@@ -13,7 +13,7 @@ export default function EyraComposer({
 }) {
   const ModeIcon = EYRA_MODE_ICONS[activeMode] || Send;
   return (
-    <div className="eyra-composer rounded-2xl border border-border bg-background px-3 pb-2.5 pt-3 shadow-sm transition-shadow focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15 sm:px-4">
+    <div className="eyra-composer premium-eyra-composer rounded-2xl border border-border bg-background px-3 pb-2.5 pt-3 shadow-sm transition-shadow focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15 sm:px-4">
       <label htmlFor="eyra-message-input" className="sr-only">Message EYRA</label>
       <textarea
         id="eyra-message-input"
@@ -27,7 +27,7 @@ export default function EyraComposer({
         rows={2}
         className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
       />
-      <div className="flex items-center justify-between gap-2 border-t border-border/35 px-1 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/35 px-1 pt-2.5">
         <div className="inline-flex min-w-0 items-center gap-2 rounded-full bg-secondary/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
           <ModeIcon size={13} aria-hidden="true" />
           <span className="truncate">{modeLabel || 'Research'}</span>

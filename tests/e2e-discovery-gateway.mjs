@@ -295,7 +295,9 @@ try {
   const priorReads = reads;
   assert.equal(writes, 0, "Viewing results must never write private evidence");
   assert.equal(await page.getByRole("link", { name: "Back to workspace" }).getAttribute("href"), "/home");
-  const mobileProject = page.getByRole("link", { name: "Create research project", exact: true }).first();
+  const mobileProject = page.locator('#papers > div[class~="sm:hidden"]').getByRole("link", { name: "Create research project", exact: true });
+  await mobileProject.waitFor({ state: "visible" });
+  assert.equal(await mobileProject.count(), 1, "Exactly one mobile project handoff is accessible");
   assert.equal(await mobileProject.getAttribute("href"), "/projects?new=1&idea=sleep+learning");
   await save.click();
   await page.getByRole("alert").getByText(/Library save could not be confirmed/).waitFor();
