@@ -100,3 +100,21 @@ test('structural CSV defects are rejected instead of counted as missing or obser
   assert.deepEqual(audit.columns.map(column => [column.present, column.missing]), [[1, 2], [1, 2]]);
   assert.ok(audit.columns.every(column => column.present + column.missing === audit.totalRows));
 });
+
+
+test('quality exports reject malformed or internally inconsistent audit summaries before masking', () => {
+  const audit = auditResearchDataQuality({ headers: ['A', 'B'], rows: [['1', ''], ['2', 'x'], ['', '']] });
+  for (const patch of [
+    { columnCount: 1 }, { columns: Array(2) }, { columns: [null, audit.columns[1]] },
+    { notes: Array(1) }, { notes: [123] },
+    { entirelyMissingRows: 3 }, { identicalAdditionalRows: 3 },
+    { completeRows: 2, incompleteRows: 1 },
+    { columns: [{ ...audit.columns[0], column: ['A'] }, audit.columns[1]] },
+    { columns: [{ ...audit.columns[0], allMissing: true }, audit.columns[1]] },
+    { columns: [audit.columns[0], { ...audit.columns[1], constantAmongPresent: true }] },
+  ]) {
+    for (const k of [1, 5]) assert.throws(() => prepareQualityAuditExport({ ...audit, ...patch }, k), /Invalid quality|Inconsistent quality/);
+  }
+  assert.deepEqual(prepareQualityAuditExport(audit, 1).columns, audit.columns);
+  assert.deepEqual(prepareQualityAuditExport(audit, 5).columns.map(c => [c.present, c.missing]), [[null, null], [null, null]]);
+});
