@@ -31,21 +31,31 @@ function normalizeBatch(rows,owner,at,limit){
  */
 export async function runOwnerQueueTick(ownerId,deps,{limit=5,budgetMs=30000}={}){
   if(typeof ownerId!=='string'||!UUID.test(ownerId)||ownerId!==ownerId.toLowerCase()||!Number.isInteger(limit)||limit<1||limit>8||!Number.isInteger(budgetMs)||budgetMs<1||budgetMs>30000)throw Error('INVALID_TICK');
-  const started=deps.now();
-  if(!validClock(started))throw Error('INVALID_CLOCK');
+  // Share the latest observed clock across all workers in this tick. A rollback
+  // or unreadable clock permanently invalidates this invocation.
+  let previous=-1,clockFailed=false;
+  const now=()=>{
+    if(clockFailed)throw Error('INVALID_CLOCK');
+    try{
+      const at=deps.now();
+      if(!validClock(at)||at<previous)throw Error('INVALID_CLOCK');
+      previous=at;
+      return at;
+    }catch{clockFailed=true;throw Error('INVALID_CLOCK');}
+  };
+  const started=now();
   const dispatchDeadline=started+budgetMs;
   const jobs=normalizeBatch(await deps.listDue(ownerId,started,limit),ownerId,started,limit);
   const receipts=[];
-  let previous=started;
   for(const job of jobs){
-    const at=deps.now();
-    if(!validClock(at)||at<previous)return {status:'clock_unconfirmed',receipts,remaining:jobs.length-receipts.length};
-    previous=at;
+    let at;
+    try{at=now();}
+    catch{return {status:'clock_unconfirmed',receipts,remaining:jobs.length-receipts.length};}
     if(at-started>=budgetMs)return {status:'budget_reached',receipts,remaining:jobs.length-receipts.length};
     // The existing worker must perform fresh authorization, CAS claim and
     // durable result recording. Never assume a due row is permission.
     let result;
-    try{result=await runQueuedJob(job,{...deps.worker,now:deps.now},{dispatchDeadline});}
+    try{result=await runQueuedJob(job,{...deps.worker,now},{dispatchDeadline});}
     catch{return {status:'needs_review',receipts,remaining:jobs.length-receipts.length};}
     if(result.status==='budget_reached')return {status:'budget_reached',receipts,remaining:jobs.length-receipts.length};
     receipts.push({requestId:job.requestId,status:result.status});
