@@ -25,7 +25,9 @@ test('Study Planner fails closed for invalid links and avoids replacing unsaved 
   await assert.rejects(loadExactStudyItem({ repository: { get: async () => { calls++; } }, id: '../foreign', ownerId: 'owner-a' }), { message: STUDY_TARGET_ERROR });
   assert.equal(calls, 0);
   const source = readFileSync(new URL('../src/pages/StudyPlanner.jsx', import.meta.url), 'utf8');
-  assert.match(source, /if \(dirty\) return;\s*let active = true/);
+  assert.match(source, /if \(loading \|\| loadingRef\.current \|\| saving \|\| operationRef\.current \|\| !user\?\.id \|\| dirty \|\| handledFocus\.current === focusId\) \{\s*setLoadingTarget\(false\);\s*return;\s*\}/);
+  assert.match(source, /targetLoadingRef\.current = true;\s*setLoadingTarget\(true\)/);
+  assert.match(source, /setSelected\(null\);\s*setEditor\(EMPTY_ITEM\);\s*setBaseline\(EMPTY_ITEM\);\s*setNotice\(''\);\s*setError\(STUDY_TARGET_ERROR\)/);
   assert.match(source, /!active \|\| ownerRef\.current !== ownerId \|\| operationRef\.current/);
   assert.match(source, /<fieldset disabled=\{loading \|\| saving \|\| loadingTarget\}/);
   assert.match(source, /window\.confirm\(dirty/);
