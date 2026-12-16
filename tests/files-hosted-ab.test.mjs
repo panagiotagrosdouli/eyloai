@@ -16,7 +16,7 @@ const environment = () => ({
 });
 
 // Synthetic service transport tests the runner, not hosted Supabase behavior.
-function service({ corruptBytes = false, foreignStatus = 404, retainObjects = false, wrongIdentity = false, foreignDeleteError = false, allowForeignUpload = false } = {}) {
+function service({ corruptBytes = false, foreignStatus = 404, retainObjects = false, wrongIdentity = false, foreignDeleteError = false, allowForeignUpload = false, wrongVersionReceipt = false, wrongVersionReload = false, wrongFileReceipt = false } = {}) {
   const files = new Map(), versions = new Map(), objects = new Map();
   let writes = 0;
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -47,7 +47,8 @@ function service({ corruptBytes = false, foreignStatus = 404, retainObjects = fa
     if (method === 'POST') {
       if (isVersion && files.get(data.file_id)?.user_id !== user) return json({}, 403);
       (isVersion ? versions : files).set(data.id, data);
-      return json([data], 201);
+      const receipt = isVersion && wrongVersionReceipt ? { ...data, storage_path: data.storage_path + '.wrong' } : !isVersion && wrongFileReceipt ? { ...data, user_id: user === A ? B : A } : data;
+      return json([receipt], 201);
     }
     const id = (url.searchParams.get(isVersion ? 'file_id' : 'id') || '').replace('eq.', '');
     const values = [...(isVersion ? versions : files).values()].filter(row => (isVersion ? row.file_id : row.id) === id && row.user_id === user);
@@ -56,7 +57,7 @@ function service({ corruptBytes = false, foreignStatus = 404, retainObjects = fa
       files.delete(row.id);
       for (const [key, version] of versions) if (version.file_id === row.id) versions.delete(key);
     }
-    return json(values);
+    return json(isVersion && method === 'GET' && wrongVersionReload && values.length === 2 ? [values[0], { ...values[1], storage_path: values[0].storage_path }] : values);
   }
   return { fetchImpl, files, versions, objects, writes: () => writes };
 }
@@ -114,5 +115,23 @@ test('A foreign Storage delete500 is not mistaken for authorization success', as
 test('Foreign namespace uploads fail acceptance and the generated probe is cleaned', async () => {
   const fixture = service({ allowForeignUpload: true });
   await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /namespace upload denied/);
+  assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
+});
+
+test('Files runner rejects a version receipt with the wrong storage path and cleans up', async () => {
+  const fixture = service({ wrongVersionReceipt: true });
+  await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /exact version receipt/);
+  assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
+});
+
+test('Two reloaded rows with a substituted version path do not prove exact persistence', async () => {
+  const fixture = service({ wrongVersionReload: true });
+  await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /exact version reload/);
+  assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
+});
+
+test('Wrong-owner file receipt fails closed and leaves no generated records', async () => {
+  const fixture = service({ wrongFileReceipt: true });
+  await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /owned file receipt/);
   assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
 });
