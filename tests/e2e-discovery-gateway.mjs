@@ -150,6 +150,18 @@ try {
     0,
   );
   assert.equal(await page.getByText(/Private upstream information/).count(), 0);
+  // The guest handoff must be visible and keyboard reachable at phone widths.
+  const mobileHandoff = page.getByRole("link", { name: "Save research", exact: true });
+  await mobileHandoff.waitFor({ state: "visible" });
+  const signupHref = await mobileHandoff.getAttribute("href");
+  const signupUrl = new URL(signupHref, origin);
+  const projectUrl = new URL(signupUrl.searchParams.get("from"), origin);
+  assert.equal(signupUrl.pathname, "/register");
+  assert.equal(projectUrl.pathname, "/projects");
+  assert.equal(projectUrl.searchParams.get("new"), "1");
+  assert.equal(projectUrl.searchParams.get("idea"), "sleep learning");
+  await mobileHandoff.focus();
+  assert.equal(await mobileHandoff.evaluate(element => element === document.activeElement), true);
   phase = "coordination";
   await page.reload();
   await page
