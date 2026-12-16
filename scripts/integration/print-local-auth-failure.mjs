@@ -5,7 +5,7 @@ const states = new Set(['23502','23503','23505','23514','42501','40001','42P01',
 const counts = new Map();
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 const backendStages = new Set(["canonical local schema","anonymous memory search grant","disabled memory RLS","restored local schema","procedure impersonating RPC","view impersonating supervision table","view impersonating memory table","object-kind controls rolled back"]);
-const startupStages = new Set(['docker-start', 'postgres-readiness']);
+const startupStages = new Set(['docker-start', 'postgres-readiness', 'image-pull-primary', 'image-pull-mirror', 'container-run']);
 for await (const line of lines) {
   if (line.startsWith('LOCAL_POSTGRES_STARTUP_FAILURE: ')) {
     const stage = line.slice('LOCAL_POSTGRES_STARTUP_FAILURE: '.length);
