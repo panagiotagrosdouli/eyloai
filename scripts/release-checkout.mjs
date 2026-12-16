@@ -10,6 +10,9 @@ export function releaseCheckoutIssues(expectedCommit, cwd = process.cwd()) {
     if (typeof expectedCommit !== 'string' || !/^[a-f0-9]{40}$/.test(expectedCommit)) return ['Invalid reviewed Git commit.'];
     if (realpathSync(git(['rev-parse', '--show-toplevel']).trim()) !== realpathSync(cwd)) return ['Run the release gate from the repository root.'];
     if (git(['rev-parse', 'HEAD']).trim() !== expectedCommit) return ['The checkout no longer matches the reviewed commit.'];
+    // Git status ignores assume-unchanged and skip-worktree entries. Reject
+    // these index flags even if the working tree appears clean.
+    if (git(['ls-files', '-v', '-z']).split('\0').some(entry => /^[a-zS] /.test(entry))) return ['The checkout contains assume-unchanged or skip-worktree index entries. Use a full, unmasked candidate checkout.'];
     if (git(['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none']).length) return ['The checkout contains staged, unstaged or untracked changes. Use a clean candidate checkout and keep evidence outside it.'];
     if (git(['rev-parse', 'HEAD']).trim() !== expectedCommit) return ['The checkout changed during release verification.'];
     return [];
