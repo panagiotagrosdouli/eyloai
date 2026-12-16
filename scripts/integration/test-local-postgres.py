@@ -75,6 +75,8 @@ def select_postgres_image():
         if throttled:
             print('Error response from daemon: too many requests', flush=True)
         if not throttled or image == MIRROR_IMAGE:
+            stage = 'image-pull-mirror' if image == MIRROR_IMAGE else 'image-pull-primary'
+            print('LOCAL_POSTGRES_STARTUP_FAILURE: ' + stage, flush=True)
             raise subprocess.CalledProcessError(pull.returncode, pull.args)
     raise RuntimeError('No verified disposable PostgreSQL image available')
 
@@ -163,9 +165,14 @@ def verify_scholarly_recovery_atomicity_and_restore():
 try:
     try:
         image = select_postgres_image()
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
+    try:
         run('run', '--pull=never', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
             '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image, stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: container-run', flush=True)
         print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
         raise
     ready = False
