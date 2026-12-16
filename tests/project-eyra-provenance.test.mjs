@@ -59,3 +59,27 @@ test('source appendix uses actual retrieved records and omits unsafe URLs', () =
   assert.doesNotMatch(report,/secret|javascript:|<img>/);
   assert.match(appendProjectEyraSources('Draft',{}),/No live records were retrieved/);
 });
+
+
+test('positional project citations and source registers reject malformed retrieval records', () => {
+  for (const [field, label, id] of [
+    ['papers', 'title', 'P1'], ['researchers', 'name', 'R1'], ['opportunities', 'title', 'F1'],
+  ]) {
+    for (const rows of [null, {}, Array(1), [null], [[]], [{}], [{ [label]: ['Fake label'] }],
+      [{ [label]: ' ' }], [Object.create({ [label]: 'Inherited label' })]]) {
+      const sources = { [field]: rows, hasLiveEvidence: true };
+      assert.throws(() => validateProjectEyraReport('Claim [' + id + ']', sources), /Invalid retrieved source records/);
+      assert.throws(() => appendProjectEyraSources('Claim [' + id + ']', sources), /Invalid retrieved source records/);
+    }
+    const valid = { [field]: [{ [label]: 'Retrieved record' }] };
+    assert.equal(validateProjectEyraReport('Claim [' + id + ']', valid), 'Claim [' + id + ']');
+    assert.throws(() => validateProjectEyraReport('Uncited claim', valid), /omitted source IDs/);
+    assert.ok(appendProjectEyraSources('Claim [' + id + ']', valid).includes('- [' + id + '] Retrieved record'));
+  }
+  const sparse = { papers: [{ title: 'First' }, , { title: 'Third' }] };
+  assert.throws(() => validateProjectEyraReport('Claim [P3]', sparse), /Invalid retrieved source records/);
+  const papers = Array.from({ length: 11 }, (_, i) => ({ title: 'Record ' + (i + 1) }));
+  assert.equal(validateProjectEyraReport('Claim [P10]', { papers }), 'Claim [P10]');
+  assert.throws(() => validateProjectEyraReport('Claim [P11]', { papers }), /unverified source ID/);
+  assert.ok(!appendProjectEyraSources('Claim [P10]', { papers }).includes('- [P11]'));
+});
