@@ -357,6 +357,8 @@ test("operation retry metadata survives reload without storing source text or cr
       source,
     );
   assert.equal(first.id, retry.id);
+  assert.equal(first.expectedTasks, 1);
+  assert.equal(retry.expectedTasks, 1);
   assert.equal([...saved.values()].join("").includes("Private canary"), false);
   await assert.rejects(
     () =>
@@ -483,4 +485,29 @@ test("spreadsheet PRODUCT rejects intermediate underflow and preserves genuine z
     assert.equal(evaluateSheetCell(sheet, 1, 0), expected);
     assert.ok(sheetCsv(sheet, true).includes('"' + expected + '"'));
   }
+});
+
+
+test("workflow operation receipt confirms the complete distinct task set", async () => {
+  const { pendingProductOperation, verifyProductOperationResult } =
+    await import("../src/lib/product-operation-recovery.mjs");
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+  const owner = "00000000-0000-4000-8000-000000000001";
+  const record = { id: crypto.randomUUID(), steps: "Review evidence\n \n Draft methods" };
+  const operation = await pendingProductOperation(storage, owner, project, "workflows", record);
+  const retry = await pendingProductOperation(storage, owner, project, "workflows", record);
+  assert.equal(operation.expectedTasks, 2);
+  assert.deepEqual(retry, operation);
+  assert.deepEqual(Object.keys(JSON.parse(saved.get(operation.key))).sort(), ["digest", "id"]);
+  const one = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const two = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const valid = { id: operation.id, task_ids: [one, two] };
+  assert.equal(verifyProductOperationResult("workflows", operation, valid), valid);
+  for (const ids of [[one], [one, one], [one, one.toUpperCase()], Array(2), [one, null], [one, two, crypto.randomUUID()]]) {
+    assert.throws(() => verifyProductOperationResult("workflows", operation, { ...valid, task_ids: ids }), /confirm the created tasks/);
+  }
+  assert.throws(() => verifyProductOperationResult("workflows", { id: operation.id }, valid), /confirm the created tasks/);
+  assert.throws(() => verifyProductOperationResult("workflows", operation, Object.assign([], valid)), /confirm this operation identity/);
+  await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", { ...record, steps: " " }), /Invalid workflow steps/);
 });
