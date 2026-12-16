@@ -29,3 +29,19 @@ test('compact desktop navigation retains text for assistive technology and focus
   assert.match(layout, /sr-only xl:not-sr-only/);
   assert.match(layout, /focus-visible:outline-primary xl:gap-2/);
 });
+
+test('command search has a visible trigger at every desktop and mobile breakpoint', () => {
+  const triggers = [...layout.matchAll(/data-eylo-command-trigger[\s\S]*?className="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(triggers.length, 2);
+  assert.match(triggers[0], /lg:inline-flex/);
+  assert.doesNotMatch(triggers[0], /xl:inline-flex/);
+  assert.match(triggers[1], /lg:hidden/);
+  assert.ok(triggers.every(trigger => /min-h-11 min-w-11/.test(trigger)));
+});
+
+test('compact desktop actions preserve accessible names and expand text at xl', () => {
+  assert.match(layout, /aria-label=\{aiAvailable \? 'Ask EYRA' : 'EYRA unavailable'\}/);
+  assert.match(layout, /<span className="sr-only xl:not-sr-only">Ask EYRA<\/span>/);
+  assert.match(layout, /aria-label="Sign out of EYLO"/);
+  assert.match(layout, /<span className="sr-only xl:not-sr-only">\{signingOut \? 'Signing out…' : 'Sign out'\}<\/span>/);
+});

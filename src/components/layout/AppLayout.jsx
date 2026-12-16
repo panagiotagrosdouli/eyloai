@@ -299,8 +299,8 @@ export default function AppLayout() {
     <div className={`eylo-app-canvas min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
-          <Link to="/home" className="mr-3 flex shrink-0 items-center" aria-label="EYLO workspace home">
+        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
+          <Link to="/home" className="mr-1 flex shrink-0 items-center xl:mr-3" aria-label="EYLO workspace home">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
 
@@ -346,18 +346,18 @@ export default function AppLayout() {
             </div>
           </nav>
 
-          <div className="ml-auto hidden items-center gap-2 md:flex">
-            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
+          <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
+            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
-            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
-              <Sparkles size={14} />Ask EYRA
+            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              <Sparkles size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">Ask EYRA</span>
             </button>
             <button type="button" onClick={handleSignOut} disabled={signingOut}
-              className="hidden min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex"
+              className="hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex xl:px-3"
               aria-label="Sign out of EYLO">
-              <LogOut size={14} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
+              <LogOut size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">{signingOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
           </div>
 
