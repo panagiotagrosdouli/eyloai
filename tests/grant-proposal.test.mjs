@@ -331,3 +331,26 @@ test('researcher-edited grant sections survive later model drafts', () => {
   assert.equal(merged.sections[0].content, 'Researcher wording');
   assert.equal(merged.sections[1].content, 'New');
 });
+
+
+test('grant provenance rejects coerced quotes, interpretations and source coordinates', () => {
+  const text = 'Applicants must submit a summary.';
+  const sourceLines = [{ text, line: 3, page: 2, section: 'Eligibility', source_document_id: 'doc-1' }];
+  const input = { sourceQuote: text, sourceLines, line: 3, page: 2, section: 'Eligibility', sourceDocumentId: 'doc-1' };
+  const direct = classifyGrantRequirement(input);
+  assert.equal(validateGrantRequirementProvenance([direct], sourceLines), true);
+  for (const patch of [{ sourceQuote: [text] }, { interpretation: ['Possible interpretation'] }, { line: '3' },
+    { line: [3] }, { line: 0 }, { page: '2' }, { page: true }, { page: 2.5 }, { sourceDocumentId: ['doc-1'] }, { section: ['Eligibility'] }]) {
+    assert.throws(() => classifyGrantRequirement({ ...input, ...patch }), /Invalid requirement/);
+  }
+  for (const patch of [{ quote: [text] }, { line: '3' }, { line: [3] }, { line: 'not-a-line' }, { line: 0 },
+    { page: '2' }, { page: [2] }, { source_document_id: ['doc-1'] }, { section: ['Eligibility'] },
+    { classification: 'INFERRED', interpretation: ['Possible interpretation'] }]) {
+    assert.throws(() => validateGrantRequirementProvenance([{ ...direct, ...patch }], sourceLines));
+  }
+  assert.throws(() => validateGrantRequirementProvenance([direct], [{ ...sourceLines[0], line: '3' }]), /location does not match/);
+  assert.throws(() => classifyGrantRequirement({ ...input, sourceLines: [{ ...sourceLines[0], text: [text] }] }), /match supplied call material/);
+  assert.throws(() => validateGrantRequirementProvenance([direct], [{ ...sourceLines[0], page: '2' }]), /location does not match/);
+  assert.equal(classifyGrantRequirement({ sourceQuote: text, sourceLines }).classification, 'DIRECT');
+  assert.equal(validateGrantRequirementProvenance([{ classification: 'DIRECT', quote: text }], sourceLines), true);
+});
