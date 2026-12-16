@@ -80,6 +80,8 @@ export default function PublicDiscovery() {
   const goal = params.get('goal') || 'review';
   const recency = params.get('recency') || 'balanced';
   const refined = Boolean(initialQuery);
+  const workspaceHref = authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery);
+  const workspaceLabel = authStatus === 'authenticated' ? 'Create research project' : 'Save research';
   const [query, setQuery] = useState(initialQuery);
   const [data, setData] = useState({ papers: [], researchers: [], institutions: [] });
   const [loading, setLoading] = useState(refined);
@@ -336,14 +338,14 @@ export default function PublicDiscovery() {
     <main className="eylo-company eylo-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
-          <Link to="/" className="flex items-center gap-2 text-sm font-semibold" aria-label="Back to EYLO"><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
+          <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
           <form onSubmit={submitHeader} className="order-last ml-auto flex min-w-0 w-full max-w-2xl sm:order-none items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-1.5 shadow-sm">
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
             <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
           </form>
-          <Link to={authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery)} className="hidden rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:block">{authStatus === 'authenticated' ? 'Create research project' : 'Save research'}</Link>
+          <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
           <div className="ml-auto sm:ml-0"><ThemeToggle /></div>
         </div>
       </header>
@@ -365,6 +367,7 @@ export default function PublicDiscovery() {
           </div>
         </aside>
         <div id="papers" className="min-w-0 px-4 py-10 sm:px-8 lg:px-10">
+        <div className="mb-4 sm:hidden"><Link to={workspaceHref} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary">{workspaceLabel}<ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="mb-5 flex flex-wrap gap-2 text-xs lg:hidden" aria-label="Research sections">
           {['discover', 'papers', 'saved', 'history'].map(panel => <button key={panel} type="button" onClick={() => navigatePanel(panel)} aria-pressed={activePanel === panel} className={`rounded-full border px-4 py-2.5 capitalize ${activePanel === panel ? 'border-[var(--company-border)] bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)]'}`}>{panel}</button>)}
           <Link to="/academics" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Academics</Link>
@@ -533,7 +536,7 @@ export default function PublicDiscovery() {
             </section>
 
             <section className="rounded-[2rem] company-primary p-8 text-white sm:p-12">
-              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={buildResearchWorkspaceSignupHref(initialQuery)} className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">Create free project <ArrowRight size={14} /></Link></div>
+              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={workspaceHref} className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">{authStatus === 'authenticated' ? 'Create research project' : 'Create free project'} <ArrowRight size={14} aria-hidden="true" /></Link></div>
             </section>
           </div>
         )}
