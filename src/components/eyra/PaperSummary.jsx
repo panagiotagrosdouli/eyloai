@@ -2,6 +2,7 @@ import '@/components/layout/premium-research-surfaces.css';
 import React, { useLayoutEffect, useState } from 'react';
 import { BookOpen, Loader2, Bookmark, MessageCircle, Send, Trash2, FileText, ShieldCheck } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { savePaperSummary } from '@/lib/paper-summary-persistence';
 import { createPaperEvidenceScope } from '@/lib/paper-evidence-scope.mjs';
 import { verifiedPmcArticleBody } from '@/lib/paper-full-text.mjs';
@@ -66,12 +67,14 @@ function initialEvidence(paper) {
 }
 
 export default function PaperSummary({ paper, projectId = '' }) {
-  // Remount even when a paper is revisited, or its supplied evidence changes.
-  const contextKey = JSON.stringify([paper.source_id, paper.id, paper.doi, paper.url, paper.title, paper.authors, paper.year, paper.pmcid, paper.open_access, getPaperAbstract(paper), paper.eyra_summary, projectId]);
-  return <ScopedPaperSummary key={contextKey} paper={paper} projectId={projectId} />;
+  const { user } = useAuth();
+  const ownerId = user?.id || '';
+  // Remount when the account, paper, or supplied evidence changes.
+  const contextKey = JSON.stringify([ownerId, paper.source_id, paper.id, paper.doi, paper.url, paper.title, paper.authors, paper.year, paper.pmcid, paper.open_access, getPaperAbstract(paper), paper.eyra_summary, projectId]);
+  return <ScopedPaperSummary key={contextKey} paper={paper} projectId={projectId} ownerId={ownerId} />;
 }
 
-function ScopedPaperSummary({ paper, projectId }) {
+function ScopedPaperSummary({ paper, projectId, ownerId }) {
   const [summary, setSummary] = useState(paper.eyra_summary || null);
   const [mode, setMode] = useState('standard');
   const [evidence, setEvidence] = useState(() => initialEvidence(paper));
@@ -210,7 +213,7 @@ function ScopedPaperSummary({ paper, projectId }) {
     if (!request) return;
     setSaving(true);
     try {
-      await savePaperSummary({ entities: base44.entities, paper, sourceText: getPaperAbstract(paper), summary, projectId });
+      await savePaperSummary({ entities: base44.entities, paper, sourceText: getPaperAbstract(paper), summary, projectId, ownerId });
       if (requestScope.isCurrent(request)) toast({ title: projectId ? 'Summary saved to project' : 'Summary saved to Library' });
     } catch (error) {
       if (requestScope.isCurrent(request)) toast({ title: 'Could not save summary', description: error?.message || 'Please retry.', variant: 'destructive' });
