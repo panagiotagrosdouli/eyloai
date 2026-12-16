@@ -467,3 +467,20 @@ test("spaces and forms require literal project identities and form definitions",
   const response = Object.assign([], { id, definition: form.definition, answers: { field_0: "Synthetic" } });
   assert.throws(() => validateWorkbenchRecord("forms", { ...form, responses: [response] }), /unique IDs/);
 });
+
+
+test("spreadsheet PRODUCT rejects intermediate underflow and preserves genuine zero", () => {
+  for (const [left, right, expected] of [
+    ["1e-200", "1e-200", "#VALUE!"],
+    ["-1e-200", "1e-200", "#VALUE!"],
+    ["1e200", "1e200", "#VALUE!"],
+    ["0", "1e-200", "0"],
+    ["5e-324", "1", "5e-324"],
+    ["2", "3", "6"],
+  ]) {
+    const sheet = { ...blankSheet(), rows: [[left, right, "=PRODUCT(A1:B1)"], ["=SUM(C1:C1)", "", ""]] };
+    assert.equal(evaluateSheetCell(sheet, 0, 2), expected);
+    assert.equal(evaluateSheetCell(sheet, 1, 0), expected);
+    assert.ok(sheetCsv(sheet, true).includes('"' + expected + '"'));
+  }
+});

@@ -122,8 +122,13 @@ export function evaluateSheetCell(sheet, row, column) {
       return Number.isFinite(median) ? String(median) : "#VALUE!";
     }
     if (op === "PRODUCT") {
-      const result = values.reduce((a, b) => a * b, 1);
-      return Number.isFinite(result) ? String(result) : "#VALUE!";
+      let result = 1;
+      for (const value of values) {
+        const next = result * value;
+        if (!Number.isFinite(next) || (next === 0 && result !== 0 && value !== 0)) return "#VALUE!";
+        result = next;
+      }
+      return String(result);
     }
     const result =
       op === "SUM"
