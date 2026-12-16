@@ -15,7 +15,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
   const fixtures = identities.map(userId => {
     const id = randomUUID();
     return { id, userId, probe: `${userId}/${id}/${randomUUID()}-forbidden.txt`, paths: [1, 2].map(v => `${userId}/${id}/${randomUUID()}-v${v}.txt`),
-      bytes: [1, 2].map(v => `EYLO disposable staging bytes ${id} version ${v}\n`) };
+      bytes: [1, 2].map(v => `EYLO disposable staging bytes ${id} version ${v}\n`), versionIds: [randomUUID(), randomUUID()] };
   });
   const attempted = new Set();
   async function request(who, method, path, body, binary = false) {
@@ -29,6 +29,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
     });
     const reader = response.body?.getReader();
     let text = ''; let count = 0;
+    const chunks = [];
     if (reader) {
       const decoder = new TextDecoder();
       try {
@@ -36,6 +37,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
           const part = await reader.read(); if (part.done) break;
           count += part.value.byteLength;
           check(count <= 65536, 'response budget');
+          chunks.push(Buffer.from(part.value));
           text += decoder.decode(part.value, { stream: true });
         }
         text += decoder.decode();
@@ -45,7 +47,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
     if (text && response.headers.get('content-type')?.includes('application/json')) {
       try { data = JSON.parse(text); } catch { throw new Error('Invalid staging response'); }
     }
-    return { ok: response.ok, status: response.status, text, data };
+    return { ok: response.ok, status: response.status, bytes: Buffer.concat(chunks, count), data };
   }
   const rows = r => { check(r.ok && Array.isArray(r.data), 'confirmed row response'); return r.data; };
   const one = r => { const values = rows(r); check(values.length === 1, 'one confirmed row'); return values[0]; };
@@ -57,6 +59,9 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
   const download = path => '/storage/v1/object/authenticated/eylo-files/' + path;
   const fileQuery = id => '/rest/v1/eylo_files?id=eq.' + id + '&select=*';
   const versionQuery = id => '/rest/v1/eylo_file_versions?file_id=eq.' + id + '&select=*';
+  const matchesVersion = (row, f, version) => row?.id === f.versionIds[version] && row.file_id === f.id && row.user_id === f.userId && row.version_number === version + 1 && row.storage_path === f.paths[version] && row.mime_type === 'text/plain' && row.size_bytes === Buffer.byteLength(f.bytes[version]);
+  const matchesFile = (row, f, name) => row?.id === f.id && row.user_id === f.userId && row.name === name && row.mime_type === 'text/plain' && row.size_bytes === Buffer.byteLength(f.bytes[0]);
+  const checkVersions = (values, f, label) => check(values.length === 2 && f.versionIds.every((_, version) => values.filter(row => matchesVersion(row, f, version)).length === 1), label);
   let completed = false;
   try {
     for (let who = 0; who < 2; who++) {
@@ -69,18 +74,18 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
         id: f.id, user_id: f.userId, name: 'Disposable staging acceptance.txt',
         mime_type: 'text/plain', size_bytes: Buffer.byteLength(f.bytes[0]),
       }));
-      check(owned.id === f.id && owned.user_id === f.userId, 'owned file receipt');
+      check(matchesFile(owned, f, 'Disposable staging acceptance.txt'), 'owned file receipt');
       for (let version = 0; version < 2; version++) {
         check((await request(who, 'POST', objectPath(f.paths[version]), f.bytes[version], true)).ok, 'upload bytes');
         const receipt = one(await request(who, 'POST', '/rest/v1/eylo_file_versions', {
-          id: randomUUID(), file_id: f.id, user_id: f.userId, version_number: version + 1,
+          id: f.versionIds[version], file_id: f.id, user_id: f.userId, version_number: version + 1,
           storage_path: f.paths[version], mime_type: 'text/plain', size_bytes: Buffer.byteLength(f.bytes[version]),
         }));
-        check(receipt.file_id === f.id && receipt.version_number === version + 1, 'version receipt');
+        check(matchesVersion(receipt, f, version), 'exact version receipt');
       }
       const renamed = one(await request(who, 'PATCH', fileQuery(f.id), { name: 'Renamed staging acceptance.txt' }));
-      check(renamed.name === 'Renamed staging acceptance.txt', 'metadata persistence');
-      check(rows(await request(who, 'GET', versionQuery(f.id))).length === 2, 'version reload');
+      check(matchesFile(renamed, f, 'Renamed staging acceptance.txt'), 'metadata persistence');
+      checkVersions(rows(await request(who, 'GET', versionQuery(f.id))), f, 'exact version reload');
     }
     for (let owner = 0; owner < 2; owner++) {
       const foreign = 1 - owner; const f = fixtures[owner];
@@ -103,11 +108,11 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
         const denied = await request(foreign, 'GET', download(f.paths[version]));
         check(!denied.ok && [400, 403, 404].includes(denied.status), 'foreign byte download denied');
         const original = await request(owner, 'GET', download(f.paths[version]));
-        check(original.ok && original.text === f.bytes[version], 'original bytes preserved exactly');
+        check(original.ok && original.bytes.equals(Buffer.from(f.bytes[version], 'utf8')), 'original bytes preserved exactly');
       }
       const preserved = one(await request(owner, 'GET', fileQuery(f.id)));
-      check(preserved.name === 'Renamed staging acceptance.txt', 'metadata preserved after attacks');
-      check(rows(await request(owner, 'GET', versionQuery(f.id))).length === 2, 'no injected version');
+      check(matchesFile(preserved, f, 'Renamed staging acceptance.txt'), 'metadata preserved after attacks');
+      checkVersions(rows(await request(owner, 'GET', versionQuery(f.id))), f, 'exact versions preserved after attacks');
     }
     completed = true;
   } finally {
