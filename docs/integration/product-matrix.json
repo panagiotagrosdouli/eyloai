@@ -6198,5 +6198,650 @@
     "evidence": "docs/release/evidence/2026-12-15-additional-inventory-eb7fa39a.json",
     "review_status": "NOT_RUN",
     "production_authorized": false
+  },
+  "argus_verification_20261216": {
+    "cycle": "ARGUS-002",
+    "reviewed_commit": "25c1a09b70459c3875c8875e5bde490eb652e24a",
+    "previous_candidate": "406df9f3f8697139352dd1add680e38ac2b714da",
+    "decision": "NO-GO",
+    "production_authorized": false,
+    "source": "docs/integration/argus-verification-20261216.md",
+    "scope": "Whole-product classification carried forward from dated matrix; no individual product promoted. All 77 inventory rows indexed, not 77 functional audits. Core acceptance prioritization is QA risk-based, not an ATLAS reassignment.",
+    "checks": {
+      "inventory_review": "PASSED",
+      "exact_main_ci": "BLOCKED",
+      "full_local_suite": "BLOCKED",
+      "hosted_backend_contract": "BLOCKED",
+      "hosted_auth_isolation": "BLOCKED",
+      "hosted_privacy_billing": "BLOCKED",
+      "paper_identity_namespace_regression": "FAILED",
+      "atlas_checkout_guard_isolated": "PASSED",
+      "scientific_human_review": "NOT EXECUTED",
+      "full_accessibility": "NOT EXECUTED"
+    },
+    "per_product": [
+      {
+        "id": 1,
+        "name": "EYLO Life",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 2,
+        "name": "EYLO Calendar",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 3,
+        "name": "EYLO Notes",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 4,
+        "name": "EYLO Spaces",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 5,
+        "name": "EYLO Memory",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 6,
+        "name": "EYLO Notifications",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 7,
+        "name": "EYLO Personal Dashboard",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 8,
+        "name": "EYLO Learn",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 9,
+        "name": "EYLO Study Planner",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 10,
+        "name": "EYLO Flashcards",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 11,
+        "name": "EYLO Quiz Generator",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 12,
+        "name": "EYLO Skills",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 13,
+        "name": "EYLO Career",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 14,
+        "name": "EYLO CV Builder",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 15,
+        "name": "EYLO Interview Simulator",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 16,
+        "name": "EYLO Files",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 17,
+        "name": "EYLO Create",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 18,
+        "name": "EYLO Document Editor",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 19,
+        "name": "EYLO Presentations",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 20,
+        "name": "EYLO Spreadsheets",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 21,
+        "name": "EYLO Universal Search",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 22,
+        "name": "EYLO Translate",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 23,
+        "name": "EYLO Knowledge Graph",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 24,
+        "name": "EYLO Agent",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 25,
+        "name": "EYLO Workflow Builder",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 26,
+        "name": "EYLO Automations",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 27,
+        "name": "EYLO Research Radar",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 28,
+        "name": "EYLO Voice",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 29,
+        "name": "EYLO Smart Import",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 30,
+        "name": "EYLO AI Verification",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED",
+        "related_defect": 1217,
+        "scope": "Paper Reader is an additional cross-cutting capability; linked for scientific evidence integrity, not a proven failure of every mapped product."
+      },
+      {
+        "id": 31,
+        "name": "EYLO Export Center",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 32,
+        "name": "EYLO Teams",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 33,
+        "name": "EYLO Meetings AI",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 34,
+        "name": "EYLO Connect",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 35,
+        "name": "EYLO Community",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 36,
+        "name": "EYLO Discover",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED",
+        "related_defect": 1217,
+        "scope": "Paper Reader is an additional cross-cutting capability; linked for scientific evidence integrity, not a proven failure of every mapped product."
+      },
+      {
+        "id": 37,
+        "name": "EYLO Studio",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 38,
+        "name": "EYLO Activity History",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 39,
+        "name": "EYLO Admin Operations",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 40,
+        "name": "EYLO Feature Health",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 41,
+        "name": "EYLO Auto-Save",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 42,
+        "name": "EYLO Self-Healing",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 43,
+        "name": "EYLO Offline",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 44,
+        "name": "EYLO Accessibility",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 45,
+        "name": "EYLO Onboarding",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 46,
+        "name": "EYLO Feedback",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 47,
+        "name": "EYLO AI Workspace Command Center",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 48,
+        "name": "Evidence Ledger",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 49,
+        "name": "Research Reproducibility Studio",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 50,
+        "name": "Research Collaboration Matcher",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 51,
+        "name": "Academic Writing Assistant",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 52,
+        "name": "Methodology Coach",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 53,
+        "name": "Peer Review Workspace",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 54,
+        "name": "Project Intelligence",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 55,
+        "name": "Knowledge Timeline",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 56,
+        "name": "Decision Workspace",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 57,
+        "name": "Research-to-Product Studio",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 58,
+        "name": "Research Intelligence",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED",
+        "related_defect": 1217,
+        "scope": "Paper Reader is an additional cross-cutting capability; linked for scientific evidence integrity, not a proven failure of every mapped product."
+      },
+      {
+        "id": 59,
+        "name": "Thesis Studio",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 60,
+        "name": "Experiment Lab",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 61,
+        "name": "Business Intelligence",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 62,
+        "name": "Literature Review Studio",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 63,
+        "name": "Citation Network",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 64,
+        "name": "Research Ethics",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 65,
+        "name": "Scientific Figures",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 66,
+        "name": "Research Journal",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 67,
+        "name": "Academic Supervisor",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 68,
+        "name": "Conference Hub",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 69,
+        "name": "Publication Tracker",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 70,
+        "name": "Research Budget",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 71,
+        "name": "Smart Forms",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 72,
+        "name": "Survey Analytics",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 73,
+        "name": "Data Catalog",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 74,
+        "name": "Project Templates",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Research Workspace V1 / shared dependency",
+        "candidate_full_acceptance": "BLOCKED"
+      },
+      {
+        "id": 75,
+        "name": "Time Tracker",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 76,
+        "name": "API & Developer Hub",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      },
+      {
+        "id": 77,
+        "name": "Institutional Portal",
+        "classification": "PARTIAL",
+        "classification_basis": "Historical documented baseline, no upgrade",
+        "priority": "Deferred full acceptance",
+        "candidate_full_acceptance": "NOT EXECUTED"
+      }
+    ]
   }
 }
