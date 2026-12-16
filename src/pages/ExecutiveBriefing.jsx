@@ -2,7 +2,8 @@ import { readPrivateResearchCache, writePrivateResearchCache } from '@/lib/resea
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
-import { normalizeExecutiveBriefing, normalizeStoredExecutiveBriefing, executiveBriefingNotePayload, verifyExecutiveBriefingNote } from '@/lib/executive-briefing.mjs';
+import { normalizeExecutiveBriefing, executiveBriefingNotePayload, verifyExecutiveBriefingNote } from '@/lib/executive-briefing.mjs';
+import { recoverExecutiveBriefing } from '@/lib/executive-briefing-recovery.mjs';
 import { base44 } from '@/api/base44Client';
 import {
   Sparkles, RefreshCw, AlertTriangle, TrendingUp, DollarSign,
@@ -47,24 +48,18 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
       // Only restore the current authenticated owner's current-session report.
       // Legacy unscoped localStorage keys must never be read or trusted.
       const cached = me?.id ? readPrivateResearchCache(sessionStorage, 'executive-briefing', me.id) : null;
-      const notes = await base44.entities.Note.filter({ kind: 'executive_briefing' }, '-updated_date', 1, ownerId);
-      const note = notes[0];
-      if (note?.briefing_payload && note.user_id === ownerId) {
-        const restored = normalizeStoredExecutiveBriefing(note.briefing_payload);
-        if (!cached || Date.parse(restored.generated_at) >= Date.parse(cached.savedAt)) {
-          setBriefing(restored);
-          setSourceCounts(restored._source_counts);
-          setLastGenerated(new Date(restored.generated_at));
-          setNoteState('saved');
-          return;
-        }
+      let notes = null;
+      try {
+        notes = await base44.entities.Note.filter({ kind: 'executive_briefing' }, '-updated_date', 1, ownerId);
+      } catch { /* Preserve owner-scoped session recovery without claiming a confirmed empty collection. */ }
+      const recovered = recoverExecutiveBriefing({ cached, notes, ownerId });
+      if (recovered.briefing) {
+        setBriefing(recovered.briefing);
+        setSourceCounts(recovered.briefing._source_counts);
+        setLastGenerated(new Date(recovered.briefing.generated_at));
       }
-      if (cached) {
-        const restored = normalizeStoredExecutiveBriefing({ ...cached.analysis, generated_at: cached.savedAt });
-        setBriefing(restored);
-        setSourceCounts(restored._source_counts);
-        setLastGenerated(new Date(restored.generated_at));
-      }
+      setNoteState(recovered.noteState);
+      if (recovered.warning) setError(recovered.warning);
     } catch (workspaceError) {
       setError(workspaceError?.message || 'Your briefing workspace could not be loaded.');
     } finally {
