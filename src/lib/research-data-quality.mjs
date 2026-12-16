@@ -65,16 +65,24 @@ export function auditResearchDataQuality(dataset) {
 export function prepareQualityAuditExport(audit, minimumCellSize) {
   if (!Number.isSafeInteger(minimumCellSize) || minimumCellSize < 1 || minimumCellSize > 10000) throw new Error('Invalid quality export cell size.');
   const total = audit?.totalRows;
-  if (!Number.isSafeInteger(total) || total < 0 || !Array.isArray(audit.columns)) throw new Error('Invalid quality audit.');
+  if (!Number.isSafeInteger(total) || total < 0 || !Array.isArray(audit.columns)
+    || !Number.isSafeInteger(audit.columnCount) || audit.columnCount < 1 || audit.columnCount !== audit.columns.length
+    || !Array.isArray(audit.notes) || Array.from(audit.notes).some(note => typeof note !== 'string')) throw new Error('Invalid quality audit.');
   const small = value => value > 0 && value < minimumCellSize;
   const mask = value => {
     if (!Number.isSafeInteger(value) || value < 0 || value > total) throw new Error('Invalid quality count.');
     return (small(value) || small(total - value)) ? null : value;
   };
-  const columns = audit.columns.map(column => {
+  const columns = Array.from(audit.columns, column => {
+    if (!column || typeof column !== 'object' || Array.isArray(column)
+      || typeof column.column !== 'string' || !column.column.trim()
+      || typeof column.constantAmongPresent !== 'boolean' || typeof column.allMissing !== 'boolean') throw new Error('Invalid quality column.');
     const present = mask(column.present);
     const missing = mask(column.missing);
-    if (column.present + column.missing !== total) throw new Error('Inconsistent quality column counts.');
+    if (column.present + column.missing !== total
+      || column.present < audit.completeRows || column.missing < audit.entirelyMissingRows
+      || column.allMissing !== (column.missing === total && total > 0)
+      || (column.constantAmongPresent && column.present < 2)) throw new Error('Inconsistent quality column counts.');
     return {
       column: column.column,
       present, missing,
@@ -84,7 +92,9 @@ export function prepareQualityAuditExport(audit, minimumCellSize) {
       allMissing: minimumCellSize === 1 ? column.allMissing : null,
     };
   });
-  if (audit.completeRows + audit.incompleteRows !== total) throw new Error('Inconsistent quality row counts.');
+  if (audit.completeRows + audit.incompleteRows !== total
+    || audit.entirelyMissingRows > audit.incompleteRows
+    || audit.identicalAdditionalRows > Math.max(0, total - 1)) throw new Error('Inconsistent quality row counts.');
   return {
     totalRows: total, columnCount: audit.columnCount,
     completeRows: mask(audit.completeRows), incompleteRows: mask(audit.incompleteRows),
