@@ -25,3 +25,9 @@ test('unset or explicitly disabled flag preserves the existing legacy mode', () 
   assert.equal(eyraWriteApprovalMode({}), 'legacy');
   assert.equal(eyraWriteApprovalMode({ ...ready, EYRA_FIELD_APPROVAL_ENABLED: 'false' }), 'legacy');
 });
+
+test('malformed explicit approval configuration never selects legacy writes', () => {
+  for (const value of ['', 'TRUE', 'False', ' true ', '1', '0', 'yes', 'off', true, null]) {
+    assert.equal(eyraWriteApprovalMode({ ...ready, EYRA_FIELD_APPROVAL_ENABLED: value }), 'unavailable');
+  }
+});

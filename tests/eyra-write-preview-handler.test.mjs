@@ -156,6 +156,21 @@ test('configured exact approval fails closed before usage, model or workspace ca
       }
     }
   }
-  assert.equal(calls.length, 14);
+  for (const configured of ['', 'TRUE', ' true ', '1', 'False']) {
+    process.env.EYRA_FIELD_APPROVAL_ENABLED = configured;
+    process.env.EYRA_DURABLE_RUNS_ENABLED = 'true';
+    process.env.EYRA_WRITE_APPROVAL_SECRET = 's'.repeat(32);
+    for (const prompt of ['Create a project about reproducibility', 'Save the paper to my library']) {
+      for (const flag of [{ write_confirmed: true }, { preview_write_actions: true }]) {
+        const response = responseMock();
+        await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: {
+          prompt, latest_user_request: prompt, enable_project_tools: true, ...flag,
+        } }, response);
+        assert.equal(response.statusCode, 503);
+        assert.equal(response.payload.code, 'EYRA_FIELD_APPROVAL_DISABLED');
+      }
+    }
+  }
+  assert.equal(calls.length, 34);
   assert.ok(calls.every(path => path.endsWith('/auth/v1/user')));
 });
