@@ -82,3 +82,21 @@ test('k=1 retains exact descriptive counts and flags, invalid settings fail clos
   for(const k of [0,1.5,'5',Infinity,10001]) assert.throws(()=>prepareQualityAuditExport(audit,k),/Invalid quality export cell size/);
   assert.throws(()=>prepareQualityAuditExport({...audit,completeRows:1},5),/Inconsistent quality row counts/);
 });
+
+
+test('structural CSV defects are rejected instead of counted as missing or observed data', () => {
+  for (const dataset of [
+    null, {}, { headers: [], rows: [] }, { headers: Array(1), rows: [] },
+    { headers: ['A'], rows: Array(1) }, { headers: ['A'], rows: [null] },
+    { headers: ['A'], rows: ['text'] }, { headers: ['A'], rows: [[]] },
+    { headers: ['A'], rows: [['one', 'extra']] },
+    { headers: ['A'], rows: [Array(1)] }, { headers: ['A'], rows: [[null]] },
+    { headers: ['A'], rows: [[false]] }, { headers: ['A'], rows: [[{ value: 'x' }]] },
+  ]) assert.throws(() => auditResearchDataQuality(dataset), /Invalid quality audit dataset/);
+  const audit = auditResearchDataQuality({ headers: ['A', 'B'], rows: [['0', ''], [' ', '0'], ['', '']] });
+  assert.equal(audit.totalRows, 3);
+  assert.equal(audit.completeRows, 0);
+  assert.equal(audit.entirelyMissingRows, 1);
+  assert.deepEqual(audit.columns.map(column => [column.present, column.missing]), [[1, 2], [1, 2]]);
+  assert.ok(audit.columns.every(column => column.present + column.missing === audit.totalRows));
+});
