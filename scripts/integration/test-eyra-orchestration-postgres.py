@@ -4,6 +4,7 @@ No remote database URL, migration history or production credentials are used.
 This is a preflight for the proposal, not authorization to apply it.
 """
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,7 +13,10 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
-IMAGE = 'postgres:17.6-bookworm'
+# Docker Official Images postgres:17.6-bookworm multi-platform index digest.
+IMAGE_DIGEST = 'sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3'
+IMAGE = 'docker.io/library/postgres@' + IMAGE_DIGEST
+MIRROR_IMAGE = 'public.ecr.aws/docker/library/postgres@' + IMAGE_DIGEST
 NAME = 'eyra-plan-test-' + uuid.uuid4().hex[:12]
 ENV = {key: value for key, value in os.environ.items()
        if key not in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')}
@@ -30,6 +34,26 @@ create function auth.uid() returns uuid language sql stable as $auth_uid$ select
 
 def docker(*args, **kwargs):
     return subprocess.run([*DOCKER, *args], env=ENV, timeout=120, **kwargs)
+
+def select_postgres_image():
+    """Use only the reviewed image digest; alternate registry only on throttling."""
+    for image in (IMAGE, MIRROR_IMAGE):
+        cached = docker('image', 'inspect', image,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if cached.returncode == 0:
+            return image
+        pull = docker('pull', image,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if pull.returncode == 0:
+            return image
+        throttled = re.search(r'^\s*(?:docker:\s*)?Error response from daemon:.*(?:toomanyrequests|too many requests)',
+                              pull.stderr, flags=re.IGNORECASE | re.MULTILINE)
+        if throttled:
+            print('Error response from daemon: too many requests', flush=True)
+        if not throttled or image == MIRROR_IMAGE:
+            raise subprocess.CalledProcessError(pull.returncode, pull.args)
+    raise RuntimeError('No verified disposable PostgreSQL image available')
+
 
 def sql(statement, expected_error=None):
     result = docker('exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
@@ -215,9 +239,14 @@ def main():
     table = 'public.eyra_orchestration_plans'
     fingerprint = 'a' * 64
     try:
-        docker('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs',
-               '/var/lib/postgresql/data', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust',
-               IMAGE, check=True, stdout=subprocess.DEVNULL)
+        try:
+            image = select_postgres_image()
+            docker('run', '--pull=never', '-d', '--name', NAME, '--network', 'none', '--tmpfs',
+                   '/var/lib/postgresql/data', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust',
+                   image, check=True, stdout=subprocess.DEVNULL)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+            raise
         for _ in range(100):
             ready = docker('exec', NAME, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres',
                            capture_output=True)
@@ -225,6 +254,7 @@ def main():
                 break
             time.sleep(0.25)
         else:
+            print('LOCAL_POSTGRES_STARTUP_FAILURE: postgres-readiness', flush=True)
             raise RuntimeError('Disposable PostgreSQL did not become ready.')
         ledger = (ROOT / 'supabase/migrations/20261115233000_eyra_agent_runs.sql').read_text()
         sql(BOOTSTRAP + ledger + schema)

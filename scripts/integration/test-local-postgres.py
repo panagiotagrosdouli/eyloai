@@ -6,6 +6,7 @@ This checks actual PostgreSQL policies/triggers, not Supabase Auth/Storage servi
 import os
 import json
 import hashlib
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,7 +19,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
 ENV = {k: v for k, v in os.environ.items() if k not in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')}
 NAME = 'eylo-sql-test-' + uuid.uuid4().hex[:10]
-IMAGE = 'postgres:17.6-bookworm'
+# Docker Official Images postgres:17.6-bookworm multi-platform index digest.
+IMAGE_DIGEST = 'sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3'
+IMAGE = 'docker.io/library/postgres@' + IMAGE_DIGEST
+MIRROR_IMAGE = 'public.ecr.aws/docker/library/postgres@' + IMAGE_DIGEST
 if shutil.which(DOCKER[0]) is None:
     raise SystemExit('Disposable PostgreSQL tests require Docker; no database was started.')
 # One reviewed manifest drives the actual local replay and read-only safety audit.
@@ -54,6 +58,28 @@ $$ select (string_to_array($1, '/'))[1:array_length(string_to_array($1, '/'), 1)
 
 def run(*args, **kwargs):
     return subprocess.run([*DOCKER, *args], env=ENV, check=True, **kwargs)
+
+def select_postgres_image():
+    """Use only the reviewed image digest; alternate registry only on throttling."""
+    for image in (IMAGE, MIRROR_IMAGE):
+        cached = subprocess.run([*DOCKER, 'image', 'inspect', image], env=ENV,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if cached.returncode == 0:
+            return image
+        pull = subprocess.run([*DOCKER, 'pull', image], env=ENV,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if pull.returncode == 0:
+            return image
+        throttled = re.search(r'^\s*(?:docker:\s*)?Error response from daemon:.*(?:toomanyrequests|too many requests)',
+                              pull.stderr, flags=re.IGNORECASE | re.MULTILINE)
+        if throttled:
+            print('Error response from daemon: too many requests', flush=True)
+        if not throttled or image == MIRROR_IMAGE:
+            stage = 'image-pull-mirror' if image == MIRROR_IMAGE else 'image-pull-primary'
+            print('LOCAL_POSTGRES_STARTUP_FAILURE: ' + stage, flush=True)
+            raise subprocess.CalledProcessError(pull.returncode, pull.args)
+    raise RuntimeError('No verified disposable PostgreSQL image available')
+
 
 def sql(text):
     run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q', input=text, text=True)
@@ -137,8 +163,18 @@ def verify_scholarly_recovery_atomicity_and_restore():
     print('PASS: exact migration SHA/version, interrupted-transaction rollback, read-only postflight, and synthetic database backup/restore.', flush=True)
 
 try:
-    run('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
-        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE, stdout=subprocess.DEVNULL)
+    try:
+        image = select_postgres_image()
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
+    try:
+        run('run', '--pull=never', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
+            '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: container-run', flush=True)
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
     ready = False
     for _ in range(100):
         # The image starts a temporary socket-only server during initialization.
@@ -149,6 +185,7 @@ try:
             break
         time.sleep(0.2)
     if not ready:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: postgres-readiness', flush=True)
         raise RuntimeError('Disposable PostgreSQL did not become ready')
     sql(BOOTSTRAP)
     verify_scholarly_recovery_atomicity_and_restore()
