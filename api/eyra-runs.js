@@ -41,7 +41,7 @@ export default async function handler(request, response) {
   try {
     const auth = await fetch(config.url + '/auth/v1/user', {
       headers: { apikey: config.publicKey, authorization: token },
-      cache: 'no-store', signal: AbortSignal.timeout(15000),
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
     });
     if (!auth.ok) {
       if (auth.status === 401 || auth.status === 403) {
@@ -63,7 +63,7 @@ export default async function handler(request, response) {
       const url = new URL(config.url + '/rest/v1/' + table);
       for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
       const result = await fetch(url, {
-        method, headers: { ...headers, ...extra }, cache: 'no-store',
+        method, headers: { ...headers, ...extra }, cache: 'no-store', redirect: 'error',
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(15000),
       });

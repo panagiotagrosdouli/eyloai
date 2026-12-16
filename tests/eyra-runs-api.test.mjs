@@ -497,3 +497,23 @@ test('deletion reports success only for an exact terminal owner receipt', async 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.payload, { run_id: runId, deleted: true });
 });
+
+test('credential-bearing run requests reject redirects before returning success', async t => {
+  const prior = globalThis.fetch;
+  t.after(() => { globalThis.fetch = prior; });
+  for (const failAt of ['auth', 'db', 'none']) {
+    let calls = 0;
+    globalThis.fetch = async (url, options) => {
+      calls++;
+      const isAuth = new URL(String(url)).pathname === '/auth/v1/user';
+      assert.equal(options.redirect, 'error');
+      if (failAt === (isAuth ? 'auth' : 'db')) throw new TypeError('redirect rejected');
+      return reply(isAuth ? { id: owner } : []);
+    };
+    const res = responseMock();
+    await handler({ method: 'GET', query: {}, headers: { authorization: 'Bearer fixture' } }, res);
+    assert.equal(res.statusCode, failAt === 'none' ? 200 : 503);
+    assert.equal(calls, failAt === 'auth' ? 1 : 2);
+    if (failAt !== 'none') assert.equal(res.payload.code, 'AGENT_LEDGER_UNAVAILABLE');
+  }
+});
