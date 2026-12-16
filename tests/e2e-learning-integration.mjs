@@ -1949,6 +1949,36 @@ try {
     await page.unroute(`${supabaseUrl}/rest/v1/life_tasks**`);
   }
 
+  // Course and status filters must not confuse an empty subset with an empty plan.
+  const biologyId = randomUUID();
+  const physicsId = randomUUID();
+  const foreignStudyId = randomUUID();
+  tables.life_tasks.push(
+    { id: biologyId, user_id: ownerB.id, data: { title: 'Cell structure session', course: 'Biology fixture', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: physicsId, user_id: ownerB.id, data: { title: 'Physics revision completed', course: 'Physics fixture', status: 'done', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: foreignStudyId, user_id: user.id, data: { title: 'Foreign confidential study item', course: 'Foreign course', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+  );
+  const beforeStudyLinks = tables.life_tasks.length;
+  await page.goto(origin + '/study-planner');
+  await page.getByText('Cell structure session', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Physics fixture');
+  await page.getByText('No items match these filters.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Cell structure session', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await page.getByText('Physics revision completed', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Biology fixture');
+  assert.equal(await page.getByText('Physics revision completed', { exact: true }).count(), 0);
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + physicsId);
+  await page.getByText('Opened the requested study item.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), 'Physics revision completed');
+  assert.equal(await page.getByLabel('Filter by course', { exact: true }).inputValue(), '');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + foreignStudyId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private study item could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential study item', { exact: true }).count(), 0);
+  assert.equal(tables.life_tasks.length, beforeStudyLinks, 'Filtering or opening links must not create records.');
+  console.log('PASS fixture: Study Planner course/status filters and exact-link editor isolation.');
+
 } finally {
   try {
     await browser?.close();
