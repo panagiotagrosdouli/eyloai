@@ -227,3 +227,35 @@ test('researcher extraction stores multiple result scopes, exports source locati
   assert.throws(()=>verifyReviewProtocolSave(saved,'p',intended,['paper-a']),/could not be verified/);
   for(const patch of [{full_text_decision:'exclude'},{data_extraction:{...data_extraction,results:[{...result,source_location:''}]}},{data_extraction:{...data_extraction,results:Array(1)}},{data_extraction:{...data_extraction,results:Array(11).fill(result)}},{data_extraction:{...data_extraction,results:[{...result,reported_result:123}]}}]) assert.equal(validateReviewProtocol({...input,screening:[{...row,...patch}]},['paper-a']).ok,false);
 });
+
+
+test('malformed authorized identifiers never validate a screening record by coercion', () => {
+  const input = { ...full, screening: [full.screening[0]] };
+  for (const ids of [null, {}, 'paper-a', [['paper-a']], [{ toString: () => 'paper-a' }], ['paper-a', null], Array(1)]) {
+    const result = validateReviewProtocol(input, ids);
+    assert.equal(result.ok, false);
+  }
+  assert.equal(validateReviewProtocol(input, ['paper-a']).ok, true);
+});
+
+test('protocol exports require exact saved and screened paper identifiers', () => {
+  const project = { id: 'owned-project' };
+  const input = { ...full, screening: [full.screening[0], { paper_id: ['paper-b'], decision: 'include' }, null] };
+  const snapshot = reviewProtocolSnapshot(project, input, [{ id: ['paper-a'], title: 'Wrong paper' }, { id: 'paper-b', title: 'Wrong screening' }], 'now');
+  assert.equal(snapshot.protocol.screening.length, 0);
+  assert.equal(snapshot.counts.considered, 0);
+  const valid = reviewProtocolSnapshot(project, input, [{ id: 'paper-a', title: 'Actual source' }], 'now');
+  assert.equal(valid.protocol.screening.length, 1);
+  assert.equal(valid.protocol.screening[0].title, 'Actual source');
+});
+
+test('source links must be literal unambiguous HTTP(S) strings', () => {
+  for (const url of [['https://example.org/paper'], { toString: () => 'https://example.org/paper' },
+    ' https://example.org/paper', 'https:///example.org/paper', 'https://example.org/a b',
+    'https://example.org/a\\b', 'https://example.org/a\nb']) {
+    assert.equal(isSafeLiteratureSourceUrl(url), false);
+  }
+  for (const url of ['http://example.org/archive', 'HTTPS://EXAMPLE.org/paper%20name']) {
+    assert.equal(isSafeLiteratureSourceUrl(url), true);
+  }
+});
