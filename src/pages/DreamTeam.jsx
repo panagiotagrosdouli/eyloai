@@ -112,9 +112,9 @@ function TeamPlanner({ ownerId }) {
     try {
       const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent() || session.user.id !== ownerId) return;
-      const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal });
+      const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal, throwOnError: true });
       if (!isCurrent()) return;
-      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal });
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal, throwOnError: true });
       if (!isCurrent()) return;
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent() || current.user.id !== ownerId) return;
