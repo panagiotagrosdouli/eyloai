@@ -172,7 +172,7 @@ Rules:
       setProjects(projs);
       setLastGenerated(now);
       setNoteState('unsaved');
-      writePrivateResearchCache(sessionStorage, 'executive-briefing', ownerId, groundedBriefing, now);
+      writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, groundedBriefing, now);
     } catch (briefingError) {
       setError(briefingError?.message || 'The briefing could not be generated.');
     } finally {
