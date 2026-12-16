@@ -64,11 +64,19 @@ def verify_ledger_hardening():
     # as postgres or grant the Auth role blanket reads of application data.
     sql("""create role supabase_auth_admin nologin;
       create schema storage;
+      create table storage.objects (id uuid primary key default gen_random_uuid(), owner_id uuid);
+      alter table storage.objects enable row level security;
       grant usage on schema auth to supabase_auth_admin;
       grant select (id), delete on auth.users to supabase_auth_admin;""")
     for migration in ('20261128152000_auth_account_cascade_privileges.sql',
                       '20261128170000_auth_account_cascade_key_reads.sql'):
         sql((ROOT / 'supabase/migrations' / migration).read_text())
+    require(sql("select has_column_privilege('supabase_auth_admin','storage.objects','owner_id','SELECT');"),
+            't', 'canonical cascade grants recognize disposable Storage owner key')
+    require(sql("select has_table_privilege('supabase_auth_admin','storage.objects','SELECT');"),
+            'f', 'canonical cascade grants do not permit table-wide Storage reads')
+    require(sql("select has_column_privilege('supabase_auth_admin','storage.objects','id','SELECT');"),
+            'f', 'canonical cascade grants do not permit unrelated Storage column reads')
     sql((ROOT / 'docs/eyra-ledger-hardening-proposal.sql').read_text())
     auth_role = 'supabase_auth_admin'
     for verb in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):

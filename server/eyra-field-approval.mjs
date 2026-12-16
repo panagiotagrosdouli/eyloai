@@ -1,14 +1,12 @@
 import crypto from 'node:crypto';
 import { boundedEyraApprovedProposal } from './eyra-approved-fields.mjs';
+import { eyraWriteApprovalMode } from './eyra-write-approval-policy.mjs';
 
 const MAX_AGE_MS = 5 * 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function approvedEyraWritesEnabled() {
-  return process.env.EYRA_FIELD_APPROVAL_ENABLED === 'true'
-    && process.env.EYRA_DURABLE_RUNS_ENABLED === 'true'
-    && typeof process.env.EYRA_WRITE_APPROVAL_SECRET === 'string'
-    && Buffer.byteLength(process.env.EYRA_WRITE_APPROVAL_SECRET, 'utf8') >= 32;
+  return eyraWriteApprovalMode(process.env) === 'exact';
 }
 
 function signingKey() {
