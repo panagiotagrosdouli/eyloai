@@ -1,3 +1,4 @@
+import { recordedPubmedTarget, pubmedExactQuery, exactEuropePmcRecord } from './citation-pubmed-identity.mjs';
 import { describeCrossrefIntegrityNotice, crossrefIntegrityCaution, crossrefNoticeDate } from './citation-integrity-signals.mjs';
 
 export function normalizeDoi(value) {
@@ -76,6 +77,78 @@ function field(label, status, savedValue, sourceValue, detail = '') {
   return { label, status, savedValue, sourceValue, detail };
 }
 
+function compareBibliographicFields(saved, { title, year, surname }) {
+  const fields = [];
+  const savedTitle = metadataText(saved?.title);
+  const sourceTitle = metadataText(title);
+  const savedTitleKey = normalizeText(savedTitle);
+  const sourceTitleKey = normalizeText(sourceTitle);
+  if (savedTitleKey && sourceTitleKey) {
+    fields.push(field('Title', savedTitleKey === sourceTitleKey ? 'match' : 'mismatch', savedTitle, sourceTitle));
+  } else {
+    fields.push(field('Title', 'unavailable', savedTitle || 'Not saved', sourceTitle || 'Not returned'));
+  }
+
+  const savedYear = metadataYear(saved?.year);
+  const sourceYear = metadataYear(year);
+  if (savedYear && sourceYear) {
+    fields.push(field('Publication year', savedYear === sourceYear ? 'match' : 'mismatch', savedYear, sourceYear));
+  } else {
+    fields.push(field('Publication year', 'unavailable', savedYear || 'Not saved', sourceYear || 'Not returned'));
+  }
+
+  const sourceSurname = normalizeText(metadataText(surname));
+  const savedSurname = firstSurname(saved?.authors, sourceSurname);
+  if (savedSurname && sourceSurname) {
+    fields.push(field('First author surname', savedSurname === sourceSurname ? 'match' : 'mismatch', savedSurname, sourceSurname));
+  } else {
+    fields.push(field('First author surname', 'unavailable', savedSurname || 'Not saved', sourceSurname || 'Not returned'));
+  }
+
+  return fields;
+}
+
+export function citationLookupTarget(saved) {
+  const doi = normalizeDoi(saved?.doi);
+  if (doi) return { kind: 'DOI', id: doi, source: 'Crossref' };
+  // Do not hide a malformed explicitly recorded DOI behind another identifier.
+  if (saved?.doi != null && saved.doi !== '') return null;
+  const target = recordedPubmedTarget(saved);
+  return target ? { ...target, source: 'Europe PMC' } : null;
+}
+
+async function verifyPubmedCitation(saved, target, fetchImpl) {
+  const params = new URLSearchParams({ provider: 'europe_pmc', q: pubmedExactQuery(target), limit: '2' });
+  const response = await fetchImpl('/api/discovery?' + params.toString(), { headers: { accept: 'application/json' } });
+  if (response.status === 404) return { status: 'Unverified', source: target.source, fields: [], note: 'Europe PMC did not return a record for this identifier.' };
+  if (!response.ok) throw new Error(response.status === 429
+    ? 'Europe PMC rate limited the check. Please retry later.'
+    : 'Europe PMC verification failed (' + response.status + ').');
+  const data = await response.json();
+  if (!Array.isArray(data?.resultList?.result) || !Number.isSafeInteger(data.hitCount) || data.hitCount < 0) {
+    throw new Error('Europe PMC returned an unreadable metadata response.');
+  }
+  const record = exactEuropePmcRecord(data, target);
+  if (!record) return { status: 'Unverified', source: target.source, fields: [], note: 'Europe PMC did not return one unambiguous record matching this identifier.' };
+  const fields = [
+    field(target.kind, 'match', target.id, target.kind === 'PMID' ? record.id : record.pmcid),
+    ...compareBibliographicFields(saved, {
+      title: record.title,
+      year: record.pubYear,
+      surname: Array.isArray(record.authorList?.author) ? record.authorList.author[0]?.lastName : '',
+    }),
+  ];
+  return {
+    status: fields.every(item => item.status === 'match') ? 'Verified' : 'Partially verified',
+    source: target.source,
+    sourceUrl: target.kind === 'PMID'
+      ? 'https://europepmc.org/article/MED/' + target.id
+      : 'https://europepmc.org/article/PMC/' + target.id,
+    fields,
+    note: 'Europe PMC metadata comparison only; matching metadata does not establish scientific correctness. Correction and retraction status was not assessed by this check.',
+  };
+}
+
 export function compareCitationMetadata(saved, record) {
   const savedDoi = normalizeDoi(saved?.doi);
   const sourceDoi = normalizeDoi(record?.DOI);
@@ -88,31 +161,11 @@ export function compareCitationMetadata(saved, record) {
   }
 
   const fields = [field('DOI', 'match', saved?.doi, record.DOI)];
-  const savedTitle = metadataText(saved?.title);
-  const sourceTitle = Array.isArray(record?.title) ? metadataText(record.title[0]) : '';
-  const savedTitleKey = normalizeText(savedTitle);
-  const sourceTitleKey = normalizeText(sourceTitle);
-  if (savedTitleKey && sourceTitleKey) {
-    fields.push(field('Title', savedTitleKey === sourceTitleKey ? 'match' : 'mismatch', savedTitle, sourceTitle));
-  } else {
-    fields.push(field('Title', 'unavailable', savedTitle || 'Not saved', sourceTitle || 'Not returned'));
-  }
-
-  const savedYear = metadataYear(saved?.year);
-  const sourceYear = crossrefYear(record);
-  if (savedYear && sourceYear) {
-    fields.push(field('Publication year', savedYear === sourceYear ? 'match' : 'mismatch', savedYear, sourceYear));
-  } else {
-    fields.push(field('Publication year', 'unavailable', savedYear || 'Not saved', sourceYear || 'Not returned'));
-  }
-
-  const sourceSurname = Array.isArray(record?.author) ? normalizeText(metadataText(record.author[0]?.family)) : '';
-  const savedSurname = firstSurname(saved?.authors, sourceSurname);
-  if (savedSurname && sourceSurname) {
-    fields.push(field('First author surname', savedSurname === sourceSurname ? 'match' : 'mismatch', savedSurname, sourceSurname));
-  } else {
-    fields.push(field('First author surname', 'unavailable', savedSurname || 'Not saved', sourceSurname || 'Not returned'));
-  }
+  fields.push(...compareBibliographicFields(saved, {
+    title: Array.isArray(record?.title) ? record.title[0] : '',
+    year: crossrefYear(record),
+    surname: Array.isArray(record?.author) ? record.author[0]?.family : '',
+  }));
 
   const hasMismatch = fields.some(item => item.status === 'mismatch');
   const hasUnavailable = fields.some(item => item.status === 'unavailable');
@@ -157,8 +210,10 @@ export function compareCitationMetadata(saved, record) {
 }
 
 export async function verifyCitation(saved, fetchImpl = fetch) {
-  const doi = normalizeDoi(saved?.doi);
-  if (!doi) return { status: 'Unverified', note: 'A valid DOI is not available in this saved record.', fields: [] };
+  const target = citationLookupTarget(saved);
+  if (!target) return { status: 'Unverified', note: 'No usable recorded DOI or explicit PubMed/PMC publication link is available for verification.', fields: [] };
+  if (target.kind !== 'DOI') return verifyPubmedCitation(saved, target, fetchImpl);
+  const doi = target.id;
 
   const params = new URLSearchParams({ provider: 'crossref', doi });
   const response = await fetchImpl('/api/discovery?' + params.toString(), {
