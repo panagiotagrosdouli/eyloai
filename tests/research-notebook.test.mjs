@@ -51,3 +51,16 @@ test('single-column analysis reparses verified bytes rather than mutable parsed 
  assert.doesNotMatch(cell.source,/for row in rows:|index = header.index/);
  assert.match(cell.source,/Nonfinite descriptive statistic/);
 });
+
+
+test('both local notebook analyses reject nonzero decimal observations rounded to zero', () => {
+  const notebook = buildResearchNotebook(metadata);
+  for (const [id, input] of [['descriptive', 'text'], ['paired-descriptive', 'value']]) {
+    const source = notebook.cells.find(cell => cell.id === id).source;
+    assert.match(source, /from decimal import Decimal/);
+    const guard = 'if number == 0 and Decimal(' + input + ') != 0:';
+    assert.ok(source.includes(guard));
+    assert.ok(source.indexOf(guard) < source.indexOf(id === 'descriptive' ? 'values.append(number)' : 'pair.append(number)'));
+    assert.match(source, /Numeric observation underflows to zero/);
+  }
+});
