@@ -42,3 +42,15 @@ test('local memory filters fail closed for wrong owner, bad records and unsuppor
   assert.deepEqual(filterMemoryView([row,row],owner),[]);
   assert.deepEqual(filterMemoryView([row,{...row,user_id:'other'}],owner),[]);
 });
+
+
+test('owner memory view rejects sparse rows and case-equivalent UUID duplicates', () => {
+  const lower = { ...row, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
+  const upper = { ...lower, id: lower.id.toUpperCase() };
+  for (const rows of [Array(1), [lower, , row], [lower, upper]]) {
+    assert.throws(() => verifyMemoryView(preference, rows, owner), /could not be verified/);
+    assert.deepEqual(filterMemoryView(rows, owner), []);
+  }
+  assert.deepEqual(verifyMemoryView(preference, [upper], owner).rows, [upper]);
+  assert.deepEqual(verifyMemoryView(preference, [lower, row], owner).rows, [lower, row]);
+});
