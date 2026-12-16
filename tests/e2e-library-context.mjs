@@ -111,6 +111,29 @@ try {
     await page.waitForURL(url => !url.pathname.includes('/login'));
 
     await page.goto(`${host}/library?focus=${paperB}`);
+    const sidebar = page.locator('#desktop-workspace-sidebar');
+    if (width >= 1024) {
+      await sidebar.waitFor({ state: 'visible' });
+      const measureRail = () => sidebar.evaluate(element => ({
+        position: getComputedStyle(element).position,
+        width: Math.round(element.getBoundingClientRect().width),
+        mainLeft: Math.round(document.querySelector('#main-content').getBoundingClientRect().left),
+      }));
+      const expanded = await measureRail();
+      assert.equal(expanded.position, 'fixed');
+      assert.equal(expanded.width, 248);
+      assert.equal(expanded.mainLeft, expanded.width);
+      await page.getByRole('button', { name: 'Collapse workspace sidebar', exact: true }).click();
+      const collapsed = await measureRail();
+      assert.equal(collapsed.position, 'fixed');
+      assert.equal(collapsed.width, 76);
+      assert.equal(collapsed.mainLeft, collapsed.width);
+      await page.getByRole('button', { name: 'Expand workspace sidebar', exact: true }).click();
+      assert.equal((await measureRail()).width, expanded.width);
+    } else {
+      await sidebar.waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#main-content').evaluate(element => Math.round(element.getBoundingClientRect().left)), 0);
+    }
     await page.waitForFunction(() => document.querySelector('h4') || document.querySelector('main [role="alert"]'));
     assert.deepEqual(await page.locator('main h4').allTextContents(), ['Older focused publication'], 'An exact old-paper link must render that paper only, rather than unrelated recent records');
     // Capability status is not a successful AI invocation. Inactive and
@@ -157,11 +180,24 @@ try {
     }), 'ENTITY_OWNER_CHANGED');
     assert.equal(reads.length, beforeOwnerMismatch, 'Expected-owner mismatch is rejected before a private table query');
 
+    // A reloaded project-scoped Library must return to the exact project,
+    // not the generic project list. Query values are not breadcrumb labels.
+    await page.goto(`${host}/library?project_id=${projectB}&focus=${paperB}`);
+    await page.getByRole('heading', { name: 'Older focused publication', exact: true }).waitFor();
+    const directBack = page.getByRole('link', { name: 'Back to Project', exact: true });
+    assert.equal(await directBack.getAttribute('href'), '/projects/' + projectB);
+    const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb', exact: true });
+    assert.equal(await breadcrumb.getByRole('link', { name: 'Project', exact: true }).getAttribute('href'), '/projects/' + projectB);
+    assert.equal(await breadcrumb.getByText('Library', { exact: true }).getAttribute('aria-current'), 'page');
+    assert.ok(!(await breadcrumb.innerText()).includes(projectB));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+
     await page.goto(`${host}/research-journey?project_id=${projectB}`);
     await page.getByRole('heading', { name: 'Recently linked research records', exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Open Library', exact: true }).getAttribute('href'), `/library?project_id=${projectB}`);
     await page.getByRole('link', { name: 'Open Library', exact: true }).click();
     await page.getByRole('heading', { name: 'Older focused publication', exact: true }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Back to previous EYLO page', exact: true }).getAttribute('href'), '/research-journey?project_id=' + projectB);
     assert.deepEqual(await page.locator('main h4').allTextContents(), ['Older focused publication', 'Second selected publication']);
     assert.equal(await page.getByRole('combobox', { name: 'Filter Library by project', exact: true }).inputValue(), projectB);
     assert.ok(await page.getByRole('option', { name: 'Older selected project', exact: true }).count() > 0, 'A project older than the recent1000 list is retained');
