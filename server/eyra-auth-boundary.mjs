@@ -38,6 +38,7 @@ export async function authenticate(authorization) {
   const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { authorization: bearer, apikey: publicKey },
     cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   });
   if (!authResponse.ok) {
@@ -46,20 +47,24 @@ export async function authenticate(authorization) {
     throw new Error('Authentication service unavailable.');
   }
   const user = await authResponse.json();
-  if (typeof user?.id !== 'string' || !user.id.trim()) throw new Error('Invalid authentication response.');
+  if (Array.isArray(user) || typeof user?.id !== 'string' || !user.id.trim()) throw new Error('Invalid authentication response.');
 
   let entitlement = {};
   const serverKey = supabaseServerKey();
   if (billingActive()) {
     const entitlementResponse = await fetch(
-      `${supabaseUrl}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
-      { headers: serverHeaders(serverKey), cache: 'no-store', signal: AbortSignal.timeout(15_000) },
+      `${supabaseUrl}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=2`,
+      { headers: serverHeaders(serverKey), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) },
     );
     if (!entitlementResponse.ok) {
       throw new Error('Could not load EYRA billing entitlement.');
     }
     const rows = await entitlementResponse.json();
-    if (!Array.isArray(rows)) throw new Error('Invalid billing entitlement response.');
+    // Server credentials can bypass RLS. Revalidate the returned owner before
+    // using any paid capability, and reject ambiguous receipts.
+    if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && rows[0]?.user_id !== user.id)) {
+      throw new Error('Billing entitlement ownership could not be verified.');
+    }
     entitlement = rows[0] || {};
   }
 

@@ -9,7 +9,9 @@ const canonicalPmcId = value => {
 export function verifiedPmcArticleBody(doc, requestedId) {
   const expected = canonicalPmcId(requestedId);
   const articles = Array.from(doc.getElementsByTagName('article'));
-  if (!expected || articles.length !== 1) throw new Error('Europe PMC article identity could not be verified.');
+  // Count every article local name, including namespace-prefixed siblings.
+  // Retain the existing unprefixed primary-article contract.
+  if (!expected || articles.length !== 1 || doc.getElementsByTagNameNS('*', 'article').length !== 1) throw new Error('Europe PMC article identity could not be verified.');
   const article = articles[0];
   const fronts = direct(article, 'front');
   const metas = direct(fronts[0], 'article-meta');
