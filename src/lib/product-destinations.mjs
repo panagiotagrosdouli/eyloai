@@ -118,7 +118,7 @@ export function contextualToolPath(path, pathname) {
   if (!id || !path) return path;
   const target = PROJECT_DESTINATIONS.find(item => item.href === path);
   if (target) return projectDestination(target.slug, id);
-  if (chooserPaths.has(path) || ['/research-journey', '/library', '/research-gaps', '/literature-review'].includes(path)) {
+  if (chooserPaths.has(path) || ['/research-journey', '/library', '/research-gaps', '/literature-review', '/knowledge-graph'].includes(path)) {
     return path + '?project_id=' + id;
   }
   return path;

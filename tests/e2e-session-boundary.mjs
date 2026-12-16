@@ -228,7 +228,16 @@ try {
       const result = await requireSupabase().auth.signOut();
       if (result.error) throw result.error;
     });
-    await researchPage.getByText('Save a paper from your research results to see it here.').waitFor();
+    const guestSaved = researchPage.getByRole('region', { name: 'Saved papers', exact: true });
+    await guestSaved.getByText('Bookmark a paper from your research results to see it here.', { exact: true }).waitFor({ state: 'visible' });
+    const guestEntry = researchPage.getByRole('link', { name: 'Save research', exact: true });
+    await guestEntry.waitFor({ state: 'visible' });
+    assert.equal(await guestEntry.count(), 1);
+    const guestSignup = new URL(await guestEntry.getAttribute('href'), origin);
+    assert.equal(guestSignup.pathname, '/register');
+    assert.equal(new URL(guestSignup.searchParams.get('from'), origin).pathname, '/projects');
+    assert.equal(await researchPage.getByRole('link', { name: 'Open Library', exact: true }).count(), 0);
+    assert.equal(await researchPage.getByText('Unscoped legacy private research').count(), 0);
     assert.equal(await researchPage.getByRole('heading', { name: 'A-only research paper' }).count(), 0);
     assert.equal(await researchPage.getByRole('heading', { name: 'B-only research paper' }).count(), 0);
     await researchPage.close();

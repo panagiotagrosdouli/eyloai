@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { graphScopeFromSearch, graphSearchForScope, graphPaperLibraryHref } from '@/lib/research-graph-navigation.mjs';
 import { AlertTriangle, BookOpen, CircleHelp, Minus, Plus, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { requireSupabase } from '@/lib/supabaseClient';
@@ -139,7 +140,12 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const [partialNotice, setPartialNotice] = useState('');
   const [query, setQuery] = useState('');
   const [exportError, setExportError] = useState('');
-  const [projectScope, setProjectScope] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const projectScope = graphScopeFromSearch(searchParams);
+  const setProjectScope = scope => {
+    const next = graphSearchForScope(searchParams, scope);
+    if (next) setSearchParams(next);
+  };
   const [showCrossProject, setShowCrossProject] = useState(false);
   const [types, setTypes] = useState(null);
   const [citationsOnly, setCitationsOnly] = useState(false);
@@ -195,6 +201,8 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const positions = useMemo(() => graphLayout(drawnNodes), [drawnNodes]);
   const selected = selectedNode ? scopedGraph.nodes.find(node => node.id === selectedNode.id) || null : null;
   const related = selected ? getRelatedKnowledgeNodes(scopedGraph, selected.id) : [];
+  const selectedPaperHref = graphPaperLibraryHref(selected, projectScope);
+  useEffect(() => { setSelectedNode(null); setShowCrossProject(false); }, [projectScope]);
   const hasSources = graph.nodes.length > 0;
 
   const exportTopology = () => {
@@ -259,7 +267,9 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
       {partialNotice && <p role="status" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">{partialNotice}</p>}
       {loadError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"><span>{loadError}</span><button type="button" onClick={loadGraph} className="font-semibold text-primary underline">Retry</button></div>}
 
-      {!loading && !loadError && !hasSources && (
+      {!loading && !loadError && projectScope && !projectOptions.some(node => node.id === projectScope) && <div role="status" className="mb-4 rounded-xl border border-border bg-card p-4 text-sm"><p>The requested project is not available in the loaded graph. The view has not been widened to other projects. Refresh to retry or explicitly choose all saved research.</p><button type="button" onClick={() => setProjectScope('')} className="mt-2 min-h-11 rounded-lg border border-border px-3 font-semibold text-primary">Show all saved research</button></div>}
+
+      {!loading && !loadError && !hasSources && !projectScope && (
         <section className="eylo-surface mb-5 px-6 py-10 text-center">
           <BookOpen size={25} className="mx-auto text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-semibold">Start with your saved research</h2>
@@ -287,7 +297,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             <label className="mb-4 block max-w-lg text-xs font-semibold">Project scope
               <select value={projectScope} onChange={event => { setProjectScope(event.target.value); setSelectedNode(null); setShowCrossProject(false); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
                 <option value="">All saved research</option>
-                {projectScope && !projectOptions.some(node => node.id === projectScope) && <option value={projectScope}>Previously selected project (not loaded)</option>}
+                {projectScope && !projectOptions.some(node => node.id === projectScope) && <option value={projectScope}>Requested project (not loaded)</option>}
                 {projectOptions.map(node => <option key={node.id} value={node.id}>{node.label}</option>)}
               </select>
             </label>
@@ -388,6 +398,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
                 <h2 id="selected-node-title" className="mt-2 break-words text-base font-semibold">{selected.label}</h2>
                 {selected.details && <p className="mt-2 text-sm leading-6 text-muted-foreground">{selected.details}</p>}
                 <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground"><CircleHelp size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{selected.provenance}</p>
+                {selectedPaperHref && <Link to={selectedPaperHref} className="mt-3 mr-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open saved publication</Link>}
                 {selected.source_url && <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open source record</a>}
                 {selected.type === 'project' && <Link to={`/projects/${encodeURIComponent(selected.entity_id)}`} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">Open project</Link>}
                 {selected.href && <Link to={selected.href} className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold text-primary hover:bg-secondary">{selected.type === 'note' ? 'Open note' : selected.type === 'document' ? 'Open private file' : selected.type === 'opportunity' ? 'Open saved funding library' : 'Open task'}</Link>}
