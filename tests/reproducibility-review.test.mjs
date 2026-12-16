@@ -96,3 +96,21 @@ test('live draft counts never credit documentation or applicability without vali
   assert.equal(followUps.length,summary.counts.not_assessed+summary.counts.missing);
   for(const id of ['study_design','variables','procedure']) assert.equal(followUps.find(item=>item.id===id).reason,'explanation_required');
 });
+
+
+test('live summary and follow-ups never credit inherited or array-shaped checklist entries', () => {
+  const documented = { status: 'documented', evidence: 'Protocol p. 1' };
+  const inherited = Object.create({ analysis: documented });
+  inherited.ethics = { status: 'not_applicable', evidence: 'Synthetic data' };
+  const review = { manuscript_reference: 'Study', entries: inherited };
+  const validated = validateReproducibilityReview(review);
+  assert.equal(validated.ok, true);
+  assert.deepEqual(reproducibilityDocumentationSummary(review).counts, reproducibilityDocumentationSummary(validated.value).counts);
+  assert.equal(reproducibilityDocumentationSummary(review).counts.documented, 0);
+  assert.equal(reproducibilityFollowUps(review).find(item => item.id === 'analysis').reason, 'not_assessed');
+  assert.ok(!reproducibilityFollowUps(review).some(item => item.id === 'ethics'));
+  const malformed = { manuscript_reference: 'Study', entries: Object.assign([], { analysis: documented }) };
+  assert.equal(validateReproducibilityReview(malformed).ok, false);
+  assert.deepEqual(reproducibilityDocumentationSummary(malformed).counts, { not_assessed: 8, documented: 0, missing: 0, not_applicable: 0 });
+  assert.equal(reproducibilityFollowUps(malformed).length, REPRODUCIBILITY_ITEMS.length);
+});
