@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse, validateSavedLessonProgress } from '../src/lib/learn-data.mjs';
+import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse, validateSavedLessonProgress, resolveLearningCourse, COURSE_TARGET_ERROR } from '../src/lib/learn-data.mjs';
 
 test('course metadata is trimmed and bounded', () => {
   assert.deepEqual(normalizeLearningCourse({ title: ' Methods ', subject: ' Study design ', description: ' A course ' }), { title: 'Methods', subject: 'Study design', description: 'A course' });
@@ -45,4 +45,41 @@ test('lesson progress requires a single matching receipt and consistent saved st
     assert.throws(() => validateSavedLessonProgress(bad, lesson, 'completed'), /Progress was not confirmed/);
   }
   assert.throws(() => validateSavedLessonProgress(row, lesson, 'in_progress'), /Progress was not confirmed/);
+});
+
+const olderCourseId = '12345678-1234-4234-8234-123456789abc';
+const courseOwner = 'account-a';
+const recentCourse = { id: '12345678-1234-4234-8234-123456789abd', user_id: courseOwner };
+const olderCourse = { id: olderCourseId, user_id: courseOwner };
+
+test('explicit older learning course resolves by exact owner-scoped lookup beyond list', async () => {
+  const calls = [];
+  const result = await resolveLearningCourse({ courses: [recentCourse], preferredId: olderCourseId, currentId: recentCourse.id, ownerId: courseOwner,
+    lookup: async (...args) => { calls.push(args); return olderCourse; } });
+  assert.deepEqual(calls, [[olderCourseId, courseOwner]]);
+  assert.deepEqual(result, { courses: [olderCourse, recentCourse], selectedId: olderCourseId, targetError: '' });
+});
+
+test('missing, foreign and malformed course targets do not select an unrelated course', async () => {
+  for (const target of [null, { ...olderCourse, user_id: 'other' }, { ...olderCourse, id: recentCourse.id }]) {
+    const result = await resolveLearningCourse({ courses: [recentCourse], preferredId: olderCourseId, ownerId: courseOwner, lookup: async () => target });
+    assert.deepEqual(result, { courses: [recentCourse], selectedId: '', targetError: COURSE_TARGET_ERROR });
+  }
+  for (const [id, owner] of [['../course', courseOwner], [olderCourseId, null], [olderCourseId, ' ']]) {
+    const result = await resolveLearningCourse({ courses: [recentCourse], preferredId: id, ownerId: owner, lookup: async () => assert.fail('invalid target must not query') });
+    assert.equal(result.selectedId, '');
+    assert.equal(result.targetError, COURSE_TARGET_ERROR);
+  }
+  const outage = await resolveLearningCourse({ courses: [recentCourse], preferredId: olderCourseId, ownerId: courseOwner, lookup: async () => { throw new Error('private upstream detail'); } });
+  assert.equal(outage.targetError, COURSE_TARGET_ERROR);
+});
+
+test('ordinary learning navigation keeps owned selection and does not fetch listed courses again', async () => {
+  const lookup = async () => assert.fail('already listed course must not query');
+  const courses = [recentCourse, olderCourse, { ...olderCourse, user_id: 'other' }];
+  const current = await resolveLearningCourse({ courses, currentId: olderCourseId, ownerId: courseOwner, lookup });
+  assert.deepEqual(current.courses, [recentCourse, olderCourse]);
+  assert.equal(current.selectedId, olderCourseId);
+  const exact = await resolveLearningCourse({ courses, preferredId: olderCourseId, ownerId: courseOwner, lookup });
+  assert.equal(exact.selectedId, olderCourseId);
 });
