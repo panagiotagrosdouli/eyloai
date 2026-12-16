@@ -49,7 +49,18 @@ try {
     let releaseDelayed, delayedStarted;
     let holdProjectB = false;
     page.on('pageerror', error => errors.push(error.message));
-    await context.route('**/api/capabilities', route => json(route, { ai: false, billing: false }));
+    let companionCapability = false, companionRequests = 0;
+    await context.route('**/api/capabilities', route => companionCapability === null
+      ? json(route, { error: 'Synthetic status outage' }, 503)
+      : json(route, { ai: companionCapability, billing: false }));
+    await context.route('**/api/eyra', route => {
+      companionRequests++;
+      assert.equal(route.request().headers().authorization, 'Bearer library-fixture-access');
+      const body = route.request().postDataJSON();
+      assert.match(body.prompt, /Older focused publication/);
+      assert.equal(Boolean(body.enable_project_tools), false, 'Companion is read-only');
+      return json(route, { text: '## Related Directions\nSynthetic companion guide for fixture testing.' });
+    });
     await context.route('**/api/discovery?**', route => {
       const query = new URL(route.request().url()).searchParams;
       assert.equal(query.get('provider'), 'crossref');
@@ -102,6 +113,30 @@ try {
     await page.goto(`${host}/library?focus=${paperB}`);
     await page.waitForFunction(() => document.querySelector('h4') || document.querySelector('main [role="alert"]'));
     assert.deepEqual(await page.locator('main h4').allTextContents(), ['Older focused publication'], 'An exact old-paper link must render that paper only, rather than unrelated recent records');
+    // Capability status is not a successful AI invocation. Inactive and
+    // unknown deployments must not send private paper metadata to /api/eyra.
+    await page.getByRole('button', { name: 'EYRA Research Companion', exact: true }).click();
+    await page.getByText('EYRA is not enabled on this deployment. You can still read, organize and link your sources.', { exact: true }).waitFor();
+    assert.equal(companionRequests, 0);
+    companionCapability = null;
+    await page.getByRole('button', { name: 'Check EYRA again', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'EYRA availability could not be verified' }).waitFor();
+    assert.equal(companionRequests, 0);
+    companionCapability = true;
+    await page.getByRole('button', { name: 'Check EYRA again', exact: true }).click();
+    await page.getByText('Synthetic companion guide for fixture testing.', { exact: true }).waitFor();
+    await page.getByText('AI suggestions based on paper metadata, not verified findings. Check the original source.', { exact: true }).waitFor();
+    assert.equal(companionRequests, 1);
+    const companion = page.getByRole('button', { name: 'EYRA Research Companion', exact: true });
+    assert.equal(await companion.getAttribute('aria-expanded'), 'true');
+    await companion.click();
+    assert.equal(await companion.getAttribute('aria-expanded'), 'false');
+    await companion.click();
+    assert.equal(await companion.getAttribute('aria-expanded'), 'true');
+    assert.equal(companionRequests, 1, 'Reopening a guide does not invoke EYRA again');
+    await companion.click();
+    companionCapability = false;
+
     assert.equal(await page.getByRole('link', { name: 'Open source for Older focused publication', exact: true }).count(), 0, 'Executable source URLs must not become links');
     await page.getByRole('button', { name: 'Verify citation metadata', exact: true }).click();
     await page.getByRole('status').getByText('Crossref update notices: Retraction notice found for this work', { exact: true }).waitFor();
