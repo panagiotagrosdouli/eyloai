@@ -11,22 +11,30 @@ const COUNTRY_ALIASES = {
 };
 
 export function normalizeCountry(value) {
-  const name = String(value || '').trim();
+  if (typeof value !== 'string') return '';
+  const name = value.trim().normalize('NFC');
   if (/^[a-z]{2}$/i.test(name)) return name.toUpperCase();
-  return COUNTRY_ALIASES[name.toLowerCase()] || '';
+  const key = name.toLowerCase();
+  return Object.hasOwn(COUNTRY_ALIASES, key) ? COUNTRY_ALIASES[key] : '';
 }
 
 // Transparent, deterministic candidate ranking. An OpenAlex author record is
 // NOT evidence that the researcher is faculty or recruiting PhD students.
 export function scoreSupervisorCandidate(researcher, profile = {}) {
-  const interests = [profile.research_interests, profile.bio, profile.skills, profile.cv_text]
-    .filter(Boolean).join(' ').toLowerCase();
-  const tokens = [...new Set((interests.match(/[a-zα-ωάέήίόύώϊϋΐΰ0-9]{4,}/gi) || [])
-    .filter(word => !['research', 'science', 'university', 'student', 'studies', 'project', 'experience'].includes(word)))].slice(0, 40);
-  const topics = String(researcher.research_areas || '').toLowerCase();
-  const overlaps = tokens.filter(word => topics.includes(word)).slice(0, 6);
-  const country = normalizeCountry(profile.country);
-  const authorCountry = normalizeCountry(researcher.country);
+  // Match complete Unicode words, not substrings (e.g. "data" in "metadata").
+  // Keep the existing minimum word length, score weights and evidence limits.
+  const words = value => typeof value === 'string'
+    ? (value.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu) || []) : [];
+  const interests = [profile?.research_interests, profile?.bio, profile?.skills, profile?.cv_text]
+    .flatMap(value => Array.isArray(value) ? value.filter(item => typeof item === 'string') : typeof value === 'string' ? [value] : [])
+    .join(' ');
+  const tokens = [...new Set(words(interests)
+    .filter(word => Array.from(word).length >= 4
+      && !['research', 'science', 'university', 'student', 'studies', 'project', 'experience'].includes(word)))].slice(0, 40);
+  const topics = new Set(words(researcher?.research_areas));
+  const overlaps = tokens.filter(word => topics.has(word)).slice(0, 6);
+  const country = normalizeCountry(profile?.country);
+  const authorCountry = normalizeCountry(researcher?.country);
   // Never infer location from someone's name or publication language.
   const countryMatch = Boolean(country && authorCountry && country === authorCountry);
   return {

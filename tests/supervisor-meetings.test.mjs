@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { scoreSupervisorCandidate, validateCvTextFile } from '../src/lib/supervisor-matching.js';
+import { scoreSupervisorCandidate, validateCvTextFile, normalizeCountry } from '../src/lib/supervisor-matching.js';
 
 test('PhD candidate scoring uses profile interest and explicit matching country code', () => {
   const profile = { research_interests: 'Computer Vision', bio: 'Research on autonomous robotics', country: 'GR' };
@@ -200,4 +200,21 @@ test('topic searches can show named OpenAlex paper authors without inventing pro
   assert.match(ui, /All named individual authors on the returned publication pages are included/);
   assert.doesNotMatch(ui, /searchOpenAlexAuthors/);
   assert.match(ui, /Professor rank and PhD supervision require university verification/);
+});
+
+
+test('supervisor keyword scores use complete words and literal country metadata', () => {
+  const unrelated = scoreSupervisorCandidate({ research_areas: 'Metadata, Biomaterials', country: ['GR'] }, { research_interests: 'data material', country: 'GR' });
+  assert.equal(unrelated.score, 0);
+  assert.deepEqual(unrelated.overlaps, []);
+  assert.equal(unrelated.countryMatch, false);
+  const exact = scoreSupervisorCandidate({ research_areas: 'Data Science, Robotics, Ρομποτική, Études', country: 'GR' }, { skills: ['Data', 'Robotics'], research_interests: 'Ρομποτική E\u0301tudes', country: 'Greece' });
+  assert.deepEqual(exact.overlaps, ['ρομποτική', 'études', 'data', 'robotics']);
+  assert.equal(exact.score, 14);
+  assert.equal(exact.countryMatch, true);
+  for (const country of [['GR'], { toString: () => 'GR' }, 'constructor', '__proto__', null]) {
+    assert.equal(normalizeCountry(country), '');
+  }
+  assert.equal(scoreSupervisorCandidate({research_areas:'data',country:'GR'}, {research_interests:{toString:()=> 'data'},country:['GR']}).score,0);
+  assert.equal(scoreSupervisorCandidate(null, null).score,0);
 });
