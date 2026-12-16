@@ -150,6 +150,19 @@ try {
     0,
   );
   assert.equal(await page.getByText(/Private upstream information/).count(), 0);
+  // The guest handoff must be visible and keyboard reachable at phone widths.
+  const mobileHandoff = page.getByRole("link", { name: "Save research", exact: true });
+  assert.equal(await page.getByRole("button", { name: "Save to Library", exact: true }).count(), 0, "guest research never offers private persistence");
+  await mobileHandoff.waitFor({ state: "visible" });
+  const signupHref = await mobileHandoff.getAttribute("href");
+  const signupUrl = new URL(signupHref, origin);
+  const projectUrl = new URL(signupUrl.searchParams.get("from"), origin);
+  assert.equal(signupUrl.pathname, "/register");
+  assert.equal(projectUrl.pathname, "/projects");
+  assert.equal(projectUrl.searchParams.get("new"), "1");
+  assert.equal(projectUrl.searchParams.get("idea"), "sleep learning");
+  await mobileHandoff.focus();
+  assert.equal(await mobileHandoff.evaluate(element => element === document.activeElement), true);
   phase = "coordination";
   await page.reload();
   await page
@@ -227,6 +240,87 @@ try {
     await page.getByText(/No public profiles matched this query/).count(),
     0,
   );
+  // Explicit signed-in Library handoff against the real browser bundle and
+  // isolated HTTP fixtures. No hosted account, database or AI provider is used.
+  const sb = "https://eylo-gateway-fixture.supabase.co";
+  const owner = { id: "00000000-0000-4000-8000-000000000001", email: "researcher@example.org", aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {} };
+  const savedId = "20000000-0000-4000-8000-000000000001";
+  const projectId = "10000000-0000-4000-8000-000000000001";
+  const stamp = "2026-12-16T00:00:00Z";
+  const fixtureRow = (id, data) => ({ id, user_id: owner.id, data, created_date: stamp, updated_date: stamp });
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,OPTIONS" };
+  const reply = (route, value, status = 200) => route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(value) });
+  let savedRow = null, writes = 0, reads = 0, failSave = true;
+  await page.route("**/api/capabilities", route => reply(route, { ai: false, billing: false }));
+  await page.route(sb + "/**", async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    if (url.pathname.endsWith("/token")) return reply(route, { user: owner, access_token: "research-fixture-access", refresh_token: "research-fixture-refresh", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now()/1000) + 3600 });
+    if (url.pathname.endsWith("/user")) return reply(route, owner);
+    const table = url.pathname.split("/").at(-1);
+    if (table !== "saved_papers" && table !== "projects") return reply(route, []);
+    if (request.method() === "POST" && table === "saved_papers") {
+      const payload = request.postDataJSON();
+      assert.equal(payload.user_id, owner.id);
+      assert.equal(payload.data.title, "Fixture: Sleep and learning");
+      writes++;
+      if (failSave) return reply(route, { message: "Synthetic persistence outage" }, 503);
+      savedRow = fixtureRow(savedId, payload.data);
+      return reply(route, savedRow, 201);
+    }
+    assert.equal(url.searchParams.get("user_id"), "eq." + owner.id);
+    if (request.method() === "PATCH" && table === "saved_papers") {
+      assert.equal(url.searchParams.get("id"), "eq." + savedId);
+      savedRow = { ...savedRow, ...request.postDataJSON() };
+      return reply(route, savedRow);
+    }
+    assert.equal(request.method(), "GET");
+    if (table === "saved_papers") reads++;
+    const filter = url.searchParams.get("data");
+    const expected = filter?.startsWith("cs.") ? JSON.parse(filter.slice(3)) : null;
+    const rows = (table === "saved_papers" ? (savedRow ? [savedRow] : []) : [fixtureRow(projectId, { title: "Fixture research project" })])
+      .filter(row => (!url.searchParams.get("id") || url.searchParams.get("id") === "eq." + row.id) && (!expected || Object.entries(expected).every(([key, value]) => row.data[key] === value)));
+    const single = request.headers().accept?.includes("application/vnd.pgrst.object+json");
+    return single && !rows.length ? reply(route, { code: "PGRST116", message: "No row" }, 406) : reply(route, single ? rows[0] : rows);
+  });
+  await page.goto(origin + "/login");
+  await page.getByLabel("Email address").fill(owner.email);
+  await page.getByLabel("Password").fill("Synthetic-fixture-password");
+  await page.getByRole("button", { name: "Continue with password" }).click();
+  await page.waitForURL(url => !url.pathname.includes("/login"));
+  phase = "partial";
+  await page.goto(origin + "/search?q=sleep%20learning");
+  const save = page.getByRole("button", { name: "Save to Library", exact: true });
+  await save.waitFor();
+  const priorReads = reads;
+  assert.equal(writes, 0, "Viewing results must never write private evidence");
+  assert.equal(await page.getByRole("link", { name: "Back to workspace" }).getAttribute("href"), "/home");
+  const mobileProject = page.locator('#papers > div[class~="sm:hidden"]').getByRole("link", { name: "Create research project", exact: true });
+  await mobileProject.waitFor({ state: "visible" });
+  assert.equal(await mobileProject.count(), 1, "Exactly one mobile project handoff is accessible");
+  assert.equal(await mobileProject.getAttribute("href"), "/projects?new=1&idea=sleep+learning");
+  await save.click();
+  await page.getByRole("alert").getByText(/Library save could not be confirmed/).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Open saved paper" }).count(), 0);
+  assert.ok(reads > priorReads);
+  failSave = false;
+  await page.getByRole("button", { name: "Retry Library save" }).click();
+  const openSaved = page.getByRole("link", { name: "Open saved paper", exact: true });
+  await openSaved.waitFor();
+  assert.equal(await openSaved.getAttribute("href"), "/library?focus=" + savedId);
+  assert.equal(writes, 2);
+  await page.reload();
+  await save.click();
+  await openSaved.waitFor();
+  assert.equal(writes, 2, "Canonical saver reuses existing scholarly identity");
+  await openSaved.click();
+  await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Ask this paper", exact: true }).waitFor();
+  await page.getByRole("combobox", { name: "Link paper to a project" }).selectOption(projectId);
+  await page.getByRole("link", { name: "Open project", exact: true }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Open project", exact: true }).getAttribute("href"), "/projects/" + projectId);
+  assert.equal(savedRow.data.project_id, projectId);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true);
     assert.deepEqual(
     direct,
     [],

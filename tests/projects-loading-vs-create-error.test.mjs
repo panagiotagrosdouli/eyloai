@@ -20,7 +20,7 @@ test('project lists clear and discard stale loads when the authenticated owner c
 test('project empty state does not misrepresent a failed creation as a failed list', () => {
   assert.match(source, /loadError && projects\.length === 0/);
   assert.doesNotMatch(source, /\) : error && projects\.length === 0/);
-  assert.match(source, /loadError && <button type="button" onClick=\{projects\.length > 0 \? loadOlderProjects : loadProjects\}/);
+  assert.match(source, /loadError && <button type="button" onClick=\{\(\) => projects\.length > 0 \? void loadOlderProjects\(\) : void loadProjects\(user\.id\)\}/);
 });
 
 test('project templates and mutations are owner scoped and uncertain creation requires review', () => {
@@ -35,4 +35,29 @@ test('project templates and mutations are owner scoped and uncertain creation re
   assert.match(source, /Replace the current goal, milestones and tasks/);
   assert.match(templates, /not completed tasks, ethics approval, or verified research outcomes/);
   assert.match(templates, /disabled=\{disabled\}/);
+});
+
+test('retry click never forwards a browser event as the initiating owner', async () => {
+  // Extract the actual callback expression; use an isolated repository double.
+  const expression = source.match(/loadError && <button type="button" onClick=\{([^\n]+?)\} disabled=/)?.[1];
+  assert.ok(expression, 'Retry callback must exist');
+  const owner = { id: 'owner-a' };
+  const event = { type: 'click' };
+  for (const projects of [[], [{ id: 'existing' }]]) {
+    const calls = [];
+    const loadProjects = (ownerId = owner.id) => {
+      if (ownerId === owner.id) calls.push(['first', ownerId]);
+    };
+    const loadOlderProjects = () => calls.push(['older', owner.id]);
+    const handler = new Function('projects', 'user', 'loadProjects', 'loadOlderProjects', 'return (' + expression + ')')(projects, owner, loadProjects, loadOlderProjects);
+    await handler(event);
+    assert.deepEqual(calls, [[projects.length ? 'older' : 'first', owner.id]]);
+  }
+});
+
+test('project list announces loading and withholds unconfirmed counts', () => {
+  assert.match(source, /role="status" aria-live="polite"[\s\S]*?Loading your projects/);
+  assert.match(source, /aria-pressed=\{filterStatus === f.key\}/);
+  assert.match(source, /loading \|\| \(loadError && projects.length === 0\) \? '—'/);
+  assert.match(source, /When EYRA is available/);
 });

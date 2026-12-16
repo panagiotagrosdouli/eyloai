@@ -55,3 +55,16 @@ test('invalid SHA, wrong directory and missing repository fail closed; existing 
   const negative={decision:'NO-GO',production_authorized:false,identity_issues:['Original failure']};
   assert.equal(requireCleanReleaseCheckout(negative,sha,cwd),negative);
 });
+
+test('index flags that hide tracked changes block release review', async t => {
+  for (const flag of ['--assume-unchanged', '--skip-worktree']) {
+    await t.test(flag, sub => {
+      const {cwd,git,sha}=fixture(sub);
+      git('update-index',flag,'source.js');
+      assert.match(releaseCheckoutIssues(sha,cwd)[0],/assume-unchanged or skip-worktree/);
+      writeFileSync(join(cwd,'source.js'),'export const version = 2;\n');
+      assert.equal(git('status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none'),'');
+      assert.equal(requireCleanReleaseCheckout(ready,sha,cwd).decision,'NO-GO');
+    });
+  }
+});

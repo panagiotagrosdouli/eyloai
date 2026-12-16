@@ -13,8 +13,10 @@ export function parseResearchEmailDraft(draft) {
   const text = String(draft || '');
   const lines = text.split(/\r?\n/);
   const hasSubject = lines[0]?.startsWith('Subject:') || false;
+  // Skip the conventional separator only when it is actually present.
+  const bodyStart = lines[1] === '' ? 2 : 1;
   return {
     subject: hasSubject ? lines[0].slice(8).trim() : 'Research inquiry',
-    body: hasSubject ? lines.slice(2).join('\n') : text,
+    body: hasSubject ? lines.slice(bodyStart).join('\n') : text,
   };
 }
