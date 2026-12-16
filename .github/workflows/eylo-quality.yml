@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Supersede stale PR work, but preserve exact-SHA push/manual evidence.
+  group: eylo-quality-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -24,6 +29,8 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Test release-evidence verifier with network-free fixtures
+        run: python3 scripts/integration/test-hermes-release-evidence.py
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Validate imports, types, lint, tests and production build

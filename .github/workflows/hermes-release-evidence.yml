@@ -32,7 +32,7 @@ jobs:
           for workflow in build.yml quality.yml eylo-quality.yml; do
             result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&head_sha=$EXPECTED_SHA&branch=main&per_page=100")
             if ! run=$(jq -ce --arg repo "$GITHUB_REPOSITORY" --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$workflow" '
-              select(.total_count > 0 and .total_count <= 100) |
+              select(.total_count > 0 and .total_count <= 100 and (.workflow_runs | type == "array") and .total_count == (.workflow_runs | length)) |
               [.workflow_runs[] | select(
                 .event == "push" and .head_branch == "main" and .head_sha == $sha and
                 .repository.full_name == $repo and .head_repository.full_name == $repo and

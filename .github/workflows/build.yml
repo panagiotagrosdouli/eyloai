@@ -12,6 +12,11 @@ on:
     branches:
       - main
 
+concurrency:
+  # Supersede stale PR work, but preserve exact-SHA push/manual evidence.
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   imports:
     runs-on: ubuntu-latest
@@ -43,6 +48,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
