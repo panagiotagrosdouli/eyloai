@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import './premium-workspace.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, ChevronDown, Clock3, File, FileEdit, FilePlus2, Flame, FolderOpen, GitBranch, GraduationCap, History,
@@ -25,7 +26,19 @@ const PRIMARY_NAV = [
   { label: 'Home', path: '/home', icon: Home },
   { label: 'Discover', path: '/search', icon: Search },
   { label: 'My workspace', path: '/projects', icon: FolderOpen },
+  { label: 'Library', path: '/library', icon: BookOpen },
   { label: 'Learn', path: '/learn', icon: GraduationCap },
+];
+
+// Keep the five-slot phone bar stable, including the central EYRA action.
+// Learning remains directly accessible in the mobile navigation menu.
+const MOBILE_PRIMARY_NAV = PRIMARY_NAV.filter(item => item.path !== '/learn');
+const SIDEBAR_WORKSPACE_NAV = [
+  { label: 'Notes', path: '/notes', icon: NotebookPen },
+  { label: 'Files', path: '/files', icon: File },
+  { label: 'Tasks', path: '/life', icon: ListTodo },
+  { label: 'Calendar', path: '/calendar', icon: CalendarDays },
+  { label: 'Funding', path: '/opportunities', icon: Award },
 ];
 
 const TOOL_GROUPS = [
@@ -161,6 +174,7 @@ export default function AppLayout() {
   const [eyraEntryUnavailable, setEyraEntryUnavailable] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
   const toolsRef = useRef(null);
@@ -197,7 +211,7 @@ export default function AppLayout() {
   const isWorkspaceHome = location.pathname === '/home';
   const isActive = path => location.pathname === path || (path !== '/life' && location.pathname.startsWith(`${path}/`));
   const toolsActive = ALL_TOOLS.some(item => isActive(item.path)) && !PRIMARY_NAV.some(item => isActive(item.path));
-  const primaryActive = item => isActive(item.path) || (item.path === '/projects' && ['/library', '/notes', '/files', '/life', '/calendar', '/workspace/search'].some(path => isActive(path)));
+  const primaryActive = item => isActive(item.path) || (item.path === '/projects' && ['/notes', '/files', '/life', '/calendar', '/workspace/search'].some(path => isActive(path)));
   const visibleGroups = filterToolGroups(TOOL_GROUPS, toolQuery);
   const menuGroups = toolQuery.trim() ? visibleGroups : FEATURED_TOOL_GROUPS;
 
@@ -291,42 +305,46 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className={`eylo-app-canvas min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
+    <div data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} className={`eylo-app-canvas eylo-premium-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
-      <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
-          <Link to="/home" className="mr-3 flex shrink-0 items-center" aria-label="EYLO workspace home">
-            <BrandLogo brand="eylo" size="nav" priority />
-          </Link>
-
-          <nav className="eylo-primary-navigation hidden flex-1 items-center gap-1 lg:flex" aria-label="Workspace navigation">
+          <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex" aria-label="Workspace navigation">
+            <div className="premium-sidebar-brand">
+              <Link to="/home" aria-label="EYLO workspace home" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
+              <button type="button" className="premium-sidebar-toggle" aria-label={sidebarCollapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => { setSidebarCollapsed(value => !value); setToolsOpen(false); setToolQuery(''); }}><Menu size={19} aria-hidden="true" /></button>
+            </div>
+            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">Research workspace</span></div>
             {PRIMARY_NAV.map(item => {
               const Icon = item.icon;
-              const active = primaryActive(item);
+              const active = isActive(item.path);
               return (
-                <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'}`}>
-                  <Icon size={14} aria-hidden="true" />{item.label}
+                <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} title={item.label}
+                  className="premium-sidebar-link">
+                  <Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span>
                 </Link>
               );
             })}
 
-            <div ref={toolsRef}>
-              <button ref={desktopToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen}
-                className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${toolsActive ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'}`}>
-                <LayoutGrid size={14} aria-hidden="true" />All tools<ChevronDown size={12} className={`transition-transform ${toolsOpen ? 'rotate-180' : ''}`} />
+            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">Organize</span></div>
+            {SIDEBAR_WORKSPACE_NAV.map(item => {
+              const Icon = item.icon;
+              return <Link key={item.path} to={item.path} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
+            })}
+            <div ref={toolsRef} className="premium-sidebar-tools">
+              <button ref={desktopToolsToggleRef} type="button" onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setToolsOpen(true); } else setToolsOpen(value => !value); }} aria-expanded={toolsOpen} aria-label="All tools" title="All tools"
+                className={`premium-sidebar-link ${toolsActive ? 'premium-sidebar-active' : ''}`}>
+                <LayoutGrid size={19} aria-hidden="true" /><span className="premium-sidebar-label">All tools</span><ChevronDown size={14} className={`premium-sidebar-label ml-auto transition-transform ${toolsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
 
               {toolsOpen && (
-                <div className="absolute left-1/2 top-[4.75rem] mt-3 w-[min(43rem,calc(100vw-2rem))] -translate-x-1/2 rounded-[24px] border border-border/80 bg-popover p-5 shadow-2xl shadow-primary/10" role="region" aria-label="All tools quick finder">
+                <div className="premium-sidebar-finder mt-2 rounded-xl border border-border bg-popover p-3" role="region" aria-label="All tools quick finder">
                   <label className="relative block">
                     <span className="sr-only">Search EYLO tools</span>
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="What do you want to do?…"
                       className="min-h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10" />
                   </label>
-                  <div className="mt-3 flex items-center justify-between gap-3 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
-                   <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
+                   <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto pr-1">
                     {menuGroups.map(group => (
                       <section key={group.section}>
                         <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
@@ -339,20 +357,32 @@ export default function AppLayout() {
                 </div>
               )}
             </div>
+            <div className="premium-sidebar-footer">
+              <Link to="/settings" title="Settings" aria-current={isActive('/settings') ? 'page' : undefined} className="premium-sidebar-link"><Settings size={19} aria-hidden="true" /><span className="premium-sidebar-label">Settings</span></Link>
+              <Link to="/profile" title="Profile" aria-current={isActive('/profile') ? 'page' : undefined} className="premium-sidebar-link"><User size={19} aria-hidden="true" /><span className="premium-sidebar-label">Profile</span></Link>
+            </div>
           </nav>
+      <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
+          <Link to="/home" className="mr-1 flex shrink-0 items-center lg:hidden xl:mr-3" aria-label="EYLO workspace home">
+            <BrandLogo brand="eylo" size="nav" priority />
+          </Link>
 
-          <div className="ml-auto hidden items-center gap-2 md:flex">
-            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
+
+
+          <div className="premium-topbar-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">Research, learning &amp; work</span></div>
+          <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
+            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="premium-global-search hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /><span className="premium-search-label">Search anything</span><kbd className="premium-search-key" aria-hidden="true">⌘/Ctrl K</kbd></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
-            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
-              <Sparkles size={14} />Ask EYRA
+            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              <Sparkles size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">Ask EYRA</span>
             </button>
             <button type="button" onClick={handleSignOut} disabled={signingOut}
-              className="hidden min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex"
+              className="hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex xl:px-3"
               aria-label="Sign out of EYLO">
-              <LogOut size={14} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
+              <LogOut size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">{signingOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
           </div>
 
@@ -406,7 +436,7 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA is unavailable right now. You can still search research and use your workspace.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-9 rounded-lg border border-border px-3">Dismiss</button></div>}
-      <main id="main-content" tabIndex={-1} className="relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
         if (selectedDestination) {
@@ -418,14 +448,14 @@ export default function AppLayout() {
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Primary mobile navigation">
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
-          {PRIMARY_NAV.slice(0, 2).map(item => {
+          {MOBILE_PRIMARY_NAV.slice(0, 2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
             return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
           <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex min-h-12 flex-col items-center gap-1 rounded-xl text-[10px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
             <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
           </button>
-          {PRIMARY_NAV.slice(2).map(item => {
+          {MOBILE_PRIMARY_NAV.slice(2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
             return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
