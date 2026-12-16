@@ -241,6 +241,10 @@ function OwnedFlashcards() {
     }).catch(() => {
       if (!active || ownerRef.current !== ownerId) return;
       handledFocus.current = focusId;
+      setSelected(null);
+      setEditor(EMPTY_DECK);
+      setBaseline(EMPTY_DECK);
+      setNotice('');
       setError(FLASHCARD_TARGET_ERROR);
     }).finally(() => {
       if (active && ownerRef.current === ownerId) {
@@ -312,7 +316,7 @@ function OwnedFlashcards() {
   const removeCard = cardId => setEditor(current => ({ ...current, cards: current.cards.filter(card => card.id !== cardId) }));
 
   const deleteDeck = async () => {
-    if (loadingRef.current || operationRef.current || !selected || !window.confirm(`Delete the “${selected.title}” deck and all ${selected.cards?.length || 0} cards?`) || targetLoadingRef.current) return;
+    if (loadingRef.current || operationRef.current || targetLoadingRef.current || !selected || !window.confirm(`Delete the “${selected.title}” deck and all ${selected.cards?.length || 0} cards?`)) return;
     const ownerId = ownerRef.current;
     if (!ownerId || operationRef.current || loadingRef.current || targetLoadingRef.current) return;
     operationRef.current = true;
