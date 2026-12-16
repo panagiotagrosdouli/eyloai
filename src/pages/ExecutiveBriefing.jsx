@@ -1,6 +1,8 @@
 import { readPrivateResearchCache, writePrivateResearchCache } from '@/lib/research-tool-private-cache.mjs';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { normalizeExecutiveBriefing, normalizeStoredExecutiveBriefing, executiveBriefingNotePayload, verifyExecutiveBriefingNote } from '@/lib/executive-briefing.mjs';
 import { base44 } from '@/api/base44Client';
 import {
   Sparkles, RefreshCw, AlertTriangle, TrendingUp, DollarSign,
@@ -12,6 +14,12 @@ import { searchAllPapers } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 
 export default function ExecutiveBriefing() {
+  const { user, status } = useAuth();
+  if (status !== 'authenticated' || !user?.id) return <p role="status">Sign in to view your private briefing.</p>;
+  return <ExecutiveBriefingWorkspace key={user.id} ownerId={user.id} />;
+}
+
+function ExecutiveBriefingWorkspace({ ownerId }) {
   const [user, setUser] = useState(null);
   const [projects, setProjects] = useState([]);
   const [briefing, setBriefing] = useState(null);
@@ -20,6 +28,8 @@ export default function ExecutiveBriefing() {
   const [lastGenerated, setLastGenerated] = useState(null);
   const [sourceCounts, setSourceCounts] = useState({ papers: 0, funding: 0 });
   const [error, setError] = useState('');
+  const [noteState, setNoteState] = useState('unsaved');
+  const savingRef = useRef(false);
 
   useEffect(() => { loadWorkspace(); }, []);
 
@@ -28,18 +38,32 @@ export default function ExecutiveBriefing() {
     try {
       const [me, projs] = await Promise.all([
         base44.auth.me(),
-        base44.entities.Project.list('-updated_date', 10),
+        base44.entities.Project.list('-updated_date', 10, ownerId),
       ]);
+      if (me?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
       setUser(me);
       setProjects(projs);
 
       // Only restore the current authenticated owner's current-session report.
       // Legacy unscoped localStorage keys must never be read or trusted.
       const cached = me?.id ? readPrivateResearchCache(sessionStorage, 'executive-briefing', me.id) : null;
+      const notes = await base44.entities.Note.filter({ kind: 'executive_briefing' }, '-updated_date', 1, ownerId);
+      const note = notes[0];
+      if (note?.briefing_payload && note.user_id === ownerId) {
+        const restored = normalizeStoredExecutiveBriefing(note.briefing_payload);
+        if (!cached || Date.parse(restored.generated_at) >= Date.parse(cached.savedAt)) {
+          setBriefing(restored);
+          setSourceCounts(restored._source_counts);
+          setLastGenerated(new Date(restored.generated_at));
+          setNoteState('saved');
+          return;
+        }
+      }
       if (cached) {
-        setBriefing(cached.analysis);
-        setSourceCounts(cached.analysis._source_counts || { papers: 0, funding: 0 });
-        setLastGenerated(new Date(cached.savedAt));
+        const restored = normalizeStoredExecutiveBriefing({ ...cached.analysis, generated_at: cached.savedAt });
+        setBriefing(restored);
+        setSourceCounts(restored._source_counts);
+        setLastGenerated(new Date(restored.generated_at));
       }
     } catch (workspaceError) {
       setError(workspaceError?.message || 'Your briefing workspace could not be loaded.');
@@ -54,11 +78,12 @@ export default function ExecutiveBriefing() {
     const currentUser = userOverride || user;
 
     try {
+      if (currentUser?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
       const [projs, opps, savedPapers, meetings] = await Promise.all([
-        base44.entities.Project.list('-updated_date', 10),
-        base44.entities.SavedOpportunity.list('-created_date', 20),
-        base44.entities.SavedPaper.list('-created_date', 10),
-        base44.entities.Meeting.list('-date', 10),
+        base44.entities.Project.list('-updated_date', 10, ownerId),
+        base44.entities.SavedOpportunity.list('-created_date', 20, ownerId),
+        base44.entities.SavedPaper.list('-created_date', 10, ownerId),
+        base44.entities.Meeting.list('-date', 10, ownerId),
       ]);
 
       const discoveryQuery = [
@@ -103,6 +128,7 @@ LIVE OFFICIAL FUNDING RECORDS:
 ${liveFunding.slice(0, 10).map((opportunity, index) => `[F${index + 1}] ${opportunity.title} — ${opportunity.agency}; deadline ${opportunity.deadline || 'not listed'}; amount ${opportunity.amount || 'not listed'}; status ${opportunity.status}. URL: ${opportunity.source_url}`).join('\n') || 'None returned'}
       `.trim();
 
+      if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are EYRA, an evidence-grounded executive research copilot.
 
@@ -115,7 +141,7 @@ Return:
 - critical_risks: project or execution risks with mitigations
 - paper_signals: select only supplied LIVE SCHOLARLY IDs (P1, P2...) and explain significance
 - funding_matches: select only supplied LIVE FUNDING IDs (F1, F2...) and propose a next action
-- project_health: include only supplied project names; status green, yellow, or red
+- project_health: include only supplied PROJECT IDs (J1, J2...); status green, yellow, or red
 - priority_actions: concrete actions based on supplied data
 - strategic_summary and weekly_focus
 
@@ -133,49 +159,41 @@ Rules:
             critical_risks: { type: 'array', items: { type: 'object', properties: { risk: { type: 'string' }, mitigation: { type: 'string' } } } },
             paper_signals: { type: 'array', items: { type: 'object', properties: { source_id: { type: 'string' }, significance: { type: 'string' } } } },
             funding_matches: { type: 'array', items: { type: 'object', properties: { source_id: { type: 'string' }, action: { type: 'string' } } } },
-            project_health: { type: 'array', items: { type: 'object', properties: { project: { type: 'string' }, status: { type: 'string', enum: ['green', 'yellow', 'red'] }, note: { type: 'string' } } } },
+            project_health: { type: 'array', items: { type: 'object', properties: { source_id: { type: 'string' }, status: { type: 'string', enum: ['green', 'yellow', 'red'] }, note: { type: 'string' } } } },
             priority_actions: { type: 'array', items: { type: 'object', properties: { action: { type: 'string' }, deadline: { type: 'string' }, impact: { type: 'string' } } } },
           },
         },
       });
 
-      const groundedBriefing = {
-        ...result,
-        _source_counts: { papers: livePapers.length, funding: liveFunding.length },
-        new_discoveries: (result.paper_signals || []).map(signal => {
-          const index = Number(String(signal.source_id).replace(/\D/g, '')) - 1;
-          const paper = livePapers[index];
-          return paper ? {
-            item: paper.title,
-            significance: signal.significance,
-            source_url: paper.url,
-            source: paper.source,
-          } : null;
-        }).filter(Boolean),
-        funding_alerts: (result.funding_matches || []).map(match => {
-          const index = Number(String(match.source_id).replace(/\D/g, '')) - 1;
-          const opportunity = liveFunding[index];
-          return opportunity ? {
-            alert: opportunity.title,
-            action: match.action,
-            source_url: opportunity.source_url,
-            deadline: opportunity.deadline,
-          } : null;
-        }).filter(Boolean),
-      };
-      delete groundedBriefing.paper_signals;
-      delete groundedBriefing.funding_matches;
-
-      setBriefing(groundedBriefing);
-      setProjects(projs);
       const now = new Date();
+      const groundedBriefing = normalizeExecutiveBriefing(result, { papers: livePapers, funding: liveFunding, projects: projs, generatedAt: now.toISOString() });
+      setBriefing(groundedBriefing);
+      setSourceCounts(groundedBriefing._source_counts);
+      setProjects(projs);
       setLastGenerated(now);
-      if (currentUser?.id) writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, groundedBriefing, now);
+      setNoteState('unsaved');
+      writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, groundedBriefing, now);
     } catch (briefingError) {
       setError(briefingError?.message || 'The briefing could not be generated.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const saveBriefingToNotes = async () => {
+    if (!briefing || user?.id !== ownerId || noteState !== 'unsaved' || savingRef.current) return;
+    savingRef.current = true;
+    setNoteState('saving');
+    setError('');
+    try {
+      const payload = executiveBriefingNotePayload(briefing);
+      const note = await base44.entities.Note.create(payload, ownerId);
+      verifyExecutiveBriefingNote(note, payload, ownerId);
+      setNoteState('saved');
+    } catch {
+      setNoteState('uncertain');
+      setError('The save could not be confirmed. Check your private Notes before creating another copy.');
+    } finally { savingRef.current = false; }
   };
 
   const statusColors = { green: 'text-green-400 bg-green-500/10', yellow: 'text-amber-400 bg-amber-500/10', red: 'text-red-400 bg-red-500/10' };
@@ -188,11 +206,12 @@ Rules:
         <div>
           <h1 className="eylo-page-heading">Executive Briefing</h1>
           {briefing && <button type="button" onClick={() => downloadResearchReport({ tool: 'executive-briefing', query: 'Current private workspace priorities', analysis: briefing, sources: [...(briefing.new_discoveries || []).map(item => ({ title: item.item, source_url: item.source_url, source: item.source })), ...(briefing.funding_alerts || []).map(item => ({ title: item.alert, source_url: item.source_url }))], caveat: 'Generated using owned workspace records and retrieved metadata; verify each cited original.' })} className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold text-primary">Export briefing (JSON)</button>}
+          {briefing && <button type="button" onClick={saveBriefingToNotes} disabled={loading || initializing || noteState !== 'unsaved'} className="mt-2 ml-2 inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-semibold disabled:opacity-60">{noteState === 'saved' ? 'Saved to Notes' : noteState === 'saving' ? 'Saving…' : noteState === 'uncertain' ? 'Check Notes before retrying' : 'Save to Notes'}</button>}
           {lastGenerated && (
             <p className="text-[10px] text-muted-foreground mt-0.5">Last generated: {moment(lastGenerated).fromNow()}</p>
           )}
         </div>
-        <button onClick={() => generateBriefing()} disabled={loading || initializing || !user}
+        <button onClick={() => generateBriefing()} disabled={loading || initializing || !user || noteState === 'saving'}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity flex-shrink-0">
           {loading ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
           {initializing ? 'Loading…' : loading ? 'Generating…' : briefing ? 'Refresh' : 'Generate'}
