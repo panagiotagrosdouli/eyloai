@@ -11,11 +11,11 @@ export function verifyMemoryView(preference, rows, owner) {
     throw new Error('Memory settings could not be verified.');
   }
   if (!Array.isArray(rows) || rows.length > MEMORY_LIST_LIMIT
-      || rows.some(row => !record(row) || row.user_id !== owner || typeof row.id !== 'string' || !UUID.test(row.id)
+      || Array.from(rows).some(row => !record(row) || row.user_id !== owner || typeof row.id !== 'string' || !UUID.test(row.id)
         || !MEMORY_CATEGORIES.includes(row.category) || row.provenance !== 'user_asserted'
         || typeof row.content !== 'string' || !row.content.trim() || Array.from(row.content).length > 2000
         || !validDate(row.created_date) || !validDate(row.expires_at))
-      || new Set(rows.map(row => row.id)).size !== rows.length) {
+      || new Set(rows.map(row => row.id.toLowerCase())).size !== rows.length) {
     throw new Error('Saved memory records could not be verified.');
   }
   return { enabled: preference?.long_term_memory_enabled === true, rows };
