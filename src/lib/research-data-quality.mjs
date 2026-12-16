@@ -4,12 +4,20 @@
  * duplicate participants from identical CSV rows.
  */
 export function auditResearchDataQuality(dataset) {
-  const headers = Array.isArray(dataset?.headers) ? dataset.headers : [];
-  const rows = Array.isArray(dataset?.rows) ? dataset.rows : [];
+  const headers = dataset?.headers;
+  const rows = dataset?.rows;
+  // The CSV parser emits dense, rectangular arrays of strings. Structural
+  // defects are not missing observations and must not enter audit counts.
+  if (!Array.isArray(headers) || !headers.length || !Array.isArray(rows)
+    || Array.from(headers).some(header => typeof header !== 'string' || !header.trim())
+    || Array.from(rows).some(row => !Array.isArray(row) || row.length !== headers.length
+      || Array.from(row).some(cell => typeof cell !== 'string'))) {
+    throw new Error('Invalid quality audit dataset: expected rectangular CSV text cells.');
+  }
   const totalRows = rows.length;
-  const isPresent = cell => String(cell ?? '').trim().length > 0;
+  const isPresent = cell => cell.trim().length > 0;
   const columnAudit = headers.map((column, index) => {
-    const values = rows.map(row => String(row?.[index] ?? '').trim());
+    const values = rows.map(row => row[index].trim());
     const nonempty = values.filter(isPresent);
     const missing = totalRows - nonempty.length;
     const distinct = new Set(nonempty).size;
@@ -27,10 +35,10 @@ export function auditResearchDataQuality(dataset) {
   const observed = new Set();
   let identicalAdditionalRows = 0;
   for (const row of rows) {
-    const count = headers.reduce((sum, _, i) => sum + Number(isPresent(row?.[i])), 0);
+    const count = headers.reduce((sum, _, i) => sum + Number(isPresent(row[i])), 0);
     if (count === headers.length) completeRows += 1;
     if (count === 0) entirelyMissingRows += 1;
-    const key = JSON.stringify(headers.map((_, i) => String(row?.[i] ?? '')));
+    const key = JSON.stringify(headers.map((_, i) => row[i]));
     if (observed.has(key)) identicalAdditionalRows += 1;
     else observed.add(key);
   }
