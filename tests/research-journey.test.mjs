@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '../src/lib/research-journey.mjs';
+import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction, researchJourneyEyraHref, researchJourneyPaperHref } from '../src/lib/research-journey.mjs';
 
 const project = { id: 'p one/unsafe?', title: 'Coastal methods', goal: 'Review coastal evidence' };
 const read = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
@@ -76,7 +76,9 @@ test('research journey handles read errors without inventing results or mutating
   assert.ok(page.includes('Project papers could not be loaded'));
   assert.ok(page.includes('No conclusion about evidence availability'));
   assert.ok(page.includes('role="alert"'));
-  assert.ok(page.includes('eylo:open-eyra'));
+  assert.ok(page.includes('researchJourneyEyraHref(project?.id)'));
+  assert.ok(page.includes('Ask EYRA about this project'));
+  assert.ok(!page.includes('eylo:open-eyra'));
   assert.ok(!page.includes('SavedPaper.create('));
   assert.ok(!page.includes('Project.update('));
 });
@@ -135,4 +137,23 @@ test('optional project records isolate malformed data from other counts and repo
   assert.equal(cards[3].href, '/projects/p1?tab=reproducibility');
   assert.match(projectResearchInventory({ id: 'p1', reproducibility_review: {} })[3].summary, /unavailable/);
   assert.deepEqual(projectResearchInventory({ id: '../p1' }), []);
+});
+
+
+test('project EYRA handoff uses only canonical context identifiers', () => {
+  const id = '10000000-0000-4000-8000-000000000001';
+  assert.equal(researchJourneyEyraHref(id), '/projects/' + id + '?eyra=open');
+  for (const invalid of [null, {}, '../project', 'p1', [id], '10000000-0000-0000-0000-000000000001']) assert.equal(researchJourneyEyraHref(invalid), null);
+  const layout = read('components/layout/AppLayout.jsx');
+  assert.ok(layout.includes("get('eyra') !== 'open'"));
+  assert.ok(layout.includes("kind: 'project', id: projectRoute[1]"));
+});
+
+test('project reading handoff preserves exact paper and project without accepting unrelated records', () => {
+  const id = '10000000-0000-4000-8000-000000000001';
+  const paper = { id: '20000000-0000-4000-8000-000000000001', project_id: id };
+  assert.equal(researchJourneyPaperHref(id, paper), '/library?project_id=' + id + '&focus=' + paper.id);
+  for (const invalid of [null, { ...paper, project_id: 'other' }, { ...paper, id: '../paper' }, { ...paper, id: [paper.id] }]) assert.equal(researchJourneyPaperHref(id, invalid), null);
+  assert.equal(researchJourneyPaperHref('invalid', paper), null);
+  assert.ok(read('pages/ResearchJourney.jsx').includes('researchJourneyPaperHref(project.id, paper)'));
 });

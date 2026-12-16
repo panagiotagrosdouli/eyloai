@@ -1,7 +1,27 @@
 import { checkReportCitationIds } from './eyra-citation-ids.mjs';
+import { normalizeDoi } from './citation-verification.mjs';
 export const MAX_GAP_PAPERS = 20;
 export function validateGapSourceSet(papers) {
-  if (!Array.isArray(papers) || papers.length < 2 || papers.length > MAX_GAP_PAPERS || papers.some(p=>typeof p?.id!=='string'||!p.id) || new Set(papers.map(p=>p.id)).size!==papers.length) throw new Error('Choose 2 to 20 distinct saved publications.');
+  if (!Array.isArray(papers) || papers.length < 2 || papers.length > MAX_GAP_PAPERS) throw new Error('Choose 2 to 20 distinct saved publications.');
+  const savedIds = new Set();
+  const dois = new Set();
+  // Saved-row IDs are not necessarily publication identities. Do not silently
+  // collapse rows, since the prompt and report use positional P1/P2 references.
+  for (const paper of papers) {
+    if (!paper || typeof paper !== 'object' || Array.isArray(paper) ||
+        typeof paper.id !== 'string' || !paper.id || paper.id !== paper.id.trim() || savedIds.has(paper.id)) {
+      throw new Error('Choose 2 to 20 distinct saved publications.');
+    }
+    savedIds.add(paper.id);
+    // Compare recorded DOI fields and explicit DOI-form identifiers only;
+    // a matching title is not enough to merge versions or independent studies.
+    const candidates = new Set([paper.doi, paper.DOI, paper.source_id, paper.url].map(normalizeDoi).filter(Boolean));
+    if (candidates.size > 1) throw new Error('A selected publication has conflicting recorded DOIs. Review its Library metadata before analysis.');
+    for (const doi of candidates) {
+      if (dois.has(doi)) throw new Error('Two selected Library records have the same DOI. Choose one record for this publication before analysis.');
+      dois.add(doi);
+    }
+  }
 }
 const fields={question:500,explanation:2000,counterevidence:2000,limitations:2000,uncertainty:2000,proposed_question:500,methodology:2000};
 export function validateGapReport(report,papers) {

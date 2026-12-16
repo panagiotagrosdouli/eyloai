@@ -51,6 +51,163 @@ def require(actual, expected, label):
 def service(statement):
     return sql('set role service_role;\n' + statement)
 
+
+def verify_ledger_hardening():
+    # Run after the original advisory snapshot tests, in the same disposable
+    # container only. The previous fixture leaves OTHER and a completed run.
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    registry = 'public.eyra_run_request_reservations'
+    # Model the separate non-superuser Auth connection and the prior canonical
+    # cascade grants before creating the new FK. Do not silently run deletion
+    # as postgres or grant the Auth role blanket reads of application data.
+    sql("""create role supabase_auth_admin nologin;
+      create schema storage;
+      create table storage.objects (id uuid primary key default gen_random_uuid(), owner_id uuid);
+      alter table storage.objects enable row level security;
+      grant usage on schema auth to supabase_auth_admin;
+      grant select (id), delete on auth.users to supabase_auth_admin;""")
+    for migration in ('20261128152000_auth_account_cascade_privileges.sql',
+                      '20261128170000_auth_account_cascade_key_reads.sql'):
+        sql((ROOT / 'supabase/migrations' / migration).read_text())
+    require(sql("select has_column_privilege('supabase_auth_admin','storage.objects','owner_id','SELECT');"),
+            't', 'canonical cascade grants recognize disposable Storage owner key')
+    require(sql("select has_table_privilege('supabase_auth_admin','storage.objects','SELECT');"),
+            'f', 'canonical cascade grants do not permit table-wide Storage reads')
+    require(sql("select has_column_privilege('supabase_auth_admin','storage.objects','id','SELECT');"),
+            'f', 'canonical cascade grants do not permit unrelated Storage column reads')
+    sql((ROOT / 'docs/eyra-ledger-hardening-proposal.sql').read_text())
+    auth_role = 'supabase_auth_admin'
+    for verb in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+        require(sql(f"select has_table_privilege('{auth_role}','{registry}','{verb}');"),
+                't' if verb == 'DELETE' else 'f', f'Auth role {verb} table grant')
+    require(sql(f"select has_column_privilege('{auth_role}','{registry}','user_id','SELECT');"),
+            't', 'Auth role may read only the cascade key')
+    require(sql(f"select has_column_privilege('{auth_role}','{registry}','request_id','SELECT');"),
+            'f', 'Auth role may not read request IDs')
+    sql(f'set role {auth_role}; select request_id from {registry};', '42501')
+    sql(f'set role {auth_role}; select * from {registry};', '42501')
+    sql(f'set role {auth_role}; update {registry} set request_id=gen_random_uuid();', '42501')
+    sql(f"set role {auth_role}; insert into {registry}(user_id,request_id) values ('{OTHER}',gen_random_uuid());", '42501')
+    require(sql(f'set role {auth_role}; select count(user_id) from {registry};'),
+            '0', 'Auth role has no direct RLS read policy')
+    require(sql(f'set role {auth_role}; delete from {registry} returning user_id;'),
+            '', 'Auth role cannot directly delete reservation rows')
+    require(sql(f"select count(*) from {registry} where user_id='{OTHER}';"),
+            '1', 'existing run identities backfilled')
+    sql(f"insert into auth.users values ('{OWNER}');")
+    require(sql(f"select relrowsecurity from pg_class where oid='{registry}'::regclass;"),
+            't', 'reservation registry has RLS')
+    for role in ('anon', 'authenticated', 'service_role'):
+        for verb in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+            allowed = role == 'service_role' and verb in ('SELECT', 'INSERT')
+            require(sql(f"select has_table_privilege('{role}','{registry}','{verb}');"),
+                    't' if allowed else 'f', f'{role} {verb} reservation grant')
+    for role in ('anon', 'authenticated'):
+        sql(f'set role {role}; select * from {registry};', '42501')
+    sql(f'set role service_role; delete from {registry};', '42501')
+    sql(f"set role service_role; update {registry} set request_id=gen_random_uuid();", '42501')
+
+    request = '50000000-0000-4000-8000-000000000001'
+    rollback_request = '50000000-0000-4000-8000-000000000002'
+    def insert_run(user, req=request):
+        return f"""insert into public.eyra_agent_runs(user_id,request_id,request_hash,input_preview)
+          values ('{user}','{req}',repeat('a',64),'synthetic')
+          on conflict(user_id,request_id) do nothing returning id;"""
+    barrier = Barrier(2, timeout=15)
+    def claim(_):
+        barrier.wait()
+        return service(insert_run(OWNER))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(claim, range(2)))
+    winners = [value for value in results if value]
+    require(str(len(winners)), '1', 'concurrent run claim has one winner')
+    run = winners[0]
+    other_run = service(insert_run(OTHER))
+    if not other_run or other_run == run:
+        raise AssertionError('Cross-owner request independence failed')
+    require(service(insert_run(OWNER)), '', 'duplicate run returns no reservation')
+    require(service(insert_run(OWNER).replace("repeat('a',64)", "repeat('b',64)")),
+            '', 'conflicting fingerprint cannot reserve same identity')
+    sql('set role service_role; begin; ' + insert_run(OWNER, rollback_request) + 'rollback;')
+    if not service(insert_run(OWNER, rollback_request)):
+        raise AssertionError('Rolled-back reservation stranded request')
+    sql(f"set role service_role; update public.eyra_agent_runs set request_hash=repeat('b',64) where id='{run}';", '23514')
+    sql(f"set role service_role; update public.eyra_agent_runs set request_id=gen_random_uuid() where id='{run}';", '23514')
+    def reserve(call, parent=run, owner=OWNER):
+        return f"""insert into public.eyra_agent_actions(run_id,user_id,call_id,tool_name,arguments_hash)
+          values ('{parent}','{owner}','{call}','tasks.list',repeat('c',64))
+          on conflict(run_id,call_id) do nothing returning id;"""
+    sql('set role service_role; ' + reserve('foreign', owner=OTHER), '23503')
+    sql('set role service_role; ' + reserve('missing', parent=request), '23503')
+    action = service(reserve('first'))
+    if not action:
+        raise AssertionError('Running owner could not reserve')
+    require(service(reserve('first')), '', 'duplicate action not dispatched')
+    sql(f"set role service_role; update public.eyra_agent_actions set arguments_hash=repeat('d',64) where id='{action}';", '23514')
+    sql(f"set role service_role; update public.eyra_agent_actions set tool_name='project.create' where id='{action}';", '23514')
+    service(f"update public.eyra_agent_actions set status='succeeded',finished_at=now() where id='{action}';")
+
+    # Force cancellation to hold the parent lock first. Poll an observable PG
+    # wait state, not a guessed scheduling delay. Contending reservation must
+    # wait on that lock; after commit it must return no identity.
+    cancel = f"update public.eyra_agent_runs set status='cancelled',finished_at=now() where id='{run}' and status='running';"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(service, "set application_name='eyra-cancel-lock'; begin; " + cancel + " select pg_sleep(5); commit;")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if sql("select count(*) from pg_stat_activity where application_name='eyra-cancel-lock' and wait_event='PgSleep';") == '1':
+                break
+            if future.done():
+                raise AssertionError('Cancellation did not hold observable lock')
+            time.sleep(0.05)
+        else:
+            raise AssertionError('Cancellation lock observation timed out')
+        sql("set role service_role; set lock_timeout='300ms'; " + reserve('contending'), '55P03')
+        future.result(timeout=15)
+    require(service(reserve('after-cancel')), '', 'committed cancellation blocks new reservation')
+    # Reverse lock order: action INSERT holds the parent lock until commit.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(service, "set application_name='eyra-action-lock'; begin; " + reserve('before-cancel', other_run, OTHER) + " select pg_sleep(5); commit;")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if sql("select count(*) from pg_stat_activity where application_name='eyra-action-lock' and wait_event='PgSleep';") == '1':
+                break
+            if future.done():
+                raise AssertionError('Reservation did not hold observable lock')
+            time.sleep(0.05)
+        else:
+            raise AssertionError('Reservation lock observation timed out')
+        other_cancel = f"update public.eyra_agent_runs set status='cancelled',finished_at=now() where id='{other_run}' and status='running';"
+        sql("set role service_role; set lock_timeout='300ms'; " + other_cancel, '55P03')
+        if not future.result(timeout=15).strip():
+            raise AssertionError('First reservation did not commit')
+    service(other_cancel)
+    require(service(reserve('after-cancel', other_run, OTHER)), '', 'reverse lock order also blocks subsequent reservation')
+    require(service(f"select count(*) from public.eyra_agent_actions where run_id='{other_run}' and call_id='before-cancel';"), '1', 'in-flight reservation remains visible for reconciliation')
+
+    service(f"delete from public.eyra_agent_runs where id='{run}' and status='cancelled';")
+    require(service(insert_run(OWNER)), '', 'history deletion does not reopen replay identity')
+    require(service(f"select count(*) from public.eyra_agent_runs where id='{run}';"), '0', 'deleted run content absent')
+    require(service(f"select count(*) from {registry} where user_id='{OWNER}' and request_id='{request}';"), '1', 'minimal reservation survives history deletion')
+    # Explicit account erasure is distinct from ordinary history deletion.
+    # Run the parent DELETE as the restricted Auth role, not the database owner.
+    before_other = service(f"select request_id from {registry} where user_id='{OTHER}' order by request_id;")
+    require(sql(f"set role {auth_role}; delete from auth.users where id='{OWNER}' returning id;"),
+            OWNER, 'restricted Auth role deletes the requested owner')
+    require(sql(f"select count(*) from auth.users where id='{OWNER}';"), '0', 'owner Auth row erased')
+    require(sql(f"select count(*) from {registry} where user_id='{OWNER}';"), '0', 'account erasure removes owner reservations')
+    require(sql(f"select count(*) from public.eyra_agent_runs where user_id='{OWNER}';"), '0', 'account erasure removes owner runs')
+    require(sql(f"select count(*) from public.eyra_agent_actions where user_id='{OWNER}';"), '0', 'account erasure removes owner actions')
+    require(service(f"select request_id from {registry} where user_id='{OTHER}' order by request_id;"),
+            before_other, 'other owner reservation identities unchanged')
+    require(sql(f"select count(*) from {registry} where user_id='{OTHER}';"), '2', 'other owner reservations preserved')
+    require(service(f"select count(*) from public.eyra_agent_actions where run_id='{other_run}' and call_id='before-cancel' and status='started';"),
+            '1', 'other owner unresolved action preserved')
+    print('PASS: disposable ledger hardening proposal preflight complete.', flush=True)
+
+
 def main():
     if not shutil.which('docker'):
         raise SystemExit('Docker is required; no database was started.')
@@ -137,6 +294,7 @@ def main():
         require(sql(f"select count(*) from {table} where user_id='{OTHER}';"),
                 '1', 'other owner survives cascade')
         print('PASS: disposable orchestration proposal preflight complete.', flush=True)
+        verify_ledger_hardening()
     finally:
         docker('rm', '-f', NAME, capture_output=True)
 

@@ -78,6 +78,8 @@ export function validateGrantRequirements(input, sourceText) {
     });
     requirements[id] = listFields.has(id) ? checked : checked[0];
   }
+  // Reject unsupported section structures at intake, before researcher confirmation.
+  grantRequiredSections(requirements);
   return requirements;
 }
 
@@ -112,12 +114,13 @@ export function grantRequiredSections(requirements) {
     for (const name of String(item.value || '').split(/[;\n]+/).map(value => value.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').replace(/[\s:;,.]+$/, '').trim()).filter(Boolean)) {
       const key = name.toLocaleLowerCase().replace(/\s+/g, ' ');
       if (!seen.has(key)) {
+        if (name.length > 200 || found.length >= 30) throw new Error('grant_required_sections_limit');
         seen.add(key);
-        found.push({ name: name.slice(0, 200), classification: item.classification, evidence_quote: item.evidence_quote, section_or_page: item.section_or_page });
+        found.push({ name, classification: item.classification, evidence_quote: item.evidence_quote, section_or_page: item.section_or_page });
       }
     }
   }
-  return found.slice(0, 30);
+  return found;
 }
 
 export function buildGrantProposalInstructions({ requirements, applicantInformation = '', projectIdea = '' }) {

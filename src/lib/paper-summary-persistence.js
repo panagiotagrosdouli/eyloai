@@ -12,15 +12,39 @@ function stablePaperSourceId(paper) {
   return '';
 }
 
-export async function savePaperSummary({ entities, paper, sourceText, summary, projectId = '' }) {
+function verifiedReceipt(row, { ownerId, sourceId, projectId, entityId, summary }) {
+  if (!row || typeof row.id !== 'string' || !row.id.trim()
+    || row.user_id !== ownerId || row.source_id !== sourceId
+    || (entityId !== undefined && row.id !== entityId)
+    || (row.project_id ?? '') !== projectId
+    || typeof row.updated_date !== 'string' || !Number.isFinite(Date.parse(row.updated_date))
+    || !row.eyra_summary || typeof row.eyra_summary !== 'object'
+    || canonicalJson(row.eyra_summary) !== canonicalJson(summary)) {
+    throw new Error('The saved publication confirmation could not be verified. Reload the Library before retrying.');
+  }
+  return row;
+}
+
+function canonicalJson(input) {
+  return JSON.stringify(input, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
+}
+
+export async function savePaperSummary({ entities, paper, sourceText, summary, projectId = '', ownerId }) {
+  if (typeof ownerId !== 'string' || !ownerId.trim()) throw new Error('Sign in before saving a paper summary.');
+  if (paper?.user_id != null && paper.user_id !== ownerId) throw new Error('The signed-in account changed. Reload this publication.');
+  if (typeof projectId !== 'string') throw new TypeError('Invalid project identity.');
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new TypeError('A structured paper summary is required.');
   if (typeof paper?.title !== 'string' || !paper.title.trim()) throw new Error('This paper has incomplete bibliographic metadata.');
   const sourceId = stablePaperSourceId(paper);
   if (!sourceId) throw new Error('This paper has no stable identifier to save.');
 
   // A failed lookup is not equivalent to an empty result. Creating after a
   // read failure can silently add a duplicate to the user's Library.
-  const matches = await entities.SavedPaper.filter({ source_id: sourceId }, '-created_date', 2);
-  if (!Array.isArray(matches) || matches.some(record => !record || record.source_id !== sourceId || typeof record.id !== 'string' || !record.id.trim())) {
+  const matches = await entities.SavedPaper.filter({ source_id: sourceId }, '-created_date', 2, ownerId);
+  if (!Array.isArray(matches) || matches.some(record => !record || record.source_id !== sourceId || record.user_id !== ownerId || typeof record.id !== 'string' || !record.id.trim())) {
     throw new Error('The saved publication lookup could not be verified.');
   }
   if (matches.length > 1) throw new Error('Multiple saved publications have the same identifier. Resolve the duplicate records before saving.');
@@ -43,13 +67,22 @@ export async function savePaperSummary({ entities, paper, sourceText, summary, p
     if (projectId && existing.project_id && existing.project_id !== projectId) {
       throw new Error('This publication is already linked to another project. Its summary and association were not changed.');
     }
-    return entities.SavedPaper.update(existing.id, {
+    // The association check above is valid only for this exact version. A
+    // concurrent link, summary edit, or deletion must fail rather than overwrite.
+    if (typeof existing.updated_date !== 'string' || !Number.isFinite(Date.parse(existing.updated_date))) {
+      throw new Error('Reload the saved publication before changing its summary.');
+    }
+    const saved = await entities.SavedPaper.updateIfUnchanged(existing.id, {
       eyra_summary: summary,
       ...(projectId ? { project_id: projectId } : {}),
+    }, existing.updated_date, ownerId);
+    return verifiedReceipt(saved, {
+      ownerId, sourceId, entityId: existing.id, projectId: projectId || (existing.project_id ?? ''), summary,
     });
   }
-  return entities.SavedPaper.create({
+  const created = await entities.SavedPaper.create({
     ...savedRecord,
     ...(projectId ? { project_id: projectId } : {}),
-  });
+  }, ownerId);
+  return verifiedReceipt(created, { ownerId, sourceId, projectId, entityId: undefined, summary });
 }
