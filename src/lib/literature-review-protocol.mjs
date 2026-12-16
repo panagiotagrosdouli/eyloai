@@ -13,6 +13,11 @@ function clean(value, limit = 6000) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
 }
 
+// Saved-paper identifiers must be exact strings from the authorized Library.
+function validReviewPaperId(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 150 && value === value.trim();
+}
+
 // Store the researcher's own tool-specific terminology; do not map unlike
 // appraisal instruments to a shared risk score or infer an overall judgment.
 export const BIAS_APPRAISAL_FIELDS = Object.freeze({ instrument: 200, scope: 500, judgment: 200, rationale: 2000 });
@@ -57,7 +62,8 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   for (const [field, limit] of Object.entries(REVIEW_FIELD_LIMITS)) {
     if (input[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > limit)) errors.push('Invalid or oversized ' + field + '.');
   }
-  const validIds = new Set(authorizedPaperIds.map(String));
+  if (!Array.isArray(authorizedPaperIds) || !Array.from(authorizedPaperIds).every(validReviewPaperId)) errors.push('Invalid authorized saved Library identifiers.');
+  const validIds = new Set((Array.isArray(authorizedPaperIds) ? authorizedPaperIds : []).filter(validReviewPaperId));
   const result = {
     version: REVIEW_PROTOCOL_VERSION,
     question: clean(input.question, 500),
@@ -90,7 +96,7 @@ export function validateReviewProtocol(input = {}, authorizedPaperIds = []) {
   const records = Array.isArray(input.screening) ? input.screening : [];
   if (records.length > REVIEW_SCREENING_LIMIT) errors.push(`Screen a maximum of ${REVIEW_SCREENING_LIMIT} saved papers per protocol.`);
   for (const item of records.slice(0, REVIEW_SCREENING_LIMIT)) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.paper_id !== 'string' || item.paper_id.length > 150 || item.paper_id !== item.paper_id.trim()) { errors.push('Invalid screening record identifier.'); continue; }
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !validReviewPaperId(item.paper_id)) { errors.push('Invalid screening record identifier.'); continue; }
     const paperId = item.paper_id;
     if (!paperId || !validIds.has(paperId)) {
       errors.push('One screening record is not in your authorized saved Library.');
@@ -161,9 +167,12 @@ export function fullTextScreeningCounts(protocol) {
 
 /** Export only human-reviewed records and known saved publication metadata. */
 export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedAt) {
-  const indexed = new Map(savedPapers.map(paper => [String(paper.id), paper]));
-  const screening = (protocol.screening || []).flatMap(record => {
-    const paper = indexed.get(String(record.paper_id));
+  const indexed = new Map((Array.isArray(savedPapers) ? savedPapers : [])
+    .filter(paper => paper && typeof paper === 'object' && !Array.isArray(paper) && validReviewPaperId(paper.id))
+    .map(paper => [paper.id, paper]));
+  const screening = (Array.isArray(protocol?.screening) ? protocol.screening : []).flatMap(record => {
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !validReviewPaperId(record.paper_id)) return [];
+    const paper = indexed.get(record.paper_id);
     if (!paper) return [];
     return [{
       paper_id: record.paper_id,
@@ -193,8 +202,10 @@ export function reviewProtocolSnapshot(project, protocol, savedPapers, exportedA
 
 /** Do not make untrusted saved-paper URLs into executable browser links. */
 export function isSafeLiteratureSourceUrl(input) {
+  if (typeof input !== 'string' || !/^https?:\/\/[^/?#]/i.test(input)
+    || /[\s\\]/u.test(input) || Array.from(input).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return false;
   try {
-    const url = new URL(String(input || ''));
+    const url = new URL(input);
     return (url.protocol === 'https:' || url.protocol === 'http:')
       && !!url.hostname && !url.username && !url.password;
   } catch {
