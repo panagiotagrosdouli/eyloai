@@ -1398,6 +1398,12 @@ try {
   await dataLab.getByLabel('Tracker notes').fill('Notes unique to project A');
   await dataLab.getByRole('button', { name: 'Save tracker' }).click();
   await dataLab.getByText('Application tracker saved').waitFor();
+  // Re-selecting the active pair must not discard its draft or invalidate a load.
+  await dataLab.getByLabel('Project').selectOption('grant-project-a');
+  await dataLab.getByLabel('Official opportunity').selectOption('grant-opportunity-1');
+  await dataLab.getByText('Draft saved for Grant Project A').waitFor();
+  assert.equal(await dataLab.getByLabel('Tracker notes').inputValue(), 'Notes unique to project A');
+  assert.equal(await dataLab.getByRole('button', { name: 'Generate working draft' }).isEnabled(), true);
   await dataLab.getByLabel('Project').selectOption('grant-project-b');
   await dataLab.getByText('Draft saved for Grant Project A').waitFor({ state: 'detached' });
   await dataLab.getByLabel('Tracker notes').fill('Notes unique to project B');
