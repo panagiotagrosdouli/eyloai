@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
-import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory } from '@/lib/research-records.mjs';
+import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory, researchRecordSourceLink } from '@/lib/research-records.mjs';
 
 const input = 'w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50';
@@ -112,12 +112,15 @@ function Workspace({ id, kind, ownerId }) {
       <p className="text-xs text-muted-foreground">{rows.length} of 100 records used. Export includes saved records only; it is not an immutable audit trail.</p>
       {rows.length === 0 && <p className="rounded-xl border border-dashed border-border p-6">No records yet. Add your first {config.singular}.</p>}
       {rows.length > 0 && !rows.some(row => `${row.title} ${row.status}`.toLowerCase().includes(filter.toLowerCase())) && <p>No records match your search.</p>}
-      {[...rows].filter(row => `${row.title} ${row.status}`.toLowerCase().includes(filter.toLowerCase())).sort((a,b) => b.date.localeCompare(a.date)).map(row => <article key={row.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere]">
+      {[...rows].filter(row => `${row.title} ${row.status}`.toLowerCase().includes(filter.toLowerCase())).sort((a,b) => b.date.localeCompare(a.date)).map(row => {
+        const sourceLink = researchRecordSourceLink(row);
+        return <article key={row.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere]">
         <h2 className="font-semibold">{row.title}</h2><p className="text-xs text-muted-foreground">{row.date} · {row.status.replaceAll('_', ' ')}{row.due_date ? ` · Next deadline: ${row.due_date}` : ''}</p>
         <dl className="space-y-3">{config.fields.filter(([key]) => row[key]).map(([key, label]) => <div key={key}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap text-sm">{row[key]}</dd></div>)}</dl>
-        {row.source_url && <a href={row.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-primary">Open user-supplied source</a>}
+        {sourceLink ? <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-primary">Open user-supplied source</a> : row.source_url ? <p className="text-xs text-muted-foreground">Saved source link is ambiguous. Edit the record to correct or clear it.</p> : null}
         <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || loading} onClick={() => open(row)}>Edit {config.singular}</button><button className={button} disabled={busy || loading || Boolean(draft)} onClick={() => { if (window.confirm(`Permanently delete “${row.title}” from this project?`)) void write(row, true); }}>Delete {config.singular}</button></div>
-      </article>)}
+      </article>;
+      })}
     </section>}
   </main>;
 }

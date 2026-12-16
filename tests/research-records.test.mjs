@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords, researchDeadlineInventory } from '../src/lib/research-records.mjs';
+import { createResearchRecord, validateResearchRecord, readResearchRecords, researchRecordPatch, exportResearchRecords, researchDeadlineInventory, researchRecordSourceLink } from '../src/lib/research-records.mjs';
 const id = 'a0000000-0000-4000-8000-000000000001';
 const entry = (kind = 'journal') => ({ ...createResearchRecord(kind, id, '2026-11-13'), title: 'Private record', observation: 'Observed measurements', hypothesis: 'A testable hypothesis', method: 'Predefined comparison', venue: 'User-supplied venue' });
 test('project patches preserve independent workspaces and unknown record metadata', () => {
@@ -95,4 +95,23 @@ test('research records reject coerced UUIDs and case-equivalent identity collisi
     assert.deepEqual(researchRecordPatch(kind, project, original, true), { [key]: [] });
     assert.deepEqual(readResearchRecords(kind, { [key]: [alternate] }), [alternate]);
   }
+});
+
+
+test('legacy ambiguous source links remain editable but cannot be opened or saved unchanged', () => {
+  for (const kind of ['journal', 'experiments', 'publications']) {
+    const key = { journal: 'research_journal', experiments: 'experiment_records', publications: 'publication_records' }[kind];
+    for (const source_url of ['https:///publisher.example/paper', 'https://publisher.example/a\\b', 'https://publisher.example/a\nb', 'https://publisher.example/a b']) {
+      const legacy = { ...entry(kind), source_url };
+      const project = { [key]: [legacy] };
+      assert.deepEqual(readResearchRecords(kind, project), [legacy]);
+      assert.equal(researchRecordSourceLink(legacy), '');
+      assert.throws(() => researchRecordPatch(kind, project, legacy), /unambiguous HTTPS/);
+      assert.deepEqual(researchRecordPatch(kind, project, legacy, true), { [key]: [] });
+      const corrected = { ...legacy, source_url: 'https://publisher.example/a%20b' };
+      assert.equal(researchRecordSourceLink(corrected), corrected.source_url);
+      assert.deepEqual(researchRecordPatch(kind, project, corrected), { [key]: [corrected] });
+    }
+  }
+  assert.equal(researchRecordSourceLink({ source_url: '', doi: '10.1234/abc' }), '');
 });
