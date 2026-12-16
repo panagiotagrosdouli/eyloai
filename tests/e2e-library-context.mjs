@@ -25,7 +25,7 @@ const tables = {
     row(paperB2, { title: 'Second selected publication', doi: '10.1234/second', project_id: projectB, url: 'https://publisher.example/second' }),
   ],
   saved_researchers: [row(randomUUID(), { name: 'Selected project researcher', project_id: projectB, profile_url: 'https://user:secret@publisher.example/profile' }), row(randomUUID(), { name: 'Unrelated researcher', project_id: projectA })],
-  saved_opportunities: [row(randomUUID(), { title: 'Selected project funding', project_id: projectB, url: 'data:text/html,unsafe' }), row(randomUUID(), { title: 'Unrelated funding', project_id: projectA })],
+  saved_opportunities: [row(randomUUID(), { title: 'Selected project funding', project_id: projectB, url: 'data:text/html,unsafe' }), row(randomUUID(), { title: 'Unrelated funding', project_id: projectA, description: 'FundingReference'.repeat(16) })],
 };
 const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS' };
 const json = (route, value, status = 200) => route.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(value) });
@@ -178,12 +178,30 @@ try {
     await page.getByRole('button', { name: /^Opportunities/ }).click();
     await page.getByRole('heading', { name: 'Selected project funding', exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: /Open official source/ }).count(), 0);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    const opportunityLayout = await page.evaluate(() => ({
+      viewport: innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      // Only geometry and tag/class identifiers from synthetic fixture DOM.
+      overflowing: Array.from(document.querySelectorAll('body *')).flatMap(element => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return rect.width && style.visibility !== 'hidden' && rect.right > innerWidth + 1
+          ? [{ tag: element.tagName, className: element.getAttribute('class')?.slice(0, 180) || '', right: Math.round(rect.right), width: Math.round(rect.width) }]
+          : [];
+      }).slice(0, 16),
+    }));
+    assert.ok(opportunityLayout.documentWidth <= opportunityLayout.viewport + 1, JSON.stringify(opportunityLayout));
 
     await page.getByRole('combobox', { name: 'Filter Library by project', exact: true }).selectOption(projectA);
     await page.getByRole('heading', { name: 'Unrelated funding', exact: true }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('project_id'), projectA);
     assert.equal(await page.getByRole('heading', { name: 'Selected project funding', exact: true }).count(), 0);
+    const removeFunding = page.getByRole('button', { name: 'Remove Unrelated funding from library', exact: true });
+    assert.ok(await removeFunding.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return rect.width >= 44 && rect.left >= 0 && rect.right <= innerWidth + 1;
+    }), 'Long unbroken funding metadata must not displace the remove action');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await page.goto(`${host}/library?project_id=${emptyProject}`);
     await page.getByText('No papers linked to this project', { exact: true }).waitFor();
     await page.getByRole('button', { name: /^Researchers/ }).click();

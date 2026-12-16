@@ -505,7 +505,7 @@ export default function Library() {
                 : filteredOpportunities.slice(0, visibleCount).map(o => (
                   <div key={o.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                         {o.type && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground mb-2 inline-block">{o.type}</span>}
                         <h4 className="font-semibold text-sm text-foreground">{o.title}</h4>
                         {o.agency && <p className="text-sm text-muted-foreground mt-1">{o.agency}</p>}
