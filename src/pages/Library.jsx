@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -294,9 +295,9 @@ export default function Library() {
   const filteredCount = tab === 'papers' ? filteredPapers.length : tab === 'researchers' ? filteredResearchers.length : filteredOpportunities.length;
   const failedCollectionMessage = 'This collection could not be loaded. Use Retry loading above instead of assuming it is empty.';
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-library-page">
       {/* Header */}
-      <div className="mb-6">
+      <div className="premium-page-banner mb-6">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Your saved scientific literature, researchers and opportunities — organized for future reference.</p>
@@ -346,7 +347,7 @@ export default function Library() {
         ].map(s => {
           const Icon = s.icon;
           return (
-            <div key={s.label} className="p-4 rounded-xl border border-border bg-card text-center">
+            <div key={s.label} className="premium-library-metric p-4 rounded-xl border border-border bg-card text-center">
               <div className={`w-8 h-8 rounded-lg ${s.color} flex items-center justify-center mx-auto mb-2`}>
                 <Icon size={14} />
               </div>
@@ -374,7 +375,7 @@ export default function Library() {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
+      <div className="premium-tabstrip mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
@@ -430,15 +431,15 @@ export default function Library() {
                 : filteredPapers.length === 0
                 ? <EmptyState icon={FileText} label={searchTerm.trim() ? 'No matching papers' : projectId ? 'No papers linked to this project' : 'No saved papers yet'} sub={searchTerm.trim() ? 'Try another search term or clear the search.' : 'Start by exploring trusted sources and save useful results here.'} href="/search" action="Find publications" onClear={searchTerm.trim() ? () => setSearchTerm('') : undefined} />
                 : filteredPapers.slice(0, visibleCount).map(p => (
-                  <div key={p.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
-                    <div className="flex items-start justify-between gap-3">
+                  <div key={p.id} className="premium-publication-card p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
+                    <div className="premium-publication-layout flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
                         <div className="mb-1.5 flex flex-wrap items-center gap-2">
                           {p.source && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">{p.source}</span>}
                           {p.year && <span className="text-xs text-muted-foreground">{p.year}</span>}
                           {p.open_access && <span className="text-xs text-emerald-300">Open access</span>}
                         </div>
-                        <h4 className="font-semibold text-sm text-foreground">{p.title}</h4>
+                        <h4 className="premium-publication-title font-semibold text-sm text-foreground">{p.title}</h4>
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}
                         {p.doi && <p className="mt-1 break-all text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
@@ -504,7 +505,7 @@ export default function Library() {
                 : filteredOpportunities.slice(0, visibleCount).map(o => (
                   <div key={o.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                         {o.type && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground mb-2 inline-block">{o.type}</span>}
                         <h4 className="font-semibold text-sm text-foreground">{o.title}</h4>
                         {o.agency && <p className="text-sm text-muted-foreground mt-1">{o.agency}</p>}

@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -221,10 +222,10 @@ function OwnedProjects({ user }) {
   });
 
   return (
-    <div className="eylo-page max-w-5xl">
+    <div className="eylo-page premium-projects-page max-w-5xl">
 
       {/* Header */}
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <div className="premium-page-banner mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
@@ -422,8 +423,8 @@ function OwnedProjects({ user }) {
             const sc = STATUS_CONFIG[p.status || 'planning'] || STATUS_CONFIG.planning;
             const hasAnalysis = !!p.eyra_analysis;
             return (
-              <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative">
-                <Link to={`/projects/${p.id}`} className="block p-5 rounded-xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
+              <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="premium-project-card group relative">
+                <Link to={`/projects/${p.id}`} className="premium-project-card-main block p-5 rounded-xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${sc.color}`}>{sc.label}</span>
                     <div className="flex items-center gap-2">
@@ -437,7 +438,8 @@ function OwnedProjects({ user }) {
                       </span>
                     </div>
                   </div>
-                  <h4 className="font-semibold text-sm text-foreground mb-1.5">{p.title}</h4>
+                  <div className="premium-project-mark"><FolderOpen size={22} aria-hidden="true" /></div>
+                  <h4 className="premium-project-title font-semibold text-sm text-foreground mb-1.5">{p.title}</h4>
                   <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mb-4">{p.goal}</p>
                   <div className="flex items-center justify-between pt-3 border-t border-border/50">
                     {!hasAnalysis ? (
@@ -452,6 +454,7 @@ function OwnedProjects({ user }) {
                     </span>
                   </div>
                 </Link>
+                <div className="premium-project-card-actions">
                 <Link to={'/research-journey?project_id=' + encodeURIComponent(p.id)}
                   className="mx-5 mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
                   Research journey
@@ -466,10 +469,11 @@ function OwnedProjects({ user }) {
                   onClick={(e) => deleteProject(p.id, e)}
                   disabled={working}
                   aria-label={`Delete ${p.title}`}
-                  className="absolute top-3.5 right-3.5 p-1.5 rounded-lg hover:bg-destructive/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                  className="premium-project-remove grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
                 >
-                  <Trash2 size={12} className="text-destructive/50" />
+                  <Trash2 size={16} className="text-destructive" />
                 </button>
+                </div>
               </motion.div>
             );
           })}

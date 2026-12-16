@@ -1,3 +1,4 @@
+import '@/components/layout/premium-public-surfaces.css';
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -109,7 +110,7 @@ export default function Landing() {
     return () => window.removeEventListener("keydown", escape);
   }, [menuOpen]);
   return (
-    <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <div className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
@@ -186,7 +187,7 @@ export default function Landing() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section id="about" className="overflow-hidden">
+        <section id="about" className="premium-landing-hero overflow-hidden">
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
@@ -227,7 +228,7 @@ export default function Landing() {
                 ))}
               </div>
             </div>
-            <LandingPreview />
+            <div className="premium-landing-preview"><LandingPreview /><p className="premium-preview-caption">Interactive product walkthrough · illustrative, not your saved workspace</p></div>
           </div>
         </section>
         <ProductEcosystem />
