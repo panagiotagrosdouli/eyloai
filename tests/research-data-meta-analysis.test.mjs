@@ -200,3 +200,21 @@ test('prediction interval requires five studies, consent, valid model and quanti
   assert.equal(calc({},undefined,rows.slice(0,4)).available,false);
   assert.equal(calc({},undefined,[...rows.slice(0,4),rows[0]]).available,false);
 });
+
+
+test('synthesis rejects nonzero effect text that underflows to zero but preserves genuine zero', () => {
+  for (const model of ['common', 'random-dl', 'random-pm']) {
+    for (const effect of ['1e-400', '-1e-400', '0.0001e-400', '9e999']) {
+      assert.equal(fit([['a', effect, '1'], ['b', '2', '1']], { model }).available, false);
+    }
+    for (const effect of ['0', '-0.000', '0e-400', '+0.00E999']) {
+      const result = fit([['a', effect, '1'], ['b', '0', '1']], { model });
+      assert.equal(result.available, true);
+      close(result.effect, 0);
+      close(result.standardError, Math.sqrt(0.5));
+    }
+    assert.equal(fit([['a', '0', '1e-400'], ['b', '2', '1']], { model }).available, false);
+    assert.equal(sensitivity([['a', '1e-400', '1'], ['b', '2', '1'], ['c', '3', '1']], { model }).available, false);
+    assert.equal(funnel(funnelRows.map((row, i) => i === 0 ? [row[0], '-1e-400', row[2]] : row), { model }).available, false);
+  }
+});

@@ -6,7 +6,12 @@ function number(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
   if (typeof value !== 'string') return NaN;
   const text = value.trim();
-  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return NaN;
+  const parsed = Number(text);
+  // A nonzero decimal that underflows is not a measured zero effect.
+  // Inspect the significand, not the exponent, to preserve exact zero.
+  if (!Number.isFinite(parsed) || (parsed === 0 && /[1-9]/.test(text.split(/[eE]/)[0]))) return NaN;
+  return parsed;
 }
 
 // An intentionally empty, manually completed study-level template. Never infer
