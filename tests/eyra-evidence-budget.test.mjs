@@ -112,7 +112,7 @@ test('review budget includes findings, trends and research gaps without exceedin
     { id: 'T0', claim: 'Trend', evidence: '[P1]' },
     { id: 'G0', claim: 'Research gap hypothesis', evidence: '[P1]' },
   ];
-  const context = buildEyraReviewEvidence([], claims);
+  const context = buildEyraReviewEvidence([{ summary: 'Available abstract' }], claims);
   const rows = JSON.parse(context.claimsJson);
   assert.equal(rows.length, 12);
   assert.equal(new Set(context.reviewedClaimIds).size, 12);
@@ -124,7 +124,7 @@ test('review budget includes findings, trends and research gaps without exceedin
 });
 
 test('gap-only review is supported and fabricated out-of-budget verdicts are discarded', () => {
-  const context = buildEyraReviewEvidence([], [{ id: 'G0', claim: 'Tentative gap', evidence: '[P1]' }]);
+  const context = buildEyraReviewEvidence([{ summary: 'Available abstract' }], [{ id: 'G0', claim: 'Tentative gap', evidence: '[P1]' }]);
   assert.deepEqual(context.reviewedClaimIds, ['G0']);
   const genuine = { claim_id: 'G0', verdict: 'supported' };
   const contradictory = { claim_id: 'G0', verdict: 'contradicted' };
@@ -153,4 +153,22 @@ test('analysis source URLs remain exact and bounded, never coerced or truncated'
     assert.ok(context.includes('Record: Not provided\n'));
     assert.ok(!context.includes('user:secret'));
   }
+});
+
+
+test('invalid or out-of-sample citations cannot displace reviewable candidates', () => {
+  const papers = [{ summary: 'A real retrieved abstract.' }, null];
+  const invalid = Array.from({ length: 20 }, (_, i) => ({
+    id: 'F' + i, claim: 'Unreviewable candidate', evidence: '[P1] [P' + (i + 3) + ']',
+  }));
+  const valid = Array.from({ length: 12 }, (_, i) => ({
+    id: 'F' + (100 + i), claim: 'Reviewable candidate', evidence: '[P1]',
+  }));
+  const context = buildEyraReviewEvidence(papers, [
+    ...invalid, { id: 'T0', claim: 'Invalid source', evidence: '[P2]' },
+    { id: 'G0', claim: 'Noncanonical reference', evidence: '[P1] [P01]' }, ...valid,
+  ]);
+  assert.deepEqual(context.reviewedClaimIds, valid.map(row => row.id));
+  assert.equal(context.reviewedCandidates, 12);
+  assert.equal(buildEyraReviewEvidence([], valid).reviewedCandidates, 0);
 });
