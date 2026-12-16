@@ -511,3 +511,25 @@ test("workflow operation receipt confirms the complete distinct task set", async
   assert.throws(() => verifyProductOperationResult("workflows", operation, Object.assign([], valid)), /confirm this operation identity/);
   await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", { ...record, steps: " " }), /Invalid workflow steps/);
 });
+
+
+test("workflow preview and receipt reject whitespace that disagrees with database task parsing", async () => {
+  const { pendingProductOperation, parseWorkflowTaskTitles } =
+    await import("../src/lib/product-operation-recovery.mjs");
+  const owner = "00000000-0000-4000-8000-000000000001";
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+  const draft = { ...record("workflows"), steps: "  Review sources\r\n\t \r\n\tDraft methods " };
+  assert.deepEqual(parseWorkflowTaskTitles(draft.steps), ["Review sources", "Draft methods"]);
+  assert.equal(previewWorkbenchRecord("workflows", draft), "1. Create task: Review sources\n2. Create task: Draft methods");
+  assert.equal((await pendingProductOperation(storage, owner, project, "workflows", draft)).expectedTasks, 2);
+  assert.deepEqual(parseWorkflowTaskTitles("Ανάλυση\u00a0δεδομένων"), ["Ανάλυση\u00a0δεδομένων"]);
+  for (const steps of ["Review\n\u00a0\nDraft", "\u2003Review", "Draft\uFEFF", "Task\n\v\nNext", "Task\f", "a\0b", "a".repeat(161), Array(21).fill("a").join("\n")]) {
+    const invalid = { ...record("workflows"), steps };
+    const before = saved.size;
+    assert.throws(() => validateWorkbenchRecord("workflows", invalid), /Invalid workflow steps/);
+    assert.throws(() => previewWorkbenchRecord("workflows", invalid), /Invalid workflow steps/);
+    await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", invalid), /Invalid workflow steps/);
+    assert.equal(saved.size, before);
+  }
+});
