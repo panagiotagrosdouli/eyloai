@@ -62,3 +62,9 @@ test("live diagnostic requires all five source-covered cases and retains the ind
   assert.match(source, /top.length >= 5/);
   assert.match(source, /representedSources.size >= 2/);
 });
+
+test("only fixed exact PubMed/PMC query shapes bypass concept expansion", () => {
+  for (const q of ["EXT_ID:123 AND SRC:MED", "PMCID:PMC123"]) assert.equal(buildScholarlyQuery("europe_pmc", q), q);
+  for (const q of ["EXT_ID:123 AND SRC:MED OR cancer", "PMCID:PMC123*", "EXT_ID:0 AND SRC:MED"]) assert.notEqual(buildScholarlyQuery("europe_pmc", q), q);
+  assert.notEqual(buildScholarlyQuery("arxiv", "EXT_ID:123 AND SRC:MED"), "EXT_ID:123 AND SRC:MED");
+});

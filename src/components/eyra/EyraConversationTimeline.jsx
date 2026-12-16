@@ -48,7 +48,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
             )}
           </div>
         )}
-        <div className={`w-full rounded-[20px] px-4 py-4 text-[15px] leading-7 sm:px-5 ${
+        <div className={`premium-message ${isEyra ? 'premium-message-eyra' : 'premium-message-user'} w-full rounded-[20px] px-4 py-4 text-[15px] leading-7 sm:px-5 ${
           isEyra
             ? 'border border-border/60 bg-card/90 text-foreground shadow-sm'
             : 'bg-primary text-primary-foreground shadow-sm'
@@ -65,7 +65,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
           <p role="status" className="mt-2 max-w-full rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">No retrieved records are linked to this answer. Scientific claims remain unverified; refine your question or check original sources.</p>
         )}
         {isEyra && citedEvidence?.items.length > 0 && (
-          <section className="mt-3 max-w-full rounded-2xl border border-border/60 bg-card/60 p-3 sm:p-4" aria-label="EYRA retrieved source records">
+          <section className="premium-source-panel mt-3 max-w-full rounded-2xl border border-border/60 bg-card/60 p-3 sm:p-4" aria-label="EYRA retrieved source records">
             <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
               {citedEvidence.summary}
               {' '}Retrieved records are not independently verified; inspect the original evidence before relying on a scientific claim.

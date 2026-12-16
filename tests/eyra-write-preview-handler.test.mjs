@@ -6,6 +6,7 @@ const keys = [
   'VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
   'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
+  'EYRA_FIELD_APPROVAL_ENABLED', 'EYRA_DURABLE_RUNS_ENABLED', 'EYRA_WRITE_APPROVAL_SECRET',
 ];
 const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 process.env.VITE_SUPABASE_URL = 'https://preview-only.supabase.co';
@@ -116,4 +117,60 @@ test('preview API rejects pre-confirmed or non-write requests before any provide
     }
     assert.equal(calls.some(call => call.path.includes('api.openai.com')), false);
   } finally { globalThis.fetch = prior; }
+});
+
+test('configured exact approval fails closed before usage, model or workspace calls when dependencies are absent', async t => {
+  const prior = globalThis.fetch;
+  const modeKeys = keys.slice(-3);
+  const old = Object.fromEntries(modeKeys.map(key => [key, process.env[key]]));
+  t.after(() => {
+    globalThis.fetch = prior;
+    for (const key of modeKeys) {
+      if (old[key] === undefined) delete process.env[key];
+      else process.env[key] = old[key];
+    }
+  });
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).endsWith('/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }), { status: 200 });
+    }
+    throw new Error('Unexpected non-auth call: ' + url);
+  };
+  process.env.EYRA_FIELD_APPROVAL_ENABLED = 'true';
+  for (const [durable, secret] of [['false', 's'.repeat(32)], ['true', 'short'], ['true', undefined], ['true', 's'.repeat(32)]]) {
+    process.env.EYRA_DURABLE_RUNS_ENABLED = durable;
+    if (secret === undefined) delete process.env.EYRA_WRITE_APPROVAL_SECRET;
+    else process.env.EYRA_WRITE_APPROVAL_SECRET = secret;
+    const available = durable === 'true' && secret?.length === 32;
+    for (const prompt of ['Create a project about reproducibility', 'Save the paper to my library']) {
+      const flags = available ? [{ write_confirmed: true }] : [{ write_confirmed: true }, { preview_write_actions: true }];
+      for (const flag of flags) {
+        const response = responseMock();
+        await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: {
+          prompt, latest_user_request: prompt, enable_project_tools: true, ...flag,
+        } }, response);
+        assert.equal(response.statusCode, available ? 409 : 503);
+        assert.equal(response.payload.code, available ? 'EXACT_FIELD_APPROVAL_REQUIRED' : 'EYRA_FIELD_APPROVAL_DISABLED');
+      }
+    }
+  }
+  for (const configured of ['', 'TRUE', ' true ', '1', 'False']) {
+    process.env.EYRA_FIELD_APPROVAL_ENABLED = configured;
+    process.env.EYRA_DURABLE_RUNS_ENABLED = 'true';
+    process.env.EYRA_WRITE_APPROVAL_SECRET = 's'.repeat(32);
+    for (const prompt of ['Create a project about reproducibility', 'Save the paper to my library']) {
+      for (const flag of [{ write_confirmed: true }, { preview_write_actions: true }]) {
+        const response = responseMock();
+        await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: {
+          prompt, latest_user_request: prompt, enable_project_tools: true, ...flag,
+        } }, response);
+        assert.equal(response.statusCode, 503);
+        assert.equal(response.payload.code, 'EYRA_FIELD_APPROVAL_DISABLED');
+      }
+    }
+  }
+  assert.equal(calls.length, 34);
+  assert.ok(calls.every(path => path.endsWith('/auth/v1/user')));
 });
