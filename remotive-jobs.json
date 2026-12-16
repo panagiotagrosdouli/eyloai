@@ -2,9 +2,30 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-16T01:08:32.955Z",
+  "retrieved_at": "2026-12-16T15:57:24.608Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-2069746",
+      "title": "Tech Lead Full-Stack Rails Engineer",
+      "organization": "Mitre Media",
+      "country": "USA, Canada, USA timezones",
+      "description": "About Mitre Media Mitre Media is redefining FinTech with AI-driven tools that empower millions of investors. Our portfolio, including Dividend.com and MutualFunds.com, leverages LLMs to deliver novel data insights and visually rich user experiences. For over a decade, we’ve served individual investors, financial advisors, and top asset managers like BlackRock and Vanguard through our premium data, tools, and advertising solutions. Join our lean, entrepreneurial team to shape the future of AI-powered investing from your location ±3 hours from Eastern Time. Our users are deeply engaged, spending over 5 minutes per visit with a bounce rate below 10%, researching investments across hundreds of different categories. With 40 million brokerage accounts in the U.S., we take pride in building tools that make a real impact, fostering a culture of trust, innovation, and dynamism. If you’re passionate about financial technology and AI, we’d love to connect! About the Role As a Full-Stack Rails Tech Lead, you’ll architect and implement LLM-powered web applications within our microservices-based Rails 8 platform. Reporting directly to our CTO, you’ll collaborate with a small, high-impact team to",
+      "salary": "$170k - $200k",
+      "category": "Software Development",
+      "job_type": "full_time",
+      "published_at": "2026-12-14T20:34:41",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/software-development/tech-lead-full-stack-rails-engineer-2069746",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa",
+        "other"
+      ]
+    },
     {
       "id": "remotive-1680495",
       "title": "Remote Office Assistant",
@@ -32,7 +53,7 @@
       "title": "Customer Service Representative",
       "organization": "ShyftOff",
       "country": "USA",
-      "description": "Work From Home. Pick Your Schedule. Get Paid Weekly. Welcome to ShyftOff! Tired of traditional jobs that expect you to build your life around a fixed schedule? At ShyftOff, we believe work should fit into your life, not the other way around! We're changing the way customer service works by connecting independent professionals with exciting opportunities to support established businesses, all from the comfort of home. Whether you're looking to earn extra income, take greater control of your schedule, or explore a flexible remote opportunity, ShyftOff gives you the freedom to work differently. Why Choose ShyftOff? No commute. No traditional fixed schedule. More flexibility. More control. 100% Remote: Forget the commute! Work from the comfort of your own home. Weekly Pay: Get paid every week for eligible completed work. You Make Your Schedule: Choose available shifts that fit your lifestyle. Work when opportunities align with your availability. Earn $14-$20 Per Hour: Competitive campaign pay with opportunities to increase your earnings based on program and eligibility. Important: Applications will only be considered if you apply on the ShyftOff website at https://www.shyftoff.com/agen",
+      "description": "Work From Home. Pick Your Schedule. Get Paid Weekly. Welcome to ShyftOff! Tired of traditional jobs that expect you to build your life around a fixed schedule? At ShyftOff, we believe work should fit into your life, not the other way around! We're changing the way customer service works by connecting independent professionals with exciting opportunities to support established businesses, all from the comfort of home. Whether you're looking to earn extra income, take greater control of your schedule, or explore a flexible remote opportunity, ShyftOff gives you the freedom to work differently. Why Choose ShyftOff? No commute. No traditional fixed schedule. More flexibility. More control. 100% Remote: Forget the commute! Work from the comfort of your own home. Weekly Pay: Get paid every week for eligible completed work. You Make Your Schedule: Choose available shifts that fit your lifestyle. Work when opportunities align with your availability. Earn $14-$20 Per Hour: Competitive campaign pay with opportunities to increase your earnings based on program and eligibility. Important: Applications will only be considered if you apply on the ShyftOff website . The Role As an independent age",
       "salary": "$14 - $20/hour",
       "category": "Customer Service",
       "job_type": "contract",
