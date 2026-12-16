@@ -1,14 +1,23 @@
 // Client-side receipt and editor guards. PostgreSQL RLS remains authoritative.
+const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const identity = value => typeof value === 'string' && Boolean(value) && value === value.trim();
+
 export function canReviewSnapshot(submission, connections, ownerId) {
-  return Boolean(ownerId && submission?.id && submission.reviewer_id === ownerId
-    && submission.user_id !== ownerId && submission.authorization_connection_id
-    && connections.some(connection => connection.id === submission.authorization_connection_id
-      && connection.status === 'accepted'
-      && ((connection.user_id === ownerId && connection.recipient_id === submission.user_id)
-        || (connection.recipient_id === ownerId && connection.user_id === submission.user_id))));
+  if (!identity(ownerId) || !record(submission) || !identity(submission.id)
+    || !identity(submission.user_id) || submission.reviewer_id !== ownerId
+    || submission.user_id === ownerId || !identity(submission.authorization_connection_id)
+    || !Array.isArray(connections)) return false;
+  // Ambiguous grant identities must not authorize a review, even when one
+  // duplicate happens to be accepted.
+  const matches = connections.filter(connection => connection?.id === submission.authorization_connection_id);
+  if (matches.length !== 1 || !record(matches[0])) return false;
+  const connection = matches[0];
+  return connection.status === 'accepted'
+    && ((connection.user_id === ownerId && connection.recipient_id === submission.user_id)
+      || (connection.recipient_id === ownerId && connection.user_id === submission.user_id));
 }
 export function preparePeerReview(review, submission, connections, ownerId, status) {
-  if (!canReviewSnapshot(submission, connections, ownerId) || review?.submission_id !== submission.id)
+  if (!canReviewSnapshot(submission, connections, ownerId) || !record(review) || review.submission_id !== submission.id)
     throw new Error('Review authorization could not be verified. Reload the workspace.');
   if (review.status !== 'draft' || (review.id && (review.user_id !== ownerId || typeof review.updated_date !== 'string' || !Number.isFinite(Date.parse(review.updated_date)))))
     throw new Error('Only your current private draft can be edited.');
@@ -21,7 +30,7 @@ export function preparePeerReview(review, submission, connections, ownerId, stat
 }
 export function verifyPeerReviewReceipt(rows, {ownerId, submissionId, reviewId, patch}) {
   const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
-  if (!row || typeof row.id !== 'string' || !row.id || (reviewId && row.id !== reviewId)
+  if (!record(row) || !identity(row.id) || !identity(ownerId) || !identity(submissionId) || (reviewId && row.id !== reviewId)
     || row.user_id !== ownerId || row.submission_id !== submissionId
     || typeof row.updated_date !== 'string' || !Number.isFinite(Date.parse(row.updated_date))
     || Object.keys(patch).some(key => row[key] !== patch[key]))
