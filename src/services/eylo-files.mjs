@@ -296,7 +296,7 @@ export function createEyloFilesService(client) {
       const { data, error } = await supabase.from('eylo_files').delete().eq('id', fileId)
         .eq('user_id', user.id).select('id');
       raise(error);
-      if (!Array.isArray(data) || data.length !== 1 || data[0]?.id !== fileId) throw new Error('File deletion could not be confirmed. Reload before retrying.');
+      if (!Array.isArray(data) || data.length !== 1 || data[0]?.id !== fileId) throw new Error('File was not found or access was denied; deletion could not be confirmed. Reload before retrying.');
       await requireUser(supabase, user.id);
     },
   };
