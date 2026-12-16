@@ -1,5 +1,6 @@
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
+import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
 import '@/components/layout/premium-public-surfaces.css';
@@ -32,7 +33,7 @@ function browserStores() {
   catch { return {}; }
 }
 
-function PaperCard({ paper, saved = false, onToggleSave }) {
+function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
   return (
     <article className="premium-public-paper group rounded-xl border border-[var(--company-border)] bg-card p-5 transition-colors hover:border-[var(--company-border)] hover:shadow-[0_18px_45px_-34px_rgba(16,43,73,0.35)] sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -48,8 +49,9 @@ function PaperCard({ paper, saved = false, onToggleSave }) {
       {paper.summary && <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">{paper.summary}</p>}
       <div className="premium-public-paper-footer mt-5 flex flex-wrap items-center justify-between gap-3">
         <span className="text-[10px] text-muted-foreground">{(paper.cited_by_count || 0).toLocaleString()} citations · context, not a quality score</span>
-        <div className="flex items-center gap-3">
-          {onToggleSave && <button type="button" onClick={() => onToggleSave(paper)} aria-label={saved ? 'Remove saved paper' : 'Save paper'} aria-pressed={saved} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--company-border)] px-2.5 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]">{saved ? <BookmarkCheck size={15}/> : <Bookmark size={15}/>} {saved ? 'Saved' : 'Save'}</button>}
+        <div className="flex flex-wrap items-center gap-3">
+          {ownerId && <LibrarySaveAction key={JSON.stringify([ownerId, paper.doi, paper.id, paper.url, paper.title])} ownerId={ownerId} paper={paper} />}
+          {onToggleSave && <button type="button" onClick={() => onToggleSave(paper)} aria-label={saved ? 'Remove saved paper' : 'Save paper'} aria-pressed={saved} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--company-border)] px-2.5 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]">{saved ? <BookmarkCheck size={15}/> : <Bookmark size={15}/>} {saved ? 'Bookmarked' : 'Bookmark in browser'}</button>}
           {paper.url && <SourceRecordDetails record={paper} />}
         </div>
       </div>
@@ -57,7 +59,7 @@ function PaperCard({ paper, saved = false, onToggleSave }) {
   );
 }
 
-function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSave }) {
+function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSave, ownerId = '' }) {
   if (!papers.length) return null;
   return (
     <section>
@@ -66,7 +68,7 @@ function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSav
         <h2 className="mt-1 font-heading text-2xl font-bold">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
-      <div className="premium-public-paper-list grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} />)}</div>
+      <div className="premium-public-paper-list grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} ownerId={ownerId} />)}</div>
     </section>
   );
 }
@@ -75,12 +77,15 @@ export default function PublicDiscovery() {
   const { status: authStatus, user, initializeAuth } = useAuth();
   const scope = useMemo(() => discoveryBrowserScope(authStatus, user?.id), [authStatus, user?.id]);
   const scopeKey = scope ? `${scope.storage}:${scope.namespace}` : '';
+  const libraryOwnerId = authStatus === 'authenticated' ? user?.id || '' : '';
   const [params, setParams] = useSearchParams();
   const initialQuery = params.get('q') || '';
   const level = params.get('level') || 'researcher';
   const goal = params.get('goal') || 'review';
   const recency = params.get('recency') || 'balanced';
   const refined = Boolean(initialQuery);
+  const workspaceHref = authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery);
+  const workspaceLabel = authStatus === 'authenticated' ? 'Create research project' : 'Save research';
   const [query, setQuery] = useState(initialQuery);
   const [data, setData] = useState({ papers: [], researchers: [], institutions: [] });
   const [loading, setLoading] = useState(refined);
@@ -337,14 +342,14 @@ export default function PublicDiscovery() {
     <main className="eylo-company eylo-public-discovery premium-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
-          <Link to="/" className="flex items-center gap-2 text-sm font-semibold" aria-label="Back to EYLO"><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
+          <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
           <form onSubmit={submitHeader} className="order-last ml-auto flex min-w-0 w-full max-w-2xl sm:order-none items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-1.5 shadow-sm">
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
             <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
           </form>
-          <Link to={authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery)} className="hidden rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:block">{authStatus === 'authenticated' ? 'Create research project' : 'Save research'}</Link>
+          <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
           <div className="ml-auto sm:ml-0"><ThemeToggle /></div>
         </div>
       </header>
@@ -366,14 +371,16 @@ export default function PublicDiscovery() {
           </div>
         </aside>
         <div id="papers" className="min-w-0 px-4 py-10 sm:px-8 lg:px-10">
+        <div className="mb-4 sm:hidden"><Link to={workspaceHref} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary">{workspaceLabel}<ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="mb-5 flex flex-wrap gap-2 text-xs lg:hidden" aria-label="Research sections">
           {['discover', 'papers', 'saved', 'history'].map(panel => <button key={panel} type="button" onClick={() => navigatePanel(panel)} aria-pressed={activePanel === panel} className={`rounded-full border px-4 py-2.5 capitalize ${activePanel === panel ? 'border-[var(--company-border)] bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)]'}`}>{panel}</button>)}
           <Link to="/academics" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Academics</Link>
           <Link to="/find-phd" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Find a PhD</Link>
         </div>
+        {libraryOwnerId && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--company-border)] p-3 text-sm"><span>Save evidence to your account Library, then link it to a project.</span><Link to="/library" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4">Open Library <ArrowRight size={14} aria-hidden="true" /></Link></div>}
         {activePanel === 'saved' && <section aria-label="Saved papers" className="mx-auto max-w-5xl pb-12">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Saved for this account on this browser only; not synced to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
-          {savedPapers.length ? <div className="grid gap-4 lg:grid-cols-2">{savedPapers.map(paper => <PaperCard key={paper.url || paper.id || paper.title} paper={paper} saved onToggleSave={scope ? toggleSavedPaper : undefined}/>)}</div> : <EmptyState>Save a paper from your research results to see it here.</EmptyState>}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Older browser bookmarks for this account are separate from your Library. New research results can be saved directly to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
+          {savedPapers.length ? <div className="grid gap-4 lg:grid-cols-2">{savedPapers.map(paper => <PaperCard key={paper.url || paper.id || paper.title} paper={paper} saved onToggleSave={scope ? toggleSavedPaper : undefined}/>)}</div> : <EmptyState>{libraryOwnerId ? 'No browser bookmarks. Open your Library to see account-saved evidence.' : 'Bookmark a paper from your research results to see it here.'}</EmptyState>}
         </section>}
         {activePanel === 'history' && <section aria-label="Search history" className="mx-auto max-w-5xl pb-12">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser history</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Recent searches</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Account-specific searches on this browser only. You can clear them any time.' : 'Guest searches last for this browser tab only. You can clear them any time.'}</p></div>{searchHistory.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'history', [], browserStores())) setHistoryState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear history</button>}</div>
@@ -504,10 +511,10 @@ export default function PublicDiscovery() {
               </div>
             </section>
 
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
             {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
@@ -534,7 +541,7 @@ export default function PublicDiscovery() {
             </section>
 
             <section className="rounded-[2rem] company-primary p-8 text-white sm:p-12">
-              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={buildResearchWorkspaceSignupHref(initialQuery)} className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">Create free project <ArrowRight size={14} /></Link></div>
+              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={workspaceHref} className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">{authStatus === 'authenticated' ? 'Create research project' : 'Create free project'} <ArrowRight size={14} aria-hidden="true" /></Link></div>
             </section>
           </div>
         )}
