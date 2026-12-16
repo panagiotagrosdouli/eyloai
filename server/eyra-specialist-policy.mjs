@@ -76,6 +76,7 @@ const LABELED_TASKS = freeze({
  */
 export function assessEyraSpecialist({ prompt, taskKind = 'auto', memoryEligible = false } = {}) {
   if (typeof prompt !== 'string' || prompt.length > 2000 || typeof memoryEligible !== 'boolean'
+    || typeof taskKind !== 'string'
     || (taskKind !== 'auto' && !Object.hasOwn(LABELED_TASKS, taskKind))) throw Error('INVALID_SPECIALIST_EVALUATION_INPUT');
   const requestedWrites = requestedEyraWrites(prompt);
   const route = routeEyraTools(prompt, PROJECT_TOOLS, { requestedWrites });

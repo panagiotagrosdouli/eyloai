@@ -46,6 +46,7 @@ test('representative role selection and safety abstention regressions', () => {
 test('malformed evaluation labels and consent inputs are rejected', () => {
   for (const item of [
     {prompt:'Find papers',taskKind:'constructor'}, {prompt:'Find papers',taskKind:'project.create'},
+    {prompt:'Compare supplied arguments',taskKind:['reason']}, {prompt:'Compare supplied arguments',taskKind:{toString:()=> 'reason'}},
     {prompt:['Find papers']}, {prompt:'x'.repeat(2001)}, {prompt:'memory',memoryEligible:'true'},
   ]) assert.throws(() => assessEyraSpecialist(item),/INVALID_SPECIALIST_EVALUATION_INPUT/);
 });
