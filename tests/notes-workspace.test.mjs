@@ -112,3 +112,13 @@ test('note save receipts must confirm exact persisted fields before recovery is 
   assert.ok(page.indexOf('verifyNoteSaveReceipt(saved, savePayload, targetId)') < page.indexOf('if (!newerEditsExist)'));
   assert.match(page, /else if \(automatic\) \{\s*pauseSaving\(true\)/);
 });
+
+test('note deep links verify exact owner-scoped records and lock writes during retrieval', () => {
+  assert.match(page, /base44\.entities\.Note\.get\(focusId, ownerId\)/);
+  assert.match(page, /note\?\.id !== focusId \|\| \(note\.user_id != null && note\.user_id !== ownerId\)/);
+  assert.match(page, /focusLoadingRef\.current = true;\s*setFocusLoading\(true\)/);
+  assert.match(page, /if \(!ownerId \|\| savingRef\.current \|\| focusLoadingRef\.current \|\| \(automatic/);
+  assert.match(page, /id="note-content" disabled=\{focusLoading\}/);
+  assert.match(page, /if \(newDraftRequested \|\| !focusId\) \{\s*focusedNoteRef\.current = ''/);
+  assert.match(page, /if \(cancelled \|\| ownerId !== ownerRef\.current \|\| epoch !== selectionEpochRef\.current\) return/);
+});
