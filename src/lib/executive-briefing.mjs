@@ -84,7 +84,7 @@ export function normalizeExecutiveBriefing(result, { papers = [], funding = [], 
 /** Revalidate a user-owned briefing snapshot before restoring it from Notes. */
 export function normalizeStoredExecutiveBriefing(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('The saved briefing is malformed.');
-  const date = new Date(value.generated_at);
+  const date = typeof value.generated_at === 'string' && value.generated_at.trim() ? new Date(value.generated_at) : new Date(NaN);
   if (!Number.isFinite(date.getTime())) throw new Error('The saved briefing date is invalid.');
   return {
     generated_at: date.toISOString(),
@@ -154,10 +154,22 @@ export function executiveBriefingNotePayload(briefing) {
   const snapshot = normalizeStoredExecutiveBriefing(briefing);
   return { ...normalizeNote({ title: 'Executive Briefing — ' + snapshot.generated_at.slice(0, 10), content: executiveBriefingNoteContent(snapshot), tags: ['executive-briefing'], project_id: null }), kind: 'executive_briefing', briefing_payload: snapshot };
 }
+// JSONB may reorder object keys, but a receipt must preserve every value,
+// array position and field, not just the normalized projection.
+function exactSnapshot(actual, expected) {
+  if (actual === expected) return true;
+  if (!actual || !expected || typeof actual !== 'object' || typeof expected !== 'object'
+    || Array.isArray(actual) !== Array.isArray(expected)) return false;
+  if (Array.isArray(expected) && actual.length !== expected.length) return false;
+  const keys = Object.keys(expected);
+  return Object.keys(actual).length === keys.length
+    && keys.every(key => Object.hasOwn(actual, key) && exactSnapshot(actual[key], expected[key]));
+}
+
 export function verifyExecutiveBriefingNote(saved, payload, ownerId) {
   verifyNoteSaveReceipt(saved, payload);
   if (!ownerId || saved.user_id !== ownerId || saved.kind !== 'executive_briefing' ||
-      JSON.stringify(normalizeStoredExecutiveBriefing(saved.briefing_payload)) !== JSON.stringify(payload.briefing_payload)) {
+      !exactSnapshot(saved.briefing_payload, payload.briefing_payload)) {
     throw new Error('Briefing note save could not be confirmed.');
   }
   return saved;

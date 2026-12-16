@@ -88,3 +88,34 @@ test('exact canonical note receipt confirms owner and briefing snapshot before r
     assert.throws(() => verifyExecutiveBriefingNote(row, payload, ownerId));
   }
 });
+
+test('briefing receipt accepts JSONB key ordering but rejects changes hidden by normalization', () => {
+  const snapshot = normalizeStoredExecutiveBriefing({
+    generated_at: '2026-11-15T12:00:00Z',
+    weekly_focus: 'Review evidence',
+    priority_actions: [{ action: 'First' }, { action: 'Second' }],
+  });
+  const payload = executiveBriefingNotePayload(snapshot);
+  const ownerId = 'owner-fixture';
+  const saved = { ...payload, id: 'note-fixture', user_id: ownerId, version: 1, updated_date: snapshot.generated_at };
+  const reverseKeys = value => Array.isArray(value) ? value.map(reverseKeys)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, reverseKeys(item)])) : value;
+  assert.equal(verifyExecutiveBriefingNote({ ...saved, briefing_payload: reverseKeys(snapshot) }, payload, ownerId).id, saved.id);
+  const { strategic_summary: omitted, ...missingField } = snapshot;
+  assert.equal(omitted, '');
+  for (const corrupt of [
+    missingField,
+    { ...snapshot, weekly_focus: ' Review evidence ' },
+    { ...snapshot, _source_counts: { ...snapshot._source_counts, papers: -1 } },
+    { ...snapshot, unexpected: 'unverified' },
+    { ...snapshot, priority_actions: [...snapshot.priority_actions].reverse() },
+    { ...snapshot, generated_at: null },
+  ]) assert.throws(() => verifyExecutiveBriefingNote({ ...saved, briefing_payload: corrupt }, payload, ownerId), /could not be confirmed/);
+});
+
+test('stored briefing dates reject absent or coerced non-string values', () => {
+  for (const generated_at of [undefined, null, 0, true, [], '', ' ', 'invalid']) {
+    assert.throws(() => normalizeStoredExecutiveBriefing({ generated_at }), /date is invalid/);
+  }
+  assert.equal(normalizeStoredExecutiveBriefing({ generated_at: '2026-11-15T12:00:00Z' }).generated_at, '2026-11-15T12:00:00.000Z');
+});

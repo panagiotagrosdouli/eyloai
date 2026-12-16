@@ -208,7 +208,9 @@ Rules:
   };
 
   const changeOpportunity = (value) => {
+    if (value === opportunityId) return;
     loadSequence.current += 1;
+    setLoadedPair('');
     setApplication(null);
     setDraft(null);
     setStatus('researching');
@@ -218,7 +220,9 @@ Rules:
   };
 
   const changeProject = (value) => {
+    if (value === projectId) return;
     loadSequence.current += 1;
+    setLoadedPair('');
     setApplication(null);
     setDraft(null);
     setStatus('researching');
