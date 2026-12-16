@@ -1,5 +1,6 @@
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { normalizeTeamPlanningDraft } from '@/lib/team-planner-completeness.mjs';
+import { annotateTeamCandidates } from '@/lib/team-planner-topic-overlap.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
@@ -190,13 +191,15 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
       });
 
       if (!isCurrent()) return;
+      const draft = normalizeTeamPlanningDraft(result);
+      const preparedTeam = {
+        ...draft,
+        candidate_researchers: annotateTeamCandidates(researchers, draft.dream_team),
+        candidate_institutions: institutions,
+      };
       await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
       if (!isCurrent()) return;
-      setTeam({
-        ...normalizeTeamPlanningDraft(result),
-        candidate_researchers: researchers,
-        candidate_institutions: institutions,
-      });
+      setTeam(preparedTeam);
     } catch (error) {
       if (isCurrent()) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
@@ -371,8 +374,8 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
 
           {(team.candidate_researchers?.length > 0 || team.candidate_institutions?.length > 0) && (
             <div className="rounded-2xl border border-green-500/20 bg-green-500/5 p-5">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-green-400">Verified OpenAlex Matches</p>
-              <p className="mb-4 text-xs text-muted-foreground">Review relevance yourself before outreach. These are retrieved profiles, not AI-generated people.</p>
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-green-400">Retrieved OpenAlex profiles</p>
+              <p className="mb-4 text-xs text-muted-foreground">Review relevance yourself before outreach. Topic overlap compares words in proposed role labels and skills with indexed publication topics; it does not verify expertise, availability or willingness to collaborate.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {team.candidate_researchers?.slice(0, 6).map((researcher) => {
                   const researcherId = researcher.openalex_id || researcher.id;
@@ -393,6 +396,11 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
                         className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-primary hover:bg-secondary">
                         Open profile <ExternalLink size={11} aria-hidden="true" />
                       </a>
+                    </div>
+                    <div className="mt-2 text-[10px] text-muted-foreground">
+                      {researcher.topic_overlap.status === 'unavailable' ? 'Structured publication topics unavailable.'
+                        : researcher.topic_overlap.status === 'no_overlap' ? 'No literal overlap found in available topics; relevance remains unknown.'
+                        : researcher.topic_overlap.roleMatches.map((match, index) => <p key={index}>{match.role}: {match.topics.join(', ')}</p>)}
                     </div>
                     <button type="button"
                       onClick={() => saveResearcher(researcher)}
