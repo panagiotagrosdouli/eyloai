@@ -149,7 +149,7 @@ export default async function handler(request, response) {
         // are explicitly uncertain; never execute them again.
         try {
           const reviewed = await db('eyra_agent_actions', 'PATCH', {
-            select: 'id,user_id,run_id,status', user_id: 'eq.' + owner,
+            select: 'id,user_id,run_id,status,error_code', user_id: 'eq.' + owner,
             run_id: 'eq.' + id, status: 'eq.started',
           }, {
             status: 'needs_review',
@@ -161,7 +161,7 @@ export default async function handler(request, response) {
           for (const action of reviewed) {
             if (!action || typeof action.id !== 'string' || !UUID.test(action.id)
               || action.user_id !== owner || action.run_id !== id
-              || action.status !== 'needs_review' || seen.has(action.id)) {
+              || action.status !== 'needs_review' || action.error_code !== 'STALE_ACTION_OUTCOME_UNVERIFIED' || seen.has(action.id)) {
               throw new Error('Unverified stale action receipt.');
             }
             seen.add(action.id);
@@ -188,13 +188,13 @@ export default async function handler(request, response) {
         return fail(response, 400, 'INVALID_RUN_ACTION', 'Only cancellation or stale-run review is available.');
       }
       const rows = await db('eyra_agent_runs', 'PATCH', {
-        select: 'id,user_id,status', id: 'eq.' + id,
+        select: 'id,user_id,status,error_code', id: 'eq.' + id,
         user_id: 'eq.' + owner, status: 'eq.running',
       }, {
         status: 'cancelled', finished_at: new Date().toISOString(),
         updated_at: new Date().toISOString(), error_code: 'CANCEL_REQUESTED',
       }, { prefer: 'return=representation' });
-      if (!verifiedOwnedRunReceipt(rows, owner, id, ['cancelled'])) {
+      if (!verifiedOwnedRunReceipt(rows, owner, id, ['cancelled'], 'CANCEL_REQUESTED')) {
         return fail(response, 409, 'RUN_NOT_CANCELLABLE',
           'This run is already terminal or inaccessible; inspect its status.');
       }

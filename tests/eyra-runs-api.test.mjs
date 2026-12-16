@@ -77,7 +77,8 @@ test('cancellation is a running-state compare-and-swap with owner filter', async
     assert.equal(options.method, 'PATCH');
     assert.equal(JSON.parse(options.body).status, 'cancelled');
     updated++;
-    return reply(updated === 1 ? [{ id: runId, user_id: owner, status: 'cancelled' }] : []);
+    assert.match(u.searchParams.get('select'), /error_code/);
+    return reply(updated === 1 ? [{ id: runId, user_id: owner, status: 'cancelled', error_code: 'CANCEL_REQUESTED' }] : []);
   };
   try {
     for (const [expectedStatus, expectedCode] of [[200, undefined],[409, 'RUN_NOT_CANCELLABLE']]) {
@@ -181,7 +182,8 @@ test('stale running agent run is marked for manual review without replaying tool
       const body = JSON.parse(options.body);
       assert.equal(body.status, 'needs_review');
       assert.equal(body.error_code, 'STALE_ACTION_OUTCOME_UNVERIFIED');
-      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, status: 'needs_review' }]);
+      assert.match(u.searchParams.get('select'), /error_code/);
+      return reply([{ id: '30000000-0000-4000-8000-000000000001', user_id: owner, run_id: runId, status: 'needs_review', error_code: 'STALE_ACTION_OUTCOME_UNVERIFIED' }]);
     }
     throw new Error('Unexpected URL ' + u);
   };
@@ -298,6 +300,8 @@ test('cancellation and deletion reject mismatched or incomplete mutation receipt
       ['POST', [{ id: owner, user_id: owner, status: 'cancelled' }]],
       ['POST', [{ id: runId, user_id: runId, status: 'cancelled' }]],
       ['POST', [{ id: runId, status: 'cancelled' }]],
+      ['POST', [{ id: runId, user_id: owner, status: 'cancelled' }]],
+      ['POST', [{ id: runId, user_id: owner, status: 'cancelled', error_code: 'OTHER_FAILURE' }]],
       ['DELETE', [{ id: owner, user_id: owner, status: 'completed' }]],
       ['DELETE', [{ id: runId, user_id: runId, status: 'completed' }]],
       ['DELETE', [{ id: runId, user_id: owner, status: 'running' }]],
@@ -317,12 +321,14 @@ test('cancellation and deletion reject mismatched or incomplete mutation receipt
 test('stale reconciliation rejects corrupt receipts and remaining started actions', async () => {
   const previousFetch = globalThis.fetch;
   const actionId = '30000000-0000-4000-8000-000000000001';
-  const good = { id: actionId, user_id: owner, run_id: runId, status: 'needs_review' };
+  const good = { id: actionId, user_id: owner, run_id: runId, status: 'needs_review', error_code: 'STALE_ACTION_OUTCOME_UNVERIFIED' };
   try {
     for (const [receipts, pending, expectProbe] of [
       [[{ ...good, user_id: runId }], [], false],
       [[{ ...good, run_id: owner }], [], false],
       [[{ ...good, status: 'started' }], [], false],
+      [[{ ...good, error_code: undefined }], [], false],
+      [[{ ...good, error_code: 'OTHER_FAILURE' }], [], false],
       [[{ ...good, id: 'invalid' }], [], false],
       [[good, good], [], false],
       [[null], [], false],
