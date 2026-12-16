@@ -16,6 +16,16 @@ export const REPRODUCIBILITY_STATUSES = Object.freeze(['not_assessed', 'document
 const validIds = new Set(REPRODUCIBILITY_ITEMS.map(item => item[0]));
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
+// The live inventory and saved checklist must read the same own entries.
+function checklistEntries(review) {
+  const raw = review?.entries;
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+}
+
+function ownChecklistEntry(raw, id) {
+  return Object.hasOwn(raw, id) ? raw[id] : undefined;
+}
+
 export function emptyReproducibilityReview() {
   return { version: 1, manuscript_reference: '', scope_notes: '', entries: {}, updated_at: '' };
 }
@@ -29,10 +39,10 @@ export function validateReproducibilityReview(input = {}) {
     if (input?.[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > max)) errors.push('Invalid or oversized ' + field + '.');
   }
   if (input?.updated_at && !Number.isFinite(Date.parse(input.updated_at))) errors.push('Invalid checklist timestamp.');
-  const raw = input?.entries && typeof input.entries === 'object' && !Array.isArray(input.entries) ? input.entries : {};
+  const raw = checklistEntries(input);
   if (Object.keys(raw).some(key => !validIds.has(key))) errors.push('Unknown assessment item.');
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const source = Object.hasOwn(raw, id) ? raw[id] : {};
+    const source = Object.hasOwn(raw, id) ? ownChecklistEntry(raw, id) : {};
     if (!source || typeof source !== 'object' || Array.isArray(source)) {
       errors.push('Invalid entry for ' + id + '.');
       continue;
@@ -82,10 +92,10 @@ function reproducibilityEntryState(entry) {
 }
 
 export function reproducibilityDocumentationSummary(review) {
-  const raw = review?.entries || {};
+  const raw = checklistEntries(review);
   const counts = Object.fromEntries(REPRODUCIBILITY_STATUSES.map(status => [status, 0]));
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const { status } = reproducibilityEntryState(raw?.[id]);
+    const { status } = reproducibilityEntryState(ownChecklistEntry(raw, id));
     counts[status] += 1;
   }
   return {
@@ -123,9 +133,9 @@ export function verifyReproducibilitySave(saved, projectId, intended) {
 
 /** Human-review action inventory derived from the existing checklist without new stored fields. */
 export function reproducibilityFollowUps(review) {
-  const raw = review?.entries || {};
+  const raw = checklistEntries(review);
   return REPRODUCIBILITY_ITEMS.flatMap(([id, label, help]) => {
-    const { reason } = reproducibilityEntryState(raw[id]);
+    const { reason } = reproducibilityEntryState(ownChecklistEntry(raw, id));
     return reason ? [{ id, label, action: help, reason }] : [];
   });
 }
