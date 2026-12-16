@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import React, { useLayoutEffect, useState } from 'react';
 import { BookOpen, Loader2, Bookmark, MessageCircle, Send, Trash2, FileText, ShieldCheck } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -221,7 +222,8 @@ function ScopedPaperSummary({ paper, projectId }) {
   const sourceLabel = evidence.evidence_type === 'full-text-based' ? (evidence.source_truncated ? 'bounded full-text excerpt' : 'accessible article body') : 'abstract';
   const inputId = `paper-question-${String(paperKey).replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-  return <section className="mt-3 border-t border-border/40 pt-3">
+  return <section className="premium-paper-reader mt-3 border-t border-border/40 pt-3">
+    <div className="premium-reader-heading"><BookOpen size={17} aria-hidden="true" /><div><h5>Paper reading desk</h5><p>Work with the accessible source and its evidence.</p></div></div>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {sourceText && <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
         Summary length
@@ -239,9 +241,9 @@ function ScopedPaperSummary({ paper, projectId }) {
     </div>
     {evidence.source_truncated && <p role="status" className="mt-2 text-[11px] text-muted-foreground">Only the first 24,000 characters of the retrieved article body are used. Missing information in this excerpt does not establish that it is absent from the complete article.</p>}
     {!sourceText && !summary && <p className="mt-2 text-[11px] text-muted-foreground">An accessible abstract or full text is not available for this record.</p>}
-    {summary && <div className="mt-3 rounded-xl border border-primary/15 bg-primary/5 p-4">
+    {summary && <div className="premium-reader-summary mt-3 rounded-xl border border-primary/15 bg-primary/5 p-4">
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-primary">{PAPER_SUMMARY_MODES[summary.detail_mode]?.label || 'Standard'} · {summary.evidence_type === 'full-text-based' ? (summary.source_truncated === true ? 'bounded full-text excerpt' : 'full-text-based (retrieved body; coverage not independently verified)') : 'abstract-based'} summary · verify against source</p>
-      <div className="grid gap-2 sm:grid-cols-2">{[
+      <div className="premium-reader-evidence-grid grid gap-2 sm:grid-cols-2">{[
         ['Research objective', summary.objective], ['Methodology', summary.methodology], ['Dataset or participants', summary.dataset], ['Principal findings', summary.findings], ['Conclusions', summary.conclusions], ['Limitations', summary.limitations], ['Practical implications', summary.implications], ['Remaining research questions', summary.questions],
       ].map(([label, value]) => <div key={label}><h5 className="text-[11px] font-semibold text-foreground">{label}</h5><p className="mt-0.5 text-xs leading-5 text-muted-foreground">{value || `Not reported in the supplied ${summary.evidence_type === 'full-text-based' ? 'full text' : 'abstract'}.`}</p></div>)}</div>
       {summary.source_url && <a href={summary.source_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-[11px] text-primary underline">Open source paper</a>}

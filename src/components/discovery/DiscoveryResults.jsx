@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
@@ -398,17 +399,17 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const relevantPapers = (results.papers || []).filter(paper => !usedPaperIds.has(paper._dedupeKey || paper.id));
 
   return (
-    <div className="max-w-5xl mx-auto px-4 pb-20">
+    <div className="premium-discovery-results max-w-5xl mx-auto px-4 pb-20">
 
       {/* Header */}
-      <div className="py-5 mb-2">
+      <div className="premium-results-header py-5 mb-2">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <EyraSectionLabel label="EYLO Evidence · EYRA Insights" />
               <ConfidenceBadge level={evidenceCoverage} />
             </div>
-            <h2 className="font-heading font-bold text-lg text-foreground">"{results.query}"</h2>
+            <h2 className="premium-results-title font-heading font-bold text-lg text-foreground">"{results.query}"</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {(results.papers?.length || 0) + extraPapers.length} papers · {results.researchers?.length || 0} researchers · {results.institutions?.length || 0} institutions
               <span className="ml-2 text-primary/70">· {sourceIndexes.length} scholarly indexes + official funding records</span>
@@ -1045,7 +1046,7 @@ function PaperCard({ paper, onSave, projectId, rank }) {
   const impact = paper.cited_by_count > 0 ? getImpactLevel(paper.cited_by_count) : null;
 
   return (
-    <div className="p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow group">
+    <div className="premium-publication-card p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow group">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -1071,7 +1072,7 @@ function PaperCard({ paper, onSave, projectId, rank }) {
               <span className="text-[10px] text-green-400">Open Access</span>
             )}
           </div>
-          <h4 className="font-semibold text-sm leading-snug mb-1.5 text-foreground">{paper.title}</h4>
+          <h4 className="premium-publication-title font-semibold text-sm leading-snug mb-1.5 text-foreground">{paper.title}</h4>
           {paper.authors && <p className="text-xs text-muted-foreground mb-2">{paper.authors}</p>}
           {paper.indexed_by?.length > 1 && <p className="mb-1 text-[10px] text-muted-foreground">Indexed by {paper.indexed_by.join(', ')} · one publication, not independent studies.</p>}
           {paper.summary_source && paper.summary_source !== paper.source_index && <p className="mb-1 text-[10px] text-muted-foreground">Abstract metadata from {paper.summary_source}.</p>}
@@ -1083,7 +1084,7 @@ function PaperCard({ paper, onSave, projectId, rank }) {
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(paper.title || '')}`)} className="mt-2 text-[11px] font-medium text-muted-foreground hover:text-primary">Find similar papers</button>
         </div>
         <div className="flex flex-col gap-1 flex-shrink-0">
-          <button onClick={onSave} className="p-2 rounded-lg hover:bg-secondary transition-colors" title="Save to library">
+          <button type="button" onClick={onSave} aria-label="Save to library" className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-border hover:bg-secondary transition-colors" title="Save to library">
             <Bookmark size={13} className="text-muted-foreground" />
           </button>
           {paper.url && (
