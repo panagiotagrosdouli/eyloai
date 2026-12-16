@@ -37,6 +37,8 @@ export default function DreamTeam() {
 function TeamPlanner({ ownerId }) {
   const alive = useRef(true);
   const buildRef = useRef(false);
+  const buildRequest = useRef(null);
+  const contextTouched = useRef(false);
   const saveRef = useRef(false);
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState(null);
@@ -56,16 +58,34 @@ function TeamPlanner({ ownerId }) {
       setProjects(projs);
       // Auto-select the first active project
       const active = projs.find(p => p.status === 'active') || projs[0];
-      if (active) {
+      if (active && !contextTouched.current) {
         setSelectedProjectId(active.id);
         setQuery(`${active.title}: ${active.goal}`);
       }
     }).catch(() => { if (!cancelled) setBuildError('Projects could not be loaded. You can still describe a project manually.'); });
-    return () => { cancelled = true; alive.current = false; };
+    return () => {
+      cancelled = true;
+      alive.current = false;
+      buildRequest.current?.abort();
+      buildRequest.current = null;
+      buildRef.current = false;
+    };
   }, [ownerId]);
+
+  const invalidateTeamContext = () => {
+    contextTouched.current = true;
+    buildRequest.current?.abort();
+    buildRequest.current = null;
+    buildRef.current = false;
+    setLoading(false);
+    setTeam(null);
+    setBuildError('');
+  };
 
   const handleProjectSelect = (e) => {
     const pid = e.target.value;
+    if (saveRef.current || pid === selectedProjectId) return;
+    invalidateTeamContext();
     setSelectedProjectId(pid);
     if (pid) {
       const proj = projects.find(p => p.id === pid);
@@ -78,6 +98,11 @@ function TeamPlanner({ ownerId }) {
   const build = async (q) => {
     const searchQuery = q || query;
     if (!searchQuery.trim() || buildRef.current || saveRef.current) return;
+    contextTouched.current = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    buildRequest.current = controller;
+    const isCurrent = () => alive.current && buildRequest.current === controller && !signal.aborted;
     buildRef.current = true;
     setQuery(searchQuery);
     setLoading(true);
@@ -85,13 +110,14 @@ function TeamPlanner({ ownerId }) {
     setBuildError('');
 
     try {
-      const session = await getUsableSession({ required: true, validate: true });
-      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
-      const researchers = await searchOpenAlexAuthors(searchQuery, 8);
-      if (!alive.current) return;
-      const institutions = await searchOpenAlexInstitutions(searchQuery, 5);
-      const current = await getUsableSession({ required: true, validate: true });
-      if (!alive.current || current.user.id !== ownerId) return;
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent() || session.user.id !== ownerId) return;
+      const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal });
+      if (!isCurrent()) return;
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal });
+      if (!isCurrent()) return;
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent() || current.user.id !== ownerId) return;
 
       const researcherContext = researchers.map((researcher, index) =>
         `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works, ${researcher.citation_count} citations — ${researcher.profile_url}`
@@ -101,6 +127,8 @@ function TeamPlanner({ ownerId }) {
       ).join('\n');
 
       const result = await base44.integrations.Core.InvokeLLM({
+        expected_user_id: ownerId,
+        signal,
         prompt: `You are EYRA Team Design Analyst.
 
 PROJECT: "${searchQuery}"
@@ -161,17 +189,22 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
         },
       });
 
-      if (!alive.current) return;
+      if (!isCurrent()) return;
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent()) return;
       setTeam({
         ...normalizeTeamPlanningDraft(result),
         candidate_researchers: researchers,
         candidate_institutions: institutions,
       });
     } catch (error) {
-      if (alive.current) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
+      if (isCurrent()) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
-      buildRef.current = false;
-      if (alive.current) setLoading(false);
+      if (buildRequest.current === controller) {
+        buildRequest.current = null;
+        buildRef.current = false;
+        if (alive.current) setLoading(false);
+      }
     }
   };
 
@@ -256,6 +289,7 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
           <select
             value={selectedProjectId}
             onChange={handleProjectSelect}
+            disabled={Boolean(savingResearcherId)}
             className="w-full h-10 px-3 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
           >
             <option value="">Select a project…</option>
@@ -274,14 +308,20 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
             <input
               type="text"
               value={query}
-              onChange={e => { setQuery(e.target.value); setSelectedProjectId(''); }}
+              disabled={Boolean(savingResearcherId)}
+              onChange={e => {
+                if (saveRef.current) return;
+                invalidateTeamContext();
+                setQuery(e.target.value);
+                setSelectedProjectId('');
+              }}
               placeholder="Or describe your project / startup..."
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
           </div>
           <button
             type="submit"
-            disabled={!query.trim() || loading}
+            disabled={!query.trim() || loading || Boolean(savingResearcherId)}
             className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
           >
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
