@@ -117,7 +117,7 @@ export function overlayPendingMonitoringWrites(collections, storage, ownerId) {
   return result;
 }
 
-export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now, clock = now === undefined ? Date.now : () => now }) {
+export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = undefined, clock = now === undefined ? Date.now : () => now }) {
   const startedAt = now ?? clock();
   if (!ownerId || !isOwner(ownerId)) return { saved: 0, pending: pendingMonitoringWrites(storage, ownerId).length };
   let queue = readQueue(storage);
