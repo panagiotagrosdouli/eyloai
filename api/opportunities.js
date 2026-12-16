@@ -1,4 +1,5 @@
 import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
+import { grantsSearchRows, euSearchRows } from '../src/lib/funding-provider-envelope.mjs';
 import { isSafeFundingSourceUrl } from '../src/lib/funding-comparison.mjs';
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
@@ -182,8 +183,7 @@ async function searchEuCalls(query, limit) {
   const result = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(12_000) });
   if (!result.ok) throw new Error(`EU Portal request failed: ${result.status}`);
   const payload = await result.json();
-  const raw = payload?.results || payload?.data?.results || payload?.items || [];
-  if (!Array.isArray(raw)) throw new Error('Malformed EU portal response.');
+  const raw = euSearchRows(payload);
   const mapped = raw.map(euCall);
   // A nonempty response with no safely identified calls is not a successful empty search.
   if (raw.length && mapped.every(call => !call)) throw new Error('EU portal records lacked a verifiable identifier and official topic link.');
@@ -232,8 +232,7 @@ export default async function handler(request, response) {
       }).then(async (r) => {
         if (!r.ok) throw new Error(`Grants.gov request failed: ${r.status}`);
         const payload = await r.json();
-        if (payload?.errorcode !== 0) throw new Error('Grants.gov rejected the search');
-        return Promise.all((payload?.data?.oppHits || []).slice(0, limit).map(fetchGrantDetail));
+        return Promise.all(grantsSearchRows(payload).slice(0, limit).map(fetchGrantDetail));
       }),
       searchEuCalls(query, limit),
     ]);
