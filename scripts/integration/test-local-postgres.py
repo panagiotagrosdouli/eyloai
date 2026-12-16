@@ -12,6 +12,7 @@ import subprocess
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from backend_contract_upgrade import verify_backend_upgrade
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
@@ -184,6 +185,14 @@ try:
         print('RECOVERY candidate applied locally from the SHA-pinned read-only manifest:', coordination['file'], flush=True)
     else:
         for name in MIGRATIONS:
+            if not legacy_replay and name == '20261130100000_atomic_workflows.sql':
+                # Clone the real pre-contract schema; the main fixture remains untouched.
+                clone = 'eylo_backend_upgrade'
+                run('exec', NAME, 'createdb', '-U', 'postgres', '--maintenance-db=template1',
+                    '-T', 'postgres', clone)
+                verify_backend_upgrade(ROOT, MIGRATIONS[MIGRATIONS.index(name):],
+                                       lambda statement: sql_database(clone, statement))
+                run('exec', NAME, 'dropdb', '-U', 'postgres', clone)
             migration = (ROOT / 'supabase/migrations' / name).read_text()
             # Exercise the twelve recent launch migrations as atomic transactions
             # on the disposable database. Do not change historical replay semantics.

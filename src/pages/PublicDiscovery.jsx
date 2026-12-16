@@ -3,6 +3,7 @@ import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
+import '@/components/layout/premium-public-surfaces.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
@@ -34,19 +35,19 @@ function browserStores() {
 
 function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
   return (
-    <article className="group rounded-xl border border-[var(--company-border)] bg-card p-5 transition-colors hover:border-[var(--company-border)] hover:shadow-[0_18px_45px_-34px_rgba(16,43,73,0.35)] sm:p-6">
+    <article className="premium-public-paper group rounded-xl border border-[var(--company-border)] bg-card p-5 transition-colors hover:border-[var(--company-border)] hover:shadow-[0_18px_45px_-34px_rgba(16,43,73,0.35)] sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-primary">{paper.source_index || paper.source}</span>
         <span className="text-[10px] text-muted-foreground">{paper.year || 'Year unavailable'}</span>
         <span className="text-[10px] text-muted-foreground">{publicationTypeLabel(paper.type)}</span>
         {paper.open_access && <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-400">Open access</span>}
       </div>
-      <h3 className="font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
+      <h3 className="premium-public-paper-title font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
       <p className="mt-2 text-xs text-muted-foreground">{paper.authors || 'Authors unavailable'}</p>
       {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
           {paper.identity_warning && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
       {paper.summary && <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">{paper.summary}</p>}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="premium-public-paper-footer mt-5 flex flex-wrap items-center justify-between gap-3">
         <span className="text-[10px] text-muted-foreground">{(paper.cited_by_count || 0).toLocaleString()} citations · context, not a quality score</span>
         <div className="flex flex-wrap items-center gap-3">
           {ownerId && <LibrarySaveAction key={JSON.stringify([ownerId, paper.doi, paper.id, paper.url, paper.title])} ownerId={ownerId} paper={paper} />}
@@ -67,7 +68,7 @@ function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSav
         <h2 className="mt-1 font-heading text-2xl font-bold">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} ownerId={ownerId} />)}</div>
+      <div className="premium-public-paper-list grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} ownerId={ownerId} />)}</div>
     </section>
   );
 }
@@ -338,7 +339,7 @@ export default function PublicDiscovery() {
   const availablePaperIndexCount = countAvailablePaperIndexes(sourceStatus);
 
   return (
-    <main className="eylo-company eylo-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <main className="eylo-company eylo-public-discovery premium-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
           <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
@@ -387,7 +388,7 @@ export default function PublicDiscovery() {
         </section>}
         {(activePanel === 'discover' || activePanel === 'papers') && <div>
         {!initialQuery && (
-          <section className="mx-auto max-w-5xl py-8 text-center sm:py-12">
+          <section className="premium-public-search mx-auto max-w-5xl py-8 text-center sm:py-12">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evidence discovery</p>
             <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-.055em] text-[var(--company-muted)] sm:text-6xl">Explore science with confidence.</h1>
             <div className="mx-auto mt-8 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
@@ -404,7 +405,7 @@ export default function PublicDiscovery() {
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Discover doctoral roles and check original listings.</span>
               </Link>
             </div>
-            <div className="mx-auto mt-6 max-w-5xl text-left"><GuidedSearch onSearch={runGuidedSearch} /></div>
+            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2" aria-label="Example research searches">
               <span className="text-xs text-muted-foreground">Try an example:</span>
               {[
@@ -482,7 +483,7 @@ export default function PublicDiscovery() {
 
         {!loading && !error && refined && (
           <div className="space-y-14">
-            <section className="relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
+            <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
               <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--company-soft)]/50 blur-3xl" />
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>

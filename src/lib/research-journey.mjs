@@ -18,6 +18,21 @@ export const researchJourneyLinks = projectId => {
   };
 };
 
+// Match the existing AppLayout project-context route contract.
+const CONTEXT_PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SAVED_RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function researchJourneyEyraHref(projectId) {
+  return typeof projectId === 'string' && CONTEXT_PROJECT_ID.test(projectId)
+    ? '/projects/' + projectId + '?eyra=open' : null;
+}
+
+export function researchJourneyPaperHref(projectId, paper) {
+  if (typeof projectId !== 'string' || !SAVED_RECORD_ID.test(projectId)
+    || paper?.project_id !== projectId || typeof paper.id !== 'string' || !SAVED_RECORD_ID.test(paper.id)) return null;
+  return '/library?project_id=' + encodeURIComponent(projectId) + '&focus=' + encodeURIComponent(paper.id);
+}
+
 export function buildResearchJourney(project, { linkedPapers = null, papersLoaded = false, paperLimit = 100 } = {}) {
   if (!project || !project.id) return [];
   const links = researchJourneyLinks(project.id);
