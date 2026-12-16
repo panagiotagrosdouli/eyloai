@@ -1,4 +1,5 @@
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
+import { normalizeTeamPlanningDraft } from '@/lib/team-planner-completeness.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
@@ -115,16 +116,15 @@ Design the roles and partner capabilities needed for this project.
 Rules:
 - Do not invent named people or institutions.
 - Named candidates shown in the interface come only from [R] and [I] records.
-- team_health_score means completeness of the proposed team design, not an evaluation of an existing team.
-- Equity ranges, seniority and hiring order are planning suggestions, not factual market data.
+- Do not provide equity, salary, compensation or numerical team-health estimates.
+- Seniority and hiring order are planning suggestions, not factual market data.
 - Distinguish required roles from verified candidate records.
 
-Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequence, consortium_partners, eyra_team_insight, and first_hire_advice.`,
+Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_partners, eyra_team_insight, and first_hire_advice.`,
         response_json_schema: {
           type: 'object',
           properties: {
             project_summary: { type: 'string' },
-            team_health_score: { type: 'number', minimum: 0, maximum: 100 },
             current_gaps: { type: 'array', items: { type: 'string' } },
             dream_team: {
               type: 'array',
@@ -140,7 +140,6 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                   where_to_find: { type: 'string' },
                   outreach_hook: { type: 'string' },
                   seniority: { type: 'string' },
-                  equity_range: { type: 'string' },
                 },
               },
             },
@@ -164,7 +163,7 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
 
       if (!alive.current) return;
       setTeam({
-        ...result,
+        ...normalizeTeamPlanningDraft(result),
         candidate_researchers: researchers,
         candidate_institutions: institutions,
       });
@@ -324,9 +323,9 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
               <p className="text-sm text-foreground/80">{team.project_summary}</p>
             </div>
             <div className="p-4 rounded-xl border border-border bg-card text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Plan Completeness</p>
-              <p className="text-4xl font-black text-primary">{team.team_health_score}</p>
-              <p className="text-[10px] text-muted-foreground">/ 100 today</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Role field completeness</p>
+              <p className="text-4xl font-black text-primary">{team.role_field_completeness}</p>
+              <p className="text-[10px] text-muted-foreground">% of five draft role fields present, not team quality</p>
             </div>
           </div>
 
@@ -429,9 +428,6 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                               <span key={s} className="text-[10px] px-2 py-0.5 rounded-full border border-border/60 bg-secondary/50 text-muted-foreground">{s}</span>
                             ))}
                           </div>
-                          {member.equity_range && (
-                            <span className="ml-auto text-[10px] font-semibold text-green-400 flex-shrink-0">Equity: {member.equity_range}</span>
-                          )}
                         </div>
                       </div>
                     </div>
