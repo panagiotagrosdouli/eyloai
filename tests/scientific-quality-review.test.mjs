@@ -74,3 +74,27 @@ test('scientific review receipt matches content regardless of JSONB object-key o
   assert.throws(()=>verifyScientificReviewReceipt({...saved,id:'other'},'p',intended),/could not be verified/);
   assert.throws(()=>verifyScientificReviewReceipt({...saved,scientific_quality_review:{}},'p',intended),/could not be verified/);
 });
+
+
+test('scientific review source identities and assessment states are not coerced', () => {
+  const project = { literature_review: { sections: [{ claims: [{
+    text: 'Candidate claim',
+    source_ids: ['paper-a', { id: 'paper-b' }, 12, '12', null, false, {}, ['paper-c'],
+      { id: ['paper-d'] }, Object.create({ id: 'paper-e' }), ' paper-f ', NaN],
+  }] }] } };
+  const [item] = collectScientificReviewItems(project);
+  assert.deepEqual(item.source_ids, ['paper-a', 'paper-b', '12']);
+  for (const assessment of [['partially_supported'], { toString: () => 'partially_supported' }, null, '']) {
+    assert.throws(() => updateScientificReview(project, item.id, { assessment, evidence_scope: 'abstract_only' }), /supported scientific review state/);
+  }
+  for (const evidence_scope of [['abstract_only'], { toString: () => 'abstract_only' }, null, '']) {
+    assert.throws(() => updateScientificReview(project, item.id, { assessment: 'partially_supported', evidence_scope }), /valid evidence access state/);
+  }
+  const saved = updateScientificReview(project, item.id, { assessment: 'partially_supported', evidence_scope: 'abstract_only' });
+  assert.equal(saved[item.id].assessment, 'partially_supported');
+  assert.deepEqual(saved[item.id].source_ids, item.source_ids);
+  const missing = { literature_review: { sections: [{ claims: [{ text: 'Unlinked claim', source_ids: [{}, ['paper-a']] }] }] } };
+  const [unlinked] = collectScientificReviewItems(missing);
+  assert.deepEqual(unlinked.source_ids, []);
+  assert.ok(unlinked.automated_findings.some(finding => finding.includes('No linked source identifiers')));
+});
