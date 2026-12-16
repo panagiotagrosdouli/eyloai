@@ -84,5 +84,5 @@ export async function savePaperSummary({ entities, paper, sourceText, summary, p
     ...savedRecord,
     ...(projectId ? { project_id: projectId } : {}),
   }, ownerId);
-  return verifiedReceipt(created, { ownerId, sourceId, projectId, summary });
+  return verifiedReceipt(created, { ownerId, sourceId, projectId, entityId: undefined, summary });
 }
