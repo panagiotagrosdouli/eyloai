@@ -45,3 +45,14 @@ test('v2 query bank contains ten distinct queries per requested discipline and o
     assert.match(anchors[0].anchor.url, /^https:\/\//);
   }
 });
+
+test('known item rank distinguishes exact identifier hit, miss and not applicable', () => {
+  const anchor = { arxiv: '1706.03762' };
+  const fake = { id: 'fake', url: 'https://arxiv.org.example/abs/1706.03762' };
+  const real = { id: 'real', url: 'https://arxiv.org/abs/1706.03762v7' };
+  assert.equal(diagnoseDiscoveryQuery({ results: [fake, real], anchor }).known_item_rank_at_10, 2);
+  assert.equal(diagnoseDiscoveryQuery({ results: [fake], anchor }).known_item_rank_at_10, 0);
+  assert.equal(diagnoseDiscoveryQuery({ results: [real] }).known_item_rank_at_10, null);
+  const doiAnchor = { doi: '10.1234/fixture' };
+  assert.equal(diagnoseDiscoveryQuery({ results: [{ doi: '10.1234/FIXTURE' }], anchor: doiAnchor }).known_item_rank_at_10, 1);
+});
