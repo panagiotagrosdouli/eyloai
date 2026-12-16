@@ -7,7 +7,7 @@ const key = citationVerificationScopeKey('owner-1', paper);
 test('verification state identity changes with the account or any compared field', () => {
   assert.notEqual(citationVerificationScopeKey('owner-2', paper), key);
   assert.notEqual(citationVerificationScopeKey(null, paper), key);
-  for (const [field, value] of Object.entries({ id: 'paper-2', project_id: 'project-2', doi: '10.1234/def', title: 'Revised title', authors: 'B Smith', year: 2025 })) {
+  for (const [field, value] of Object.entries({ id: 'paper-2', project_id: 'project-2', doi: '10.1234/def', title: 'Revised title', authors: 'B Smith', year: 2025, url: 'https://pubmed.ncbi.nlm.nih.gov/123/' })) {
     assert.notEqual(citationVerificationScopeKey('owner-1', { ...paper, [field]: value }), key, field);
   }
 });

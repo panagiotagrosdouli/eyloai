@@ -19,6 +19,7 @@ import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
 import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
+import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
 import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
 
 const MAX_PROMPT_LENGTH = 24_000;
@@ -125,15 +126,21 @@ export default async function handler(request, response) {
     const languageGuidance = eyraResponseLanguageInstruction(currentIntent);
     const turnInstructions = [EYRA_INSTRUCTIONS, languageGuidance].filter(Boolean).join('\n\n');
     const requestedWrites = requestedEyraWrites(currentIntent);
-    // User approval is explicit per request. It never comes from the model,
-    // historical messages, or a retrieved document.
-    identity.explicitProjectCreate = requestedWrites.project && request.body?.write_confirmed === true;
-    identity.explicitPaperSave = requestedWrites.paper && request.body?.write_confirmed === true;
-    // In approved-write mode, the old model-regeneration path must not bypass
-    // exact-field approval. All writes must use the separately verified token.
-    if (approvedEyraWritesEnabled() && request.body?.enable_project_tools === true
+    // Explicitly configured exact approval must never degrade to the legacy
+    // confirmation path if its ledger or signing configuration is unavailable.
+    const approvalMode = eyraWriteApprovalMode(process.env);
+    const legacyConfirmed = approvalMode === 'legacy' && request.body?.write_confirmed === true;
+    identity.explicitProjectCreate = requestedWrites.project && legacyConfirmed;
+    identity.explicitPaperSave = requestedWrites.paper && legacyConfirmed;
+    if (approvalMode !== 'legacy' && request.body?.enable_project_tools === true
       && request.body?.write_confirmed === true
       && (requestedWrites.project || requestedWrites.paper)) {
+      if (approvalMode === 'unavailable') {
+        return response.status(503).json({
+          code: 'EYRA_FIELD_APPROVAL_DISABLED',
+          error: 'Exact-field approval is temporarily unavailable. No record was changed.',
+        });
+      }
       return response.status(409).json({
         code: 'EXACT_FIELD_APPROVAL_REQUIRED',
         error: 'Preview the proposed fields and approve that signed draft before writing.',
@@ -150,6 +157,13 @@ export default async function handler(request, response) {
       return response.status(400).json({
         error: 'Write preview requires tools enabled, an explicit latest write request and no prior confirmation.',
         code: 'INVALID_WRITE_PREVIEW',
+      });
+    }
+
+    if (previewWrites && approvalMode === 'unavailable') {
+      return response.status(503).json({
+        code: 'EYRA_FIELD_APPROVAL_DISABLED',
+        error: 'Exact-field approval is temporarily unavailable. No record was changed.',
       });
     }
 
@@ -395,7 +409,14 @@ export default async function handler(request, response) {
         });
       }
       let approvalToken = null;
-      if (approvedEyraWritesEnabled() && proposals.length === 1) {
+      if (approvalMode === 'exact' && !approvedEyraWritesEnabled()) {
+        await releaseUsage(reservation); reservation = null;
+        return response.status(503).json({
+          code: 'EYRA_FIELD_APPROVAL_DISABLED',
+          error: 'Exact-field approval is temporarily unavailable. No record was changed.',
+        });
+      }
+      if (approvalMode === 'exact' && proposals.length === 1) {
         try {
           approvalToken = sealEyraWriteProposal({
             ownerId: identity.user.id, request: currentIntent, proposal: proposals[0],

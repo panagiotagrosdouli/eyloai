@@ -1,3 +1,5 @@
+import { validateGapSourceSet } from './research-gap-report.mjs';
+
 /**
  * Save an AI-suggested research question as a human-selected candidate.
  * Only owner-scoped Project repositories may persist the result; all cited IDs
@@ -13,6 +15,7 @@ export function buildSavedGapCandidate(gap, selectedPapers, recordedAt) {
   if (!Array.isArray(selectedPapers) || selectedPapers.length < 2) {
     throw new Error('Select at least two authorized saved papers.');
   }
+  validateGapSourceSet(selectedPapers);
   const refs = new Map(selectedPapers.map((paper, index) => [
     `P${index + 1}`,
     { paper_id: String(paper?.id || ''), title: bounded(paper?.title, 400),

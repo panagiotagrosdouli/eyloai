@@ -140,3 +140,16 @@ Runs 49766416813 and 49764830993 both have one successful build-and-benchmark jo
 ## Integration gates and next actions
 
 Keep #1205/#1206, #1207/#1208/#1213, #1209/#1212/#1214, #1200/#1211, #1199/#1218, #1201, #1216 and #1215 draft until scoped acceptance. Preserve #1203 gate and #1196 preflight. Compare #1200 with #1044/#1055 and reconcile stacked approval candidates before integration; do not merge aggregate #1046. New #1220 intentionally red; combine only after ARISTOTLE fix and independent green regression. No main merges, no deployment, no migrations, no live payments, no secret access, no paid resources. Main branch protection reported disabled; owner/governance tracked by HERMES #1210. Recheck exact SHA and actual job logs next cycle; prioritize disposable DB and then approved staging, real research journey, source-grounding, keyboard/mobile and desktop acceptance. Report to #1204 and #159.
+
+## Integration follow-up — exact main `27978bf069d739ec7136345b199de5001218a605`
+
+This additive checkpoint does not replace cycle 002's historical evidence or claim independent agent execution. GitHub Actions push results inspected on 2026-12-16 for the exact main commit:
+
+| Workflow | Conclusion | Run |
+|---|---|---|
+| Build | PASS | [49808704599](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49808704599) |
+| EYLO Quality Gate | PASS | [49808704605](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49808704605) |
+| Product quality | PASS | [49808704547](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49808704547) |
+| GitHub Pages | PASS | [49808704550](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49808704550) |
+
+These workflow conclusions are exact-main CI evidence only, not hosted staging or 77 individual product acceptances. The canonical product matrix is unchanged from the ARGUS candidate. No production authorization, live migration, payment or hosted test is asserted. Research Workspace V1 release status remains NO-GO pending independent product-level and hosted evidence.
