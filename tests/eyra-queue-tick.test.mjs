@@ -76,3 +76,36 @@ test('host execution deadline is capped by the tick budget while lease permits r
  const result=await runOwnerQueueTick(owner,f.deps,{budgetMs:2});
  assert.equal(result.status,'tick_finished');assert.equal(f.jobs.get(id(1)).status,'completed');
 });
+
+test('clock rollback after a completed worker halts later dispatch',async()=>{
+ const f=fixture([job(1),job(2)]);
+ const execute=f.deps.worker.executeAndRecord,persist=f.deps.worker.persist;
+ f.deps.worker.executeAndRecord=async(...args)=>{const receipt=await execute(...args);f.advance(1500);return receipt;};
+ f.deps.worker.persist=async(current,event,at)=>{const saved=await persist(current,event,at);if(event.type==='complete')f.advance(1100);return saved;};
+ const result=await runOwnerQueueTick(owner,f.deps);
+ assert.deepEqual(result,{status:'clock_unconfirmed',receipts:[{requestId:id(1),status:'completed'}],remaining:1});
+ assert.deepEqual(f.execs,[id(1)]);
+ assert.equal(f.claims(),1);
+ assert.equal(f.jobs.get(id(2)).status,'queued');
+});
+test('rollback between tick and worker prevents any claim',async()=>{
+ const f=fixture([job(1)]);
+ const times=[1000,1200,1100];
+ f.deps.now=()=>times.length?times.shift():1100;
+ const result=await runOwnerQueueTick(owner,f.deps);
+ assert.deepEqual(result,{status:'needs_review',receipts:[{requestId:id(1),status:'invalid_clock'}],remaining:0});
+ assert.equal(f.claims(),0);
+ assert.equal(f.execs.length,0);
+ assert.equal(f.jobs.get(id(1)).status,'queued');
+});
+test('unreadable clock between jobs preserves completed receipts',async()=>{
+ const f=fixture([job(1),job(2)]);
+ let failed=false;
+ const read=f.deps.now,persist=f.deps.worker.persist;
+ f.deps.now=()=>{if(failed)throw Error('clock unavailable');return read();};
+ f.deps.worker.persist=async(current,event,at)=>{const saved=await persist(current,event,at);if(event.type==='complete')failed=true;return saved;};
+ const result=await runOwnerQueueTick(owner,f.deps);
+ assert.deepEqual(result,{status:'clock_unconfirmed',receipts:[{requestId:id(1),status:'completed'}],remaining:1});
+ assert.equal(f.claims(),1);
+ assert.equal(f.jobs.get(id(2)).status,'queued');
+});
