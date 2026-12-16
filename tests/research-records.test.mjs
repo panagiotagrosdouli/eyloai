@@ -78,3 +78,21 @@ test('deadline inventory keeps accepted manuscripts actionable and omits termina
   assert.equal(r.withoutDeadline,1);assert.equal(r.closedRecords,1);
   assert.throws(()=>researchDeadlineInventory('publications',{publication_records:records},'2026-02-30'),/Invalid reference/);
 });
+
+
+test('research records reject coerced UUIDs and case-equivalent identity collisions', () => {
+  for (const kind of ['journal', 'experiments', 'publications']) {
+    const original = entry(kind);
+    const alternate = { ...original, id: original.id.toUpperCase() };
+    const key = { journal: 'research_journal', experiments: 'experiment_records', publications: 'publication_records' }[kind];
+    const project = { [key]: [original] };
+    for (const invalid of [[original.id], { toString: () => original.id }]) {
+      assert.throws(() => validateResearchRecord(kind, { ...original, id: invalid }), /identifier/);
+    }
+    assert.throws(() => readResearchRecords(kind, { [key]: [original, alternate] }), /duplicate identifiers/);
+    assert.throws(() => researchRecordPatch(kind, project, alternate), /identifier conflicts/);
+    assert.throws(() => researchRecordPatch(kind, project, alternate, true), /identifier conflicts/);
+    assert.deepEqual(researchRecordPatch(kind, project, original, true), { [key]: [] });
+    assert.deepEqual(readResearchRecords(kind, { [key]: [alternate] }), [alternate]);
+  }
+});
