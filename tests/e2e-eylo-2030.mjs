@@ -11,7 +11,7 @@ const storageState = process.env.EYLO_E2E_STORAGE_STATE;
 if (!base || !storageState) {
   throw new Error('Set EYLO_E2E_BASE_URL and EYLO_E2E_STORAGE_STATE for an authorized, already signed-in test account. No credentials are stored in this script.');
 }
-const widths = [320, 390, 768, 1024, 1440];
+const widths = [320, 390, 768, 1024, 1440, 1920];
 const artifactDir = process.env.EYLO_E2E_ARTIFACT_DIR;
 const allowScreenshots = process.env.EYLO_E2E_ALLOW_SCREENSHOTS === '1';
 const browser = await chromium.launch({ headless: true });
@@ -103,6 +103,17 @@ try {
           await skip.press('Enter');
           assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content',
             'Skip link must focus the main content landmark');
+          if (width >= 1024 && await page.locator('#desktop-workspace-sidebar').count()) {
+            const rail = page.locator('#desktop-workspace-sidebar');
+            await rail.waitFor({ state: 'visible' });
+            const toggle = rail.getByRole('button', { name: /workspace sidebar/ });
+            const beforeWidth = (await rail.boundingBox()).width;
+            await toggle.click();
+            const afterWidth = (await rail.boundingBox()).width;
+            assert.notEqual(beforeWidth, afterWidth, 'Sidebar must visibly resize');
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'Sidebar toggle must not overflow');
+            await toggle.click();
+          }
           if (width < 1024) {
             const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
             await openMenu.click();

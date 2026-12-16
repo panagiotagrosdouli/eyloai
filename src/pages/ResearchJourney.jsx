@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, FolderOpen, RefreshCw, Sparkles } from 'lucide-re
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCapabilities } from '@/lib/capabilities';
-import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction } from '@/lib/research-journey.mjs';
+import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction, researchJourneyEyraHref, researchJourneyPaperHref } from '@/lib/research-journey.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 
 function StepCard({ item, index }) {
@@ -101,6 +101,7 @@ function OwnedJourney({ ownerId }) {
   const steps = buildResearchJourney(project, { linkedPapers: papers?.length ?? null, papersLoaded, paperLimit: 100 });
   const nextAction = researchJourneyNextAction(steps);
   const links = project ? researchJourneyLinks(project.id) : null;
+  const eyraHref = researchJourneyEyraHref(project?.id);
   return (
     <main className="eylo-page mx-auto max-w-5xl pb-20">
       <header className="mb-7">
@@ -168,16 +169,19 @@ function OwnedJourney({ ownerId }) {
           </div>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">Saved metadata from this project, not independently verified source quality. Inspect the original publication before citing or drawing conclusions.</p>
           <ul className="mt-4 divide-y divide-border">
-            {papers.slice(0, 4).map(paper => <li key={paper.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+            {papers.slice(0, 4).map(paper => { const paperHref = researchJourneyPaperHref(project.id, paper); return <li key={paper.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">{paper.title || 'Untitled saved paper'}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ') || 'Source metadata incomplete'}</p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+              {paperHref && <Link to={paperHref} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary" aria-label={'Open saved publication ' + (paper.title || 'saved paper')}>Read saved paper</Link>}
               {isSafeLiteratureSourceUrl(paper.url) ? <a href={paper.url} target="_blank" rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary"
                 aria-label={'Open original source for ' + (paper.title || 'saved paper')}>Open source</a>
                 : <span className="text-xs text-muted-foreground">Source link unavailable</span>}
-            </li>)}
+              </div>
+            </li>; })}
           </ul>
           {papers.length > 4 && <p className="mt-2 text-xs text-muted-foreground">Showing 4 of {papers.length} recently loaded linked records; open Library for more.</p>}
         </section>}
@@ -185,10 +189,8 @@ function OwnedJourney({ ownerId }) {
           <h2 id="journey-eyra" className="flex items-center gap-2 text-lg font-semibold"><Sparkles size={19} className="text-primary" aria-hidden="true" /> Think with EYRA</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Ask for help interpreting methodology or planning a next step. Independently verify every scientific statement against an actual source; an AI answer is not a citation or evidence of a research gap.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" disabled={!aiAvailable} onClick={() => window.dispatchEvent(new Event('eylo:open-eyra'))}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              {aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
-            </button>
+            {aiAvailable && eyraHref ? <Link to={eyraHref} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Ask EYRA about this project</Link>
+              : <p role="status" className="text-sm text-muted-foreground">{capabilityLoading ? 'Checking EYRA availability…' : !aiAvailable ? 'EYRA unavailable' : 'Project context could not be verified.'}</p>}
             <Link to={links.study} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-foreground">
               <BookOpen size={16} aria-hidden="true" /> Plan research time
             </Link>
