@@ -48,7 +48,7 @@ export function workspaceRecordHref(kind, item) {
   if (!Object.hasOwn(RECORD_ROUTES, type)) return '/activity';
   const route = RECORD_ROUTES[type];
   const id = kind === 'activity' ? item?.entity_id : item?.id;
-  if (item?.action === 'deleted' || type === 'saved_papers' || !RECORD_ID.test(String(id || ''))) return route;
+  if (item?.action === 'deleted' || typeof id !== 'string' || !RECORD_ID.test(id)) return route;
   return type === 'projects' ? route + '/' + encodeURIComponent(id) : route + '?focus=' + encodeURIComponent(id);
 }
 
