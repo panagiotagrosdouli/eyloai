@@ -10,7 +10,10 @@ const id = (value, type = 'pmc') => el('article-id', [], value, type);
 const article = (ids, bodies = [el('body', [], ' Study\n results. ')], extra = []) => el('article', [
   el('front', [el('article-meta', ids)]), ...bodies, ...extra,
 ]);
-const doc = (...articles) => ({ getElementsByTagName: name => name === 'article' ? articles : [] });
+const doc = (...articles) => ({
+  getElementsByTagName: name => name === 'article' ? articles : [],
+  getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? articles : [],
+});
 
 test('matches numeric and prefixed PMC article identifiers', () => {
   for (const value of ['12345', 'PMC12345', ' pmc12345 ']) {
