@@ -1,4 +1,5 @@
 import { matchesJson } from './atomic-rpc-receipts.mjs';
+import { safeResearchSourceUrl } from './research-source-url.mjs';
 // Project-owned records use the existing projects.data contract and project CAS.
 export const RESEARCH_WORKSPACES = {
   journal: { title: 'Research Journal', key: 'research_journal', singular: 'entry', statuses: ['recorded', 'follow_up', 'resolved'], description: 'Keep dated observations, interpretations and next steps together.', fields: [['observation', 'Observation', 6000, true], ['interpretation', 'Interpretation and uncertainty', 4000], ['next_step', 'Next step', 2000]] },
@@ -46,9 +47,19 @@ export function readResearchRecords(kind, project) {
   if (new TextEncoder().encode(JSON.stringify(rows)).length > 262144) throw new Error('Saved records exceed the 256 KiB workspace budget.');
   return rows;
 }
+/** Navigation uses the shared strict URL boundary, without inventing a DOI fallback. */
+export function researchRecordSourceLink(record) {
+  return safeResearchSourceUrl({ url: record?.source_url });
+}
+
 export function researchRecordPatch(kind, project, record, remove = false) {
   const rows = readResearchRecords(kind, project);
   validateResearchRecord(kind, record);
+  // Legacy records remain readable and removable; new/edited records must
+  // provide an unambiguous link before it can be persisted.
+  if (!remove && record.source_url && !researchRecordSourceLink(record)) {
+    throw new Error('Use an unambiguous HTTPS source URL or clear the source field.');
+  }
   const exists = rows.some(row => row.id === record.id);
   if (!exists && rows.some(row => row.id.toLowerCase() === record.id.toLowerCase())) {
     throw new Error('Record identifier conflicts with a saved record. Reload the project.');
