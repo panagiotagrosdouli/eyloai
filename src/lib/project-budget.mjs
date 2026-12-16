@@ -13,11 +13,12 @@ export function minorToMoney(value) {
   return `${value < 0 ? '-' : ''}${Math.floor(Math.abs(value) / 100)}.${String(Math.abs(value) % 100).padStart(2, '0')}`;
 }
 export function validateBudget(budget) {
-  if (!budget || budget.version !== 1 || !BUDGET_CURRENCIES.includes(budget.currency) || !Array.isArray(budget.lines) || budget.lines.length > 100) throw new Error('Unsupported budget format, currency or line limit.');
+  if (!budget || typeof budget !== 'object' || Array.isArray(budget) || budget.version !== 1 || !BUDGET_CURRENCIES.includes(budget.currency) || !Array.isArray(budget.lines) || budget.lines.length > 100) throw new Error('Unsupported budget format, currency or line limit.');
   moneyToMinor(budget.allocation); const seen = new Set();
   for (const row of budget.lines) {
-    if (!row || typeof row.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id) || seen.has(row.id)) throw new Error('Each budget line needs a unique identifier.');
-    seen.add(row.id);
+    if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id) || seen.has(row.id.toLowerCase())) throw new Error('Each budget line needs a unique identifier.');
+    // UUID identity is case-insensitive; count an expense only once.
+    seen.add(row.id.toLowerCase());
     if (typeof row.title !== 'string' || !row.title.trim() || row.title.length > 160 || typeof row.notes !== 'string' || row.notes.length > 2000 || !BUDGET_CATEGORIES.includes(row.category) || !BUDGET_STATUSES.includes(row.status)) throw new Error('Each line needs a title, supported category/status and bounded notes.');
     moneyToMinor(row.planned); moneyToMinor(row.actual);
     if (row.status === 'cancelled' && moneyToMinor(row.actual) !== 0) throw new Error('A cancelled line must have zero actual cost; keep incurred costs in an active line.');
