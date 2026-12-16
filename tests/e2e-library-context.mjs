@@ -111,6 +111,29 @@ try {
     await page.waitForURL(url => !url.pathname.includes('/login'));
 
     await page.goto(`${host}/library?focus=${paperB}`);
+    const sidebar = page.locator('#desktop-workspace-sidebar');
+    if (width >= 1024) {
+      await sidebar.waitFor({ state: 'visible' });
+      const measureRail = () => sidebar.evaluate(element => ({
+        position: getComputedStyle(element).position,
+        width: Math.round(element.getBoundingClientRect().width),
+        mainLeft: Math.round(document.querySelector('#main-content').getBoundingClientRect().left),
+      }));
+      const expanded = await measureRail();
+      assert.equal(expanded.position, 'fixed');
+      assert.equal(expanded.width, 248);
+      assert.equal(expanded.mainLeft, expanded.width);
+      await page.getByRole('button', { name: 'Collapse workspace sidebar', exact: true }).click();
+      const collapsed = await measureRail();
+      assert.equal(collapsed.position, 'fixed');
+      assert.equal(collapsed.width, 76);
+      assert.equal(collapsed.mainLeft, collapsed.width);
+      await page.getByRole('button', { name: 'Expand workspace sidebar', exact: true }).click();
+      assert.equal((await measureRail()).width, expanded.width);
+    } else {
+      await sidebar.waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#main-content').evaluate(element => Math.round(element.getBoundingClientRect().left)), 0);
+    }
     await page.waitForFunction(() => document.querySelector('h4') || document.querySelector('main [role="alert"]'));
     assert.deepEqual(await page.locator('main h4').allTextContents(), ['Older focused publication'], 'An exact old-paper link must render that paper only, rather than unrelated recent records');
     // Capability status is not a successful AI invocation. Inactive and
