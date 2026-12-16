@@ -226,3 +226,42 @@ test('credential-bearing saved source URLs are not emitted and new Library recor
   assert.match(read('src/lib/research-gap-literature-save.mjs'),/openalex_id: recordedOpenAlexWorkId\(paper\)/);
   assert.match(read('src/pages/ResearchKnowledgeGraph.jsx'),/Citation Network only/);
 });
+
+
+test('workspace relationships require exact project identifiers and own textual study-design notes', () => {
+  const data = fixture();
+  data.notes = [{ id: 'n', project_id: ['project-1'] }];
+  data.tasks = [{ id: 't', project_id: { toString: () => 'project-1' } }];
+  data.files = [{ id: 'f', project_id: ['project-1'] }];
+  data.opportunities = [{ id: 'o', project_id: ' project-1 ' }];
+  data.papers[0].project_id = ['project-1'];
+  data.researchers[0].project_id = ['project-1'];
+  const graph = buildResearchKnowledgeGraph(data);
+  assert.deepEqual(graph.edges.filter(edge => edge.kind.startsWith('project-')).map(edge => edge.to), ['paper:paper-2']);
+  assert.equal(graph.edges.filter(edge => edge.kind === 'method-note').length, 0);
+  for (const annotations of [
+    Object.create({ 'paper-1': { study_design: 'Inherited method' } }),
+    { 'paper-1': Object.create({ study_design: 'Inherited method' }) },
+    { 'paper-1': { study_design: ['Not a researcher note'] } },
+    Object.assign([], { 'paper-1': { study_design: 'Malformed container' } }),
+  ]) {
+    const next = fixture();
+    next.projects[0].evidence_matrix.annotations = annotations;
+    assert.equal(buildResearchKnowledgeGraph(next).edges.filter(edge => edge.kind === 'method-note').length, 0);
+  }
+  assert.equal(buildResearchKnowledgeGraph(fixture()).edges.filter(edge => edge.kind === 'method-note').length, 1);
+});
+
+test('method-note identity remains distinct when saved IDs contain separators', () => {
+  const graph = buildResearchKnowledgeGraph({
+    projects: [
+      { id: 'a:b', evidence_matrix: { annotations: { c: { study_design: 'Cohort' } } } },
+      { id: 'a', evidence_matrix: { annotations: { 'b:c': { study_design: 'Trial' } } } },
+    ],
+    papers: [{ id: 'c', project_id: 'a:b' }, { id: 'b:c', project_id: 'a' }],
+  });
+  const methods = graph.nodes.filter(node => node.type === 'methodology');
+  assert.equal(methods.length, 2);
+  assert.equal(new Set(methods.map(node => node.id)).size, 2);
+  assert.deepEqual(methods.map(node => node.label), ['Cohort', 'Trial']);
+});
