@@ -12,24 +12,25 @@ export const blankSheet = () => ({
 export function validateSheet(sheet) {
   if (
     !sheet ||
+    typeof sheet !== "object" || Array.isArray(sheet) ||
     sheet.version !== 1 ||
     typeof sheet.title !== "string" ||
     sheet.title.length > 160 ||
     !Array.isArray(sheet.headers) ||
     !sheet.headers.length ||
     sheet.headers.length > 12 ||
-    new Set(sheet.headers.map((h) => String(h).toLowerCase())).size !==
-      sheet.headers.length ||
-    sheet.headers.some(
+    Array.from(sheet.headers).some(
       (h) => typeof h !== "string" || !h.trim() || h.length > 100,
     ) ||
+    new Set(sheet.headers.map((h) => h.toLowerCase())).size !==
+      sheet.headers.length ||
     !Array.isArray(sheet.rows) ||
     sheet.rows.length > 100 ||
-    sheet.rows.some(
+    Array.from(sheet.rows).some(
       (row) =>
         !Array.isArray(row) ||
         row.length !== sheet.headers.length ||
-        row.some((cell) => typeof cell !== "string" || cell.length > 500),
+        Array.from(row).some((cell) => typeof cell !== "string" || cell.length > 500),
     )
   )
     throw new Error(
@@ -64,7 +65,8 @@ export function evaluateSheetCell(sheet, row, column) {
     const id = `${r}:${c}`;
     if (stack.has(id)) return "#CYCLE!";
     if (memo.has(id)) return memo.get(id);
-    const raw = sheet.rows[r][c];
+    const raw = sheet.rows[r]?.[c];
+    if (typeof raw !== "string") return "#VALUE!";
     if (!raw.startsWith("=")) {
       memo.set(id, raw);
       return raw;
@@ -97,14 +99,16 @@ export function evaluateSheetCell(sheet, row, column) {
           break outer;
         }
         if (!value) continue;
+        const number = Number(value);
         if (
           !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
-          !Number.isFinite(Number(value))
+          !Number.isFinite(number) ||
+          (number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]))
         ) {
           failure = "#VALUE!";
           break outer;
         }
-        values.push(Number(value));
+        values.push(number);
       }
     stack.delete(id);
     if (failure) {
