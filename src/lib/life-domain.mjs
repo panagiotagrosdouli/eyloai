@@ -202,3 +202,16 @@ export function sortLifeTasks(tasks) {
     return String(right.updated_date || '').localeCompare(String(left.updated_date || ''));
   });
 }
+
+/** A successful task write must confirm its owner, identity, version and intended fields. */
+export function verifyLifeTaskReceipt(saved, intended, { ownerId, taskId = null } = {}) {
+  const valid = typeof ownerId === 'string' && ownerId.trim()
+    && saved?.user_id === ownerId
+    && typeof saved.id === 'string' && saved.id.trim()
+    && (!taskId || saved.id === taskId)
+    && typeof saved.updated_date === 'string' && Number.isFinite(Date.parse(saved.updated_date))
+    && intended && Object.keys(intended).length > 0
+    && Object.entries(intended).every(([key, value]) => Object.hasOwn(saved, key) && saved[key] === value);
+  if (!valid) throw Object.assign(new Error('Task write could not be confirmed. Your edits are unchanged. Reload and verify the saved task before retrying.'), { code: 'LIFE_TASK_UNCONFIRMED' });
+  return saved;
+}
