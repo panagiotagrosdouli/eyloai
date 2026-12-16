@@ -253,8 +253,8 @@ function OwnedProjects({ user }) {
       {(error || loadError) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
           <span>{loadError || error}</span>
-          {loadError && <button type="button" onClick={projects.length > 0 ? loadOlderProjects : loadProjects} disabled={loading || loadingMore}
-            className="min-h-9 rounded-lg border border-red-500/30 px-3 font-semibold transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50">
+          {loadError && <button type="button" onClick={() => projects.length > 0 ? void loadOlderProjects() : void loadProjects(user.id)} disabled={loading || loadingMore}
+            className="min-h-11 rounded-lg border border-destructive/30 px-3 font-semibold transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">
             {loading || loadingMore ? 'Retrying…' : 'Retry loading'}
           </button>}
         </div>
@@ -365,22 +365,25 @@ function OwnedProjects({ user }) {
         {FILTERS.map(f => (
           <button
             key={f.key}
+            type="button"
             onClick={() => setFilterStatus(f.key)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+            aria-pressed={filterStatus === f.key}
+            className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
               filterStatus === f.key
                 ? 'bg-primary/15 text-primary border border-primary/25'
                 : 'text-muted-foreground hover:text-foreground border border-transparent hover:border-border/50'
             }`}
           >
             {f.label}
-            <span className="opacity-50 tabular-nums">{counts[f.key] || 0}{hasMoreProjects ? '+' : ''}</span>
+            <span className="opacity-50 tabular-nums">{loading || (loadError && projects.length === 0) ? '—' : `${counts[f.key] || 0}${hasMoreProjects ? '+' : ''}`}</span>
           </button>
         ))}
       </div>
 
       {/* Content */}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div role="status" aria-live="polite" className="grid gap-4 sm:grid-cols-2">
+          <span className="sr-only">Loading your projects…</span>
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="h-36 rounded-xl bg-secondary/30 animate-pulse" />
           ))}
@@ -400,7 +403,7 @@ function OwnedProjects({ user }) {
           <p className="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">
             {projects.length === 0
               ? filterStatus === 'all'
-                ? 'Create a project and EYRA will generate research intelligence, roadmaps, and funding recommendations.'
+                ? 'Create a project to organize your research. When EYRA is available, you can request research guidance and review its suggestions.'
                 : 'Try a different filter or create a new project.'
               : hasMoreProjects
                 ? 'Load older projects to include them in search and filters.'

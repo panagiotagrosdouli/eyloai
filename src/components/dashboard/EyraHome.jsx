@@ -83,9 +83,10 @@ export default function EyraHome({ onSearch }) {
   return (
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
-        <section aria-labelledby="home-title" className="eylo-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-5 shadow-sm sm:p-6 lg:p-7">
-          <p className="eylo-home-eyebrow mb-4 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
-          <p className="text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
+        <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-5 shadow-sm sm:p-6 lg:p-7">
+          <div className="premium-hero-main">
+          <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
+          <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
           <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">What would you like to work on?</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Explore source-linked academic records. EYRA can help with follow-up questions when available.</p>
           <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-background p-2 sm:flex-row sm:items-center">
@@ -96,16 +97,23 @@ export default function EyraHome({ onSearch }) {
               <Search size={17} aria-hidden="true" /> Start researching
             </button>
           </form>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">Academic search is separate from EYRA. Always check the original papers.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Academic search is separate from EYRA. Always check the original papers.</p>
+          </div>
+          <aside className="premium-hero-assistant" aria-label="EYRA research assistant">
+            <div className="premium-eyra-emblem"><Lightbulb size={24} aria-hidden="true" /></div>
+            <p className="premium-assistant-kicker">EYRA</p>
+            <h2 className="premium-assistant-title">Think beyond the search.</h2>
+            <p className="premium-assistant-copy">Discuss a research question, explore methods and plan your next step with your AI research assistant.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new Event('eylo:open-eyra'))}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
               <Lightbulb size={16} aria-hidden="true" /> Ask EYRA
             </button>
           </div>
           {!eyraReady && !capabilitiesLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
+          </aside>
         </section>
-        <nav aria-label="Quick workspace actions" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {[
             {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
             {title:'New document',href:'/documents/new',Icon:FilePlus},
@@ -114,8 +122,8 @@ export default function EyraHome({ onSearch }) {
             {title:'Calendar',href:'/calendar',Icon:Calendar},
             {title:'All tools',href:'/tools',Icon:Zap},
           ].map(({title,href,Icon}) => (
-            <Link key={href} to={href} className="flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-              <Icon size={18} className="shrink-0 text-primary" aria-hidden="true" />
+            <Link key={href} to={href} className="premium-quick-action flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="premium-action-icon"><Icon size={20} className="shrink-0 text-primary" aria-hidden="true" /></span>
               <span>{title}</span>
             </Link>
           ))}
@@ -147,8 +155,8 @@ export default function EyraHome({ onSearch }) {
                 <button type="button" onClick={retryProfile} className="mt-3 text-xs font-semibold text-primary hover:underline">Try again</button>
               </div>
             ) : (
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="lg:col-span-2">
+              <div className="premium-recent-grid grid gap-6 lg:grid-cols-2">
+                <div className="premium-recent-projects lg:col-span-2">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-sm font-bold tracking-tight text-foreground">Active projects</h3>
                     <Link to="/projects" className="text-[11px] font-semibold text-muted-foreground hover:text-primary">View all</Link>
