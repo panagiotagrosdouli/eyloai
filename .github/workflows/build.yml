@@ -13,8 +13,9 @@ on:
       - main
 
 concurrency:
-  # Supersede stale PR work, but preserve exact-SHA push/manual evidence.
-  group: build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # Only supersede stale work for the same PR. Pushes are isolated by ref/SHA;
+  # manual runs have a unique ID and cannot replace pending push evidence.
+  group: build-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'latest' || github.event_name == 'push' && github.sha || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
