@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { confirmDiscoveryLibrarySave } from '../src/lib/discovery-library-handoff.mjs';
 
 const paper = { id: 'provider:paper', title: 'Fixture paper' };
-const receipt = { id: 'saved-1', user_id: 'owner-a', source_id: paper.id };
+const receipt = { id: '20000000-0000-4000-8000-000000000001', user_id: 'owner-a', source_id: paper.id };
 const identifyPaper = value => ({ sourceId: value.doi ? 'doi:' + value.doi.replace(/^https:\/\/doi\.org\//, '') : value.id || '' });
 
 function fixture(overrides = {}) {
@@ -60,4 +60,24 @@ test('session switch or navigation during a write suppresses the confirmation', 
 test('transport failure cannot become a success receipt', async () => {
   const { options } = fixture({ savePaper: async () => { throw new Error('offline'); } });
   await assert.rejects(confirmDiscoveryLibrarySave(options), /offline/);
+});
+
+test('receipt must identify a real-shaped saved-record UUID, not a provider ID or unsafe path', async () => {
+  for (const id of ['saved-1', 'provider:paper', '../login', ' ' + receipt.id, receipt.id + ' ', [receipt.id]]) {
+    const { options } = fixture({ savePaper: async () => ({ ...receipt, id }) });
+    await assert.rejects(confirmDiscoveryLibrarySave(options), /could not be verified/);
+  }
+});
+
+test('matching source_id must not hide a contradictory reported DOI', async () => {
+  const requested = { ...paper, doi: '10.1234/fixture' };
+  const saved = { ...receipt, source_id: 'doi:10.1234/fixture' };
+  for (const doi of ['10.1234/other', 'invalid DOI']) {
+    const { options } = fixture({ paper: requested, savePaper: async () => ({ ...saved, doi }) });
+    await assert.rejects(confirmDiscoveryLibrarySave(options), /could not be verified/);
+  }
+  for (const doi of ['', null, 'https://doi.org/10.1234/fixture']) {
+    const { options } = fixture({ paper: requested, savePaper: async () => ({ ...saved, doi }) });
+    assert.equal(await confirmDiscoveryLibrarySave(options), receipt.id);
+  }
 });
