@@ -435,3 +435,35 @@ test("CSV export neutralizes leading line feed spreadsheet injection", () => {
   assert.ok(csv.includes("\"'\n=SUM(A1:A1)\""));
   assert.ok(csv.includes('"ordinary"'));
 });
+
+
+test("all nine workbenches reject array-shaped records and case-equivalent record identities", () => {
+  for (const tool of Object.keys(WORKBENCH_TOOLS)) {
+    const row = { ...record(tool), id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+    const upper = { ...row, id: row.id.toUpperCase() };
+    const wrap = records => ({ product_workbench: { [tool]: { version: 1, records } } });
+    assert.throws(() => validateWorkbenchRecord(tool, Object.assign([], row)), /supported record identity/);
+    assert.throws(() => readWorkbench(wrap([row, upper]), tool), /Duplicate saved record/);
+    assert.throws(() => readWorkbench(wrap(Array(1)), tool), /supported record identity/);
+    assert.throws(() => readWorkbench({ product_workbench: { [tool]: Object.assign([], { version: 1, records: [row] }) } }, tool), /Unsupported saved workspace/);
+    assert.deepEqual(readWorkbench(wrap([upper]), tool).records, [upper]);
+  }
+});
+
+test("spaces and forms require literal project identities and form definitions", () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const row = record("spaces");
+  for (const project_ids of [Array(1), [id, id.toUpperCase()], [[id]]]) {
+    assert.throws(() => validateWorkbenchRecord("spaces", { ...row, project_ids }), /distinct owned projects/);
+  }
+  assert.deepEqual(validateWorkbenchRecord("spaces", { ...row, project_ids: [id.toUpperCase()] }).project_ids, [id.toUpperCase()]);
+  const many = Array.from({ length: 51 }, (_, i) => "aaaaaaaa-aaaa-4aaa-8aaa-" + String(i).padStart(12, "0"));
+  const records = [many.slice(0, 20), many.slice(20, 40), many.slice(40)].map((project_ids, i) => ({ ...row, id: many[i], project_ids }));
+  assert.throws(() => readWorkbench({ product_workbench: { spaces: { version: 1, records } } }, "spaces"), /50 distinct/);
+  const form = record("forms");
+  for (const value of [[form.definition], { toString: () => form.definition }, null]) {
+    assert.throws(() => parseFormDefinition(value), /must be text/);
+  }
+  const response = Object.assign([], { id, definition: form.definition, answers: { field_0: "Synthetic" } });
+  assert.throws(() => validateWorkbenchRecord("forms", { ...form, responses: [response] }), /unique IDs/);
+});
