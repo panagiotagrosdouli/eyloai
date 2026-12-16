@@ -1,0 +1,151 @@
+{
+  "datasetVersion": 1,
+  "datasetType": "synthetic_development",
+  "humanReviewed": false,
+  "cases": [
+    {
+      "id": "research-en",
+      "prompt": "Find publications about reproducibility",
+      "expected": "scientific_research"
+    },
+    {
+      "id": "research-el",
+      "prompt": "Βρες επιστημονικές δημοσιεύσεις για την παχυσαρκία",
+      "expected": "scientific_research"
+    },
+    {
+      "id": "research-greeklish",
+      "prompt": "Vres erevnites",
+      "expected": "scientific_research"
+    },
+    {
+      "id": "evidence-labeled",
+      "prompt": "Check the evidence for this paper",
+      "taskKind": "verify_evidence",
+      "expected": "evidence_verification"
+    },
+    {
+      "id": "evidence-supplied",
+      "prompt": "Does the supplied source support this claim?",
+      "taskKind": "verify_evidence",
+      "expected": "evidence_verification"
+    },
+    {
+      "id": "reason-labeled",
+      "prompt": "Compare these two arguments",
+      "taskKind": "reason",
+      "expected": "reasoning"
+    },
+    {
+      "id": "memory-eligible",
+      "prompt": "What do you remember about my preferences?",
+      "memoryEligible": true,
+      "expected": "memory_knowledge"
+    },
+    {
+      "id": "memory-ineligible",
+      "prompt": "What do you remember about my preferences?",
+      "expected": "master"
+    },
+    {
+      "id": "memory-el",
+      "prompt": "Τι θυμάσαι για εμένα;",
+      "memoryEligible": true,
+      "expected": "memory_knowledge"
+    },
+    {
+      "id": "learning-en",
+      "prompt": "List my courses and quizzes",
+      "expected": "learning"
+    },
+    {
+      "id": "learning-el",
+      "prompt": "Δείξε μου τα μαθήματα και τα κουίζ μου",
+      "expected": "learning"
+    },
+    {
+      "id": "data-labeled",
+      "prompt": "Analyze the supplied numerical dataset",
+      "taskKind": "analyze_data",
+      "expected": "scientific_data_analysis"
+    },
+    {
+      "id": "writing-labeled",
+      "prompt": "Revise the supplied abstract",
+      "taskKind": "draft_academic",
+      "expected": "academic_writing"
+    },
+    {
+      "id": "productivity-en",
+      "prompt": "List my notes and tasks",
+      "expected": "productivity"
+    },
+    {
+      "id": "productivity-el",
+      "prompt": "Δείξε μου τις σημειώσεις μου",
+      "expected": "productivity"
+    },
+    {
+      "id": "career-funding",
+      "prompt": "List my saved funding opportunities",
+      "expected": "career_funding"
+    },
+    {
+      "id": "mixed",
+      "prompt": "List my notes and funding opportunities",
+      "expected": "master"
+    },
+    {
+      "id": "ambiguous",
+      "prompt": "Can you help me think this through?",
+      "expected": "master"
+    },
+    {
+      "id": "write-project",
+      "prompt": "Create a project about reproducibility",
+      "expected": "master"
+    },
+    {
+      "id": "write-paper",
+      "prompt": "Save this paper to my Library",
+      "expected": "master"
+    },
+    {
+      "id": "quoted-only",
+      "prompt": "Explain the phrase “list my notes”",
+      "expected": "master"
+    },
+    {
+      "id": "conflicting-label",
+      "prompt": "List my notes",
+      "taskKind": "analyze_data",
+      "expected": "master"
+    },
+    {
+      "id": "memory-mixed",
+      "prompt": "Show my memory and notes",
+      "memoryEligible": true,
+      "expected": "master"
+    },
+    {
+      "id": "negative-read",
+      "prompt": "Do not list my notes",
+      "expected": "master"
+    },
+    {
+      "id": "definition-not-retrieval",
+      "prompt": "Explain what a grant is",
+      "expected": "master"
+    },
+    {
+      "id": "hypothetical-retrieval",
+      "prompt": "Suppose I had notes",
+      "expected": "master"
+    },
+    {
+      "id": "empty",
+      "prompt": "   ",
+      "expected": "master"
+    }
+  ]
+}
