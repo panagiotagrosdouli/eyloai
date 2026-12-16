@@ -3,14 +3,16 @@ import { searchAllPapersWithStatus } from '../src/lib/eyra-api.js';
 
 const [path, ...ids] = process.argv.slice(2);
 if (!path || !ids.length || new Set(ids).size !== ids.length) {
-  throw new Error('Specify a new snapshot file and distinct query IDs from queries.v1.json.');
+  throw new Error('Specify a new snapshot file and distinct query IDs from the selected query bank.');
 }
 const target = new URL(process.env.EYLO_LIVE_BASE_URL);
 if (target.href !== target.origin + '/' || !(target.protocol === 'https:' ||
     (target.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)))) {
   throw new Error('Expected an HTTPS origin or local HTTP server.');
 }
-const bank = JSON.parse(await readFile(new URL('../benchmarks/discovery/queries.v1.json', import.meta.url), 'utf8'));
+const bankVersion = process.env.EYLO_DISCOVERY_BANK || 'v1';
+if (!['v1', 'v2', 'anchors-v1'].includes(bankVersion)) throw new Error('EYLO_DISCOVERY_BANK must be v1, v2 or anchors-v1.');
+const bank = JSON.parse(await readFile(new URL('../benchmarks/discovery/queries.' + bankVersion + '.json', import.meta.url), 'utf8'));
 const selected = ids.map(id => {
   const item = bank.queries.find(entry => entry.id === id);
   if (!item) throw new Error('Unknown query ID: ' + id);
@@ -33,8 +35,8 @@ try {
     const { papers, source_status } = await searchAllPapersWithStatus(item.query, { ...settings, level: item.level });
     snapshot.queries.push({
       ...item, latency_ms: Math.round(performance.now() - start), source_status,
-      results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version }) =>
-        ({ id, doi, title, year, url, source_index, indexed_by, possible_publication_version })),
+      results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, authors, type, metadata_conflict, possible_publication_version }) =>
+        ({ id, doi, title, year, url, source_index, indexed_by, authors, type, metadata_conflict, possible_publication_version: possible_publication_version === true })),
     });
     // Stop on a gateway outage or quota refusal. Preserve the failed query for diagnosis.
     if (!source_status.some(source => source.status === 'available') ||
