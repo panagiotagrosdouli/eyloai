@@ -53,3 +53,24 @@ test('malformed requested PMC identities fail closed', () => {
     assert.throws(() => verifiedPmcArticleBody(doc(article([id('12345')])), value), /identity/);
   }
 });
+
+test('mixed qualified and namespace-prefixed articles are ambiguous in either order', () => {
+  const matching = article([id('12345')]);
+  const sibling = article([id('12346')]);
+  for (const all of [[matching, sibling], [sibling, matching]]) {
+    const xml = {
+      getElementsByTagName: name => name === 'article' ? [matching] : [],
+      getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? all : [],
+    };
+    assert.throws(() => verifiedPmcArticleBody(xml, 'PMC12345'), /identity could not be verified/);
+  }
+});
+
+test('preserves rejection of a single namespace-prefixed primary article', () => {
+  const matching = article([id('12345')]);
+  const xml = {
+    getElementsByTagName: () => [],
+    getElementsByTagNameNS: (namespace, name) => namespace === '*' && name === 'article' ? [matching] : [],
+  };
+  assert.throws(() => verifiedPmcArticleBody(xml, 'PMC12345'), /identity could not be verified/);
+});
