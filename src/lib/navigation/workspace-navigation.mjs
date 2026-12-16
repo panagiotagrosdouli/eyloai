@@ -48,11 +48,22 @@ const label = path => path === '/home' ? 'Home'
 const result = (crumbs, backPath) => ({
   visible: true, crumbs, backPath, backLabel: label(backPath)
 });
-export function getWorkspaceNavigation(pathname) {
+export function getWorkspaceNavigation(pathname, search = '') {
   const path = typeof pathname === 'string' ? pathname : '/home';
   if (path === '/home' || path === '/search') return {
     visible:false, crumbs:[], backPath:'/home', backLabel:'Home'
   };
+  // A direct scoped Library link has no history entry to return to. Only a
+  // single syntactically valid database UUID may become its project parent.
+  // The destination still performs its existing account/record authorization.
+  if (path === '/library' && typeof search === 'string') {
+    const scopes = new URLSearchParams(search).getAll('project_id');
+    const id = scopes.length === 1 ? scopes[0] : '';
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      const projectPath = '/projects/' + id;
+      return result([{label:'My workspace',path:'/projects'}, {label:'Project',path:projectPath}, {label:'Library',path:null}],projectPath);
+    }
+  }
   const project = /^\/projects\/([^/]+)(?:\/(.*))?$/.exec(path);
   if (project) {
     const projectPath = '/projects/' + project[1];
