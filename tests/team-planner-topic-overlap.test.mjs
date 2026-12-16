@@ -22,6 +22,16 @@ test('missing or malformed topics do not become evidence of unsuitability or fit
     { openalex_topics: [topic('Climate', 'invalid'), topic('  ')] },
     { openalex_topics: [topic('Climate')] },
   ], [{ role: 'Research lead', key_skills: [{ invented: 'Climate' }] }]);
-  assert.deepEqual(result.map(row => row.topic_overlap.status), ['unavailable', 'unavailable', 'no_overlap']);
+  assert.deepEqual(result.map(row => row.topic_overlap.status), ['unavailable', 'unavailable', 'role_terms_unavailable']);
   assert.deepEqual(annotateTeamCandidates(null, null), []);
+});
+
+test('no comparable proposed role terms are distinct from a genuine zero literal overlap', () => {
+  const rows = [{ openalex_topics: [topic('Climate')] }];
+  for (const roles of [null, [], [{ role: 'Research lead', key_skills: ['AI', 'and'] }], [{ role: ' ', key_skills: ['Climate'] }]]) {
+    assert.deepEqual(annotateTeamCandidates(rows, roles)[0].topic_overlap,
+      { status: 'role_terms_unavailable', roleMatches: [] });
+  }
+  assert.equal(annotateTeamCandidates(rows, [{ role: 'Genomics lead' }])[0].topic_overlap.status, 'no_overlap');
+  assert.equal(annotateTeamCandidates(rows, [{ role: 'Research lead' }, { role: 'Climate lead' }])[0].topic_overlap.status, 'overlap');
 });
