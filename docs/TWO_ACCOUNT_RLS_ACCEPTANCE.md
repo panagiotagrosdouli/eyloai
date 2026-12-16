@@ -18,7 +18,7 @@ Run only in an approved staging or production-matching test environment:
 node scripts/verify-rls-two-accounts.mjs
 ```
 
-The harness signs in two distinct accounts and tests owner-scoped reads versus cross-user reads across profiles and all30 canonical export collections. Missing or one-sided owner fixtures are inconclusive and exit2; they never produce a successful isolation result. Authentication uses public credentials and the disposable users' bearers only. Production targets, secret/service-role public keys, mismatched refs and duplicate account emails fail before network requests.
+The harness signs in two distinct accounts and tests owner-scoped reads versus cross-user reads across profiles and all30 canonical export collections. Missing or one-sided owner fixtures are inconclusive and exit2; they never produce a successful isolation result. Authentication uses public credentials and the disposable users' bearers only. Each session is independently verified through Auth, redirects are refused, upstream response bodies are never printed, and only the sessions created for this invocation are signed out locally. A failed identity proof or session cleanup prevents an acceptance verdict. Production targets, secret/service-role public keys, mismatched refs and duplicate account emails fail before network requests.
 
 ## What remains unverified
 

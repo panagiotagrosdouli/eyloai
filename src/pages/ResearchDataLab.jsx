@@ -404,6 +404,7 @@ function OwnedResearchDataLab({ user }) {
   const loadGenerationRef = useRef(0);
   useEffect(() => () => { loadGenerationRef.current += 1; }, []);
   const [dataset, setDataset] = useState(null);
+  const [datasetRevision, setDatasetRevision] = useState(0);
   const [filename, setFilename] = useState('');
   const [fileDigest, setFileDigest] = useState(null);
   const [fileBytes, setFileBytes] = useState(0);
@@ -418,7 +419,7 @@ function OwnedResearchDataLab({ user }) {
   const [catalogSnapshot, setCatalogSnapshot] = useState({ owner: '', entries: [] });
   const [confidenceLevel, setConfidenceLevel] = useState(0.95);
   const [testColumn, setTestColumn] = useState('');
-  const [testNullMean, setTestNullMean] = useState('0');
+  const [testNullMean, setTestNullMean] = useState('');
   const [catalogError, setCatalogError] = useState('');
   const [catalogStatus, setCatalogStatus] = useState('');
   const [confirmCatalogClear, setConfirmCatalogClear] = useState(false);
@@ -526,6 +527,17 @@ function OwnedResearchDataLab({ user }) {
   const barStep = plottedRows.length ? plot.width / plottedRows.length : plot.width;
   const barWidth = Math.max(2, Math.min(28, barStep * 0.7));
 
+  // A new file is a new analysis context, even when its name or headers match.
+  // Keep the user's disclosure threshold and shared confidence-level preference.
+  const resetDatasetAnalysis = () => {
+    setDatasetRevision(revision => revision + 1);
+    setTestColumn('');
+    setTestNullMean('');
+    setComparisonColumns([]);
+    setFigureLabels({ title: '', yAxisLabel: '' });
+    setFigureError('');
+  };
+
   const loadFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -555,9 +567,7 @@ function OwnedResearchDataLab({ user }) {
       setFileBytes(rawBytes.byteLength);
       setFileDigest(digest);
       setDigestError(fingerprintError);
-      setComparisonColumns([]);
-      setFigureLabels({ title: '', yAxisLabel: '' });
-      setFigureError('');
+      resetDatasetAnalysis();
       setChartColumn(firstNumeric);
     } catch (cause) {
       if (generation === loadGenerationRef.current) {
@@ -578,9 +588,7 @@ function OwnedResearchDataLab({ user }) {
     setFileBytes(0);
     setDigestError('');
     setChartColumn('');
-    setFigureLabels({ title: '', yAxisLabel: '' });
-    setFigureError('');
-    setComparisonColumns([]);
+    resetDatasetAnalysis();
     setError('');
     if (inputRef.current) inputRef.current.value = '';
   };
@@ -595,6 +603,7 @@ function OwnedResearchDataLab({ user }) {
   };
 
   const exportOneSampleTest = () => {
+    if (!oneSampleTest.available) return;
     downloadCsv(exportOneSampleTTestCsv(oneSampleTest), 'research-one-sample-t-test.csv');
   };
 
@@ -759,7 +768,8 @@ function OwnedResearchDataLab({ user }) {
           </label>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">Limits: 5 MB, {numberFormat.format(DATA_LAB_LIMITS.rows)} rows, {DATA_LAB_LIMITS.columns} columns. No formulas are executed.</p>
-        {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}{dataset ? ' The previous dataset and its analysis settings remain loaded.' : ''}</p>}
+        {loading && dataset && <p role="status" className="mt-3 text-sm text-muted-foreground">Reading a replacement file. The analysis below still belongs to the currently loaded CSV.</p>}
         {dataset && <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-foreground"><FileSpreadsheet size={16} className="text-primary" aria-hidden="true" />{filename} · {numberFormat.format(dataset.rows.length)} rows · {dataset.headers.length} columns</p>}
         {dataset && (
           <div className="mt-3 rounded-lg border border-border p-3 text-xs">
@@ -778,7 +788,7 @@ function OwnedResearchDataLab({ user }) {
         )}
       </section>
 
-      {dataset && !loading && fileDigest && <ResearchNotebookExport sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
+      {dataset && !loading && fileDigest && <ResearchNotebookExport key={datasetRevision} sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
       <ResearchPowerPlanner />
       <ResearchAllocationPlanner />
       <ResearchClusterPlanner />
@@ -842,7 +852,7 @@ function OwnedResearchDataLab({ user }) {
       </section>
 
       {dataset && (
-        <>
+        <React.Fragment key={datasetRevision}>
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="summary-title">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -960,7 +970,7 @@ function OwnedResearchDataLab({ user }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 id="one-sample-test-title" className="text-lg font-semibold">One-sample mean test</h2>
-                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Compare one numeric sample mean with a specified null value using a two-sided Student’s t test.</p>
+                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Compare one numeric sample mean with a specified null value using a two-sided Student’s t test. Enter the null mean for this dataset before interpreting or exporting the result.</p>
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -973,7 +983,7 @@ function OwnedResearchDataLab({ user }) {
                   Null mean (H₀)
                   <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
                 </label>
-                <button type="button" onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                <button type="button" disabled={!oneSampleTest.available} onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
                   <Download size={15} aria-hidden="true" /> Export test CSV
                 </button>
               </div>
@@ -1003,7 +1013,7 @@ function OwnedResearchDataLab({ user }) {
           <MannWhitneyTest dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} />
           <LinearRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
           <LogisticRegression dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} datasetFingerprint={fileDigest} />
-          <CommonEffectMetaAnalysis key={filename + ':' + (fileDigest || '')} dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
+          <CommonEffectMetaAnalysis dataset={dataset} numericColumns={numericColumns} minimumCellSize={minimumCellSize} confidenceLevel={confidenceLevel} />
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="comparison-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1233,7 +1243,7 @@ function OwnedResearchDataLab({ user }) {
               </table>
             </div>
           </section>
-        </>
+        </React.Fragment>
       )}
     </main>
   );
