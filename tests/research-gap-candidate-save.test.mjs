@@ -60,3 +60,14 @@ test('refuses missing/unowned projects and cannot overwrite an existing candidat
     projectId: 'owner-project', gap, selectedPapers: papers, recordedAt: at,
   }), /20-candidate/);
 });
+
+test('persistence refuses duplicate bibliographic identities before any project access', async () => {
+  const duplicates = [{id:'a',doi:'10.1234/fixture'}, {id:'b',source_id:'doi:10.1234/FIXTURE'}];
+  assert.throws(() => buildSavedGapCandidate(gap, duplicates, at), /same DOI/);
+  let reads = 0;
+  let writes = 0;
+  const entities = { Project: { get: async () => { reads++; }, updateIfUnchanged: async () => { writes++; } } };
+  await assert.rejects(() => saveResearchGapCandidate({entities,projectId:'project',gap,selectedPapers:duplicates,recordedAt:at}), /same DOI/);
+  assert.equal(reads,0);
+  assert.equal(writes,0);
+});

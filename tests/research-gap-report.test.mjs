@@ -30,3 +30,30 @@ test('candidate prose rejects unknown citation identifiers even with valid sourc
     for(const citation of ['[P9]','[P0]','[R1]','[F1]']) assert.throws(()=>validateGapReport({gaps:[{...supported,[field]:'Unknown '+citation}]},papers),/source reference/);
   }
 });
+
+test('gap analysis refuses duplicate publication DOI aliases even with distinct saved row IDs', () => {
+  const a = { id: 'a', doi: '10.1234/Fixture.A' };
+  const b = { id: 'b', url: 'https://doi.org/10.1234/fixture.a' };
+  assert.throws(() => validateGapSourceSet([a,b]), /same DOI/);
+  assert.throws(() => validateGapReport({ gaps: [gap] }, [a,b]), /same DOI/);
+  assert.throws(() => validatePaperComparison({}, [a,b]), /same DOI/);
+  assert.throws(() => validateGapSourceSet([a,{ id:'b', source_id:'doi:10.1234/fixture.a' }]), /same DOI/);
+  assert.throws(() => validateGapSourceSet([a,{ id:'b', DOI:'10.1234/FIXTURE.A' }]), /same DOI/);
+  assert.throws(() => validateGapSourceSet([a,{ id:'b', doi:'10.1234/fixture.a', url:'https://doi.org/10.1234/different' }]), /conflicting recorded DOIs/);
+});
+
+test('same titles or different publication identifiers are not automatic study duplicates', () => {
+  const title = 'Synthetic shared title';
+  assert.doesNotThrow(() => validateGapSourceSet([
+    { id:'preprint', title, doi:'10.48550/arxiv.2407.21348' },
+    { id:'journal', title, doi:'10.1234/fixture' },
+  ]));
+  assert.doesNotThrow(() => validateGapSourceSet([{id:'a',title},{id:'b',title}]));
+  assert.doesNotThrow(() => validateGapSourceSet([{id:'a',doi:'10.1234/x',source_id:'doi:10.1234/x',url:'https://doi.org/10.1234/x'},{id:'b'}]));
+});
+
+test('missing slots, padded IDs and duplicate saved IDs fail before analysis', () => {
+  for (const records of [[{id:'a'}, , {id:'b'}], [{id:'a'},{id:' a '}], [{id:'a'},{id:'a'}], [{id:'a'},null]]) {
+    assert.throws(() => validateGapSourceSet(records), /distinct saved publications/);
+  }
+});

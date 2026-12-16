@@ -27,7 +27,9 @@ test('Library has its own selected state rather than a second active My workspac
 test('compact desktop navigation retains text for assistive technology and focus styling', () => {
   assert.match(layout, /title=\{item\.label\}/);
   assert.match(layout, /sr-only xl:not-sr-only/);
-  assert.match(layout, /focus-visible:outline-primary xl:gap-2/);
+  assert.match(layout, /premium-sidebar-link/);
+  assert.match(layout, /premium-sidebar-label/);
+  assert.match(layout, /aria-label=\{sidebarCollapsed \? 'Expand workspace sidebar' : 'Collapse workspace sidebar'\}/);
 });
 
 test('command search has a visible trigger at every desktop and mobile breakpoint', () => {
@@ -44,4 +46,23 @@ test('compact desktop actions preserve accessible names and expand text at xl', 
   assert.match(layout, /<span className="sr-only xl:not-sr-only">Ask EYRA<\/span>/);
   assert.match(layout, /aria-label="Sign out of EYLO"/);
   assert.match(layout, /<span className="sr-only xl:not-sr-only">\{signingOut \? 'Signing out…' : 'Sign out'\}<\/span>/);
+});
+
+
+test('desktop rail is a real collapsible workspace sidebar and preserves mobile navigation', () => {
+  const css = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
+  assert.match(layout, /id="desktop-workspace-sidebar"/);
+  assert.match(layout, /data-sidebar-collapsed=\{sidebarCollapsed/);
+  assert.match(css, /position:fixed; z-index:55; inset:0 auto 0 0/);
+  assert.match(css, /margin-left:var\(--premium-sidebar-width\)/);
+  assert.match(css, /data-sidebar-collapsed="true"/);
+  assert.match(css, /@container \(min-width:850px\)/);
+});
+
+test('desktop sidebar markup activates the fixed and collapsible stylesheet contract', () => {
+  const sidebar = layout.match(/<nav id="desktop-workspace-sidebar" className="([^"]+)"/)?.[1];
+  assert.ok(sidebar, 'desktop navigation is present');
+  assert.ok(sidebar.split(/\s+/).includes('premium-sidebar'), 'markup must match the stylesheet root class');
+  const css = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
+  assert.match(css, /\.eylo-premium-shell \.premium-sidebar\s*\{\s*position:fixed;/);
 });

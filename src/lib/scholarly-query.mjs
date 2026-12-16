@@ -1,3 +1,4 @@
+import { exactEuropePmcQuery } from './citation-pubmed-identity.mjs';
 // Provider-native Boolean syntax. The original user query remains the ranking
 // criterion; retrieval alternatives do not change relevance/acceptance gates.
 const STOP = new Set([
@@ -47,6 +48,8 @@ export function scholarlyQueryTerms(query) {
   ].filter((term) => !STOP.has(term));
 }
 export function buildScholarlyQuery(provider, query) {
+  const exact = provider === 'europe_pmc' ? exactEuropePmcQuery(query) : '';
+  if (exact) return exact;
   const terms = scholarlyQueryTerms(query);
   if (!terms.length) return query;
   if (provider === "crossref") return terms.join(" ");

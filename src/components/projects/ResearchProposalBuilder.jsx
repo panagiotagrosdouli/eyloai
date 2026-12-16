@@ -281,7 +281,7 @@ export default function ResearchProposalBuilder({ project, savedPapers, onProjec
       await saveGrantContext(context);
       setMessage('Call requirements extracted with source quotes and saved for researcher review. No proposal has been generated.');
     } catch (failure) {
-      setError(failure?.code === 'ENTITY_CONFLICT' ? 'This project changed in another session. Reload before saving call intake.' : 'Call extraction or its source-quote check failed. Review the document text and try again.');
+      setError(failure?.code === 'ENTITY_CONFLICT' ? 'This project changed in another session. Reload before saving call intake.' : failure?.message === 'grant_required_sections_limit' ? 'This call exceeds the supported structure of 30 distinct proposal sections, each with a heading of at most 200 characters. No truncated requirements were saved. Review the official call and use a supported workflow without omitting mandatory sections.' : 'Call extraction or its source-quote check failed. Review the document text and try again.');
     } finally { setExtractingCall(false); setGenerating(false); }
   };
 

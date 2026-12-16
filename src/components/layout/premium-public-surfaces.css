@@ -1,0 +1,26 @@
+/* ATHENA — shared navy identity for public discovery and landing. */
+.premium-public-discovery .premium-public-search { padding:clamp(1rem,4vw,2.5rem); text-align:left; border-radius:1.5rem; border:1px solid var(--company-border); background:var(--company-soft); }
+.premium-public-discovery .premium-public-search h1 { margin-inline:0; color:var(--company-ink); font-size:clamp(2rem,4vw,3.75rem); line-height:1.12; }
+.premium-public-search-form { padding:clamp(1rem,3vw,1.75rem); background:var(--company-surface); border:1px solid var(--company-border); border-radius:1.125rem; box-shadow:0 12px 32px -26px #102b4944; }
+.premium-public-discovery .premium-public-results-banner { border-left:4px solid var(--company-action); background:var(--company-tint); }
+.premium-public-results-banner h1 { color:var(--company-ink); overflow-wrap:anywhere; }
+.premium-public-results-banner .text-slate-400 { color:var(--company-muted); }
+.premium-public-results-banner button.text-white { color:var(--company-ink); border-color:var(--company-border); background:var(--company-surface); }
+.premium-public-discovery .premium-public-paper-list { grid-template-columns:minmax(0,1fr); gap:.875rem; }
+.premium-public-paper { border-radius:1.125rem; border-left:3px solid var(--company-action); padding:clamp(1rem,3vw,1.5rem); min-width:0; box-shadow:0 12px 30px -27px #102b4944; }
+.premium-public-paper .premium-public-paper-title { font-family:var(--font-heading); font-weight:650; font-size:clamp(1.05rem,2vw,1.3rem); line-height:1.4; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.premium-public-paper p { overflow-wrap:anywhere; }
+.premium-public-paper-footer { border-top:1px solid var(--company-border); padding-top:1rem; }
+.premium-public-paper-footer button { min-height:2.75rem; }
+.premium-landing .premium-landing-hero { background:var(--company-soft); border-bottom:1px solid var(--company-border); }
+.premium-landing .premium-landing-hero > div { padding-block:clamp(2rem,5vw,5rem); }
+.premium-landing .premium-landing-hero h1 { font-weight:650; letter-spacing:-.06em; }
+.premium-landing-preview { min-width:0; padding:clamp(.75rem,2vw,1.5rem); border-radius:1.5rem; background:#102b49; }
+.premium-landing-preview figure { padding-block:0; }
+.premium-landing-preview figure > div[aria-hidden="true"] { display:none; }
+.premium-preview-caption { color:#d5e5f5; font-size:.75rem; padding:.75rem .25rem 0; line-height:1.45; }
+@media (max-width:639px) {
+  .premium-public-paper-footer > div { flex-wrap:wrap; max-width:100%; }
+  .premium-public-search-form { min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) { .premium-public-paper { transition:none; } }

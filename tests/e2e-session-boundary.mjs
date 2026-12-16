@@ -183,7 +183,13 @@ try {
     const researchPage = await context.newPage();
     researchPage.on('pageerror', error => errors.push(error.message));
     await researchPage.goto(origin + '/search');
-    await researchPage.getByText('Create research project', { exact: true }).waitFor({ state: 'attached' });
+    const projectEntry = researchPage.getByRole('link', { name: 'Create research project', exact: true });
+    const assertProjectEntry = async () => {
+      await projectEntry.waitFor({ state: 'visible' });
+      assert.equal(await projectEntry.count(), 1, 'Exactly one responsive project entry is accessible');
+      assert.equal(await projectEntry.getAttribute('href'), '/projects?new=1');
+    };
+    await assertProjectEntry();
     await researchPage.evaluate(async ownerIds => {
       const { discoveryBrowserScope, writeDiscoveryBrowserList } =
         await import('/src/lib/discovery-browser-storage.mjs');
@@ -200,7 +206,7 @@ try {
         JSON.stringify([{ title: 'Unscoped legacy private research' }]));
     }, users.map(user => user.id));
     await researchPage.reload();
-    await researchPage.getByText('Create research project', { exact: true }).waitFor({ state: 'attached' });
+    await assertProjectEntry();
     const openSaved = () => researchPage.locator('button:visible').filter({ hasText: /saved/i }).first().click();
     await openSaved();
     await researchPage.getByRole('heading', { name: 'B-only research paper' }).waitFor();
@@ -222,7 +228,16 @@ try {
       const result = await requireSupabase().auth.signOut();
       if (result.error) throw result.error;
     });
-    await researchPage.getByText('Save a paper from your research results to see it here.').waitFor();
+    const guestSaved = researchPage.getByRole('region', { name: 'Saved papers', exact: true });
+    await guestSaved.getByText('Bookmark a paper from your research results to see it here.', { exact: true }).waitFor({ state: 'visible' });
+    const guestEntry = researchPage.getByRole('link', { name: 'Save research', exact: true });
+    await guestEntry.waitFor({ state: 'visible' });
+    assert.equal(await guestEntry.count(), 1);
+    const guestSignup = new URL(await guestEntry.getAttribute('href'), origin);
+    assert.equal(guestSignup.pathname, '/register');
+    assert.equal(new URL(guestSignup.searchParams.get('from'), origin).pathname, '/projects');
+    assert.equal(await researchPage.getByRole('link', { name: 'Open Library', exact: true }).count(), 0);
+    assert.equal(await researchPage.getByText('Unscoped legacy private research').count(), 0);
     assert.equal(await researchPage.getByRole('heading', { name: 'A-only research paper' }).count(), 0);
     assert.equal(await researchPage.getByRole('heading', { name: 'B-only research paper' }).count(), 0);
     await researchPage.close();
