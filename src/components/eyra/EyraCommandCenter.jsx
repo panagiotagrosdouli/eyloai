@@ -917,7 +917,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
 
           <div className="premium-eyra-body">
               <aside className="premium-eyra-history" aria-label="Conversation history and tools">
-                <details className="premium-eyra-history-disclosure group min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
+                <details className="group premium-eyra-history-disclosure min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                     <History size={16} aria-hidden="true" />
                     <span className="truncate">History &amp; tools</span>
@@ -992,7 +992,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
           <div ref={conversationScrollRef} className="premium-eyra-transcript relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
             <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
               {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
-                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome premium-eyra-welcome relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
+                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative premium-eyra-welcome mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
                   <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
                   <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
