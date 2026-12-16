@@ -191,14 +191,15 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
       });
 
       if (!isCurrent()) return;
-      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
-      if (!isCurrent()) return;
       const draft = normalizeTeamPlanningDraft(result);
-      setTeam({
+      const preparedTeam = {
         ...draft,
         candidate_researchers: annotateTeamCandidates(researchers, draft.dream_team),
         candidate_institutions: institutions,
-      });
+      };
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent()) return;
+      setTeam(preparedTeam);
     } catch (error) {
       if (isCurrent()) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
