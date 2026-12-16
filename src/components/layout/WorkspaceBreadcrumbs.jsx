@@ -6,10 +6,10 @@ import { getWorkspaceNavigation } from '@/lib/navigation/workspace-navigation.mj
 
 // Browser back is never required: a direct deep link has a predictable parent.
 export default function WorkspaceBreadcrumbs() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const previousHref = useWorkspacePreviousHref();
   const discardDirectEntry = useWorkspaceFallbackBack();
-  const navigation = getWorkspaceNavigation(pathname);
+  const navigation = getWorkspaceNavigation(pathname, search);
   if (!navigation.visible) return null;
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 pt-4 sm:px-8">
@@ -20,14 +20,14 @@ export default function WorkspaceBreadcrumbs() {
         <ArrowLeft size={15} aria-hidden="true" />
         {previousHref ? 'Back' : 'Back to ' + navigation.backLabel}
       </Link>
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+      <nav aria-label="Breadcrumb" className="min-w-0 basis-full sm:flex-1">
         <ol className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <li><Link to="/home" className="inline-flex min-h-8 items-center hover:text-primary">Home</Link></li>
+          <li><Link to="/home" className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Home</Link></li>
           {navigation.crumbs.map((crumb, index) => (
-            <li key={index} className="inline-flex min-h-8 items-center gap-2">
+            <li key={index} className="inline-flex min-h-11 min-w-0 items-center gap-2">
               <span aria-hidden="true">/</span>
               {crumb.path
-                ? <Link to={crumb.path} className="inline-flex min-h-8 items-center hover:text-primary">{crumb.label}</Link>
+                ? <Link to={crumb.path} className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{crumb.label}</Link>
                 : <span aria-current="page" className="font-medium text-foreground">{crumb.label}</span>}
             </li>
           ))}
