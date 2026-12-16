@@ -116,3 +116,35 @@
 @media (prefers-reduced-motion:reduce) {
   .eylo-premium-shell .premium-sidebar-link, .eylo-premium-shell .premium-quick-action { transition:none; transform:none; }
 }
+
+/* Slice 2 — dedicated EYRA conversation workspace. */
+.premium-eyra-dialog { --premium-dialog-rail:17rem; border-radius:1.5rem; }
+.premium-eyra-dialog .premium-eyra-header { background:hsl(var(--card)); }
+.premium-eyra-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
+.premium-eyra-history { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.5rem; padding:.625rem; background:hsl(var(--card)); border-bottom:1px solid hsl(var(--border)); flex-shrink:0; max-height:32dvh; overflow-y:auto; }
+.premium-eyra-history-disclosure { min-width:0; }
+.premium-eyra-history-content { overflow-wrap:anywhere; }
+.premium-eyra-conversation { display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; }
+.premium-eyra-dialog .premium-eyra-transcript { background:hsl(var(--muted) / .32); }
+.premium-eyra-dialog .premium-eyra-welcome { background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-radius:1.5rem; padding:clamp(1rem,3vw,2rem); box-shadow:0 12px 32px -28px hsl(var(--foreground) / .3); }
+.premium-eyra-dialog .premium-eyra-compose-dock { background:hsl(var(--card)); max-height:48dvh; overflow-y:auto; }
+.premium-eyra-dialog .premium-eyra-composer { border:1px solid hsl(var(--border)); box-shadow:0 8px 24px -20px hsl(var(--foreground) / .25); border-radius:1rem; background:hsl(var(--background)); }
+.premium-message-eyra { border-radius:1rem!important; background:hsl(var(--card))!important; box-shadow:none!important; }
+.premium-message-user { border-radius:1rem 1rem .25rem 1rem!important; overflow-wrap:anywhere; }
+.premium-source-panel { border-left:3px solid hsl(var(--primary) / .65); background:hsl(var(--card)); }
+@media (min-width:1024px) {
+  .premium-eyra-dialog { width:min(1280px,calc(100vw - 3rem))!important; height:calc(100dvh - 2rem)!important; max-height:1000px; }
+  .premium-eyra-body { display:grid; grid-template-columns:var(--premium-dialog-rail) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .premium-eyra-history { display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; max-height:none; min-height:0; overflow-y:auto; border-bottom:0; border-right:1px solid hsl(var(--border)); padding:1rem; }
+  .premium-eyra-history-disclosure { flex:none!important; }
+  .premium-eyra-history-content { max-height:none!important; }
+  .premium-eyra-history-content :is(button,select) { max-width:100%; overflow-wrap:anywhere; }
+  .premium-eyra-history-disclosure summary > span:last-child { display:none; }
+  .premium-eyra-dialog .premium-eyra-compose-dock { max-height:42dvh; }
+}
+@media (max-width:639px) {
+  .premium-eyra-dialog { border-radius:0; }
+  .premium-eyra-history > button { font-size:.6875rem; padding-inline:.5rem; }
+  .premium-eyra-history-disclosure summary { padding-inline:.5rem; }
+}
+@media (prefers-reduced-motion:reduce) { .premium-message { transition:none; } }
