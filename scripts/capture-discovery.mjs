@@ -11,7 +11,7 @@ if (target.href !== target.origin + '/' || !(target.protocol === 'https:' ||
   throw new Error('Expected an HTTPS origin or local HTTP server.');
 }
 const bankVersion = process.env.EYLO_DISCOVERY_BANK || 'v1';
-if (!['v1', 'v2'].includes(bankVersion)) throw new Error('EYLO_DISCOVERY_BANK must be v1 or v2.');
+if (!['v1', 'v2', 'anchors-v1'].includes(bankVersion)) throw new Error('EYLO_DISCOVERY_BANK must be v1, v2 or anchors-v1.');
 const bank = JSON.parse(await readFile(new URL('../benchmarks/discovery/queries.' + bankVersion + '.json', import.meta.url), 'utf8'));
 const selected = ids.map(id => {
   const item = bank.queries.find(entry => entry.id === id);

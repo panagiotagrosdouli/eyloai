@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { diagnoseDiscoveryQuery } from '../scripts/lib/discovery-diagnostics.mjs';
+import { canonicalRecordId, evaluateQuery } from '../scripts/lib/discovery-metrics.mjs';
+import { diagnoseDiscoveryQuery, summarizeKnownItems } from '../scripts/lib/discovery-diagnostics.mjs';
 
 test('historical COM-01 exposes partial coverage and repeated title without inferring relevance', async () => {
   const snapshot = JSON.parse(await readFile(new URL('../benchmarks/discovery/2026-12-14/COM-01.json', import.meta.url), 'utf8'));
@@ -55,4 +56,48 @@ test('known item rank distinguishes exact identifier hit, miss and not applicabl
   assert.equal(diagnoseDiscoveryQuery({ results: [real] }).known_item_rank_at_10, null);
   const doiAnchor = { doi: '10.1234/fixture' };
   assert.equal(diagnoseDiscoveryQuery({ results: [{ doi: '10.1234/FIXTURE' }], anchor: doiAnchor }).known_item_rank_at_10, 1);
+});
+
+test('known item failure, degraded miss, and complete miss have different denominators', () => {
+  const anchor = { doi: '10.1234/fixture' };
+  const yes = { id: 'a', status: 'available' };
+  const no = { id: 'b', status: 'unavailable' };
+  const result = { doi: '10.1234/fixture' };
+  const d = (results, source_status) => diagnoseDiscoveryQuery({ results, source_status, anchor });
+  const rows = [d([result], [yes]), d([], [yes]), d([], [yes,no]), d([], [no]), d([result], [yes,no])];
+  assert.deepEqual(rows.map(r => r.known_item_status), ['hit','miss','indeterminate_miss','not_evaluable','hit']);
+  assert.equal(rows[3].known_item_rank_at_10, null);
+  const summary = summarizeKnownItems(rows);
+  assert.equal(summary.anchors_attempted, 5);
+  assert.equal(summary.complete_provider_queries, 2);
+  assert.equal(summary.hit_rate_at_10, 0.5);
+  assert.equal(summary.mrr_at_10, 0.5);
+  assert.equal(summarizeKnownItems([rows[3]]).mrr_at_10, null);
+});
+
+test('frozen synthetic comparative pool and operational diagnostics stay separate', () => {
+  const a = { id: 'synthetic-a', title: 'Synthetic A' };
+  const b = { id: 'synthetic-b', title: 'Synthetic B' };
+  const c = { id: 'synthetic-c', title: 'Synthetic C' };
+  const candidate_pool = [a,b,c];
+  const judgments = candidate_pool.map((r,i) => ({record_id: canonicalRecordId(r), grade: [1,2,2][i]}));
+  const results = [a,b,a];
+  const score = evaluateQuery({results,candidate_pool,judgments});
+  const diagnostics = diagnoseDiscoveryQuery({results,candidate_pool});
+  assert.equal(score.precision_at_5, 0.2);
+  assert.equal(score.precision_at_10, 0.1);
+  assert.ok(Math.abs(score.ndcg_at_10 - 0.5364180057596336) < 1e-12);
+  assert.equal(diagnostics.exact_identity_duplicates, score.duplicates_at_10);
+  assert.equal('precision_at_5' in diagnostics, false);
+  assert.throws(() => evaluateQuery({results,candidate_pool,judgments: judgments.slice(0,2)}));
+});
+
+test('expanded anchor bank is separate, 15 unique IDs and three per discipline', async () => {
+  const bank = JSON.parse(await readFile(new URL('../benchmarks/discovery/queries.anchors-v1.json', import.meta.url), 'utf8'));
+  assert.equal(bank.queries.length, 15);
+  assert.equal(new Set(bank.queries.map(q => q.id)).size, 15);
+  assert.equal(new Set(bank.queries.map(q => q.anchor.doi || q.anchor.arxiv)).size, 15);
+  for (const domain of ['medicine','engineering','computer_science','natural_sciences','social_sciences']) {
+    assert.equal(bank.queries.filter(q => q.domain === domain).length, 3);
+  }
 });

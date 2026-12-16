@@ -42,10 +42,20 @@ export function diagnoseDiscoveryQuery(query) {
     throw new Error('Invalid source status.');
   }
   const available = sources?.filter(s => s.status === 'available').length ?? null;
+  const rank = anchorRank(top, query.anchor);
+  const coverage = available === null ? 'unknown' : available === 0 ? 'outage' : available === sources.length ? 'complete' : 'partial';
+  const knownItemStatus = rank === null ? 'not_applicable' : coverage === 'outage' ? 'not_evaluable' : rank > 0 ? 'hit' : coverage === 'complete' ? 'miss' : 'indeterminate_miss';
   const flagsRecorded = top.filter(r => typeof r.possible_publication_version === 'boolean').length;
   return {
     query_id: query.id,
-    known_item_rank_at_10: anchorRank(top, query.anchor),
+    domain: query.domain ?? null,
+    intent: query.intent ?? null,
+    provider_coverage: coverage,
+    known_item_status: knownItemStatus,
+    known_item_rank_at_10: coverage === 'outage' ? null : rank,
+    known_item_reciprocal_rank_at_10: coverage === 'complete' && rank !== null ? (rank ? 1 / rank : 0) : null,
+    source_diversity_at_10: new Set(top.map(r => r.source_index).filter(Boolean)).size,
+    zero_result_search: coverage === 'complete' ? top.length === 0 : null,
     returned_top10: top.length,
     exact_identity_duplicates: top.length - ids.size,
     same_title_distinct_identity_groups: [...titleGroups.values()].filter(g => g.size > 1).length,
@@ -57,5 +67,22 @@ export function diagnoseDiscoveryQuery(query) {
     rate_limited_providers: sources?.filter(s => s.error_status === 429 || s.error_code === 'DISCOVERY_RATE_LIMITED').map(s => s.id) ?? null,
     latency_ms: Number.isFinite(query.latency_ms) && query.latency_ms >= 0 ? query.latency_ms : null,
     limitation: 'Operational diagnostics only; exact record identity is not study identity. Same titles are candidates for manual review, not confirmed duplicates. No relevance, citation accuracy or recovery metric is inferred.',
+  };
+}
+
+/** Complete-provider known-item aggregates only; degraded hits remain visible
+ * per query and do not enter this denominator. No human relevance inferred. */
+export function summarizeKnownItems(rows) {
+  const anchors = rows.filter(r => r.known_item_status !== 'not_applicable');
+  const complete = anchors.filter(r => r.provider_coverage === 'complete');
+  const hits = complete.filter(r => r.known_item_status === 'hit').length;
+  return {
+    anchors_attempted: anchors.length,
+    complete_provider_queries: complete.length,
+    excluded_degraded_or_unknown: anchors.length - complete.length,
+    hits_at_10: hits,
+    hit_rate_at_10: complete.length ? hits / complete.length : null,
+    mrr_at_10: complete.length ? complete.reduce((sum, r) => sum + r.known_item_reciprocal_rank_at_10, 0) / complete.length : null,
+    limitation: 'Descriptive complete-provider subset only; no estimate of true recall or general retrieval quality.',
   };
 }
