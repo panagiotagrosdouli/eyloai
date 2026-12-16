@@ -16,7 +16,9 @@ test('learning workspace account and request boundaries', () => {
   assert.ok(cards.includes('operationRef.current = true'));
 });
 test('study planner date refresh and notification filter semantics', () => {
-  assert.ok(read('StudyPlanner').includes('[items, filter, today]'));
+  const planner = read('StudyPlanner');
+  assert.ok(planner.includes('[items, filter, courseFilter, today]'));
+  assert.ok(planner.includes('if (courseFilter && item.course !== courseFilter) return false;'));
   assert.ok(read('Notifications').includes('aria-pressed={filter === option.id}'));
 });
 
