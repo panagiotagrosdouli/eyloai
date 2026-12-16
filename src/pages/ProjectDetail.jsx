@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
@@ -520,14 +521,14 @@ Rules:
   const nextAction = taskItems.find(task => !task.completed)?.text;
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-project-detail">
       <Link to="/projects" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors mb-6 group">
         <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" />
         Back to projects
       </Link>
 
       {/* Header */}
-      <div className="mb-6 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="premium-page-banner mb-6 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 w-full">
           <input
             type="text"
@@ -602,7 +603,7 @@ Rules:
       {loadError && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} /> Retry loading</button></div>}
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
+      <div className="premium-tabstrip flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
         {TABS.map(tab => {
           const Icon = tab.icon;
           return (

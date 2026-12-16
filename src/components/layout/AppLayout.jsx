@@ -307,7 +307,7 @@ export default function AppLayout() {
   return (
     <div data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} className={`eylo-app-canvas eylo-premium-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
-          <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex" aria-label="Workspace navigation">
+          <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex premium-sidebar" aria-label="Workspace navigation">
             <div className="premium-sidebar-brand">
               <Link to="/home" aria-label="EYLO workspace home" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
               <button type="button" className="premium-sidebar-toggle" aria-label={sidebarCollapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => { setSidebarCollapsed(value => !value); setToolsOpen(false); setToolQuery(''); }}><Menu size={19} aria-hidden="true" /></button>

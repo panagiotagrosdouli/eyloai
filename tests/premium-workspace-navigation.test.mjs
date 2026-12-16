@@ -58,3 +58,11 @@ test('desktop rail is a real collapsible workspace sidebar and preserves mobile 
   assert.match(css, /data-sidebar-collapsed="true"/);
   assert.match(css, /@container \(min-width:850px\)/);
 });
+
+test('desktop sidebar markup activates the fixed and collapsible stylesheet contract', () => {
+  const sidebar = layout.match(/<nav id="desktop-workspace-sidebar" className="([^"]+)"/)?.[1];
+  assert.ok(sidebar, 'desktop navigation is present');
+  assert.ok(sidebar.split(/\s+/).includes('premium-sidebar'), 'markup must match the stylesheet root class');
+  const css = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
+  assert.match(css, /\.eylo-premium-shell \.premium-sidebar\s*\{\s*position:fixed;/);
+});
