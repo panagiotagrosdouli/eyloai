@@ -13,8 +13,8 @@ test('team planner invalidates results on actual project or query change', () =>
 
 test('team analysis scopes EYRA and retrieval to the initiating request and account', () => {
   assert.match(source, /buildRequest.current === controller && !signal.aborted/);
-  assert.match(source, /searchOpenAlexAuthors\(searchQuery, 8, \{ signal \}\)/);
-  assert.match(source, /searchOpenAlexInstitutions\(searchQuery, 5, \{ signal \}\)/);
+  assert.match(source, /searchOpenAlexAuthors\(searchQuery, 8, \{ signal, throwOnError: true \}\)/);
+  assert.match(source, /searchOpenAlexInstitutions\(searchQuery, 5, \{ signal, throwOnError: true \}\)/);
   assert.match(source, /InvokeLLM\(\{\s*expected_user_id: ownerId,\s*signal,/);
   assert.match(source, /await getUsableSession\(\{ required: true, validate: true, expectedUserId: ownerId, signal \}\);\s*if \(!isCurrent\(\)\) return;\s*setTeam/);
   assert.match(source, /finally \{\s*if \(buildRequest.current === controller\)/);
