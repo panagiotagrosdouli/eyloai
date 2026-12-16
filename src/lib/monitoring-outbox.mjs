@@ -75,12 +75,26 @@ export function monitoringOutboxStatus(storage, ownerId) {
 
 export function nextMonitoringRetryAt(storage, ownerId) {
   if (!ownerId) return null;
-  return readQueue(storage)
-    .filter(item => item.ownerId === ownerId && Number(item.attempts || 0) > 0)
-    .reduce((earliest, item) => {
-      const retryAt = Number(item.retryAt || 0);
-      return retryAt > 0 && (earliest === null || retryAt < earliest) ? retryAt : earliest;
-    }, null);
+  const queue = pendingMonitoringWrites(storage, ownerId);
+  const pendingDiscoveries = new Set(queue
+    .filter(item => item.bucket === 'discoveries' && item.operation === 'create')
+    .map(item => item.itemId));
+  const seenItems = new Set();
+  let earliest = null;
+  for (const item of queue) {
+    // Match flush ordering: later writes and dependent notifications cannot
+    // drive retries while their predecessor is still queued.
+    if (seenItems.has(item.itemId)) continue;
+    seenItems.add(item.itemId);
+    if (item.bucket === 'notifications' && item.operation === 'create'
+        && pendingDiscoveries.has(item.payload?.discoveryId)) continue;
+    if (!(Number(item.attempts || 0) > 0)) continue;
+    const retryAt = Number(item.retryAt || 0);
+    if (Number.isFinite(retryAt) && retryAt > 0 && (earliest === null || retryAt < earliest)) {
+      earliest = retryAt;
+    }
+  }
+  return earliest;
 }
 
 /** Overlay queued local writes on a remote snapshot so a failed sync is visible and recoverable. */
@@ -103,7 +117,8 @@ export function overlayPendingMonitoringWrites(collections, storage, ownerId) {
   return result;
 }
 
-export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = Date.now() }) {
+export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = undefined, clock = now === undefined ? Date.now : () => now }) {
+  const startedAt = now ?? clock();
   if (!ownerId || !isOwner(ownerId)) return { saved: 0, pending: pendingMonitoringWrites(storage, ownerId).length };
   let queue = readQueue(storage);
   let saved = 0;
@@ -111,7 +126,7 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
 
   for (const item of queue) {
     if (item.ownerId !== ownerId || blockedItems.has(item.itemId)) continue;
-    if (Number(item.retryAt || 0) > now) {
+    if (Number(item.retryAt || 0) > startedAt) {
       // Preserve record order while an earlier operation waits for its retry.
       blockedItems.add(item.itemId);
       continue;
@@ -150,10 +165,11 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
       saved += 1;
     } catch {
       blockedItems.add(item.itemId);
+      const failedAt = Math.max(startedAt, clock());
       const backoff = candidate => ({
         ...candidate,
         attempts: Number(candidate.attempts || 0) + 1,
-        retryAt: now + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
+        retryAt: failedAt + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
       });
       queue = queue.map(candidate => candidate.operationId === item.operationId ? backoff(candidate) : candidate);
       updateQueuedOperation(storage, item.operationId, backoff);
