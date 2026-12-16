@@ -14,6 +14,11 @@ create table public.eyra_run_request_reservations (
 alter table public.eyra_run_request_reservations enable row level security;
 revoke all on public.eyra_run_request_reservations from public,anon,authenticated,service_role;
 grant select,insert on public.eyra_run_request_reservations to service_role;
+-- Follow the existing forward-only Auth cascade privilege contract: the new
+-- FK is created after the canonical grant passes. Never grant table-wide
+-- SELECT or access to request_id to the Auth middleware role.
+revoke all on public.eyra_run_request_reservations from supabase_auth_admin;
+grant delete, select (user_id) on public.eyra_run_request_reservations to supabase_auth_admin;
 insert into public.eyra_run_request_reservations(user_id,request_id)
 select user_id,request_id from public.eyra_agent_runs;
 

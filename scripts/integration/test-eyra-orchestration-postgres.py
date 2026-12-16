@@ -59,7 +59,33 @@ def verify_ledger_hardening():
     from threading import Barrier
 
     registry = 'public.eyra_run_request_reservations'
+    # Model the separate non-superuser Auth connection and the prior canonical
+    # cascade grants before creating the new FK. Do not silently run deletion
+    # as postgres or grant the Auth role blanket reads of application data.
+    sql("""create role supabase_auth_admin nologin;
+      create schema storage;
+      grant usage on schema auth to supabase_auth_admin;
+      grant select (id), delete on auth.users to supabase_auth_admin;""")
+    for migration in ('20261128152000_auth_account_cascade_privileges.sql',
+                      '20261128170000_auth_account_cascade_key_reads.sql'):
+        sql((ROOT / 'supabase/migrations' / migration).read_text())
     sql((ROOT / 'docs/eyra-ledger-hardening-proposal.sql').read_text())
+    auth_role = 'supabase_auth_admin'
+    for verb in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+        require(sql(f"select has_table_privilege('{auth_role}','{registry}','{verb}');"),
+                't' if verb == 'DELETE' else 'f', f'Auth role {verb} table grant')
+    require(sql(f"select has_column_privilege('{auth_role}','{registry}','user_id','SELECT');"),
+            't', 'Auth role may read only the cascade key')
+    require(sql(f"select has_column_privilege('{auth_role}','{registry}','request_id','SELECT');"),
+            'f', 'Auth role may not read request IDs')
+    sql(f'set role {auth_role}; select request_id from {registry};', '42501')
+    sql(f'set role {auth_role}; select * from {registry};', '42501')
+    sql(f'set role {auth_role}; update {registry} set request_id=gen_random_uuid();', '42501')
+    sql(f"set role {auth_role}; insert into {registry}(user_id,request_id) values ('{OTHER}',gen_random_uuid());", '42501')
+    require(sql(f'set role {auth_role}; select count(user_id) from {registry};'),
+            '0', 'Auth role has no direct RLS read policy')
+    require(sql(f'set role {auth_role}; delete from {registry} returning user_id;'),
+            '', 'Auth role cannot directly delete reservation rows')
     require(sql(f"select count(*) from {registry} where user_id='{OTHER}';"),
             '1', 'existing run identities backfilled')
     sql(f"insert into auth.users values ('{OWNER}');")
@@ -157,9 +183,20 @@ def verify_ledger_hardening():
     require(service(insert_run(OWNER)), '', 'history deletion does not reopen replay identity')
     require(service(f"select count(*) from public.eyra_agent_runs where id='{run}';"), '0', 'deleted run content absent')
     require(service(f"select count(*) from {registry} where user_id='{OWNER}' and request_id='{request}';"), '1', 'minimal reservation survives history deletion')
-    sql(f"delete from auth.users where id='{OWNER}';")
+    # Explicit account erasure is distinct from ordinary history deletion.
+    # Run the parent DELETE as the restricted Auth role, not the database owner.
+    before_other = service(f"select request_id from {registry} where user_id='{OTHER}' order by request_id;")
+    require(sql(f"set role {auth_role}; delete from auth.users where id='{OWNER}' returning id;"),
+            OWNER, 'restricted Auth role deletes the requested owner')
+    require(sql(f"select count(*) from auth.users where id='{OWNER}';"), '0', 'owner Auth row erased')
     require(sql(f"select count(*) from {registry} where user_id='{OWNER}';"), '0', 'account erasure removes owner reservations')
+    require(sql(f"select count(*) from public.eyra_agent_runs where user_id='{OWNER}';"), '0', 'account erasure removes owner runs')
+    require(sql(f"select count(*) from public.eyra_agent_actions where user_id='{OWNER}';"), '0', 'account erasure removes owner actions')
+    require(service(f"select request_id from {registry} where user_id='{OTHER}' order by request_id;"),
+            before_other, 'other owner reservation identities unchanged')
     require(sql(f"select count(*) from {registry} where user_id='{OTHER}';"), '2', 'other owner reservations preserved')
+    require(service(f"select count(*) from public.eyra_agent_actions where run_id='{other_run}' and call_id='before-cancel' and status='started';"),
+            '1', 'other owner unresolved action preserved')
     print('PASS: disposable ledger hardening proposal preflight complete.', flush=True)
 
 
