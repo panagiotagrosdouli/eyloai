@@ -15,7 +15,7 @@ export function annotateTeamCandidates(candidates, roles) {
   const roleTerms = (Array.isArray(roles) ? roles : []).flatMap(role => {
     if (typeof role?.role !== 'string' || !role.role.trim()) return [];
     return [{ role: role.role, terms: tokens([role.role, ...(Array.isArray(role.key_skills) ? role.key_skills : [])]) }];
-  });
+  }).filter(role => role.terms.size > 0);
   return (Array.isArray(candidates) ? candidates : []).map(researcher => {
     const topics = (Array.isArray(researcher?.openalex_topics) ? researcher.openalex_topics : [])
       .filter(topic => typeof topic?.id === 'string' && /^https:\/\/openalex\.org\/T\d+$/i.test(topic.id) && typeof topic.name === 'string' && topic.name.trim());
@@ -23,6 +23,6 @@ export function annotateTeamCandidates(candidates, roles) {
       const matchedTopics = topics.filter(topic => [...tokens([topic.name])].some(term => terms.has(term)));
       return matchedTopics.length ? [{ role, topics: [...new Set(matchedTopics.map(topic => topic.name))] }] : [];
     });
-    return { ...researcher, topic_overlap: { status: topics.length ? roleMatches.length ? 'overlap' : 'no_overlap' : 'unavailable', roleMatches } };
+    return { ...researcher, topic_overlap: { status: !topics.length ? 'unavailable' : !roleTerms.length ? 'role_terms_unavailable' : roleMatches.length ? 'overlap' : 'no_overlap', roleMatches } };
   });
 }
