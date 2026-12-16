@@ -26,9 +26,9 @@ test('recorded false differs from missing flags and exact identity is not a vers
 });
 
 test('total provider outage remains a diagnostic, invalid statuses fail closed', () => {
-  const s = { id: 'example', status: 'unavailable' };
-  assert.equal(diagnoseDiscoveryQuery({ results: [], source_status: [s] }).provider_availability, 0);
-  assert.throws(() => diagnoseDiscoveryQuery({ results: [], source_status: [s, s] }));
+  const sources = ['openalex', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar'].map(id => ({ id, status: 'unavailable' }));
+  assert.equal(diagnoseDiscoveryQuery({ results: [], source_status: sources }).provider_availability, 0);
+  assert.throws(() => diagnoseDiscoveryQuery({ results: [], source_status: [...sources, sources[0]] }));
 });
 
 test('v2 query bank contains ten distinct queries per requested discipline and one anchor each', async () => {
@@ -60,11 +60,12 @@ test('known item rank distinguishes exact identifier hit, miss and not applicabl
 
 test('known item failure, degraded miss, and complete miss have different denominators', () => {
   const anchor = { doi: '10.1234/fixture' };
-  const yes = { id: 'a', status: 'available' };
-  const no = { id: 'b', status: 'unavailable' };
+  const yes = ['openalex', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar'].map(id => ({ id, status: 'available' }));
+  const no = yes.map(s => ({ ...s, status: 'unavailable' }));
+  const partial = [...yes.slice(0, 4), no[4]];
   const result = { doi: '10.1234/fixture' };
   const d = (results, source_status) => diagnoseDiscoveryQuery({ results, source_status, anchor });
-  const rows = [d([result], [yes]), d([], [yes]), d([], [yes,no]), d([], [no]), d([result], [yes,no])];
+  const rows = [d([result], yes), d([], yes), d([], partial), d([], no), d([result], partial)];
   assert.deepEqual(rows.map(r => r.known_item_status), ['hit','miss','indeterminate_miss','not_evaluable','hit']);
   assert.equal(rows[3].known_item_rank_at_10, null);
   const summary = summarizeKnownItems(rows);
@@ -100,4 +101,31 @@ test('expanded anchor bank is separate, 15 unique IDs and three per discipline',
   for (const domain of ['medicine','engineering','computer_science','natural_sciences','social_sciences']) {
     assert.equal(bank.queries.filter(q => q.domain === domain).length, 3);
   }
+});
+
+test('incomplete or unexpected provider reports never enter complete-coverage metrics', () => {
+  const sources = ['openalex', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar'].map(id => ({ id, status: 'available' }));
+  const anchor = { doi: '10.1234/fixture' };
+  const query = { results: [], anchor, source_status: sources.slice(0, 4) };
+  const incomplete = diagnoseDiscoveryQuery(query);
+  assert.equal(incomplete.provider_coverage, 'unknown');
+  assert.equal(incomplete.provider_availability, null);
+  assert.equal(incomplete.zero_result_search, null);
+  assert.equal(incomplete.known_item_status, 'indeterminate_miss');
+  assert.deepEqual(incomplete.missing_provider_ids, ['semantic_scholar']);
+  assert.equal(incomplete.expected_providers, 5);
+  assert.equal(incomplete.attempted_providers, 4);
+  const extra = diagnoseDiscoveryQuery({ ...query, source_status: [...sources, { id: 'unexpected', status: 'available' }] });
+  assert.equal(extra.provider_coverage, 'unknown');
+  assert.deepEqual(extra.unexpected_provider_ids, ['unexpected']);
+  const hit = diagnoseDiscoveryQuery({ ...query, results: [{ doi: '10.1234/fixture' }] });
+  assert.equal(hit.known_item_status, 'hit');
+  assert.equal(hit.known_item_reciprocal_rank_at_10, null);
+  assert.equal(summarizeKnownItems([incomplete, extra, hit]).complete_provider_queries, 0);
+  assert.equal(summarizeKnownItems([incomplete, extra, hit]).hit_rate_at_10, null);
+  const complete = diagnoseDiscoveryQuery({ ...query, source_status: sources });
+  assert.equal(complete.provider_coverage, 'complete');
+  assert.equal(complete.provider_availability, 1);
+  assert.equal(complete.zero_result_search, true);
+  assert.equal(complete.known_item_status, 'miss');
 });

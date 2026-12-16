@@ -1,6 +1,9 @@
 import { canonicalRecordId } from './discovery-metrics.mjs';
 import { scholarlyDoi } from '../../src/lib/scholarly-record-identity.mjs';
 
+// The capture protocol always requests page one from all five canonical providers.
+const EXPECTED_PROVIDER_IDS = ['openalex', 'arxiv', 'europe_pmc', 'crossref', 'semantic_scholar'];
+
 function anchorRank(top, anchor) {
   if (!anchor) return null;
   const doi = scholarlyDoi(anchor.doi);
@@ -43,7 +46,11 @@ export function diagnoseDiscoveryQuery(query) {
   }
   const available = sources?.filter(s => s.status === 'available').length ?? null;
   const rank = anchorRank(top, query.anchor);
-  const coverage = available === null ? 'unknown' : available === 0 ? 'outage' : available === sources.length ? 'complete' : 'partial';
+  const reportedIds = new Set(sources?.map(s => s.id));
+  const missingProviderIds = EXPECTED_PROVIDER_IDS.filter(id => !reportedIds.has(id));
+  const unexpectedProviderIds = [...reportedIds].filter(id => !EXPECTED_PROVIDER_IDS.includes(id));
+  const completeStatus = Boolean(sources && !missingProviderIds.length && !unexpectedProviderIds.length);
+  const coverage = !completeStatus ? 'unknown' : available === 0 ? 'outage' : available === sources.length ? 'complete' : 'partial';
   const knownItemStatus = rank === null ? 'not_applicable' : coverage === 'outage' ? 'not_evaluable' : rank > 0 ? 'hit' : coverage === 'complete' ? 'miss' : 'indeterminate_miss';
   const flagsRecorded = top.filter(r => typeof r.possible_publication_version === 'boolean').length;
   return {
@@ -61,7 +68,11 @@ export function diagnoseDiscoveryQuery(query) {
     same_title_distinct_identity_groups: [...titleGroups.values()].filter(g => g.size > 1).length,
     possible_version_flagged_records: flagsRecorded === top.length && top.length ? top.filter(r => r.possible_publication_version === true).length : null,
     version_flags_recorded: flagsRecorded,
-    provider_availability: sources ? available / sources.length : null,
+    // An incomplete status array is not evidence that every provider was attempted.
+    provider_availability: completeStatus ? available / EXPECTED_PROVIDER_IDS.length : null,
+    expected_providers: EXPECTED_PROVIDER_IDS.length,
+    missing_provider_ids: missingProviderIds,
+    unexpected_provider_ids: unexpectedProviderIds,
     available_providers: available,
     attempted_providers: sources?.length ?? null,
     rate_limited_providers: sources?.filter(s => s.error_status === 429 || s.error_code === 'DISCOVERY_RATE_LIMITED').map(s => s.id) ?? null,
