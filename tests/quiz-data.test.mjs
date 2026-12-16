@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '../src/lib/quiz-data.mjs';
+import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt, resolveQuizSelection, QUIZ_TARGET_ERROR } from '../src/lib/quiz-data.mjs';
 
 const sample = () => Array.from({ length: 3 }, (_, index) => ({ prompt: `Question ${index + 1}`, options: ['A', 'B', 'C', 'D'], correct_index: index, explanation: `Reason ${index + 1}` }));
 
@@ -49,4 +49,39 @@ test('quiz validation never coerces empty or malformed choices into the first an
   assert.throws(() => normalizeQuizQuestions([{ ...sample()[0], prompt: {} }, ...sample().slice(1)]), /invalid/);
   assert.throws(() => normalizeQuizQuestions([{ ...sample()[0], options: [1, 'B', 'C', 'D'] }, ...sample().slice(1)]), /invalid/);
   assert.throws(() => buildQuizAnswers([{ id: 'q1' }], Object.create({ q1: 0 })), /every quiz question/);
+});
+
+const olderQuizId = '12345678-1234-4234-8234-123456789abc';
+const quizOwner = 'account-a';
+const recentQuiz = { id: 'recent', user_id: quizOwner };
+const olderQuiz = { id: olderQuizId, user_id: quizOwner };
+
+test('explicit older quiz targets use an exact owner-scoped lookup beyond the list', async () => {
+  const calls = [];
+  const result = await resolveQuizSelection({ quizzes: [recentQuiz], preferredId: olderQuizId, currentId: recentQuiz.id, ownerId: quizOwner,
+    lookup: async (...args) => { calls.push(args); return olderQuiz; } });
+  assert.deepEqual(calls, [[olderQuizId, quizOwner]]);
+  assert.deepEqual(result, { quizzes: [olderQuiz, recentQuiz], selectedId: olderQuizId, targetError: '' });
+});
+
+test('missing, foreign and malformed quiz links never substitute the first quiz', async () => {
+  for (const target of [null, { ...olderQuiz, user_id: 'other' }, { ...olderQuiz, id: 'wrong' }]) {
+    const result = await resolveQuizSelection({ quizzes: [recentQuiz], preferredId: olderQuizId, ownerId: quizOwner, lookup: async () => target });
+    assert.deepEqual(result, { quizzes: [recentQuiz], selectedId: '', targetError: QUIZ_TARGET_ERROR });
+  }
+  const malformed = await resolveQuizSelection({ quizzes: [recentQuiz], preferredId: '../private', ownerId: quizOwner, lookup: async () => assert.fail('invalid ID must not query') });
+  assert.equal(malformed.selectedId, '');
+  assert.equal(malformed.targetError, QUIZ_TARGET_ERROR);
+  const outage = await resolveQuizSelection({ quizzes: [recentQuiz], preferredId: olderQuizId, ownerId: quizOwner, lookup: async () => { throw new Error('private upstream detail'); } });
+  assert.equal(outage.targetError, QUIZ_TARGET_ERROR);
+});
+
+test('ordinary quiz navigation keeps current owned selection and avoids an unnecessary lookup', async () => {
+  const lookup = async () => assert.fail('already listed quiz must not query');
+  const quizzes = [recentQuiz, olderQuiz, { id: 'foreign', user_id: 'other' }];
+  const current = await resolveQuizSelection({ quizzes, currentId: olderQuizId, ownerId: quizOwner, lookup });
+  assert.equal(current.selectedId, olderQuizId);
+  assert.deepEqual(current.quizzes, [recentQuiz, olderQuiz]);
+  const exact = await resolveQuizSelection({ quizzes, preferredId: olderQuizId, ownerId: quizOwner, lookup });
+  assert.equal(exact.selectedId, olderQuizId);
 });
