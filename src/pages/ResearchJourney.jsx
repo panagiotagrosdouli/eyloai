@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCapabilities } from '@/lib/capabilities';
 import { projectResearchInventory, buildResearchJourney, researchJourneyLinks, researchJourneyNextAction, researchJourneyEyraHref, researchJourneyPaperHref } from '@/lib/research-journey.mjs';
+import { graphProjectHref } from '@/lib/research-graph-navigation.mjs';
 import { isSafeLiteratureSourceUrl } from '@/lib/literature-review-protocol.mjs';
 
 function StepCard({ item, index }) {
@@ -102,6 +103,7 @@ function OwnedJourney({ ownerId }) {
   const nextAction = researchJourneyNextAction(steps);
   const links = project ? researchJourneyLinks(project.id) : null;
   const eyraHref = researchJourneyEyraHref(project?.id);
+  const graphHref = graphProjectHref(project?.id);
   return (
     <main className="eylo-page mx-auto max-w-5xl pb-20">
       <header className="mb-7">
@@ -147,7 +149,10 @@ function OwnedJourney({ ownerId }) {
         </section>}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Your five research stages</h2>
-          <Link to={links.project} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><FolderOpen size={16} aria-hidden="true" /> Open project</Link>
+          <div className="flex flex-wrap gap-3">
+            {graphHref && <Link to={graphHref} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-primary">Explore project knowledge graph</Link>}
+            <Link to={links.project} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><FolderOpen size={16} aria-hidden="true" /> Open project</Link>
+          </div>
         </div>
         <ol className="space-y-4">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
         <section aria-labelledby="journey-records" className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
