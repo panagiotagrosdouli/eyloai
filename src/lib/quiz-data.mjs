@@ -66,3 +66,23 @@ export function quizPercent(correct, total) {
   if (!Number.isInteger(correct) || !Number.isInteger(total) || total < 1 || correct < 0 || correct > total) return 0;
   return Math.round(correct * 100 / total);
 }
+
+export const QUIZ_TARGET_ERROR = 'The requested private quiz could not be loaded. Check access and retry.';
+
+/** Resolve an explicit quiz target without substituting an unrelated quiz. */
+export async function resolveQuizSelection({ quizzes, preferredId, currentId, ownerId, lookup }) {
+  const owned = Array.isArray(quizzes) ? quizzes.filter(quiz => quiz?.id && quiz.user_id === ownerId) : [];
+  if (!preferredId) {
+    return { quizzes: owned, selectedId: owned.some(quiz => quiz.id === currentId) ? currentId : owned[0]?.id || '', targetError: '' };
+  }
+  if (owned.some(quiz => quiz.id === preferredId)) return { quizzes: owned, selectedId: preferredId, targetError: '' };
+  try {
+    if (typeof preferredId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(preferredId)
+      || typeof ownerId !== 'string' || !ownerId.trim()) throw new Error(QUIZ_TARGET_ERROR);
+    const target = await lookup(preferredId, ownerId);
+    if (target?.id !== preferredId || target.user_id !== ownerId) throw new Error(QUIZ_TARGET_ERROR);
+    return { quizzes: [target, ...owned], selectedId: preferredId, targetError: '' };
+  } catch {
+    return { quizzes: owned, selectedId: '', targetError: QUIZ_TARGET_ERROR };
+  }
+}
