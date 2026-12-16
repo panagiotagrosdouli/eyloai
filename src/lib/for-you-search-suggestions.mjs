@@ -1,4 +1,7 @@
-/** Explicit saved research interests and recent search terms, not retrieved papers. */
+/**
+ * Explicit saved research interests and recent search terms, not retrieved papers.
+ * @param {{ interests?: unknown, searches?: unknown }} [input]
+ */
 export function deriveResearchSearchSuggestions({ interests, searches } = {}) {
   const values = [
     ...(Array.isArray(interests) ? interests : typeof interests === 'string' ? interests.split(/[,;\n]/) : []).map(value => ({ value, reason: 'Saved research interest' })),
