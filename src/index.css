@@ -381,7 +381,6 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 @media (min-width: 640px) { :where(input, textarea, select) { font-size: inherit; } }
 
 .a11y-large-text { font-size: 112.5%; }
-.a11y-high-contrast { --muted-foreground: 214 30% 82%; --border: 214 30% 45%; }
 .a11y-high-contrast :where(.text-muted-foreground) { opacity: 1; }
 .a11y-comfort body { filter: saturate(0.84); }
 .a11y-comfort .card-glow, .a11y-comfort .eylo-glass-panel { box-shadow: none; }
@@ -468,7 +467,7 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   --secondary: 210 22% 96%;
   --secondary-foreground: 220 25% 28%;
   --muted: 210 22% 96%;
-  --muted-foreground: 215 14% 50%;
+  --muted-foreground: 210 20% 42%;
   --accent: 205 58% 42%;
   --accent-foreground: 0 0% 100%;
   --border: 214 22% 90%;
@@ -715,4 +714,18 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 @media (prefers-reduced-motion: reduce) {
   .eylo-tool-card, .eylo-tool-card::before, .eylo-tool-open svg { transition: none; }
   .eylo-tool-card:hover, .eylo-tool-card:focus-visible { transform: none; }
+}
+
+/* Keep the accessibility preference effective after theme and Home overrides. */
+:root.light.a11y-high-contrast,
+:root.light.a11y-high-contrast :is(.eylo-home, .eylo-home-layout) {
+  --muted-foreground: 210 35% 25%;
+  --border: 210 24% 40%;
+  --input: 210 24% 40%;
+}
+:root.dark.a11y-high-contrast,
+:root.dark.a11y-high-contrast :is(.eylo-home, .eylo-home-layout) {
+  --muted-foreground: 207 30% 88%;
+  --border: 207 24% 62%;
+  --input: 207 24% 62%;
 }
