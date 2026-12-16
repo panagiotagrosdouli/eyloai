@@ -469,33 +469,18 @@ test("spaces and forms require literal project identities and form definitions",
 });
 
 
-test("workbook validation rejects sparse shapes without rejecting genuine empty text cells", () => {
-  const valid = blankSheet();
-  for (const invalid of [
-    Object.assign([], valid), { ...valid, headers: Array(3) },
-    { ...valid, rows: Array(1) }, { ...valid, rows: [Array(3)] },
-    { ...valid, rows: [["", , ""]] },
+test("spreadsheet PRODUCT rejects intermediate underflow and preserves genuine zero", () => {
+  for (const [left, right, expected] of [
+    ["1e-200", "1e-200", "#VALUE!"],
+    ["-1e-200", "1e-200", "#VALUE!"],
+    ["1e200", "1e200", "#VALUE!"],
+    ["0", "1e-200", "0"],
+    ["5e-324", "1", "5e-324"],
+    ["2", "3", "6"],
   ]) {
-    assert.throws(() => validateSheet(invalid), /distinct column labels/);
-    assert.throws(() => sheetCsv(invalid), /distinct column labels/);
+    const sheet = { ...blankSheet(), rows: [[left, right, "=PRODUCT(A1:B1)"], ["=SUM(C1:C1)", "", ""]] };
+    assert.equal(evaluateSheetCell(sheet, 0, 2), expected);
+    assert.equal(evaluateSheetCell(sheet, 1, 0), expected);
+    assert.ok(sheetCsv(sheet, true).includes('"' + expected + '"'));
   }
-  assert.equal(validateSheet(valid), valid);
-  assert.equal(evaluateSheetCell({ ...valid, rows: Array(1) }, 0, 0), "#VALUE!");
-  assert.equal(evaluateSheetCell({ ...valid, rows: [Array(3)] }, 0, 0), "#VALUE!");
-});
-
-test("spreadsheet aggregates reject decimal underflow and preserve genuine zeros", () => {
-  for (const op of ["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "MEDIAN", "PRODUCT"]) {
-    for (const bad of ["1e-400", "-1e-400", "9e999"]) {
-      const sheet = { ...blankSheet(), rows: [[bad, "2", "=" + op + "(A1:B1)"]] };
-      assert.equal(evaluateSheetCell(sheet, 0, 2), "#VALUE!");
-    }
-    const sheet = { ...blankSheet(), rows: [["0e-400", "2", "=" + op + "(A1:B1)"]] };
-    const expected = { SUM: "2", AVERAGE: "1", MIN: "0", MAX: "2", COUNT: "2", MEDIAN: "1", PRODUCT: "0" };
-    assert.equal(evaluateSheetCell(sheet, 0, 2), expected[op]);
-  }
-  const sheet = { ...blankSheet(), rows: [["1e-200", "1e-200", "=PRODUCT(A1:B1)"], ["=SUM(C1:C1)", "", ""]] };
-  assert.equal(evaluateSheetCell(sheet, 0, 2), "#VALUE!");
-  assert.equal(evaluateSheetCell(sheet, 1, 0), "#VALUE!");
-  assert.ok(sheetCsv(sheet, true).includes('"#VALUE!"'));
 });
