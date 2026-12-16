@@ -11,12 +11,16 @@ export function deriveResearchSearchSuggestions({ interests, searches } = {}) {
   const suggestions = [];
   for (const { value, reason } of values) {
     if (typeof value !== 'string') continue;
-    const query = value.replace(/\s+/g, ' ').trim().slice(0, 180).trim();
+    // Bound by Unicode code points, so truncation cannot split a surrogate pair.
+    const query = Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, 180).join('').trim();
     if (query.length < 3 || /[\u0000-\u001f\u007f]/.test(query)) continue;
     const key = query.toLowerCase();
     if (seen.has(key)) continue;
+    let href;
+    try { href = '/workspace/literature-search?q=' + encodeURIComponent(query); }
+    catch { continue; } // A malformed saved string must not hide valid suggestions.
     seen.add(key);
-    suggestions.push({ query, reason, href: '/workspace/literature-search?q=' + encodeURIComponent(query) });
+    suggestions.push({ query, reason, href });
     if (suggestions.length === 5) break;
   }
   return suggestions;

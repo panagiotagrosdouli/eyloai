@@ -27,3 +27,17 @@ test('For You suggestions use owner-scoped reads and user-selected navigation, w
   assert.doesNotMatch(source, /InvokeLLM|searchAllPapers|fetch\(/);
   assert.match(page, /<ForYouSearchSuggestions \/>/);
 });
+
+test('Unicode query boundaries and malformed saved strings do not hide valid suggestions', () => {
+  const long = 'a'.repeat(179) + '😀 research';
+  const result = deriveResearchSearchSuggestions({ interests: [long, 'robotics'] });
+  assert.equal(result.length, 2);
+  assert.equal(result[0].query, 'a'.repeat(179) + '😀');
+  assert.equal(Array.from(result[0].query).length, 180);
+  assert.equal(decodeURIComponent(result[0].href.split('?q=')[1]), result[0].query);
+  assert.equal(result[1].query, 'robotics');
+  const malformed = 'broken ' + String.fromCharCode(0xd800);
+  assert.deepEqual(deriveResearchSearchSuggestions({
+    interests: [malformed, 'robotics'], searches: [{ query: 'climate adaptation' }],
+  }).map(item => item.query), ['robotics', 'climate adaptation']);
+});
