@@ -82,3 +82,28 @@ test('local catalog fingerprint comparisons ignore filenames and distinguish mis
   assert.equal(compareResearchCatalogFingerprint(entry(),{...local,sha256:'invalid'}),'unavailable');
   assert.equal(compareResearchCatalogFingerprint(entry({id:'invalid'}),local),'unavailable');
 });
+
+
+test('catalog metadata uses literal identities, fingerprints and dense collections', () => {
+  const valid = entry({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+  const alternate = { ...valid, id: valid.id.toUpperCase() };
+  for (const key of ['id', 'fileName', 'sha256', 'addedAt']) {
+    for (const invalid of [[valid[key]], { toString: () => valid[key] }]) {
+      assert.throws(() => normalizeResearchCatalogEntry({ ...valid, [key]: invalid }));
+    }
+  }
+  assert.throws(() => normalizeResearchCatalogEntry(Object.assign([], valid)), /metadata record/);
+  assert.throws(() => verifyResearchCatalogRows([Object.assign([], valid)]), /could not be verified/);
+  assert.throws(() => verifyResearchCatalogRows(Array(1)), /could not be verified/);
+  assert.throws(() => exportResearchCatalogJson(Array(1)), /metadata record/);
+  assert.throws(() => exportResearchCatalogJson({}), /metadata collection/);
+  assert.throws(() => verifyResearchCatalogRows([valid, alternate]), /duplicate/);
+  assert.throws(() => exportResearchCatalogJson([valid, alternate]), /duplicate/);
+  assert.deepEqual(verifyResearchCatalogRows([alternate]), [alternate]);
+  assert.deepEqual(JSON.parse(exportResearchCatalogJson([alternate])).entries, [alternate]);
+  assert.throws(() => validateResearchCatalogDeletionIds(Array(1)), /identifiers/);
+  assert.throws(() => verifyResearchCatalogDelete({ id: 'invalid' }, 'invalid'), /identifiers/);
+  assert.throws(() => verifyResearchCatalogDelete(Object.create({ id: valid.id }), valid.id), /could not be verified/);
+  assert.equal(compareResearchCatalogFingerprint(valid, { sha256: [valid.sha256], byteLength: valid.byteLength }), 'unavailable');
+  assert.equal(compareResearchCatalogFingerprint(valid, { sha256: valid.sha256, byteLength: valid.byteLength }), 'match');
+});
