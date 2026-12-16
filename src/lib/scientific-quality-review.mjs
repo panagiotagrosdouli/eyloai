@@ -9,7 +9,12 @@ export const SCIENTIFIC_ARTIFACTS = Object.freeze([
 ]);
 
 const text = value => typeof value === 'string' ? value.trim() : '';
-const sourceIds = value => Array.isArray(value) ? [...new Set(value.map(item => String(item?.id ?? item).trim()).filter(Boolean))] : [];
+function sourceIdentity(item) {
+  const value = item && typeof item === 'object' && !Array.isArray(item) && Object.hasOwn(item, 'id') ? item.id : item;
+  if (typeof value === 'string') return value && value === value.trim() ? value : '';
+  return typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : '';
+}
+const sourceIds = value => Array.isArray(value) ? [...new Set(value.map(sourceIdentity).filter(Boolean))] : [];
 const stableId = (kind, binding, index) => {
   const input = JSON.stringify([kind, binding, index]);
   let hash = 2166136261;
@@ -82,9 +87,9 @@ export function updateScientificReview(project, itemId, update, { now = new Date
     if (update?.[field] !== undefined && (typeof update[field] !== 'string' || update[field].length > limit)) throw new Error('Invalid or oversized reviewer ' + field + '.');
   }
   if (typeof now !== 'string' || !Number.isFinite(Date.parse(now))) throw new Error('Invalid review timestamp.');
-  const assessment = String(update?.assessment || item.assessment);
+  const assessment = update?.assessment === undefined ? item.assessment : update.assessment;
   if (!CLAIM_SUPPORT_LABELS.includes(assessment)) throw new Error('Choose a supported scientific review state.');
-  const evidenceScope = String(update?.evidence_scope || item.evidence_scope);
+  const evidenceScope = update?.evidence_scope === undefined ? item.evidence_scope : update.evidence_scope;
   if (!EVIDENCE_SCOPES.includes(evidenceScope)) throw new Error('Choose a valid evidence access state.');
   if (['supported_by_inspected_evidence', 'partially_supported', 'unsupported', 'contradicted'].includes(assessment)
     && !['abstract_only', 'full_text', 'official_call'].includes(evidenceScope)) {
