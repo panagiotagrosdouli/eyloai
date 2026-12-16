@@ -137,8 +137,12 @@ def verify_scholarly_recovery_atomicity_and_restore():
     print('PASS: exact migration SHA/version, interrupted-transaction rollback, read-only postflight, and synthetic database backup/restore.', flush=True)
 
 try:
-    run('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
-        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE, stdout=subprocess.DEVNULL)
+    try:
+        run('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
+            '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
     ready = False
     for _ in range(100):
         # The image starts a temporary socket-only server during initialization.
@@ -149,6 +153,7 @@ try:
             break
         time.sleep(0.2)
     if not ready:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: postgres-readiness', flush=True)
         raise RuntimeError('Disposable PostgreSQL did not become ready')
     sql(BOOTSTRAP)
     verify_scholarly_recovery_atomicity_and_restore()
