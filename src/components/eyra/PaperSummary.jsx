@@ -3,6 +3,7 @@ import { BookOpen, Loader2, Bookmark, MessageCircle, Send, Trash2, FileText, Shi
 import { base44 } from '@/api/base44Client';
 import { savePaperSummary } from '@/lib/paper-summary-persistence';
 import { createPaperEvidenceScope } from '@/lib/paper-evidence-scope.mjs';
+import { verifiedPmcArticleBody } from '@/lib/paper-full-text.mjs';
 import { useToast } from '@/components/ui/use-toast';
 import {
   buildPaperQuestionPrompt,
@@ -52,8 +53,7 @@ async function retrieveEuropePmcFullText(pmcid) {
     if (xml.length > 1_000_000) throw new Error('The accessible full text is too large to process safely.');
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     if (doc.querySelector('parsererror')) throw new Error('Europe PMC returned an unreadable full-text record.');
-    const body = doc.querySelector('article > body')?.textContent?.replace(/\s+/g, ' ').trim();
-    if (!body) throw new Error('No article body was reported by Europe PMC.');
+    const body = verifiedPmcArticleBody(doc, id);
     return { text: body.slice(0, 24_000), url: `https://europepmc.org/articles/${id}`, evidence_type: 'full-text-based', source_truncated: body.length > 24_000 };
   } finally {
     clearTimeout(timeout);
