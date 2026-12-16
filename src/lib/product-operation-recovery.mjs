@@ -2,6 +2,23 @@ export const PRODUCT_OPERATION_PREFIX = "eylo:product-operation:";
 const uuid = (value) =>
   typeof value === "string" &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+export function parseWorkflowTaskTitles(value) {
+  const invalid = () => new Error("Invalid workflow steps. Use between 1 and 20 nonempty task titles, at most 160 characters each.");
+  if (typeof value !== "string" || value.length > 6000 || value.includes("\0")) throw invalid();
+  const titles = [];
+  for (const line of value.split("\n")) {
+    // Match the database RPC's btrim(step, E' \\t\\r') exactly.
+    const sqlTitle = line.replace(/^[ \t\r]+|[ \t\r]+$/g, "");
+    if (sqlTitle !== line.trim()) throw new Error("Invalid workflow steps. Remove unsupported whitespace at the beginning or end of each title.");
+    if (!sqlTitle) continue;
+    if (sqlTitle.length > 160) throw invalid();
+    titles.push(sqlTitle);
+    if (titles.length > 20) throw invalid();
+  }
+  if (!titles.length) throw invalid();
+  return titles;
+}
+
 export async function pendingProductOperation(
   storage,
   ownerId,
@@ -16,12 +33,8 @@ export async function pendingProductOperation(
     !["workflows", "studio", "conferences"].includes(tool)
   )
     throw new Error("Invalid operation identity.");
-  // Derive the expected task count from the same saved draft used to bind
-  // the retry identity. Store no additional source text in sessionStorage.
-  const expectedTasks = tool === "workflows" && typeof record.steps === "string"
-    ? record.steps.split("\n").filter(step => step.trim()).length : null;
-  if (tool === "workflows" && (!Number.isSafeInteger(expectedTasks) || expectedTasks < 1 || expectedTasks > 20))
-    throw new Error("Invalid workflow steps.");
+  // Bind the receipt to the exact titles shown in the validated preview.
+  const expectedTasks = tool === "workflows" ? parseWorkflowTaskTitles(record.steps).length : null;
   const digest = Array.from(
     new Uint8Array(
       await crypto.subtle.digest(
