@@ -26,7 +26,7 @@ function readMediaConfig() {
 async function identify(request, config) {
   const bearer = request.headers?.authorization;
   if (typeof bearer !== 'string' || !/^Bearer \S+$/.test(bearer)) return null;
-  const response = await fetch(`${config.url}/auth/v1/user`, { headers: { authorization: bearer, apikey: config.publicKey }, signal: AbortSignal.timeout(8000) });
+  const response = await fetch(`${config.url}/auth/v1/user`, { headers: { authorization: bearer, apikey: config.publicKey }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
   const user = await response.json();
   return typeof user?.id === 'string' && UUID.test(user.id)
@@ -36,6 +36,8 @@ async function identify(request, config) {
 async function db(config, path, options = {}) {
   const response = await fetch(`${config.url}/rest/v1/${path}`, {
     ...options,
+    cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(8000),
     headers: { ...jsonHeaders(config.serverKey), ...(options.headers || {}) },
   });
@@ -49,6 +51,24 @@ async function meetingFor(config, id) {
   if (!rows.length) return null;
   if (rows[0]?.id !== id || !UUID.test(rows[0]?.user_id || '')) throw new Error('Meeting identity could not be verified.');
   return rows[0];
+}
+
+async function acceptedMembership(config, meeting, user) {
+  const params = new URLSearchParams({
+    meeting_id: 'eq.' + meeting.id,
+    user_id: 'eq.' + user.id,
+    owner_user_id: 'eq.' + meeting.user_id,
+    status: 'eq.accepted',
+    select: 'id,meeting_id,user_id,owner_user_id,status',
+    limit: '2',
+  });
+  const rows = await db(config, 'meeting_participants?' + params);
+  if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid meeting membership response.');
+  if (rows.length === 0) return false;
+  const row = rows[0];
+  return typeof row?.id === 'string' && UUID.test(row.id)
+    && row.meeting_id === meeting.id && row.user_id === user.id
+    && row.owner_user_id === meeting.user_id && row.status === 'accepted';
 }
 
 function roomClient(media) {
@@ -177,8 +197,7 @@ export default async function handler(request, response) {
 
     if (action === 'info') {
       if (!host) {
-        const membership = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.accepted&select=id&limit=1`);
-        if (!membership?.length) return send(response, 403, { error: 'You are not an authorized participant in this meeting.' });
+        if (!await acceptedMembership(supabase, meeting, user)) return send(response, 403, { error: 'You are not an authorized participant in this meeting.' });
       }
       return send(response, 200, {
         id: meeting.id,
@@ -217,8 +236,7 @@ export default async function handler(request, response) {
     } else {
       if (data.native_status !== 'live') return send(response, 409, { error: 'The host has not started this meeting.' });
       if (!host) {
-        const membership = await db(supabase, `meeting_participants?meeting_id=eq.${encodeURIComponent(meetingId)}&user_id=eq.${encodeURIComponent(user.id)}&status=eq.accepted&select=id&limit=1`);
-        if (!membership?.length) return send(response, 403, { error: 'You are not an invited participant in this meeting.' });
+        if (!await acceptedMembership(supabase, meeting, user)) return send(response, 403, { error: 'You are not an invited participant in this meeting.' });
       }
     }
     const role = host ? 'host' : 'participant';
