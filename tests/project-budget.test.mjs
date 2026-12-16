@@ -27,3 +27,34 @@ test('CSV escapes formulas, quotes and newlines and retains exact monetary decim
  assert.ok(csv.includes('"\'\t=HYPERLINK(""https://example.org"")"'));
  assert.ok(csv.includes('"0.10","0.20"')); assert.ok(csv.includes('"line1\nline2"'));
 });
+
+
+test('budget expense identity is case-insensitive without rewriting saved IDs', () => {
+ const row = line({ id: 'a1234567-abcd-4123-8abc-abcdefabcdef', planned: '10.25' });
+ const uppercase = { ...row, id: row.id.toUpperCase() };
+ assert.throws(() => budgetTotals({ ...blankBudget(), lines: [row, uppercase] }), /unique identifier/);
+ assert.throws(() => budgetCsv({ ...blankBudget(), lines: [uppercase, row] }), /unique identifier/);
+ const budget = { ...blankBudget(), lines: [uppercase] };
+ assert.equal(validateBudget(budget).lines[0].id, uppercase.id);
+ assert.equal(budgetTotals(budget).planned, 1025);
+ const malformedRow = Object.assign([], row);
+ assert.throws(() => validateBudget({ ...blankBudget(), lines: [malformedRow] }));
+ assert.throws(() => validateBudget(Object.assign([], blankBudget())));
+});
+
+test('maximum supported line count and amount match independent integer arithmetic', () => {
+ const amount = '999999999.99';
+ const lines = Array.from({ length: 100 }, (_, i) => line({
+   id: 'a1234567-abcd-4123-8abc-' + String(i).padStart(12, '0'),
+   planned: amount, actual: amount, category: 'equipment',
+ }));
+ const budget = { ...blankBudget(), allocation: amount, lines };
+ const expected = 99999999999n * 100n;
+ const totals = budgetTotals(budget);
+ assert.equal(BigInt(totals.planned), expected);
+ assert.equal(BigInt(totals.actual), expected);
+ assert.equal(BigInt(totals.remaining), 99999999999n - expected);
+ assert.equal(totals.variance, 0);
+ assert.equal(BigInt(totals.byCategory.equipment.planned), expected);
+ assert.equal(minorToMoney(totals.planned), '99999999999.00');
+});
