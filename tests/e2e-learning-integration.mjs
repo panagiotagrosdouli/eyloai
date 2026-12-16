@@ -1888,6 +1888,25 @@ try {
     await page.unroute(`${supabaseUrl}/rest/v1/study_flashcard_decks**`);
   }
 
+  const exactDeckId = randomUUID();
+  const foreignDeckId = randomUUID();
+  tables.study_flashcard_decks.push(
+    ...Array.from({ length: 1000 }, (_, i) => ({ id: randomUUID(), user_id: ownerB.id, data: { title: 'Recent deck ' + i, cards: [] }, updated_date: now() })),
+    { id: exactDeckId, user_id: ownerB.id, data: { title: 'Older exact flashcard deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+    { id: foreignDeckId, user_id: user.id, data: { title: 'Foreign confidential deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+  );
+  const deckCountBeforeLinks = tables.study_flashcard_decks.length;
+  await page.goto(origin + '/flashcards?focus=' + exactDeckId);
+  await page.getByText('Opened the requested flashcard deck.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), 'Older exact flashcard deck');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/flashcards?focus=' + foreignDeckId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private flashcard deck could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential deck', { exact: true }).count(), 0);
+  assert.equal(tables.study_flashcard_decks.length, deckCountBeforeLinks, 'Opening or refusing a link must not create a deck.');
+  tables.study_flashcard_decks = tables.study_flashcard_decks.filter(row => !String(row.data?.title || '').startsWith('Recent deck '));
+  console.log('PASS fixture: older exact Flashcards target opens; same-route foreign target is refused without mutation.');
+
   const studyTaskA = 'Account A private study item';
   const studyTaskB = 'Account B private study item';
   tables.life_tasks.push(

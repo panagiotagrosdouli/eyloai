@@ -128,3 +128,19 @@ export function reconcileFlashcardReload(decks, selectedId, selectedResult) {
   }
   return { decks: [selected, ...decks.filter(deck => deck.id !== selectedId)], selected };
 }
+
+export const FLASHCARD_TARGET_ERROR = 'The requested private flashcard deck could not be loaded. Check access and retry.';
+
+// A workload deep link must resolve the exact owned record, even outside the list limit.
+export async function loadExactFlashcardDeck({ repository, id, ownerId }) {
+  if (typeof id !== 'string' || !UUID_PATTERN.test(id) || typeof ownerId !== 'string' || !ownerId.trim()) {
+    throw invalid(FLASHCARD_TARGET_ERROR);
+  }
+  try {
+    const deck = await repository.get(id, ownerId);
+    if (deck?.user_id != null && deck.user_id !== ownerId) throw invalid(FLASHCARD_TARGET_ERROR);
+    return reconcileFlashcardReload([], id, { status: 'fulfilled', value: deck }).selected;
+  } catch {
+    throw invalid(FLASHCARD_TARGET_ERROR);
+  }
+}
