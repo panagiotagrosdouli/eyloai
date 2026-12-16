@@ -1,0 +1,58 @@
+name: HERMES exact-commit release evidence
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: 'Full reviewed main commit SHA (must equal dispatch SHA)'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-commit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify reviewed main and required exact-commit push workflows
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$EXPECTED_SHA" ]]
+          assert_main() {
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')" == "$EXPECTED_SHA" ]]
+          }
+          assert_main
+          printf '## Exact-commit CI evidence\n\nCommit: `%s`\n\n' "$EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for workflow in build.yml quality.yml eylo-quality.yml; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?event=push&head_sha=$EXPECTED_SHA&branch=main&per_page=100")
+            if ! run=$(jq -ce --arg repo "$GITHUB_REPOSITORY" --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$workflow" '
+              select(.total_count > 0 and .total_count <= 100) |
+              [.workflow_runs[] | select(
+                .event == "push" and .head_branch == "main" and .head_sha == $sha and
+                .repository.full_name == $repo and .head_repository.full_name == $repo and
+                ((.path // "" | split("@")[0]) == $path)
+              )] | sort_by([.created_at, .id, .run_attempt]) | last | select(. != null)
+            ' <<< "$result"); then
+              printf -- '- %s: missing or invalid exact-commit evidence\n' "$workflow" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+              continue
+            fi
+            status=$(jq -r '.status' <<< "$run")
+            conclusion=$(jq -r '.conclusion // "none"' <<< "$run")
+            id=$(jq -r '.id' <<< "$run")
+            [[ "$id" =~ ^[0-9]+$ ]]
+            printf -- '- [%s](https://github.com/%s/actions/runs/%s): %s / %s\n' "$workflow" "$GITHUB_REPOSITORY" "$id" "$status" "$conclusion" >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$status" != completed || "$conclusion" != success ]]; then failed=1; fi
+          done
+          assert_main
+          if [[ "$failed" != 0 ]]; then
+            echo 'NO-GO: required exact-commit CI incomplete.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'CI evidence complete only. Hosted staging, security, QA, recovery and owner authorization remain separate gates. No deployment authorized.' >> "$GITHUB_STEP_SUMMARY"
