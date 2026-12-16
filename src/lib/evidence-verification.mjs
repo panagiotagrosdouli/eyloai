@@ -1,4 +1,4 @@
-import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl } from './eyra-evidence-budget.mjs';
+import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl, referencesAreInSample } from './eyra-evidence-budget.mjs';
 
 /**
  * Evidence review is a conservative, AI-assisted abstract-level check.
@@ -8,18 +8,6 @@ import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl }
  */
 const MAX_PAPERS = 12;
 const MIN_QUOTE_LENGTH = 20;
-
-// A matching excerpt cannot validate a claim that also cites a nonexistent
-// or noncanonical paper ID. Keep review semantics abstract-level only.
-function referencesAreInSample(evidence, sample) {
-  const references = [...evidence.matchAll(/\[P(\d+)\]/g)];
-  return references.length > 0 && references.every(([, digits]) => {
-    const index = Number(digits);
-    return Number.isSafeInteger(index) && index >= 1 && String(index) === digits
-      && index <= sample.length && sample[index - 1] !== null
-      && typeof sample[index - 1] === 'object' && !Array.isArray(sample[index - 1]);
-  });
-}
 
 /** @param {unknown} value @returns {Record<string, unknown>} */
 function analysisRecord(value) {

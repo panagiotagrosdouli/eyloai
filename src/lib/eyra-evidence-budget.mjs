@@ -71,8 +71,21 @@ export function isReviewableClaimInput(claim) {
     && typeof claim.evidence === 'string' && claim.evidence.length <= 250 && /\[P[1-9]\d*\]/.test(claim.evidence);
 }
 
+// A matching excerpt cannot validate a claim that also cites a nonexistent
+// or noncanonical paper ID. Keep review semantics abstract-level only.
+export function referencesAreInSample(evidence, sample) {
+  const references = [...evidence.matchAll(/\[P(\d+)\]/g)];
+  return references.length > 0 && references.every(([, digits]) => {
+    const index = Number(digits);
+    return Number.isSafeInteger(index) && index >= 1 && String(index) === digits
+      && index <= sample.length && sample[index - 1] !== null
+      && typeof sample[index - 1] === 'object' && !Array.isArray(sample[index - 1]);
+  });
+}
+
 export function buildEyraReviewEvidence(papers = [], claims = []) {
-  const snippets = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS).map((paper, i) =>
+  const sample = (Array.isArray(papers) ? papers : []).slice(0, MAX_PAPERS);
+  const snippets = sample.map((paper, i) =>
     `[P${i + 1}] Title: ${asText(paper?.title, 180) || 'Untitled'}\nAbstract excerpt: ${reviewAbstractExcerpt(paper) || 'Unavailable'}`
   ).join('\n\n');
   // Keep the review bounded, but reserve a slot for each available claim kind.
@@ -81,7 +94,7 @@ export function buildEyraReviewEvidence(papers = [], claims = []) {
   const seen = new Set();
   const firstByKind = new Map();
   for (const claim of Array.isArray(claims) ? claims : []) {
-    if (typeof claim?.id !== 'string' || !/^[FTG]\d+$/.test(claim.id) || seen.has(claim.id) || !isReviewableClaimInput(claim)) continue;
+    if (typeof claim?.id !== 'string' || !/^[FTG]\d+$/.test(claim.id) || seen.has(claim.id) || !isReviewableClaimInput(claim) || !referencesAreInSample(claim.evidence, sample)) continue;
     seen.add(claim.id);
     validClaims.push(claim);
     if (!firstByKind.has(claim.id[0])) firstByKind.set(claim.id[0], claim.id);
