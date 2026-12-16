@@ -40,7 +40,7 @@ test('workspace links open exact actual records, not activity row IDs or unsuppo
   assert.equal(workspaceRecordHref('activity', { id: activityId, entity_type: 'notes' }), '/notes');
   assert.equal(workspaceRecordHref('activity', { entity_type: 'constructor', entity_id: recordId }), '/activity');
   assert.equal(workspaceRecordHref('notes', { id: '../login' }), '/notes');
-  assert.equal(workspaceRecordHref('papers', { id: recordId }), '/library');
+  assert.equal(workspaceRecordHref('papers', { id: recordId }), '/library?focus=' + recordId);
 });
 
 test('dashboard sources bind the captured owner/date and distinguish timeout, malformed data and genuine empty results', async () => {
@@ -117,4 +117,14 @@ test('focus is bounded to two tasks and one project even with many loaded record
   const data = { tasks: Array.from({length: 9}, (_, i) => ({id: String(i), due_date: today})), events: [],
     projects: [{id: recordId, status:'planning'}, {id: activityId, status:'active'}] };
   assert.equal(buildDashboardFocus(data, [], today).items.length, 3);
+});
+
+
+test('dashboard opens the exact saved publication and does not coerce malformed identifiers', () => {
+  assert.equal(workspaceRecordHref('activity', { entity_type: 'saved_papers', entity_id: recordId, action: 'updated' }), '/library?focus=' + recordId);
+  assert.equal(workspaceRecordHref('activity', { entity_type: 'saved_papers', entity_id: recordId, action: 'deleted' }), '/library');
+  for (const id of [null, '', '../login', [recordId], { id: recordId }]) {
+    assert.equal(workspaceRecordHref('papers', { id }), '/library');
+    assert.equal(workspaceRecordHref('goals', { id }), '/life/goals');
+  }
 });
