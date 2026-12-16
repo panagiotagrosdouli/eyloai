@@ -43,6 +43,18 @@ function validatePayload({ status, notes, draft }) {
   if (draft != null && (typeof draft !== 'object' || Array.isArray(draft))) throw new TypeError('Grant draft must be a structured object.');
 }
 
+// PostgreSQL JSONB may reorder object keys, but a write receipt must preserve
+// each submitted field and array position, not merely the row identity.
+function sameGrantValue(actual, expected) {
+  if (actual === expected) return true;
+  if (!actual || !expected || typeof actual !== 'object' || typeof expected !== 'object'
+    || Array.isArray(actual) !== Array.isArray(expected)) return false;
+  if (Array.isArray(expected) && actual.length !== expected.length) return false;
+  const keys = Object.keys(expected);
+  return Object.keys(actual).length === keys.length
+    && keys.every(key => Object.hasOwn(actual, key) && sameGrantValue(actual[key], expected[key]));
+}
+
 export function createGrantApplicationRepository(client, userId) {
   if (!client?.from || typeof userId !== 'string' || !userId) throw new TypeError('An authenticated database client is required.');
 
@@ -51,6 +63,15 @@ export function createGrantApplicationRepository(client, userId) {
       || row.user_id !== userId || row.saved_opportunity_id !== opportunityId
       || row.project_id !== projectId || !Number.isSafeInteger(row.version)
       || row.version < 1 || (version !== undefined && row.version !== version)) {
+      throw new Error('Grant application confirmation could not be verified. Reload before retrying.');
+    }
+    return row;
+  }
+
+  function verifyWrite(row, opportunityId, projectId, version, values) {
+    verifyRow(row, opportunityId, projectId, version);
+    if (row.status !== values.status || row.notes !== values.notes
+        || !sameGrantValue(row.draft, values.draft)) {
       throw new Error('Grant application confirmation could not be verified. Reload before retrying.');
     }
     return row;
@@ -67,7 +88,7 @@ export function createGrantApplicationRepository(client, userId) {
   async function save({ opportunityId, projectId, status, notes, draft, expectedVersion = null }) {
     validatePair(opportunityId, projectId);
     validatePayload({ status, notes, draft });
-    const values = { status, notes, draft };
+    const values = { status, notes, draft: draft ?? null };
     if (expectedVersion == null) {
       const { data, error } = await client.from('grant_applications').insert({
         user_id: userId,
@@ -78,7 +99,7 @@ export function createGrantApplicationRepository(client, userId) {
       }).select('*').single();
       if (error?.code === '23505') throw new GrantApplicationConflictError('This project already has a draft for this opportunity. Reload it before saving.');
       if (error) throw error;
-      return verifyRow(data, opportunityId, projectId, 1);
+      return verifyWrite(data, opportunityId, projectId, 1, values);
     }
 
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new TypeError('Reload this grant draft before saving.');
@@ -87,7 +108,7 @@ export function createGrantApplicationRepository(client, userId) {
       .eq('version', expectedVersion).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw new GrantApplicationConflictError();
-    return verifyRow(data, opportunityId, projectId, expectedVersion + 1);
+    return verifyWrite(data, opportunityId, projectId, expectedVersion + 1, values);
   }
 
   return { get, save };
