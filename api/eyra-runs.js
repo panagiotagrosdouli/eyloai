@@ -5,6 +5,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { durableRunsEnabled, UUID } from '../server/eyra-run-ledger.mjs';
 import { staleReviewMode, STALE_REVIEW_CODE } from '../server/eyra-stale-review-policy.mjs';
+import { verifiedOwnedRunReceipt } from '../server/eyra-run-mutation-receipt.mjs';
 
 function fail(res, status, code, error) { return res.status(status).json({ code, error }); }
 function serverKey() { return process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY; }
@@ -115,13 +116,13 @@ export default async function handler(request, response) {
         // or proof about external writes. Only runs silent for >30 minutes
         // can move from running to needs_review.
         const owned = await db('eyra_agent_runs', 'GET', {
-          select: 'id,status,updated_at,error_code',
+          select: 'id,user_id,status,updated_at,error_code',
           id: 'eq.' + id, user_id: 'eq.' + owner, limit: '1',
         });
-        if (owned.length !== 1 || owned[0].id !== id) {
+        const run = verifiedOwnedRunReceipt(owned, owner, id);
+        if (!run) {
           return fail(response, 404, 'RUN_NOT_FOUND', 'Agent run not found.');
         }
-        const run = owned[0];
         const mode = staleReviewMode(run);
         if (mode === 'reject') {
           return fail(response, 409, 'RUN_NOT_STALE',
@@ -129,7 +130,7 @@ export default async function handler(request, response) {
         }
         if (mode === 'transition') {
           const transition = await db('eyra_agent_runs', 'PATCH', {
-            select: 'id,status', id: 'eq.' + id, user_id: 'eq.' + owner,
+            select: 'id,user_id,status,error_code', id: 'eq.' + id, user_id: 'eq.' + owner,
             status: 'eq.running', updated_at: 'eq.' + run.updated_at,
           }, {
             status: 'needs_review',
@@ -137,8 +138,7 @@ export default async function handler(request, response) {
             finished_at: new Date().toISOString(),
             error_code: STALE_REVIEW_CODE,
           }, { prefer: 'return=representation' });
-          if (transition.length !== 1 || transition[0]?.id !== id
-            || transition[0].status !== 'needs_review') {
+          if (!verifiedOwnedRunReceipt(transition, owner, id, ['needs_review'], STALE_REVIEW_CODE)) {
             return fail(response, 409, 'RUN_CHANGED',
               'The agent run changed while it was being marked for review. Reload its status.');
           }
@@ -188,13 +188,13 @@ export default async function handler(request, response) {
         return fail(response, 400, 'INVALID_RUN_ACTION', 'Only cancellation or stale-run review is available.');
       }
       const rows = await db('eyra_agent_runs', 'PATCH', {
-        select: 'id,status', id: 'eq.' + id,
+        select: 'id,user_id,status', id: 'eq.' + id,
         user_id: 'eq.' + owner, status: 'eq.running',
       }, {
         status: 'cancelled', finished_at: new Date().toISOString(),
         updated_at: new Date().toISOString(), error_code: 'CANCEL_REQUESTED',
       }, { prefer: 'return=representation' });
-      if (rows.length !== 1 || rows[0]?.id !== id || rows[0]?.status !== 'cancelled') {
+      if (!verifiedOwnedRunReceipt(rows, owner, id, ['cancelled'])) {
         return fail(response, 409, 'RUN_NOT_CANCELLABLE',
           'This run is already terminal or inaccessible; inspect its status.');
       }
@@ -203,10 +203,10 @@ export default async function handler(request, response) {
       return response.status(200).json({ run_id: id, status: 'cancelled', cancellation: 'best_effort' });
     }
     const removed = await db('eyra_agent_runs', 'DELETE', {
-      select: 'id', id: 'eq.' + id,
+      select: 'id,user_id,status', id: 'eq.' + id,
       user_id: 'eq.' + owner, status: 'neq.running',
     }, undefined, { prefer: 'return=representation' });
-    if (removed.length !== 1 || removed[0]?.id !== id) {
+    if (!verifiedOwnedRunReceipt(removed, owner, id, ['completed', 'failed', 'partial', 'cancelled', 'needs_review'])) {
       return fail(response, 409, 'RUN_NOT_DELETABLE',
         'Only terminal runs owned by the caller may be deleted.');
     }
