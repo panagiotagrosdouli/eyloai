@@ -884,10 +884,10 @@ The server confirmed the approved action and returned a record ID. Check the wor
           role="dialog"
           aria-modal="true"
           aria-labelledby="eyra-dialog-title"
-          className="eyra-command-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-[32px]"
+          className="eyra-command-dialog premium-eyra-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-[32px]"
         >
           {/* Calm conversation header: history and tools live below, not above the transcript. */}
-          <div className="eyra-command-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
+          <div className="eyra-command-header premium-eyra-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="hidden rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-cyan-400/10 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
@@ -915,40 +915,9 @@ The server confirmed the approved action and returned a record ID. Check the wor
 
           <EyraModeSelector activeMode={activeMode} onChange={setActiveMode} disabled={loading} />
 
-          {/* Messages */}
-          <div ref={conversationScrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
-            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
-              {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
-                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
-                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
-                  <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
-                    Where should we begin?
-                  </h3>
-                  <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Work through a question, review your sources, or decide what to do next.
-                  </p>
-                  {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
-                </section>
-              ) : null) : (
-                <Message key={`${msg.timestamp}-${index}`} msg={msg}
-                  onSave={saveInsight} onCopy={copyInsight}
-                  saved={savedMessageIds.has(msg.timestamp)}
-                  saving={savingMessageId === msg.timestamp}
-                  copied={copiedMessageId === msg.timestamp}
-                />
-              ))}
-            {loading && <TypingIndicator stage={loadingStage} />}
-            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
-              <div ref={messagesEndRef} />
-            </div>
-          </div>
-
-          {/* Composer stays visible; optional controls are accessible on demand. */}
-          <div className="relative z-10 shrink-0 border-t border-border/50 bg-card/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:px-8 sm:py-4">
-            <div className="mx-auto w-full max-w-3xl">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <details className="group min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
+          <div className="premium-eyra-body">
+              <aside className="premium-eyra-history" aria-label="Conversation history and tools">
+                <details className="premium-eyra-history-disclosure group min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                     <History size={16} aria-hidden="true" />
                     <span className="truncate">History &amp; tools</span>
@@ -956,7 +925,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                       {cloudHistoryReady ? 'Cloud available' : cloudHistoryStatus === 'checking' ? 'Checking cloud…' : 'Local export available'}
                     </span>
                   </summary>
-                  <div className="max-h-[min(38dvh,290px)] space-y-3 overflow-y-auto border-t border-border p-3">
+                  <div className="premium-eyra-history-content max-h-[min(38dvh,290px)] space-y-3 overflow-y-auto border-t border-border p-3">
                     {cloudHistoryStatus !== 'available' && (
                       <section role="status" aria-label="Cloud conversation history" className="rounded-xl border border-border bg-secondary/30 p-3 text-xs leading-5 text-muted-foreground">
                         <p>{cloudHistoryStatus === 'checking'
@@ -1017,7 +986,40 @@ The server confirmed the approved action and returned a record ID. Check the wor
                   className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-transparent bg-secondary/60 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">
                   <FileDown size={16} aria-hidden="true" /> Export conversation
                 </button>
-              </div>
+              </aside>
+            <div className="premium-eyra-conversation">
+          {/* Messages */}
+          <div ref={conversationScrollRef} className="premium-eyra-transcript relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
+            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
+              {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
+                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome premium-eyra-welcome relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
+                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
+                  <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
+                    Where should we begin?
+                  </h3>
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
+                    Work through a question, review your sources, or decide what to do next.
+                  </p>
+                  {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
+                </section>
+              ) : null) : (
+                <Message key={`${msg.timestamp}-${index}`} msg={msg}
+                  onSave={saveInsight} onCopy={copyInsight}
+                  saved={savedMessageIds.has(msg.timestamp)}
+                  saving={savingMessageId === msg.timestamp}
+                  copied={copiedMessageId === msg.timestamp}
+                />
+              ))}
+            {loading && <TypingIndicator stage={loadingStage} />}
+            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {/* Composer stays visible; optional controls are accessible on demand. */}
+          <div className="premium-eyra-compose-dock relative z-10 shrink-0 border-t border-border/50 bg-card/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:px-8 sm:py-4">
+            <div className="mx-auto w-full max-w-3xl">
             <EyraWriteIntentReview
               review={pendingWriteReview}
               preview={writePreview?.ownerId === user?.id
@@ -1057,6 +1059,8 @@ The server confirmed the approved action and returned a record ID. Check the wor
             <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground/80">
               Check original sources before relying on research claims · Enter to send · Shift+Enter for a new line
             </p>
+            </div>
+          </div>
             </div>
           </div>
         </motion.div>
