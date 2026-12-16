@@ -385,3 +385,53 @@ test('first upload preserves a confirmed immutable version when its metadata upd
   assert.equal(saved.versions.length, 1);
   assert.equal((await service.download(saved.versions[0])).content, 'recoverable');
 });
+
+test('file details must confirm requested owner, identity and changed fields', async () => {
+  const { client } = testClient();
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('protocol.txt'));
+  const verified = await service.update(saved.id, { description: 'Reviewed' }, 'user-a');
+  assert.equal(verified.description, 'Reviewed');
+  const originalFrom = client.from.bind(client);
+  for (const patch of [{ id: 'wrong-file' }, { user_id: 'user-b' }, { description: 'wrong note' }]) {
+    client.from = table => {
+      const query = originalFrom(table);
+      const execute = query.execute.bind(query);
+      if (table === 'eylo_files') query.execute = async (...args) => {
+        const result = await execute(...args);
+        return query.action === 'update' ? { data: { ...result.data, ...patch }, error: null } : result;
+      };
+      return query;
+    };
+    await assert.rejects(service.update(saved.id, { description: 'Expected' }, 'user-a'), /save could not be confirmed/);
+  }
+});
+
+test('file deletion refuses a mismatched storage path before removing any bytes', async () => {
+  const { client, tables, objects } = testClient();
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('protocol.txt'));
+  const other = await service.upload(file('other.txt'));
+  tables.eylo_file_versions.find(row => row.file_id === saved.id).storage_path = other.versions[0].storage_path;
+  await assert.rejects(service.remove(saved.id, 'user-a'), /storage path could not be verified/);
+  assert.equal(objects.size, 2);
+  assert.equal(tables.eylo_files.length, 2);
+});
+
+test('download rejects an unexpected version identity before touching Storage', async () => {
+  const { client } = testClient();
+  const service = createEyloFilesService(client);
+  const saved = await service.upload(file('protocol.txt'));
+  const originalFrom = client.from.bind(client);
+  client.from = table => {
+    const query = originalFrom(table);
+    const execute = query.execute.bind(query);
+    if (table === 'eylo_file_versions') query.execute = async (...args) => {
+      const result = await execute(...args);
+      return { data: { ...result.data, id: 'wrong-version' }, error: null };
+    };
+    return query;
+  };
+  client.storage.from = () => assert.fail('Unexpected Storage request');
+  await assert.rejects(service.download(saved.versions[0], 'user-a'), /access was denied/);
+});
