@@ -8,7 +8,8 @@ const canonicalPmcId = value => {
 
 export function verifiedPmcArticleBody(doc, requestedId) {
   const expected = canonicalPmcId(requestedId);
-  const articles = Array.from(doc.getElementsByTagName('article'));
+  // Match local names across namespaces; qualified-name lookup can hide articles.
+  const articles = Array.from(doc.getElementsByTagNameNS('*', 'article'));
   if (!expected || articles.length !== 1) throw new Error('Europe PMC article identity could not be verified.');
   const article = articles[0];
   const fronts = direct(article, 'front');

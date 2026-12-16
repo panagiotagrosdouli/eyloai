@@ -4,13 +4,19 @@ import { verifiedPmcArticleBody } from '../src/lib/paper-full-text.mjs';
 
 // Minimal DOM-shaped fixtures; real XML parsing remains browser acceptance work.
 const el = (localName, children = [], textContent = '', type = '') => ({
-  localName, children, textContent, getAttribute: name => name === 'pub-id-type' ? type : null,
+  localName, tagName: localName, children, textContent, getAttribute: name => name === 'pub-id-type' ? type : null,
 });
 const id = (value, type = 'pmc') => el('article-id', [], value, type);
 const article = (ids, bodies = [el('body', [], ' Study\n results. ')], extra = []) => el('article', [
   el('front', [el('article-meta', ids)]), ...bodies, ...extra,
 ]);
-const doc = (...articles) => ({ getElementsByTagName: name => name === 'article' ? articles : [] });
+const doc = (...articles) => ({
+  getElementsByTagName: name => articles.filter(node => node.tagName === name),
+  getElementsByTagNameNS: (namespace, name) => {
+    assert.equal(namespace, '*');
+    return articles.filter(node => node.localName === name);
+  },
+});
 
 test('matches numeric and prefixed PMC article identifiers', () => {
   for (const value of ['12345', 'PMC12345', ' pmc12345 ']) {
@@ -49,4 +55,17 @@ test('malformed requested PMC identities fail closed', () => {
   for (const value of [null, {}, 'PMC0', 'PMC12345 extra', 'PMC012345']) {
     assert.throws(() => verifiedPmcArticleBody(doc(article([id('12345')])), value), /identity/);
   }
+});
+
+
+test('namespace prefixes cannot hide a second article from identity verification', () => {
+  const matching = article([id('12345')]);
+  const prefixed = { ...article([id('12346')]), tagName: 'j:article' };
+  assert.equal(doc(matching, prefixed).getElementsByTagName('article').length, 1);
+  assert.throws(() => verifiedPmcArticleBody(doc(matching, prefixed), 'PMC12345'), /identity/);
+});
+
+test('a single namespaced matching article remains usable', () => {
+  const matching = { ...article([id('12345')]), tagName: 'j:article' };
+  assert.equal(verifiedPmcArticleBody(doc(matching), 'PMC12345'), 'Study results.');
 });
