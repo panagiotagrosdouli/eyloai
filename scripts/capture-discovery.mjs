@@ -36,7 +36,7 @@ try {
     snapshot.queries.push({
       ...item, latency_ms: Math.round(performance.now() - start), source_status,
       results: papers.slice(0, settings.limit).map(({ id, doi, title, year, url, source_index, indexed_by, authors, type, metadata_conflict, possible_publication_version }) =>
-        ({ id, doi, title, year, url, source_index, indexed_by, authors, type, metadata_conflict, possible_publication_version })),
+        ({ id, doi, title, year, url, source_index, indexed_by, authors, type, metadata_conflict, possible_publication_version: possible_publication_version === true })),
     });
     // Stop on a gateway outage or quota refusal. Preserve the failed query for diagnosis.
     if (!source_status.some(source => source.status === 'available') ||
