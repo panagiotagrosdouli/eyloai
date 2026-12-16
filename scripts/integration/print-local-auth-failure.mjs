@@ -5,7 +5,18 @@ const states = new Set(['23502','23503','23505','23514','42501','40001','42P01',
 const counts = new Map();
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 const backendStages = new Set(["canonical local schema","anonymous memory search grant","disabled memory RLS","restored local schema","procedure impersonating RPC","view impersonating supervision table","view impersonating memory table","object-kind controls rolled back"]);
+const startupStages = new Set(['docker-start', 'postgres-readiness']);
 for await (const line of lines) {
+  if (line.startsWith('LOCAL_POSTGRES_STARTUP_FAILURE: ')) {
+    const stage = line.slice('LOCAL_POSTGRES_STARTUP_FAILURE: '.length);
+    if (startupStages.has(stage)) counts.set('Local PostgreSQL startup stage: ' + stage, 1);
+    continue;
+  }
+  if (/^\s*(?:docker:\s*)?Error response from daemon:.*(?:toomanyrequests|too many requests)/i.test(line)) {
+    const label = 'Docker registry throttling';
+    counts.set(label, (counts.get(label) || 0) + 1);
+    continue;
+  }
   if (line.startsWith('BACKEND_CONTRACT_FAILURE: ')) {
     const stage = line.slice('BACKEND_CONTRACT_FAILURE: '.length);
     if (backendStages.has(stage)) counts.set('Backend contract stage: ' + stage, 1);
