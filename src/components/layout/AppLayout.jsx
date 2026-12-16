@@ -25,8 +25,13 @@ const PRIMARY_NAV = [
   { label: 'Home', path: '/home', icon: Home },
   { label: 'Discover', path: '/search', icon: Search },
   { label: 'My workspace', path: '/projects', icon: FolderOpen },
+  { label: 'Library', path: '/library', icon: BookOpen },
   { label: 'Learn', path: '/learn', icon: GraduationCap },
 ];
+
+// Keep the five-slot phone bar stable, including the central EYRA action.
+// Learning remains directly accessible in the mobile navigation menu.
+const MOBILE_PRIMARY_NAV = PRIMARY_NAV.filter(item => item.path !== '/learn');
 
 const TOOL_GROUPS = [
   {
@@ -197,7 +202,7 @@ export default function AppLayout() {
   const isWorkspaceHome = location.pathname === '/home';
   const isActive = path => location.pathname === path || (path !== '/life' && location.pathname.startsWith(`${path}/`));
   const toolsActive = ALL_TOOLS.some(item => isActive(item.path)) && !PRIMARY_NAV.some(item => isActive(item.path));
-  const primaryActive = item => isActive(item.path) || (item.path === '/projects' && ['/library', '/notes', '/files', '/life', '/calendar', '/workspace/search'].some(path => isActive(path)));
+  const primaryActive = item => isActive(item.path) || (item.path === '/projects' && ['/notes', '/files', '/life', '/calendar', '/workspace/search'].some(path => isActive(path)));
   const visibleGroups = filterToolGroups(TOOL_GROUPS, toolQuery);
   const menuGroups = toolQuery.trim() ? visibleGroups : FEATURED_TOOL_GROUPS;
 
@@ -294,8 +299,8 @@ export default function AppLayout() {
     <div className={`eylo-app-canvas min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-3 px-4 sm:px-8 lg:px-10">
-          <Link to="/home" className="mr-3 flex shrink-0 items-center" aria-label="EYLO workspace home">
+        <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
+          <Link to="/home" className="mr-1 flex shrink-0 items-center xl:mr-3" aria-label="EYLO workspace home">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
 
@@ -304,9 +309,9 @@ export default function AppLayout() {
               const Icon = item.icon;
               const active = primaryActive(item);
               return (
-                <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined}
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'}`}>
-                  <Icon size={14} aria-hidden="true" />{item.label}
+                <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} title={item.label}
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary xl:gap-2 xl:px-3 ${active ? 'bg-primary/10 text-primary shadow-sm' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'}`}>
+                  <Icon size={16} aria-hidden="true" /><span className={item.path === '/library' || item.path === '/learn' ? 'sr-only xl:not-sr-only' : 'whitespace-nowrap'}>{item.label}</span>
                 </Link>
               );
             })}
@@ -341,18 +346,18 @@ export default function AppLayout() {
             </div>
           </nav>
 
-          <div className="ml-auto hidden items-center gap-2 md:flex">
-            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground xl:inline-flex"><Search size={17} aria-hidden="true" /></button>
+          <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
+            <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
-            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
-              <Sparkles size={14} />Ask EYRA
+            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              <Sparkles size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">Ask EYRA</span>
             </button>
             <button type="button" onClick={handleSignOut} disabled={signingOut}
-              className="hidden min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex"
+              className="hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-border px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 lg:inline-flex xl:px-3"
               aria-label="Sign out of EYLO">
-              <LogOut size={14} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}
+              <LogOut size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">{signingOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
           </div>
 
@@ -418,14 +423,14 @@ export default function AppLayout() {
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-background/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Primary mobile navigation">
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
-          {PRIMARY_NAV.slice(0, 2).map(item => {
+          {MOBILE_PRIMARY_NAV.slice(0, 2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
             return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}
           <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex min-h-12 flex-col items-center gap-1 rounded-xl text-[10px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
             <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
           </button>
-          {PRIMARY_NAV.slice(2).map(item => {
+          {MOBILE_PRIMARY_NAV.slice(2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);
             return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={18} /><span>{item.label}</span></Link>;
           })}

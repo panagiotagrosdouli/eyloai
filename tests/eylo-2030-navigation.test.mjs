@@ -9,10 +9,10 @@ const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 test('authenticated primary navigation is goal-first without losing EYRA and tools', () => {
   const navigation = layout.match(/const PRIMARY_NAV = \[([\s\S]*?)\];/)?.[1];
   assert.ok(navigation, 'primary navigation should be declared');
-  for (const label of ['Home', 'Discover', 'My workspace', 'Learn']) {
+  for (const label of ['Home', 'Discover', 'My workspace', 'Library', 'Learn']) {
     assert.match(navigation, new RegExp("label: '" + label + "'"));
   }
-  assert.equal((navigation.match(/path:/g) || []).length, 4);
+  assert.equal((navigation.match(/path:/g) || []).length, 5);
   assert.match(layout, /Ask EYRA/);
   assert.match(layout, /All tools/);
   assert.match(layout, /TOOL_GROUPS/);
