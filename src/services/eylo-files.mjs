@@ -252,6 +252,11 @@ export function createEyloFilesService(client) {
       const { data, error } = await supabase.from('eylo_files').update(allowed)
         .eq('id', fileId).eq('user_id', user.id).select('*').single();
       raise(error);
+      if (!data || data.id !== fileId || data.user_id !== user.id
+        || Object.entries(allowed).some(([key, value]) => data[key] !== value)) {
+        throw new Error('File details save could not be confirmed. Reload before retrying.');
+      }
+      await requireUser(supabase, user.id);
       return data;
     },
 
@@ -262,7 +267,7 @@ export function createEyloFilesService(client) {
       const { data: record, error: recordError } = await supabase.from('eylo_file_versions').select('id, storage_path')
         .eq('id', version.id).eq('file_id', version.file_id).eq('user_id', user.id).single();
       raise(recordError);
-      if (!record || typeof record.storage_path !== 'string' || !record.storage_path.startsWith(`${user.id}/${version.file_id}/`)) throw new Error('File version was not found or access was denied.');
+      if (!record || record.id !== version.id || typeof record.storage_path !== 'string' || !record.storage_path.startsWith(`${user.id}/${version.file_id}/`)) throw new Error('File version was not found or access was denied.');
       if (expectedOwnerId !== null) await requireUser(supabase, expectedOwnerId);
       const { data, error } = await supabase.storage.from(EYLO_FILE_BUCKET).download(record.storage_path);
       raise(error);
@@ -275,14 +280,24 @@ export function createEyloFilesService(client) {
       const user = await requireUser(supabase, expectedOwnerId);
       const versions = await readFileVersions(supabase, user.id, [fileId]);
       const paths = (versions || []).map(item => item.storage_path);
+      const prefix = user.id + '/' + fileId + '/';
+      if (paths.some(path => typeof path !== 'string' || !path.startsWith(prefix)
+        || !path.slice(prefix.length) || path.slice(prefix.length).includes('/')
+        || path.slice(prefix.length).includes('\\') || ['.', '..'].includes(path.slice(prefix.length)))) {
+        throw new Error('File version storage path could not be verified. No file bytes were removed.');
+      }
+      await requireUser(supabase, user.id);
       for (let offset = 0; offset < paths.length; offset += STORAGE_DELETE_BATCH) {
+        await requireUser(supabase, user.id);
         const { error: storageError } = await supabase.storage.from(EYLO_FILE_BUCKET).remove(paths.slice(offset, offset + STORAGE_DELETE_BATCH));
         if (storageError) throw Object.assign(new Error('File deletion could not finish. Some versions may already have been removed; reload and retry deletion.'), { code: 'FILE_DELETE_INCOMPLETE', cause: storageError });
       }
+      await requireUser(supabase, user.id);
       const { data, error } = await supabase.from('eylo_files').delete().eq('id', fileId)
         .eq('user_id', user.id).select('id');
       raise(error);
-      if (!data?.length) throw new Error('File was not found or access was denied.');
+      if (!Array.isArray(data) || data.length !== 1 || data[0]?.id !== fileId) throw new Error('File deletion could not be confirmed. Reload before retrying.');
+      await requireUser(supabase, user.id);
     },
   };
 }
