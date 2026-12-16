@@ -88,3 +88,27 @@ export function nextEventStart(startAt, recurrence) {
   } else throw invalid('Choose a supported recurrence frequency.');
   return date.toISOString();
 }
+
+export const CALENDAR_TARGET_ERROR = 'The requested private calendar event could not be loaded. Check access and retry.';
+
+export async function loadExactCalendarEvent({ repository, id, ownerId }) {
+  if (typeof id !== 'string' || !UUID.test(id) || typeof ownerId !== 'string' || !ownerId.trim()) throw invalid(CALENDAR_TARGET_ERROR);
+  try {
+    const event = await repository.get(id, ownerId);
+    if (event?.id !== id || (event.user_id != null && event.user_id !== ownerId)
+      || !Number.isFinite(Date.parse(event.updated_date))) throw invalid(CALENDAR_TARGET_ERROR);
+    normalizeCalendarEvent(event);
+    return event;
+  } catch {
+    throw invalid(CALENDAR_TARGET_ERROR);
+  }
+}
+
+// All-day dates are floating UTC calendar dates, not viewer-local instants.
+export function calendarEventViewDate(event) {
+  const date = new Date(event.start_at);
+  if (!Number.isFinite(date.getTime())) throw invalid('Event start date is invalid.');
+  return event.all_day === true
+    ? new Date(date.getUTCFullYear(), date.getUTCMonth(), 1)
+    : new Date(date.getFullYear(), date.getMonth(), 1);
+}
