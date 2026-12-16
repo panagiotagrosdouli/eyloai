@@ -16,7 +16,7 @@ const environment = () => ({
 });
 
 // Synthetic service transport tests the runner, not hosted Supabase behavior.
-function service({ corruptBytes = false, foreignStatus = 404, retainObjects = false, wrongIdentity = false, foreignDeleteError = false, allowForeignUpload = false, wrongVersionReceipt = false, wrongVersionReload = false, wrongFileReceipt = false } = {}) {
+function service({ corruptBytes = false, foreignStatus = 404, retainObjects = false, wrongIdentity = false, foreignDeleteError = false, allowForeignUpload = false, wrongVersionReceipt = false, wrongVersionReload = false, wrongFileReceipt = false, prefixBom = false } = {}) {
   const files = new Map(), versions = new Map(), objects = new Map();
   let writes = 0;
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
@@ -40,7 +40,7 @@ function service({ corruptBytes = false, foreignStatus = 404, retainObjects = fa
         objects.set(p, options.body); return json({ Key: p });
       }
       if (!p.startsWith(user + '/') || !objects.has(p)) return json({ error: 'not found' }, p.startsWith(user + '/') ? 404 : foreignStatus);
-      return new Response(corruptBytes ? 'wrong bytes' : objects.get(p), { headers: { 'Content-Type': 'text/plain' } });
+      return new Response(corruptBytes ? 'wrong bytes' : prefixBom ? '\uFEFF' + objects.get(p) : objects.get(p), { headers: { 'Content-Type': 'text/plain' } });
     }
     const isVersion = path.endsWith('eylo_file_versions');
     const data = options.body ? JSON.parse(options.body) : null;
@@ -133,5 +133,11 @@ test('Two reloaded rows with a substituted version path do not prove exact persi
 test('Wrong-owner file receipt fails closed and leaves no generated records', async () => {
   const fixture = service({ wrongFileReceipt: true });
   await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /owned file receipt/);
+  assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
+});
+
+test('An extra UTF-8 BOM is not identical file bytes, even if decoded text matches', async () => {
+  const fixture = service({ prefixBom: true });
+  await assert.rejects(runFilesHostedAcceptance(environment(), fixture), /bytes preserved/);
   assert.equal(fixture.files.size + fixture.versions.size + fixture.objects.size, 0);
 });

@@ -29,6 +29,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
     });
     const reader = response.body?.getReader();
     let text = ''; let count = 0;
+    const chunks = [];
     if (reader) {
       const decoder = new TextDecoder();
       try {
@@ -36,6 +37,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
           const part = await reader.read(); if (part.done) break;
           count += part.value.byteLength;
           check(count <= 65536, 'response budget');
+          chunks.push(Buffer.from(part.value));
           text += decoder.decode(part.value, { stream: true });
         }
         text += decoder.decode();
@@ -45,7 +47,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
     if (text && response.headers.get('content-type')?.includes('application/json')) {
       try { data = JSON.parse(text); } catch { throw new Error('Invalid staging response'); }
     }
-    return { ok: response.ok, status: response.status, text, data };
+    return { ok: response.ok, status: response.status, bytes: Buffer.concat(chunks, count), data };
   }
   const rows = r => { check(r.ok && Array.isArray(r.data), 'confirmed row response'); return r.data; };
   const one = r => { const values = rows(r); check(values.length === 1, 'one confirmed row'); return values[0]; };
@@ -106,7 +108,7 @@ export async function runFilesHostedAcceptance(env, { fetchImpl = fetch } = {}) 
         const denied = await request(foreign, 'GET', download(f.paths[version]));
         check(!denied.ok && [400, 403, 404].includes(denied.status), 'foreign byte download denied');
         const original = await request(owner, 'GET', download(f.paths[version]));
-        check(original.ok && original.text === f.bytes[version], 'original bytes preserved exactly');
+        check(original.ok && original.bytes.equals(Buffer.from(f.bytes[version], 'utf8')), 'original bytes preserved exactly');
       }
       const preserved = one(await request(owner, 'GET', fileQuery(f.id)));
       check(matchesFile(preserved, f, 'Renamed staging acceptance.txt'), 'metadata preserved after attacks');
