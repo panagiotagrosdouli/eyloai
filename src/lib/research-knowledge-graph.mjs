@@ -30,8 +30,7 @@ export function recordedOpenAlexWorkId(paper) {
 
 function stableRecordId(value) {
   if (typeof value !== 'string') return '';
-  const id = value.trim();
-  return id && id.length <= 240 ? id : '';
+  return value && value === value.trim() && value.length <= 240 ? value : '';
 }
 
 // Discard all conflicting copies before applying the graph's display limit.
@@ -117,7 +116,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
         href: `${type === 'note' ? '/notes' : '/life'}?focus=${encodeURIComponent(id)}`,
         provenance: type === 'note' ? 'Your saved note; not an independently verified publication' : 'Your saved task; status is recorded by you',
       });
-      const projectId = String(record.project_id || '');
+      const projectId = stableRecordId(record.project_id);
       if (projectIds.has(projectId)) addEdge(edges, {
         from: `project:${projectId}`, to: nodeId, kind: `project-${type}`,
         label: type === 'note' ? 'Note linked to project' : 'Task linked to project',
@@ -137,7 +136,7 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       source_url: '', href: `/files?focus=${encodeURIComponent(id)}`,
       provenance: 'Private file metadata only; contents were not extracted or indexed',
     });
-    const projectId = String(file.project_id || '');
+    const projectId = stableRecordId(file.project_id);
     if (projectIds.has(projectId)) addEdge(edges, {
       from: `project:${projectId}`, to: nodeId, kind: 'project-document',
       label: 'File linked to project', source_url: '',
@@ -186,9 +185,10 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
     });
     paperNodes.set(nodeId, { paper, openalexId });
 
-    if (projectIds.has(String(paper.project_id || ''))) {
+    const projectId = stableRecordId(paper.project_id);
+    if (projectIds.has(projectId)) {
       addEdge(edges, {
-        from: `project:${paper.project_id}`,
+        from: `project:${projectId}`,
         to: nodeId,
         kind: 'project-paper',
         label: 'Saved to project',
@@ -270,10 +270,16 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
       });
     }
 
-    const annotations = projectRows.find(row => String(row?.id) === String(paper.project_id))?.evidence_matrix?.annotations || {};
-    const studyDesign = String(annotations?.[paper.id]?.study_design || '').trim().slice(0, 300);
+    const savedPaperId = stableRecordId(paper.id);
+    const annotations = projectIds.has(projectId) && savedPaperId
+      ? projectRows.find(row => row.id === projectId)?.evidence_matrix?.annotations : null;
+    const note = annotations && typeof annotations === 'object' && !Array.isArray(annotations) && Object.hasOwn(annotations, savedPaperId)
+      ? annotations[savedPaperId] : null;
+    const studyDesign = note && typeof note === 'object' && !Array.isArray(note)
+      && Object.hasOwn(note, 'study_design') && typeof note.study_design === 'string'
+      ? note.study_design.trim().slice(0, 300) : '';
     if (studyDesign) {
-      const methodNodeId = `method-note:${paper.project_id}:${paper.id}`;
+      const methodNodeId = `method-note:${JSON.stringify([projectId, savedPaperId])}`;
       addNode(nodes, {
         id: methodNodeId,
         entity_id: `${paper.project_id}:${paper.id}`,
@@ -318,9 +324,10 @@ export function buildResearchKnowledgeGraph({ papers = [], researchers = [], pro
         provenance: 'Saved researcher record; source profile link available',
       });
     }
-    if (projectIds.has(String(researcher.project_id || ''))) {
+    const projectId = stableRecordId(researcher.project_id);
+    if (projectIds.has(projectId)) {
       addEdge(edges, {
-        from: `project:${researcher.project_id}`,
+        from: `project:${projectId}`,
         to: nodeId,
         kind: 'project-researcher',
         label: 'Saved to project',
