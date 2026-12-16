@@ -31,7 +31,11 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Test release-evidence verifier with network-free fixtures
-        run: python3 scripts/integration/test-hermes-release-evidence.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/integration/test-hermes-release-evidence.py 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo 'PASS: release-evidence verifier fixtures completed.'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Validate imports, types, lint, tests and production build
