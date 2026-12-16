@@ -132,24 +132,25 @@ test('session switch reported by owner-scoped repository never falls back to ano
 });
 
 test('title-only and malformed identifiers never authorize lookup or write', async () => {
-  const entities = { SavedPaper: {
-    filter: async () => assert.fail('unexpected lookup'),
-    create: async () => assert.fail('unexpected create'),
-    updateIfUnchanged: async () => assert.fail('unexpected update'),
-  } };
+  let calls = 0;
+  const unexpected = async () => { calls++; throw new Error('unexpected operation'); };
+  const entities = { SavedPaper: { filter: unexpected, create: unexpected, updateIfUnchanged: unexpected, update: unexpected } };
   for (const record of [{ title: 'Same title' }, { title: 'Same title', source_id: 'Same title' }, { title: 'Same title', id: ['W1'] }, { title: 'Same title', doi: 'invalid DOI', url: 'javascript:alert(1)' }, { title: '' }]) {
     await assert.rejects(save(entities, { paper: record }));
   }
+  assert.equal(calls, 0);
 });
 
 test('ambiguous lookup, conflicting DOI or missing version never authorizes a write', async () => {
   for (const matches of [null, [row({ source_id: 'different' })], [row(), row({ id: 'two' })], [row({ doi: '10.1234/two' })], [row({ updated_date: null })]]) {
+    let writes = 0;
+    const unexpected = async () => { writes++; throw new Error('unexpected write'); };
     const entities = { SavedPaper: {
       filter: async () => matches,
-      create: async () => assert.fail('unexpected create'),
-      updateIfUnchanged: async () => assert.fail('unexpected update'),
+      create: unexpected, updateIfUnchanged: unexpected, update: unexpected,
     } };
     await assert.rejects(save(entities, { paper: { ...paper, doi: '10.1234/one' } }));
+    assert.equal(writes, 0);
   }
 });
 
