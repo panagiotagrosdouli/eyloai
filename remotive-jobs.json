@@ -2,9 +2,75 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-09T18:56:21.812Z",
+  "retrieved_at": "2026-12-16T01:08:32.955Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-1680495",
+      "title": "Remote Office Assistant",
+      "organization": "Coalition Technologies",
+      "country": "Worldwide",
+      "description": "Coalition Technologies is seeking a reliable, detail-oriented, and highly organized Remote Office Assistant to support administrative, bookkeeping, billing, reporting, data entry, and internal operations tasks. This role is ideal for someone with strong communication skills, discretion, attention to detail, and a willingness to learn and grow within a fast-paced remote work environment. As an Office Assistant, you will help support daily administrative operations, assist with entry-level bookkeeping, organize client documents, support internal reporting, and help maintain accurate company records. This position offers strong growth potential for the right candidate, including opportunities for advancement within the Accounting team or other departments. We are looking for talented and diligent candidates who perform well on our skills assessments. Strong skills test performance may be considered even if a candidate does not meet every preferred experience or educational background requirement. Why Join Coalition Technologies? Coalition Technologies is committed to delivering high-quality work for our clients while providing our team with a fun, thriving, innovative, and growth-focu",
+      "salary": "$35,3k- $52k",
+      "category": "Marketing",
+      "job_type": "full_time",
+      "published_at": "2026-12-11T20:18:13",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/marketing/remote-office-assistant-1680495",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
+    },
+    {
+      "id": "remotive-2091171",
+      "title": "Customer Service Representative",
+      "organization": "ShyftOff",
+      "country": "USA",
+      "description": "Work From Home. Pick Your Schedule. Get Paid Weekly. Welcome to ShyftOff! Tired of traditional jobs that expect you to build your life around a fixed schedule? At ShyftOff, we believe work should fit into your life, not the other way around! We're changing the way customer service works by connecting independent professionals with exciting opportunities to support established businesses, all from the comfort of home. Whether you're looking to earn extra income, take greater control of your schedule, or explore a flexible remote opportunity, ShyftOff gives you the freedom to work differently. Why Choose ShyftOff? No commute. No traditional fixed schedule. More flexibility. More control. 100% Remote: Forget the commute! Work from the comfort of your own home. Weekly Pay: Get paid every week for eligible completed work. You Make Your Schedule: Choose available shifts that fit your lifestyle. Work when opportunities align with your availability. Earn $14-$20 Per Hour: Competitive campaign pay with opportunities to increase your earnings based on program and eligibility. Important: Applications will only be considered if you apply on the ShyftOff website at https://www.shyftoff.com/agen",
+      "salary": "$14 - $20/hour",
+      "category": "Customer Service",
+      "job_type": "contract",
+      "published_at": "2026-12-11T00:45:48",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/customer-service/customer-service-representative-2091171",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
+    },
+    {
+      "id": "remotive-2086540",
+      "title": "Inside Sales Contractor",
+      "organization": "Credit Wellness, LLC",
+      "country": "Worldwide",
+      "description": "About Us We are a financial services start up focusing on helping to improve consumer credit profiles. We are currently seeking KPI driven sales representatives looking to earn up to 45K in their first year while working remotely. We offer comprehensive training and continuous sales coaching to help you meet your financial goals. During our training period we offer a guaranteed training stipend while our trainees are acclimating to the position (*see weekly pay below). If you are a seasoned sales professional looking for the autonomy of a remote position combined with great compensation, we want to hear from you! Compensation Structure This role is 100% commission-based , which means your earning potential is unlimited. In addition, we regularly offer competitive performance-based bonuses to reward hard work and results. Training Period (Weeks 1–4) We invest in your success and want to make sure you’re supported as you get up to speed: Week 1: Commission-only (a chance to start earning right away while learning the ropes). Weeks 2–4: Guaranteed training stipend of $500 USD total – or your commission if it’s higher. You’ll always receive whichever amount benefits you most. Week 0: U",
+      "salary": "OTE $25k - $35k",
+      "category": "Sales",
+      "job_type": "full_time",
+      "published_at": "2026-12-08T21:48:02",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/sales/inside-sales-contractor-2086540",
+      "work_arrangement": "Remote",
+      "review_flags": [
+        "salary_description_mismatch"
+      ],
+      "location_scope": "worldwide",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
+    },
     {
       "id": "remotive-2091045",
       "title": "Tier III Service Desk Engineer",
@@ -174,113 +240,6 @@
       "location_scope": "restricted",
       "eligible_regions": [
         "usa"
-      ]
-    },
-    {
-      "id": "remotive-2069746",
-      "title": "Tech Lead Full-Stack Rails Engineer",
-      "organization": "Mitre Media",
-      "country": "USA, Canada, USA timezones",
-      "description": "About Mitre Media Mitre Media is redefining FinTech with AI-driven tools that empower millions of investors. Our portfolio, including Dividend.com and MutualFunds.com, leverages LLMs to deliver novel data insights and visually rich user experiences. For over a decade, we’ve served individual investors, financial advisors, and top asset managers like BlackRock and Vanguard through our premium data, tools, and advertising solutions. Join our lean, entrepreneurial team to shape the future of AI-powered investing from your location ±3 hours from Eastern Time. Our users are deeply engaged, spending over 5 minutes per visit with a bounce rate below 10%, researching investments across hundreds of different categories. With 40 million brokerage accounts in the U.S., we take pride in building tools that make a real impact, fostering a culture of trust, innovation, and dynamism. If you’re passionate about financial technology and AI, we’d love to connect! About the Role As a Full-Stack Rails Tech Lead, you’ll architect and implement LLM-powered web applications within our microservices-based Rails 8 platform. Reporting directly to our CTO, you’ll collaborate with a small, high-impact team to",
-      "salary": "$170k - $200k",
-      "category": "Software Development",
-      "job_type": "full_time",
-      "published_at": "2026-11-14T20:33:53",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/tech-lead-full-stack-rails-engineer-2069746",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa",
-        "other"
-      ]
-    },
-    {
-      "id": "remotive-1680495",
-      "title": "Remote Office Assistant",
-      "organization": "Coalition Technologies",
-      "country": "Worldwide",
-      "description": "Coalition Technologies is seeking a reliable, detail-oriented, and highly organized Remote Office Assistant to support administrative, bookkeeping, billing, reporting, data entry, and internal operations tasks. This role is ideal for someone with strong communication skills, discretion, attention to detail, and a willingness to learn and grow within a fast-paced remote work environment. As an Office Assistant, you will help support daily administrative operations, assist with entry-level bookkeeping, organize client documents, support internal reporting, and help maintain accurate company records. This position offers strong growth potential for the right candidate, including opportunities for advancement within the Accounting team or other departments. We are looking for talented and diligent candidates who perform well on our skills assessments. Strong skills test performance may be considered even if a candidate does not meet every preferred experience or educational background requirement. Why Join Coalition Technologies? Coalition Technologies is committed to delivering high-quality work for our clients while providing our team with a fun, thriving, innovative, and growth-focu",
-      "salary": "$35,3k- $52k",
-      "category": "Marketing",
-      "job_type": "full_time",
-      "published_at": "2026-11-11T20:17:48",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/marketing/remote-office-assistant-1680495",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "worldwide",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
-      ]
-    },
-    {
-      "id": "remotive-2091137",
-      "title": "Senior Data Engineer",
-      "organization": "Lemon.io",
-      "country": "LATAM, Europe, USA, Canada, APAC",
-      "description": "Lemon.io helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest. We’ve been doing this since 2015, and more than 1,500 companies have hired engineers through us. New roles for Senior React Full-stack Engineers come in all the time, and several are open right now. Two ways to work with clients Contract: most roles are contract-based. You join the client’s team and work as part of it. Direct hire: some clients hire engineers full-time, and we support you through the process. Because companies trust our vetting, applying through Lemon.io is often a shortcut. You get to the client faster than going through their full hiring process on your own. What you get Competitive rate, based on your seniority and skills We find the projects. No client hunting or rate negotiations. We match you manually based on your skills and preferences. Flexible schedule. Work async or with a small overlap with the team’s hours. No micromanagement, no screen trackers Direct work with clients, most of them with technical backgrounds Ongoing support from your application through every project, plus a community of engineers from 75+ countr",
-      "salary": "",
-      "category": "Data and Analytics",
-      "job_type": "full_time",
-      "published_at": "2026-11-11T18:39:59",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/data/senior-data-engineer-2091137",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
-      ]
-    },
-    {
-      "id": "remotive-2091171",
-      "title": "Customer Service Representative",
-      "organization": "ShyftOff",
-      "country": "USA",
-      "description": "Work From Home. Pick Your Schedule. Get Paid Weekly. Welcome to ShyftOff! Tired of traditional jobs that expect you to build your life around a fixed schedule? At ShyftOff, we believe work should fit into your life, not the other way around! We're changing the way customer service works by connecting independent professionals with exciting opportunities to support established businesses, all from the comfort of home. Whether you're looking to earn extra income, take greater control of your schedule, or explore a flexible remote opportunity, ShyftOff gives you the freedom to work differently. Why Choose ShyftOff? No commute. No traditional fixed schedule. More flexibility. More control. 100% Remote: Forget the commute! Work from the comfort of your own home. Weekly Pay: Get paid every week for eligible completed work. You Make Your Schedule: Choose available shifts that fit your lifestyle. Work when opportunities align with your availability. Earn $14-$20 Per Hour: Competitive campaign pay with opportunities to increase your earnings based on program and eligibility. Important: Applications will only be considered if you apply on the ShyftOff website at https://www.shyftoff.com/agen",
-      "salary": "$14 - $20/hour",
-      "category": "Customer Service",
-      "job_type": "contract",
-      "published_at": "2026-11-11T09:11:58",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/customer-service-representative-2091171",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa"
-      ]
-    },
-    {
-      "id": "remotive-2091136",
-      "title": "Senior React Full-stack Developer",
-      "organization": "Lemon.io",
-      "country": "LATAM, Europe, USA, Canada, APAC",
-      "description": "Lemon.io helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest. We’ve been doing this since 2015, and more than 1,500 companies have hired engineers through us. New roles for Senior React Full-stack Engineers come in all the time, and several are open right now. Two ways to work with clients Contract: most roles are contract-based. You join the client’s team and work as part of it. Direct hire: some clients hire engineers full-time, and we support you through the process. Because companies trust our vetting, applying through Lemon.io is often a shortcut. You get to the client faster than going through their full hiring process on your own. What you get Competitive rate, based on your seniority and skills We find the projects. No client hunting or rate negotiations. We match you manually based on your skills and preferences. Flexible schedule. Work async or with a small overlap with the team’s hours. No micromanagement, no screen trackers Direct work with clients, most of them with technical backgrounds Ongoing support from your application through every project, plus a community of engineers from 75+ countr",
-      "salary": "",
-      "category": "Software Development",
-      "job_type": "full_time",
-      "published_at": "2026-11-10T14:25:05",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/software-development/senior-react-full-stack-developer-2091136",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "europe",
-        "usa",
-        "other"
       ]
     }
   ]
