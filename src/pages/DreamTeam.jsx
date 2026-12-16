@@ -399,6 +399,7 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
                     </div>
                     <div className="mt-2 text-[10px] text-muted-foreground">
                       {researcher.topic_overlap.status === 'unavailable' ? 'Structured publication topics unavailable.'
+                        : researcher.topic_overlap.status === 'role_terms_unavailable' ? 'Proposed roles lack comparable terms; relevance remains unknown.'
                         : researcher.topic_overlap.status === 'no_overlap' ? 'No literal overlap found in available topics; relevance remains unknown.'
                         : researcher.topic_overlap.roleMatches.map((match, index) => <p key={index}>{match.role}: {match.topics.join(', ')}</p>)}
                     </div>
