@@ -32,3 +32,21 @@ test('review UI uses revision-bound writes and pauses ambiguous saves',()=>{
   assert.match(source,/setReviewPaused\(true\)/);
   assert.match(source,/Copy unsaved feedback first/);
 });
+
+
+test('ambiguous grants and malformed review records fail closed', () => {
+  for (const connections of [null, {}, [null], [connection, connection],
+    [connection, {...connection, status: 'disconnected'}],
+    [Object.assign([], connection)]]) {
+    assert.equal(canReviewSnapshot(submission, connections, 'reviewer'), false);
+  }
+  for (const patch of [{id: ['s']}, {user_id: null}, {authorization_connection_id: ['c']}, {id: ' '}]) {
+    assert.equal(canReviewSnapshot({...submission, ...patch}, [connection], 'reviewer'), false);
+  }
+  assert.equal(canReviewSnapshot(submission, [null, connection], 'reviewer'), true);
+  assert.throws(() => preparePeerReview(Object.assign([], review), submission, [connection], 'reviewer', 'draft'), /authorization/);
+  const patch = preparePeerReview(review, submission, [connection], 'reviewer', 'submitted');
+  const expected = {ownerId:'reviewer', submissionId:'s', reviewId:'r', patch};
+  assert.throws(() => verifyPeerReviewReceipt([Object.assign([], review, patch)], expected), /could not be verified/);
+  assert.deepEqual(verifyPeerReviewReceipt([{...review, ...patch}], expected), {...review, ...patch});
+});
