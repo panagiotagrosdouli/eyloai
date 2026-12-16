@@ -1,4 +1,25 @@
 import { canonicalRecordId } from './discovery-metrics.mjs';
+import { scholarlyDoi } from '../../src/lib/scholarly-record-identity.mjs';
+
+function anchorRank(top, anchor) {
+  if (!anchor) return null;
+  const doi = scholarlyDoi(anchor.doi);
+  const arxiv = typeof anchor.arxiv === 'string' && /^\d{4}\.\d{5}$/.test(anchor.arxiv) ? anchor.arxiv : '';
+  if (!doi && !arxiv) throw new Error('Invalid known-item anchor.');
+  const index = top.findIndex(record => {
+    const recordDoi = scholarlyDoi(record.doi) || scholarlyDoi(record.url);
+    if (doi) return doi === recordDoi;
+    if (recordDoi) return recordDoi === '10.48550/arxiv.' + arxiv;
+    for (const value of [record.url, record.id]) {
+      try {
+        const u = new URL(value);
+        if (['https:', 'http:'].includes(u.protocol) && ['arxiv.org', 'www.arxiv.org', 'export.arxiv.org'].includes(u.hostname) && !u.username && !u.password && !u.port && u.pathname.replace(/v[1-9]\d*$/, '') === '/abs/' + arxiv) return true;
+      } catch { /* Not an arXiv record URL. */ }
+    }
+    return false;
+  });
+  return index < 0 ? 0 : index + 1;
+}
 
 // Operational diagnostics only. A matching title is not proof of duplicate
 // study identity. Missing version flags in historical snapshots are unknown.
@@ -24,6 +45,7 @@ export function diagnoseDiscoveryQuery(query) {
   const flagsRecorded = top.filter(r => typeof r.possible_publication_version === 'boolean').length;
   return {
     query_id: query.id,
+    known_item_rank_at_10: anchorRank(top, query.anchor),
     returned_top10: top.length,
     exact_identity_duplicates: top.length - ids.size,
     same_title_distinct_identity_groups: [...titleGroups.values()].filter(g => g.size > 1).length,
