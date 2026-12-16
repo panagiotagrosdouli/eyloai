@@ -151,7 +151,8 @@ export function createWorkbenchRecord(tool) {
   };
 }
 export function parseFormDefinition(value) {
-  const lines = String(value || "")
+  if (typeof value !== "string") throw new Error("Form definition must be text.");
+  const lines = value
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -213,6 +214,8 @@ export function validateWorkbenchRecord(tool, row) {
   if (
     !config ||
     !row ||
+    typeof row !== "object" ||
+    Array.isArray(row) ||
     row.version !== 1 ||
     !uuid(row.id) ||
     typeof row.title !== "string" ||
@@ -226,8 +229,8 @@ export function validateWorkbenchRecord(tool, row) {
       if (
         !Array.isArray(value) ||
         value.length > 20 ||
-        new Set(value).size !== value.length ||
-        value.some((id) => !uuid(id))
+        Array.from(value).some((id) => !uuid(id)) ||
+        new Set(value.map(id => id.toLowerCase())).size !== value.length
       )
         throw new Error("Select at most 20 distinct owned projects.");
       continue;
@@ -291,7 +294,7 @@ export function validateWorkbenchRecord(tool, row) {
     const seen = new Set();
     for (const answer of row.responses) {
       if (
-        !answer || !uuid(answer.id) ||
+        !answer || typeof answer !== "object" || Array.isArray(answer) || !uuid(answer.id) ||
         seen.has(answer.id.toLowerCase()) ||
         answer.definition !== row.definition
       )
@@ -309,24 +312,25 @@ export function readWorkbench(project, tool) {
     throw new Error("Unknown product.");
   const doc = project.product_workbench?.[tool] ?? { version: 1, records: [] };
   if (
-    doc.version !== 1 ||
+    typeof doc !== "object" || Array.isArray(doc) || doc.version !== 1 ||
     !Array.isArray(doc.records) ||
     doc.records.length > 100
   )
     throw new Error("Unsupported saved workspace format.");
+  const ids = new Set();
+  for (const row of doc.records) {
+    validateWorkbenchRecord(tool, row);
+    const identity = row.id.toLowerCase();
+    if (ids.has(identity)) throw new Error("Duplicate saved record.");
+    ids.add(identity);
+  }
   if (
     tool === "spaces" &&
-    new Set(doc.records.flatMap((row) => row.project_ids || [])).size > 50
+    new Set(doc.records.flatMap(row => row.project_ids.map(id => id.toLowerCase()))).size > 50
   )
     throw new Error(
       "A Spaces workspace supports at most 50 distinct linked projects.",
     );
-  const ids = new Set();
-  for (const row of doc.records) {
-    validateWorkbenchRecord(tool, row);
-    if (ids.has(row.id)) throw new Error("Duplicate saved record.");
-    ids.add(row.id);
-  }
   if (new TextEncoder().encode(JSON.stringify(doc)).length > 262144)
     throw new Error("Workspace exceeds the 256 KiB limit.");
   return doc;
