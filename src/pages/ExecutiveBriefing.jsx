@@ -31,16 +31,23 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
   const [error, setError] = useState('');
   const [noteState, setNoteState] = useState('unsaved');
   const savingRef = useRef(false);
+  const workspaceRequest = useRef(null);
 
-  useEffect(() => { loadWorkspace(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    workspaceRequest.current = controller;
+    loadWorkspace(controller.signal);
+    return () => { controller.abort(); };
+  }, [ownerId]);
 
-  const loadWorkspace = async () => {
+  const loadWorkspace = async (signal) => {
     setError('');
     try {
       const [me, projs] = await Promise.all([
         base44.auth.me(),
         base44.entities.Project.list('-updated_date', 10, ownerId),
       ]);
+      signal.throwIfAborted();
       if (me?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
       setUser(me);
       setProjects(projs);
@@ -52,6 +59,7 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
       try {
         notes = await base44.entities.Note.filter({ kind: 'executive_briefing' }, '-updated_date', 1, ownerId);
       } catch { /* Preserve owner-scoped session recovery without claiming a confirmed empty collection. */ }
+      signal.throwIfAborted();
       const recovered = recoverExecutiveBriefing({ cached, notes, ownerId });
       if (recovered.briefing) {
         setBriefing(recovered.briefing);
@@ -61,13 +69,15 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
       setNoteState(recovered.noteState);
       if (recovered.warning) setError(recovered.warning);
     } catch (workspaceError) {
-      setError(workspaceError?.message || 'Your briefing workspace could not be loaded.');
+      if (!signal.aborted) setError(workspaceError?.message || 'Your briefing workspace could not be loaded.');
     } finally {
-      setInitializing(false);
+      if (!signal.aborted) setInitializing(false);
     }
   };
 
   const generateBriefing = async (userOverride) => {
+    const signal = workspaceRequest.current?.signal;
+    if (!signal || signal.aborted) return;
     setLoading(true);
     setError('');
     const currentUser = userOverride || user;
@@ -81,6 +91,9 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
         base44.entities.Meeting.list('-date', 10, ownerId),
       ]);
 
+      signal.throwIfAborted();
+      if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
+      signal.throwIfAborted();
       const discoveryQuery = [
         currentUser?.research_interests,
         currentUser?.career_goal,
@@ -91,6 +104,7 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
         searchAllPapers(discoveryQuery),
         searchFundingOpportunities(discoveryQuery, 10),
       ]);
+      signal.throwIfAborted();
       const livePapers = papersResult.status === 'fulfilled' ? papersResult.value : [];
       const liveFunding = fundingResult.status === 'fulfilled' ? fundingResult.value.items : [];
       setSourceCounts({ papers: livePapers.length, funding: liveFunding.length });
@@ -124,7 +138,10 @@ ${liveFunding.slice(0, 10).map((opportunity, index) => `[F${index + 1}] ${opport
       `.trim();
 
       if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
+      signal.throwIfAborted();
       const result = await base44.integrations.Core.InvokeLLM({
+        expected_user_id: ownerId,
+        signal,
         prompt: `You are EYRA, an evidence-grounded executive research copilot.
 
 ${context}
@@ -160,6 +177,9 @@ Rules:
         },
       });
 
+      signal.throwIfAborted();
+      if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
+      signal.throwIfAborted();
       const now = new Date();
       const groundedBriefing = normalizeExecutiveBriefing(result, { papers: livePapers, funding: liveFunding, projects: projs, generatedAt: now.toISOString() });
       setBriefing(groundedBriefing);
@@ -169,25 +189,30 @@ Rules:
       setNoteState('unsaved');
       writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, groundedBriefing, now);
     } catch (briefingError) {
-      setError(briefingError?.message || 'The briefing could not be generated.');
+      if (!signal.aborted) setError(briefingError?.message || 'The briefing could not be generated.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
   const saveBriefingToNotes = async () => {
     if (!briefing || user?.id !== ownerId || noteState !== 'unsaved' || savingRef.current) return;
+    const signal = workspaceRequest.current?.signal;
+    if (!signal || signal.aborted) return;
     savingRef.current = true;
     setNoteState('saving');
     setError('');
     try {
       const payload = executiveBriefingNotePayload(briefing);
       const note = await base44.entities.Note.create(payload, ownerId);
+      signal.throwIfAborted();
       verifyExecutiveBriefingNote(note, payload, ownerId);
       setNoteState('saved');
     } catch {
-      setNoteState('uncertain');
-      setError('The save could not be confirmed. Check your private Notes before creating another copy.');
+      if (!signal.aborted) {
+        setNoteState('uncertain');
+        setError('The save could not be confirmed. Check your private Notes before creating another copy.');
+      }
     } finally { savingRef.current = false; }
   };
 
