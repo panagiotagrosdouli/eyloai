@@ -32,7 +32,7 @@ function exact(rows, expected) {
   return actual;
 }
 function ownerId(identity) {
-  if (!uuid(identity?.user?.id) || !identity?.serverKey || !identity?.supabaseUrl) throw new Error('QUEUE_IDENTITY_REQUIRED');
+  if (!uuid(identity?.user?.id) || typeof identity?.serverKey !== 'string' || !identity.serverKey || typeof identity?.supabaseUrl !== 'string' || !identity.supabaseUrl) throw new Error('QUEUE_IDENTITY_REQUIRED');
   return identity.user.id.toLowerCase();
 }
 async function request(identity, method, params, body) {
@@ -47,7 +47,7 @@ async function request(identity, method, params, body) {
     ...(key.startsWith('sb_')?{}:{authorization:'Bearer '+key}),
     ...(method==='POST'?{prefer:'resolution=ignore-duplicates,return=representation'}:
       method==='PATCH'?{prefer:'return=representation'}:{}),
-  }, ...(body===undefined?{}:{body:JSON.stringify(body)}), cache:'no-store',signal:AbortSignal.timeout(15000)});
+  }, ...(body===undefined?{}:{body:JSON.stringify(body)}), cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
   if (!response.ok) throw new Error('QUEUE_STORAGE_UNAVAILABLE');
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new Error('QUEUE_INVALID_RECEIPT');

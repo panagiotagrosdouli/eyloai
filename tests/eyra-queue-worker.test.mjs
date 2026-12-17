@@ -51,3 +51,37 @@ test('valid forward clock allows receipt settlement after dispatch budget but be
  assert.equal((await runQueuedJob(job,deps,{dispatchDeadline:2000})).status,'completed');
  assert.equal(calls.at(-1),'complete');
 });
+
+test('worker rejects inherited or accessor-backed candidate fields without invoking dependencies',async()=>{
+ const {deps,calls}=fixture();
+ let reads=0;
+ const getter={...job};Object.defineProperty(getter,'tool',{enumerable:true,get(){reads++;return job.tool;}});
+ for(const value of [Object.create(job),getter,Array.from(Object.values(job))]){
+   assert.equal((await runQueuedJob(value,deps)).status,'invalid_candidate');
+ }
+ assert.equal(reads,0);assert.deepEqual(calls,[]);
+});
+test('worker does not accept inherited or accessor-backed claim and fresh-read receipts',async()=>{
+ let reads=0;
+ for(const phase of ['claim','read']){
+   const {deps,calls}=fixture(),persist=deps.persist,read=deps.read;
+   const disguise=row=>{const value={...row};Object.defineProperty(value,'version',{enumerable:true,get(){reads++;return row.version;}});return value;};
+   if(phase==='claim')deps.persist=async(...args)=>disguise(await persist(...args));
+   else deps.read=async()=>Object.create(await read());
+   const result=await runQueuedJob(job,deps);
+   assert.equal(result.status,phase==='claim'?'claim_unconfirmed':'needs_review_unconfirmed');
+   assert.ok(!calls.includes('complete'));assert.notEqual(calls.filter(c=>c==='execute').length,2);
+ }
+ assert.equal(reads,0);
+});
+test('result and terminal receipts require explicit data fields before reporting completion',async()=>{
+ let reads=0;
+ for(const phase of ['result','terminal']){
+   const {deps,calls}=fixture(),execute=deps.executeAndRecord,persist=deps.persist;
+   if(phase==='result')deps.executeAndRecord=async j=>{const value=await execute(j);Object.defineProperty(value,'recorded',{enumerable:true,get(){reads++;return true;}});return value;};
+   else deps.persist=async(j,event,at)=>{const saved=await persist(j,event,at);return event.type==='complete'?Object.create(saved):saved;};
+   assert.equal((await runQueuedJob(job,deps)).status,phase==='result'?'needs_review':'needs_review_unconfirmed');
+   assert.equal(calls.at(-1),phase==='result'?'fail':'complete');
+ }
+ assert.equal(reads,0);
+});
