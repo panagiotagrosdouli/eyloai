@@ -118,11 +118,11 @@ export function reproducibilityReviewSnapshot(project, review, exportedAt) {
 }
 
 /** The receipt must contain the actual submitted review, not merely a project ID. */
-export function verifyReproducibilitySave(saved, projectId, intended) {
+export function verifyReproducibilitySave(saved, projectId, intended, ownerId) {
   const review = saved?.reproducibility_review;
   const result = validateReproducibilityReview(review);
   const expected = validateReproducibilityReview(intended);
-  if (saved?.id !== projectId || !projectId || typeof saved.updated_date !== 'string'
+  if (!ownerId || saved?.user_id !== ownerId || saved?.id !== projectId || !projectId || typeof saved.updated_date !== 'string'
       || !Number.isFinite(Date.parse(saved.updated_date)) || review?.version !== 1
       || !result.ok || !expected.ok || !expected.value.updated_at
       || JSON.stringify(result.value) !== JSON.stringify(expected.value)) {
