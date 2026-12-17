@@ -354,3 +354,22 @@ test('grant provenance rejects coerced quotes, interpretations and source coordi
   assert.equal(classifyGrantRequirement({ sourceQuote: text, sourceLines }).classification, 'DIRECT');
   assert.equal(validateGrantRequirementProvenance([{ classification: 'DIRECT', quote: text }], sourceLines), true);
 });
+
+test('grant builder budget provenance rejects partial numeric expressions in real call quotes', () => {
+  const sourceUrl = 'https://example.org/call';
+  const lines = [
+    'The maximum grant amount is EUR 200 000 per project.',
+    'The total budget is €100 million.',
+    'The maximum eligible travel cost is €100.50.',
+    'Applicants must submit a scientific proposal within the prescribed deadline.',
+  ];
+  const officialCall = extractGrantCallRequirements({ title: 'Research call', sourceUrl, text: lines.join('\n') });
+  const base = { call: officialCall, idea: 'Plan an evidence-based community research project.', discipline: 'Public health', sectionHeadings: ['Project design'], confirmedRequirementIds: officialCall.requirements.map(item => item.id), confirmedMissingInformation: officialCall.missing_information.map(item => item.id), selectedPaperIds: ['paper-1'] };
+  const figure = (amount_text, source_quote) => ({ id: 'budget-1', category: 'Research budget', amount_text, source_quote, source_url: sourceUrl });
+  for (const [amount, quote] of [['EUR 200', lines[0]], ['200', lines[0]], ['€100', lines[1]], ['€100', lines[2]], ['100', lines[2]]]) {
+    assert.throws(() => validateGrantProposalInputs({ ...base, budgetFigures: [figure(amount, quote)] }), /amount must occur exactly within its source quote/);
+  }
+  for (const [amount, quote] of [['EUR 200 000', lines[0]], ['€100 million', lines[1]], ['€100.50', lines[2]]]) {
+    assert.doesNotThrow(() => validateGrantProposalInputs({ ...base, budgetFigures: [figure(amount, quote)] }));
+  }
+});

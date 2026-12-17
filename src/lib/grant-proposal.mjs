@@ -1,3 +1,5 @@
+import { hasDirectQuoteValue } from './grant-proposal-workflow.mjs';
+
 const MAX_CALL_CHARACTERS = 30_000;
 const REQUIREMENT_PATTERN = /\b(must|shall|required|eligib(?:le|ility)|deadline|cut[- ]off|maximum|minimum|limit|budget|funding rate|consortium|partner|institution|ethic|data management|open science|deliverables?|milestones?|duration|page limit|word limit|format|annex|template|evaluation criterion|submission|attachments?|scope|topic|expected outcome|award criterion|scoring)\b/i;
 const CRITICAL_CATEGORIES = [
@@ -163,7 +165,7 @@ export function validateGrantProposalInputs(options = {}) {
       throw new Error('Every supplied budget figure needs an exact amount, source quote and HTTPS provenance URL.');
     }
     if (!suppliedCallText.includes(quote)) throw new Error('A budget figure quote must appear verbatim in the supplied official call text or source document.');
-    if (!quote.includes(amount)) throw new Error('A budget amount must occur exactly within its source quote.');
+    if (!quote.includes(amount) || !hasDirectQuoteValue(amount, quote)) throw new Error('A budget amount must occur exactly within its source quote.');
   }
   return { sectionHeadings: [...new Set(sectionHeadings.map(value => String(value).trim().slice(0, 160)))], figures };
 }

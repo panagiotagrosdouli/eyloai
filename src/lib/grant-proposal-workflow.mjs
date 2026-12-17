@@ -45,7 +45,7 @@ const clean = value => String(value ?? '').trim().slice(0, 4000);
 
 // A direct extraction must preserve whole textual and numeric values, not
 // arbitrary substrings of deadlines, amounts or limits in a real quotation.
-function hasDirectQuoteValue(value, quote) {
+export function hasDirectQuoteValue(value, quote) {
   const needle = value.toLocaleLowerCase(), haystack = quote.toLocaleLowerCase();
   const word = /[\p{L}\p{N}\p{M}]/u;
   const amounts = new Set(grantMoneyTokens(quote));
