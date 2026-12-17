@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/notes-version-history-20261217
 
 permissions:
   contents: read
