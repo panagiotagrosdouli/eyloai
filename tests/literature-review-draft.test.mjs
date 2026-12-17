@@ -90,3 +90,11 @@ test('evidence outline preserves researcher-transcribed result and source withou
   assert.match(draft.body,/Reported estimate/);
   assert.match(draft.body,/Table 2/);
 });
+
+test('review outline rejects ambiguous publication identities and conflicting screening decisions', () => {
+  assert.throws(() => createReviewEvidenceOutline({ project, protocol, papers: [...papers, {...papers[0], title: 'Conflicting publication'}] }), /ambiguous saved publication identity/);
+  assert.throws(() => createReviewEvidenceOutline({ project, protocol, papers: [...papers, {title:'Missing identity'}] }), /saved publication identity/);
+  const conflict = {...protocol, screening: [...protocol.screening, {paper_id:'saved-1',decision:'exclude'}]};
+  assert.throws(() => createReviewEvidenceOutline({project, protocol:conflict, papers}), /ambiguous screening decisions/);
+  assert.throws(() => createReviewEvidenceOutline({project, protocol:{...protocol,screening:[...protocol.screening,{paper_id:'new',decision:'invented'}]}, papers}), /screening decisions/);
+});
