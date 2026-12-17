@@ -314,10 +314,20 @@ async function invokeValidated({ invoke, prompt, schema, validate, signal, onRet
   throw new Error(errorCode);
 }
 
-function newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId, now, randomId }) {
+async function grantGenerationDigest(inputs) {
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) throw new Error('grant_generation_inputs_required');
+  const serialized = stableProposalStringify(inputs);
+  if (!serialized || serialized === '{}') throw new Error('grant_generation_inputs_required');
+  // Store only the fingerprint, not another copy of private source text.
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId, grantGenerationRevision, now, randomId }) {
   return {
     version: 1, run_id: randomId(), project_id: projectId, status: 'running', stage: 'plan', idea: trimText(idea, 1200), discipline, research_type: researchType, language, proposal_kind: proposalKind, proposal_purpose: proposalPurpose,
     ...(grantCallContext ? { output_kind: 'grant_proposal', grant_call: structuredClone(grantCallContext) } : {}),
+    ...(grantGenerationRevision ? { grant_generation_revision: grantGenerationRevision } : {}),
     created_at: now(), updated_at: now(), planning: null, candidates: [], selected_source_keys: [], source_assessments: [],
     saved_sources: {}, source_verifications: [], proposal_draft: null, milestones: [], error_code: '',
   };
@@ -353,6 +363,8 @@ export function autonomousProposalErrorMessage(code) {
     proposal_purpose_invalid: 'Choose a proposal purpose appropriate to the selected workflow.',
     proposal_resume_mismatch: 'The current proposal settings differ from the saved run. Restore the original settings or start a new run.',
     proposal_project_required: 'Select a saved project before generating a proposal.',
+    grant_generation_inputs_required: 'Confirm the official grant inputs before generation.',
+    grant_resume_inputs_changed: 'The confirmed grant inputs changed or the checkpoint has no verified input revision. Start a new run; your saved draft remains available.',
     proposal_resume_project_mismatch: 'This checkpoint is not bound to the current project. Its saved contents are preserved; start a new run in this project.',
     provider_failed: 'A research provider failed. Your last verified checkpoint is saved; resume when it recovers.',
   };
@@ -382,7 +394,7 @@ export function autonomousProposalProgress(run) {
 export async function runAutonomousProposal({
   idea, discipline, researchType = 'other', language = 'en', project, savedPapers = [], contextSelection = {}, resumeRun = null,
   invoke, search, savePaper, verifySource, checkpoint, onProgress, signal,
-  grantCallContext = null,
+  grantCallContext = null, grantGenerationInputs = null,
   proposalKind = 'academic', proposalPurpose = 'unspecified', checkpointArtifactKey = 'research_proposal', checkpointRunKey = 'autonomous_run',
   draftSchema = COMPLETE_PROPOSAL_SCHEMA, draftPrompt = null, validateDraft = null,
   now = () => new Date().toISOString(), randomId = () => globalThis.crypto?.randomUUID?.() || `proposal-${Date.now()}`,
@@ -406,6 +418,8 @@ export async function runAutonomousProposal({
     if (!hasConfirmedCriticalGrantRequirements(grantCallContext)) throw new Error('grant_critical_requirements_unconfirmed');
     validateGrantRequirements(grantCallContext.requirements, grantCallContext.source_text);
   }
+  const grantGenerationRevision = proposalKind === 'grant' ? await grantGenerationDigest(grantGenerationInputs) : null;
+  if (resumeRun && proposalKind === 'grant' && resumeRun.grant_generation_revision !== grantGenerationRevision) throw new Error('grant_resume_inputs_changed');
   if (resumeRun && (resumeRun.version !== 1 || resumeRun.status === 'complete'
     || trimText(resumeRun.idea, 1200) !== trimText(idea, 1200) || resumeRun.discipline !== discipline
     || (resumeRun.research_type || 'other') !== researchType || resumeRun.language !== language
@@ -415,7 +429,7 @@ export async function runAutonomousProposal({
     || (grantCallContext && stableProposalStringify(resumeRun.grant_call) !== stableProposalStringify(grantCallContext)))) {
     throw new Error('proposal_resume_mismatch');
   }
-  let run = resumeRun ? structuredClone(resumeRun) : newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId: project.id, now, randomId });
+  let run = resumeRun ? structuredClone(resumeRun) : newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId: project.id, grantGenerationRevision, now, randomId });
   run.research_type = researchType;
   run.proposal_kind = proposalKind;
   run.proposal_purpose = proposalPurpose;

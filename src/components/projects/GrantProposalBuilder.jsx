@@ -145,6 +145,12 @@ export default function GrantProposalBuilder({ project, savedPapers = [], onProj
         idea, discipline, researchType: 'other', language, project: projectRef.current, savedPapers: selectedPapers,
         contextSelection: { project_objectives: true, evidence_matrix: Boolean(project.evidence_matrix), literature_review: Boolean(project.literature_review), researcher_notes: false },
         resumeRun: resume ? workflowRun : null, proposalKind: 'grant', checkpointArtifactKey: 'grant_proposal', checkpointRunKey: 'autonomous_run',
+        grantGenerationInputs: {
+          call, sectionHeadings: validated.sectionHeadings, budgetFigures, researcherFacts,
+          confirmedRequirementIds: [...confirmedRequirementIds].sort(),
+          confirmedMissing: [...confirmedMissing].sort(), resolvedConflictIds: [...resolvedConflictIds].sort(),
+          selectedIds: [...selectedIds].sort(),
+        },
         invoke: request => base44.integrations.Core.InvokeLLM(request),
         search: ({ query, limit, signal }) => searchAllPapersWithStatus(query, { limit, signal }),
         verifySource: (record, signal) => verifyCitation(record, (url, options) => fetch(url, { ...options, signal })),

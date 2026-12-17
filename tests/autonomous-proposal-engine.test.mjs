@@ -314,3 +314,33 @@ test('proposal checkpoints bind the originating project before any resume side e
   assert.equal(result.run.status, 'complete');
   assert.equal(result.run.project_id, project.id);
 });
+
+test('dedicated grant resume is bound to the approved generation inputs before side effects', async () => {
+  const first = adapters({ failDraft: true });
+  const grantGenerationInputs = { call: { title: 'Call A', text: 'Official requirements' }, sectionHeadings: ['Methods'], budgetFigures: [{ amount_text: 'EUR 200 000' }], researcherFacts: 'Approved applicant facts', selectedIds: ['record-1'], confirmedRequirementIds: ['req-1'] };
+  const input = {
+    idea: 'Study urban tree shade and pedestrian heat exposure', discipline: 'environmental', language: 'en', project,
+    savedPapers: [source], proposalKind: 'grant', grantGenerationInputs, ...first,
+  };
+  let paused;
+  await assert.rejects(runAutonomousProposal(input), error => {
+    paused = error.run; return paused?.stage === 'draft' && paused?.status === 'failed';
+  });
+  assert.match(paused.grant_generation_revision, /^[a-f0-9]{64}$/);
+  assert.ok(first.checkpoints.every(run => run.grant_generation_revision === paused.grant_generation_revision));
+  let calls = 0;
+  const never = async () => { calls++; throw Error('unexpected side effect'); };
+  const guarded = { ...input, resumeRun: paused, invoke: never, search: never, savePaper: never, verifySource: never, checkpoint: never };
+  for (const changes of [{ call: { ...grantGenerationInputs.call, title: 'Call B' } }, { sectionHeadings: ['Impact'] }, { budgetFigures: [{ amount_text: 'EUR 100' }] }, { researcherFacts: 'Changed facts' }, { selectedIds: ['record-2'] }, { confirmedRequirementIds: [] }]) {
+    await assert.rejects(runAutonomousProposal({ ...guarded, grantGenerationInputs: { ...grantGenerationInputs, ...changes } }), /grant_resume_inputs_changed/);
+  }
+  const legacy = { ...paused }; delete legacy.grant_generation_revision;
+  await assert.rejects(runAutonomousProposal({ ...guarded, resumeRun: legacy }), /grant_resume_inputs_changed/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, grantGenerationInputs: null }), /grant_generation_inputs_required/);
+  assert.equal(calls, 0);
+  const resumed = adapters();
+  const reordered = Object.fromEntries(Object.entries(grantGenerationInputs).reverse());
+  const result = await runAutonomousProposal({ ...input, ...resumed, grantGenerationInputs: reordered, resumeRun: paused });
+  assert.equal(result.run.status, 'complete');
+  assert.equal(result.run.grant_generation_revision, paused.grant_generation_revision);
+});
