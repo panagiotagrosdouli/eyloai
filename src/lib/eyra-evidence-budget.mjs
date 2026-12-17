@@ -73,11 +73,15 @@ export function isReviewableClaimInput(claim) {
 
 // A matching excerpt cannot validate a claim that also cites a nonexistent
 // or noncanonical paper ID. Keep review semantics abstract-level only.
-export function referencesAreInSample(evidence, sample) {
-  if (typeof evidence !== 'string' || !Array.isArray(sample)) return false;
-  const references = [...evidence.matchAll(/\[([^\[\]\r\n]*)\]/g)]
+function paperReferenceTokens(text) {
+  return [...text.matchAll(/\[([^\[\]\r\n]*)\]/g)]
     .map(([, raw]) => raw)
     .filter(raw => /^P\s*\d/i.test(raw.trim()));
+}
+
+export function referencesAreInSample(evidence, sample) {
+  if (typeof evidence !== 'string' || !Array.isArray(sample)) return false;
+  const references = paperReferenceTokens(evidence);
   return references.length > 0 && references.every(raw => {
     const match = /^P([1-9]\d*)$/.exec(raw);
     if (!match) return false;
@@ -86,6 +90,14 @@ export function referencesAreInSample(evidence, sample) {
       && sample[index - 1] !== null && typeof sample[index - 1] === 'object'
       && !Array.isArray(sample[index - 1]);
   });
+}
+
+// The evidence field is the declared source set. Inline claim citations must
+// be canonical members of that same set, not unreviewed extra references.
+export function claimReferencesAreInSample(claim, sample) {
+  if (!isReviewableClaimInput(claim) || !referencesAreInSample(claim.evidence, sample)) return false;
+  const declared = new Set(paperReferenceTokens(claim.evidence));
+  return paperReferenceTokens(claim.claim).every(ref => declared.has(ref));
 }
 
 export function buildEyraReviewEvidence(papers = [], claims = []) {
@@ -99,7 +111,7 @@ export function buildEyraReviewEvidence(papers = [], claims = []) {
   const seen = new Set();
   const firstByKind = new Map();
   for (const claim of Array.isArray(claims) ? claims : []) {
-    if (typeof claim?.id !== 'string' || !/^[FTG]\d+$/.test(claim.id) || seen.has(claim.id) || !isReviewableClaimInput(claim) || !referencesAreInSample(claim.evidence, sample)) continue;
+    if (typeof claim?.id !== 'string' || !/^[FTG]\d+$/.test(claim.id) || seen.has(claim.id) || !claimReferencesAreInSample(claim, sample)) continue;
     seen.add(claim.id);
     validClaims.push(claim);
     if (!firstByKind.has(claim.id[0])) firstByKind.set(claim.id[0], claim.id);
