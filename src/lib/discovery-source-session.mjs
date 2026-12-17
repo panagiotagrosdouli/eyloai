@@ -12,6 +12,8 @@ export function createDiscoverySourceSession(profile) {
     if (completed.has(id)) return completed.get(id);
     const execute = async () => {
       signal.throwIfAborted();
+      // A prior queued request may have populated this source while we waited.
+      if (completed.has(id)) return completed.get(id);
       if (id.startsWith('openalex')) {
         const delay = nextStart - Date.now();
         if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
