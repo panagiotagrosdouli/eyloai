@@ -6,3 +6,7 @@ The founder selected the blue open-book symbol and serif EYLO wordmark supplied 
 - `eylo-identity-symbol.svg`: square symbol for profile/app artwork preparation.
 
 The GitHub README uses the new lockup. Existing application theme assets and EYRA artwork remain unchanged in this scoped change; migrating the runtime brand requires coordinated responsive, dark-mode, favicon and PWA acceptance. No ownership or license change is implied.
+
+## Application asset rollout
+
+The existing `eylo-light.svg` and `eylo-dark.svg` paths now carry the same six-panel geometry and serif wordmark, with a transparent background. The dark variant uses lighter blue upper panels and light lettering for contrast. The favicon `eylo-mark.svg` and PWA `eylo-app-icon.svg` use the same symbol on an opaque white rounded tile. Existing base-relative URLs, accessible labels, component sizes and EYRA assets remain unchanged. Other historical artwork is retained. The source regression checks and subpath browser asset checks cover identity consistency; visual layout and installation acceptance must still be verified on a rendered deployment.
