@@ -76,3 +76,25 @@ test('extra receipt metadata does not leak or override the exact owner and tool 
  const decorated=[run(1)];decorated.untrusted=true;
  assert.throws(()=>check(decorated,[action(1)]),/INVALID_LEDGER_SNAPSHOT/);
 });
+
+test('four coordinated workstreams join only after all prerequisite receipts are confirmed',()=>{
+ const plan={planId:id(200),steps:[
+  {stepId:'projects',requestId:id(201),role:'projects',dependsOn:[]},
+  {stepId:'library',requestId:id(202),role:'library',dependsOn:[]},
+  {stepId:'calendar',requestId:id(203),role:'calendar',dependsOn:['projects']},
+  {stepId:'tasks',requestId:id(204),role:'tasks',dependsOn:['projects','library','calendar']},
+ ]};
+ const m=prepareOrchestrationCheckpoint(owner,plan);
+ const r=(i,status='completed')=>({id:id(210+i),user_id:owner,request_id:m.steps[i].requestId,request_hash:m.steps[i].requestHash,status});
+ const a=(i,status='succeeded')=>({id:id(220+i),run_id:id(210+i),user_id:owner,call_id:m.steps[i].callId,tool_name:m.steps[i].tool,arguments_hash:m.steps[i].argumentsHash,status});
+ const progress=(runs=[],actions=[])=>reconcileOrchestrationCheckpoint(owner,plan,m.planHash,{runs,actions});
+ assert.deepEqual(progress().readyForApproval,['projects','library']);
+ assert.deepEqual(progress([r(0,'running'),r(1,'running')],[a(0,'started'),a(1,'started')]).running,['projects','library']);
+ assert.deepEqual(progress([r(0),r(1,'running')],[a(0),a(1,'started')]).readyForApproval,['calendar']);
+ assert.deepEqual(progress([r(0),r(1,'running'),r(2)],[a(0),a(1,'started'),a(2)]).readyForApproval,[]);
+ assert.deepEqual(progress([r(0),r(1),r(2)],[a(0),a(1),a(2)]).readyForApproval,['tasks']);
+ assert.equal(progress([r(0),r(1),r(2),r(3)],[a(0),a(1),a(2),a(3)]).status,'completed');
+ const uncertain=progress([r(0),r(1,'failed'),r(2)],[a(0),a(1,'failed'),a(2)]);
+ assert.equal(uncertain.status,'needs_review');assert.deepEqual(uncertain.readyForApproval,[]);
+ assert.throws(()=>progress([r(0),r(2),r(3)],[a(0),a(2),a(3)]),/DEPENDENCY_STATE_CONFLICT/);
+});

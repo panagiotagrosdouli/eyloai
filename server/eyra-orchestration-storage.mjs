@@ -35,7 +35,7 @@ async function request(identity,method,params,body,rpc=false){
   const response=await fetch(url,{method,headers:{apikey:key,accept:'application/json','content-type':'application/json',
     ...(key.startsWith('sb_')?{}:{authorization:'Bearer '+key}),
     ...(method==='POST'&&!rpc?{prefer:'resolution=ignore-duplicates,return=representation'}:{})},
-    ...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+    ...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('ORCHESTRATION_STORAGE_UNAVAILABLE');
   const rows=await response.json();
   if(!rpc&&!Array.isArray(rows))throw Error('ORCHESTRATION_INVALID_RECEIPT');
