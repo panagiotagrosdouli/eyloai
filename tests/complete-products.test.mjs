@@ -239,6 +239,18 @@ test("canonical memory requires all query words and retains exact source identit
   assert.equal(searchCanonicalMemory("supplied invented", source).length, 0);
   assert.equal(searchCanonicalMemory("", source).length, 0);
 });
+test("canonical memory excerpts retain literal late matches and bounded original context", () => {
+  const text = "intro ".repeat(200) + "C++ (trial) result" + " conclusion".repeat(100);
+  const row = { id: "n", title: "Methods", text, kind: "Note", href: "/notes?focus=n" };
+  const result = searchCanonicalMemory("c++ (trial)", [row])[0];
+  assert.ok(result.snippet.includes("C++ (trial) result"));
+  assert.ok(result.snippet.startsWith("…"));
+  assert.ok(result.snippet.endsWith("…"));
+  assert.ok(result.snippet.length <= 600);
+  assert.equal(result.href, row.href);
+  assert.ok(text.includes(result.snippet.slice(1, -1)));
+  assert.equal(searchCanonicalMemory("methods", [{ ...row, text: "Short source" }])[0].snippet, "Short source");
+});
 test("read-only recovery retries transient responses and rejects HTML200", async () => {
   const calls = [];
   let count = 0;
