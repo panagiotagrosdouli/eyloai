@@ -82,3 +82,71 @@ def verify_backend_upgrade(root, pending, execute):
             raise AssertionError('Post-upgrade manuscript isolation failed for synthetic identity')
     print('PASS: committed historical manuscripts survive failed and successful contract upgrade; '
           '14 contracts, revision counter and three-account read isolation verified.', flush=True)
+
+    # Verify the upgraded contract is usable, not just present in the catalog.
+    # All operations below are against the disposable clone and synthetic users.
+    request_id = 'd0000000-0000-4000-8000-000000000005'
+    stale_request = 'd0000000-0000-4000-8000-000000000006'
+    title = 'EYLO Supervision · v4 · Active'
+    content = 'Synthetic post-upgrade manuscript'
+
+    def submit(identity, key=request_id, body=content):
+        return json.loads(execute(f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claim.sub = '{identity}';
+            select public.submit_supervision_snapshot(
+                '{key}', '{reviewer}', '{title}', '{body}');
+            commit;
+        """))
+
+    receipt = submit(author)
+    if (not isinstance(receipt, dict) or not receipt.get('id')
+            or receipt.get('user_id') != author or receipt.get('reviewer_id') != reviewer
+            or receipt.get('request_id') != request_id
+            or receipt.get('authorization_connection_id') != 'd0000000-0000-4000-8000-000000000003'
+            or receipt.get('title') != title or receipt.get('content') != content):
+        raise AssertionError('Post-upgrade submission receipt is incorrect')
+    if submit(author) != receipt:
+        raise AssertionError('Post-upgrade idempotent retry changed the receipt')
+
+    def assert_rejected(identity, sqlstate, **kwargs):
+        try:
+            submit(identity, **kwargs)
+        except subprocess.CalledProcessError as error:
+            if sqlstate not in (error.stderr or ''):
+                raise AssertionError('Unexpected post-upgrade rejection SQLSTATE') from error
+        else:
+            raise AssertionError('Invalid post-upgrade submission unexpectedly succeeded')
+
+    assert_rejected(outsider, '42501')
+    assert_rejected(author, '22023', body='Different synthetic manuscript')
+    assert_rejected(author, '40001', key=stale_request)
+    final = records()
+    if not isinstance(final, list) or len(final) != 3:
+        raise AssertionError('Post-upgrade retry or rejected write changed the author row count')
+    if [row for row in final if row['id'] != receipt['id']] != original:
+        raise AssertionError('New submission changed historical manuscript fields')
+    if execute(f"""
+        select count(*) from public.eylo_peer_submissions
+        where user_id = '{outsider}';
+    """) != '0':
+        raise AssertionError('Rejected outsider submission left a record')
+    if execute(f"""
+        select last_version from private.eylo_supervision_revision_counters
+        where author_id = '{author}' and reviewer_id = '{reviewer}' and manuscript_key = 'active';
+    """) != '4':
+        raise AssertionError('Retry or rejected submission changed revision allocation')
+    for identity, expected in [(author, '3'), (reviewer, '2'), (outsider, '0')]:
+        visible = execute(f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claim.sub = '{identity}';
+            select count(*) from public.eylo_peer_submissions where user_id = '{author}';
+            rollback;
+        """)
+        if visible != expected:
+            raise AssertionError('New post-upgrade manuscript visibility is incorrect')
+    print('PASS: post-upgrade submission, exact retry, denied outsider, conflicting retry, '
+          'stale revision and historical record preservation verified.', flush=True)
+
