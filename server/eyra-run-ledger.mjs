@@ -33,7 +33,7 @@ async function ledgerRequest(identity, table, method, params, body, extraHeaders
   const response = await fetch(url, {
     method, headers: apiHeaders(identity.serverKey, extraHeaders),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error('EYRA run ledger storage request failed (' + response.status + ').');
   const rows = await response.json();
