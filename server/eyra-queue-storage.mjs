@@ -7,16 +7,18 @@ import { UUID } from './eyra-run-ledger.mjs';
 const TABLE = 'eyra_queue_jobs';
 const FIELDS = 'user_id,request_id,tool,not_before_ms,status,version,lease_id,lease_until_ms';
 const keys = ['ownerId','requestId','tool','notBefore','status','version','leaseId','leaseUntil'];
-const statuses = new Set(['awaiting_approval','queued','running','cancelled','completed','needs_review']);
+// Match the existing SQL transition graph and advisory cross-ledger projection.
+const versions = {awaiting_approval:[0],queued:[1],running:[2],cancelled:[1,2],completed:[3],needs_review:[3]};
 const tools = new Set(['project.list','tasks.list','calendar.list_events','library.list_papers']);
 const uuid = value => typeof value === 'string' && UUID.test(value);
 const integer = value => Number.isSafeInteger(value) && value >= 0;
+const canonicalUuid = value => uuid(value) && value === value.toLowerCase();
 
 function fromRow(row) {
-  if (!row || !uuid(row.user_id) || !uuid(row.request_id) || !tools.has(row.tool)
-    || !integer(row.not_before_ms) || !integer(row.version) || !statuses.has(row.status)
+  if (!row || !canonicalUuid(row.user_id) || !canonicalUuid(row.request_id) || !tools.has(row.tool)
+    || !integer(row.not_before_ms) || typeof row.status !== 'string' || !Object.hasOwn(versions,row.status) || !versions[row.status].includes(row.version)
     || (row.status === 'running'
-      ? !uuid(row.lease_id) || !integer(row.lease_until_ms)
+      ? !canonicalUuid(row.lease_id) || !integer(row.lease_until_ms) || row.lease_until_ms <= row.not_before_ms
       : row.lease_id !== null || row.lease_until_ms !== null)) throw new Error('QUEUE_INVALID_RECEIPT');
   return {ownerId:row.user_id,requestId:row.request_id,tool:row.tool,notBefore:row.not_before_ms,
     status:row.status,version:row.version,leaseId:row.lease_id,leaseUntil:row.lease_until_ms};
@@ -27,7 +29,8 @@ function toRow(job) {
 }
 function exact(rows, expected) {
   if (rows.length !== 1) throw new Error('QUEUE_WRITE_UNCONFIRMED');
-  const actual = fromRow(rows[0]);
+  let actual;
+  try { actual = fromRow(rows[0]); } catch { throw new Error('QUEUE_WRITE_UNCONFIRMED'); }
   if (!keys.every(key => actual[key] === expected[key])) throw new Error('QUEUE_WRITE_UNCONFIRMED');
   return actual;
 }
@@ -85,7 +88,7 @@ export async function listDueQueueIntents(identity, now, limit = 5) {
   for (const row of rows) {
     const job = fromRow(row);
     if (job.ownerId !== owner || job.requestId !== job.requestId.toLowerCase() || seen.has(job.requestId)
-      || job.status !== 'queued' || job.notBefore > now || job.version < 1 || job.version >= Number.MAX_SAFE_INTEGER - 1) throw new Error('QUEUE_INVALID_RECEIPT');
+      || job.status !== 'queued' || job.notBefore > now) throw new Error('QUEUE_INVALID_RECEIPT');
     seen.add(job.requestId);
     jobs.push(job);
   }
@@ -108,8 +111,7 @@ export async function listExpiredQueueIntents(identity, now, limit = 5) {
     const job = fromRow(row);
     if (job.ownerId !== owner || job.requestId !== job.requestId.toLowerCase() || seen.has(job.requestId)
       || job.status !== 'running' || job.leaseId !== job.leaseId?.toLowerCase()
-      || job.leaseUntil > now || job.leaseUntil <= job.notBefore
-      || job.version < 2 || job.version >= Number.MAX_SAFE_INTEGER) throw new Error('QUEUE_INVALID_RECEIPT');
+      || job.leaseUntil > now || job.leaseUntil <= job.notBefore) throw new Error('QUEUE_INVALID_RECEIPT');
     seen.add(job.requestId);
     jobs.push(job);
   }

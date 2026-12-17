@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { readScholarlyEvidenceBundle } from '@/lib/eyra-evidence-fanout.mjs';
+import { readFundingSourceBundle } from '@/lib/funding-source-contract.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import EyraAgentTaskDraft from './EyraAgentTaskDraft';
@@ -326,9 +327,10 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
       } else if (activeAgent === 'funding') {
         const funding = await searchFundingOpportunities(topic, 8, { signal: controller.signal }, ownerId);
         if (controller.signal.aborted || requestVersion.current !== version) return;
-        evidence = buildEyraAgentEvidence('funding', funding.items);
-        if (funding.partial_results) {
-          setSourceNotice('Some official funding portals were unavailable. Confirm eligibility and dates on the linked source.');
+        const coverage = readFundingSourceBundle(funding);
+        evidence = buildEyraAgentEvidence('funding', coverage.items);
+        if (coverage.partial_results) {
+          setSourceNotice('Funding coverage is partial: some providers or records were unavailable or invalid. Confirm eligibility and dates on the linked source.');
         }
         if (!evidence.records.length) throw new Error('NO_VERIFIED_AGENT_SOURCES');
       } else {

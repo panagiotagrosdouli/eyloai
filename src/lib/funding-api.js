@@ -1,6 +1,7 @@
 import { protectedApiFetch } from '@/lib/protected-api';
 import { readProtectedJson } from './auth/sessionRequest.mjs';
 import { applyFundingRanking } from './funding-ranking.mjs';
+import { readFundingSourceBundle } from './funding-source-contract.mjs';
 
 export { applyFundingRanking } from './funding-ranking.mjs';
 
@@ -32,8 +33,10 @@ export async function searchFundingOpportunities(query, limit = 12, options = {}
     );
   }
 
-  return {
-    ...result,
-    items: Array.isArray(result.items) ? result.items : [],
-  };
+  try {
+    readFundingSourceBundle(result);
+  } catch {
+    throw new FundingRequestError('Funding source coverage was not confirmed.', 502);
+  }
+  return result;
 }

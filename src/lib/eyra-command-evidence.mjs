@@ -94,6 +94,7 @@ export function buildEyraCommandEvidence(groups = {}, failedCount = 0) {
     .slice(0, 5)
     .map(source => clipped(source.label, 45) || 'Scholar index');
   if (unavailable.length) blocks.push('SOURCE STATUS | Partial scholarly retrieval: ' + unavailable.join(', ') + ' unavailable.');
+  if (groups?.funding?.partial_results === true) blocks.push('SOURCE STATUS | Partial funding retrieval: some provider coverage or records were unavailable or invalid. Do not treat this as an exhaustive funding search.');
   if (failedCount > 0) blocks.push('SOURCE STATUS | ' + Math.min(failedCount, 4) + ' provider retrieval task(s) unavailable; this is not evidence that matching records do not exist.');
   return { sources, blocks };
 }
