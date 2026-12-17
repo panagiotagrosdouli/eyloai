@@ -7,6 +7,27 @@ function records(value) {
   return value;
 }
 
+/** Validate scholarly coverage before exposing retrieved records as evidence.
+ * Adapters without coverage metadata remain supported only when explicitly optional.
+ */
+export function readScholarlyEvidenceBundle(result, requireStatus = false) {
+  const items = records(result?.papers);
+  const status = result?.source_status;
+  if (status == null && !requireStatus) return { items, status: [] };
+  if (!Array.isArray(status) || !status.length) throw new Error('Invalid evidence source status.');
+  const seen = new Set();
+  for (const row of status) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)
+      || typeof row.id !== 'string' || !row.id.trim() || row.id !== row.id.trim()
+      || seen.has(row.id) || !['available', 'unavailable'].includes(row.status)) {
+      throw new Error('Invalid evidence source status.');
+    }
+    seen.add(row.id);
+  }
+  if (!status.some(row => row.status === 'available')) throw new Error('No scholarly index answered successfully.');
+  return { items, status };
+}
+
 /** Collect independent provider outcomes, including synchronous adapter failures. */
 export async function collectEyraEvidence(intent, query, signal, adapters) {
   signal?.throwIfAborted();
@@ -21,8 +42,7 @@ export async function collectEyraEvidence(intent, query, signal, adapters) {
   if (intent.papers) {
     add('papers', async () => {
       const result = await adapters.searchPapers(query, { limit: 16, signal });
-      if (result?.source_status != null && !Array.isArray(result.source_status)) throw new Error('Invalid evidence source status.');
-      return { items: records(result?.papers), status: result?.source_status ?? [] };
+      return readScholarlyEvidenceBundle(result);
     });
   }
   if (intent.people) {

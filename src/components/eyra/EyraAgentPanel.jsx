@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
+import { readScholarlyEvidenceBundle } from '@/lib/eyra-evidence-fanout.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import EyraAgentTaskDraft from './EyraAgentTaskDraft';
@@ -316,8 +317,9 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
           signal: controller.signal,
         });
         if (controller.signal.aborted || requestVersion.current !== version) return;
-        evidence = buildEyraAgentEvidence('research', bundle.papers);
-        if (bundle.unavailable_source_count > 0) {
+        const scholarly = readScholarlyEvidenceBundle(bundle, true);
+        evidence = buildEyraAgentEvidence('research', scholarly.items);
+        if (scholarly.status.some(source => source.status === 'unavailable')) {
           setSourceNotice('Some scholarly indexes were unavailable. These are retrieved records from the available indexes, not a complete literature review.');
         }
         if (!evidence.records.length) throw new Error('NO_VERIFIED_AGENT_SOURCES');

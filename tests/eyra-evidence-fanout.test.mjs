@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectEyraEvidence } from '../src/lib/eyra-evidence-fanout.mjs';
+import { collectEyraEvidence, readScholarlyEvidenceBundle } from '../src/lib/eyra-evidence-fanout.mjs';
 const intent = {papers:true,people:true,funding:true};
 const adapters = () => ({
-  searchPapers: async () => ({papers:[{id:'P1'}],source_status:['openalex']}),
+  searchPapers: async () => ({papers:[{id:'P1'}],source_status:[{id:'openalex',status:'available'}]}),
   searchAuthors: async () => [{id:'A1'}],
   searchInstitutions: async () => [{id:'I1'}],
   searchFunding: async () => ({items:[{id:'F1'}]}),
@@ -40,4 +40,30 @@ test('aborted retrieval never builds an evidence packet',async()=>{
 });
 test('no intent returns without requiring any provider or evidence builder',async()=>{
   assert.deepEqual(await collectEyraEvidence({},'hello',undefined,{}),{query:'hello',blocks:[],sources:[],attempted:false});
+});
+
+test('explicit scholarly status must identify unique indexes and at least one successful source', async () => {
+  const a = adapters();
+  for (const source_status of [
+    [], [null], Array(1), ['openalex'], [{status:'available'}],
+    [{id:' ',status:'available'}], [{id:' openalex',status:'available'}],
+    [{id:'openalex',status:'unknown'}],
+    [{id:'openalex',status:'available'},{id:'openalex',status:'unavailable'}],
+    [{id:'openalex',status:'unavailable'}],
+  ]) {
+    const bundle = {papers:[{id:'unconfirmed'}],source_status};
+    assert.throws(() => readScholarlyEvidenceBundle(bundle,true), /source status|No scholarly index/);
+    a.searchPapers = async () => bundle;
+    const result = await collectEyraEvidence(intent,'query',undefined,a);
+    assert.equal(result.failedCount,1);
+    assert.equal('papers' in result.groups,false);
+    assert.equal(result.groups.funding.items.length,1);
+  }
+});
+
+test('confirmed empty and partial scholarly retrieval remain usable without trusting count metadata', () => {
+  const status = [{id:'openalex',status:'available'}, {id:'crossref',status:'unavailable'}];
+  assert.deepEqual(readScholarlyEvidenceBundle({papers:[],source_status:status,available_source_count:0},true),{items:[],status});
+  assert.throws(() => readScholarlyEvidenceBundle({papers:[]},true),/source status/);
+  assert.deepEqual(readScholarlyEvidenceBundle({papers:[]}),{items:[],status:[]});
 });
