@@ -103,3 +103,34 @@ test('all orchestration storage requests refuse redirects before sending privile
  await assert.rejects(readOrchestrationProgress(identity,planId,manifest.planHash),/STORAGE_UNAVAILABLE/);
  assert.equal(calls,3);
 });
+
+test('shared progress projects dependency waves from validated receipts without exposing dispatch candidates',async t=>{
+ const prior=globalThis.fetch;t.after(()=>{globalThis.fetch=prior;});
+ process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED='true';
+ const id=n=>'dddddddd-dddd-4ddd-8ddd-'+String(n).padStart(12,'0');
+ const plan={planId:id(100),steps:[
+  {stepId:'projects',requestId:id(1),role:'projects',dependsOn:[]},
+  {stepId:'library',requestId:id(2),role:'library',dependsOn:[]},
+  {stepId:'calendar',requestId:id(3),role:'calendar',dependsOn:['projects']},
+  {stepId:'tasks',requestId:id(4),role:'tasks',dependsOn:['library','calendar']},
+ ]};
+ const m=prepareOrchestrationCheckpoint(owner,plan);
+ const saved={user_id:owner,plan_id:plan.planId,plan_hash:m.planHash,plan_input:plan};
+ const run=(i,status)=>({id:id(10+i),user_id:owner,request_id:m.steps[i].requestId,request_hash:m.steps[i].requestHash,status,response_text:'private text'});
+ const action=(i,status)=>({id:id(20+i),run_id:id(10+i),user_id:owner,call_id:m.steps[i].callId,tool_name:m.steps[i].tool,arguments_hash:m.steps[i].argumentsHash,status,outcome:{secret:'private data'}});
+ let snapshot={plan:saved,runs:[run(0,'completed'),run(1,'running'),run(2,'failed')],actions:[action(0,'succeeded'),action(1,'started'),action(2,'failed')]};
+ globalThis.fetch=async()=>reply(snapshot);
+ const result=await readOrchestrationProgress(identity,plan.planId,m.planHash);
+ assert.equal(result.status,'needs_review');
+ assert.deepEqual(result.dependencyWaves,[
+  [{stepId:'projects',state:'completed'},{stepId:'library',state:'running'}],
+  [{stepId:'calendar',state:'needs_review'}],[{stepId:'tasks',state:'unobserved'}]
+ ]);
+ assert.equal(result.dispatchAllowed,false);
+ assert.equal('readyForApproval' in result,false);
+ assert.doesNotMatch(JSON.stringify(result),/private|secret/);
+ snapshot={plan:saved,runs:[],actions:[]};
+ const missing=await readOrchestrationProgress(identity,plan.planId,m.planHash);
+ assert.ok(missing.dependencyWaves.flat().every(s=>s.state==='unobserved'));
+ assert.equal(missing.dispatchAllowed,false);
+});

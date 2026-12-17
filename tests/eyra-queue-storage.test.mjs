@@ -1,6 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { insertQueueIntent, readQueueIntent, persistQueueTransition, listDueQueueIntents } from '../server/eyra-queue-storage.mjs';
+import { insertQueueIntent, readQueueIntent, persistQueueTransition, listDueQueueIntents, listExpiredQueueIntents } from '../server/eyra-queue-storage.mjs';
 const owner='00000000-0000-4000-8000-000000000001', foreign='00000000-0000-4000-8000-000000000002';
 const requestId='10000000-0000-4000-8000-000000000001';
 const identity={user:{id:owner},serverKey:'sb_secret_fixture',supabaseUrl:'https://queue-test.supabase.co'};
@@ -117,4 +117,29 @@ test('due reader rejects unsafe queries before network and retains feature gate'
   delete process.env.EYRA_QUEUE_STORAGE_ENABLED;
   await assert.rejects(listDueQueueIntents(identity,now),/QUEUE_STORAGE_DISABLED/);
   assert.equal(calls,0);
+});
+
+test('privileged queue requests reject redirects and malformed configuration',async()=>{
+  enable();
+  let calls=0;
+  globalThis.fetch=async(url,options)=>{
+    calls++;
+    assert.equal(new URL(url).origin,'https://queue-test.supabase.co');
+    assert.equal(options.redirect,'error');
+    return new Response(null,{status:307,headers:{location:'https://untrusted.example/'}});
+  };
+  for(const candidate of [{...identity,serverKey:42},{...identity,supabaseUrl:['https://queue-test.supabase.co']}])
+    await assert.rejects(readQueueIntent(candidate,requestId),/QUEUE_IDENTITY_REQUIRED/);
+  assert.equal(calls,0);
+  await assert.rejects(insertQueueIntent(identity,input,now),/QUEUE_STORAGE_UNAVAILABLE/);
+  await assert.rejects(readQueueIntent(identity,requestId),/QUEUE_STORAGE_UNAVAILABLE/);
+  await assert.rejects(listDueQueueIntents(identity,now),/QUEUE_STORAGE_UNAVAILABLE/);
+  await assert.rejects(listExpiredQueueIntents(identity,now),/QUEUE_STORAGE_UNAVAILABLE/);
+  assert.equal(calls,4);
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(options.redirect,'error');
+    if(options.method==='GET')return reply([initial]);
+    return new Response(null,{status:307,headers:{location:'https://untrusted.example/'}});
+  };
+  await assert.rejects(persistQueueTransition(identity,requestId,{ownerId:owner,expectedVersion:0,type:'approve'},now),/QUEUE_STORAGE_UNAVAILABLE/);
 });

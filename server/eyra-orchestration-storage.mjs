@@ -77,5 +77,11 @@ export async function readOrchestrationProgress(identity,planId,expectedPlanHash
   const progress=reconcileOrchestrationCheckpoint(ownerId,plan.plan_input,expectedPlanHash,{runs:data.runs,actions:data.actions});
   const observed=new Set([...progress.completed,...progress.running,...progress.needsReview]);
   const unobserved=plan.plan_input.steps.filter(step=>!observed.has(step.stepId)).map(step=>step.stepId);
-  return {planId:id,planHash:expectedPlanHash,status:progress.status,completed:progress.completed,running:progress.running,needsReview:progress.needsReview,unobserved,dispatchAllowed:false};
+  // Static waves describe planning, not evidence that an unobserved step never ran.
+  const manifest=prepareOrchestrationCheckpoint(ownerId,plan.plan_input);
+  const completed=new Set(progress.completed), running=new Set(progress.running), review=new Set(progress.needsReview);
+  const dependencyWaves=manifest.dependencyWaves.map(wave=>wave.map(stepId=>({
+    stepId,state:completed.has(stepId)?'completed':running.has(stepId)?'running':review.has(stepId)?'needs_review':'unobserved'
+  })));
+  return {planId:id,planHash:expectedPlanHash,status:progress.status,completed:progress.completed,running:progress.running,needsReview:progress.needsReview,unobserved,dependencyWaves,dispatchAllowed:false};
 }
