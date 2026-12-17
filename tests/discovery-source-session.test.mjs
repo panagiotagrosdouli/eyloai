@@ -60,3 +60,26 @@ test('retry preserves paginated results and replaces duplicate evidence with mer
   assert.deepEqual(retainDiscoveryPapers(existing, ranked), [ranked[0], existing[1], ranked[1]]);
   assert.equal(existing.length, 2);
 });
+
+test('queued duplicate OpenAlex requests reuse the first successful result without another upstream call', async () => {
+  const session = createDiscoverySourceSession(profile);
+  const signal = new AbortController().signal;
+  const blocked = Promise.withResolvers();
+  let calls = 0;
+  const first = session.run('openalex', () => { calls++; return blocked.promise; }, signal);
+  const second = session.run('openalex', () => { calls++; return ['unexpected']; }, signal);
+  const result = ['first response'];
+  blocked.resolve(result);
+  assert.deepEqual(await Promise.all([first, second]), [result, result]);
+  assert.equal(calls, 1);
+});
+
+test('a queued duplicate still retries when the preceding OpenAlex request fails', async () => {
+  const session = createDiscoverySourceSession(profile);
+  const signal = new AbortController().signal;
+  const first = session.run('openalex', async () => { throw new Error('offline'); }, signal);
+  const second = session.run('openalex', async () => ['recovered'], signal);
+  await assert.rejects(first, /offline/);
+  assert.deepEqual(await second, ['recovered']);
+  assert.equal(session.has('openalex'), true);
+});
