@@ -18,3 +18,12 @@ test('topic similarity remains explicitly inferred and citation remains recorded
  const out=buildResearchGraphTopology(nodes,[edge,{...edge,id:'other',kind:'topic-similarity',inferred:true}]);
  assert.equal(out.edges[1].inferred,true);assert.equal(out.edges[0].inferred,false);
 });
+
+test('graph topology requires typed directional relationships, not just known labels',()=>{
+ const typed=[{id:'p',type:'paper'},{id:'a',type:'author'},{id:'i',type:'institution'},{id:'t',type:'topic'}];
+ const link=(from,to,kind)=>({id:kind+from+to,from,to,kind,inferred:false});
+ assert.equal(buildResearchGraphTopology(typed,[link('a','p','authorship'),link('a','i','publication-affiliation'),link('p','t','indexed-topic')]).edges.length,3);
+ for(const bad of [link('a','p','citation'),link('p','a','authorship'),link('i','a','publication-affiliation'),link('t','p','indexed-topic')]) {
+  assert.throws(()=>buildResearchGraphTopology(typed,[bad]),/endpoint types/);
+ }
+});
