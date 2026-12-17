@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://eyloai.vercel.app/">
-    <img src="public/brand/eylo.png" alt="EYLO" width="160">
+    <img src="public/brand/eylo-identity-logo.svg" alt="EYLO" width="420">
   </a>
 
   <h1>EYLO</h1>
