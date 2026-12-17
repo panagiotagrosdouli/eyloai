@@ -229,3 +229,21 @@ test('literal excerpts do not validate claims with additional malformed paper ci
     assert.deepEqual(selectExcerptSupportedClaims(input, [review], papers).key_findings, [], citation);
   }
 });
+
+test('a genuine evidence excerpt cannot validate undeclared inline finding or trend citations', () => {
+  const supported = { verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[P99]', '[P2]', '[P0]', '[P01]', '[p1]', '[P 1]', '[P1, P2]']) {
+    const input = {
+      key_findings: [{ finding: 'Finding ' + citation, evidence: '[P1]' }],
+      trends: [{ description: 'Trend ' + citation, evidence: '[P1]' }],
+    };
+    const result = selectExcerptSupportedClaims(input, [{ ...supported, claim_id: 'F0' }, { ...supported, claim_id: 'T0' }], papers);
+    assert.deepEqual(result.key_findings, [], citation);
+    assert.deepEqual(result.trends, [], citation);
+    assert.equal(result.evidence_review.claims_without_accepted_excerpt, 2);
+  }
+  const input = { key_findings: [{ finding: 'Finding [P1]', evidence: '[P1]' }], trends: [{ description: 'Trend [P2]', evidence: '[P1] [P2]' }] };
+  const result = selectExcerptSupportedClaims(input, [{ ...supported, claim_id: 'F0' }, { ...supported, claim_id: 'T0' }], papers);
+  assert.equal(result.key_findings.length, 1);
+  assert.equal(result.trends.length, 1);
+});

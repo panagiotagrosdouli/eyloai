@@ -182,3 +182,14 @@ test('abstract review refuses malformed paper citations alongside a valid refere
   }
   assert.deepEqual(buildEyraReviewEvidence(papers, [valid]).reviewedClaimIds, ['F0']);
 });
+
+test('review candidates cannot hide undeclared or malformed citations in claim text', () => {
+  const papers = [{ summary: 'Available excerpt' }, { summary: 'Second excerpt' }];
+  const valid = { id: 'F0', claim: 'Candidate [P1]', evidence: '[P1]' };
+  for (const citation of ['[P99]', '[P2]', '[P0]', '[P01]', '[p1]', '[P 1]', '[P1, P2]']) {
+    assert.deepEqual(buildEyraReviewEvidence(papers, [{ ...valid, claim: 'Candidate ' + citation }]).reviewedClaimIds, [], citation);
+  }
+  assert.deepEqual(buildEyraReviewEvidence(papers, [valid]).reviewedClaimIds, ['F0']);
+  assert.deepEqual(buildEyraReviewEvidence(papers, [{ ...valid, claim: 'Candidate [P2]', evidence: '[P1] [P2]' }]).reviewedClaimIds, ['F0']);
+  assert.deepEqual(buildEyraReviewEvidence(papers, [{ ...valid, claim: 'Candidate without inline citation' }]).reviewedClaimIds, ['F0']);
+});
