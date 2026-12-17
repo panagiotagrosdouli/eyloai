@@ -43,6 +43,24 @@ export function buildGrantRequirementExtractionPrompt({ documentName, sourceText
 const listFields = new Set(['eligibility', 'evaluation_criteria', 'required_sections', 'page_limits', 'formatting', 'budget_constraints', 'required_attachments']);
 const clean = value => String(value ?? '').trim().slice(0, 4000);
 
+// A direct extraction must preserve whole textual and numeric values, not
+// arbitrary substrings of deadlines, amounts or limits in a real quotation.
+function hasDirectQuoteValue(value, quote) {
+  const needle = value.toLocaleLowerCase(), haystack = quote.toLocaleLowerCase();
+  const word = /[\p{L}\p{N}\p{M}]/u;
+  const amounts = new Set(grantMoneyTokens(quote));
+  if (grantMoneyTokens(value).some(amount => !amounts.has(amount))) return false;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+    const before = haystack.slice(0, at), after = haystack.slice(at + needle.length);
+    if ((word.test(needle[0]) && /[\p{L}\p{N}\p{M}]$/u.test(before))
+      || (word.test(needle.at(-1)) && /^[\p{L}\p{N}\p{M}]/u.test(after))
+      || (/^\d/.test(needle) && /\d[.,\u00a0\u202f ]$/.test(before))
+      || (/\d$/.test(needle) && /^[.,\u00a0\u202f ]\d/.test(after))) continue;
+    return true;
+  }
+  return false;
+}
+
 export function validateGrantRequirements(input, sourceText) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('grant_requirements_invalid');
   const allowedFields = new Set(GRANT_REQUIREMENT_FIELDS.map(({ id }) => id));
@@ -71,7 +89,7 @@ export function validateGrantRequirements(input, sourceText) {
         if (value || quote) throw new Error('grant_missing_requirement_has_content');
       } else if (!value || !quote || !source.includes(quote)) {
         throw new Error('grant_requirement_quote_unverified');
-      } else if (item.classification === 'direct' && !quote.toLocaleLowerCase().includes(value.toLocaleLowerCase())) {
+      } else if (item.classification === 'direct' && !hasDirectQuoteValue(value, quote)) {
         throw new Error('grant_requirement_value_unverified');
       }
       return { value, classification: item.classification, evidence_quote: quote, section_or_page: location };
