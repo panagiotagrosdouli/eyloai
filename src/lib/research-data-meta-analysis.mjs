@@ -93,7 +93,7 @@ export function researchCommonEffectMetaAnalysis(dataset, studyColumn, effectCol
   }
   const halfWidth = z * standardError;
   const lower = pooled - halfWidth, upper = pooled + halfWidth;
-  if (![pooled, standardError, lower, upper, q].every(Number.isFinite) || !(standardError > 0) || !(lower < upper)) return unavailable('The synthesis exceeds the supported numerical range.');
+  if (![pooled, standardError, lower, upper, q].every(Number.isFinite) || !(standardError > 0) || !(lower < pooled && pooled < upper)) return unavailable('The synthesis exceeds the supported numerical range.');
   return {
     available: /** @type {const} */ (true), method: model === 'random-pm' ? 'Random-effects meta-analysis (Paule–Mandel)' : model === 'random-dl' ? 'Random-effects meta-analysis (DerSimonian–Laird)' : 'Common-effect inverse-variance meta-analysis', model, tauSquared, studies: rows.length,
     effect: pooled, standardError, confidenceLevel, lower, upper, q, df,
