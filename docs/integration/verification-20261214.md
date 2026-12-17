@@ -1,5 +1,31 @@
 # EYLO product verification · 14–15 December 2026
 
+## CI evidence checkpoint · 17 December 2026
+
+**Release remains NO-GO.** No product is promoted to fully accepted; the 77 historical rows remain unchanged. The following evidence identifies particular tested revisions, not a production or hosted acceptance certificate.
+
+| Revision | Observed evidence |
+|---|---|
+| Main `1a9b292` | All four workflows passed: [Build](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414573), [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414478), [Product quality](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414502), [Pages](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414485). |
+| EYRA Insight Saving [#1288](https://github.com/panagiotagrosdouli/eyloai/pull/1288) | Exact head `f9f3df9`: all three workflows passed; [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50002678535) logged 3,079/3,079 tests, including three new insight-save cases. Merged. |
+| EYRA run-history regression [#1290](https://github.com/panagiotagrosdouli/eyloai/pull/1290) | Exact head `3d858f3`: all three workflows passed. Resulting main `c18caa0`: [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50004993534) logged 3,081/3,081, Build and Pages passed, Product quality still running at observation. |
+| Files [#1284](https://github.com/panagiotagrosdouli/eyloai/pull/1284) | Exact head `c5c8661`: [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50005565543) logged 3,084/3,084 and all three new Files boundary regressions passed; Build passed; Product quality running when merge was observed. Latest main `359cb22` workflows pending at observation. |
+
+Earlier run-history source assertion failures were corrected without weakening owner or identifier checks. Independent approval was not recorded in retrieved PR reviews. Hosted persistence, agent execution, storage isolation, scientific human acceptance and current production deployment identity remain unverified. No production migration or payment action was performed. Keep release NO-GO.
+
+## CI evidence checkpoint · 16 December 2026
+
+**Release remains NO-GO.** This checkpoint adds CI evidence, not hosted product acceptance. The 77-row product matrix below retains its historical assessment; no row is promoted to VERIFIED COMPLETE.
+
+| Change / revision | Observed evidence | Remaining acceptance |
+|---|---|---|
+| [#1264 PostgreSQL CI recovery](https://github.com/panagiotagrosdouli/eyloai/pull/1264) | Exact head `7fb064c`: [Build](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49908481070), [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49908481114), [Product quality](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49908481088), [disposable EYRA preflight](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49908481065) passed. Merged. | No hosted migration or two-account acceptance established. |
+| [#1263 Team Planner](https://github.com/panagiotagrosdouli/eyloai/pull/1263) | Exact head `b7c522b`: three CI workflows passed; merged. Combined main `38b1b82` passed [Build](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49912015550), [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49912015791), [Product quality](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49912015807), [Pages](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49912015826). | Literal OpenAlex topic overlap is not validated expertise ranking or live collaboration acceptance. |
+| [#1268 shortlist regressions](https://github.com/panagiotagrosdouli/eyloai/pull/1268) | Exact head `43c4bb2`: [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49914153912) passed 3,056/3,056 tests including three account-scoped rejection/link tests; Build passed. Product quality was still running when merge was observed. | Independent review was not recorded in the retrieved PR reviews; full post-merge CI and hosted persistence/isolation remain unverified. |
+| Current main `87c1687` | [Build](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49914800857) and [Pages](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49914801042) passed at observation; Quality Gate and Product quality in progress. | Do not infer Vercel release identity or production readiness from Pages. |
+
+The historical #322 inventory is not restored over the newer 77-product matrix: its discovery proxy HTML rejection and regression cases are already present, but its source-level registry has not been fully reconciled. The earlier #324 authentication scope is present, including the authored-route safe-return test for Voice. No new hosted access, production writes, billing changes or release approval occurred in this checkpoint.
+
 ## Recovery update · 15 December 2026
 
 **Release remains NO-GO.** PR #1010 merged into `ff07db47a9b69e3c3cc6ddad32abbbbc721a7f53`. Vercel listed that commit as READY for production. The earlier identity and availability observations below are historical. The new changes described here are a separate candidate.
