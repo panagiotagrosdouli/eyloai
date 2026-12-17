@@ -1,4 +1,4 @@
-import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
+import { checkEyraCitationIds, isSafeEyraSourceUrl } from './eyra-citation-ids.mjs';
 
 // EYRA agent output may refer to retrieved records only. The agent cannot
 // independently browse, inspect full texts or verify eligibility/deadlines.
@@ -12,7 +12,7 @@ function plain(value, max = 180) {
 }
 
 function safeUrl(value) {
-  if (typeof value !== 'string' || value.length > 1500) return '';
+  if (typeof value !== 'string' || value.length > 1500 || !isSafeEyraSourceUrl(value)) return '';
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';

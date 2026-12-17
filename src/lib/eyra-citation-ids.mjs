@@ -42,7 +42,7 @@ function checkAgainstRecords(answer, records) {
     for (let i = match.index - 1; i >= 0 && text[i] === '\\'; i--) slashes++;
     if (slashes % 2) continue;
     const token = match[1].trim();
-    if (!/^[PRIF]\d/i.test(token)) continue;
+    if (!/^[PRIF]\s*\d/i.test(token)) continue;
     const parts = token.split(/[,;]/).map(part => part.trim());
     if (parts.some(part => !CITATION_ID.test(part))) {
       invalid.add(token);
@@ -65,6 +65,7 @@ function checkAgainstRecords(answer, records) {
 /** External source navigation never uses javascript:, data:, file: or URL credentials. */
 export function isSafeEyraSourceUrl(input) {
   if (typeof input !== 'string' || !input || input.length > 2000 || /[\u0000-\u0020\u007f\\]/u.test(input)) return false;
+  if (!/^https?:\/\/[^/?#]/i.test(input) || /\s/u.test(input)) return false;
   try {
     const url = new URL(input);
     return (url.protocol === 'https:' || url.protocol === 'http:')
