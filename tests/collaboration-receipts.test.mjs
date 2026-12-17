@@ -30,3 +30,27 @@ test('updates reject stale or unrelated receipts even when the record ID matches
   for(const receipt of [null,{...changed,status:'pending'},{...changed,user_id:'other'},{...changed,team_id:'other'},{...changed,recipient_id:'other'},{...changed,updated_date:'invalid'}])
     assert.throws(()=>requireCollaborationUpdate(receipt,original,{status:'declined'}));
 });
+
+test('empty payloads and patches cannot prove a collaboration mutation',()=>{
+ const original={id:'invite-a',user_id:'owner-a',recipient_id:'member-a',team_id:'team-a'};
+ const changed={...original,updated_date:'2026-12-17T10:00:00Z'};
+ for(const value of [null,{},[],Object.create({status:'accepted'})]){
+  assert.throws(()=>requireCollaborationInsert([changed],'owner-a',value),/could not be verified/);
+  assert.throws(()=>requireCollaborationUpdate(changed,original,value),/could not be verified/);
+ }
+ assert.throws(()=>requireCollaborationInsert([{...changed,id:' invite-a '}],'owner-a',{team_id:'team-a'}),/could not be verified/);
+});
+test('inherited or accessor-backed receipt identity and payload fields never confirm success',()=>{
+ let touched=0;
+ const row={id:'invite-a',user_id:'owner-a',team_id:'team-a',status:'accepted',updated_date:'2026-12-17T10:00:00Z'};
+ const getter={...row};Object.defineProperty(getter,'status',{enumerable:true,get(){touched++;return 'accepted';}});
+ const payload={};Object.defineProperty(payload,'status',{enumerable:true,get(){touched++;return 'accepted';}});
+ const original={...row,status:'pending'};
+ assert.throws(()=>requireCollaborationInsert([Object.create(row)],'owner-a',{status:'accepted'}),/could not be verified/);
+ assert.throws(()=>requireCollaborationInsert([getter],'owner-a',{status:'accepted'}),/could not be verified/);
+ assert.throws(()=>requireCollaborationUpdate(row,original,payload),/could not be verified/);
+ assert.throws(()=>requireCollaborationUpdate(getter,original,{status:'accepted'}),/could not be verified/);
+ assert.throws(()=>requireTeamRoleReceipt(Object.create({...member,role:'admin'}),member,'admin'),/could not be verified/);
+ assert.throws(()=>requireTeamRemovalReceipt({removed:true,team_id:member.team_id,user_id:member.user_id},Object.create(member)),/could not be verified/);
+ assert.equal(touched,0);
+});
