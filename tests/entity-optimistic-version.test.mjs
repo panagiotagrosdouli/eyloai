@@ -38,11 +38,12 @@ test('the repository implements a conditional update under owner and updated_dat
 
 test('stale human reviews surface conflicts rather than overwriting another tab', async () => {
   const original = { question: 'Important question', recorded_at: '2026-11-12T06:00:00Z' };
-  const project = { id: 'owned-project', updated_date: '2026-11-12T06:15:00Z', gap_candidates: [original] };
+  const project = { id: 'owned-project', user_id: 'owner-a', updated_date: '2026-11-12T06:15:00Z', gap_candidates: [original] };
   let versionChecked = null;
   const entities = { Project: {
-    async get() { return project; },
-    async updateIfUnchanged(id, patch, version) {
+    async get(id, ownerId) { assert.equal(id, project.id); assert.equal(ownerId, project.user_id); return project; },
+    async updateIfUnchanged(id, patch, version, ownerId) {
+      assert.equal(ownerId, project.user_id);
       versionChecked = version;
       assert.equal(id, project.id);
       assert.equal(patch.gap_candidates[0].review_status, 'needs_more_evidence');
@@ -50,7 +51,7 @@ test('stale human reviews surface conflicts rather than overwriting another tab'
     },
   } };
   await assert.rejects(() => reviewSavedGapCandidate({
-    entities, projectId: project.id, index: 0,
+    entities, projectId: project.id, ownerId: project.user_id, index: 0,
     expected: original, status: 'needs_more_evidence', note: 'Further evidence needed',
     reviewedAt: '2026-11-12T06:20:00Z',
   }), error => error.code === 'ENTITY_CONFLICT');
