@@ -111,8 +111,7 @@ function Memory() {
     [query, setQuery] = useState(""),
     [loaded, setLoaded] = useState(false),
     [loadedOwnerId, setLoadedOwnerId] = useState(null);
-  useEffect(() => {
-    // Invalidate in-flight requests and private results on every account switch.
+  const clearSources = () => {
     requestGeneration.current += 1;
     setSources([]);
     setQuery("");
@@ -120,9 +119,15 @@ function Memory() {
     setLoadedOwnerId(null);
     state.setNotice("");
     state.setError("");
+  };
+  useEffect(() => {
+    // Invalidate in-flight requests and private results on every account switch.
+    clearSources();
   }, [user?.id]);
   const load = () =>
     state.act(async () => {
+      // A failed refresh must not leave the previous private snapshot visible.
+      clearSources();
       const generation = requestGeneration.current;
       const session = await getUsableSession({
         required: true,
@@ -200,6 +205,11 @@ function Memory() {
       <button className={button} disabled={state.busy || !user?.id} onClick={load}>
         Load my saved sources
       </button>
+      {loaded && loadedOwnerId === user?.id && (
+        <button type="button" className={button} disabled={state.busy} onClick={clearSources}>
+          Clear loaded sources
+        </button>
+      )}
       <label className="block text-sm">
         Search remembered content
         <input
