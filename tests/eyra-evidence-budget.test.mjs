@@ -172,3 +172,13 @@ test('invalid or out-of-sample citations cannot displace reviewable candidates',
   assert.equal(context.reviewedCandidates, 12);
   assert.equal(buildEyraReviewEvidence([], valid).reviewedCandidates, 0);
 });
+
+test('abstract review refuses malformed paper citations alongside a valid reference', () => {
+  const papers = [{ summary: 'Available excerpt' }, { summary: 'Second excerpt' }];
+  const valid = { id: 'F0', claim: 'Candidate', evidence: '[P1] [P2]' };
+  for (const citation of ['[p2]', '[P 2]', '[ P2]', '[P2 ]', '[P2-P3]', '[P2, P3]']) {
+    const context = buildEyraReviewEvidence(papers, [{ ...valid, evidence: '[P1] ' + citation }]);
+    assert.deepEqual(context.reviewedClaimIds, [], citation);
+  }
+  assert.deepEqual(buildEyraReviewEvidence(papers, [valid]).reviewedClaimIds, ['F0']);
+});

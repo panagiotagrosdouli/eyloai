@@ -254,3 +254,23 @@ test('coercible durable run and action IDs never reach ledger storage', async t 
   await assert.rejects(()=>completeAgentAction(identity,[actionId],'succeeded',{}),/Invalid agent action completion/);
   assert.equal(calls,0);
 });
+
+test('privileged ledger transport rejects redirects without retrying a request', async t => {
+  const old = globalThis.fetch;
+  t.after(() => { globalThis.fetch = old; });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(options.method);
+    assert.equal(new URL(String(url)).origin, 'https://ledger-test.supabase.co');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    throw new TypeError('redirect rejected');
+  };
+  const hash = requestFingerprint({ fixture: true });
+  await assert.rejects(() => startAgentRun(identity, requestId, hash, 'fixture'), /redirect rejected/);
+  await assert.rejects(() => reserveAgentAction(identity, runId, 'call_1', 'project.create', hash), /redirect rejected/);
+  await assert.rejects(() => isAgentRunCancelled(identity, runId), /redirect rejected/);
+  await assert.rejects(() => completeAgentAction(identity, actionId, 'needs_review', {}), /redirect rejected/);
+  await assert.rejects(() => finalizeAgentRun(identity, runId, 'needs_review', 'fixture'), /redirect rejected/);
+  assert.deepEqual(calls, ['POST','POST','GET','PATCH','PATCH']);
+});

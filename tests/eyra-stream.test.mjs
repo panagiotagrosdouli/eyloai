@@ -162,3 +162,29 @@ test('already aborted browser reads release the stream without delivering data',
   await assert.rejects(readEyraReply(body, { signal: controller.signal }), { name: 'AbortError' });
   assert.equal(body.locked, false);
 });
+
+test('non-object or untyped SSE events fail closed with a safe protocol error', async () => {
+  for (const invalid of [null, [], 42, 'private-provider-body', {}, { type: 42 }, { type: ' ' }]) {
+    const body = stream([invalid, { type: 'done', text: 'Must not be accepted' }]);
+    await assert.rejects(readEyraReply(body), /invalid response event/);
+    assert.equal(body.locked, false);
+  }
+  await assert.rejects(relayEyraResponse(stream([null]), () => {}), /invalid response event/);
+});
+
+test('provider final text must not be coerced from malformed content', async () => {
+  for (const output of [
+    {}, [null], [{ content: {} }], [{ content: [null] }],
+    [{ content: [{ type: 'output_text', text: 42 }] }],
+    [{ content: [{ type: 'output_text', text: { private: 'provider-body' } }] }],
+    [{ content: [{ type: 'output_text', text: 'Valid text' }, { type: 'output_text', text: false }] }],
+  ]) {
+    const body = stream([{ type: 'response.output_text.delta', delta: 'Draft' },
+      { type: 'response.completed', response: { status: 'completed', output } }]);
+    await assert.rejects(relayEyraResponse(body, () => {}), /did not confirm|valid final response/);
+    assert.equal(body.locked, false);
+  }
+  const output = [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: 'Valid text' }] }];
+  assert.equal((await relayEyraResponse(stream([{ type: 'response.output_text.delta', delta: 'Draft' },
+    { type: 'response.completed', response: { status: 'completed', output } }]), () => {})).text, 'Valid text');
+});

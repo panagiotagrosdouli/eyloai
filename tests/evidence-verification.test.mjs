@@ -221,3 +221,11 @@ test('retained evidence links preserve the exact bounded source URL supplied to 
     assert.equal(output.key_findings[0].source_excerpt, papers[0].summary);
   }
 });
+
+test('literal excerpts do not validate claims with additional malformed paper citation shapes', () => {
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[p2]', '[P 2]', '[ P2]', '[P2 ]', '[P2-P3]', '[P2, P3]']) {
+    const input = { key_findings: [{ finding: 'Claim', evidence: '[P1] ' + citation }] };
+    assert.deepEqual(selectExcerptSupportedClaims(input, [review], papers).key_findings, [], citation);
+  }
+});
