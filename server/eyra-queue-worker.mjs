@@ -5,14 +5,22 @@
 const policyKeys=["ownerId","requestId","tool","notBefore","status","version","leaseId","leaseUntil"];
 const allowed=new Set(["project.list","tasks.list","calendar.list_events","library.list_papers"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function sameJob(a,b){return !!a&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
+function ownData(value,key){
+  const d=Object.getOwnPropertyDescriptor(value,key);
+  return Boolean(d?.enumerable&&Object.hasOwn(d,'value'));
+}
+function hasData(value,keys){
+  return Boolean(value&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))
+    &&keys.every(key=>ownData(value,key)));
+}
+function sameJob(a,b){return hasData(a,policyKeys)&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
 function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&Number.isSafeInteger(job.version)&&job.version>=1&&job.version<Number.MAX_SAFE_INTEGER-1&&job.leaseId===null&&job.leaseUntil===null;}
 function validTime(value){return Number.isSafeInteger(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER-60000;}
 /** @param {any} candidate @param {any} deps @param {{dispatchDeadline?:number|null}} [options] */
 export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
   if(dispatchDeadline!==null&&(!Number.isSafeInteger(dispatchDeadline)||dispatchDeadline<0))return {status:'invalid_clock'};
   // Capture only the validated policy fields before calling any asynchronous dependency.
-  if(!candidate||typeof candidate!=='object')return {status:'invalid_candidate'};
+  if(!hasData(candidate,policyKeys))return {status:'invalid_candidate'};
   candidate=Object.fromEntries(policyKeys.map(key=>[key,candidate[key]]));
   if(!validCandidate(candidate))return {status:'invalid_candidate'};
   let now,claimTime,leaseId;
@@ -71,7 +79,7 @@ export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){
     const deadline=dispatchDeadline===null?active.leaseUntil:Math.min(active.leaseUntil,dispatchDeadline);
     if(start>=deadline)return finish('fail');
     const receipt=await deps.executeAndRecord({...active},{deadline});
-    if(!receipt||receipt.ownerId!==active.ownerId||receipt.requestId!==active.requestId||receipt.version!==active.version||receipt.leaseId!==active.leaseId||receipt.recorded!==true)return finish('fail');
+    if(!hasData(receipt,['ownerId','requestId','version','leaseId','recorded'])||receipt.ownerId!==active.ownerId||receipt.requestId!==active.requestId||receipt.version!==active.version||receipt.leaseId!==active.leaseId||receipt.recorded!==true)return finish('fail');
     return finish('complete');
   }catch{return finish('fail');}
 }
