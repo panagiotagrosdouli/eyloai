@@ -230,7 +230,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     const localDraft = { ...editing };
     setSaving(true);
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(id, localDraft, base.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(id, localDraft, base.updated_date, ownerId);
       if (loadGenerationRef.current !== generation) return;
       setProject(saved);
       setEditing(projectEditableValues(saved));
@@ -252,7 +252,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     const tasks = toggleProjectTask(editing.tasks, lineIndex);
     setSaving(true);
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(id, { tasks }, project.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(id, { tasks }, project.updated_date, ownerId);
       if (loadGenerationRef.current !== generation) return;
       setEditing(prev => ({ ...prev, tasks }));
       setProject(prev => ({ ...prev, ...saved }));
@@ -311,7 +311,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     setSavingWorkplan(true);
     setWorkplanError('');
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(projectId, { plan_items: validation.items }, project.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(projectId, { plan_items: validation.items }, project.updated_date, ownerId);
       if (!roadmapSaveReceipt(saved, projectId, validation.items)) throw new Error('unverified');
       if (loadGenerationRef.current !== generation) return;
       setProject(previous => ({ ...previous, ...saved }));
