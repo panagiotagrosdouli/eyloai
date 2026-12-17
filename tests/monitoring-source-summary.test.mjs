@@ -21,3 +21,13 @@ test('partial monitoring does not replace last successful check time',()=>{
  assert.equal(watchlistCheckPatch(0,0,date).lastCheckedAt,date);
  assert.throws(()=>watchlistCheckPatch(-1,0,date));
 });
+
+test('anonymous or malformed provider identities cannot establish successful source coverage', () => {
+  for (const id of [undefined, null, '', ' ', ' padded ', 42, {}]) {
+    const literature = ok({ papers: [{ title: 'Unattributed result' }], source_status: [{ id, status: 'available' }] });
+    assert.throws(() => summarizeScholarlyWatchlist([literature, fail, fail]), /No research source/);
+    const partial = summarizeScholarlyWatchlist([literature, ok([]), fail]);
+    assert.deepEqual(partial.papers, []);
+    assert.equal(partial.failedSources, 2);
+  }
+});
