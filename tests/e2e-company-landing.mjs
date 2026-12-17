@@ -157,7 +157,7 @@ try {
   const markResponse = await page.request.get(new URL("/eyloai/brand/eylo-identity-symbol.svg", base).href);
   assert.equal(markResponse.ok(), true);
   const panels = (await markResponse.text()).match(/<path fill="[^"]+" d="[^"]+"\/>/g);
-  assert.equal(panels.length, 6);
+  assert.equal(panels.length, 1);
   for (const name of ["eylo-light.svg", "eylo-dark.svg", "eylo-app-icon.svg"]) {
     const response = await page.request.get(new URL("/eyloai/brand/" + name, base).href);
     assert.equal(response.ok(), true);

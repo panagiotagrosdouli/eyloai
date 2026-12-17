@@ -13,7 +13,12 @@ test('GitHub README uses the founder-approved EYLO identity and self-contained S
     assert.doesNotMatch(asset, /<script|<foreignObject|<image|\bhref=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i);
   }
   const panels = symbol.match(/<path fill="[^"]+" d="[^"]+"\/>/g);
-  assert.equal(panels.length, 6);
+  assert.equal(panels.length, 1);
   for (const panel of panels) assert.ok(logo.includes(panel));
   assert.match(logo, /fill-rule="evenodd"/);
+  assert.match(read('README.md'), /src="public\/brand\/eyra-identity-light\.webp" alt="EYRA/);
+  const eyra = readFileSync(new URL('../public/brand/eyra-identity-light.webp', import.meta.url));
+  assert.equal(eyra.subarray(0,4).toString(), 'RIFF');
+  assert.equal(eyra.subarray(8,12).toString(), 'WEBP');
+  assert.equal(eyra.length, 4826);
 });
