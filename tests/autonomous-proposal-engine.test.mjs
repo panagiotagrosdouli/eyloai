@@ -285,3 +285,32 @@ test('selected purpose is checkpointed, included in prompts, and cannot change o
   const markdown=exportResearchProposalMarkdown({question:'Question',researchType:'other',sections:[],methodologyPlan:{},bibliography:[],proposalPurpose:'doctoral_research'});
   assert.match(markdown,/Proposal purpose:\*\* Doctoral research proposal/);
 });
+
+test('proposal checkpoints bind the originating project before any resume side effects', async () => {
+  const first = adapters({ failDraft: true });
+  let paused;
+  const input = {
+    idea: 'Study urban tree shade and pedestrian heat exposure', discipline: 'environmental', language: 'en',
+    project, savedPapers: [source], ...first,
+  };
+  await assert.rejects(runAutonomousProposal(input), error => {
+    paused = error.run;
+    return error.run?.stage === 'draft' && error.run?.status === 'failed';
+  });
+  assert.equal(paused.project_id, project.id);
+  assert.ok(first.checkpoints.every(run => run.project_id === project.id));
+  let calls = 0;
+  const never = async () => { calls += 1; throw new Error('unexpected side effect'); };
+  const guarded = { ...input, invoke: never, search: never, savePaper: never, verifySource: never, checkpoint: never };
+  const foreign = { ...project, id: 'project-b' };
+  const legacy = { ...paused }; delete legacy.project_id;
+  await assert.rejects(runAutonomousProposal({ ...guarded, project: foreign, resumeRun: paused }), /proposal_resume_project_mismatch/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, resumeRun: legacy }), /proposal_resume_project_mismatch/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, project: {} }), /proposal_project_required/);
+  assert.equal(calls, 0);
+  assert.match(autonomousProposalErrorMessage('proposal_resume_project_mismatch'), /saved contents are preserved/);
+  const resumed = adapters();
+  const result = await runAutonomousProposal({ ...input, ...resumed, resumeRun: paused });
+  assert.equal(result.run.status, 'complete');
+  assert.equal(result.run.project_id, project.id);
+});
