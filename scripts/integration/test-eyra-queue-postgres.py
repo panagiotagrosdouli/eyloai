@@ -26,8 +26,11 @@ BOOTSTRAP = """
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+create role supabase_auth_admin nologin;
 create schema auth;
 create table auth.users(id uuid primary key);
+grant usage on schema auth,public to supabase_auth_admin;
+grant select(id),delete on auth.users to supabase_auth_admin;
 """
 
 def docker(*args, **kwargs):
@@ -141,7 +144,11 @@ def main():
             sql('set role service_role; update public.eyra_queue_jobs set ' + change + target, '23514')
         require(service("select status || ':' || version from public.eyra_queue_jobs" + target),
                 'completed:3', 'terminal jobs cannot reopen or rewrite')
-        sql(f"delete from auth.users where id='{OWNER}';")
+        require(sql("select has_table_privilege('supabase_auth_admin','public.eyra_queue_jobs','SELECT');"), 'f', 'Auth cannot read queue table')
+        require(sql("select has_column_privilege('supabase_auth_admin','public.eyra_queue_jobs','user_id','SELECT');"), 't', 'Auth can read cascade key')
+        sql("set role supabase_auth_admin; select request_id from public.eyra_queue_jobs;", '42501')
+        require(sql("set role supabase_auth_admin; delete from public.eyra_queue_jobs returning user_id;"), '', 'direct Auth deletion denied by RLS')
+        require(sql(f"set role supabase_auth_admin; delete from auth.users where id='{OWNER}' returning id;"), OWNER, 'restricted Auth cascade')
         require(sql("select count(*) from public.eyra_queue_jobs;"), '1', 'account deletion cascades only its queue rows')
         print('PASS: disposable queue proposal preflight complete.', flush=True)
     finally:
