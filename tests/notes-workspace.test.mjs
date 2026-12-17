@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt,
+  normalizeNote, normalizeNoteTags, noteMatchesTag, noteToMarkdown, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt, verifyNoteVersionHistory,
 } from '../src/lib/notes-domain.mjs';
 import { splitPayload } from '../src/services/entity-serialization.js';
 
@@ -121,4 +121,23 @@ test('note deep links verify exact owner-scoped records and lock writes during r
   assert.match(page, /id="note-content" disabled=\{focusLoading\}/);
   assert.match(page, /if \(newDraftRequested \|\| !focusId\) \{\s*focusedNoteRef\.current = ''/);
   assert.match(page, /if \(cancelled \|\| ownerId !== ownerRef\.current \|\| epoch !== selectionEpochRef\.current\) return/);
+});
+
+test('note history verifies exact owner, note and typed snapshot before restoration', () => {
+  const snapshot = { title: 'Original draft', content: 'Research\n  notes', tags: ['Methods'], project_id: null };
+  const row = { id: 'history-1', note_id: 'note-a', user_id: 'owner-a', version: 1, created_date: '2026-12-17T10:00:00Z', snapshot };
+  assert.deepEqual(verifyNoteVersionHistory([row], 'note-a', 'owner-a'), [row]);
+  assert.deepEqual(verifyNoteVersionHistory([], 'note-a', 'owner-a'), []);
+  assert.equal(verifyNoteVersionHistory([{ ...row, snapshot: { title: 'Legacy title' } }], 'note-a', 'owner-a').length, 1);
+  for (const patch of [{ note_id: 'note-b' }, { user_id: 'owner-b' }, { user_id: undefined }, { version: 0 }, { version: '1' }, { created_date: 'bad' }, { snapshot: null }, { snapshot: [] }, { snapshot: { ...snapshot, title: '' } }, { snapshot: { ...snapshot, content: {} } }, { snapshot: { ...snapshot, tags: [null] } }, { snapshot: { ...snapshot, project_id: {} } }]) {
+    assert.throws(() => verifyNoteVersionHistory([{ ...row, ...patch }], 'note-a', 'owner-a'), /could not be verified/);
+  }
+  assert.throws(() => verifyNoteVersionHistory([row, { ...row, id: 'history-2' }], 'note-a', 'owner-a'), /could not be verified/);
+  assert.throws(() => verifyNoteVersionHistory([row, { ...row, version: 2 }], 'note-a', 'owner-a'), /could not be verified/);
+  assert.throws(() => verifyNoteVersionHistory(null, 'note-a', 'owner-a'), /could not be verified/);
+  assert.throws(() => verifyNoteVersionHistory([row], 'note-a', ''), /could not be verified/);
+  assert.match(page, /setVersions\(verifyNoteVersionHistory\(result, noteId, ownerId\)\)/);
+  assert.match(page, /historyEpoch === historyEpochRef.current/);
+  assert.match(page, /verifyNoteVersionHistory\(\[version\], selected.id, ownerRef.current\)/);
+  assert.match(page, /Load as draft/);
 });
