@@ -178,7 +178,21 @@ export function searchCanonicalMemory(query, sources) {
       ),
     )
     .slice(0, 100)
-    .map((row) => ({ ...row, snippet: String(row.text).slice(0, 600) }));
+    .map((row) => {
+      const text = String(row.text ?? "");
+      // Find a literal hit in the original text so offsets remain correct
+      // even when lowercasing expands a Unicode character.
+      const hits = words.flatMap(word => {
+        const match = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\    .map((row) => ({ ...row, snippet: String(row.text).slice(0, 600) }));"), "iu").exec(text);
+        return match ? [match.index] : [];
+      });
+      const first = hits.length ? Math.min(...hits) : 0;
+      const start = Math.max(0, first - 120);
+      const end = Math.min(text.length, start + 598);
+      const snippet = (start > 0 ? "…" : "") + text.slice(start, end)
+        + (end < text.length ? "…" : "");
+      return { ...row, snippet };
+    });
 }
 export async function runRecoveryChecks(fetcher, signal) {
   const paths = ["/api/capabilities", "/api/deployment-status"];
