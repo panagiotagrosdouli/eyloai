@@ -22,6 +22,8 @@ EYLO and EYRA originate from the project vision of [@panagiotagrosdouli](https:/
 
 Copyright © 2026 panagiotagrosdouli. All rights reserved in original material to the extent owned by the rights holder. See the [founder attribution and intellectual property notice](COPYRIGHT.md) for scope and third-party rights.
 
+**Proprietary material — all legally held rights reserved.** See [LICENSE](LICENSE) for restrictions on unauthorized reuse and applicable legal exceptions. This public repository is not generally licensed as open source.
+
 If you reference EYLO in research, publications, or software documentation, please cite the project using [CITATION.cff](CITATION.cff). Citation does not grant reuse permission.
 
 ## What is EYLO?

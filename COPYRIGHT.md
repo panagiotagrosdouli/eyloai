@@ -16,6 +16,14 @@ The founder reserves rights in the original EYLO and EYRA source code, documenta
 
 Third-party software, scholarly metadata, external services, trademarks, contributions and other materials retain their respective rights and applicable license terms. Nothing here asserts ownership of third-party intellectual property, user data, general ideas, scientific methods or independently developed concepts.
 
+## Applicable law and express reservation of rights
+
+The founder expressly reserves all legally held copyright in the original protected EYLO and EYRA materials under Greek Law 2121/1993, as amended, Directive 2009/24/EC and other applicable law. Unauthorized reproduction, distribution, adaptation, sublicensing or commercial exploitation of these protected materials is prohibited to the extent those rights are held, subject to statutory exceptions, prior valid grants and third-party rights.
+
+See the [proprietary rights notice](LICENSE) for permissions and limitations. The repository's public status permits viewing and forking under GitHub's applicable terms; it does not constitute a general open-source license.
+
+Official sources: [Greek Law 2121/1993 (OPI)](https://library.opi.gr/n-2121-1993/), [Directive 2009/24/EC (EUR-Lex)](https://eur-lex.europa.eu/eli/dir/2009/24/oj/eng), and [GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service).
+
 ## Citation
 
 When referencing the project, please use the machine-readable [CITATION.cff](CITATION.cff) metadata or the following attribution:
