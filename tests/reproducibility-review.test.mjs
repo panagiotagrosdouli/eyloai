@@ -61,9 +61,9 @@ test('oversized and malformed checklist data is rejected instead of silently tru
 });
 test('checklist save receipts must match project identity, timestamp and submitted evidence', () => {
   const intended = validateReproducibilityReview({manuscript_reference:'Study',entries:{analysis:{status:'documented',evidence:'Protocol p. 3'}},updated_at:'2026-12-13T10:00:00Z'}).value;
-  const saved = {id:'project-a',updated_date:'2026-12-13T10:00:01Z',reproducibility_review:intended};
-  assert.deepEqual(verifyReproducibilitySave(saved,'project-a',intended),intended);
-  for(const bad of [{...saved,id:'project-b'},{...saved,updated_date:null},{...saved,reproducibility_review:null},{...saved,reproducibility_review:{...intended,manuscript_reference:'Other'}}]) assert.throws(()=>verifyReproducibilitySave(bad,'project-a',intended),/could not be verified/);
+  const saved = {id:'project-a',user_id:'owner-a',updated_date:'2026-12-13T10:00:01Z',reproducibility_review:intended};
+  assert.deepEqual(verifyReproducibilitySave(saved,'project-a',intended,'owner-a'),intended);
+  for(const bad of [{...saved,user_id:'owner-b'},{...saved,user_id:undefined},{...saved,id:'project-b'},{...saved,updated_date:null},{...saved,reproducibility_review:null},{...saved,reproducibility_review:{...intended,manuscript_reference:'Other'}}]) assert.throws(()=>verifyReproducibilitySave(bad,'project-a',intended,'owner-a'),/could not be verified/);
 });
 
 test('follow-ups exclude explained documented items but retain missing and unassessed methods', () => {
