@@ -12,6 +12,16 @@ function validEntry(item) {
     && ['create', 'update', 'delete'].includes(item.operation));
 }
 
+// Never replace an unreadable or malformed durable queue with a new empty one.
+function readQueueForWrite(storage) {
+  const raw = storage.getItem(MONITORING_OUTBOX_KEY);
+  const value = raw === null ? [] : JSON.parse(raw);
+  if (!Array.isArray(value) || value.length > MAX_QUEUE_ITEMS || !value.every(validEntry)) {
+    throw new Error('The local monitoring retry queue is invalid.');
+  }
+  return value;
+}
+
 function readQueue(storage) {
   try {
     const value = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY) || '[]');
@@ -26,12 +36,12 @@ function writeQueue(storage, queue) {
 }
 
 function removeQueuedOperation(storage, operationId) {
-  const current = readQueue(storage);
+  const current = readQueueForWrite(storage);
   writeQueue(storage, current.filter(item => item.operationId !== operationId));
 }
 
 function updateQueuedOperation(storage, operationId, update) {
-  const current = readQueue(storage);
+  const current = readQueueForWrite(storage);
   writeQueue(storage, current.map(item => item.operationId === operationId ? update(item) : item));
 }
 
@@ -44,7 +54,7 @@ export function enqueueMonitoringWrite(storage, entry) {
   if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > MAX_ENTRY_BYTES) {
     throw new Error('Monitoring write exceeds the local retry queue limit.');
   }
-  const queue = readQueue(storage);
+  const queue = readQueueForWrite(storage);
   if (!queue.some(item => item.operationId === entry.operationId)) {
     if (queue.length >= MAX_QUEUE_ITEMS) throw new Error('The local monitoring retry queue is full.');
     queue.push({ ...entry, attempts: 0, retryAt: 0 });
@@ -59,9 +69,7 @@ export function pendingMonitoringWrites(storage, ownerId = null) {
 
 export function monitoringOutboxStatus(storage, ownerId) {
   try {
-    const raw = storage.getItem(MONITORING_OUTBOX_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return { available: false, pending: 0, remoteFailed: false };
+    const parsed = readQueueForWrite(storage);
     const entries = parsed.filter(item => validEntry(item) && item.ownerId === ownerId);
     return {
       available: true,
@@ -120,7 +128,7 @@ export function overlayPendingMonitoringWrites(collections, storage, ownerId) {
 export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = undefined, clock = now === undefined ? Date.now : () => now }) {
   const startedAt = now ?? clock();
   if (!ownerId || !isOwner(ownerId)) return { saved: 0, pending: pendingMonitoringWrites(storage, ownerId).length };
-  let queue = readQueue(storage);
+  let queue = readQueueForWrite(storage);
   let saved = 0;
   const blockedItems = new Set();
 
