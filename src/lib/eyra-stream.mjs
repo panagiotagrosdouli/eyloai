@@ -22,6 +22,10 @@ export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) 
         if (!data || data === '[DONE]') continue;
         let event;
         try { event = JSON.parse(data); } catch { throw new Error('EYRA returned an invalid response event.'); }
+        if (!event || typeof event !== 'object' || Array.isArray(event)
+          || typeof event.type !== 'string' || !event.type.trim()) {
+          throw new Error('EYRA returned an invalid response event.');
+        }
         yield event;
       }
       if (done) {
@@ -70,8 +74,18 @@ export async function relayEyraResponse(body, onDelta) {
       throw new Error('EYRA generation did not complete.');
     }
   }
-  if (!completed || !text.trim() || completed.output?.some(item => item.type === 'function_call')) throw new Error('EYRA stream did not confirm a completed text response.');
-  const finalText = (completed.output || []).flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('\n').trim();
+  if (!completed || !text.trim() || !Array.isArray(completed.output)
+    || completed.output.some(item => !item || typeof item !== 'object' || Array.isArray(item)
+      || item.type === 'function_call'
+      || (item.content !== undefined && !Array.isArray(item.content)))) {
+    throw new Error('EYRA stream did not confirm a completed text response.');
+  }
+  const content = completed.output.flatMap(item => item.content || []);
+  if (content.some(item => !item || typeof item !== 'object' || Array.isArray(item)
+    || (item.type === 'output_text' && typeof item.text !== 'string'))) {
+    throw new Error('EYRA completed without a valid final response.');
+  }
+  const finalText = content.filter(item => item.type === 'output_text').map(item => item.text).join('\n').trim();
   if (!finalText || finalText.length > 40_000) throw new Error('EYRA completed without a valid final response.');
   return { text: finalText, response_id: completed.id, model: completed.model };
 }
