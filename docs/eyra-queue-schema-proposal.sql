@@ -22,7 +22,7 @@ grant select,insert,update on public.eyra_queue_jobs to service_role;
 -- Guard structural state transitions independently of the server CAS.
 -- This does not authenticate approval, verify lease timing or authorize a tool.
 create function public.eyra_guard_queue_transition() returns trigger
-language plpgsql security invoker set search_path = '' as $
+language plpgsql security invoker set search_path = '' as $queue_guard$
 begin
   if tg_op = 'INSERT' then
     if new.status is distinct from 'awaiting_approval' or new.version is distinct from 0 then
@@ -49,7 +49,7 @@ begin
   end if;
   return new;
 end;
-$;
+$queue_guard$;
 revoke all on function public.eyra_guard_queue_transition() from public,anon,authenticated,service_role;
 grant execute on function public.eyra_guard_queue_transition() to service_role;
 create trigger eyra_guard_queue_transition_before_write
