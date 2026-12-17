@@ -97,9 +97,25 @@ def main():
         sql('set role service_role; ' + insert(OWNER, version=-1).replace(REQUEST, LEASES[0]), '23514')
         sql('set role service_role; ' + insert(LEASES[0]), '23503')
         print('PASS: invalid tool, lease shape, version and unknown owner rejected', flush=True)
+        for status in ('queued','completed','cancelled','needs_review'):
+            sql('set role service_role; ' + insert(OWNER, status=status).replace(REQUEST, LEASES[0]), '23514')
+        sql('set role service_role; ' + insert(OWNER, version=1).replace(REQUEST, LEASES[0]), '23514')
+        target = f" where user_id='{OWNER}' and request_id='{REQUEST}';"
+        for change in (
+            "status='completed',version=1",
+            "status='queued',version=2",
+            "status='queued',version=1,tool='project.list'",
+            "status='queued',version=1,not_before_ms=2000",
+            f"status='queued',version=1,request_id='{LEASES[0]}'",
+        ):
+            sql('set role service_role; update public.eyra_queue_jobs set ' + change + target, '23514')
+        require(service("select status || ':' || version from public.eyra_queue_jobs" + target),
+                'awaiting_approval:0', 'rejected writes preserve queue state')
         require(service(f"""update public.eyra_queue_jobs set status='queued',version=1
             where user_id='{OWNER}' and request_id='{REQUEST}' and status='awaiting_approval' and version=0
             returning status;"""), 'queued', 'approval CAS')
+        sql("set role service_role; update public.eyra_queue_jobs set status='completed',version=2" + target, '23514')
+        sql(f"set role service_role; update public.eyra_queue_jobs set status='running',version=2,lease_id='{LEASES[0]}',lease_until_ms=1000" + target, '23514')
         barrier = Barrier(2, timeout=15)
         def claim(lease):
             barrier.wait()
@@ -121,6 +137,10 @@ def main():
         require(service(f"""update public.eyra_queue_jobs set status='queued',version=3
             where user_id='{OWNER}' and request_id='{REQUEST}' and status='running' and version=2
             returning status;"""), '', 'stale terminal transition rejected')
+        for change in ("status='queued',version=4", "status='completed',version=4", "status='needs_review',version=4"):
+            sql('set role service_role; update public.eyra_queue_jobs set ' + change + target, '23514')
+        require(service("select status || ':' || version from public.eyra_queue_jobs" + target),
+                'completed:3', 'terminal jobs cannot reopen or rewrite')
         sql(f"delete from auth.users where id='{OWNER}';")
         require(sql("select count(*) from public.eyra_queue_jobs;"), '1', 'account deletion cascades only its queue rows')
         print('PASS: disposable queue proposal preflight complete.', flush=True)
