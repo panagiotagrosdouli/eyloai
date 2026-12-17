@@ -1,6 +1,6 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
-import {insertOrchestrationPlan,readOrchestrationPlan,readOrchestrationProgress} from '../server/eyra-orchestration-storage.mjs';
+import {insertOrchestrationPlan,readOrchestrationPlan,readOrchestrationProgress,readOrchestrationQueueProgress} from '../server/eyra-orchestration-storage.mjs';
 import {prepareOrchestrationCheckpoint} from '../server/eyra-orchestration-checkpoint.mjs';
 const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const planId='bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
@@ -133,4 +133,34 @@ test('shared progress projects dependency waves from validated receipts without 
  const missing=await readOrchestrationProgress(identity,plan.planId,m.planHash);
  assert.ok(missing.dependencyWaves.flat().every(s=>s.state==='unobserved'));
  assert.equal(missing.dispatchAllowed,false);
+});
+
+test('joint storage reads one owner-bound snapshot only when both features are enabled',async t=>{
+ const prior=globalThis.fetch, flag=process.env.EYRA_QUEUE_STORAGE_ENABLED, orchestration=process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED;
+ t.after(()=>{globalThis.fetch=prior;for(const [k,v] of [['EYRA_QUEUE_STORAGE_ENABLED',flag],['EYRA_ORCHESTRATION_STORAGE_ENABLED',orchestration]]){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
+ let calls=0;
+ const step=manifest.steps[0];
+ const queue={ownerId:owner,requestId:step.requestId,tool:step.tool,notBefore:1000,status:'completed',version:3,leaseId:null,leaseUntil:null};
+ const run={id:'cccccccc-cccc-4ccc-8ccc-000000000001',user_id:owner,request_id:step.requestId,request_hash:step.requestHash,status:'completed'};
+ const action={id:'cccccccc-cccc-4ccc-8ccc-000000000002',run_id:run.id,user_id:owner,call_id:step.callId,tool_name:step.tool,arguments_hash:step.argumentsHash,status:'succeeded'};
+ let snapshot={plan:row,runs:[run],actions:[action],queue:[queue]};
+ globalThis.fetch=async(url,options)=>{
+  calls++;assert.equal(new URL(url).pathname,'/rest/v1/rpc/eyra_orchestration_queue_snapshot');
+  assert.equal(options.method,'POST');assert.equal(options.redirect,'error');
+  assert.deepEqual(JSON.parse(options.body),{p_owner:owner,p_plan_id:planId,p_plan_hash:manifest.planHash});return reply(snapshot);
+ };
+ process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED='true';delete process.env.EYRA_QUEUE_STORAGE_ENABLED;
+ await assert.rejects(readOrchestrationQueueProgress(identity,planId,manifest.planHash),/QUEUE_STORAGE_DISABLED/);
+ process.env.EYRA_QUEUE_STORAGE_ENABLED='true';delete process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED;
+ await assert.rejects(readOrchestrationQueueProgress(identity,planId,manifest.planHash),/ORCHESTRATION_STORAGE_DISABLED/);
+ assert.equal(calls,0);
+ process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED='true';
+ const result=await readOrchestrationQueueProgress(identity,planId,manifest.planHash);
+ assert.equal(result.status,'completed');assert.equal(result.dispatchAllowed,false);assert.equal(calls,1);
+ snapshot={...snapshot,queue:[]};
+ assert.equal((await readOrchestrationQueueProgress(identity,planId,manifest.planHash)).status,'needs_review');
+ snapshot={...snapshot,queue:[{...queue,ownerId:planId}]};
+ await assert.rejects(readOrchestrationQueueProgress(identity,planId,manifest.planHash),/INVALID_QUEUE_RECEIPT/);
+ snapshot=null;
+ await assert.rejects(readOrchestrationQueueProgress(identity,planId,manifest.planHash),/INVALID_RECEIPT/);
 });

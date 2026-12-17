@@ -16,8 +16,10 @@ create table public.eyra_queue_jobs (
 );
 create index eyra_queue_jobs_due on public.eyra_queue_jobs(not_before_ms,user_id,request_id) where status='queued';
 alter table public.eyra_queue_jobs enable row level security;
-revoke all on public.eyra_queue_jobs from public,anon,authenticated;
+revoke all on public.eyra_queue_jobs from public,anon,authenticated,service_role,supabase_auth_admin;
 grant select,insert,update on public.eyra_queue_jobs to service_role;
+-- Forward-created table: Auth may cascade account deletion, not read job content.
+grant delete, select (user_id) on public.eyra_queue_jobs to supabase_auth_admin;
 -- Intentionally no direct browser access. Backend validates verified owner.
 -- Guard structural state transitions independently of the server CAS.
 -- This does not authenticate approval, verify lease timing or authorize a tool.

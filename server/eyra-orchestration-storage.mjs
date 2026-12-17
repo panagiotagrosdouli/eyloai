@@ -3,6 +3,7 @@
 import { validateOrchestrationPlan } from './eyra-orchestration-policy.mjs';
 import { prepareOrchestrationCheckpoint, reconcileOrchestrationCheckpoint } from './eyra-orchestration-checkpoint.mjs';
 import { UUID } from './eyra-run-ledger.mjs';
+import { reconcileOrchestrationQueueProgress } from './eyra-orchestration-queue-progress.mjs';
 
 const TABLE='eyra_orchestration_plans';
 const FIELDS='user_id,plan_id,plan_hash,plan_input';
@@ -26,10 +27,10 @@ function verifyRow(row,ownerId,planId){
   if(expected.plan_id!==planId||expected.plan_hash!==row.plan_hash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
   return expected;
 }
-async function request(identity,method,params,body,rpc=false){
+async function request(identity,method,params,body,rpc=null){
   owner(identity);
   if(process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED!=='true')throw Error('ORCHESTRATION_STORAGE_DISABLED');
-  const url=new URL(identity.supabaseUrl+'/rest/v1/'+(rpc?'rpc/eyra_orchestration_snapshot':TABLE));
+  const url=new URL(identity.supabaseUrl+'/rest/v1/'+(rpc?'rpc/'+rpc:TABLE));
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
   const key=identity.serverKey;
   const response=await fetch(url,{method,headers:{apikey:key,accept:'application/json','content-type':'application/json',
@@ -70,7 +71,7 @@ export async function readOrchestrationProgress(identity,planId,expectedPlanHash
   const ownerId=owner(identity);
   if(typeof planId!=='string'||!UUID.test(planId)||typeof expectedPlanHash!=='string'||!/^[a-f0-9]{64}$/.test(expectedPlanHash))throw Error('ORCHESTRATION_INVALID_ID');
   const id=planId.toLowerCase();
-  const data=await request(identity,'POST',{}, {p_owner:ownerId,p_plan_id:id,p_plan_hash:expectedPlanHash},true);
+  const data=await request(identity,'POST',{}, {p_owner:ownerId,p_plan_id:id,p_plan_hash:expectedPlanHash},'eyra_orchestration_snapshot');
   if(!data||typeof data!=='object'||Array.isArray(data))throw Error('ORCHESTRATION_INVALID_RECEIPT');
   const plan=verifyRow(data.plan,ownerId,id);
   if(plan.plan_hash!==expectedPlanHash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
@@ -84,4 +85,17 @@ export async function readOrchestrationProgress(identity,planId,expectedPlanHash
     stepId,state:completed.has(stepId)?'completed':running.has(stepId)?'running':review.has(stepId)?'needs_review':'unobserved'
   })));
   return {planId:id,planHash:expectedPlanHash,status:progress.status,completed:progress.completed,running:progress.running,needsReview:progress.needsReview,unobserved,dependencyWaves,dispatchAllowed:false};
+}
+
+/** Staging-only joint snapshot. No public API or dispatch permission. */
+export async function readOrchestrationQueueProgress(identity,planId,expectedPlanHash){
+  const ownerId=owner(identity);
+  if(typeof planId!=='string'||!UUID.test(planId)||typeof expectedPlanHash!=='string'||!/^[a-f0-9]{64}$/.test(expectedPlanHash))throw Error('ORCHESTRATION_INVALID_ID');
+  if(process.env.EYRA_QUEUE_STORAGE_ENABLED!=='true')throw Error('QUEUE_STORAGE_DISABLED');
+  const id=planId.toLowerCase();
+  const data=await request(identity,'POST',{}, {p_owner:ownerId,p_plan_id:id,p_plan_hash:expectedPlanHash},'eyra_orchestration_queue_snapshot');
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  const plan=verifyRow(data.plan,ownerId,id);
+  if(plan.plan_hash!==expectedPlanHash)throw Error('ORCHESTRATION_INVALID_RECEIPT');
+  return reconcileOrchestrationQueueProgress(ownerId,plan.plan_input,expectedPlanHash,{runs:data.runs,actions:data.actions,queue:data.queue});
 }

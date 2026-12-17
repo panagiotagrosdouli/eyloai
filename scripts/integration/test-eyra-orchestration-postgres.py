@@ -259,6 +259,7 @@ def main():
         for migration in ('20261128152000_auth_account_cascade_privileges.sql',
                           '20261128170000_auth_account_cascade_key_reads.sql'):
             sql((ROOT / 'supabase/migrations' / migration).read_text())
+        sql((ROOT / 'docs/eyra-queue-schema-proposal.sql').read_text())
         sql(schema)
         sql(f"insert into auth.users values ('{OWNER}'), ('{OTHER}');")
         require(sql(f"select relrowsecurity from pg_class where oid='{table}'::regclass;"),
@@ -316,6 +317,24 @@ def main():
                 'false','snapshot excludes private content')
         require(service(f"select (public.eyra_orchestration_snapshot('{OWNER}','{other_plan}',repeat('b',64)) is null)::text;"),
                 'true','wrong plan hash yields no snapshot')
+        joint = f"public.eyra_orchestration_queue_snapshot('{OWNER}','{other_plan}','{fingerprint}')"
+        for role in ('anon','authenticated','supabase_auth_admin'):
+            sql(f"set role {role}; select {joint};", '42501')
+        require(service(f"select jsonb_array_length({joint}->'queue');"), '0', 'missing queue remains unobserved')
+        for user, tool in ((OWNER,'library.list_papers'),(OTHER,'tasks.list')):
+            service(f"""insert into public.eyra_queue_jobs(user_id,request_id,tool,not_before_ms,status,version)
+                values ('{user}','{step_request}','{tool}',1000,'awaiting_approval',0);""")
+        service(f"""insert into public.eyra_queue_jobs(user_id,request_id,tool,not_before_ms,status,version)
+            values ('{OWNER}','{other_plan}','tasks.list',1000,'awaiting_approval',0);""")
+        require(service(f"select jsonb_array_length({joint}->'runs') || ':' || jsonb_array_length({joint}->'actions') || ':' || jsonb_array_length({joint}->'queue');"),
+                '1:1:1','joint snapshot excludes other owner and unrelated request')
+        require(service(f"select {joint}->'queue'->0->>'ownerId';"), OWNER,'joint queue owner')
+        require(service(f"select {joint}->'queue'->0->>'requestId';"), step_request,'joint queue request')
+        require(service(f"select {joint}->'queue'->0->>'tool';"), 'library.list_papers','joint queue tool')
+        require(service(f"select ({joint}::text like '%private response%' or {joint}::text like '%outcome%')::text;"),
+                'false','joint snapshot excludes private result content')
+        require(service(f"select (public.eyra_orchestration_queue_snapshot('{OWNER}','{other_plan}',repeat('b',64)) is null)::text;"),
+                'true','joint wrong hash returns no snapshot')
         service(f"""insert into public.eyra_agent_actions
             (run_id,user_id,call_id,tool_name,arguments_hash)
             select '{run_id}','{OWNER}','extra-'||n,'library.list_papers','{fingerprint}' from generate_series(1,10) n;""")
@@ -341,6 +360,8 @@ def main():
                 '0', 'account deletion cascades owner plans')
         require(sql(f"select count(*) from {table} where user_id='{OTHER}';"),
                 '1', 'other owner survives cascade')
+        require(sql(f"select count(*) from public.eyra_queue_jobs where user_id='{OWNER}';"), '0', 'owner queue cascades')
+        require(sql(f"select count(*) from public.eyra_queue_jobs where user_id='{OTHER}';"), '1', 'other owner queue preserved')
         print('PASS: disposable orchestration proposal preflight complete.', flush=True)
         verify_ledger_hardening()
     finally:

@@ -59,3 +59,31 @@ revoke all on function public.eyra_orchestration_snapshot(uuid,uuid,text) from p
 grant execute on function public.eyra_orchestration_snapshot(uuid,uuid,text) to service_role;
 -- A trusted host must independently authenticate the owner and retain the
 -- expected fingerprint. This RPC cannot certify historical absence or approval.
+
+-- Joint proposal: requires the queue schema proposal to be created first.
+-- One stable SQL statement returns only the plan and bounded receipt metadata.
+-- No authorization, historical absence proof, approval or dispatch is granted.
+create function public.eyra_orchestration_queue_snapshot(p_owner uuid,p_plan_id uuid,p_plan_hash text)
+returns jsonb
+language sql stable security invoker set search_path = ''
+as $joint_snapshot$
+  with snapshot as materialized (
+    select public.eyra_orchestration_snapshot(p_owner,p_plan_id,p_plan_hash) as data
+  ), request_ids as (
+    select distinct (step->>'requestId')::uuid as request_id
+    from snapshot cross join lateral jsonb_array_elements(data->'plan'->'plan_input'->'steps') as step
+  ), bounded_queue as (
+    select q.user_id,q.request_id,q.tool,q.not_before_ms,q.status,q.version,q.lease_id,q.lease_until_ms
+    from public.eyra_queue_jobs q join request_ids r on q.request_id=r.request_id
+    where q.user_id=p_owner order by q.request_id limit 9
+  )
+  select data || jsonb_build_object('queue',coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'ownerId',q.user_id,'requestId',q.request_id,'tool',q.tool,'notBefore',q.not_before_ms,
+      'status',q.status,'version',q.version,'leaseId',q.lease_id,'leaseUntil',q.lease_until_ms
+    ) order by q.request_id) from bounded_queue q
+  ),'[]'::jsonb))
+  from snapshot where data is not null;
+$joint_snapshot$;
+revoke all on function public.eyra_orchestration_queue_snapshot(uuid,uuid,text) from public,anon,authenticated,service_role,supabase_auth_admin;
+grant execute on function public.eyra_orchestration_queue_snapshot(uuid,uuid,text) to service_role;
