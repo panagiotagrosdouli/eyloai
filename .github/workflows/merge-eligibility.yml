@@ -24,4 +24,4 @@ jobs:
         with:
           node-version: '24'
       - name: Reject draft or test-only merge candidates
-        run: node scripts/check-merge-eligibility.mjs
+        run: node scripts/check-merge-eligibility.mjs "$GITHUB_EVENT_PATH"

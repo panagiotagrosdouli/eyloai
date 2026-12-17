@@ -23,7 +23,7 @@ export function assessMergeEligibility(event) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const result = assessMergeEligibility(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')));
+    const result = assessMergeEligibility(JSON.parse(readFileSync(process.argv[2], 'utf8')));
     console.log(`Merge eligibility: ${result.reason}`);
     if (!result.eligible) process.exitCode = 1;
   } catch {
