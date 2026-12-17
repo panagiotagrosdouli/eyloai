@@ -15,7 +15,7 @@ function assertProject(project, projectId, ownerId) {
 function assertCandidate(list, index, expected) {
   if (!Number.isInteger(index) || index < 0 || index >= list.length) throw new Error('Saved candidate no longer exists.');
   const entry = list[index];
-  if (!entry || entry.question !== expected?.question || entry.recorded_at !== expected?.recorded_at) {
+  if (!entry || !sameJson(entry, expected)) {
     throw new Error('Candidate changed since it was shown. Reload before editing.');
   }
   return entry;

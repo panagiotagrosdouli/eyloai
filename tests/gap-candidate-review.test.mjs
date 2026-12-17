@@ -88,3 +88,27 @@ test('research review accepts equivalent JSONB with reordered object keys', asyn
     status:'needs_more_evidence',note:'Review pending',reviewedAt:'2026-11-12T10:00:00Z'});
   assert.equal(saved.gap_candidates[0].review_status,'needs_more_evidence');
 });
+
+
+test('stale human decision or changed evidence cannot be overwritten or removed', async () => {
+  for (const change of [
+    { review_status: 'selected_for_followup', reviewer_note: 'New decision', reviewed_at: '2026-12-17T06:00:00Z' },
+    { supporting_papers: [{paper_id:'paper-2',title:'New evidence'}] },
+  ]) {
+    const {entities,project,getWrites}=fixture();
+    project.gap_candidates[0] = {...example,...change};
+    const args = {entities, projectId:project.id, ownerId:'owner-a', index:0, expected:example};
+    await assert.rejects(reviewSavedGapCandidate({...args,status:'needs_more_evidence',note:'Old view',reviewedAt:'2026-12-17T06:01:00Z'}),/changed/);
+    await assert.rejects(removeSavedGapCandidate(args),/changed/);
+    assert.equal(getWrites(),0);
+  }
+});
+
+test('same candidate with reordered JSONB keys remains reviewable', async () => {
+  const {entities,project,getWrites}=fixture();
+  project.gap_candidates[0]=Object.fromEntries(Object.entries(example).reverse());
+  const saved=await reviewSavedGapCandidate({entities,projectId:project.id,ownerId:'owner-a',index:0,expected:example,
+    status:'needs_more_evidence',note:'Review pending',reviewedAt:'2026-12-17T06:01:00Z'});
+  assert.equal(saved.gap_candidates[0].review_status,'needs_more_evidence');
+  assert.equal(getWrites(),1);
+});

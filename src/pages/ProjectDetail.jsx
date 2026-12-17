@@ -334,7 +334,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     try {
       const saved = await reviewSavedGapCandidate({
         entities: base44.entities, projectId: id, ownerId, index,
-        expected: { question: candidate.question, recorded_at: candidate.recorded_at },
+        expected: candidate,
         status, note, reviewedAt: new Date().toISOString(),
       });
       if (loadGenerationRef.current !== generation) return;
@@ -355,7 +355,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     try {
       const saved = await removeSavedGapCandidate({
         entities: base44.entities, projectId: id, ownerId, index,
-        expected: { question: candidate.question, recorded_at: candidate.recorded_at },
+        expected: candidate,
       });
       if (loadGenerationRef.current !== generation) return;
       setProject(saved);
