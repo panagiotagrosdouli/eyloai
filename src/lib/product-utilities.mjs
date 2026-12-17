@@ -169,16 +169,20 @@ export function sheetCsv(sheet, evaluated = false) {
   );
 }
 export function searchCanonicalMemory(query, sources) {
-  const words = String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return sources
-    .filter((row) =>
-      words.every((word) =>
-        `${row.title} ${row.text}`.toLowerCase().includes(word),
-      ),
-    )
-    .slice(0, 100)
-    .map((row) => {
+  return searchCanonicalMemoryPage(query, sources, 1, 100).items;
+}
+
+/** Paginate only already loaded, owner-verified memory sources. */
+export function searchCanonicalMemoryPage(query, sources, page = 1, pageSize = 25) {
+  const words = String(query ?? "").toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const size = Number.isSafeInteger(pageSize) ? Math.max(1, Math.min(100, pageSize)) : 25;
+  const matches = words.length && Array.isArray(sources) ? sources.filter((row) =>
+    words.every((word) => `${row.title} ${row.text}`.toLowerCase().includes(word)),
+  ) : [];
+  const total = matches.length;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const currentPage = Number.isSafeInteger(page) ? Math.max(1, Math.min(pages, page)) : 1;
+  const items = matches.slice((currentPage - 1) * size, currentPage * size).map((row) => {
       const text = String(row.text ?? "");
       // Find a literal hit in the original text so offsets remain correct
       // even when lowercasing expands a Unicode character.
@@ -193,6 +197,7 @@ export function searchCanonicalMemory(query, sources) {
         + (end < text.length ? "…" : "");
       return { ...row, snippet };
     });
+  return { items, total, page: currentPage, pageSize: size, pages };
 }
 export async function runRecoveryChecks(fetcher, signal) {
   const paths = ["/api/capabilities", "/api/deployment-status"];

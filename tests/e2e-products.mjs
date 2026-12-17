@@ -657,6 +657,35 @@ try {
     await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).waitFor();
     assert.equal(aiCalls, 0);
     console.log("PASS fixture: Memory clears private loaded sources and requires a fresh explicit load.");
+    // Real Chromium navigation across >100 owner-scoped loaded matches.
+    const extraMemoryRows = Array.from({ length: 137 }, (_, i) => ({
+      id: randomUUID(), user_id: user.id, conversation_id: randomUUID(),
+      content: "Pagination fixture phrase " + i, created_date: now(),
+    }));
+    tables.eyra_messages.push(...extraMemoryRows);
+    try {
+      await page.getByRole("button", { name: "Load my saved sources", exact: true }).click();
+      await page.getByText("Loaded up to 1,000 recent records per source.", { exact: true }).waitFor();
+      await page.getByLabel("Search remembered content").fill("Pagination fixture phrase");
+      await page.getByText("137 matches in loaded sources · Page 1 of 6", { exact: true }).waitFor();
+      const nav = page.getByRole("navigation", { name: "Memory result pages" });
+      assert.equal(await nav.getByRole("button", { name: "Previous", exact: true }).isDisabled(), true);
+      for (let n = 2; n <= 6; n++) {
+        await nav.getByRole("button", { name: "Next", exact: true }).click();
+        await page.getByText("137 matches in loaded sources · Page " + n + " of 6", { exact: true }).waitFor();
+      }
+      assert.equal(await nav.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
+      await page.getByText("Pagination fixture phrase 136", { exact: true }).waitFor();
+      await page.getByLabel("Search remembered content").fill("offline memory");
+      await page.getByText("1 matches in loaded sources · Page 1 of 1", { exact: true }).waitFor();
+      assert.equal(await nav.count(), 0);
+      assert.equal(aiCalls, 0);
+    } finally {
+      const fixtureIds = new Set(extraMemoryRows.map(row => row.id));
+      tables.eyra_messages = tables.eyra_messages.filter(row => !fixtureIds.has(row.id));
+    }
+    await page.getByRole("button", { name: "Clear loaded sources", exact: true }).click();
+    console.log("PASS fixture: Memory reaches results beyond the previous first-100 cap and resets pagination on query change.");
     await page.goto(host + "/tools/translate");
     await page.getByLabel("Text to translate").fill("Supplied source text");
     await page

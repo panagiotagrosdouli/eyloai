@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { UNIVERSAL_SEARCH_PAGE_SIZE, UNIVERSAL_SEARCH_SOURCES } from '@/lib/universal-search-domain.mjs';
+import { UNIVERSAL_SEARCH_PAGE_SIZE, UNIVERSAL_SEARCH_SOURCES, hasSearchResultPages } from '@/lib/universal-search-domain.mjs';
 import { searchWorkspaceSource } from '@/services/universal-search';
 import { currentSearchSnapshot } from '@/lib/workspace-search-session.mjs';
 
@@ -50,7 +50,7 @@ function OwnedUniversalSearch({ ownerId, incomingQuery }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [ownerId, query, source, pages]);
 
-  const availableTotal = Object.values(sourcePages).reduce((sum, result) => sum + result.total, 0);
+  const showResultPages = hasSearchResultPages(sourcePages, eligibleSources);
 
   return <div className="eylo-page max-w-5xl">
     <header className="mb-6"><p className="eylo-eyebrow">Private workspace</p><h1 className="eylo-page-heading">Search your workspace</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Find your saved projects, notes, tasks and research. Files are searched by name or note, not content.</p></header>
@@ -62,11 +62,11 @@ function OwnedUniversalSearch({ ownerId, incomingQuery }) {
     {loading ? <p role="status" className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Searching your private workspace…</p>
       : query.trim().length < 2 ? <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Enter at least two characters to search {eligibleSources.length} sources.</p>
         : query.trim().length > 200 ? <p role="alert" className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Search must be 200 characters or fewer.</p>
-        : availableTotal ? <div className="space-y-4" aria-label="Search results" aria-live="polite" aria-atomic="false">{eligibleSources.filter(name => sourcePages[name]).map(name => {
+        : showResultPages ? <div className="space-y-4" aria-label="Search results" aria-live="polite" aria-atomic="false">{eligibleSources.filter(name => sourcePages[name]).map(name => {
           const pageData = sourcePages[name];
           return <section key={name} className="rounded-xl border border-border bg-card p-4" aria-label={`${LABELS[name]} search results`}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{LABELS[name]} <span className="font-normal text-muted-foreground">({pageData.total})</span></p><span className="text-xs text-muted-foreground">Page {pageData.page} of {pageData.pages}</span></div>{pageData.items.length === 0 && pageData.page > 1 && <p role="status" className="mb-3 text-sm text-muted-foreground">No records on this page. Results may have changed. <button type="button" className="underline" onClick={() => setPages(current => ({ ...current, [name]: 1 }))}>Return to first page</button>.</p>}<ul className="divide-y divide-border">{pageData.items.map(item => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><Link to={item.href} className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{item.title}</Link>{item.snippet && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.snippet}</p>}</li>)}</ul><div className="mt-4 flex justify-between"><button type="button" disabled={pageData.page <= 1 || loading} onClick={() => setPages(current => ({ ...current, [name]: pageData.page - 1 }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm disabled:opacity-50"><ChevronLeft size={15}/>Previous</button><button type="button" disabled={pageData.page >= pageData.pages || loading} onClick={() => setPages(current => ({ ...current, [name]: pageData.page + 1 }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Next<ChevronRight size={15}/></button></div></section>;
         })}</div>
-          : !failed.length && <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">No saved records match “{query.trim()}”.</p>}
+          : <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">{failed.length ? (failed.length === eligibleSources.length ? 'Search is unavailable. Retry the failed sources.' : 'No matches in the sources that responded. Other sources could not be searched.') : <>No saved records match “{query.trim()}”.</>}</p>}
   </div>;
 }
 
