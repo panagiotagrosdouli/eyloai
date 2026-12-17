@@ -16,6 +16,14 @@
 
 ---
 
+## Founder, ownership & citation
+
+EYLO and EYRA originate from the project vision of [@panagiotagrosdouli](https://github.com/panagiotagrosdouli), the founder and owner of this repository.
+
+Copyright © 2026 panagiotagrosdouli. All rights reserved in original material to the extent owned by the rights holder. See the [founder attribution and intellectual property notice](COPYRIGHT.md) for scope and third-party rights.
+
+If you reference EYLO in research, publications, or software documentation, please cite the project using [CITATION.cff](CITATION.cff). Citation does not grant reuse permission.
+
 ## What is EYLO?
 
 Research rarely ends with finding a paper. It involves understanding evidence, connecting ideas, learning new concepts, finding collaborators and turning questions into meaningful work.
