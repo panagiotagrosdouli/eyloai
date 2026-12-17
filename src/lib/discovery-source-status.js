@@ -7,12 +7,18 @@ export const PAPER_INDEX_SOURCE_IDS = Object.freeze([
 ]);
 
 export function countAvailablePaperIndexes(sourceStatuses = []) {
-  const availableIds = new Set(
-    sourceStatuses
-      .filter(source => source.status === 'available')
-      .map(source => source.id),
-  );
-  return PAPER_INDEX_SOURCE_IDS.filter(id => availableIds.has(id)).length;
+  if (!Array.isArray(sourceStatuses)) return 0;
+  // A contradictory or malformed status for an index cannot establish
+  // availability. Repeated consistent receipts still count once.
+  const availableIds = new Set();
+  const uncertainIds = new Set();
+  for (const source of sourceStatuses) {
+    if (!source || typeof source !== 'object' || Array.isArray(source)
+      || !PAPER_INDEX_SOURCE_IDS.includes(source.id)) continue;
+    if (source.status === 'available') availableIds.add(source.id);
+    else uncertainIds.add(source.id);
+  }
+  return PAPER_INDEX_SOURCE_IDS.filter(id => availableIds.has(id) && !uncertainIds.has(id)).length;
 }
 
 export function httpStatusFromError(error) {
