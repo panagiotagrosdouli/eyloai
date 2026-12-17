@@ -83,18 +83,8 @@ def verify_ledger_hardening():
     from threading import Barrier
 
     registry = 'public.eyra_run_request_reservations'
-    # Model the separate non-superuser Auth connection and the prior canonical
-    # cascade grants before creating the new FK. Do not silently run deletion
-    # as postgres or grant the Auth role blanket reads of application data.
-    sql("""create role supabase_auth_admin nologin;
-      create schema storage;
-      create table storage.objects (id uuid primary key default gen_random_uuid(), owner_id uuid);
-      alter table storage.objects enable row level security;
-      grant usage on schema auth to supabase_auth_admin;
-      grant select (id), delete on auth.users to supabase_auth_admin;""")
-    for migration in ('20261128152000_auth_account_cascade_privileges.sql',
-                      '20261128170000_auth_account_cascade_key_reads.sql'):
-        sql((ROOT / 'supabase/migrations' / migration).read_text())
+    # The restricted Auth connection and canonical grant passes were created
+    # before the orchestration proposal in main(), as in a forward migration.
     require(sql("select has_column_privilege('supabase_auth_admin','storage.objects','owner_id','SELECT');"),
             't', 'canonical cascade grants recognize disposable Storage owner key')
     require(sql("select has_table_privilege('supabase_auth_admin','storage.objects','SELECT');"),
@@ -257,7 +247,19 @@ def main():
             print('LOCAL_POSTGRES_STARTUP_FAILURE: postgres-readiness', flush=True)
             raise RuntimeError('Disposable PostgreSQL did not become ready.')
         ledger = (ROOT / 'supabase/migrations/20261115233000_eyra_agent_runs.sql').read_text()
-        sql(BOOTSTRAP + ledger + schema)
+        sql(BOOTSTRAP + ledger)
+        # Reproduce the forward-only grant ordering: old tables exist when
+        # canonical cascade grants run; the new plan table does not yet exist.
+        sql("""create role supabase_auth_admin nologin;
+          create schema storage;
+          create table storage.objects (id uuid primary key default gen_random_uuid(), owner_id uuid);
+          alter table storage.objects enable row level security;
+          grant usage on schema auth to supabase_auth_admin;
+          grant select (id), delete on auth.users to supabase_auth_admin;""")
+        for migration in ('20261128152000_auth_account_cascade_privileges.sql',
+                          '20261128170000_auth_account_cascade_key_reads.sql'):
+            sql((ROOT / 'supabase/migrations' / migration).read_text())
+        sql(schema)
         sql(f"insert into auth.users values ('{OWNER}'), ('{OTHER}');")
         require(sql(f"select relrowsecurity from pg_class where oid='{table}'::regclass;"),
                 't', 'RLS enabled on proposed table')
@@ -318,7 +320,23 @@ def main():
             (run_id,user_id,call_id,tool_name,arguments_hash)
             select '{run_id}','{OWNER}','extra-'||n,'library.list_papers','{fingerprint}' from generate_series(1,10) n;""")
         require(service(f"select jsonb_array_length({rpc}->'actions');"),'9','overflow sentinel is not silently accepted as a valid eight-step batch')
-        sql(f"delete from auth.users where id='{OWNER}';")
+        for verb in ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'):
+            require(sql(f"select has_table_privilege('supabase_auth_admin','{table}','{verb}');"),
+                    't' if verb == 'DELETE' else 'f', f'Auth role {verb} plan table grant')
+        require(sql(f"select has_column_privilege('supabase_auth_admin','{table}','user_id','SELECT');"),
+                't', 'Auth role may read plan cascade key')
+        for field in ('plan_id', 'plan_hash', 'plan_input', 'created_at'):
+            require(sql(f"select has_column_privilege('supabase_auth_admin','{table}','{field}','SELECT');"),
+                    'f', f'Auth role cannot read {field}')
+        sql(f'set role supabase_auth_admin; select plan_input from {table};', '42501')
+        require(sql(f'set role supabase_auth_admin; select count(user_id) from {table};'),
+                '0', 'Auth role has no direct plan RLS read policy')
+        require(sql(f'set role supabase_auth_admin; delete from {table} returning user_id;'),
+                '', 'Auth role cannot directly erase plan rows')
+        require(sql(f"select count(*) from {table} where user_id='{OWNER}';"),
+                '2', 'direct delete did not erase owner plans')
+        require(sql(f"set role supabase_auth_admin; delete from auth.users where id='{OWNER}' returning id;"),
+                OWNER, 'restricted Auth role erases requested account')
         require(sql(f"select count(*) from {table} where user_id='{OWNER}';"),
                 '0', 'account deletion cascades owner plans')
         require(sql(f"select count(*) from {table} where user_id='{OTHER}';"),

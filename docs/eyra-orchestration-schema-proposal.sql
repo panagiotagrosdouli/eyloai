@@ -13,6 +13,10 @@ create table public.eyra_orchestration_plans (
 alter table public.eyra_orchestration_plans enable row level security;
 revoke all on public.eyra_orchestration_plans from public,anon,authenticated,service_role;
 grant select,insert on public.eyra_orchestration_plans to service_role;
+-- Created after the canonical Auth cascade grants: retain only the
+-- referencing key read and cascade DELETE privileges, not plan content.
+revoke all on public.eyra_orchestration_plans from supabase_auth_admin;
+grant delete, select (user_id) on public.eyra_orchestration_plans to supabase_auth_admin;
 -- No direct browser access, UPDATE, DELETE or approval capability.
 -- Server validates immutable plan input/hash and verified authenticated owner.
 -- This does not reserve step IDs or authorize dispatch. Ledger history can be
