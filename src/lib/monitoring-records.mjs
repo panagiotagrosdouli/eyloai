@@ -1,9 +1,11 @@
 // Build stable, collision-safe identities for provider records. Provider batches
 // can overlap or repeat the same record in a single watchlist check.
+const stableId = value => typeof value === 'string' && Boolean(value.trim()) && value === value.trim();
+
 function discoveryKey(item) {
-  if (!item || typeof item !== 'object') return null;
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
   const source = typeof item.source === 'string' ? item.source.trim() : '';
-  const externalId = typeof item.externalId === 'string' || typeof item.externalId === 'number'
+  const externalId = typeof item.externalId === 'string' || Number.isSafeInteger(item.externalId)
     ? String(item.externalId).trim() : '';
   return source && externalId ? JSON.stringify([source, externalId]) : null;
 }
@@ -37,7 +39,7 @@ export function selectHighPriorityNotificationSuppressions(discoveries, notifica
     .filter(item => {
       const discoveryId = item?.id;
       if (item?.priority !== 'HIGH' || !disabled.has(item?.type)
-          || item?.notificationSuppressed === true || typeof discoveryId !== 'string'
+          || item?.notificationSuppressed === true || !stableId(discoveryId)
           || seen.has(discoveryId) || notifiedDiscoveryIds.has(discoveryId)
           || queuedDiscoveryIds.has(discoveryId)) return false;
       seen.add(discoveryId);
@@ -70,12 +72,22 @@ export function selectMissingHighPriorityNotifications(discoveries, notification
       .map(item => item?.itemId)
       .filter(value => typeof value === 'string' && value),
   );
+  const candidates = Array.isArray(discoveries) ? discoveries : [];
+  // A notification identity attached to different discoveries is ambiguous.
+  // Never recover either alert by choosing an arbitrary destination.
+  const notificationOwners = new Map();
+  for (const item of candidates) {
+    if (!stableId(item?.notificationId) || !stableId(item?.id)) continue;
+    const owners = notificationOwners.get(item.notificationId) || new Set();
+    owners.add(item.id);
+    notificationOwners.set(item.notificationId, owners);
+  }
   const seen = new Set();
-  return (Array.isArray(discoveries) ? discoveries : [])
+  return candidates
     .filter(item => {
       const discoveryId = item?.id;
-      if (item?.priority !== 'HIGH' || item?.notificationSuppressed === true || !item?.notificationId
-          || typeof discoveryId !== 'string' || seen.has(discoveryId)
+      if (item?.priority !== 'HIGH' || item?.notificationSuppressed === true || !stableId(item?.notificationId)
+          || !stableId(discoveryId) || notificationOwners.get(item.notificationId)?.size !== 1 || seen.has(discoveryId)
           || notifiedDiscoveryIds.has(discoveryId) || existingNotificationIds.has(item.notificationId)
           || queuedDiscoveryIds.has(discoveryId) || queuedNotificationIds.has(item.notificationId)) return false;
       seen.add(discoveryId);
@@ -97,9 +109,13 @@ export function selectMissingHighPriorityNotifications(discoveries, notification
 // Treat a provider's URL as untrusted input, including entries already saved
 // before the validation was added. Use the normalized absolute HTTPS URL only.
 export function safeMonitoringSourceUrl(value) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u001f\u007f\\]/.test(value)) return null;
+  const text = value.replace(/^ +| +$/g, '');
+  // URL parsing repairs missing slashes and backslashes; do not turn
+  // malformed provider input into a different navigable destination.
+  if (!/^https:\/\/[^/?#]/i.test(text) || /\s/u.test(text)) return null;
   try {
-    const parsed = new URL(value.trim());
+    const parsed = new URL(text);
     if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return null;
     return parsed.href;
   } catch {

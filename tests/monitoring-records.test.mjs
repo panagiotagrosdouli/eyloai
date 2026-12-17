@@ -144,3 +144,34 @@ test('notification settings expose accessible per-category switches and explain 
   assert.match(settings, /saved in this browser/);
   assert.match(settings, /does not create alerts for earlier findings/);
 });
+
+test('provider identities reject nonfinite, fractional and unsafe numeric values', () => {
+  const valid = {source: 'OpenAlex', externalId: 0};
+  const invalid = [NaN, Infinity, -Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1, {}, null]
+    .map(externalId => ({source: 'OpenAlex', externalId}));
+  assert.deepEqual(selectNewMonitoringDiscoveries([...invalid, valid]), [valid]);
+  assert.deepEqual(selectNewMonitoringDiscoveries([{...valid, externalId:'0'}], [valid]), []);
+});
+
+test('notification backfill refuses ambiguous shared receipt IDs regardless of ordering', () => {
+  const first = {id:'d1',notificationId:'n1',priority:'HIGH',type:'paper'};
+  const second = {...first,id:'d2'};
+  const valid = {...first,id:'d3',notificationId:'n3'};
+  for (const candidates of [[first,second,valid],[second,first,valid]]) {
+    assert.deepEqual(selectMissingHighPriorityNotifications(candidates).map(x=>x.id), ['n3']);
+  }
+  assert.equal(selectMissingHighPriorityNotifications([first,{...first}]).length,1);
+  for (const invalid of ['', ' ', ' padded ', 42, {}]) {
+    assert.deepEqual(selectMissingHighPriorityNotifications([{...first,notificationId:invalid}]), []);
+    assert.deepEqual(selectMissingHighPriorityNotifications([{...first,id:invalid}]), []);
+    assert.deepEqual(selectHighPriorityNotificationSuppressions([{...first,id:invalid}], [], [], ['paper']), []);
+  }
+});
+
+test('monitoring source URLs must be literal absolute HTTPS rather than repaired provider input', () => {
+  for (const value of ['https:example.org/a','https:/example.org/a','https:///example.org/a',
+    'https://example.org/a b','https://example.org/\\path','https://example.org/\u00a0path','\u00a0https://example.org']) {
+    assert.equal(safeMonitoringSourceUrl(value), null, value);
+  }
+  assert.equal(safeMonitoringSourceUrl(' HTTPS://Example.org/a%20b '), 'https://example.org/a%20b');
+});
