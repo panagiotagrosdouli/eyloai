@@ -183,7 +183,7 @@ export function searchCanonicalMemory(query, sources) {
       // Find a literal hit in the original text so offsets remain correct
       // even when lowercasing expands a Unicode character.
       const hits = words.flatMap(word => {
-        const match = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\    .map((row) => ({ ...row, snippet: String(row.text).slice(0, 600) }));"), "iu").exec(text);
+        const match = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu").exec(text);
         return match ? [match.index] : [];
       });
       const first = hits.length ? Math.min(...hits) : 0;
