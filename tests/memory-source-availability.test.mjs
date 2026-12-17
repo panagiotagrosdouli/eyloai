@@ -55,3 +55,22 @@ test('memory source collections require bounded distinct record identities and t
   }
   assert.throws(() => readOptionalEyraMessages({ data: [valid[0], valid[0]], error: null }, owner), /ambiguous/);
 });
+
+test('optional history cannot hide missing caller identity or contradictory data', () => {
+  const absent = { data: null, error: { code: 'PGRST205', message: 'relation unavailable' } };
+  for (const invalid of [undefined, null, '', ' ', ' padded ', 42, {}]) {
+    assert.throws(() => readOptionalEyraMessages(absent, invalid), /ownership mismatch/i);
+    assert.throws(() => verifyMemorySourceRecords([], invalid), /invalid/i);
+  }
+  for (const data of [[], [{ id: 'one', user_id: owner }], { unexpected: true }]) {
+    assert.throws(() => readOptionalEyraMessages({ ...absent, data }, owner), absent.error);
+  }
+  assert.deepEqual(readOptionalEyraMessages(absent, owner), { records: [], historyAvailable: false });
+});
+
+test('memory source identity cannot be padded or supplied on an array', () => {
+  const arrayRow = Object.assign([], { id: 'one', user_id: owner });
+  for (const row of [{ id: ' one ', user_id: owner }, arrayRow]) {
+    assert.throws(() => verifyMemorySourceRecords([row], owner));
+  }
+});
