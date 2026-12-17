@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/memory-loaded-result-pagination-20261217
 
 permissions:
   contents: read

@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - qa/memory-loaded-result-pagination-20261217
       - agent/vercel-readiness
   pull_request:
     branches:
