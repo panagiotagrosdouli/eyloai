@@ -135,3 +135,28 @@ test('monthly recurring receipts preserve calendar month-end and reject inconsis
     assert.throws(() => requireRecurringTaskReceipt(bad, { taskId, ownerId: owner }), { code: 'RPC_RECEIPT_INVALID' });
   }
 });
+
+test('atomic RPC receipts fail closed when the caller has no explicit account identity', () => {
+  const invite = {
+    invite: { id: 'invite-1', team_id: 'team-1', status: 'joined' },
+    member: { id: '50000000-0000-4000-8000-000000000001', team_id: 'team-1', role: 'member' },
+  };
+  const taskId = '10000000-0000-4000-8000-000000000001';
+  const task = { completed: { id: taskId, data: { status: 'done' } }, next: null };
+  const project = { project: { id: '30000000-0000-4000-8000-000000000001', data: {} }, papers: [] };
+  for (const ownerId of [undefined, null, '', ' ', ' padded ', 42]) {
+    assert.throws(() => requireAcceptedTeamInviteReceipt(invite, {
+      inviteId: 'invite-1', teamId: 'team-1', recipientId: ownerId,
+    }), { code: 'ENTITY_OWNER_MISMATCH' });
+    assert.throws(() => requireRecurringTaskReceipt(task, { taskId, ownerId }), { code: 'ENTITY_OWNER_MISMATCH' });
+    assert.throws(() => requireResearchProjectReceipt(project, { ownerId }), { code: 'ENTITY_OWNER_MISMATCH' });
+  }
+});
+
+test('team receipt requires explicit expected invitation and team identities', () => {
+  const receipt = {
+    invite: { recipient_id: owner, status: 'joined' },
+    member: { id: '50000000-0000-4000-8000-000000000001', user_id: owner, role: 'member' },
+  };
+  assert.throws(() => requireAcceptedTeamInviteReceipt(receipt, { recipientId: owner }), { code: 'RPC_RECEIPT_INVALID' });
+});

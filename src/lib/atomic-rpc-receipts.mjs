@@ -9,6 +9,7 @@ const ownerMismatch = () => Object.assign(
   { code: 'ENTITY_OWNER_MISMATCH' },
 );
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const hasIdentity = value => typeof value === 'string' && Boolean(value.trim()) && value === value.trim();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const canonicalJson = value => Array.isArray(value)
   ? value.map(canonicalJson)
@@ -19,6 +20,8 @@ export const matchesJson = (left, right) => JSON.stringify(canonicalJson(left)) 
 
 /** @param {any} data @param {{inviteId?: string, teamId?: string, recipientId?: string}} [options] */
 export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recipientId } = {}) {
+  if (!hasIdentity(recipientId)) throw ownerMismatch();
+  if (!hasIdentity(inviteId) || !hasIdentity(teamId)) throw invalidReceipt();
   const invite = data?.invite;
   const member = data?.member;
   if (!isRecord(invite) || !isRecord(member)
@@ -31,6 +34,7 @@ export function requireAcceptedTeamInviteReceipt(data, { inviteId, teamId, recip
 
 /** @param {any} data @param {{ownerId?: string, payload?: Record<string, any>, paperIds?: string[]}} [options] */
 export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds } = {}) {
+  if (!hasIdentity(ownerId)) throw ownerMismatch();
   const project = data?.project;
   const papers = data?.papers;
   if (!isRecord(project) || !isRecord(project.data) || !Array.isArray(papers)
@@ -71,6 +75,8 @@ export function requireResearchProjectReceipt(data, { ownerId, payload, paperIds
 
 /** @param {any} data @param {{taskId?: string, ownerId?: string}} [options] */
 export function requireRecurringTaskReceipt(data, { taskId, ownerId } = {}) {
+  if (!hasIdentity(ownerId)) throw ownerMismatch();
+  if (!hasIdentity(taskId) || !UUID.test(taskId)) throw invalidReceipt();
   const completed = data?.completed;
   if (!isRecord(completed) || !isRecord(completed.data)
       || completed.id !== taskId || !UUID.test(completed.id) || completed.data.status !== 'done') throw invalidReceipt();
