@@ -22,3 +22,18 @@ test('GitHub README uses the founder-approved EYLO identity and self-contained S
   assert.equal(eyra.subarray(8,12).toString(), 'WEBP');
   assert.equal(eyra.length, 4826);
 });
+
+test('shared runtime EYRA branding uses the selected white lockup and separate square orb', () => {
+  const component = read('src/components/brand/BrandLogo.jsx');
+  assert.match(component, /eyra: .*brand\/eyra-identity-light\.webp/);
+  assert.match(component, /const EYRA_ORB = .*brand\/eyra-runtime-orb\.webp/);
+  assert.match(component, /backgroundImage: `url\(\$\{EYRA_ORB\}\)`/);
+  assert.match(component, /bg-white bg-contain bg-center bg-no-repeat/);
+  assert.match(component, /object-contain/);
+  assert.doesNotMatch(component, /eyra\.png|object-cover|bg-\[position:13%_50%\]/);
+  assert.match(component, /aria-label=\{decorative \? undefined : 'EYRA'\}/);
+  const orb = readFileSync(new URL('../public/brand/eyra-runtime-orb.webp', import.meta.url));
+  assert.equal(orb.subarray(0,4).toString(), 'RIFF');
+  assert.equal(orb.subarray(8,12).toString(), 'WEBP');
+  assert.equal(orb.length, 2258);
+});
