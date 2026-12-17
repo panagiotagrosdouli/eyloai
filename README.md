@@ -61,6 +61,10 @@ Public entry points do not require an EYRA subscription or a workspace account:
 
 ## Meet EYRA
 
+<div align="center">
+  <img src="public/brand/eyra-identity-light.webp" alt="EYRA — The Intelligence Behind EYLO" width="480">
+</div>
+
 EYRA is EYLO's AI-assisted research and workspace layer. Its purpose is to help users interpret available context, ask better questions, compare evidence and plan their next actions.
 
 The implementation uses the OpenAI Responses API through authenticated server-side endpoints, with structured outputs and scoped workspace tools. Action permissions and review boundaries are part of the design. AI-generated interpretations and proposed actions must be reviewed by users; a suggested action is not evidence that it has been executed.

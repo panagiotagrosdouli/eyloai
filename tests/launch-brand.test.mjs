@@ -14,14 +14,14 @@ test('public favicon reuses the established EYLO mark and supports the build bas
   const appIcon = read('public/brand/eylo-app-icon.svg');
   const darkLogo = read('public/brand/eylo-dark.svg');
   const panels = official.match(/<path fill="[^"]+" d="[^"]+"\/>/g);
-  assert.equal(panels.length, 6);
+  assert.equal(panels.length, 1);
   for (const panel of panels) {
     for (const asset of [icon, logo, appIcon]) assert.ok(asset.includes(panel));
     assert.ok(darkLogo.includes(panel.match(/d="[^"]+"/)[0]));
   }
-  assert.match(icon, /viewBox="144 144 512 512"/);
+  assert.match(icon, /viewBox="148 325 400 400"/);
   assert.match(icon, /fill="#ffffff"/);
-  assert.match(darkLogo, /fill="#e9f2fb" fill-rule="evenodd"/);
+  assert.match(darkLogo, /<g fill="#e9f2fb">/);
   for (const asset of [logo, darkLogo]) {
     assert.doesNotMatch(asset, /<rect|<image|<script|<foreignObject|\bhref=/i);
   }
