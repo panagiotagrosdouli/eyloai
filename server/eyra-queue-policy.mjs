@@ -19,6 +19,12 @@ export function transitionQueueIntent(job,event,now){
   time(now);
   if(!job||!event||requireUuid(event.ownerId)!==job.ownerId||!Number.isSafeInteger(job.version)||job.version<0||job.version>=Number.MAX_SAFE_INTEGER||event.expectedVersion!==job.version)throw new Error('STALE_OR_FOREIGN_JOB');
   if(!ALLOWED.has(job.tool))throw new Error('TOOL_NOT_ALLOWED');
+  // Reject states unreachable under the SQL transition graph before deriving a receipt.
+  const versions={awaiting_approval:[0],queued:[1],running:[2],cancelled:[1,2],completed:[3],needs_review:[3]};
+  if(typeof job.status!=='string'||!Object.hasOwn(versions,job.status)||!versions[job.status].includes(job.version)
+    ||typeof job.requestId!=='string'||!UUID.test(job.requestId)||job.requestId!==job.requestId.toLowerCase()
+    ||!Number.isSafeInteger(job.notBefore)||job.notBefore<0
+    ||(job.status==='running'?(typeof job.leaseId!=='string'||!UUID.test(job.leaseId)||job.leaseId!==job.leaseId.toLowerCase()||!Number.isSafeInteger(job.leaseUntil)||job.leaseUntil<=job.notBefore):(job.leaseId!==null||job.leaseUntil!==null)))throw new Error('INVALID_QUEUE_STATE');
   const next=(status,extra={})=>({...job,status,version:job.version+1,...extra});
   if(event.type==='approve'&&job.status==='awaiting_approval')return next('queued');
   if(event.type==='cancel'&&['awaiting_approval','queued'].includes(job.status))return next('cancelled');
