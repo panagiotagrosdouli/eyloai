@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/eyra-inline-citation-acceptance-20261217
 
 permissions:
   contents: read
