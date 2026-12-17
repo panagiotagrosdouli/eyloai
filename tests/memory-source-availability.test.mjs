@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readOptionalEyraMessages } from '../src/lib/memory-source-availability.mjs';
+import { readOptionalEyraMessages, verifyMemorySourceRecords } from '../src/lib/memory-source-availability.mjs';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
@@ -42,4 +42,16 @@ test('ownership and malformed response checks remain strict', () => {
     () => readOptionalEyraMessages({ data: [], error: null }, ''),
     /ownership mismatch/i,
   );
+});
+
+test('memory source collections require bounded distinct record identities and the initiating owner', () => {
+  const valid = [{ id: 'one', user_id: owner }, { id: 'two', user_id: owner }];
+  assert.equal(verifyMemorySourceRecords(valid, owner), valid);
+  assert.deepEqual(verifyMemorySourceRecords([], owner), []);
+  for (const rows of [[valid[0], valid[0]], [{ user_id: owner }], [{ id: ' ', user_id: owner }],
+    [{ id: 'foreign', user_id: other }], [null], Array(1),
+    Array.from({length: 1001}, (_, i) => ({id: String(i), user_id: owner})), null]) {
+    assert.throws(() => verifyMemorySourceRecords(rows, owner));
+  }
+  assert.throws(() => readOptionalEyraMessages({ data: [valid[0], valid[0]], error: null }, owner), /ambiguous/);
 });
