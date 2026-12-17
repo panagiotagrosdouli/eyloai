@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa/research-citation-checkpoint-20261217
 
 permissions:
   contents: read
