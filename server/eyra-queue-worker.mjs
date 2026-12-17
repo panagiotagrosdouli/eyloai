@@ -14,7 +14,9 @@ function hasData(value,keys){
     &&keys.every(key=>ownData(value,key)));
 }
 function sameJob(a,b){return hasData(a,policyKeys)&&!!b&&policyKeys.every(key=>a[key]===b[key]);}
-function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&Number.isSafeInteger(job.version)&&job.version>=1&&job.version<Number.MAX_SAFE_INTEGER-1&&job.leaseId===null&&job.leaseUntil===null;}
+// The current queue transition graph permits exactly one approval before claim.
+// Do not contact authorization, storage or tools for impossible persisted states.
+function validCandidate(job){return !!job&&typeof job.ownerId==='string'&&uuid.test(job.ownerId)&&job.ownerId===job.ownerId.toLowerCase()&&typeof job.requestId==='string'&&uuid.test(job.requestId)&&job.requestId===job.requestId.toLowerCase()&&allowed.has(job.tool)&&job.status==='queued'&&Number.isSafeInteger(job.notBefore)&&job.notBefore>=0&&job.version===1&&job.leaseId===null&&job.leaseUntil===null;}
 function validTime(value){return Number.isSafeInteger(value)&&value>=0&&value<=Number.MAX_SAFE_INTEGER-60000;}
 /** @param {any} candidate @param {any} deps @param {{dispatchDeadline?:number|null}} [options] */
 export async function runQueuedJob(candidate,deps,{dispatchDeadline=null}={}){

@@ -11,6 +11,7 @@ import { getPreferenceLocale, loadPreferences, subscribePreferences } from '@/li
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { checkEyraCitationIds } from '@/lib/eyra-citation-ids.mjs';
 import { buildEyraCommandEvidence, buildEyraCommandPrompt } from '@/lib/eyra-command-evidence.mjs';
+import { retrievalCoverageIncomplete, retrievalCoverageNotice } from '@/lib/eyra-retrieval-coverage.mjs';
 import { buildEvidenceOnlyFallback } from '@/lib/eyra-evidence-fallback.mjs';
 import { eyraProviderRecoveryNotice } from '@/lib/eyra-provider-recovery.mjs';
 import {
@@ -48,7 +49,10 @@ async function retrieveEvidence(content, mode, workspaceContext, signal) {
     searchAuthors: searchOpenAlexAuthors,
     searchInstitutions: searchOpenAlexInstitutions,
     searchFunding: searchFundingOpportunities,
-    buildEvidence: buildEyraCommandEvidence,
+    buildEvidence: (groups, failedCount) => ({
+      ...buildEyraCommandEvidence(groups, failedCount),
+      coverageIncomplete: retrievalCoverageIncomplete(groups, failedCount),
+    }),
   });
 }
 
@@ -459,7 +463,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       const runReference = typeof response?.run_id === 'string'
         ? `Execution ID: \`${response.run_id.slice(0, 36)}\` · Status: ${response.run_status || 'unknown'}`
         : '';
-      const answer = [baseAnswer, toolActions ? `### Workspace action results\n${toolActions}` : '', runReference]
+      const answer = [retrievalCoverageNotice(evidence), baseAnswer, toolActions ? `### Workspace action results\n${toolActions}` : '', runReference]
         .filter(Boolean).join('\n\n');
       const eyraMsg = {
         role: 'eyra',
@@ -482,7 +486,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         : '';
       setMessages(previous => [...previous, {
         role: 'eyra',
-        content: [fallbackContent, toolActions ? `### Workspace action status\n${toolActions}` : '', runReference].filter(Boolean).join('\n\n'),
+        content: [retrievalCoverageNotice(evidence), fallbackContent, toolActions ? `### Workspace action status\n${toolActions}` : '', runReference].filter(Boolean).join('\n\n'),
         timestamp: Date.now(),
         mode: activeMode,
         sources: evidence.sources || [],

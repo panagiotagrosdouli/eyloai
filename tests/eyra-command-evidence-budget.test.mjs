@@ -140,3 +140,11 @@ test('Command Center forwards cancellation to isolated source retrieval and keep
   assert.match(ui, /buildEvidenceOnlyFallback\(evidence, error\)/);
   assert.match(ui, /if \(controller\.signal\.aborted\) return/);
 });
+
+test('partial funding coverage survives evidence budgeting without implying complete search',()=>{
+ const packet=buildEyraCommandEvidence({papers:group(Array.from({length:8},(_,i)=>paper(i))),funding:{items:[],partial_results:true}});
+ assert.match(packet.blocks.join('\n'),/Partial funding retrieval/);
+ const prompt=buildEyraCommandPrompt({baseSystem:'Research',modePrompt:'Funding',userRequest:'Find grants',evidenceBlocks:packet.blocks});
+ assert.match(prompt,/Partial funding retrieval/);
+ assert.doesNotMatch(buildEyraCommandEvidence({funding:{items:[],partial_results:false}}).blocks.join('\n'),/Partial funding retrieval/);
+});

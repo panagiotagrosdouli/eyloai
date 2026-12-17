@@ -1,3 +1,5 @@
+import { readFundingSourceBundle } from './funding-source-contract.mjs';
+
 /** Preserve actual provider availability instead of interpreting failed retrieval as zero results. */
 export function summarizeScholarlyWatchlist(settled) {
   if (!Array.isArray(settled) || settled.length !== 3) throw new Error('Invalid source responses.');
@@ -27,9 +29,9 @@ export function summarizeScholarlyWatchlist(settled) {
 }
 
 export function summarizeFundingWatchlist(result) {
-  if(!Array.isArray(result?.items)||typeof result.partial_results!=='boolean'||typeof result.source!=='string'||!result.source.trim())throw new Error('Funding source coverage was not confirmed.');
+  const funding=readFundingSourceBundle(result);
   // A partial response may contain either failed providers or invalid records; not an exact provider count.
-  return {items:result.items,failedSources:result.partial_results?1:0};
+  return {items:funding.items,failedSources:funding.partial_results?1:0};
 }
 
 export function watchlistCheckPatch(failedSources, resultCount, checkedAt) {
