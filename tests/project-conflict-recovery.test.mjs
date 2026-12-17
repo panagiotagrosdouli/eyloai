@@ -64,3 +64,11 @@ test('manual per-field choices and comparison are surfaced as accessible control
   assert.match(component,/Discard my draft and load latest/);
   assert.match(component,/Check for newer saved version/);
 });
+
+test('Project Detail overview, task and workplan writes retain the initiating account', () => {
+  const source = readFileSync(new URL('../src/pages/ProjectDetail.jsx', import.meta.url), 'utf8');
+  assert.match(source, /Project\.updateIfUnchanged\(id, localDraft, base\.updated_date, ownerId\)/);
+  assert.match(source, /Project\.updateIfUnchanged\(id, \{ tasks \}, project\.updated_date, ownerId\)/);
+  assert.match(source, /Project\.updateIfUnchanged\(projectId, \{ plan_items: validation\.items \}, project\.updated_date, ownerId\)/);
+  assert.match(source, /OwnedProjectDetail key=\{JSON\.stringify\(\[user\.id, id\]\)\} id=\{id\} ownerId=\{user\.id\}/);
+});
