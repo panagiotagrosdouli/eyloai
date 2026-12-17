@@ -218,3 +218,13 @@ test('synthesis rejects nonzero effect text that underflows to zero but preserve
     assert.equal(funnel(funnelRows.map((row, i) => i === 0 ? [row[0], '-1e-400', row[2]] : row), { model }).available, false);
   }
 });
+
+test('primary confidence interval rejects one-sided floating-point rounding collapse', () => {
+  const rows = [['a', 1, 6e-17], ['b', 1, 6e-17]];
+  for (const model of ['common', 'random-dl', 'random-pm']) {
+    assert.equal(fit(rows, {model}).available, false, model);
+    const valid = fit([['a',1,1e-12],['b',1,1e-12]], {model});
+    assert.equal(valid.available, true, model);
+    assert.ok(valid.lower < valid.effect && valid.effect < valid.upper);
+  }
+});
