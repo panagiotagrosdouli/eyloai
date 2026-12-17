@@ -142,3 +142,46 @@ test('artifact builder cannot substitute a checkpoint while retaining its run ID
   }
   assert.equal(writes, 0);
 });
+
+test('conflict retry cannot replace a different or advanced checkpoint', async () => {
+  const prior = { ...run, stage: 'plan', updated_at: oldVersion };
+  for (const changed of [{ ...prior, run_id: 'another-run' }, { ...prior, stage: 'complete', status: 'complete', updated_at: newVersion }, { ...prior, status: 'paused' }, null]) {
+    let writes = 0, reloads = 0, builds = 0;
+    await assert.rejects(checkpoint({
+      project: { ...initialProject, research_proposal: { ...proposal, autonomous_run: prior } },
+      createArtifact: current => { builds++; return artifact(current); },
+      entities: { Project: {
+        updateIfUnchanged: async () => { writes++; throw Object.assign(Error('conflict'), { code: 'ENTITY_CONFLICT' }); },
+        get: async () => { reloads++; return { ...initialProject, updated_date: newVersion, research_proposal: { ...proposal, autonomous_run: changed } }; },
+      } },
+    }), { code: 'ENTITY_CONFLICT' });
+    assert.equal(writes, 1); assert.equal(reloads, 1); assert.equal(builds, 1);
+  }
+});
+test('a checkpoint created concurrently prevents a retry from overwriting it', async () => {
+  let writes = 0;
+  await assert.rejects(checkpoint({ entities: { Project: {
+    updateIfUnchanged: async () => { writes++; throw Object.assign(Error('conflict'), { code: 'ENTITY_CONFLICT' }); },
+    get: async () => ({ ...initialProject, updated_date: newVersion, research_proposal: { ...proposal, autonomous_run: { ...run, run_id: 'other' } } }),
+  } } }), { code: 'ENTITY_CONFLICT' });
+  assert.equal(writes, 1);
+});
+test('an unchanged checkpoint permits retry over unrelated edits', async () => {
+  const prior = { ...run, stage: 'plan', updated_at: oldVersion };
+  let writes = 0;
+  const result = await checkpoint({
+    project: { ...initialProject, research_proposal: { ...proposal, autonomous_run: prior } },
+    entities: { Project: {
+      updateIfUnchanged: async (_id, patch, version) => {
+        writes++;
+        if (writes === 1) throw Object.assign(Error('conflict'), { code: 'ENTITY_CONFLICT' });
+        assert.equal(version, newVersion);
+        assert.equal(patch.research_proposal.section_notes.background, 'Updated by researcher');
+        return { id: 'project-a', updated_date: run.updated_at, research_proposal: patch.research_proposal };
+      },
+      get: async () => ({ ...initialProject, updated_date: newVersion, research_proposal: { ...proposal, autonomous_run: structuredClone(prior), section_notes: { background: 'Updated by researcher' } } }),
+    } },
+  });
+  assert.equal(writes, 2);
+  assert.deepEqual(result.research_proposal.autonomous_run, run);
+});

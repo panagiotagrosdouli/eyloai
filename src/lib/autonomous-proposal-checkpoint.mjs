@@ -25,11 +25,17 @@ export async function persistAutonomousProposalCheckpoint({ entities, project, r
       throw checkpointError('PROJECT_RELOAD_FAILED', 'The project identity or version could not be verified. Reload before continuing.');
     }
   };
+  // A retry may merge unrelated edits, but must never replace a checkpoint
+  // that another session changed while this write was in flight.
+  const initialCheckpoint = stableProposalStringify(project[artifactKey]?.[runKey] ?? null);
   let current = project;
   for (let attempt = 0; attempt <= maxConflicts; attempt += 1) {
     requireProject(current);
     await assertOwner();
     const previous = current[artifactKey] && typeof current[artifactKey] === 'object' ? current[artifactKey] : {};
+    if (attempt > 0 && stableProposalStringify(previous[runKey] ?? null) !== initialCheckpoint) {
+      throw checkpointError('ENTITY_CONFLICT', 'Another session changed the proposal checkpoint. Reload before continuing.');
+    }
     const artifact = createArtifact(previous);
     // Capture the intended payload before awaiting the write, so later
     // mutation cannot change the comparison used for the receipt.
