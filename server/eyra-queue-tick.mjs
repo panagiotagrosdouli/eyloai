@@ -16,7 +16,7 @@ function normalizeBatch(rows,owner,at,limit){
     const row=rows[i];
     if(!row||![Object.prototype,null].includes(Object.getPrototypeOf(row))||!fields.every(key=>own(row,key)))throw Error('INVALID_DUE_BATCH');
     const job=Object.fromEntries(fields.map(key=>[key,row[key]]));
-    if(job.ownerId!==owner||typeof job.requestId!=='string'||!UUID.test(job.requestId)||job.requestId!==job.requestId.toLowerCase()||seen.has(job.requestId)||!allowed.has(job.tool)||job.status!=='queued'||!validClock(job.notBefore)||job.notBefore>at||!Number.isSafeInteger(job.version)||job.version<1||job.version>=Number.MAX_SAFE_INTEGER-1||job.leaseId!==null||job.leaseUntil!==null)throw Error('INVALID_DUE_BATCH');
+    if(job.ownerId!==owner||typeof job.requestId!=='string'||!UUID.test(job.requestId)||job.requestId!==job.requestId.toLowerCase()||seen.has(job.requestId)||!allowed.has(job.tool)||job.status!=='queued'||!validClock(job.notBefore)||job.notBefore>at||job.version!==1||job.leaseId!==null||job.leaseUntil!==null)throw Error('INVALID_DUE_BATCH');
     seen.add(job.requestId);jobs.push(job);
   }
   return jobs.sort((a,b)=>a.notBefore-b.notBefore||a.requestId.localeCompare(b.requestId));
