@@ -87,3 +87,19 @@ test('advisory snapshot binds independently expected hash and exact owner withou
   await assert.rejects(readOrchestrationProgress(identity,planId,manifest.planHash),/INVALID_/);
  }
 });
+
+test('all orchestration storage requests refuse redirects before sending privileged credentials onward',async t=>{
+ const prior=globalThis.fetch;t.after(()=>{globalThis.fetch=prior;});
+ process.env.EYRA_ORCHESTRATION_STORAGE_ENABLED='true';
+ let calls=0;
+ globalThis.fetch=async(url,options)=>{
+  calls++;
+  assert.equal(new URL(url).origin,'https://fixture.supabase.co');
+  assert.equal(options.redirect,'error');
+  return new Response(null,{status:307,headers:{location:'https://untrusted.example/'}});
+ };
+ await assert.rejects(insertOrchestrationPlan(identity,input),/STORAGE_UNAVAILABLE/);
+ await assert.rejects(readOrchestrationPlan(identity,planId),/STORAGE_UNAVAILABLE/);
+ await assert.rejects(readOrchestrationProgress(identity,planId,manifest.planHash),/STORAGE_UNAVAILABLE/);
+ assert.equal(calls,3);
+});
