@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-4 -4 160 160" role="img" aria-labelledby="title">
-<title id="title">EYLO</title>
-<rect x="-4" y="-4" width="160" height="160" rx="20" fill="#ffffff"/>
-<defs>
-<linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#25d7dd"/><stop offset=".47" stop-color="#24aaf3"/><stop offset="1" stop-color="#006af3"/>
-</linearGradient>
-<linearGradient id="stem" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#43eced"/><stop offset="1" stop-color="#05a8f8"/></linearGradient>
-</defs>
-<path transform="translate(-185 0)" d="M188 11 255 71 Q260 76 266 71 L332 11 290 68 Q282 77 267 83 L261 133 255 83 Q241 77 233 68Z" fill="url(#wing)"/>
-<path transform="translate(-185 0)" d="M255 81 Q260 85 265 81 L261 133Z" fill="url(#stem)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="144 144 512 512" role="img" aria-labelledby="title">
+  <title id="title">EYLO</title>
+  <!-- Vector adaptation of the founder-provided LinkedIn symbol, 2026-12-17. -->
+  <rect x="144" y="144" width="512" height="512" rx="56" fill="#ffffff"/>
+  <path fill="#06266b" d="M208 291Q231 274 265 286L290 294V218Q290 205 303 212L378 256Q392 264 392 273V379Q392 381 389 379L298 332Z"/>
+  <path fill="#06256a" d="M590 291Q567 274 533 286L508 294V218Q508 205 495 212L421 256Q407 264 407 273V379Q407 381 410 379L512 327Z"/>
+  <path fill="#0048bd" d="M199 310Q199 302 203 305L372 412Q378 416 371 420L267 477Q260 481 253 477L207 448Q198 442 198 435Z"/>
+  <path fill="#026ffd" d="M600 310Q600 302 595 305L428 411Q422 415 428 419L534 478Q541 481 548 476L592 448Q600 442 600 435Z"/>
+  <path fill="#4092f2" d="M381 431Q383 431 383 435L392 587Q392 590 389 587L342 554Q333 548 321 551L276 569Q268 572 268 565V504Q268 495 275 490Z"/>
+  <path fill="#50a0fa" d="M418 431Q416 431 416 435L407 587Q407 590 410 587L456 554Q465 548 479 551L524 569Q532 572 532 565V504Q532 495 525 490Z"/>
 </svg>
