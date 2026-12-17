@@ -2,7 +2,7 @@ import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbo
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
-import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
+import { readOptionalEyraMessages, verifyMemorySourceRecords } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -146,6 +146,8 @@ function Memory() {
       const { records: eyraRows, historyAvailable } = readOptionalEyraMessages(
         messages, session.user.id,
       );
+      verifyMemorySourceRecords(notes, session.user.id);
+      verifyMemorySourceRecords(projects, session.user.id);
       if (
         new TextEncoder().encode(
           JSON.stringify([notes, projects, eyraRows]),
