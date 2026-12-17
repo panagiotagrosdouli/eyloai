@@ -74,12 +74,17 @@ export function isReviewableClaimInput(claim) {
 // A matching excerpt cannot validate a claim that also cites a nonexistent
 // or noncanonical paper ID. Keep review semantics abstract-level only.
 export function referencesAreInSample(evidence, sample) {
-  const references = [...evidence.matchAll(/\[P(\d+)\]/g)];
-  return references.length > 0 && references.every(([, digits]) => {
-    const index = Number(digits);
-    return Number.isSafeInteger(index) && index >= 1 && String(index) === digits
-      && index <= sample.length && sample[index - 1] !== null
-      && typeof sample[index - 1] === 'object' && !Array.isArray(sample[index - 1]);
+  if (typeof evidence !== 'string' || !Array.isArray(sample)) return false;
+  const references = [...evidence.matchAll(/\[([^\[\]\r\n]*)\]/g)]
+    .map(([, raw]) => raw)
+    .filter(raw => /^P\s*\d/i.test(raw.trim()));
+  return references.length > 0 && references.every(raw => {
+    const match = /^P([1-9]\d*)$/.exec(raw);
+    if (!match) return false;
+    const index = Number(match[1]);
+    return Number.isSafeInteger(index) && index <= sample.length
+      && sample[index - 1] !== null && typeof sample[index - 1] === 'object'
+      && !Array.isArray(sample[index - 1]);
   });
 }
 
