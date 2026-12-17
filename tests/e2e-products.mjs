@@ -646,6 +646,17 @@ try {
     console.log(
       "PASS fixture: Memory retrieves canonical source text and attribution without a model or memory table.",
     );
+    await page.getByRole("button", { name: "Clear loaded sources", exact: true }).click();
+    assert.equal(await page.getByLabel("Search remembered content").inputValue(), "");
+    assert.equal(await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).count(), 0);
+    await page.getByLabel("Search remembered content").fill("offline memory");
+    assert.equal(await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Load my saved sources" }).click();
+    await page.getByText("Loaded up to 1,000 recent records per source.", { exact: true }).waitFor();
+    await page.getByLabel("Search remembered content").fill("offline memory");
+    await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).waitFor();
+    assert.equal(aiCalls, 0);
+    console.log("PASS fixture: Memory clears private loaded sources and requires a fresh explicit load.");
     await page.goto(host + "/tools/translate");
     await page.getByLabel("Text to translate").fill("Supplied source text");
     await page
