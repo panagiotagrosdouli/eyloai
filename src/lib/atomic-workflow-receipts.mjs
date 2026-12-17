@@ -18,6 +18,7 @@ function requireRecord(value) {
   return value;
 }
 
+/** @param {{inviteId?: unknown, teamId?: unknown, ownerId?: unknown}} [expected] */
 function requireInvitationIdentity({ inviteId, teamId, ownerId } = {}) {
   if (![inviteId, teamId, ownerId].every(value => typeof value === 'string' && UUID.test(value))) {
     throw invalidReceipt();
