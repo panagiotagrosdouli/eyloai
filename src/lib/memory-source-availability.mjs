@@ -5,6 +5,22 @@
  */
 const MISSING_RELATION_CODES = new Set(['PGRST205', '42P01']);
 
+/** Validate a bounded, owner-scoped collection before exposing private source text. */
+export function verifyMemorySourceRecords(rows, ownerId) {
+  if (!ownerId || !Array.isArray(rows) || rows.length > 1000) {
+    throw new Error('Memory source collection is invalid.');
+  }
+  const seen = new Set();
+  for (const row of rows) {
+    if (!row || row.user_id !== ownerId) throw new Error('Source ownership mismatch.');
+    if (typeof row.id !== 'string' || !row.id.trim() || seen.has(row.id)) {
+      throw new Error('Memory source identity is invalid or ambiguous.');
+    }
+    seen.add(row.id);
+  }
+  return rows;
+}
+
 export function readOptionalEyraMessages(result, ownerId) {
   if (result?.error) {
     if (MISSING_RELATION_CODES.has(result.error.code)) {
@@ -18,5 +34,5 @@ export function readOptionalEyraMessages(result, ownerId) {
   if (!ownerId || result.data.some(row => row?.user_id !== ownerId)) {
     throw new Error('Source ownership mismatch.');
   }
-  return { records: result.data, historyAvailable: true };
+  return { records: verifyMemorySourceRecords(result.data, ownerId), historyAvailable: true };
 }
