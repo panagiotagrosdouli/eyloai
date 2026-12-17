@@ -774,6 +774,28 @@ try:
         if wrong_memory['failures'] != ['public.eyra_memory_preferences']:
             raise AssertionError('Memory view negative control failed: ' + repr(wrong_memory))
         assert_backend_preflight(True, 'object-kind controls rolled back')
+        # Verify exact failure attribution for isolated contract drift. These
+        # mutations run inside BEGIN/ROLLBACK in the disposable database only.
+        backend_baseline = assert_backend_preflight(True, 'before individual contract controls')
+        for mutation, expected_failure in [
+            ('revoke execute on function public.search_eyra_memory(text,integer) from authenticated',
+             'public.search_eyra_memory(text,integer)'),
+            ('grant execute on function public.search_eyra_memory(text,integer) to public',
+             'public.search_eyra_memory(text,integer)'),
+            ('alter function public.complete_recurring_life_task(uuid,timestamptz) rename to complete_recurring_life_task_contract_fixture',
+             'public.complete_recurring_life_task(uuid,timestamptz)'),
+            ('alter table public.eylo_peer_submissions rename column authorization_connection_id to authorization_connection_id_contract_fixture',
+             'eylo_peer_submissions.authorization_connection_id'),
+            ('alter table public.eylo_peer_submissions rename column request_id to request_id_contract_fixture',
+             'eylo_peer_submissions.request_id'),
+        ]:
+            result = assert_backend_preflight(False, expected_failure, mutation)
+            if result['failures'] != [expected_failure]:
+                raise AssertionError('Individual backend contract negative control failed: ' + repr(result))
+            if assert_backend_preflight(True, 'rollback of ' + expected_failure) != backend_baseline:
+                raise AssertionError('Individual backend contract rollback failed: ' + expected_failure)
+        print('PASS: backend contract exact failure attribution for grants, RPC and supervision columns; each rollback restored baseline.', flush=True)
+
         print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
 
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')
