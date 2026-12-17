@@ -47,6 +47,9 @@ export async function startAgentRun(identity, requestId, fingerprint, preview) {
     || typeof preview !== 'string' || !preview.trim()) {
     throw new Error('Invalid durable run identity.');
   }
+  // PostgreSQL UUIDs are case-insensitive on input and canonical on output.
+  // Use one representation for insertion, duplicate lookup and receipt checks.
+  requestId = requestId.toLowerCase();
   const userId = identity.user.id;
   const rows = await ledgerRequest(identity, 'eyra_agent_runs', 'POST', {
     on_conflict: 'user_id,request_id',
