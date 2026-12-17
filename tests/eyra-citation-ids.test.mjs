@@ -78,3 +78,21 @@ test('a citation must have a safe navigable URL and duplicates remain ambiguous 
   assert.equal(isSafeEyraSourceUrl({toString:()=>sources[0].url}),false);
   assert.equal(isSafeEyraSourceUrl('https://publisher.example/a\nb'),false);
 });
+
+test('spaced citation-like tokens cannot hide invalid references beside valid citations', () => {
+  for (const token of ['P 99', 'F 1', 'r 3', 'I 2, P1']) {
+    assert.equal(checkEyraCitationIds('[P1] [' + token + ']', sources).valid, false, token);
+  }
+  assert.equal(checkEyraCitationIds('[P1] [ordinary annotation]', sources).valid, true);
+});
+
+test('source links must be literal absolute HTTP(S) URLs without parser-repaired syntax', () => {
+  for (const url of ['https:publisher.example/paper', 'https:/publisher.example/paper',
+    'https:///publisher.example/paper', 'https://publisher.example/a\tb',
+    'https://publisher.example/a\u00a0b']) {
+    assert.equal(isSafeEyraSourceUrl(url), false, url);
+    assert.equal(checkEyraCitationIds('[P1]', [{id: 'P1', url}]).valid, false);
+  }
+  assert.equal(isSafeEyraSourceUrl('http://publisher.example/paper'), true);
+  assert.equal(isSafeEyraSourceUrl('https://publisher.example/a%20b'), true);
+});
