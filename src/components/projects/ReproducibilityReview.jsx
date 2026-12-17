@@ -67,7 +67,7 @@ export default function ReproducibilityReview({ project, ownerId, onSaved }) {
       const next = { ...checked.value, updated_at: new Date().toISOString() };
       const saved = await base44.entities.Project.updateIfUnchanged(projectId, { reproducibility_review: next }, baseVersion, ownerId);
       if (!alive.current || operationRef.current !== operation) return;
-      const verified = verifyReproducibilitySave(saved, projectId, next);
+      const verified = verifyReproducibilitySave(saved, projectId, next, ownerId);
       setBaseVersion(saved.updated_date);
       onSaved?.(saved);
       setReview(verified);
@@ -91,7 +91,7 @@ export default function ReproducibilityReview({ project, ownerId, onSaved }) {
     try {
       const latest = await base44.entities.Project.get(project.id, ownerId);
       if (!alive.current || operationRef.current !== operation) return;
-      if (latest?.id !== project.id || typeof latest.updated_date !== 'string' || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Invalid project receipt.');
+      if (latest?.user_id !== ownerId || latest?.id !== project.id || typeof latest.updated_date !== 'string' || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Invalid project receipt.');
       const current = latest.reproducibility_review ?? emptyReproducibilityReview();
       if (latest.reproducibility_review != null && !validateReproducibilityReview(current).ok) throw new Error('Saved checklist is malformed.');
       setReview(current); setBaseVersion(latest.updated_date); setDirty(false); setPaused(false);
