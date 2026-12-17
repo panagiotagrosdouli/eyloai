@@ -7,7 +7,8 @@ export function summarizeScholarlyWatchlist(settled) {
   if (literature?.status === 'fulfilled') {
     const value = literature.value;
     if (!Array.isArray(value?.papers) || !Array.isArray(value?.source_status) || !value.source_status.length
-      || value.source_status.some(row => !['available','unavailable'].includes(row?.status))
+      || value.source_status.some(row => typeof row?.id !== 'string' || !row.id.trim()
+        || row.id !== row.id.trim() || !['available','unavailable'].includes(row.status))
       || new Set(value.source_status.map(row=>row.id)).size !== value.source_status.length) {
       failedSources++;
     } else {
