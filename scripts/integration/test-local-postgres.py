@@ -659,6 +659,55 @@ try:
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
             return result
 
+        # The broader hosted inventory must reject lookalike object kinds.
+        # Run the actual read-only query on the disposable database only.
+        hosted_contract_sql = (ROOT / 'scripts/hosted-schema-contract-preflight.sql').read_text()
+
+        def inspect_hosted_contract(mutation=None):
+            statement = hosted_contract_sql
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            return json.loads(sql_database('postgres', statement))
+
+        def hosted_object_present(report, kind, schema, name):
+            matches = [row for row in report['objects']
+                       if (row['kind'], row['schema_name'], row['object_name']) == (kind, schema, name)]
+            if len(matches) != 1:
+                raise AssertionError('Ambiguous hosted catalog object: ' + name)
+            return matches[0]['present']
+
+        def hosted_rpc_present(report, name):
+            matches = [row for row in report['rpcs'] if row['name'] == name]
+            if len(matches) != 1:
+                raise AssertionError('Ambiguous hosted catalog RPC: ' + name)
+            return matches[0]['present']
+
+        hosted_baseline = inspect_hosted_contract()
+        if not (hosted_rpc_present(hosted_baseline, 'accept_eylo_team_invite')
+                and hosted_object_present(hosted_baseline, 'function', 'public', 'search_eyra_memory')
+                and hosted_object_present(hosted_baseline, 'column', 'public', 'eylo_peer_submissions.request_id')):
+            raise AssertionError('Missing canonical hosted inventory control objects')
+        wrong_exact = inspect_hosted_contract(
+            'alter function public.accept_eylo_team_invite(uuid) rename to accept_eylo_team_invite_hosted_fixture; '
+            "create procedure public.accept_eylo_team_invite(uuid) language plpgsql as 'BEGIN NULL; END;'")
+        if hosted_rpc_present(wrong_exact, 'accept_eylo_team_invite'):
+            raise AssertionError('Hosted exact RPC accepted a procedure')
+        wrong_named = inspect_hosted_contract(
+            'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_hosted_fixture; '
+            "create procedure public.search_eyra_memory(text,integer) language plpgsql as 'BEGIN NULL; END;'")
+        if hosted_object_present(wrong_named, 'function', 'public', 'search_eyra_memory'):
+            raise AssertionError('Hosted named function accepted a procedure')
+        wrong_column = inspect_hosted_contract(
+            'alter table public.eylo_peer_submissions rename to eylo_peer_submissions_hosted_fixture; '
+            'create view public.eylo_peer_submissions as select request_id, authorization_connection_id '
+            'from public.eylo_peer_submissions_hosted_fixture')
+        if any(hosted_object_present(wrong_column, 'column', 'public', 'eylo_peer_submissions.' + name)
+               for name in ('request_id', 'authorization_connection_id')):
+            raise AssertionError('Hosted table column accepted a view')
+        if inspect_hosted_contract() != hosted_baseline:
+            raise AssertionError('Hosted catalog object-kind rollback failed')
+        print('PASS: broader hosted catalog rejects procedures and view columns in disposable PostgreSQL.', flush=True)
+
         # Execute the canonical full-platform grant query against the real
         # disposable database, not just synthetic JavaScript catalog receipts.
         # Each deliberately unsafe change is transaction-local and rolled back.
