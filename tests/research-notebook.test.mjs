@@ -64,3 +64,12 @@ test('both local notebook analyses reject nonzero decimal observations rounded t
     assert.match(source, /Numeric observation underflows to zero/);
   }
 });
+
+test('paired notebook checks all summary statistics for finiteness before printing', () => {
+  const source = buildResearchNotebook(metadata).cells.find(cell => cell.id === 'paired-descriptive').source;
+  for (const expression of ['math.isfinite(mean_difference)', 'math.isfinite(median_difference)', 'math.isfinite(sample_sd_difference)']) {
+    assert.ok(source.includes(expression));
+    assert.ok(source.indexOf(expression) < source.indexOf('print({"complete_pairs"'));
+  }
+  assert.match(source, /Nonfinite paired descriptive statistic/);
+});
