@@ -229,3 +229,16 @@ test('literal excerpts do not validate claims with additional malformed paper ci
     assert.deepEqual(selectExcerptSupportedClaims(input, [review], papers).key_findings, [], citation);
   }
 });
+
+test('a matching excerpt cannot validate undeclared citations in findings or trend descriptions', () => {
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[P99]', '[P2]', '[p1]', '[P 1]', '[P01]', '[P1, P2]']) {
+    const input = { key_findings: [{ finding: 'Finding ' + citation, evidence: '[P1]' }], trends: [{ description: 'Trend ' + citation, evidence: '[P1]' }] };
+    const result = selectExcerptSupportedClaims(input, [review, { ...review, claim_id: 'T0' }], papers);
+    assert.deepEqual(result.key_findings, [], citation);
+    assert.deepEqual(result.trends, [], citation);
+    assert.equal(result.evidence_review.claims_without_accepted_excerpt, 2);
+  }
+  const input = { key_findings: [{ finding: 'Finding [P1]', evidence: '[P1]' }] };
+  assert.equal(selectExcerptSupportedClaims(input, [review], papers).key_findings.length, 1);
+});

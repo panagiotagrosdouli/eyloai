@@ -1,4 +1,4 @@
-import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl, referencesAreInSample } from './eyra-evidence-budget.mjs';
+import { reviewAbstractExcerpt, isReviewableClaimInput, exactEvidenceSourceUrl, claimReferencesMatchEvidence } from './eyra-evidence-budget.mjs';
 
 /**
  * Evidence review is a conservative, AI-assisted abstract-level check.
@@ -57,7 +57,7 @@ export function selectExcerptSupportedClaims(analysis = {}, reviews, papers = []
     if (!review || typeof review !== 'object' || !['supported', 'contradicted'].includes(review.verdict)) continue;
     const original = byId.get(review.claim_id);
     if (!original || !isReviewableClaimInput(original) || typeof review.source_id !== 'string' || typeof review.quote !== 'string') continue;
-    if (!referencesAreInSample(original.evidence, paperSample)) continue;
+    if (!claimReferencesMatchEvidence(original, paperSample)) continue;
     const sourceMatch = /^P([1-9]\d*)$/.exec(review.source_id);
     if (!sourceMatch) continue;
     const sourceNumber = Number(sourceMatch[1]);
