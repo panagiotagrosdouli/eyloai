@@ -287,3 +287,54 @@ test('retry deadline ignores blocked successors, dependent creates and invalid t
   assert.equal(nextMonitoringRetryAt(storage, 'account-a'), 20_000);
   assert.equal(nextMonitoringRetryAt(storage, 'account-b'), null);
 });
+
+test('enqueue preserves an unreadable or malformed existing outbox instead of replacing it', () => {
+  for (const raw of ['{broken json', '', '{}', '[{"ownerId":"account-a"}]']) {
+    const storage = storageMock();
+    storage.setItem(MONITORING_OUTBOX_KEY, raw);
+    assert.throws(() => enqueueMonitoringWrite(storage, entry()));
+    assert.equal(storage.getItem(MONITORING_OUTBOX_KEY), raw);
+    assert.equal(monitoringOutboxStatus(storage, 'account-a').available, false);
+  }
+  let writes = 0;
+  const denied = {
+    getItem() { throw new Error('storage temporarily unreadable'); },
+    setItem() { writes += 1; },
+  };
+  assert.throws(() => enqueueMonitoringWrite(denied, entry()), /temporarily unreadable/);
+  assert.equal(writes, 0);
+});
+
+test('flush does not send records from a malformed queue or overwrite its bytes', async () => {
+  const storage = storageMock();
+  const raw = JSON.stringify([entry(), { ownerId: 'account-b' }]);
+  storage.setItem(MONITORING_OUTBOX_KEY, raw);
+  let calls = 0;
+  await assert.rejects(flushMonitoringWrites({
+    storage, ownerId: 'account-a', isOwner: () => true,
+    repositories: { notifications: { async create() { calls += 1; } } },
+  }), /queue is invalid/);
+  assert.equal(calls, 0);
+  assert.equal(storage.getItem(MONITORING_OUTBOX_KEY), raw);
+});
+
+test('flush preserves queue bytes if storage becomes unreadable during a remote write', async () => {
+  const backing = storageMock();
+  enqueueMonitoringWrite(backing, entry());
+  const original = backing.getItem(MONITORING_OUTBOX_KEY);
+  let denied = false;
+  let writes = 0;
+  const storage = {
+    getItem(key) {
+      if (denied) throw new Error('storage temporarily unreadable');
+      return backing.getItem(key);
+    },
+    setItem(key, value) { writes += 1; backing.setItem(key, value); },
+  };
+  await assert.rejects(flushMonitoringWrites({
+    storage, ownerId: 'account-a', isOwner: () => true,
+    repositories: { notifications: { async create() { denied = true; } } },
+  }), /temporarily unreadable/);
+  assert.equal(writes, 0);
+  assert.equal(backing.getItem(MONITORING_OUTBOX_KEY), original);
+});
