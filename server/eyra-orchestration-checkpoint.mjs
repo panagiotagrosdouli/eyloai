@@ -38,7 +38,18 @@ export function prepareOrchestrationCheckpoint(ownerId, input) {
     argumentsHash: requestFingerprint({}),
     requestHash: requestFingerprint({ kind: 'eyra-orchestration-read-v1', planHash, ownerId: plan.ownerId, planId: plan.planId, stepId: step.stepId, requestId: step.requestId, tool: step.tool, args: {} }),
   }));
-  return { ownerId: plan.ownerId, planId: plan.planId, planHash, steps };
+  // Static dependency waves are advisory, not execution or approval receipts.
+  // Compute from the validated DAG without changing its persisted fingerprint.
+  const dependencyWaves = [];
+  const placed = new Set();
+  while (placed.size < steps.length) {
+    const wave = steps.filter(step => !placed.has(step.stepId)
+      && step.dependsOn.every(id => placed.has(id))).map(step => step.stepId);
+    if (!wave.length) throw new Error('CYCLIC_PLAN');
+    dependencyWaves.push(wave);
+    for (const id of wave) placed.add(id);
+  }
+  return { ownerId: plan.ownerId, planId: plan.planId, planHash, steps, dependencyWaves };
 }
 
 /** Interpret actual run/action ledger columns, not fabricated receipt versions.
