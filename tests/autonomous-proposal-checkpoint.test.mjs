@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { persistAutonomousProposalCheckpoint } from '../src/lib/autonomous-proposal-checkpoint.mjs';
 
-const run = { run_id: 'run-1', stage: 'draft', status: 'running', updated_at: '2026-11-26T12:00:00.000Z' };
+const run = { project_id: 'project-a', run_id: 'run-1', stage: 'draft', status: 'running', updated_at: '2026-11-26T12:00:00.000Z' };
 const oldVersion = '2026-11-26T11:00:00.000Z';
 const newVersion = '2026-11-26T11:30:00.000Z';
 const proposal = { edited_sections: [{ section_id: 'background', claims: [{ text: 'Researcher edit' }] }], section_notes: { background: 'Keep this' } };
@@ -118,4 +118,27 @@ test('mutation of the dispatched artifact cannot rewrite the intended receipt co
       return { ...validReceipt(), research_proposal: patch.research_proposal };
     } } },
   }), { code: 'CHECKPOINT_UNVERIFIED' });
+});
+
+test('foreign and unbound runs never reach authentication or persistence', async () => {
+  let calls = 0;
+  const unexpected = async () => { calls++; throw Error('unexpected'); };
+  for (const project_id of ['project-b', undefined, null]) {
+    await assert.rejects(checkpoint({
+      run: { ...run, project_id }, getSession: unexpected, createArtifact: unexpected,
+      entities: { Project: { updateIfUnchanged: unexpected, get: unexpected } },
+    }), { code: 'PROJECT_CHECKPOINT_MISMATCH' });
+  }
+  assert.equal(calls, 0);
+});
+
+test('artifact builder cannot substitute a checkpoint while retaining its run ID and timestamp', async () => {
+  let writes = 0;
+  for (const changes of [{ project_id: 'project-b' }, { stage: 'complete' }, { status: 'failed' }]) {
+    await assert.rejects(checkpoint({
+      createArtifact: previous => ({ ...previous, autonomous_run: { ...run, ...changes } }),
+      entities: { Project: { updateIfUnchanged: async () => { writes++; return validReceipt(); } } },
+    }), { code: 'CHECKPOINT_UNVERIFIED' });
+  }
+  assert.equal(writes, 0);
 });

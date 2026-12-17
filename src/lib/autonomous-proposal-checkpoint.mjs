@@ -12,6 +12,10 @@ export async function persistAutonomousProposalCheckpoint({ entities, project, r
     throw new Error('A verified project, account and proposal checkpoint are required.');
   }
   const projectId = project.id;
+  if (run.project_id !== projectId) {
+    throw checkpointError('PROJECT_CHECKPOINT_MISMATCH', 'The proposal checkpoint belongs to a different or unverified project. No changes were saved.');
+  }
+  const expectedRun = stableProposalStringify(run);
   const assertOwner = async () => {
     const session = await getSession(ownerId);
     if (session?.user?.id !== ownerId) throw checkpointError('ACCOUNT_CHANGED', 'The signed-in account changed during proposal generation.');
@@ -30,7 +34,7 @@ export async function persistAutonomousProposalCheckpoint({ entities, project, r
     // Capture the intended payload before awaiting the write, so later
     // mutation cannot change the comparison used for the receipt.
     const expectedArtifact = stableProposalStringify(artifact);
-    if (!artifact || artifact[runKey]?.run_id !== run.run_id || artifact[runKey]?.updated_at !== run.updated_at) {
+    if (!artifact || stableProposalStringify(artifact[runKey]) !== expectedRun) {
       throw checkpointError('CHECKPOINT_UNVERIFIED', 'The intended proposal checkpoint is invalid.');
     }
     await assertOwner();

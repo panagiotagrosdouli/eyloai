@@ -314,9 +314,9 @@ async function invokeValidated({ invoke, prompt, schema, validate, signal, onRet
   throw new Error(errorCode);
 }
 
-function newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, now, randomId }) {
+function newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId, now, randomId }) {
   return {
-    version: 1, run_id: randomId(), status: 'running', stage: 'plan', idea: trimText(idea, 1200), discipline, research_type: researchType, language, proposal_kind: proposalKind, proposal_purpose: proposalPurpose,
+    version: 1, run_id: randomId(), project_id: projectId, status: 'running', stage: 'plan', idea: trimText(idea, 1200), discipline, research_type: researchType, language, proposal_kind: proposalKind, proposal_purpose: proposalPurpose,
     ...(grantCallContext ? { output_kind: 'grant_proposal', grant_call: structuredClone(grantCallContext) } : {}),
     created_at: now(), updated_at: now(), planning: null, candidates: [], selected_source_keys: [], source_assessments: [],
     saved_sources: {}, source_verifications: [], proposal_draft: null, milestones: [], error_code: '',
@@ -352,6 +352,8 @@ export function autonomousProposalErrorMessage(code) {
     grant_critical_requirements_unconfirmed: 'Review and confirm the critical call requirements before generating a grant draft.',
     proposal_purpose_invalid: 'Choose a proposal purpose appropriate to the selected workflow.',
     proposal_resume_mismatch: 'The current proposal settings differ from the saved run. Restore the original settings or start a new run.',
+    proposal_project_required: 'Select a saved project before generating a proposal.',
+    proposal_resume_project_mismatch: 'This checkpoint is not bound to the current project. Its saved contents are preserved; start a new run in this project.',
     provider_failed: 'A research provider failed. Your last verified checkpoint is saved; resume when it recovers.',
   };
   return messages[code] || messages.provider_failed;
@@ -388,6 +390,10 @@ export async function runAutonomousProposal({
   if (typeof invoke !== 'function' || typeof search !== 'function' || typeof savePaper !== 'function' || typeof checkpoint !== 'function') {
     throw new Error('proposal_dependencies_missing');
   }
+  if (typeof project?.id !== 'string' || !project.id.trim() || project.id !== project.id.trim()) throw new Error('proposal_project_required');
+  // Old checkpoints without a project binding cannot prove where their saved
+  // source IDs belong. Preserve the artifact but require a new generation.
+  if (resumeRun && resumeRun.project_id !== project.id) throw new Error('proposal_resume_project_mismatch');
   const sourceVerifier = typeof verifySource === 'function'
     ? verifySource
     : async (_record, _signal) => ({ status: 'Unverified', note: 'External metadata verifier is not configured.' });
@@ -409,7 +415,7 @@ export async function runAutonomousProposal({
     || (grantCallContext && stableProposalStringify(resumeRun.grant_call) !== stableProposalStringify(grantCallContext)))) {
     throw new Error('proposal_resume_mismatch');
   }
-  let run = resumeRun ? structuredClone(resumeRun) : newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, now, randomId });
+  let run = resumeRun ? structuredClone(resumeRun) : newRun({ idea, discipline, researchType, language, proposalKind, proposalPurpose, grantCallContext, projectId: project.id, now, randomId });
   run.research_type = researchType;
   run.proposal_kind = proposalKind;
   run.proposal_purpose = proposalPurpose;
