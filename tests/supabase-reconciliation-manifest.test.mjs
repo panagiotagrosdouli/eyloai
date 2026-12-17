@@ -66,3 +66,32 @@ test('historical fingerprint ledger requires exact unique version/file mappings 
     assert.ok(validateHistoricalReconciliationEvidence(manifest, changed).length);
   }
 });
+
+const plan = JSON.parse(readFileSync(new URL('../supabase/migration-review-plan.json', import.meta.url), 'utf8'));
+const laterMigration = plan.files.find(item => item.name === '20261214212000_auth_membership_peer_cascade.sql');
+assert.ok(laterMigration);
+for (const [label, mutate] of [
+  ['missing historical count', value => { delete value.local_migration_files; }],
+  ['non-numeric historical count', value => { value.local_migration_files = '33'; }],
+  ['rewritten historical count', value => { value.local_migration_files = 32; }],
+  ['missing pending inventory', value => { delete value.pending_local_migrations; }],
+  ['empty pending inventory', value => { value.pending_local_migrations = []; }],
+  ['truncated pending inventory', value => { value.pending_local_migrations.pop(); }],
+  ['duplicate pending migration', value => { value.pending_local_migrations[0] = { ...value.pending_local_migrations[1] }; }],
+  ['later migration substituted for historical pending migration', value => { value.pending_local_migrations[0] = { name: laterMigration.name, sha256: laterMigration.sha256, applied_to_observed_project: false }; }],
+]) {
+  test('dated reconciliation rejects ' + label, () => {
+    const changed = structuredClone(manifest);
+    mutate(changed);
+    assert.equal(verifySupabaseReconciliationManifest(changed, root).valid, false);
+  });
+}
+
+test('historical pending inventory is order-independent without rewriting counts', () => {
+  const shuffled = structuredClone(manifest);
+  shuffled.pending_local_migrations.reverse();
+  const result = verifySupabaseReconciliationManifest(shuffled, root);
+  assert.equal(result.valid, true);
+  assert.equal(result.pending_local_migrations, 8);
+  assert.equal(result.later_local_migrations, 13);
+});

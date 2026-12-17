@@ -523,3 +523,58 @@ test('credential-bearing run requests reject redirects before returning success'
     if (failAt !== 'none') assert.equal(res.payload.code, 'AGENT_LEDGER_UNAVAILABLE');
   }
 });
+
+const canonicalCaseRunId = '20abcdef-0000-4000-8000-012345abcdef';
+for (const [method, action] of [
+  ['GET', undefined], ['POST', 'cancel'], ['DELETE', undefined], ['POST', 'review_stale'],
+]) {
+  test('valid uppercase run ID receives its canonical PostgreSQL receipt: ' + method + ' ' + (action || ''), async t => {
+    const prior = globalThis.fetch;
+    t.after(() => { globalThis.fetch = prior; });
+    const queriedIds = [];
+    globalThis.fetch = async (url, options) => {
+      const u = new URL(String(url));
+      if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+      assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
+      const key = u.pathname.endsWith('/eyra_agent_actions') ? 'run_id' : 'id';
+      const predicate = u.searchParams.get(key);
+      // PostgreSQL uuid accepts any valid case and returns lowercase output.
+      assert.equal(predicate.toLowerCase(), 'eq.' + canonicalCaseRunId);
+      queriedIds.push(predicate);
+      if (key === 'run_id') return reply([]);
+      let row = { id: canonicalCaseRunId, user_id: owner, status: 'completed' };
+      if (action === 'cancel') row = { ...row, status: 'cancelled', error_code: 'CANCEL_REQUESTED' };
+      if (action === 'review_stale') {
+        row = options.method === 'GET'
+          ? { ...row, status: 'running', updated_at: new Date(Date.now() - 3_600_000).toISOString() }
+          : { ...row, status: 'needs_review', error_code: 'STALE_RUN_REQUIRES_MANUAL_REVIEW' };
+      }
+      return reply([row]);
+    };
+    const id = canonicalCaseRunId.toUpperCase();
+    const res = responseMock();
+    await handler({ method, query: { id }, body: { id, action }, headers: { authorization: 'Bearer fixture' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(method === 'GET' ? res.payload.run.id : res.payload.run_id, canonicalCaseRunId);
+    assert.ok(queriedIds.length >= 1);
+    assert.ok(queriedIds.every(value => value === 'eq.' + canonicalCaseRunId));
+  });
+}
+
+test('UUID case normalization does not authorize a foreign run', async t => {
+  const prior = globalThis.fetch;
+  t.after(() => { globalThis.fetch = prior; });
+  let calls = 0;
+  globalThis.fetch = async url => {
+    calls++;
+    const u = new URL(String(url));
+    if (u.pathname === '/auth/v1/user') return reply({ id: owner });
+    assert.equal(u.pathname, '/rest/v1/eyra_agent_runs');
+    return reply([{ id: canonicalCaseRunId, user_id: runId, status: 'completed', response_text: 'private' }]);
+  };
+  const res = responseMock();
+  await handler({ method: 'GET', query: { id: canonicalCaseRunId.toUpperCase() }, headers: { authorization: 'Bearer fixture' } }, res);
+  assert.equal(res.statusCode, 503);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(JSON.stringify(res.payload), /private/);
+});

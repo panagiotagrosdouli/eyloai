@@ -274,3 +274,40 @@ test('privileged ledger transport rejects redirects without retrying a request',
   await assert.rejects(() => finalizeAgentRun(identity, runId, 'needs_review', 'fixture'), /redirect rejected/);
   assert.deepEqual(calls, ['POST','POST','GET','PATCH','PATCH']);
 });
+
+test('case-equivalent UUID requests reserve exactly once and replay the canonical identity', async t => {
+  const prior = globalThis.fetch;
+  t.after(() => { globalThis.fetch = prior; });
+  const canonical = '10abcdef-0000-4000-8000-012345abcdef';
+  const hash = requestFingerprint({ prompt: 'fixture' });
+  const row = { id: runId, user_id: owner, request_id: canonical, request_hash: hash, status: 'running' };
+  const inserted = new Set();
+  const observed = [];
+  let readback = 0;
+  globalThis.fetch = async (url, options) => {
+    const params = new URL(String(url)).searchParams;
+    if (options.method === 'POST') {
+      const supplied = JSON.parse(options.body).request_id;
+      observed.push(supplied);
+      assert.equal(supplied.toLowerCase(), canonical);
+      if (inserted.has(supplied.toLowerCase())) return respond([]);
+      inserted.add(supplied.toLowerCase());
+      return respond([row]);
+    }
+    const supplied = params.get('request_id');
+    observed.push(supplied.slice(3));
+    assert.equal(supplied.toLowerCase(), 'eq.' + canonical);
+    assert.equal(params.get('user_id'), 'eq.' + owner);
+    readback++;
+    return respond([row]);
+  };
+  const first = await startAgentRun(identity, canonical.toUpperCase(), hash, 'fixture');
+  assert.deepEqual(first, { id: runId, created: true, status: 'running' });
+  const replay = await startAgentRun(identity, canonical, hash, 'fixture');
+  assert.equal(replay.created, false);
+  assert.equal(replay.conflict, false);
+  assert.equal(replay.id, runId);
+  assert.equal(inserted.size, 1);
+  assert.equal(readback, 1);
+  assert.ok(observed.every(value => value === canonical));
+});

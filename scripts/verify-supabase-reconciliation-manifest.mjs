@@ -6,6 +6,19 @@ import { fileURLToPath } from 'node:url';
 // Validate the historical ledger before interpreting any file name or digest.
 const HISTORICAL_FINGERPRINT_FILE = 'supabase-applied-sql-fingerprints-2026-11-20.json';
 const HISTORICAL_PROJECT_REF = 'kbzjngpzxpniaumlupaa';
+const HISTORICAL_LOCAL_MIGRATION_COUNT = 33;
+// This is the pending inventory of the dated reconciliation evidence, not the
+// current migration list. Later migrations must not replace historical entries.
+const HISTORICAL_PENDING_MIGRATIONS = new Set([
+  '20261129163112_learning_lesson_progress_policy_qualification.sql',
+  '20261129163111_index_uncovered_foreign_keys.sql',
+  '20261128141000_eylo_api_token_events.sql',
+  '20261128145000_scholarly_provider_coordination.sql',
+  '20261128152000_auth_account_cascade_privileges.sql',
+  '20261128170000_auth_account_cascade_key_reads.sql',
+  '20261128180000_auth_cascade_skip_project_unlink.sql',
+  '20261202120000_eyra_explicit_memory.sql',
+]);
 const MIGRATION_FILENAME = /^\d{8,14}_[a-z0-9_]+\.sql$/i;
 const VERSION = /^\d{14}$/;
 const MD5 = /^[a-f0-9]{32}$/i;
@@ -58,7 +71,16 @@ export function verifySupabaseReconciliationManifest(manifest, root) {
   const historicalErrors = validateHistoricalReconciliationEvidence(manifest, fingerprints);
   if (historicalErrors.length) return { valid: false, errors: historicalErrors };
   const migrationFiles = readdirSync(migrationsDir).filter(file => file.endsWith('.sql')).sort();
-  const pendingMigrations = Array.isArray(manifest?.pending_local_migrations) ? manifest.pending_local_migrations : [];
+  const pendingMigrations = manifest?.pending_local_migrations;
+  if (manifest?.local_migration_files !== HISTORICAL_LOCAL_MIGRATION_COUNT) {
+    return { valid: false, errors: ['invalid_historical_local_migration_count'] };
+  }
+  if (!Array.isArray(pendingMigrations)
+    || pendingMigrations.length !== HISTORICAL_PENDING_MIGRATIONS.size
+    || pendingMigrations.some(item => !HISTORICAL_PENDING_MIGRATIONS.has(item?.name))
+    || new Set(pendingMigrations.map(item => item.name)).size !== HISTORICAL_PENDING_MIGRATIONS.size) {
+    return { valid: false, errors: ['invalid_historical_pending_migration_inventory'] };
+  }
   if (manifest?.schema_version !== 1) errors.push('invalid_schema_version');
   if (manifest?.project_ref !== fingerprints.project_ref) errors.push('project_reference_mismatch');
   // This file is a dated, read-only observation. Later local migrations are
