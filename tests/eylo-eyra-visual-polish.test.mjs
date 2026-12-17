@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 
 const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
 
-test('original EYLO and EYRA brand assets are restored with responsive sizing and accessible labels', () => {
+test('selected EYLO and EYRA brand assets are used with responsive sizing and accessible labels', () => {
   const brand = source('components/brand/BrandLogo.jsx');
   assert.match(brand, /brand\/eylo-light\.svg/);
-  assert.match(brand, /brand\/eyra\.png/);
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-identity-light\.webp/);
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-runtime-orb\.webp/);
   assert.match(brand, /import\.meta\.env\.BASE_URL/);
   assert.match(brand, /alt=\{decorative \? '' : label\}/);
   assert.match(brand, /loading=\{priority \? 'eager' : 'lazy'\}/);

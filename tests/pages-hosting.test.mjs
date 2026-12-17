@@ -28,8 +28,9 @@ test('Client router and brand assets respect /eyloai/ project hosting', () => {
   const brand = read('src/components/brand/BrandLogo.jsx');
   assert.match(brand, /import\.meta\.env\.BASE_URL/);
   assert.match(brand, /brand\/eylo-light\.svg/);
-  assert.match(brand, /brand\/eyra\.png/);
-  // Original logos resolve through Vite's base URL on GitHub Pages and Vercel.
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-identity-light\.webp/);
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-runtime-orb\.webp/);
+  // Selected logos resolve through Vite's base URL on GitHub Pages and Vercel.
   assert.match(read('src/pages/Landing.jsx'), /import\.meta\.env\.BASE_URL/);
 });
 
