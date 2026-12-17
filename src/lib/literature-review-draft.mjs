@@ -1,4 +1,5 @@
 import { validateReviewExtraction } from './literature-review-extraction.mjs';
+import { auditReviewMethods } from './literature-review-methods-audit.mjs';
 import { isSafeLiteratureSourceUrl, validateBiasAppraisal } from './literature-review-protocol.mjs';
 
 function plain(value, limit = 6000) {
@@ -22,9 +23,16 @@ function recorded(value) {
  */
 export function createReviewEvidenceOutline({ project, protocol, papers }) {
   if (!project?.id) throw new Error('Choose an authorized research project.');
-  const allowedPapers = new Map((Array.isArray(papers) ? papers : [])
-    .filter(paper => paper?.id != null)
-    .map(paper => [String(paper.id), paper]));
+  if (!auditReviewMethods(protocol).screeningTotalsAvailable) {
+    throw new Error('Invalid or ambiguous screening decisions. Review the saved protocol before exporting.');
+  }
+  const allowedPapers = new Map();
+  for (const paper of Array.isArray(papers) ? papers : []) {
+    if (typeof paper?.id !== 'string' || !paper.id || paper.id !== paper.id.trim() || allowedPapers.has(paper.id)) {
+      throw new Error('Invalid or ambiguous saved publication identity. Reload the library before exporting.');
+    }
+    allowedPapers.set(paper.id, paper);
+  }
   const included = [];
   const fullTextById = new Map();
   const biasById = new Map();
