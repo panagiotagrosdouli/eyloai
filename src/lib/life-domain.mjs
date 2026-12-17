@@ -203,8 +203,13 @@ export function sortLifeTasks(tasks) {
   });
 }
 
-/** A successful task write must confirm its owner, identity, version and intended fields. */
-export function verifyLifeTaskReceipt(saved, intended, { ownerId, taskId = null } = {}) {
+/**
+ * A successful task write must confirm its owner, identity, version and intended fields.
+ * @param {any} saved
+ * @param {Record<string, unknown>} intended
+ * @param {{ownerId?: string | null, taskId?: string | null}} [options]
+ */
+export function verifyLifeTaskReceipt(saved, intended, { ownerId = null, taskId = null } = {}) {
   const valid = typeof ownerId === 'string' && ownerId.trim()
     && saved?.user_id === ownerId
     && typeof saved.id === 'string' && saved.id.trim()
