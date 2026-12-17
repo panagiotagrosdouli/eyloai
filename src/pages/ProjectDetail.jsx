@@ -230,7 +230,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     const localDraft = { ...editing };
     setSaving(true);
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(id, localDraft, base.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(id, localDraft, base.updated_date, ownerId);
       if (loadGenerationRef.current !== generation) return;
       setProject(saved);
       setEditing(projectEditableValues(saved));
@@ -252,7 +252,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     const tasks = toggleProjectTask(editing.tasks, lineIndex);
     setSaving(true);
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(id, { tasks }, project.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(id, { tasks }, project.updated_date, ownerId);
       if (loadGenerationRef.current !== generation) return;
       setEditing(prev => ({ ...prev, tasks }));
       setProject(prev => ({ ...prev, ...saved }));
@@ -311,7 +311,7 @@ function OwnedProjectDetail({ id, ownerId }) {
     setSavingWorkplan(true);
     setWorkplanError('');
     try {
-      const saved = await base44.entities.Project.updateIfUnchanged(projectId, { plan_items: validation.items }, project.updated_date);
+      const saved = await base44.entities.Project.updateIfUnchanged(projectId, { plan_items: validation.items }, project.updated_date, ownerId);
       if (!roadmapSaveReceipt(saved, projectId, validation.items)) throw new Error('unverified');
       if (loadGenerationRef.current !== generation) return;
       setProject(previous => ({ ...previous, ...saved }));
@@ -329,36 +329,42 @@ function OwnedProjectDetail({ id, ownerId }) {
 
   const saveGapReview = async (index, candidate, status, note) => {
     if (savingGapReview) return;
+    const generation = loadGenerationRef.current;
     setSavingGapReview(true);
     try {
       const saved = await reviewSavedGapCandidate({
-        entities: base44.entities, projectId: id, index,
-        expected: { question: candidate.question, recorded_at: candidate.recorded_at },
+        entities: base44.entities, projectId: id, ownerId, index,
+        expected: candidate,
         status, note, reviewedAt: new Date().toISOString(),
       });
+      if (loadGenerationRef.current !== generation) return;
       setProject(saved);
       toast({ title: 'Human review saved', description: 'The recorded decision is not a verified research gap.' });
     } catch (error) {
+      if (loadGenerationRef.current !== generation) return;
       toast({ title: 'Could not save candidate review', description: error?.message || 'Retry after reloading the project.', variant: 'destructive' });
     } finally {
-      setSavingGapReview(false);
+      if (loadGenerationRef.current === generation) setSavingGapReview(false);
     }
   };
 
   const removeGapCandidate = async (index, candidate) => {
     if (savingGapReview) return;
+    const generation = loadGenerationRef.current;
     setSavingGapReview(true);
     try {
       const saved = await removeSavedGapCandidate({
-        entities: base44.entities, projectId: id, index,
-        expected: { question: candidate.question, recorded_at: candidate.recorded_at },
+        entities: base44.entities, projectId: id, ownerId, index,
+        expected: candidate,
       });
+      if (loadGenerationRef.current !== generation) return;
       setProject(saved);
       toast({ title: 'Candidate removed from project' });
     } catch (error) {
+      if (loadGenerationRef.current !== generation) return;
       toast({ title: 'Could not remove candidate', description: error?.message || 'Retry after reloading the project.', variant: 'destructive' });
     } finally {
-      setSavingGapReview(false);
+      if (loadGenerationRef.current === generation) setSavingGapReview(false);
     }
   };
 

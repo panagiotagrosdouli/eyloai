@@ -6,8 +6,8 @@ const project = readFileSync(new URL('../src/pages/ProjectDetail.jsx', import.me
 const matrixStudio = readFileSync(new URL('../src/components/projects/EvidenceMatrixStudio.jsx', import.meta.url), 'utf8');
 
 test('core human-authored project fields use versioned saves', () => {
-  assert.match(project, /Project\.updateIfUnchanged\(id, localDraft, base\.updated_date\)/);
-  assert.match(project, /Project\.updateIfUnchanged\(id, \{ tasks \}, project\.updated_date\)/);
+  assert.match(project, /Project\.updateIfUnchanged\(id, localDraft, base\.updated_date, ownerId\)/);
+  assert.match(project, /Project\.updateIfUnchanged\(id, \{ tasks \}, project\.updated_date, ownerId\)/);
   assert.match(matrixStudio, /Project\.updateIfUnchanged\(project\.id, \{ evidence_matrix \}, baseVersion, ownerId\)/);
   assert.match(matrixStudio, /hasEvidenceMatrixSaveReceipt\(saved, project\.id, evidence_matrix\)/);
 });

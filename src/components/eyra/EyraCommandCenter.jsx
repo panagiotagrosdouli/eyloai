@@ -24,6 +24,7 @@ import EyraWriteIntentReview from '@/components/eyra/EyraWriteIntentReview';
 import EyraAgentRunHistory from '@/components/eyra/EyraAgentRunHistory';
 import { useAuth } from '@/lib/AuthContext';
 import { eyraConversationKey, normalizeEyraConversation } from '@/lib/eyra-conversation.mjs';
+import { saveOwnedEyraInsight } from '@/lib/eyra-insight-save.mjs';
 import { EYRA_MODES, EYRA_LANGUAGE_NAMES, EYRA_STYLE_INSTRUCTIONS, EYRA_BASE_SYSTEM } from '@/lib/eyra-next-policy.mjs';
 import { retrieveEyraEvidence } from '@/lib/eyra-retrieval-service.mjs';
 
@@ -180,6 +181,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [userName, setUserName] = useState('');
   const [savedMessageIds, setSavedMessageIds] = useState(() => new Set());
   const [savingMessageId, setSavingMessageId] = useState(null);
+  const insightWriteRef = useRef(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [actionError, setActionError] = useState('');
   const [providerNotice, setProviderNotice] = useState(null);
@@ -189,7 +191,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const recognitionRef = useRef(null);
   const dialogRef = useRef(null);
   const activeRequestRef = useRef(null);
-  useEffect(() => () => { activeRequestRef.current?.abort(); agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null; }, []);
+  useEffect(() => () => { activeRequestRef.current?.abort(); agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null; insightWriteRef.current = null; }, []);
 
   useEffect(() => {
     activeRequestRef.current?.abort(); activeRequestRef.current = null;
@@ -199,6 +201,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     setPendingWriteReview(null); setWritePreview(null);
     historyRestoreRef.current?.abort(); historyRestoreRef.current = null;
     historyEpochRef.current += 1; snapshotRequestRef.current = null; historyWriteLockRef.current = false; setHistoryBusy(false);
+    insightWriteRef.current = null; setSavingMessageId(null);
     setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError(''); setProviderNotice(null);
     setCloudHistoryState({ ownerId: user?.id ?? null, status: 'checking' });
     agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null;
@@ -804,23 +807,25 @@ The server confirmed the approved action and returned a record ID. Check the wor
   };
 
   const saveInsight = async (msg) => {
-    if (!msg?.content || savedMessageIds.has(msg.timestamp)) return;
+    const owner = user?.id;
+    if (!owner || conversationOwner !== owner || ownerRef.current !== owner || insightWriteRef.current
+      || !msg?.content || savedMessageIds.has(msg.timestamp)) return;
+    const operation = {};
+    const epoch = historyEpochRef.current;
+    insightWriteRef.current = operation;
+    const isCurrent = () => insightWriteRef.current === operation && ownerRef.current === owner && historyEpochRef.current === epoch;
     setActionError('');
     setSavingMessageId(msg.timestamp);
-    const plainText = msg.content.replace(/[#*\x60]/g, '').replace(/\s+/g, ' ').trim();
     try {
-      await base44.entities.Idea.create({
-        title: `EYRA · ${plainText.slice(0, 72) || 'Saved insight'}`,
-        description: msg.content,
-        status: 'saved',
-        source: 'eyra',
-        category: msg.mode || activeMode,
-      });
-      setSavedMessageIds((previous) => new Set([...previous, msg.timestamp]));
-    } catch {
-      setActionError('This insight could not be saved. Check your connection and try again.');
+      await saveOwnedEyraInsight(base44.entities.Idea, msg, activeMode, owner);
+      if (isCurrent()) setSavedMessageIds(previous => new Set([...previous, msg.timestamp]));
+    } catch (error) {
+      if (isCurrent()) setActionError(error?.message || 'Insight save could not be confirmed. Check Idea Vault before retrying.');
     } finally {
-      setSavingMessageId(null);
+      if (insightWriteRef.current === operation) {
+        insightWriteRef.current = null;
+        if (ownerRef.current === owner) setSavingMessageId(null);
+      }
     }
   };
 

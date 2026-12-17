@@ -1,6 +1,7 @@
 // Authenticated EYRA run history client. This is intentionally opt-in:
 // hosted agent ledger migration and EYRA_DURABLE_RUNS_ENABLED must be active.
 import { protectedApiFetch } from '@/lib/protected-api';
+import { hasUniqueLedgerIdentities } from './eyra-run-review.mjs';
 import { readProtectedJson, assertProtectedResponseActive, SessionChangedError } from '@/lib/auth/sessionRequest.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -55,7 +56,7 @@ async function authenticatedRunRequest(method, { owner, signal, id, action }) {
 
 export async function listEyraAgentRuns(owner, signal) {
   const result = await authenticatedRunRequest('GET', { owner, signal });
-  if (!Array.isArray(result.runs) || result.runs.length > 20) {
+  if (!hasUniqueLedgerIdentities(result.runs, 20)) {
     throw new EyraRunHistoryError('Invalid run history records.', 502, 'INVALID_RUN_HISTORY_RESPONSE');
   }
   return result.runs;
@@ -63,8 +64,8 @@ export async function listEyraAgentRuns(owner, signal) {
 
 export async function loadEyraAgentRun(id, owner, signal) {
   const result = await authenticatedRunRequest('GET', { id, owner, signal });
-  if (!result.run || result.run.id !== id || !Array.isArray(result.actions)
-    || result.actions.length > 8) {
+  if (!hasUniqueLedgerIdentities([result.run], 1) || result.run.id !== id
+    || !hasUniqueLedgerIdentities(result.actions, 8)) {
     throw new EyraRunHistoryError('Invalid run details.', 502, 'INVALID_RUN_HISTORY_RESPONSE');
   }
   return result;

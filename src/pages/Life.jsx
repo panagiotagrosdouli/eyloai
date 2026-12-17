@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
-import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
+import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks, verifyLifeTaskReceipt } from '@/lib/life-domain.mjs';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -237,6 +237,7 @@ function OwnedLife({ user }) {
         ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
         : await base44.entities.LifeTask.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
+      verifyLifeTaskReceipt(saved, savePayload, { ownerId, taskId: selected?.id });
       setSelected(saved);
       setEditor(copyTask(saved));
       setBaseline(copyTask(saved));
@@ -281,8 +282,9 @@ function OwnedLife({ user }) {
       const atomicResult = recurringCompletion
         ? await base44.entities.LifeTask.completeRecurrence(task.id, task.updated_date, ownerId)
         : null;
-      const updated = atomicResult?.completed || await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
-      if (ownerId !== ownerRef.current) return;
+      const updated = recurringCompletion ? atomicResult?.completed : await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
+      if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
+      verifyLifeTaskReceipt(updated, { status: nextStatus }, { ownerId, taskId: task.id });
       setTasks(current => sortLifeTasks(current.map(item => item.id === task.id ? updated : item)));
       if (task.id === selected?.id) {
         setSelected(updated);

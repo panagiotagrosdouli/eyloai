@@ -915,7 +915,16 @@ try {
   await dataLab.route('**/rest/v1/notes**', async route => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
-    await route.fulfill({ status: 200, headers, body: JSON.stringify([{ id: 'note-1', user_id: testUser.id, updated_date: '2026-11-12T00:00:00Z', data: { title: 'Climate note', content: 'Saved source-backed note', tags: [], project_id: '' } }]) });
+    const request = route.request();
+    const url = new URL(request.url());
+    const row = { id: 'note-1', user_id: testUser.id, updated_date: '2026-11-12T00:00:00Z', data: { title: 'Climate note', content: 'Saved source-backed note', tags: [], project_id: '' } };
+    assert.equal(url.searchParams.get('user_id'), 'eq.' + testUser.id, 'Notes requests must be owner scoped');
+    if (request.headers().accept?.includes('application/vnd.pgrst.object+json')) {
+      assert.equal(url.searchParams.get('id'), 'eq.' + row.id, 'Exact Notes lookup must request the linked ID');
+      await route.fulfill({ status: 200, headers, body: JSON.stringify(row) });
+      return;
+    }
+    await route.fulfill({ status: 200, headers, body: JSON.stringify([row]) });
   });
   await dataLab.route('**/rest/v1/note_versions**', async route => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };

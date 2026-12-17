@@ -32,8 +32,8 @@ test('run history uses verified auth, bounded result sets and rejects disabled f
   assert.match(client, /\}, owner\)/);
   assert.match(client, /readProtectedJson\(response\)/);
   assert.match(client, /Run history is not activated in this environment/);
-  assert.match(client, /result\.runs\.length > 20/);
-  assert.match(client, /result\.actions\.length > 8/);
+  assert.match(client, /!hasUniqueLedgerIdentities\(result\.runs, 20\)/);
+  assert.match(client, /!hasUniqueLedgerIdentities\(result\.actions, 8\)/);
   assert.doesNotMatch(client, /SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY/);
 });
 

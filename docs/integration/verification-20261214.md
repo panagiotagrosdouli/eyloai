@@ -1,5 +1,18 @@
 # EYLO product verification · 14–15 December 2026
 
+## CI evidence checkpoint · 17 December 2026
+
+**Release remains NO-GO.** No product is promoted to fully accepted; the 77 historical rows remain unchanged. The following evidence identifies particular tested revisions, not a production or hosted acceptance certificate.
+
+| Revision | Observed evidence |
+|---|---|
+| Main `1a9b292` | All four workflows passed: [Build](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414573), [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414478), [Product quality](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414502), [Pages](https://github.com/panagiotagrosdouli/eyloai/actions/runs/49992414485). |
+| EYRA Insight Saving [#1288](https://github.com/panagiotagrosdouli/eyloai/pull/1288) | Exact head `f9f3df9`: all three workflows passed; [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50002678535) logged 3,079/3,079 tests, including three new insight-save cases. Merged. |
+| EYRA run-history regression [#1290](https://github.com/panagiotagrosdouli/eyloai/pull/1290) | Exact head `3d858f3`: all three workflows passed. Resulting main `c18caa0`: [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50004993534) logged 3,081/3,081, Build and Pages passed, Product quality still running at observation. |
+| Files [#1284](https://github.com/panagiotagrosdouli/eyloai/pull/1284) | Exact head `c5c8661`: [Quality Gate](https://github.com/panagiotagrosdouli/eyloai/actions/runs/50005565543) logged 3,084/3,084 and all three new Files boundary regressions passed; Build passed; Product quality running when merge was observed. Latest main `359cb22` workflows pending at observation. |
+
+Earlier run-history source assertion failures were corrected without weakening owner or identifier checks. Independent approval was not recorded in retrieved PR reviews. Hosted persistence, agent execution, storage isolation, scientific human acceptance and current production deployment identity remain unverified. No production migration or payment action was performed. Keep release NO-GO.
+
 ## CI evidence checkpoint · 16 December 2026
 
 **Release remains NO-GO.** This checkpoint adds CI evidence, not hosted product acceptance. The 77-row product matrix below retains its historical assessment; no row is promoted to VERIFIED COMPLETE.

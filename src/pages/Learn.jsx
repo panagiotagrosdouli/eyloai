@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse, validateSavedLessonProgress } from '@/lib/learn-data.mjs';
+import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse, validateSavedLessonProgress, resolveLearningCourse } from '@/lib/learn-data.mjs';
 import { learningAssessmentGuidance } from '@/lib/learning-assessment-guidance.mjs';
 import { BookOpen, CheckCircle2, ChevronDown, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
 
@@ -74,12 +74,25 @@ function PrivateLearn({ ownerId }) {
         client.from('quizzes').select('id,title,subject').eq('user_id', session.user.id).order('updated_at', { ascending: false }).limit(1000),
       ]);
       for (const result of [courseResult, noteResult, quizResult]) if (result.error) throw result.error;
+      const selection = await resolveLearningCourse({
+        courses: courseResult.data || [], preferredId: preferredCourseId, currentId: courseRef.current, ownerId,
+        lookup: async (id, capturedOwner) => {
+          const { data, error: targetError } = await client.from('learning_courses')
+            .select('id,user_id,title,subject,description,source_note_id,revision,created_at,updated_at')
+            .eq('id', id).eq('user_id', capturedOwner).single();
+          if (targetError) throw targetError;
+          return data;
+        },
+      });
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (current.user.id !== session.user.id) throw new Error('Course loading canceled because your account changed.');
       if (!alive.current || epoch !== loadEpoch.current) return;
-      const rows = courseResult.data || [];
-      setCourses(rows); setNotes(noteResult.data || []); setQuizzes(quizResult.data || []);
-      setSelectedCourseId(id => rows.some(course => course.id === preferredCourseId) ? preferredCourseId : rows.some(course => course.id === id) ? id : rows[0]?.id || '');
+      setCourses(selection.courses); setNotes(noteResult.data || []); setQuizzes(quizResult.data || []);
+      setSelectedCourseId(selection.selectedId);
+      if (selection.targetError) {
+        setLoadedCourseId(''); setLessons([]); setProgress([]); setAssessmentAttempts([]); setActiveLessonId('');
+        setStatus(''); setError(selection.targetError);
+      }
     } catch (loadError) { if (alive.current && epoch === loadEpoch.current) setError(loadError?.message || 'Courses could not be loaded.'); }
     finally { if (alive.current && epoch === loadEpoch.current) setLoading(false); }
   }, [ownerId]);
@@ -133,7 +146,7 @@ function PrivateLearn({ ownerId }) {
     if (operationRef.current || loading) return;
     setLoadedCourseId('');
     setDetailRefresh(value => value + 1);
-    void load(selectedCourseId);
+    void load(selectedCourseId || requestedCourseId || '');
   };
 
   const generate = async event => {
