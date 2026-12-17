@@ -6,7 +6,7 @@ const adapters = () => ({
   searchPapers: async () => ({papers:[{id:'P1'}],source_status:[{id:'openalex',status:'available'}]}),
   searchAuthors: async () => [{id:'A1'}],
   searchInstitutions: async () => [{id:'I1'}],
-  searchFunding: async () => ({items:[{id:'F1'}]}),
+  searchFunding: async () => ({items:[{id:'F1'}],source:'Grants.gov',partial_results:false}),
   buildEvidence: (groups,failedCount) => ({groups,failedCount,blocks:[],sources:[]}),
 });
 test('immediate adapter failure preserves independent groups and sanitized failure count',async()=>{
@@ -22,7 +22,7 @@ test('invalid envelopes and sparse arrays count as failures, not empty successes
   assert.equal(result.failedCount,4);assert.deepEqual(result.groups,{});
 });
 test('valid empty results remain distinct from malformed source status',async()=>{
-  const a=adapters();a.searchPapers=async()=>({papers:[],source_status:{bad:true}});a.searchFunding=async()=>({items:[]});
+  const a=adapters();a.searchPapers=async()=>({papers:[],source_status:{bad:true}});a.searchFunding=async()=>({items:[],source:'Grants.gov',partial_results:false});
   const result=await collectEyraEvidence(intent,'query',undefined,a);
   assert.equal(result.failedCount,1);assert.deepEqual(result.groups.funding.items,[]);assert.equal('papers' in result.groups,false);
 });
@@ -66,4 +66,18 @@ test('confirmed empty and partial scholarly retrieval remain usable without trus
   assert.deepEqual(readScholarlyEvidenceBundle({papers:[],source_status:status,available_source_count:0},true),{items:[],status});
   assert.throws(() => readScholarlyEvidenceBundle({papers:[]},true),/source status/);
   assert.deepEqual(readScholarlyEvidenceBundle({papers:[]}),{items:[],status:[]});
+});
+
+test('funding coverage is required and partial results retain their source status',async()=>{
+ const a=adapters();
+ for(const bundle of [{items:[]},{items:[],source:' ',partial_results:false},{items:[],source:'Grants.gov',partial_results:'false'},{items:Array(1),source:'Grants.gov',partial_results:false}]){
+  a.searchFunding=async()=>bundle;
+  const result=await collectEyraEvidence(intent,'query',undefined,a);
+  assert.equal(result.failedCount,1);assert.equal('funding' in result.groups,false);
+  assert.equal(result.groups.papers.items.length,1);
+ }
+ a.searchFunding=async()=>({items:[{id:'F1'}],source:'Grants.gov',partial_results:true});
+ const result=await collectEyraEvidence(intent,'query',undefined,a);
+ assert.equal(result.failedCount,0);assert.equal(result.groups.funding.partial_results,true);
+ assert.deepEqual(result.groups.funding.items,[{id:'F1'}]);
 });

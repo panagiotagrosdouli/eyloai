@@ -1,3 +1,5 @@
+import { readFundingSourceBundle } from './funding-source-contract.mjs';
+
 // A failed or malformed provider is not a successful empty search.
 function records(value) {
   if (!Array.isArray(value)) throw new Error('Invalid evidence provider response.');
@@ -50,7 +52,7 @@ export async function collectEyraEvidence(intent, query, signal, adapters) {
     add('institutions', async () => ({ items: records(await adapters.searchInstitutions(query, 4, { throwOnError: true, signal })) }));
   }
   if (intent.funding) {
-    add('funding', async () => ({ items: records((await adapters.searchFunding(query, 10, { signal }))?.items) }));
+    add('funding', async () => readFundingSourceBundle(await adapters.searchFunding(query, 10, { signal })));
   }
   if (!tasks.length) return { query, blocks: [], sources: [], attempted: false };
   const settled = await Promise.allSettled(tasks);
