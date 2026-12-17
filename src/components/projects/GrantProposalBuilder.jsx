@@ -11,6 +11,7 @@ import { verifyCitation } from '@/lib/citation-verification.mjs';
 import { safeResearchSourceUrl } from '@/lib/research-source-url.mjs';
 import { extractGrantCallDocument, GRANT_DOCUMENT_LIMITS } from '@/lib/grant-call-document.mjs';
 import { persistAutonomousProposalCheckpoint } from '@/lib/autonomous-proposal-checkpoint.mjs';
+import { persistGrantProposalArtifact } from '@/lib/grant-proposal-persistence.mjs';
 import { autonomousProposalErrorMessage, autonomousProposalProgress, PROPOSAL_DISCIPLINES, PROPOSAL_LANGUAGES, runAutonomousProposal } from '@/lib/autonomous-proposal-engine.mjs';
 import { stableProposalStringify, projectLinkedProposalPapers } from '@/lib/research-proposal-studio.mjs';
 import {
@@ -94,13 +95,13 @@ export default function GrantProposalBuilder({ project, savedPapers = [], onProj
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saving || busy) return;
     setSaving(true); setError(''); setMessage('');
     try {
-      await getUsableSession({ required: true, validate: true });
+      const ownerId = String(userRef.current?.id || '');
+      const target = projectRef.current;
       const next = artifactSnapshot();
-      const result = await base44.entities.Project.updateIfUnchanged(projectRef.current.id, { grant_proposal: next }, projectRef.current.updated_date);
-      if (String(result?.id) !== String(project.id) || result?.grant_proposal?.updated_at !== next.updated_at) throw new Error('unverified');
+      const result = await persistGrantProposalArtifact({ entities: base44.entities, project: target, expectedProjectId: project.id, ownerId, artifact: next, getSession: accountCheck });
       projectRef.current = result; onProjectSaved?.(result); setDirty(false); setMessage('Grant draft saved to this private research project.');
     } catch (failure) {
       setError(failure?.code === 'ENTITY_CONFLICT' ? 'The project changed in another session. Reload before saving; your current edits remain here.' : 'The grant draft could not be verified as saved. Your edits remain here.');
@@ -108,6 +109,7 @@ export default function GrantProposalBuilder({ project, savedPapers = [], onProj
   };
 
   const generate = async ({ resume = false } = {}) => {
+    if (busy || saving || controllerRef.current) return;
     setBusy(true); setError(''); setMessage('');
     const controller = new AbortController(); controllerRef.current = controller;
     let ownerId = '';
@@ -167,15 +169,17 @@ export default function GrantProposalBuilder({ project, savedPapers = [], onProj
   };
 
   const finishReview = async () => {
+    if (saving || busy) return;
+    setSaving(true);
     try {
-      const ownerId = String((await getUsableSession({ required: true, validate: true })).user.id);
-      await accountCheck(ownerId);
+      const ownerId = String(userRef.current?.id || '');
+      const target = projectRef.current;
       const next = artifactSnapshot({ review: { approved: true, draft_revision: currentDraftRevision, reviewed_at: new Date().toISOString(), scope: 'grant-export' } });
-      const savedProject = await base44.entities.Project.updateIfUnchanged(projectRef.current.id, { grant_proposal: next }, projectRef.current.updated_date);
-      if (String(savedProject?.id) !== String(project.id) || savedProject?.grant_proposal?.researcher_review?.draft_revision !== currentDraftRevision) throw new Error('unverified');
+      const savedProject = await persistGrantProposalArtifact({ entities: base44.entities, project: target, expectedProjectId: project.id, ownerId, artifact: next, getSession: accountCheck });
       projectRef.current = savedProject; onProjectSaved?.(savedProject); setResearcherReview(next.researcher_review); setDirty(false);
       setMessage('Researcher review state saved. This is not funder acceptance, institutional approval or submission.');
     } catch { setError('The project changed or review approval could not be verified. Reload before trying again.'); }
+    finally { setSaving(false); }
   };
 
   const updateSection = (heading, value) => {
