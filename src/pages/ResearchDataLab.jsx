@@ -85,7 +85,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
       <p className="mt-1 max-w-4xl text-sm text-muted-foreground">Ordinary least squares with an intercept; choose one outcome and one or more predictors for simple or multiple regression. The model uses complete cases and reports unadjusted coefficient p-values.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_2fr]">
         <label className="grid content-start gap-1 text-xs font-medium text-muted-foreground">Outcome
-          <select aria-label="Regression outcome" value={outcome} onChange={event => chooseOutcome(event.target.value)} disabled={!numericColumns.length} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Regression outcome" value={outcome} onChange={event => chooseOutcome(event.target.value)} disabled={!numericColumns.length} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
@@ -157,12 +157,12 @@ function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel 
       <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements in the same row, using first minus second. Do not use this test for independent groups.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
-          <select aria-label="Paired test first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Paired test first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
-          <select aria-label="Paired test second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Paired test second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
@@ -201,12 +201,12 @@ function WilcoxonTest({ dataset, numericColumns, minimumCellSize }) {
       <p className="mt-1 text-sm text-muted-foreground">Compare matched measurements within each row (first minus second). Zero differences are excluded. Exact inference is limited to 20 complete pairs without zeros or tied absolute differences.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">First measurement
-          <select aria-label="Wilcoxon first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Wilcoxon first variable" value={a} onChange={event => setFirst(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Second measurement
-          <select aria-label="Wilcoxon second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Wilcoxon second variable" value={b} onChange={event => setSecond(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
@@ -248,17 +248,17 @@ function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceL
       <p className="mt-1 text-sm text-muted-foreground">Compare exactly two independent groups. Welch is the default; choose pooled Student only when equal population variances are justified.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
-          <select aria-label="Independent test outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Independent test outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
-          <select aria-label="Independent test group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Independent test group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {groups.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
-          <select aria-label="Independent test method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Independent test method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             <option value="welch">Welch (unequal variances)</option><option value="student">Student (equal variances)</option>
           </select>
         </label>
@@ -296,12 +296,12 @@ function MannWhitneyTest({ dataset, numericColumns, minimumCellSize }) {
       <p className="mt-1 text-sm text-muted-foreground">Compare ranks in two independent groups. Exact two-sided inference is limited to 20 total observations without ties; otherwise results are descriptive.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
-          <select aria-label="Mann–Whitney outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Mann–Whitney outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
-          <select aria-label="Mann–Whitney group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Mann–Whitney group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {groups.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
@@ -348,17 +348,17 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
       <p className="mt-1 text-sm text-muted-foreground">Compare independent groups with a one-way ANOVA or a rank-based Kruskal–Wallis omnibus test.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Numeric outcome
-          <select aria-label="Group comparison outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Group comparison outcome" value={a} onChange={event => setOutcome(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {numericColumns.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Grouping variable
-          <select aria-label="Group comparison group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Group comparison group" value={b} onChange={event => setGroup(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             {groups.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">Method
-          <select aria-label="Group comparison method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+          <select aria-label="Group comparison method" value={method} onChange={event => setMethod(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
             <option value="classical">Classical (equal variances)</option>
             <option value="welch">Welch (unequal variances)</option>
             <option value="kruskal">Kruskal–Wallis (rank-based)</option>
@@ -762,7 +762,7 @@ function OwnedResearchDataLab({ user }) {
             <p className="mt-1 text-sm text-muted-foreground">CSV with one header row; comma delimiters and quoted fields are supported.</p>
           </div>
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground outline-offset-2 hover:opacity-90 focus-within:outline focus-within:outline-2 focus-within:outline-primary has-[:disabled]:cursor-wait has-[:disabled]:opacity-60">
-            {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+            {loading ? <span className="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
             {loading ? 'Reading file…' : 'Choose CSV'}
             <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={loadFile} disabled={loading} className="sr-only" aria-label="Choose CSV file" />
           </label>
@@ -862,7 +862,7 @@ function OwnedResearchDataLab({ user }) {
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                   Mean interval level
-                  <select value={confidenceLevel} onChange={(event) => setConfidenceLevel(Number(event.target.value))} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground" aria-label="Mean interval confidence level">
+                  <select value={confidenceLevel} onChange={(event) => setConfidenceLevel(Number(event.target.value))} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary" aria-label="Mean interval confidence level">
                     {DATA_LAB_CONFIDENCE_LEVELS.map((level) => <option key={level} value={level}>{Math.round(level * 100)}%</option>)}
                   </select>
                 </label>
@@ -975,13 +975,13 @@ function OwnedResearchDataLab({ user }) {
               <div className="flex flex-wrap items-end gap-3">
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                   Numeric column
-                  <select aria-label="One-sample test numeric column" value={selectedTestColumn} onChange={(event) => setTestColumn(event.target.value)} disabled={!numericColumns.length} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                  <select aria-label="One-sample test numeric column" value={selectedTestColumn} onChange={(event) => setTestColumn(event.target.value)} disabled={!numericColumns.length} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
                     {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
                   </select>
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                   Null mean (H₀)
-                  <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+                  <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary" />
                 </label>
                 <button type="button" disabled={!oneSampleTest.available} onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
                   <Download size={15} aria-hidden="true" /> Export test CSV
@@ -1034,7 +1034,7 @@ function OwnedResearchDataLab({ user }) {
                           next[index] = event.target.value;
                           return next;
                         })}
-                        className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                        className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         {comparableColumns.filter((column) => column === selectedComparisonColumns[index] || column !== selectedComparisonColumns[1 - index]).map((column) => (
                           <option key={column} value={column}>{column} ({summaryByColumn.get(column)?.type})</option>
@@ -1044,7 +1044,7 @@ function OwnedResearchDataLab({ user }) {
                   ))}
                   <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Minimum cell size (k)
-                    <select aria-label="Minimum disclosure cell size" value={minimumCellSize} onChange={(event) => setMinimumCellSize(Number(event.target.value))} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    <select aria-label="Minimum disclosure cell size" value={minimumCellSize} onChange={(event) => setMinimumCellSize(Number(event.target.value))} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
                       {DATA_LAB_DISCLOSURE_THRESHOLDS.map((value) => <option key={value} value={value}>{value === 1 ? '1 (no small-cell suppression)' : `${value} observations`}</option>)}
                     </select>
                   </label>
@@ -1168,7 +1168,7 @@ function OwnedResearchDataLab({ user }) {
                 {numericColumns.length > 0 && (
                   <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                     Numeric column
-                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => { setChartColumn(event.target.value); setFigureLabels({ title: '', yAxisLabel: '' }); setFigureError(''); }} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    <select aria-label="Numeric column" value={selectedChartColumn} onChange={(event) => { setChartColumn(event.target.value); setFigureLabels({ title: '', yAxisLabel: '' }); setFigureError(''); }} className="min-h-10 min-w-40 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
                       {numericColumns.map((column) => <option key={column} value={column}>{column}</option>)}
                     </select>
                   </label>
