@@ -167,7 +167,7 @@ function exactSnapshot(actual, expected) {
 }
 
 export function verifyExecutiveBriefingNote(saved, payload, ownerId) {
-  verifyNoteSaveReceipt(saved, payload);
+  verifyNoteSaveReceipt(saved, payload, null, ownerId);
   if (!ownerId || saved.user_id !== ownerId || saved.kind !== 'executive_briefing' ||
       !exactSnapshot(saved.briefing_payload, payload.briefing_payload)) {
     throw new Error('Briefing note save could not be confirmed.');
