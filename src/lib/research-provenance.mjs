@@ -26,12 +26,15 @@ function citedEvidence(text, counts = {}, allowResearchers = false) {
   // not be silently skipped because a separate valid citation is present.
   // Consume each bracket prefix once, stopping at the first next bracket.
   // Nested and unterminated source-shaped prefixes therefore fail closed.
-  for (const opening of text.matchAll(/\[([^\[\]]*)/g)) {
-    const raw = opening[1];
-    const closed = text[opening.index + opening[0].length] === ']';
-    if (closed && isotopeAnnotation(raw)) continue;
+  // Include all single-character NFKC square-bracket variants for detection,
+  // but accept citation identifiers only between the original ASCII brackets.
+  const closingBracket = { '[': ']', '［': '］', '﹇': '﹈' };
+  for (const opening of text.matchAll(/([\[［﹇])([^\[\]［］﹇﹈]*)/g)) {
+    const raw = opening[2];
+    const close = text[opening.index + opening[0].length];
+    if (close === closingBracket[opening[1]] && isotopeAnnotation(raw)) continue;
     if (!sourceLike(raw)) continue;
-    if (!closed) return false;
+    if (opening[1] !== '[' || close !== ']') return false;
     const match = /^(P|Researcher )([1-9]\d*)$/.exec(raw);
     if (!match || match[0] !== raw) return false;
     const index = Number(match[2]);
