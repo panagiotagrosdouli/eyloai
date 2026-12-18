@@ -12,6 +12,7 @@ on:
       - 'scripts/backend-contract-readiness.sql'
       - 'scripts/check-backend-contract-readiness.mjs'
       - 'tests/backend-contract-readiness.test.mjs'
+      - 'tests/backend-contract-fail-closed-regression.test.mjs'
       - 'scripts/hosted-schema-contract-preflight.sql'
       - 'scripts/check-hosted-schema-contract.mjs'
       - 'tests/hosted-schema-contract.test.mjs'
@@ -83,7 +84,7 @@ jobs:
       - name: Install pinned dependencies
         run: npm ci --no-audit --no-fund
       - name: Test fail-closed metadata decisions
-        run: node --test tests/eyra-schema-readiness.test.mjs
+        run: node --test tests/eyra-schema-readiness.test.mjs tests/backend-contract-readiness.test.mjs tests/backend-contract-fail-closed-regression.test.mjs
       - name: Execute read-only EYRA preflight and negative RLS/grant controls in disposable PostgreSQL
         run: |
           set -o pipefail
