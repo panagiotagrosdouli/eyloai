@@ -330,6 +330,16 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
   }
 }
 
+// Preserve only complete, valid provider dates; never invent missing components.
+export function completePublicationDate(value) {
+  const text = Array.isArray(value) && value.length === 3 && value.every(Number.isInteger)
+    ? value.map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-')
+    : typeof value === 'string' ? value : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const date = new Date(text + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : '';
+}
+
 export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
   try {
     const directUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(buildScholarlyQuery('europe_pmc', query))}&format=json&resultType=core&pageSize=${limit}&cursorMark=${encodeURIComponent(strictOptions.cursor || '*')}`;
@@ -347,6 +357,7 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
         authors: r.authorString || '',
         summary: (r.abstractText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000),
         year,
+        publication_date: completePublicationDate(r.firstPublicationDate),
         url: r.doi ? `https://doi.org/${r.doi}` : `https://europepmc.org/article/${r.source}/${r.id}`,
         type: r.pubType || r.pubTypeList?.pubType?.[0] || '',
         source: 'Europe PMC',
@@ -394,6 +405,7 @@ export async function searchCrossref(query, limit = 5, sort = 'relevance', stric
         authors,
         summary: abstract.slice(0, 4000),
         year,
+        publication_date: completePublicationDate(dateParts),
         url: work.DOI ? `https://doi.org/${work.DOI}` : work.URL,
         type: work.type || '',
         source: work['container-title']?.[0] || 'Crossref',
