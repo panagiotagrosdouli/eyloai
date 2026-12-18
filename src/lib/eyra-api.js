@@ -441,15 +441,19 @@ export async function searchSemanticScholar(query, limit = 8, strictOptions = {}
     const data = await response.json();
     return (data.data || []).map(paper => {
       const doi = paper.externalIds?.DOI || '';
+      const publicationDate = completePublicationDate(paper.publicationDate);
+      const publicationTypes = Array.isArray(paper.publicationTypes) ? paper.publicationTypes.filter(value => typeof value === 'string' && value.trim()) : [];
       return {
         id: paper.paperId,
         doi,
         title: paper.title || 'Untitled',
         authors: (paper.authors || []).slice(0, 4).map(author => author.name).filter(Boolean).join(', '),
         summary: (paper.abstract || '').slice(0, 400),
-        year: paper.year || (paper.publicationDate ? new Date(paper.publicationDate).getFullYear() : null),
+        year: paper.year || (publicationDate ? Number(publicationDate.slice(0, 4)) : null),
+        publication_date: publicationDate,
+        publication_types: publicationTypes,
         url: doi ? `https://doi.org/${doi}` : paper.openAccessPdf?.url || paper.url,
-        type: paper.publicationTypes?.[0] || '',
+        type: publicationTypes[0] || '',
         source: paper.venue || 'Semantic Scholar',
         source_index: 'Semantic Scholar',
         cited_by_count: paper.citationCount || 0,
