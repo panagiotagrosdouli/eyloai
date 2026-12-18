@@ -362,20 +362,20 @@ export default function Library() {
       {!focusedPaperId && <>
       <div className="relative mb-5 max-w-md">
         <label htmlFor="library-search" className="sr-only">Search saved library items</label>
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-[1.375rem] -translate-y-1/2 text-muted-foreground" />
         <input
           id="library-search"
           type="search"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
           placeholder="Search your library..."
-          className="min-h-11 w-full pl-10 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
+          className="min-h-11 w-full pl-10 pr-4 rounded-xl border border-border bg-secondary text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/40 transition-all"
         />
         {!loading && hasMore[tab] && <p role="status" className="mt-2 text-xs text-muted-foreground">Search covers the loaded {tab}. Load older records to include them in search results.</p>}
       </div>
 
       {/* Tabs */}
-      <div className="premium-tabstrip mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
+      <div role="group" aria-label="Library collections" className="premium-tabstrip mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
@@ -390,7 +390,7 @@ export default function Library() {
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon size={13} />
+              <Icon size={13} aria-hidden="true" />
               {t.label}
               <span className="text-xs opacity-50">{loading || failedCollections.includes(t.key) ? '—' : `${counts[t.key]}${hasMore[t.key] ? '+' : ''}`}</span>
             </button>
@@ -400,7 +400,7 @@ export default function Library() {
 
       {loading ? (
         <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-20 text-sm text-muted-foreground">
-          <div aria-hidden="true" className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" /> Loading your saved library…
+          <div aria-hidden="true" className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-border border-t-primary" /> Loading your saved library…
         </div>
       ) : (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
