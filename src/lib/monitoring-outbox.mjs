@@ -35,14 +35,20 @@ function writeQueue(storage, queue) {
   storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
 }
 
-function removeQueuedOperation(storage, operationId) {
-  const current = readQueueForWrite(storage);
-  writeQueue(storage, current.filter(item => item.operationId !== operationId));
+// The durable queue is shared by accounts on this browser. Operation IDs
+// are idempotency keys within an owner, not permission to mutate other owners.
+function sameOperation(candidate, target) {
+  return candidate.ownerId === target.ownerId && candidate.operationId === target.operationId;
 }
 
-function updateQueuedOperation(storage, operationId, update) {
+function removeQueuedOperation(storage, target) {
   const current = readQueueForWrite(storage);
-  writeQueue(storage, current.map(item => item.operationId === operationId ? update(item) : item));
+  writeQueue(storage, current.filter(item => !sameOperation(item, target)));
+}
+
+function updateQueuedOperation(storage, target, update) {
+  const current = readQueueForWrite(storage);
+  writeQueue(storage, current.map(item => sameOperation(item, target) ? update(item) : item));
 }
 
 export function enqueueMonitoringWrite(storage, entry) {
@@ -55,7 +61,7 @@ export function enqueueMonitoringWrite(storage, entry) {
     throw new Error('Monitoring write exceeds the local retry queue limit.');
   }
   const queue = readQueueForWrite(storage);
-  if (!queue.some(item => item.operationId === entry.operationId)) {
+  if (!queue.some(item => sameOperation(item, entry))) {
     if (queue.length >= MAX_QUEUE_ITEMS) throw new Error('The local monitoring retry queue is full.');
     queue.push({ ...entry, attempts: 0, retryAt: 0 });
     writeQueue(storage, queue);
@@ -168,8 +174,8 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
         await repository.delete(item.itemId, ownerId);
       }
       if (!isOwner(ownerId)) break;
-      queue = queue.filter(candidate => candidate.operationId !== item.operationId);
-      removeQueuedOperation(storage, item.operationId);
+      queue = queue.filter(candidate => !sameOperation(candidate, item));
+      removeQueuedOperation(storage, item);
       saved += 1;
     } catch {
       blockedItems.add(item.itemId);
@@ -179,8 +185,8 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
         attempts: Number(candidate.attempts || 0) + 1,
         retryAt: failedAt + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
       });
-      queue = queue.map(candidate => candidate.operationId === item.operationId ? backoff(candidate) : candidate);
-      updateQueuedOperation(storage, item.operationId, backoff);
+      queue = queue.map(candidate => sameOperation(candidate, item) ? backoff(candidate) : candidate);
+      updateQueuedOperation(storage, item, backoff);
     }
   }
 

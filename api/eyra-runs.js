@@ -26,10 +26,13 @@ export default async function handler(request, response) {
   if (typeof token !== 'string' || !/^Bearer \S+$/.test(token)) {
     return fail(response, 401, 'AUTHENTICATION_REQUIRED', 'Authentication required.');
   }
-  const id = request.method === 'GET' ? request.query?.id : request.body?.id;
-  if (id !== undefined && (typeof id !== 'string' || !UUID.test(id))) {
+  const suppliedId = request.method === 'GET' ? request.query?.id : request.body?.id;
+  if (suppliedId !== undefined && (typeof suppliedId !== 'string' || !UUID.test(suppliedId))) {
     return fail(response, 400, 'INVALID_RUN_ID', 'A valid agent run UUID is required.');
   }
+  // PostgreSQL uuid output is canonical lowercase even when input is uppercase.
+  // Bind all owner-scoped queries and mutation receipts to that same identity.
+  const id = suppliedId?.toLowerCase();
   if (request.method !== 'GET' && !id) {
     return fail(response, 400, 'INVALID_RUN_ID', 'A valid agent run UUID is required.');
   }

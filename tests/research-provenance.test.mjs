@@ -63,3 +63,74 @@ test('researcher references retain their explicit scope and malformed counts fai
   assert.deepEqual(filterUnsupportedEvidenceClaims({key_findings:items},{paperCount:1,researcherCount:1}).key_findings,[items[0]]);
   for (const count of [Infinity, NaN, 1.5, '2', -1, null]) assert.deepEqual(traceableGapHypotheses(['Gap [P1]'],count),[]);
 });
+
+test('multiline source-like brackets cannot evade canonical identifier checks', () => {
+  for (const token of ['[P99\n]', '[P\n99]', '[P2\r\n]', '[\nP2]', '[Researcher\n1]']) {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [], token);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] },
+      { paperCount: 2, researcherCount: 2 }).key_findings, [], token);
+  }
+});
+test('unclosed or nested source-like groups cannot hide an unknown source', () => {
+  for (const token of ['[P99', '[P99, [P1]]', '[P2, [P1]]', '[Researcher 99']) {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [], token);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] },
+      { paperCount: 2, researcherCount: 2 }).key_findings, [], token);
+  }
+});
+test('signed and noncanonical decimal source identifiers are not prose', () => {
+  for (const token of ['[P-99]', '[P+1]', '[Researcher -1]', '[P９９]', '[P٢]']) {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [], token);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] },
+      { paperCount: 2, researcherCount: 2 }).key_findings, [], token);
+  }
+});
+test('canonical citations and ordinary bracketed annotations remain accepted', () => {
+  const ordinary = 'Claim [P1] [P2] [sample limitation\nnot causal] [p-value below threshold] [R statistical package]';
+  assert.deepEqual(traceableGapHypotheses([ordinary], 2), [ordinary]);
+  const finding = { evidence: 'Claim [Researcher 2] [P1] [methods note]' };
+  assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [finding] },
+    { paperCount: 2, researcherCount: 2 }).key_findings, [finding]);
+  assert.deepEqual(traceableGapHypotheses(['[P1\n]'], 1), []);
+});
+
+test('Unicode lookalikes and invisible format characters never become canonical citations', () => {
+  for (const token of ['[P−99]', '[P＋99]', '[P\u200b99]', '[Ｐ99]', '[P−1]', '[Ｐ1]',
+    '[P\u20601]', '[Ｐ−９９]', '[Researcher\u200b 1]']) {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [], token);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] },
+      { paperCount: 2, researcherCount: 2 }).key_findings, [], token);
+    assert.deepEqual(traceableGapHypotheses([token], 2), [], token);
+  }
+});
+test('explicit isotope annotations remain prose without becoming citation evidence', () => {
+  for (const token of ['[P-32 isotope]', '[I−131 radiotracer study]', '[F-18 tracer]']) {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [evidence], token);
+    assert.deepEqual(traceableGapHypotheses([token], 2), [], token);
+  }
+  for (const token of ['[P-32]', '[P-32 isotope, P99]', '[P-32 isotope [P99]]']) {
+    assert.deepEqual(traceableGapHypotheses(['Claim [P1] ' + token], 2), [], token);
+  }
+});
+
+const bracketCounts = { paperCount: 2, researcherCount: 2 };
+for (const token of ['［P99］', '［P1］', '﹇P99﹈', '﹇P1﹈', '[P99］', '［P99]', '［P99', '［P99, [P1]］', '﹇Researcher 99﹈', '［Ｐ９９］']) {
+  test('rejects noncanonical square-bracket source: ' + token, () => {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), []);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] }, bracketCounts).key_findings, []);
+    assert.deepEqual(traceableGapHypotheses([token], 2), []);
+  });
+}
+test('canonical source references and ordinary multilingual bracketed prose remain accepted', () => {
+  for (const suffix of ['[P2]', '［sample limitation］', '﹇方法﹈', '［P-32 isotope］', '[I−131 radiotracer study]']) {
+    const evidence = 'Claim [P1] ' + suffix;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [evidence]);
+  }
+  assert.deepEqual(traceableGapHypotheses(['［P-32 isotope］'], 2), []);
+});

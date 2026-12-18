@@ -660,7 +660,7 @@ try {
     // Real Chromium navigation across >100 owner-scoped loaded matches.
     const extraMemoryRows = Array.from({ length: 137 }, (_, i) => ({
       id: randomUUID(), user_id: user.id, conversation_id: randomUUID(),
-      content: "Pagination fixture phrase " + i, created_date: now(),
+      content: { text: "Pagination fixture phrase " + i, metadata: "Unindexed private fixture metadata" }, created_date: now(),
     }));
     tables.eyra_messages.push(...extraMemoryRows);
     try {
@@ -676,6 +676,9 @@ try {
       }
       assert.equal(await nav.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
       await page.getByText("Pagination fixture phrase 136", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("link", { name: "Open EYRA workspace" }).last().getAttribute("href"), "/home?eyra=open");
+      await page.getByLabel("Search remembered content").fill("Unindexed private fixture metadata");
+      await page.getByText("No matching loaded sources.", { exact: true }).waitFor();
       await page.getByLabel("Search remembered content").fill("offline memory");
       await page.getByText("1 matches in loaded sources · Page 1 of 1", { exact: true }).waitFor();
       assert.equal(await nav.count(), 0);
