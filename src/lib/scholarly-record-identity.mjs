@@ -97,12 +97,22 @@ function identityFor(paper) {
 }
 
 /** Preserve provider provenance without converting co-indexing into independent studies. */
+function publicationEvidence(paper, provenance) {
+  const year = Number(paper.year);
+  const validYear = Number.isInteger(year) && year >= 1500 && year <= new Date().getFullYear() ? year : null;
+  const raw = typeof paper.publication_date === 'string' ? paper.publication_date : '';
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(raw + 'T00:00:00Z') : null;
+  const date = parsed && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw ? raw : '';
+  return validYear || date ? [{ provider: provenance[0]?.provider || '', record_url: provenance[0]?.record_url || '', year: validYear, publication_date: date }] : [];
+}
+
 export function mergeScholarlyRecords(records) {
   const unique = new Map();
   for (const paper of records) {
     const identity = identityFor(paper);
     const { key, basis, doi } = identity;
     const provenance = sourceRecord(paper);
+    const evidence = publicationEvidence(paper, provenance);
     const existing = unique.get(key);
     if (!existing) {
       unique.set(key, { ...paper,
@@ -111,6 +121,7 @@ export function mergeScholarlyRecords(records) {
         _dedupeKey: key, identity_basis: basis,
         ...(identity.warning ? { identity_warning: true } : {}),
         indexed_by: provenance.map(source => source.provider), source_records: provenance,
+        publication_metadata_sources: evidence,
         summary_source: hasSummary(paper.summary) ? (provenance[0]?.provider || '') : '' });
       continue;
     }
@@ -118,6 +129,13 @@ export function mergeScholarlyRecords(records) {
       if (!existing.source_records.some(item => item.provider === source.provider && item.record_url === source.record_url)) existing.source_records.push(source);
       if (!existing.indexed_by.includes(source.provider)) existing.indexed_by.push(source.provider);
     }
+    for (const item of evidence) {
+      if (!existing.publication_metadata_sources.some(other => JSON.stringify(other) === JSON.stringify(item))) existing.publication_metadata_sources.push(item);
+    }
+    const years = new Set(existing.publication_metadata_sources.map(item => item.year).filter(Boolean));
+    const dates = new Set(existing.publication_metadata_sources.map(item => item.publication_date).filter(Boolean));
+    if (years.size > 1) existing.year_conflict = true;
+    if (dates.size > 1) existing.publication_date_conflict = true;
     // A provider's explicit retraction flag must not be lost during deduplication.
     if (paper.is_retracted === true || String(paper.publication_status || '').toLowerCase() === 'retracted') {
       existing.is_retracted = true;
