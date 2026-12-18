@@ -89,6 +89,41 @@ export function nextEventStart(startAt, recurrence) {
   return date.toISOString();
 }
 
+/** Manual recurrence uses the same viewer-local calendar as timed event
+ * editing; floating all-day boundaries remain UTC. A skipped wall-clock
+ * time is rejected instead of silently shifting the event.
+ */
+export function nextCalendarOccurrence(event) {
+  const source = normalizeCalendarEvent(event);
+  const date = new Date(source.start_at);
+  let start;
+  if (source.all_day) {
+    start = nextEventStart(source.start_at, source.recurrence);
+  } else {
+    // Use a UTC scratch date to do civil-calendar arithmetic without DST.
+    const wall = new Date(0);
+    wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+    wall.setUTCHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+    const nextWall = new Date(nextEventStart(wall.toISOString(), source.recurrence));
+    const local = new Date(0);
+    local.setFullYear(nextWall.getUTCFullYear(), nextWall.getUTCMonth(), nextWall.getUTCDate());
+    local.setHours(nextWall.getUTCHours(), nextWall.getUTCMinutes(), nextWall.getUTCSeconds(), nextWall.getUTCMilliseconds());
+    if (local.getFullYear() !== nextWall.getUTCFullYear() || local.getMonth() !== nextWall.getUTCMonth()
+      || local.getDate() !== nextWall.getUTCDate() || local.getHours() !== nextWall.getUTCHours()
+      || local.getMinutes() !== nextWall.getUTCMinutes() || local.getSeconds() !== nextWall.getUTCSeconds()
+      || local.getMilliseconds() !== nextWall.getUTCMilliseconds()) {
+      throw invalid('The next occurrence falls in a skipped local time. Create it manually at a valid time.');
+    }
+    start = local.toISOString();
+  }
+  const duration = Date.parse(source.end_at) - Date.parse(source.start_at);
+  return normalizeCalendarEvent({
+    ...source, start_at: start,
+    end_at: new Date(Date.parse(start) + duration).toISOString(),
+    reminder_at: null,
+  });
+}
+
 export const CALENDAR_TARGET_ERROR = 'The requested private calendar event could not be loaded. Check access and retry.';
 
 export async function loadExactCalendarEvent({ repository, id, ownerId }) {

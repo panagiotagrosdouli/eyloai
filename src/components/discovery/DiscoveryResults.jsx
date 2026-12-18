@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
@@ -455,7 +456,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className="mt-4 p-4 rounded-xl border border-primary/25 bg-primary/5 flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
-              <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+              <EyraOrb className="w-full h-full" decorative={false} />
             </div>
             <div className="flex-1">
               <p className="text-xs font-semibold text-foreground mb-2">Project created · {activeProject.linkedCounts?.papers || 0} papers, {activeProject.linkedCounts?.researchers || 0} researchers and {activeProject.linkedCounts?.opportunities || 0} opportunities added.</p>
@@ -711,7 +712,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
           {!activeProject && (
             <div className="p-5 rounded-2xl border border-primary/20 bg-primary/5 flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl overflow-hidden bg-white flex-shrink-0">
-                <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+                <EyraOrb className="w-full h-full" decorative={false} />
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-sm text-foreground mb-1">Turn this into a project workspace</p>

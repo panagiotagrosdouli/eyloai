@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { lazy, Suspense, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapers } from '@/lib/eyra-api';
@@ -392,7 +393,7 @@ Be concise and actionable.`,
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <img src="/brand/eyra.png" alt="EYRA" className="w-5 h-5 object-contain" />
+                <EyraOrb className="w-5 h-5 rounded-md" decorative={false} />
               </div>
               <div>
                 <p className="text-sm font-semibold">EYRA Pre-Meeting Brief</p>

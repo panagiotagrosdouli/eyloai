@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventsForMonth, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '../src/lib/calendar-domain.mjs';
+import { eventsForMonth, nextEventStart, nextCalendarOccurrence, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '../src/lib/calendar-domain.mjs';
 import { readFile } from 'node:fs/promises';
 
 const event = (patch = {}) => ({ title: 'Exam review', start_at: '2026-11-12T10:00:00Z', end_at: '2026-11-12T11:00:00Z', recurrence: 'none', ...patch });
@@ -133,4 +133,36 @@ test('calendar exact event opens the correct floating or local month', async () 
     assert.equal(child.status, 0, child.stderr);
   }
   assert.throws(() => calendarEventViewDate({ start_at: 'invalid' }), /invalid/);
+});
+
+test('manual recurrence preserves local start time through DST and keeps all-day dates floating', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const moduleUrl = new URL('../src/lib/calendar-domain.mjs', import.meta.url).href;
+  const cases = [
+    { zone: 'Europe/Athens', start: '2026-03-28T07:00:00Z', expected: '2026-03-29T06:00:00.000Z', skipped: '2026-03-28T01:30:00Z', fallStart: '2026-10-24T06:00:00Z', fallExpected: '2026-10-25T07:00:00.000Z' },
+    { zone: 'America/Los_Angeles', start: '2026-03-07T17:00:00Z', expected: '2026-03-08T16:00:00.000Z', skipped: '2026-03-07T10:30:00Z', fallStart: '2026-10-31T16:00:00Z', fallExpected: '2026-11-01T17:00:00.000Z' },
+  ];
+  for (const details of cases) {
+    const source = `import assert from 'node:assert/strict'; import {nextCalendarOccurrence} from ${JSON.stringify(moduleUrl)};
+      const c=${JSON.stringify(details)};
+      const event=start=>({title:'Meeting',start_at:start,end_at:new Date(Date.parse(start)+3600000).toISOString(),recurrence:'daily',reminder_at:start});
+      const next=nextCalendarOccurrence(event(c.start));
+      assert.equal(next.start_at,c.expected);
+      assert.equal(Date.parse(next.end_at)-Date.parse(next.start_at),3600000);
+      assert.equal(next.reminder_at,null);
+      assert.equal(nextCalendarOccurrence(event(c.fallStart)).start_at,c.fallExpected);
+      assert.throws(()=>nextCalendarOccurrence(event(c.skipped)),/skipped local time/);
+      const floating=nextCalendarOccurrence({title:'Deadline',all_day:true,start_at:'2026-03-28T00:00:00Z',end_at:'2026-03-30T00:00:00Z',recurrence:'daily'});
+      assert.equal(floating.start_at,'2026-03-29T00:00:00.000Z');
+      assert.equal(floating.end_at,'2026-03-31T00:00:00.000Z');`;
+    const child=spawnSync(process.execPath,['--input-type=module','-e',source],{env:{...process.env,TZ:details.zone},encoding:'utf8'});
+    assert.equal(child.status,0,child.stderr);
+  }
+});
+
+test('manual recurrence clamps monthly dates and refuses unsupported recurrence', () => {
+  const next=nextCalendarOccurrence(event({all_day:true,start_at:'2026-01-31T00:00:00Z',end_at:'2026-02-02T00:00:00Z',recurrence:'monthly'}));
+  assert.equal(next.start_at,'2026-02-28T00:00:00.000Z');
+  assert.equal(next.end_at,'2026-03-02T00:00:00.000Z');
+  assert.throws(()=>nextCalendarOccurrence(event()),/frequency/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEntityFilters, rowToEntity, splitPayload } from '../src/services/entity-serialization.js';
+import { applyEntityFilters, rowToEntity, splitPayload, sameStoredEntityPayload, requireCreatedEntityRow } from '../src/services/entity-serialization.js';
 
 test('entity writes keep every application field in the JSONB data column', () => {
   assert.deepEqual(splitPayload({
@@ -71,4 +71,27 @@ test('owner receipts read only the database identity and never serialize it', ()
   assert.equal(JSON.stringify(entity).includes('owner-a'), false);
   assert.throws(() => { entity.user_id = 'owner-b'; }, TypeError);
   assert.deepEqual(splitPayload(entity), { data: { title: 'Snapshot' } });
+});
+
+test('stable create recovery compares JSONB structurally rather than by object key order', () => {
+  const stored = { tags: ['a', 'b'], source: { id: 'one', name: 'Research' }, nil: null };
+  assert.equal(sameStoredEntityPayload(stored, { source: { name: 'Research', id: 'one' }, nil: null, tags: ['a', 'b'], ignored: undefined }), true);
+  assert.equal(sameStoredEntityPayload(stored, { ...stored, tags: ['b','a'] }), false);
+  assert.equal(sameStoredEntityPayload(stored, { ...stored, nil: undefined }), false);
+  assert.equal(sameStoredEntityPayload(stored, { ...stored, source: { ...stored.source, id: 'two' } }), false);
+  assert.equal(sameStoredEntityPayload(stored, { ...stored, extra: true }), false);
+  assert.equal(sameStoredEntityPayload(null, {}), false);
+  assert.equal(sameStoredEntityPayload([], []), false);
+  assert.equal(sameStoredEntityPayload({}, { n: 1n }), false);
+});
+
+test('create receipts must confirm a canonical owner, identity and JSONB document', () => {
+  const row = { id: 'record-a', user_id: 'owner-a', data: { title: 'Saved' } };
+  assert.equal(requireCreatedEntityRow(row, 'owner-a'), row);
+  assert.equal(requireCreatedEntityRow(row, 'owner-a', 'record-a'), row);
+  for (const bad of [null, [], { ...row, id: '' }, { ...row, user_id: undefined }, { ...row, user_id: 'owner-b' }, { ...row, data: null }, { ...row, data: [] }]) {
+    assert.throws(() => requireCreatedEntityRow(bad, 'owner-a'), { code: 'ENTITY_CREATE_UNCONFIRMED' });
+  }
+  assert.throws(() => requireCreatedEntityRow(row, 'owner-a', 'record-b'), { code: 'ENTITY_CREATE_UNCONFIRMED' });
+  assert.throws(() => requireCreatedEntityRow(row, ''), { code: 'ENTITY_CREATE_UNCONFIRMED' });
 });
