@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import { fundingDateSignals } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
@@ -430,7 +431,7 @@ Rules:
           <div className="p-6 rounded-2xl border border-primary/20 bg-primary/5">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-xl overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
-                <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+                <EyraOrb className="w-full h-full" decorative={false} />
               </div>
               <div>
                 <p className="font-semibold text-sm">Evidence before recommendations.</p>
@@ -590,7 +591,7 @@ Rules:
             <div className="p-4 rounded-2xl border border-primary/20 bg-primary/5">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-7 h-7 rounded-lg overflow-hidden bg-white flex items-center justify-center">
-                  <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+                  <EyraOrb className="w-full h-full" decorative={false} />
                 </div>
                 <div>
                   <p className="text-xs font-bold">Personal Board Member</p>
