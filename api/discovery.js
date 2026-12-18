@@ -31,7 +31,7 @@ function abortableDelay(ms, signal) {
     if (signal.aborted) return reject(signal.reason);
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', abort);
-      resolve();
+      resolve(undefined);
     }, ms);
     const abort = () => {
       clearTimeout(timer);

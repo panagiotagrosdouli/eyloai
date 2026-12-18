@@ -138,7 +138,7 @@
     "playwright": "^1.66.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^6.4.5"
   }
 }

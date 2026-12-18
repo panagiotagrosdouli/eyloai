@@ -53,7 +53,7 @@ function waitForSharedResult(task, signal) {
 export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) return reject(signal.reason);
   const abort = () => { clearTimeout(timer); reject(signal.reason); };
-  const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, ms);
+  const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(undefined); }, ms);
   signal?.addEventListener('abort', abort, { once: true });
 }), maxEntries = 128, maxBytes = 16 * 1024 * 1024, ttlMs = 300_000 } = {}) {
   const cache = new Map();
