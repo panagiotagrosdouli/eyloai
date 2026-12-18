@@ -92,14 +92,16 @@ export function canAutoSaveNote({ noteId, dirty, paused, saving, title }) {
 }
 
 /** Verify the stored note before removing its recoverable editor draft. */
-export function verifyNoteSaveReceipt(saved, intended, targetId = null) {
-  if (!saved || typeof saved.id !== 'string' || !saved.id
+export function verifyNoteSaveReceipt(saved, intended, targetId, ownerId) {
+  if (typeof ownerId !== 'string' || !ownerId.trim() || !saved || saved.user_id !== ownerId
+    || typeof saved.id !== 'string' || !saved.id.trim()
     || (targetId && saved.id !== targetId)
-    || !Number.isSafeInteger(saved.version) || saved.version < 1
+    || !Number.isSafeInteger(saved.version) || saved.version < 1 || saved.version > 2147483647
     || typeof saved.updated_date !== 'string' || !Number.isFinite(Date.parse(saved.updated_date))
     || saved.title !== intended.title || saved.content !== intended.content
     || !Array.isArray(saved.tags) || JSON.stringify(saved.tags) !== JSON.stringify(intended.tags)
-    || saved.project_id !== intended.project_id) {
+    || saved.project_id !== intended.project_id
+    || (Object.hasOwn(intended, 'project_title') && saved.project_title !== intended.project_title)) {
     throw new Error('Note save could not be confirmed. Your draft remains here.');
   }
   return saved;
