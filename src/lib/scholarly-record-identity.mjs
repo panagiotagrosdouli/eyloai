@@ -105,7 +105,10 @@ export function mergeScholarlyRecords(records) {
     const provenance = sourceRecord(paper);
     const existing = unique.get(key);
     if (!existing) {
-      unique.set(key, { ...paper, _dedupeKey: key, identity_basis: basis,
+      unique.set(key, { ...paper,
+        ...(paper.is_retracted === true || String(paper.publication_status || '').toLowerCase() === 'retracted'
+          ? { is_retracted: true, publication_status: 'retracted' } : {}),
+        _dedupeKey: key, identity_basis: basis,
         ...(identity.warning ? { identity_warning: true } : {}),
         indexed_by: provenance.map(source => source.provider), source_records: provenance,
         summary_source: hasSummary(paper.summary) ? (provenance[0]?.provider || '') : '' });
@@ -114,6 +117,11 @@ export function mergeScholarlyRecords(records) {
     for (const source of provenance) {
       if (!existing.source_records.some(item => item.provider === source.provider && item.record_url === source.record_url)) existing.source_records.push(source);
       if (!existing.indexed_by.includes(source.provider)) existing.indexed_by.push(source.provider);
+    }
+    // A provider's explicit retraction flag must not be lost during deduplication.
+    if (paper.is_retracted === true || String(paper.publication_status || '').toLowerCase() === 'retracted') {
+      existing.is_retracted = true;
+      existing.publication_status = 'retracted';
     }
     const sameTitle = textKey(existing.title) === textKey(paper.title);
     if (!sameTitle) existing.metadata_conflict = true;
