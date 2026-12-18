@@ -54,3 +54,41 @@ export function splitPayload(payload = {}) {
 export function applyEntityFilters(query, filters = {}) {
   return Object.keys(filters).length ? query.contains('data', filters) : query;
 }
+
+/** Compare the stored JSONB document with the actual JSON wire payload.
+ * Object property order is not preserved by Postgres JSONB. Array order and
+ * the distinction between absent and null values must still be preserved.
+ */
+export function sameStoredEntityPayload(stored, intended) {
+  function equal(left, right) {
+    if (left === right) return true;
+    if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+    if (Array.isArray(left) || Array.isArray(right)) {
+      return Array.isArray(left) && Array.isArray(right) && left.length === right.length
+        && left.every((item, index) => equal(item, right[index]));
+    }
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length
+      && keys.every(key => Object.hasOwn(right, key) && equal(left[key], right[key]));
+  }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)
+    || !intended || typeof intended !== 'object' || Array.isArray(intended)) return false;
+  try {
+    return equal(stored, JSON.parse(JSON.stringify(intended)));
+  } catch {
+    return false;
+  }
+}
+
+/** A response is not a successful create until its owner and identity match.
+ * Stable IDs can be recovered only for the exact originally requested row.
+ */
+export function requireCreatedEntityRow(row, ownerId, stableId = null) {
+  if (typeof ownerId !== 'string' || !ownerId.trim() || !row || Array.isArray(row)
+    || row.user_id !== ownerId || typeof row.id !== 'string' || !row.id.trim()
+    || (stableId !== null && row.id !== stableId)
+    || !row.data || typeof row.data !== 'object' || Array.isArray(row.data)) {
+    throw Object.assign(new Error('Creation could not be confirmed. Reload your workspace before retrying.'), { code: 'ENTITY_CREATE_UNCONFIRMED' });
+  }
+  return row;
+}
