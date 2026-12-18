@@ -6843,5 +6843,71 @@
         "candidate_full_acceptance": "NOT EXECUTED"
       }
     ]
+  },
+  "atlas_execution_20261218_v1_integration": {
+    "observed_main": "33fc34341778628037a25f26d669b3c8db724958",
+    "scope": "Scoped source and CI evidence only; not full-product, hosted, scientific-human or release acceptance.",
+    "release_decision": "NO-GO",
+    "production_authorized": false,
+    "products_total": 77,
+    "partially_implemented": 77,
+    "complete": 0,
+    "priority_v1": 28,
+    "remaining_scope": 49,
+    "implementation_candidates": [
+      {
+        "pr": 1347,
+        "head": "b26044dc9f4f979afd07f2f4321e21eccce4c9ce",
+        "product_ids": [
+          3,
+          5,
+          21
+        ],
+        "state": "MERGED_EXTERNALLY",
+        "scope": "Notes checkpoints, search recovery, loaded Memory pagination with canonical JSONB text; regression fixture added",
+        "verification": "Exact-head Build and Quality Gate passed; Product quality in progress; no formal independent review. Exact integrated source/fixture Git blobs present on main.",
+        "merge_commit": "5c24cf2c25fd65d49db10f78dbd16664b818f93e"
+      },
+      {
+        "pr": 1353,
+        "source_commit": "216e36d07909d0ce22a7e04d25defbdd580fbe3e",
+        "product_ids": [
+          5,
+          24,
+          47
+        ],
+        "state": "MERGED_EXTERNALLY",
+        "scope": "Canonical validated conversation UUID requests and receipt verification",
+        "verification": "Native Node v22.16.0 focused synthetic transport regression 2/6 baseline, 6/6 candidate; exact code and regression Git blobs present on main; Build and later Merge Eligibility passed; remaining CI and formal independent review pending.",
+        "merge_commit": "33fc34341778628037a25f26d669b3c8db724958"
+      }
+    ],
+    "merged_source_evidence": [
+      {
+        "pr": 1351,
+        "head": "82977b045523f3a349370b0ba2489258a41c8b6c",
+        "product_ids": [
+          5
+        ],
+        "verification": "Build, Quality Gate, Product quality, later Merge Eligibility passed on exact head; no hosted acceptance"
+      },
+      {
+        "pr": 1352,
+        "head": "23155795e42a56fb852789604b1136ff7661f589",
+        "product_ids": [
+          30,
+          58
+        ],
+        "verification": "Build, Quality Gate, Product quality, later Merge Eligibility passed on exact head; citation syntax only, not scientific truth"
+      }
+    ],
+    "blockers": [
+      "No independent review recorded for these candidates",
+      "Main branch protection disabled; rulesets empty",
+      "No verified isolated staging acceptance; previously observed Supabase branch MIGRATIONS_FAILED and Vercel previews canceled",
+      "No change to live payments or production data authorized",
+      "External merges #1347 and #1353 occurred before all checks finished; post-merge exact-main CI pending. No new release authorization."
+    ],
+    "engineering_register": "https://github.com/panagiotagrosdouli/eyloai/pull/1204"
   }
 }
