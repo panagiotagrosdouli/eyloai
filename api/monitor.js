@@ -1,11 +1,15 @@
-const DEFAULT_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
+import { applyCors } from '../src/lib/api-cors.mjs';
+import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
+import { monitorWatchlistsQuery } from '../src/lib/monitor-scheduling.mjs';
+import {
+  readMonitorProviderRecords, boundedOpenAlexAbstract,
+} from '../supabase/functions/_shared/monitor-provider-response.mjs';
+
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
-const MAX_WATCHLISTS_PER_RUN = 30;
 
 function supabaseServerKey() {
-  return process.env.SUPABASE_SECRET_KEY
-    || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return readSupabaseApiConfig().serverKey;
 }
 
 function headers() {
@@ -19,18 +23,34 @@ function headers() {
 }
 
 async function supabase(path, options = {}) {
-  const url = process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const { url } = readSupabaseApiConfig();
+  if (!url) throw new Error('Supabase project URL is not configured.');
   const response = await fetch(`${url}/rest/v1/${path}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
-  if (!response.ok) throw new Error(`Supabase ${path} failed: ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`Supabase ${path} failed: ${response.status}`), { status: response.status });
   if (response.status === 204) return null;
   return response.json();
 }
 
-function abstractFromInverted(index) {
-  if (!index) return '';
-  const words = [];
-  Object.entries(index).forEach(([word, positions]) => positions.forEach(position => { words[position] = word; }));
-  return words.filter(Boolean).join(' ').slice(0, 500);
+// Retry only transient provider failures. A scheduled check must not treat a
+// temporary 429/5xx response as a successful empty search.
+export async function fetchResearchProvider(url, options = {}) {
+  let lastResponse;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    // New timeout for each attempt; never reuse an already-aborted signal.
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(12_000) });
+      if (response.ok) return response;
+      lastResponse = response;
+      // A rate-limited request must not immediately consume another quota slot.
+      // The scheduler will report the failed check instead of an empty result.
+      if (response.status < 500) break;
+    } catch (error) {
+      // Network disconnects and provider timeouts are transient. A second
+      // failed attempt still rejects so the watchlist is counted as failed.
+      if (attempt === 1) throw error;
+    }
+  }
+  return lastResponse;
 }
 
 async function searchOpenAlex(query) {
@@ -45,14 +65,16 @@ async function searchOpenAlex(query) {
     || '',
   ).trim();
   if (contactEmail) params.set('mailto', contactEmail);
-  const response = await fetch(`${OPENALEX_URL}?${params}`, { signal: AbortSignal.timeout(12_000) });
-  if (!response.ok) throw new Error(`OpenAlex failed: ${response.status}`);
-  const payload = await response.json();
-  return (payload.results || []).map(work => ({
+  const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
+  if (apiKey) params.set('api_key', apiKey);
+  const response = await fetchResearchProvider(`${OPENALEX_URL}?${params}`);
+  if (!response.ok) throw Object.assign(new Error('OpenAlex request failed.'), { status: response.status });
+  const works = await readMonitorProviderRecords(response, 'openalex');
+  return works.map(work => ({
     external_id: work.id,
     type: 'paper',
     title: work.title || 'Untitled paper',
-    summary: abstractFromInverted(work.abstract_inverted_index),
+    summary: boundedOpenAlexAbstract(work.abstract_inverted_index),
     source: work.primary_location?.source?.display_name || 'OpenAlex',
     source_url: work.doi || work.id,
     published_at: work.publication_date || '',
@@ -67,15 +89,14 @@ function daysUntil(value) {
 }
 
 async function searchGrants(query) {
-  const response = await fetch(GRANTS_URL, {
+  const response = await fetchResearchProvider(GRANTS_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ rows: 5, keyword: query, oppStatuses: 'forecasted|posted' }),
-    signal: AbortSignal.timeout(12_000),
   });
-  if (!response.ok) throw new Error(`Grants.gov failed: ${response.status}`);
-  const payload = await response.json();
-  return (payload.data?.oppHits || []).map(hit => {
+  if (!response.ok) throw Object.assign(new Error('Grants.gov request failed.'), { status: response.status });
+  const hits = await readMonitorProviderRecords(response, 'grants');
+  return hits.map(hit => {
     const remaining = daysUntil(hit.closeDate);
     return {
       external_id: `grants:${hit.id}`,
@@ -94,7 +115,23 @@ async function searchGrants(query) {
 async function processWatchlist(row, seen) {
   const data = row.data || {};
   const query = String(data.query || '').trim();
-  if (!query || data.active === false) return { inserted: 0, notifications: 0 };
+  if (data.active === false) return { inserted: 0, notifications: 0 };
+  if (!query) {
+    // An old active watchlist without a query must not remain permanently
+    // first in the oldest-first queue. Mark it invalid and rotate its
+    // updated_date via the existing server-side trigger; never fetch upstream.
+    await supabase(`watchlists?id=eq.${encodeURIComponent(row.id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ data: {
+        ...data,
+        lastCheckedAt: new Date().toISOString(),
+        lastCheckStatus: 'invalid_query',
+        lastResultCount: 0,
+      } }),
+    });
+    return { inserted: 0, notifications: 0, invalidQuery: true };
+  }
 
   const records = data.type === 'funding program'
     ? await searchGrants(query)
@@ -106,6 +143,9 @@ async function processWatchlist(row, seen) {
     const key = `${row.user_id}:${record.external_id}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    // Reserve the key within this run so parallel watchlists cannot insert it
+    // twice. Undo the reservation if persistence fails so another watchlist
+    // can retry instead of treating a failed write as an existing discovery.
     const discovery = {
       watchlistId: row.id,
       watchlistQuery: query,
@@ -115,11 +155,19 @@ async function processWatchlist(row, seen) {
       evidence: `Scheduled source check from ${record.source}`,
       isNew: true,
     };
-    await supabase('monitoring_discoveries', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: row.user_id, data: discovery }),
-    });
+    try {
+      await supabase('monitoring_discoveries', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ user_id: row.user_id, data: discovery }),
+      });
+    } catch (error) {
+      // A separate cron worker may have inserted the same user/source record
+      // first. The database unique index makes that a harmless conflict.
+      if (error?.status === 409) continue;
+      seen.delete(key);
+      throw error;
+    }
     inserted += 1;
 
     if (record.priority === 'high') {
@@ -146,52 +194,98 @@ async function processWatchlist(row, seen) {
   await supabase(`watchlists?id=eq.${encodeURIComponent(row.id)}`, {
     method: 'PATCH',
     headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ data: { ...data, lastCheckedAt: new Date().toISOString(), lastResultCount: records.length } }),
+    body: JSON.stringify({ data: {
+      ...data,
+      lastCheckedAt: new Date().toISOString(),
+      lastResultCount: records.length,
+      lastCheckStatus: 'success',
+      consecutiveFailures: 0,
+    } }),
   });
   return { inserted, notifications };
 }
 
 export default async function handler(request, response) {
+  if (applyCors(request, response, ["GET"])) return;
   if (request.method !== 'GET') return response.status(405).json({ error: 'Method not allowed.' });
   if (!process.env.CRON_SECRET || request.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
     return response.status(401).json({ error: 'Cron authorization required.' });
   }
-  if (!supabaseServerKey()) {
-    return response.status(503).json({ error: 'Scheduled monitoring needs a Supabase server key.' });
+  if (!readSupabaseApiConfig().hasServerConfig) {
+    return response.status(503).json({ error: 'Scheduled monitoring needs an explicitly configured Supabase project and server key.' });
   }
 
   try {
     const [watchlists, discoveries] = await Promise.all([
-      supabase(`watchlists?select=id,user_id,data&order=updated_date.asc&limit=${MAX_WATCHLISTS_PER_RUN}`),
+      // The filter is applied IN PostgREST, before LIMIT. Otherwise inactive
+      // old rows occupy the entire page, starving all active subscribers.
+      supabase(monitorWatchlistsQuery()),
       supabase('monitoring_discoveries?select=user_id,data&order=created_date.desc&limit=5000'),
     ]);
     const seen = new Set((discoveries || []).map(row => `${row.user_id}:${row.data?.external_id}`));
     let inserted = 0;
     let notifications = 0;
     let failed = 0;
+    let checked = 0;
+    let invalidQueries = 0;
+    const failedWatchlistIds = [];
 
     for (let index = 0; index < watchlists.length; index += 5) {
       const batch = watchlists.slice(index, index + 5).filter(row => row.data?.active !== false);
+      checked += batch.length;
       const results = await Promise.allSettled(batch.map(row => processWatchlist(row, seen)));
-      results.forEach(result => {
+      for (const [position, result] of results.entries()) {
         if (result.status === 'fulfilled') {
           inserted += result.value.inserted;
           notifications += result.value.notifications;
-        } else {
-          failed += 1;
+          if (result.value.invalidQuery) invalidQueries += 1;
+          continue;
         }
-      });
+        failed += 1;
+        const row = batch[position];
+        failedWatchlistIds.push(row.id);
+        console.error('Watchlist monitoring failed', {
+          watchlistId: row.id,
+          status: result.reason?.status || null,
+        });
+        // Persist failure state for the next scheduler run and the owner UI.
+        // Never store upstream exception text, which may include sensitive URLs.
+        try {
+          await supabase(`watchlists?id=eq.${encodeURIComponent(row.id)}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({ data: {
+              ...row.data,
+              lastFailedAt: new Date().toISOString(),
+              lastCheckStatus: 'failed',
+              consecutiveFailures: Number(row.data?.consecutiveFailures || 0) + 1,
+            } }),
+          });
+        } catch (persistError) {
+          console.error('Could not persist watchlist failure status', {
+            watchlistId: row.id,
+            status: persistError?.status || null,
+          });
+        }
+      }
     }
 
-    return response.status(200).json({
-      checked: watchlists.length,
+    // Return a retryable failure to the scheduler whenever any watchlist
+    // failed. Successfully persisted discoveries remain saved and subsequent
+    // invocations safely skip them via the database uniqueness constraint.
+    return response.status(failed > 0 ? 503 : 200).json({
+      checked,
+      skipped: watchlists.length - checked,
+      failed_watchlist_ids: failedWatchlistIds,
       inserted,
       notifications,
       failed,
+      invalid_queries: invalidQueries,
+      partial_failure: failed > 0,
       completed_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Scheduled monitoring failed', { message: error instanceof Error ? error.message : 'Unknown error' });
+    console.error('Scheduled monitoring failed', { status: error?.status || null });
     return response.status(500).json({ error: 'Scheduled monitoring failed.' });
   }
 }

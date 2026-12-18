@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Sparkles, Trash2, Search, FileText, Users, Award,
   Calendar, ArrowRight, RotateCcw, Bookmark
@@ -29,28 +29,47 @@ export default function History() {
   const [researchers, setResearchers] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadNotice, setLoadNotice] = useState('');
   const [activeTab, setActiveTab] = useState('discoveries');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const navigate = useNavigate();
 
   useEffect(() => { loadAll(); }, []);
+  useEffect(() => {
+    const term = searchParams.get('q') || '';
+    setSearchTerm(term);
+    if (term) setActiveTab('discoveries');
+  }, [searchParams]);
 
   const loadAll = async () => {
     setLoading(true);
-    const [s, p, r, o] = await Promise.all([
+    setLoadNotice('');
+    const results = await Promise.allSettled([
       base44.entities.SearchHistory.list('-created_date', 50),
       base44.entities.SavedPaper.list('-created_date', 20),
       base44.entities.SavedResearcher.list('-created_date', 20),
       base44.entities.SavedOpportunity.list('-created_date', 20),
     ]);
-    setSearches(s); setPapers(p); setResearchers(r); setOpportunities(o);
+    setSearches(results[0].status === 'fulfilled' ? results[0].value : []);
+    setPapers(results[1].status === 'fulfilled' ? results[1].value : []);
+    setResearchers(results[2].status === 'fulfilled' ? results[2].value : []);
+    setOpportunities(results[3].status === 'fulfilled' ? results[3].value : []);
+    if (results.some(result => result.status === 'rejected')) {
+      setLoadNotice('Some activity collections could not be loaded. The available collections remain usable.');
+    }
     setLoading(false);
   };
 
   const deleteSearch = async (id) => {
-    await base44.entities.SearchHistory.delete(id);
-    setSearches(prev => prev.filter(s => s.id !== id));
-    toast({ title: 'Entry removed' });
+    try {
+      await base44.entities.SearchHistory.delete(id);
+      setSearches(prev => prev.filter(s => s.id !== id));
+      toast({ title: 'Entry removed' });
+    } catch (error) {
+      toast({ title: 'Could not remove this entry', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+    }
   };
 
   const toggleSearchSaved = async (search) => {
@@ -71,18 +90,23 @@ export default function History() {
     }
   };
 
-  const savedSearches = searches.filter(search => search.saved);
+  const matchesQuery = (item, fields) => !searchTerm.trim() || fields.some(field => String(item[field] || '').toLowerCase().includes(searchTerm.trim().toLowerCase()));
+  const visibleSearches = searches.filter(search => matchesQuery(search, ['query', 'goal', 'level', 'recency', 'results_summary']));
+  const savedSearches = searches.filter(search => search.saved && matchesQuery(search, ['query', 'goal', 'level', 'recency', 'results_summary']));
+  const visiblePapers = papers.filter(item => matchesQuery(item, ['title', 'authors', 'source', 'summary']));
+  const visibleResearchers = researchers.filter(item => matchesQuery(item, ['name', 'institution', 'research_areas']));
+  const visibleOpportunities = opportunities.filter(item => matchesQuery(item, ['title', 'agency', 'description', 'eligibility']));
 
   const TABS = [
-    { key: 'discoveries', label: 'Discoveries', icon: Sparkles, count: searches.length },
+    { key: 'discoveries', label: 'Discoveries', icon: Sparkles, count: visibleSearches.length },
     { key: 'saved', label: 'Saved searches', icon: Bookmark, count: savedSearches.length },
-    { key: 'papers', label: 'Papers', icon: FileText, count: papers.length },
-    { key: 'researchers', label: 'Researchers', icon: Users, count: researchers.length },
-    { key: 'opportunities', label: 'Opportunities', icon: Award, count: opportunities.length },
+    { key: 'papers', label: 'Papers', icon: FileText, count: visiblePapers.length },
+    { key: 'researchers', label: 'Researchers', icon: Users, count: visibleResearchers.length },
+    { key: 'opportunities', label: 'Opportunities', icon: Award, count: visibleOpportunities.length },
   ];
 
   // Group searches by date
-  const groupedSearches = searches.reduce((acc, s) => {
+  const groupedSearches = visibleSearches.reduce((acc, s) => {
     const day = moment(s.created_date).calendar(null, {
       sameDay: '[Today]',
       lastDay: '[Yesterday]',
@@ -95,10 +119,15 @@ export default function History() {
   }, {});
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="eylo-page max-w-4xl">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="font-heading font-bold text-2xl sm:text-3xl text-foreground">Activity</h1>
+        <h1 className="eylo-page-heading">Activity</h1>
+      </div>
+
+      <div className="relative mb-5 max-w-md">
+        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search activity..." aria-label="Search activity" className="w-full h-10 pl-10 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
       </div>
 
       {/* Summary stats */}
@@ -121,6 +150,8 @@ export default function History() {
           );
         })}
       </div>
+
+      {loadNotice && <div role="status" className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-100">{loadNotice}</div>}
 
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
@@ -153,8 +184,8 @@ export default function History() {
 
           {/* Discoveries tab */}
           {activeTab === 'discoveries' && (
-            searches.length === 0 ? (
-              <EmptyState icon={Sparkles} label="No discoveries yet" sub="Start a discovery and your history will appear here" actionLabel="Start Discovering" actionHref="/home" />
+            visibleSearches.length === 0 ? (
+              <EmptyState icon={Sparkles} label={searchTerm ? 'No matching searches' : 'No discoveries yet'} sub={searchTerm ? 'Try another term or clear the search.' : 'Start a discovery and your history will appear here'} actionLabel={searchTerm ? undefined : 'Start Discovering'} actionHref={searchTerm ? undefined : '/home'} />
             ) : (
               <div className="space-y-6">
                 {Object.entries(groupedSearches).map(([day, items]) => (
@@ -270,11 +301,11 @@ export default function History() {
 
           {/* Papers tab */}
           {activeTab === 'papers' && (
-            papers.length === 0 ? (
-              <EmptyState icon={FileText} label="No saved papers" sub="Save papers from discovery results" actionLabel="Start Discovering" actionHref="/" />
+            visiblePapers.length === 0 ? (
+              <EmptyState icon={FileText} label={searchTerm && papers.length ? 'No matching papers' : 'No saved papers'} sub={searchTerm && papers.length ? 'Try another term or clear the search.' : 'Save papers from discovery results'} actionLabel={searchTerm && papers.length ? undefined : 'Start Discovering'} actionHref={searchTerm && papers.length ? undefined : '/'} />
             ) : (
               <div className="space-y-3">
-                {papers.map(p => (
+                {visiblePapers.map(p => (
                   <div key={p.id} className="p-4 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all">
                     <div className="flex items-start gap-3">
                       <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -298,11 +329,11 @@ export default function History() {
 
           {/* Researchers tab */}
           {activeTab === 'researchers' && (
-            researchers.length === 0 ? (
-              <EmptyState icon={Users} label="No saved researchers" sub="Save researchers from discovery results" actionLabel="Start Discovering" actionHref="/" />
+            visibleResearchers.length === 0 ? (
+              <EmptyState icon={Users} label={searchTerm && researchers.length ? 'No matching researchers' : 'No saved researchers'} sub={searchTerm && researchers.length ? 'Try another term or clear the search.' : 'Save researchers from discovery results'} actionLabel={searchTerm && researchers.length ? undefined : 'Start Discovering'} actionHref={searchTerm && researchers.length ? undefined : '/'} />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {researchers.map(r => (
+                {visibleResearchers.map(r => (
                   <div key={r.id} className="p-4 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all">
                     <h4 className="font-medium text-sm text-foreground">{r.name}</h4>
                     <p className="text-xs text-muted-foreground mt-0.5">{r.institution}</p>
@@ -319,11 +350,11 @@ export default function History() {
 
           {/* Opportunities tab */}
           {activeTab === 'opportunities' && (
-            opportunities.length === 0 ? (
-              <EmptyState icon={Award} label="No saved opportunities" sub="Save opportunities from discovery results" actionLabel="Browse Opportunities" actionHref="/opportunities" />
+            visibleOpportunities.length === 0 ? (
+              <EmptyState icon={Award} label={searchTerm && opportunities.length ? 'No matching opportunities' : 'No saved opportunities'} sub={searchTerm && opportunities.length ? 'Try another term or clear the search.' : 'Save opportunities from discovery results'} actionLabel={searchTerm && opportunities.length ? undefined : 'Browse Opportunities'} actionHref={searchTerm && opportunities.length ? undefined : '/opportunities'} />
             ) : (
               <div className="space-y-3">
-                {opportunities.map(o => (
+                {visibleOpportunities.map(o => (
                   <div key={o.id} className="p-4 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all">
                     <div className="flex items-start gap-3">
                       <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0 mt-0.5">

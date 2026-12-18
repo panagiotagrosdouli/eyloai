@@ -1,17 +1,22 @@
-const DEFAULT_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
+import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
+import { grantsSearchRows, euSearchRows } from '../src/lib/funding-provider-envelope.mjs';
+import { isSafeFundingSourceUrl } from '../src/lib/funding-comparison.mjs';
+import { applyCors } from '../src/lib/api-cors.mjs';
+import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const GRANTS_SEARCH_URL = 'https://api.grants.gov/v1/api/search2';
 const GRANTS_DETAIL_URL = 'https://api.grants.gov/v1/api/fetchOpportunity';
+const EU_SEARCH_URL = 'https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA&text=';
 const MAX_QUERY_LENGTH = 240;
 const MAX_RESULTS = 15;
 
 async function authenticate(authorization) {
   if (!authorization?.startsWith('Bearer ')) return false;
-  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
-  const supabaseUrl = process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  if (!anonKey) return false;
+  const config = readSupabaseApiConfig();
+  if (!config.hasPublicConfig) return false;
 
-  const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { authorization, apikey: anonKey },
+  const authResponse = await fetch(`${config.url}/auth/v1/user`, {
+    headers: { authorization, apikey: config.publicKey },
+    signal: AbortSignal.timeout(8_000),
   });
   return authResponse.ok;
 }
@@ -38,13 +43,6 @@ function moneyRange(record = {}) {
   return '';
 }
 
-function daysUntil(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return Math.ceil((date.getTime() - Date.now()) / 86_400_000);
-}
-
 async function fetchGrantDetail(hit) {
   try {
     const detailResponse = await fetch(GRANTS_DETAIL_URL, {
@@ -60,7 +58,8 @@ async function fetchGrantDetail(hit) {
     const eligibility = (record.applicantTypes || []).map((item) => item.description).filter(Boolean);
     const instruments = (record.fundingInstruments || []).map((item) => item.description).filter(Boolean);
     const deadline = hit.closeDate || detail.originalDueDateDesc || record.responseDateDesc || '';
-    const deadlineDays = daysUntil(deadline);
+    const openDate = hit.openDate || record.postingDate || '';
+    const status = hit.oppStatus || '';
 
     return {
       id: String(hit.id),
@@ -71,23 +70,17 @@ async function fetchGrantDetail(hit) {
       eligibility: eligibility.join('; '),
       amount: moneyRange(record),
       deadline,
-      deadline_days: deadlineDays,
-      open_date: hit.openDate || record.postingDate || '',
-      status: hit.oppStatus || '',
+      open_date: openDate,
+      status,
       agency: hit.agency || hit.agencyName || record.agencyName || detail.agencyDetails?.agencyName || '',
       instruments,
       categories: (record.fundingActivityCategories || []).map((item) => item.description).filter(Boolean),
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: (() => {
-        const opened = daysUntil(hit.openDate);
-        return opened !== null && opened <= 0 && opened >= -30;
-      })(),
+      ...fundingDateSignals({ deadline, open_date: openDate, status, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   } catch {
-    const deadlineDays = daysUntil(hit.closeDate);
     return {
       id: String(hit.id),
       source_id: hit.number || String(hit.id),
@@ -97,7 +90,6 @@ async function fetchGrantDetail(hit) {
       eligibility: '',
       amount: '',
       deadline: hit.closeDate || '',
-      deadline_days: deadlineDays,
       open_date: hit.openDate || '',
       status: hit.oppStatus || '',
       agency: hit.agency || hit.agencyName || '',
@@ -105,17 +97,115 @@ async function fetchGrantDetail(hit) {
       categories: [],
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: false,
+      ...fundingDateSignals({ deadline: hit.closeDate, open_date: hit.openDate, status: hit.oppStatus, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   }
 }
 
+function euText(value) {
+  if (typeof value === 'string') {
+    const clean = plainText(value);
+    if (clean.startsWith('[')) {
+      try { return euText(JSON.parse(clean)); } catch { /* Keep the source string when it is not JSON. */ }
+    }
+    return clean;
+  }
+  if (typeof value === 'number') return plainText(String(value));
+  if (Array.isArray(value)) return value.map(euText).filter(Boolean).join('; ');
+  if (value && typeof value === 'object') {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        const text = euText(item);
+        return text ? `${plainText(key)}: ${text}` : '';
+      })
+      .filter(Boolean)
+      .join('; ');
+  }
+  return '';
+}
+
+function euCall(item) {
+  // SEDIA has changed field casing between portal releases. Keep source facts
+  // and links verbatim where possible; unknown fields remain explicitly empty.
+  const data = item?.metadata || (item?.content && typeof item.content === 'object' ? item.content : {}) || {};
+  const read = (...keys) => {
+    for (const key of keys) {
+      const value = data[key] ?? item?.[key];
+      const text = euText(value);
+      if (text) return text;
+    }
+    return '';
+  };
+  const identifier = read('identifier', 'callIdentifier', 'topicIdentifier', 'reference');
+  // Never create a record identity from a generic directory URL or untrusted link.
+  const stableIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(identifier) ? identifier : '';
+  const providerId = read('id');
+  const providerUrl = read('webLink', 'callUrl');
+  const fallbackId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(providerId) ? providerId : '';
+  const sourceUrl = stableIdentifier
+    ? `https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/${encodeURIComponent(stableIdentifier)}`
+    : isSafeFundingSourceUrl(providerUrl) && /^https:\/\/ec\.europa\.eu\/info\/funding-tenders\/opportunities\/portal\/screen\/opportunities\/topic-details\/[A-Za-z0-9._-]+\/?$/.test(providerUrl) ? providerUrl : '';
+  if ((!stableIdentifier && !fallbackId) || !sourceUrl) return null;
+  const rawStatus = read('status');
+  const status = ({ '31094501': 'Open', '31094502': 'Closed', '31094503': 'Forthcoming' })[rawStatus] || rawStatus || 'Unknown';
+  const title = read('title', 'callTitle', 'topicTitle') || euText(item?.content) || 'Untitled EU funding opportunity';
+  const programme = read('programmeName', 'programme') || (/^HORIZON/i.test(identifier) ? 'Horizon Europe' : 'European Commission');
+  const deadline = read('deadlineDate', 'deadline', 'submissionDeadline');
+  const openDate = read('openingDate', 'openDate', 'publicationDate');
+  return {
+    id: `eu:${stableIdentifier || fallbackId}`,
+    source_id: stableIdentifier || fallbackId,
+    title,
+    type: 'call',
+    description: read('description', 'objective', 'scope', 'summary') || euText(item?.summary),
+    eligibility: read('eligibility', 'eligibleApplicants', 'eligibleBeneficiaries', 'conditions'),
+    amount: read('budget', 'topicBudget', 'maxGrantAmount', 'callBudget'),
+    deadline,
+    open_date: openDate,
+    ...fundingDateSignals({ deadline, open_date: openDate, status }),
+    status,
+    agency: programme,
+    country: read('country', 'geographicalZone', 'countries'),
+    categories: [read('keywords', 'subject', 'programmeDivision')].filter(Boolean),
+    source: 'EU Funding & Tenders Portal',
+    source_url: sourceUrl,
+    retrieved_at: new Date().toISOString(),
+  };
+}
+
+async function searchEuCalls(query, limit) {
+  const form = new FormData();
+  form.append('query', new Blob([JSON.stringify({
+    bool: { must: [{ terms: { type: ['1'] } }, { terms: { status: ['31094501'] } }] },
+  })], { type: 'application/json' }), 'query.json');
+  const url = `${EU_SEARCH_URL}${encodeURIComponent(query)}&pageSize=${limit}&pageNumber=1&sortBy=relevance`;
+  const result = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(12_000) });
+  if (!result.ok) throw new Error(`EU Portal request failed: ${result.status}`);
+  const payload = await result.json();
+  const raw = euSearchRows(payload);
+  const mapped = raw.map(euCall);
+  // A nonempty response with no safely identified calls is not a successful empty search.
+  if (raw.length && mapped.every(call => !call)) throw new Error('EU portal records lacked a verifiable identifier and official topic link.');
+  const counts = new Map();
+  for (const call of mapped) if (call) counts.set(call.id, (counts.get(call.id) || 0) + 1);
+  const items = mapped.filter(call => call && counts.get(call.id) === 1);
+  // Surface partial provider records explicitly rather than quietly claiming completeness.
+  return { items: items.slice(0, limit), partial: items.length !== raw.length };
+}
+
 export default async function handler(request, response) {
+  if (applyCors(request, response, ["GET"])) return;
   if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
     return response.status(405).json({ error: 'Method not allowed.' });
+  }
+
+  if (!readSupabaseApiConfig().hasPublicConfig) {
+    return response.status(503).json({
+      error: 'Funding search is awaiting verified authentication configuration.',
+      code: 'SUPABASE_NOT_CONFIGURED',
+    });
   }
 
   try {
@@ -129,7 +219,8 @@ export default async function handler(request, response) {
     const requestedLimit = Number(request.query?.limit || 12);
     const limit = Math.min(MAX_RESULTS, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 12));
 
-    const searchResponse = await fetch(GRANTS_SEARCH_URL, {
+    const providers = await Promise.allSettled([
+      fetch(GRANTS_SEARCH_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -138,27 +229,26 @@ export default async function handler(request, response) {
         oppStatuses: 'forecasted|posted',
       }),
       signal: AbortSignal.timeout(12_000),
-    });
-
-    if (!searchResponse.ok) {
-      return response.status(502).json({ error: 'The official funding source is temporarily unavailable.' });
-    }
-
-    const searchPayload = await searchResponse.json();
-    if (searchPayload?.errorcode !== 0) {
-      return response.status(502).json({ error: 'The official funding source rejected the search.' });
-    }
-
-    const hits = searchPayload?.data?.oppHits || [];
-    const items = await Promise.all(hits.slice(0, limit).map(fetchGrantDetail));
+      }).then(async (r) => {
+        if (!r.ok) throw new Error(`Grants.gov request failed: ${r.status}`);
+        const payload = await r.json();
+        return Promise.all(grantsSearchRows(payload).slice(0, limit).map(fetchGrantDetail));
+      }),
+      searchEuCalls(query, limit),
+    ]);
+    const items = [...(providers[0].status === 'fulfilled' ? providers[0].value : []), ...(providers[1].status === 'fulfilled' ? providers[1].value.items : [])];
+    const sources = providers.flatMap((result, index) => result.status === 'fulfilled' ? [index === 0 ? 'Grants.gov' : 'EU Funding & Tenders Portal'] : []);
+    if (!sources.length) return response.status(502).json({ error: 'Official funding sources are temporarily unavailable.' });
+    const failures = providers.filter((result) => result.status === 'rejected').length;
 
     response.setHeader('Cache-Control', 'private, max-age=300');
     return response.status(200).json({
       query,
-      source: 'Grants.gov',
+      source: sources.join(' + '),
       source_url: 'https://www.grants.gov/search-grants',
       retrieved_at: new Date().toISOString(),
-      hit_count: Number(searchPayload?.data?.hitCount || items.length),
+      hit_count: items.length,
+      partial_results: failures > 0 || (providers[1].status === 'fulfilled' && providers[1].value.partial),
       items,
     });
   } catch (error) {

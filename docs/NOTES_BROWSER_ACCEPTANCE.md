@@ -1,0 +1,3 @@
+# Notes download browser regression
+
+The existing synthetic authenticated Product Quality browser suite now exercises the portable notes export after first-save, second revision and reload. The saved note is tagged and the visible tag filter limits export to that note. The test dismisses the confirmation once, then confirms and reads the actual browser download. It verifies filename, JSON format, one exact saved record, version, timestamp and absence of unrelated note content, note ID and account ID. It verifies that the saved record remains unchanged. This test is source syntax checked only until CI executes it. Hosted acceptance remains separate; no production account or external service is contacted by the new test.

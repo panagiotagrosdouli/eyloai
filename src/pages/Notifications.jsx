@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, CheckCheck, ExternalLink, Trash2 } from 'lucide-react';
 import { monitoringStore } from '@/lib/monitoring-service';
+import { useAuth } from '@/lib/AuthContext';
+import { isRadarCacheOwner, RADAR_OWNER_KEY } from '@/lib/auth/privateRadarCache.mjs';
+import { notificationSyncMessage } from '@/lib/notification-sync-status.mjs';
+import { safeMonitoringSourceUrl } from '@/lib/monitoring-records.mjs';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -12,45 +16,70 @@ const FILTERS = [
 ];
 
 export default function Notifications() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to view your private notifications.</div>;
+  return <OwnedNotifications key={user.id} ownerId={user.id} />;
+}
+
+function OwnedNotifications({ ownerId }) {
   const [items, setItems] = useState([]);
+  const [cacheReady, setCacheReady] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [syncMessage, setSyncMessage] = useState('');
 
   useEffect(() => {
-    const refresh = () => setItems(monitoringStore.notifications());
+    const refresh = () => {
+      let ready = false;
+      try { ready = isRadarCacheOwner(localStorage, ownerId); } catch { /* Storage is unavailable. */ }
+      setCacheReady(ready);
+      setItems(ready ? monitoringStore.notifications() : []);
+      setSyncMessage(ready ? notificationSyncMessage(monitoringStore.syncStatus()) : 'Private notification cache is unavailable for this account.');
+    };
     refresh();
-    return monitoringStore.subscribe(refresh);
-  }, []);
+    const unsubscribe = monitoringStore.subscribe(refresh, ownerId);
+    const onStorage = event => {
+      if (!event.key || event.key === RADAR_OWNER_KEY || event.key === 'eylo_notifications_v1') refresh();
+      if (!event.key || event.key === RADAR_OWNER_KEY) void monitoringStore.hydrate(ownerId);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => { unsubscribe(); window.removeEventListener('storage', onStorage); };
+  }, [ownerId]);
 
   const visibleItems = useMemo(() => items.filter(item => {
-    if (item.dismissed) return false;
+    if (!cacheReady || item.dismissed) return false;
     if (filter === 'unread') return !item.read;
     if (filter === 'all') return true;
     return item.type === filter;
-  }), [filter, items]);
+  }), [filter, items, cacheReady]);
 
-  const unreadCount = items.filter(item => !item.dismissed && !item.read).length;
+  const unreadCount = cacheReady ? items.filter(item => !item.dismissed && !item.read).length : 0;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
+    <div className="eylo-page max-w-4xl">
       <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div><h1 className="font-heading text-2xl font-bold">Notifications</h1><p className="text-xs text-muted-foreground">{unreadCount} unread</p></div>
+        <div><h1 className="eylo-page-heading">Notifications</h1><p className="text-xs text-muted-foreground">{unreadCount} unread</p></div>
         <button
           type="button"
-          onClick={() => monitoringStore.markAllRead()}
-          disabled={unreadCount === 0}
+          onClick={() => monitoringStore.markAllRead(ownerId)}
+          disabled={!cacheReady || unreadCount === 0}
           className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
         >
-          <CheckCheck size={13} /> Clear
+          <CheckCheck size={13} /> Mark all as read
         </button>
       </header>
 
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Notification filters">
+      {syncMessage && (
+        <p role="status" aria-live="polite" className="mb-4 rounded-xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+          {syncMessage}
+        </p>
+      )}
+
+      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Notification filters">
         {FILTERS.map(option => (
           <button
             key={option.id}
             type="button"
-            role="tab"
-            aria-selected={filter === option.id}
+            aria-pressed={filter === option.id}
             onClick={() => setFilter(option.id)}
             className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium ${filter === option.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
           >
@@ -65,7 +94,7 @@ export default function Notifications() {
             <div className="flex gap-4">
               <button
                 type="button"
-                onClick={() => monitoringStore.markNotification(item.id, { read: true })}
+                onClick={() => monitoringStore.markNotification(item.id, { read: true }, ownerId)}
                 className="min-w-0 flex-1 text-left"
                 aria-label={`Mark ${item.title} as read`}
               >
@@ -74,12 +103,15 @@ export default function Notifications() {
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">{item.description}</p>
               </button>
               <div className="flex shrink-0 items-start gap-1">
-                {item.sourceUrl && (
+                {safeMonitoringSourceUrl(item.sourceUrl) && (
                   <a
-                    href={item.sourceUrl}
+                    href={safeMonitoringSourceUrl(item.sourceUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => monitoringStore.markNotification(item.id, { read: true })}
+                    onClick={event => {
+                      try { if (!isRadarCacheOwner(localStorage, ownerId)) { event.preventDefault(); return; } } catch { event.preventDefault(); return; }
+                      monitoringStore.markNotification(item.id, { read: true }, ownerId);
+                    }}
                     className="rounded-lg p-2 text-primary hover:bg-primary/10"
                     aria-label={`Open source for ${item.title}`}
                   >
@@ -88,7 +120,7 @@ export default function Notifications() {
                 )}
                 <button
                   type="button"
-                  onClick={() => monitoringStore.markNotification(item.id, { dismissed: true, read: true })}
+                  onClick={() => monitoringStore.markNotification(item.id, { dismissed: true, read: true }, ownerId)}
                   className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
                   aria-label={`Dismiss ${item.title}`}
                 >
@@ -99,7 +131,7 @@ export default function Notifications() {
           </article>
         ))}
 
-        {visibleItems.length === 0 && (
+        {cacheReady && visibleItems.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border px-5 py-14 text-center">
             <Bell size={22} className="mx-auto text-muted-foreground/50" />
             <p className="mt-3 text-sm font-medium">No notifications in this view</p>

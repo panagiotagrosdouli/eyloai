@@ -28,14 +28,18 @@ export default function ForgotPassword() {
 
   const onSubmit = async ({ email }) => {
     setFormError("");
-    const resetUrl = new URL("/reset-password", window.location.origin);
+    const resetUrl = new URL(`${import.meta.env.BASE_URL}reset-password`, window.location.origin);
     resetUrl.searchParams.set("from", destination);
-    const result = await resetPassword(email, resetUrl.toString());
-    if (!result.ok) {
-      setFormError(result.error.message);
-      return;
+    try {
+      const result = await resetPassword(email, resetUrl.toString());
+      if (!result.ok) {
+        setFormError(result.error?.message || "The recovery email could not be sent. Please retry.");
+        return;
+      }
+      setSent(true);
+    } catch {
+      setFormError("The recovery email could not be sent. Check your connection and retry.");
     }
-    setSent(true);
   };
 
   return (
@@ -44,14 +48,14 @@ export default function ForgotPassword() {
       title="Recover workspace access"
       subtitle="Request a secure link to choose a new password."
       footer={
-        <Link to={loginHref} className="font-medium text-cyan-300 hover:underline">
+        <Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">
           <ArrowLeft className="mr-1 inline h-3 w-3" />Back to sign in
         </Link>
       }
     >
       {sent ? (
         <div role="status" className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.05] p-4 text-sm leading-6 text-emerald-100">
-          If an account exists with that email, a password-reset link will arrive shortly. This message is intentionally the same for every address.
+          Your request was accepted. If an account exists, check your inbox and spam for a recovery link. EYLO cannot confirm delivery; retry later if it does not arrive. This message is the same for every address.
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -62,14 +66,14 @@ export default function ForgotPassword() {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-slate-300">Email address</Label>
+            <Label htmlFor="email" className="text-[var(--company-ink)]">Email address</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <Input id="email" type="email" autoComplete="email" autoFocus placeholder="you@example.com"
-                className="h-12 border-white/10 bg-white/[0.025] pl-10 text-white"
+                className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
                 aria-invalid={Boolean(errors.email)} disabled={isSubmitting} {...register("email")} />
             </div>
-            {errors.email && <p role="alert" className="text-xs text-red-300">{errors.email.message}</p>}
+            {errors.email && <p role="alert" className="text-xs text-[var(--company-error)]">{errors.email.message}</p>}
           </div>
 
           <Button type="submit" className="h-12 w-full font-semibold" disabled={isSubmitting}>

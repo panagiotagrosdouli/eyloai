@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { EyraOrb } from '@/components/brand/BrandLogo';
+import React, { lazy, Suspense, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapers } from '@/lib/eyra-api';
 import { ArrowLeft, Video, Sparkles, Edit2, Trash2, Users, Calendar, Clock, FileText, CheckSquare, CalendarPlus } from 'lucide-react';
@@ -6,17 +7,26 @@ import { useToast } from '@/components/ui/use-toast';
 import MeetingForm from './MeetingForm';
 import ReactMarkdown from 'react-markdown';
 import moment from 'moment';
+import { createMeetingCalendarDraft } from '@/lib/meeting-invitation';
+import { normalizeMeetingLink } from '@/lib/meeting-links.mjs';
 
 const TABS = ['Overview', 'EYRA Prep', 'Notes & Debrief'];
+const MeetingRoom = lazy(() => import('./MeetingRoom'));
 
-export default function MeetingDetail({ meeting, projects, onBack, onSave, onDelete, onUpdate }) {
+export default function MeetingDetail({ meeting, projects, onBack, onSave, onDelete, onUpdate, autoJoin = false, autoAction = 'start' }) {
   const [tab, setTab] = useState('Overview');
+  const [inAppCall, setInAppCall] = useState(autoJoin);
+  const [roomAction, setRoomAction] = useState(autoJoin ? autoAction : 'join');
+  let meetingLink = '';
+  try { meetingLink = normalizeMeetingLink(meeting.meeting_link); } catch { /* Invalid saved URLs stay inert. */ }
   const [editing, setEditing] = useState(false);
   const [loadingPrep, setLoadingPrep] = useState(false);
   const [loadingDebrief, setLoadingDebrief] = useState(false);
   const [notes, setNotes] = useState(meeting.notes || '');
   const [transcription, setTranscription] = useState(meeting.transcription || '');
   const [savingNotes, setSavingNotes] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteError, setInviteError] = useState('');
   const { toast } = useToast();
 
   const generatePrep = async () => {
@@ -144,19 +154,69 @@ Be concise and actionable.`,
       action: 'TEMPLATE',
       text: meeting.title || 'EYLO meeting',
       dates: `${start}/${end}`,
-      details: [meeting.agenda, meeting.meeting_link].filter(Boolean).join('\n\n'),
-      location: meeting.meeting_link || '',
+      details: [meeting.agenda, meetingLink].filter(Boolean).join('\n\n'),
+      location: meetingLink,
     });
     return `https://calendar.google.com/calendar/render?${params}`;
   })();
 
+  const downloadMeetingProposal = () => {
+    try {
+      const content = createMeetingCalendarDraft(meeting);
+      const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'eylo-meeting-proposal.ics';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      toast({ title: 'Tentative calendar proposal downloaded', description: 'Share it yourself. This does not invite or confirm anyone.' });
+    } catch (error) {
+      toast({ title: 'Calendar export failed', description: error?.message || 'Set a valid date and time.', variant: 'destructive' });
+    }
+  };
+
+  const prepareInvitation = () => {
+    const address = inviteEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setInviteError('Enter a verified recipient email address.');
+      return;
+    }
+    if (!meeting.date || !meeting.time) {
+      setInviteError('Set a meeting date and time before preparing the invitation.');
+      return;
+    }
+    setInviteError('');
+    const subject = `Meeting request: ${meeting.title || 'EYLO research discussion'}`;
+    const body = [
+      'Hello,',
+      '',
+      'Would you be available for the following proposed research meeting?',
+      `Topic: ${meeting.title || 'Research discussion'}`,
+      `Proposed date: ${meeting.date} at ${meeting.time} (please confirm your time zone)`,
+      `Duration: ${meeting.duration_minutes || 60} minutes`,
+      meeting.agenda ? `Agenda: ${meeting.agenda}` : '',
+      meetingLink ? `Proposed call link: ${meetingLink}` : '',
+      '',
+      'Please reply to confirm or suggest another time. This is a request, not a confirmed booking.',
+      '',
+      'Best regards',
+    ].filter((line, index) => line || index < 2).join('\n');
+    window.location.href = `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
   const saveNotes = async () => {
     setSavingNotes(true);
-    await base44.entities.Meeting.update(meeting.id, { notes, transcription });
-    meeting.notes = notes;
-    meeting.transcription = transcription;
-    setSavingNotes(false);
-    toast({ title: 'Notes saved' });
+    try {
+      await base44.entities.Meeting.update(meeting.id, { notes, transcription });
+      meeting.notes = notes;
+      meeting.transcription = transcription;
+      toast({ title: 'Notes saved' });
+      onUpdate();
+    } catch (error) {
+      toast({ title: 'Notes could not be saved', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+    } finally {
+      setSavingNotes(false);
+    }
   };
 
   if (editing) {
@@ -178,6 +238,8 @@ Be concise and actionable.`,
       <button onClick={onBack} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
         <ArrowLeft size={14} /> Back to Meetings
       </button>
+
+      {inAppCall && <Suspense fallback={<div role="status" className="fixed inset-0 z-[100] flex items-center justify-center bg-background text-sm text-muted-foreground">Loading EYLO meeting…</div>}><MeetingRoom meeting={meeting} action={roomAction} onClose={() => setInAppCall(false)} onUpdate={onUpdate} /></Suspense>}
 
       {/* Header */}
       <div className="p-5 rounded-2xl border border-border bg-card mb-5">
@@ -221,10 +283,15 @@ Be concise and actionable.`,
                 <CalendarPlus size={12} /> Add to Calendar
               </a>
             )}
-            {meeting.meeting_link && (
-              <a href={meeting.meeting_link} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg eyra-gradient text-white text-xs font-semibold hover:opacity-90 transition-opacity">
-                <Video size={12} /> Join Call
+            <button type="button" onClick={() => { setRoomAction(meeting.native_status === 'live' ? 'join' : 'start'); setInAppCall(true); }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg eyra-gradient text-white text-xs font-semibold hover:opacity-90 transition-opacity">
+              <Video size={12} /> {meeting.native_status === 'live' ? 'Join EYLO meeting' : 'Start EYLO meeting'}
+            </button>
+            {meetingLink && (
+              <a href={meetingLink} target="_blank" rel="noopener noreferrer"
+                aria-label={`Open external meeting room for ${meeting.title} (opens in a new tab)`}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-semibold hover:bg-secondary">
+                <Video size={12} aria-hidden="true" /> Open call externally
               </a>
             )}
             <button onClick={() => setEditing(true)} className="p-2 rounded-lg hover:bg-secondary transition-colors">
@@ -237,6 +304,24 @@ Be concise and actionable.`,
           </div>
         </div>
       </div>
+
+      {meetingLink && <p role="note" className="mb-5 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs leading-5 text-muted-foreground">This meeting has a historical external link. It remains available below for compatibility; new calls start inside EYLO.</p>}
+
+      {meeting.call_type === 'phd_supervision' && (
+        <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <p className="text-xs font-semibold">PhD supervisor invitation</p>
+          <p className="mt-1 text-sm">
+            {meeting.invitation_status === 'accepted' ? 'Recipient accepted — recorded manually by you' :
+              meeting.invitation_status === 'declined' ? 'Recipient declined — recorded manually by you' :
+              meeting.invitation_status === 'awaiting_reply' ? 'Awaiting recipient reply — marked sent by you' :
+              'Draft only — no request has been sent through EYLO'}
+          </p>
+          {meeting.invitation_status === 'accepted' && meeting.confirmation_reference && (
+            <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">Your confirmation record: {meeting.confirmation_reference}</p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">Meeting invitations and acceptance are not automatically verified. Update this status using Edit after you receive a reply.</p>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border/60 mb-5">
@@ -251,6 +336,21 @@ Be concise and actionable.`,
       {/* Overview */}
       {tab === 'Overview' && (
         <div className="space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4">
+            <h2 className="text-sm font-semibold">Request a meeting by email</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Verify the recipient's official email address. This opens your email app with a draft; EYLO does not send the message or claim the researcher accepted.</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input type="email" aria-label="Verified recipient email" value={inviteEmail}
+                onChange={event => { setInviteEmail(event.target.value); setInviteError(''); }}
+                placeholder="professor@university.edu" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+              <button type="button" onClick={downloadMeetingProposal}
+                className="rounded-lg border border-border px-4 py-2 text-xs font-semibold">Download calendar proposal (.ics)</button>
+              <button type="button" onClick={prepareInvitation}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Prepare invitation email</button>
+            </div>
+            {inviteError && <p role="alert" className="mt-2 text-xs text-destructive">{inviteError}</p>}
+            <p className="mt-2 text-[11px] text-muted-foreground">Status: proposed only. Confirm the meeting directly with the recipient before treating it as accepted.</p>
+          </section>
           {meeting.agenda && (
             <div className="p-4 rounded-xl border border-border bg-card">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
@@ -293,7 +393,7 @@ Be concise and actionable.`,
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <img src="/brand/eyra.png" alt="EYRA" className="w-5 h-5 object-contain" />
+                <EyraOrb className="w-5 h-5 rounded-md" decorative={false} />
               </div>
               <div>
                 <p className="text-sm font-semibold">EYRA Pre-Meeting Brief</p>
@@ -317,8 +417,8 @@ Be concise and actionable.`,
           )}
 
           {meeting.eyra_prep && !loadingPrep && (
-            <div className="p-5 rounded-xl border border-primary/20 bg-primary/5">
-              <ReactMarkdown className="text-sm prose prose-sm prose-invert max-w-none">{meeting.eyra_prep}</ReactMarkdown>
+            <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 text-sm prose prose-sm prose-invert max-w-none">
+              <ReactMarkdown>{meeting.eyra_prep}</ReactMarkdown>
             </div>
           )}
 
@@ -374,11 +474,11 @@ Be concise and actionable.`,
           )}
 
           {meeting.summary && !loadingDebrief && (
-            <div className="p-5 rounded-xl border border-primary/20 bg-primary/5">
+            <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 text-sm prose prose-sm prose-invert max-w-none">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-primary mb-3 flex items-center gap-1.5">
                 <Sparkles size={10} /> EYRA Debrief
               </p>
-              <ReactMarkdown className="text-sm prose prose-sm prose-invert max-w-none">{meeting.summary}</ReactMarkdown>
+              <ReactMarkdown>{meeting.summary}</ReactMarkdown>
             </div>
           )}
         </div>

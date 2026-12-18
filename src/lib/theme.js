@@ -14,18 +14,22 @@ export function applyTheme(theme) {
     root.classList.remove('dark');
     root.classList.add('light');
   } else {
-    // dark (default)
+    // Dark remains available as an explicit preference.
     root.classList.remove('light');
     root.classList.add('dark');
   }
-  localStorage.setItem('eylo_theme', theme);
+  // Native controls and the mobile browser chrome should match EYLO's palette.
+  const isDark = root.classList.contains('dark');
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#101d2c' : '#ffffff');
+  try { localStorage.setItem('eylo_theme', theme); } catch { /* Display still works when browser storage is unavailable. */ }
 }
 
 export function initTheme() {
   const stored = localStorage.getItem('eylo_prefs');
-  let theme = 'dark';
+  let theme = 'system';
   if (stored) {
-    try { theme = JSON.parse(stored).theme || 'dark'; } catch {}
+    try { theme = JSON.parse(stored).theme || 'system'; } catch {}
   }
   applyTheme(theme);
 

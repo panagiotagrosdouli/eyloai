@@ -1,3 +1,4 @@
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapers } from '@/lib/eyra-api';
@@ -42,6 +43,7 @@ export default function ImpactPredictor() {
   const [prediction, setPrediction] = useState(null);
   const [loading, setLoading] = useState(false);
   const [evidenceCount, setEvidenceCount] = useState(0);
+  const [evidenceRecords, setEvidenceRecords] = useState([]);
   const [analysisError, setAnalysisError] = useState('');
 
   const predict = async (q) => {
@@ -50,12 +52,14 @@ export default function ImpactPredictor() {
     setQuery(searchQuery);
     setLoading(true);
     setPrediction(null);
+    setEvidenceRecords([]);
     setAnalysisError('');
 
     const typeLabel = PREDICT_TYPES.find(t => t.key === predictType)?.label || 'Impact';
 
     try {
       const papers = await searchAllPapers(searchQuery);
+      setEvidenceRecords(papers.slice(0, 10));
       setEvidenceCount(papers.length);
       const evidenceContext = papers.slice(0, 10).map((paper, index) =>
         `[P${index + 1}] "${paper.title}" — ${paper.authors || 'Unknown'} (${paper.year || 'n/a'}) — ${paper.cited_by_count || 0} citations — ${paper.url}`
@@ -149,10 +153,11 @@ Return:
   const scoreColor = (s) => s >= 70 ? '#22c55e' : s >= 50 ? 'hsl(199,100%,55%)' : s >= 35 ? '#f59e0b' : '#ef4444';
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="eylo-page">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="font-heading font-black text-2xl sm:text-3xl text-foreground">Impact Review</h1>
+        <h1 className="eylo-page-heading">Impact Review</h1>
+        {prediction && <button type="button" onClick={() => downloadResearchReport({ tool: 'impact-review', query, analysis: prediction, sources: evidenceRecords, caveat: 'Scores are model judgements, not calibrated probabilities.' })} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Export research report (JSON)</button>}
       </div>
 
       <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] text-muted-foreground">
@@ -197,7 +202,7 @@ Return:
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
           </div>
-          <button type="submit" disabled={!query.trim() || loading} className="flex items-center gap-2 px-6 py-3 rounded-xl eyra-gradient text-white text-sm font-semibold disabled:opacity-40">
+          <button type="submit" disabled={!query.trim() || loading} className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40">
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Target size={14} />}
             Assess
           </button>
@@ -215,7 +220,7 @@ Return:
 
       {loading && (
         <div className="flex flex-col items-center justify-center py-20">
-          <div className="w-16 h-16 rounded-2xl eyra-gradient flex items-center justify-center mb-5 animate-pulse-glow">
+          <div className="w-16 h-16 rounded-2xl eyra-gradient flex items-center justify-center mb-5 ">
             <Brain size={26} className="text-white" />
           </div>
           <p className="text-sm font-semibold mb-1">EYRA is assessing evidence and execution readiness...</p>

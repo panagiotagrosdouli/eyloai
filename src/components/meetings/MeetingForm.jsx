@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { X, Link2 } from 'lucide-react';
+import { X } from 'lucide-react';
+import { normalizeMeetingLink } from '@/lib/meeting-links.mjs';
 
 const CALL_TYPES = [
   { value: 'project_meeting', label: 'Project Meeting' },
   { value: 'research_discussion', label: 'Research Discussion' },
+  { value: 'phd_supervision', label: 'Potential PhD Supervision Discussion' },
   { value: 'collaboration_call', label: 'Collaboration Call' },
   { value: 'mentor_call', label: 'Mentor Call' },
   { value: 'funding_preparation', label: 'Funding Preparation' },
@@ -33,9 +35,13 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
     meeting_link: '',
     notes: '',
     status: 'scheduled',
+    invitation_status: 'not_sent',
+    confirmation_reference: '',
+    native_video: true,
     ...initial,
   });
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
 
@@ -45,27 +51,39 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
     set('project_title', proj?.title || '');
   };
 
-  const createVideoRoom = () => {
-    const randomPart = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const roomName = `eylo-${randomPart}`.replace(/[^a-zA-Z0-9-]/g, '');
-    set('meeting_link', `https://meet.jit.si/${roomName}`);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    await onSave(form);
-    setSaving(false);
+    setError('');
+    try {
+      if (form.call_type === 'phd_supervision' && form.invitation_status === 'accepted' && !String(form.confirmation_reference || '').trim()) {
+        throw new Error('Record how the recipient confirmed the meeting before marking it accepted.');
+      }
+      await onSave({
+        ...form,
+        title: form.title.trim(),
+        meeting_link: normalizeMeetingLink(form.meeting_link),
+        duration_minutes: Math.min(1440, Math.max(1, Number(form.duration_minutes) || 60)),
+      });
+    } catch (saveError) {
+      setError(saveError?.message || 'The meeting could not be saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} className="bg-card border border-border rounded-2xl p-6 space-y-4">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="font-heading font-bold text-base">{initial.id ? 'Edit Meeting' : 'Schedule a Meeting'}</h2>
+        <h2 className="font-heading font-bold text-base">{initial.id ? 'Edit Meeting Plan' : 'Plan a Meeting'}</h2>
         <button type="button" onClick={onCancel} className="p-1.5 rounded-lg hover:bg-secondary transition-colors">
           <X size={15} className="text-muted-foreground" />
         </button>
       </div>
+
+      <p className="-mt-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">Saving creates a personal plan in your EYLO workspace. It does not send invitations or confirm participant availability.</p>
+
+      {error && <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-200">{error}</div>}
 
       {/* Title */}
       <div>
@@ -108,10 +126,43 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
         </div>
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Duration (min)</label>
-          <input type="number" value={form.duration_minutes} onChange={e => set('duration_minutes', Number(e.target.value))}
+          <input type="number" min="1" max="1440" value={form.duration_minutes} onChange={e => set('duration_minutes', e.target.value === '' ? '' : Number(e.target.value))}
             className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
         </div>
       </div>
+
+      <div>
+        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Personal plan status</label>
+        <select value={form.status || 'scheduled'} onChange={e => set('status', e.target.value)}
+          className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
+          <option value="scheduled">Planned</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+
+      {form.call_type === 'phd_supervision' && (
+        <div className="rounded-xl border border-border p-3">
+          <label className="mb-1 block text-xs font-semibold">Supervisor invitation status (manually tracked)</label>
+          <select value={form.invitation_status || 'not_sent'} onChange={e => set('invitation_status', e.target.value)}
+            className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-sm">
+            <option value="not_sent">Draft only — not sent</option>
+            <option value="awaiting_reply">I sent the request — awaiting reply</option>
+            <option value="accepted">Recipient explicitly accepted</option>
+            <option value="declined">Recipient declined</option>
+          </select>
+          {form.invitation_status === 'accepted' && (
+            <div className="mt-3">
+              <label className="mb-1 block text-xs font-medium">Confirmation reference *</label>
+              <textarea required value={form.confirmation_reference || ''} onChange={e => set('confirmation_reference', e.target.value.slice(0, 1000))}
+                rows={2} placeholder="e.g. Professor confirmed by email on 2026-10-17. Do not paste private email contents."
+                className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-sm" />
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">Only mark accepted after receiving a direct confirmation. EYLO cannot verify replies automatically.</p>
+        </div>
+      )}
 
       {/* Participants */}
       <div>
@@ -121,19 +172,13 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
           className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
       </div>
 
-      {/* Meeting Link */}
+      {/* Historical external meeting link */}
       <div>
-        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Meeting Link (Zoom / Meet / Teams)</label>
-        <div className="flex gap-2">
-          <input type="url" value={form.meeting_link} onChange={e => set('meeting_link', e.target.value)}
-            placeholder="https://meet.google.com/..."
-            className="min-w-0 flex-1 px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
-          <button type="button" onClick={createVideoRoom}
-            className="flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10">
-            <Link2 size={12} /> Create room
-          </button>
-        </div>
-        <p className="mt-1 text-[10px] text-muted-foreground">Creates a unique Jitsi video room, or paste an existing Zoom, Meet, or Teams link.</p>
+        <p className="mb-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-muted-foreground">This meeting can use EYLO's native, access-controlled video room. The media service must be configured before calls can connect. Existing external links remain available for historical plans.</p>
+        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Historical external meeting link (optional)</label>
+        <input type="url" value={form.meeting_link} onChange={e => set('meeting_link', e.target.value)}
+          placeholder="https://provider.example/meeting"
+          className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
       </div>
 
       {/* Agenda */}
@@ -147,7 +192,7 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
       <div className="flex gap-3 pt-2">
         <button type="submit" disabled={saving}
           className="flex-1 py-2.5 rounded-xl eyra-gradient text-white text-sm font-semibold disabled:opacity-50 hover:opacity-90 transition-opacity">
-          {saving ? 'Saving...' : initial.id ? 'Update Meeting' : 'Schedule Meeting'}
+          {saving ? 'Saving...' : initial.id ? 'Update Meeting Plan' : 'Save Meeting Plan'}
         </button>
         <button type="button" onClick={onCancel}
           className="px-4 py-2.5 rounded-xl border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors">

@@ -1,0 +1,66 @@
+name: EYLO Quality Gate
+
+on:
+  pull_request:
+    branches: [main, feature/research-collaboration-vision]
+  push:
+    branches: [main, feature/unified-premium-workspace]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Only supersede stale work for the same PR. Pushes are isolated by ref/SHA;
+  # manual runs have a unique ID and cannot replace pending push evidence.
+  group: eylo-quality-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'latest' || github.event_name == 'push' && github.sha || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Test release-evidence verifier with network-free fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/integration/test-hermes-release-evidence.py 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo 'PASS: release-evidence verifier fixtures completed.'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate imports, types, lint, tests and production build
+        run: npm run check
+      - name: Verify workspace and EYRA RLS in disposable PostgreSQL
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            python3 scripts/integration/test-local-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
+      - name: Verify preservation and canonical workflows on the observed legacy schema
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            EYLO_SQL_LEGACY_SCHEMA=1 python3 scripts/integration/test-local-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."
+      - name: Verify the exact curated restoration sources without historical core replay
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            EYLO_SQL_RESTORATION_BUNDLE=1 python3 scripts/integration/test-local-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated database step completed."

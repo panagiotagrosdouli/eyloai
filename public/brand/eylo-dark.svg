@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1090" height="320" viewBox="160 365 1090 320" role="img" aria-labelledby="title">
+  <title id="title">EYLO</title>
+  <!-- Vector adaptation of the founder-selected blue wing and geometric wordmark. -->
+  <defs>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00dce5"/><stop offset=".58" stop-color="#0087f5"/><stop offset="1" stop-color="#00d5e9"/></linearGradient>
+  </defs>
+  <path fill="url(#wing)" d="M180 385 326 503Q348 524 370 503L515 385 430 493Q409 518 384 534Q367 546 364 568L349 665 333 568Q330 546 313 534Q287 516 266 492Z"/>
+  <g fill="#e9f2fb">
+    <path d="M529 492H676V512H551V537H664V557H551V582H680V602H529Z"/>
+    <path d="M705 504 716 488 787 535 859 488 871 504 798 552V602H776V552Z"/>
+    <path d="M908 492H930V582H1047V602H908Z"/>
+    <path fill-rule="evenodd" d="M1110 491H1192Q1230 491 1230 530V564Q1230 602 1192 602H1110Q1073 602 1073 564V530Q1073 491 1110 491ZM1110 512Q1095 512 1095 530V564Q1095 582 1110 582H1192Q1208 582 1208 564V530Q1208 512 1192 512Z"/>
+  </g>
+</svg>

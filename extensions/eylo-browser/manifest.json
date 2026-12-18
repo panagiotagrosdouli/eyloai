@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "EYLO Browser — Research Capture",
+  "version": "0.1.0",
+  "description": "Review the current page title or DOI and open EYLO discovery. No background collection.",
+  "permissions": [
+    "activeTab"
+  ],
+  "action": {
+    "default_title": "EYLO Research Capture",
+    "default_popup": "popup.html"
+  }
+}

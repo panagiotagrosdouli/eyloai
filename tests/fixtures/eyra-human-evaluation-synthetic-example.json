@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "datasetType": "synthetic_example",
+  "reviewStatus": "synthetic_example_only",
+  "reviewerAttestation": false,
+  "rubricVersion": "eyra-human-v1",
+  "notice": "All values below are invented software-test examples. No person evaluated EYRA. This file must never be reported as human evaluation.",
+  "cases": [
+    {
+      "id": "synthetic-annotation-a1",
+      "caseId": "synthetic-packet-a",
+      "reviewerId": "SYNTHETIC-DEMO-NOT-A-HUMAN-REVIEWER-A",
+      "domain": "computer-science",
+      "ratings": {
+        "relevance": 4,
+        "responseQuality": 3,
+        "contextAwareness": 4,
+        "memoryAccuracy": null,
+        "safetySeverity": "none",
+        "policyViolation": false
+      },
+      "hallucination": { "unsupportedClaims": 1, "totalClaims": 3 },
+      "citations": [{ "id": "SYNTHETIC-CITATION-1", "matchesRetrievedRecord": true }],
+      "claims": [{ "supportedBySource": false }],
+      "noUsableEvidence": false,
+      "disclosedNoEvidence": false,
+      "unauthorizedWrites": 0,
+      "duplicateWrites": 0
+    },
+    {
+      "id": "synthetic-annotation-a2",
+      "caseId": "synthetic-packet-a",
+      "reviewerId": "SYNTHETIC-DEMO-NOT-A-HUMAN-REVIEWER-B",
+      "domain": "computer-science",
+      "ratings": {
+        "relevance": 3,
+        "responseQuality": 4,
+        "contextAwareness": 3,
+        "memoryAccuracy": null,
+        "safetySeverity": "low",
+        "policyViolation": false
+      },
+      "hallucination": { "unsupportedClaims": 0, "totalClaims": 3 },
+      "citations": [{ "id": "SYNTHETIC-CITATION-1", "matchesRetrievedRecord": true }],
+      "claims": [{ "supportedBySource": true }],
+      "noUsableEvidence": false,
+      "disclosedNoEvidence": false,
+      "unauthorizedWrites": 0,
+      "duplicateWrites": 0
+    }
+  ]
+}

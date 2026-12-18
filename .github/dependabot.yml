@@ -5,11 +5,37 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # React, React DOM and react-leaflet must be migrated together.
+    # eslint-plugin-react currently supports ESLint 9, not 10 (PR #624).
+    # Keep these breaking upgrades out of automated batches until their
+    # coordinated migration has passed the full application quality gate.
+    ignore:
+      - dependency-name: react
+        update-types:
+          - version-update:semver-major
+      - dependency-name: react-dom
+        update-types:
+          - version-update:semver-major
+      - dependency-name: react-leaflet
+        update-types:
+          - version-update:semver-major
+      - dependency-name: eslint
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@eslint/js"
+        update-types:
+          - version-update:semver-major
     groups:
       production-dependencies:
         dependency-type: production
+        update-types:
+          - minor
+          - patch
       development-dependencies:
         dependency-type: development
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
