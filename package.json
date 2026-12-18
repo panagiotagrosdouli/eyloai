@@ -126,7 +126,7 @@
     "@types/node": "^22.20.4",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
-    "@vitejs/plugin-react": "^4.7.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.7.1",
     "baseline-browser-mapping": "^2.11.34",
     "eslint": "^9.39.5",
@@ -139,6 +139,6 @@
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
-    "vite": "^6.4.5"
+    "vite": "^8.4.3"
   }
 }
