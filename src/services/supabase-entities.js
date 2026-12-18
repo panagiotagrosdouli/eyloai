@@ -9,7 +9,7 @@ import { requireEntityVersion, requireVersionedWriteResult, assertVersionedWrite
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { recordActivation, trackEyraFollowthrough } from '@/lib/product-analytics';
 import { verifyRecurringTaskCompletionReceipt, verifyResearchProjectCreationReceipt } from '@/lib/atomic-workflow-receipts.mjs';
-import { applyEntityFilters, rowToEntity, splitPayload } from './entity-serialization';
+import { applyEntityFilters, rowToEntity, splitPayload, sameStoredEntityPayload, requireCreatedEntityRow } from './entity-serialization';
 import { requireRecurringTaskReceipt, requireResearchProjectReceipt } from '@/lib/atomic-rpc-receipts.mjs';
 
 const ENTITY_SCHEMAS = {
@@ -265,17 +265,24 @@ function entityRepository({ table }) {
       const write = splitPayload(payload);
       const stableId = ['watchlists', 'monitoring_discoveries', 'notifications'].includes(table)
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload?.id || ''))
-        ? payload.id : null;
+        ? payload.id.toLowerCase() : null;
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
       const { data, error } = await requireSupabase().from(table)
         .insert({ ...(stableId ? { id: stableId } : {}), user_id: user.id, ...write }).select('*').single();
       if (error && stableId && error.code === '23505') {
         const { data: existing, error: lookupError } = await requireSupabase().from(table)
-          .select('id,user_id,data').eq('id', stableId).eq('user_id', user.id).maybeSingle();
+          .select('*').eq('id', stableId).eq('user_id', user.id).maybeSingle();
         if (!lookupError && existing?.id === stableId && existing.user_id === user.id
-          && JSON.stringify(existing.data) === JSON.stringify(write.data)) return rowToEntity(existing);
+          && sameStoredEntityPayload(existing.data, write.data)) {
+          const row = requireCreatedEntityRow(existing, user.id, stableId);
+          await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+          return rowToEntity(row);
+        }
       }
       if (error) throw workspaceDataError(error);
-      const entity = rowToEntity(data);
+      const row = requireCreatedEntityRow(data, user.id, stableId);
+      await getUsableSession({ required: true, validate: true, expectedUserId: user.id });
+      const entity = rowToEntity(row);
       workspaceSync.publish({ ownerId: user.id, table, operation: 'create' });
       if (table === 'saved_papers') recordActivation('paper');
       if (table === 'projects') {
