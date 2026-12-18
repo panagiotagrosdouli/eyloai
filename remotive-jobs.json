@@ -2,9 +2,29 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-17T11:39:47.900Z",
+  "retrieved_at": "2026-12-18T11:17:03.952Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-2091220",
+      "title": "Relentlessly Curious Payments Operations Specialist",
+      "organization": "YNAB",
+      "country": "USA",
+      "description": "About Us We’re YNAB (“why-nab”), a fintech company with a mission: to help people get good at money so they never worry about money again . For over 20 years, YNAB has been changing lives—and people can’t stop telling their friends about it. Think: debt paid off, marriages strengthened, goals achieved, stress erased, and sleep finally restored. But don’t just take our word for it—dive into our vibrant communities on Facebook , Instagram , and Reddit (really!) or skim through our glowing app reviews . You’ll quickly see why people rave about YNAB and why we’re so passionate about creating something that truly changes lives for the better. Why We’re Hiring Our Controller, Lauren, leads the finance team that keeps YNAB's books clean, our month-end close on time, and our numbers trustworthy. A lot of that work is daily and detail-heavy: payments to match, settlement files to check, and exceptions to chase down before they turn into month-end surprises. As YNAB has grown, so has Lauren’s workload, and so has the number of payments flowing through our systems. That's where you come in! You'll own daily reconciliation across our payment processors, bank accounts, and internal records. You",
+      "salary": "$75k - $95k",
+      "category": "Finance",
+      "job_type": "full_time",
+      "published_at": "2026-12-17T08:53:56",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/finance/relentlessly-curious-payments-operations-specialist-2091220",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "usa"
+      ]
+    },
     {
       "id": "remotive-2069746",
       "title": "Tech Lead Full-Stack Rails Engineer",
