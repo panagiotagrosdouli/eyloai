@@ -998,7 +998,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
               </aside>
             <div className="premium-eyra-conversation">
           {/* Messages */}
-          <div ref={conversationScrollRef} className="premium-eyra-transcript relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
+          <div ref={conversationScrollRef} className="premium-eyra-transcript relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" role="region" aria-label="EYRA conversation" tabIndex={0}>
             <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
               {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
                   <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative premium-eyra-welcome mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
@@ -1020,6 +1020,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                   copied={copiedMessageId === msg.timestamp}
                 />
               ))}
+            <div role="status" aria-live="polite" className="sr-only">{loading ? "EYRA is preparing a response." : ""}</div>
             {loading && <TypingIndicator stage={loadingStage} />}
             {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
               <div ref={messagesEndRef} />
