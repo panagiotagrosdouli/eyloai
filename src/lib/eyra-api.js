@@ -145,6 +145,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
       }),
       referenced_work_ids: (w.referenced_works || []).slice(0, 50).filter(id => /^https:\/\/openalex\.org\/W\d+$/i.test(String(id))),
       year: w.publication_year,
+      ...(w.is_retracted === true ? { is_retracted: true, publication_status: 'retracted' } : {}),
       summary: w.abstract_inverted_index
         ? reconstructAbstract(w.abstract_inverted_index).slice(0, 12_000)
         : '',
