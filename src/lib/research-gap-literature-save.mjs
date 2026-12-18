@@ -34,15 +34,23 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null, 
     const matchSets = await Promise.all(lookups);
     return matchingRecord(matchSets.flat(), identity);
   };
+  // Refresh only explicit positive warnings, and only for a matching DOI.
+  // Unknown provider status must never clear a previously recorded warning.
+  const warningPatch = record => {
+    if (!identity.doi || normalizeDoi(record.doi) !== identity.doi) return {};
+    const patch = {};
+    if ((paper.is_retracted === true || paper.publication_status === 'retracted') && (record.is_retracted !== true || record.publication_status !== 'retracted')) Object.assign(patch, { is_retracted: true, publication_status: 'retracted' });
+    for (const key of ['year_conflict', 'publication_date_conflict']) if (paper[key] === true && record[key] !== true) patch[key] = true;
+    return patch;
+  };
   const existing = await findExisting();
   if (existing) {
     if (project && existing.project_id && existing.project_id !== project.id) {
       throw Object.assign(new Error('This source is already linked to another project; its existing association was preserved.'), { code: 'PAPER_PROJECT_CONFLICT', record: existing });
     }
-    if (project && !existing.project_id) {
-      return entities.SavedPaper.update(existing.id, { project_id: project.id, project_title: project.title || '' }, expectedOwnerId);
-    }
-    return existing;
+    const patch = warningPatch(existing);
+    if (project && !existing.project_id) Object.assign(patch, { project_id: project.id, project_title: project.title || '' });
+    return Object.keys(patch).length ? entities.SavedPaper.update(existing.id, patch, expectedOwnerId) : existing;
   }
 
   try {
@@ -85,10 +93,9 @@ export async function saveDiscoveredGapPaper({ entities, paper, project = null, 
     if (project && raced.project_id && raced.project_id !== project.id) {
       throw Object.assign(new Error('This source is already linked to another project; its existing association was preserved.'), { code: 'PAPER_PROJECT_CONFLICT', record: raced });
     }
-    if (project && !raced.project_id) {
-      return entities.SavedPaper.update(raced.id, { project_id: project.id, project_title: project.title || '' }, expectedOwnerId);
-    }
-    return raced;
+    const patch = warningPatch(raced);
+    if (project && !raced.project_id) Object.assign(patch, { project_id: project.id, project_title: project.title || '' });
+    return Object.keys(patch).length ? entities.SavedPaper.update(raced.id, patch, expectedOwnerId) : raced;
   }
 }
 
