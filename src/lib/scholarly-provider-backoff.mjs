@@ -22,7 +22,7 @@ export async function fetchWithScholarlyBackoff(url, options = {}, dependencies 
   const random = typeof dependencies.random === 'function' ? dependencies.random : Math.random;
   const sleep = dependencies.sleep || ((ms, signal) => new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason || new DOMException('Aborted', 'AbortError'));
-    const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, ms);
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(undefined); }, ms);
     const abort = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); reject(signal.reason || new DOMException('Aborted', 'AbortError')); };
     signal?.addEventListener('abort', abort, { once: true });
   }));
