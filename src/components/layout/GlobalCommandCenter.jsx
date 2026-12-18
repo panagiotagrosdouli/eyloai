@@ -83,7 +83,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
     <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content aria-modal="true" aria-describedby={undefined}
+        <Dialog.Content aria-modal="true"
           className="fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-[101] flex max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top,0px))-max(0.75rem,env(safe-area-inset-bottom,0px)))] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl shadow-black/50 sm:top-[min(12dvh,6rem)] sm:max-h-[min(80dvh,42rem)] sm:w-[calc(100%-2rem)]"
           onOpenAutoFocus={event => {
             returnFocusRef.current = document.activeElement;
@@ -105,6 +105,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
             target?.focus({ preventScroll: true });
           }}>
         <Dialog.Title className="sr-only">EYLO command center</Dialog.Title>
+        <Dialog.Description className="sr-only">Search tools and workspace destinations. Use the up and down arrow keys to select a result, Enter to open it, or Escape to close.</Dialog.Description>
         <Command label="EYLO command center" loop shouldFilter filter={scoreNavigationSearch} className="flex min-h-0 flex-col">
           <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
             <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -112,7 +113,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
             <Dialog.Close type="button" aria-label="Close command center" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><X size={15} aria-hidden="true" /></Dialog.Close>
           </div>
           <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</Command.Empty>
+            <Command.Empty role="status" aria-live="polite" className="px-3 py-8 text-center text-sm text-muted-foreground">No matching actions.</Command.Empty>
             {searchActions.length > 0 && (
               <Command.Group heading="Search this" className="mb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
                 {searchActions.map(item => {
