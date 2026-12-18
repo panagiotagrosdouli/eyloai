@@ -35,6 +35,35 @@ test('entity read, update, and delete queries require the authenticated owner', 
 test('entity creation derives owner from validated session, not caller payload', () => {
   const create = methodBody('async create(', 'async update(');
   assert.match(create, /await currentUser\(\)/);
+  assert.match(create, /expectedOwnerId && user\.id !== expectedOwnerId/);
   assert.match(create, /splitPayload\(payload\)/);
-  assert.match(create, /insert\(\{ user_id: user\.id, \.\.\.write \}\)/);
+  assert.match(create, /const stableId = \['watchlists', 'monitoring_discoveries', 'notifications'\]/);
+  assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
+  assert.match(create, /sameStoredEntityPayload\(existing\.data, write\.data\)/);
+  assert.match(create, /payload\.id\.toLowerCase\(\)/);
+  assert.match(create, /requireCreatedEntityRow\(data, user\.id, stableId\)/);
+  assert.match(create, /requireCreatedEntityRow\(existing, user\.id, stableId\)/);
+  assert.match(create, /await getUsableSession\(\{ required: true, validate: true, expectedUserId: user.id \}\);\s*const \{ data, error \} = await requireSupabase\(\)\.from\(table\)\s*\.insert/);
+  assert.match(create, /requireCreatedEntityRow\(data, user\.id, stableId\);\s*await getUsableSession\(\{ required: true, validate: true, expectedUserId: user.id \}\)/);
+});
+
+test('profile edits preserve custom canonical data without copying it into auth metadata', () => {
+  const update = methodBody('async updateMe(patch, { expectedUserId', '\n  },\n};');
+  assert.match(update, /select\('user_id,data,updated_date'\)/);
+  assert.match(update, /data: \{ \.\.\.existingData, \.\.\.next \}/);
+  assert.match(update, /client\.auth\.updateUser\(\{ data: next \}\)/);
+  assert.match(update, /expectedUserId && user\.id !== expectedUserId/);
+  assert.match(update, /expectedUserId && current\.id !== expectedUserId/);
+  assert.match(update, /syncAuthMetadata && !expectedUserId/);
+  assert.doesNotMatch(update, /auth\.updateUser\(\{ data: profileRow\.data \}\)/);
+});
+
+
+test('owner-bound canonical profile writes compare the latest version and avoid replacing concurrent first saves', () => {
+  const update = methodBody('async updateMe(patch, { expectedUserId', '\n  },\n};');
+  assert.match(update, /pickProfileFields\(\{ \.\.\.current, \.\.\.existingData, \.\.\.patch \}\)/);
+  assert.match(update, /\.eq\('user_id', user.id\)\.eq\('updated_date', version\)/);
+  assert.match(update, /insert\(profileRow\)\.select\('user_id,data'\)/);
+  assert.match(update, /profileWrite.data\?\.user_id !== expectedUserId/);
+  assert.match(update, /if \(profileWrite.error\) throw workspaceDataError\(profileWrite.error\)/);
 });

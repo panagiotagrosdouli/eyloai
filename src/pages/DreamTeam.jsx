@@ -1,7 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import { downloadResearchReport } from '@/lib/research-report-export.mjs';
+import { normalizeTeamPlanningDraft } from '@/lib/team-planner-completeness.mjs';
+import { annotateTeamCandidates } from '@/lib/team-planner-topic-overlap.mjs';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
 import { searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
+import { saveResearcherCandidate as persistResearcherCandidate } from '@/lib/researcher-shortlist.mjs';
 import { motion } from 'framer-motion';
+import { useToast } from '@/components/ui/use-toast';
 import {
   Sparkles, Loader2, Users, Brain, Code, Briefcase,
   Star, ChevronRight, Target, Lightbulb,
@@ -24,27 +31,62 @@ const ROLE_ICONS = {
 };
 
 export default function DreamTeam() {
+  const { user } = useAuth();
+  return user?.id ? <TeamPlanner key={user.id} ownerId={user.id} /> : <main className="eylo-page">Sign in to plan your team.</main>;
+}
+
+function TeamPlanner({ ownerId }) {
+  const alive = useRef(true);
+  const buildRef = useRef(false);
+  const buildRequest = useRef(null);
+  const contextTouched = useRef(false);
+  const saveRef = useRef(false);
   const [query, setQuery] = useState('');
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(false);
   const [projects, setProjects] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [buildError, setBuildError] = useState('');
+  const [savingResearcherId, setSavingResearcherId] = useState('');
+  const [savedResearcherProjects, setSavedResearcherProjects] = useState({});
+  const { toast } = useToast();
 
   useEffect(() => {
-    base44.entities.Project.list('-updated_date', 10).then(projs => {
+    alive.current = true;
+    let cancelled = false;
+    base44.entities.Project.list('-updated_date', 10, ownerId).then(projs => {
+      if (cancelled) return;
       setProjects(projs);
       // Auto-select the first active project
       const active = projs.find(p => p.status === 'active') || projs[0];
-      if (active) {
+      if (active && !contextTouched.current) {
         setSelectedProjectId(active.id);
         setQuery(`${active.title}: ${active.goal}`);
       }
-    });
-  }, []);
+    }).catch(() => { if (!cancelled) setBuildError('Projects could not be loaded. You can still describe a project manually.'); });
+    return () => {
+      cancelled = true;
+      alive.current = false;
+      buildRequest.current?.abort();
+      buildRequest.current = null;
+      buildRef.current = false;
+    };
+  }, [ownerId]);
+
+  const invalidateTeamContext = () => {
+    contextTouched.current = true;
+    buildRequest.current?.abort();
+    buildRequest.current = null;
+    buildRef.current = false;
+    setLoading(false);
+    setTeam(null);
+    setBuildError('');
+  };
 
   const handleProjectSelect = (e) => {
     const pid = e.target.value;
+    if (saveRef.current || pid === selectedProjectId) return;
+    invalidateTeamContext();
     setSelectedProjectId(pid);
     if (pid) {
       const proj = projects.find(p => p.id === pid);
@@ -56,17 +98,27 @@ export default function DreamTeam() {
 
   const build = async (q) => {
     const searchQuery = q || query;
-    if (!searchQuery.trim()) return;
+    if (!searchQuery.trim() || buildRef.current || saveRef.current) return;
+    contextTouched.current = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    buildRequest.current = controller;
+    const isCurrent = () => alive.current && buildRequest.current === controller && !signal.aborted;
+    buildRef.current = true;
     setQuery(searchQuery);
     setLoading(true);
     setTeam(null);
     setBuildError('');
 
     try {
-      const [researchers, institutions] = await Promise.all([
-        searchOpenAlexAuthors(searchQuery, 8),
-        searchOpenAlexInstitutions(searchQuery, 5),
-      ]);
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent() || session.user.id !== ownerId) return;
+      const researchers = await searchOpenAlexAuthors(searchQuery, 8, { signal, throwOnError: true });
+      if (!isCurrent()) return;
+      const institutions = await searchOpenAlexInstitutions(searchQuery, 5, { signal, throwOnError: true });
+      if (!isCurrent()) return;
+      const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent() || current.user.id !== ownerId) return;
 
       const researcherContext = researchers.map((researcher, index) =>
         `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works, ${researcher.citation_count} citations — ${researcher.profile_url}`
@@ -76,6 +128,8 @@ export default function DreamTeam() {
       ).join('\n');
 
       const result = await base44.integrations.Core.InvokeLLM({
+        expected_user_id: ownerId,
+        signal,
         prompt: `You are EYRA Team Design Analyst.
 
 PROJECT: "${searchQuery}"
@@ -91,16 +145,15 @@ Design the roles and partner capabilities needed for this project.
 Rules:
 - Do not invent named people or institutions.
 - Named candidates shown in the interface come only from [R] and [I] records.
-- team_health_score means completeness of the proposed team design, not an evaluation of an existing team.
-- Equity ranges, seniority and hiring order are planning suggestions, not factual market data.
+- Do not provide equity, salary, compensation or numerical team-health estimates.
+- Seniority and hiring order are planning suggestions, not factual market data.
 - Distinguish required roles from verified candidate records.
 
-Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequence, consortium_partners, eyra_team_insight, and first_hire_advice.`,
+Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_partners, eyra_team_insight, and first_hire_advice.`,
         response_json_schema: {
           type: 'object',
           properties: {
             project_summary: { type: 'string' },
-            team_health_score: { type: 'number', minimum: 0, maximum: 100 },
             current_gaps: { type: 'array', items: { type: 'string' } },
             dream_team: {
               type: 'array',
@@ -116,7 +169,6 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                   where_to_find: { type: 'string' },
                   outreach_hook: { type: 'string' },
                   seniority: { type: 'string' },
-                  equity_range: { type: 'string' },
                 },
               },
             },
@@ -138,15 +190,73 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
         },
       });
 
-      setTeam({
-        ...result,
-        candidate_researchers: researchers,
+      if (!isCurrent()) return;
+      const draft = normalizeTeamPlanningDraft(result);
+      const preparedTeam = {
+        ...draft,
+        candidate_researchers: annotateTeamCandidates(researchers, draft.dream_team),
         candidate_institutions: institutions,
-      });
+      };
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal });
+      if (!isCurrent()) return;
+      setTeam(preparedTeam);
     } catch (error) {
-      setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
+      if (isCurrent()) setBuildError(error instanceof Error ? error.message : 'Team analysis did not complete.');
     } finally {
-      setLoading(false);
+      if (buildRequest.current === controller) {
+        buildRequest.current = null;
+        buildRef.current = false;
+        if (alive.current) setLoading(false);
+      }
+    }
+  };
+
+  const saveResearcher = async (researcher) => {
+    const openalexId = researcher.openalex_id || researcher.id;
+    if (!openalexId || saveRef.current || buildRef.current) return;
+    saveRef.current = true;
+    setSavingResearcherId(openalexId);
+    try {
+      const session = await getUsableSession({ required: true, validate: true });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      const project = selectedProjectId
+        ? projects.find(item => item.id === selectedProjectId)
+        : null;
+      if (selectedProjectId && !project) {
+        throw new Error('The selected project is unavailable. Refresh your projects and try again.');
+      }
+      const result = await persistResearcherCandidate({
+        entities: base44.entities,
+        researcher,
+        project,
+        ownerId,
+      });
+      if (!alive.current) return;
+      setSavedResearcherProjects(current => ({ ...current, [openalexId]: result.projectId || '' }));
+      const messages = {
+        saved: {
+          title: project ? `Added to ${project.title || 'project'}` : 'Researcher saved to Library',
+          description: 'This saves the public profile record; it does not contact the researcher.',
+        },
+        linked: { title: `Added to ${project?.title || 'project'}`, description: 'Researcher saved in your Library.' },
+        already_saved: { title: 'Researcher already in your Library' },
+        already_in_project: { title: 'Already in this project' },
+        already_linked: {
+          title: 'Already linked to another project',
+          description: 'The researcher remains in the Library and was not moved from the existing project.',
+        },
+      };
+      toast(messages[result.status]);
+    } catch (error) {
+      if (!alive.current) return;
+      toast({
+        title: 'Could not save researcher',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      saveRef.current = false;
+      if (alive.current) setSavingResearcherId('');
     }
   };
 
@@ -160,6 +270,7 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
     <div className="eylo-page">
       <div className="mb-6">
         <h1 className="eylo-page-heading">Team Planner</h1>
+        {team && <button type="button" onClick={() => downloadResearchReport({ tool: 'team-planner', query, analysis: team, sources: [...(team.candidate_researchers || []), ...(team.candidate_institutions || [])], caveat: 'Role assignments are suggestions; candidates are retrieved records, not vetted partners.' })} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-semibold text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Export research report (JSON)</button>}
       </div>
 
       <div className="mb-4 rounded-xl border border-border bg-secondary/20 p-3 text-[11px] text-muted-foreground">
@@ -181,6 +292,7 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
           <select
             value={selectedProjectId}
             onChange={handleProjectSelect}
+            disabled={Boolean(savingResearcherId)}
             className="w-full h-10 px-3 rounded-lg border border-border bg-secondary text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
           >
             <option value="">Select a project…</option>
@@ -199,14 +311,20 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
             <input
               type="text"
               value={query}
-              onChange={e => { setQuery(e.target.value); setSelectedProjectId(''); }}
+              disabled={Boolean(savingResearcherId)}
+              onChange={e => {
+                if (saveRef.current) return;
+                invalidateTeamContext();
+                setQuery(e.target.value);
+                setSelectedProjectId('');
+              }}
               placeholder="Or describe your project / startup..."
               className="w-full h-12 pl-11 pr-4 rounded-xl border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
             />
           </div>
           <button
             type="submit"
-            disabled={!query.trim() || loading}
+            disabled={!query.trim() || loading || Boolean(savingResearcherId)}
             className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
           >
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
@@ -248,19 +366,24 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
               <p className="text-sm text-foreground/80">{team.project_summary}</p>
             </div>
             <div className="p-4 rounded-xl border border-border bg-card text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Plan Completeness</p>
-              <p className="text-4xl font-black text-primary">{team.team_health_score}</p>
-              <p className="text-[10px] text-muted-foreground">/ 100 today</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Role field completeness</p>
+              <p className="text-4xl font-black text-primary">{team.role_field_completeness}</p>
+              <p className="text-[10px] text-muted-foreground">% of five draft role fields present, not team quality</p>
             </div>
           </div>
 
           {(team.candidate_researchers?.length > 0 || team.candidate_institutions?.length > 0) && (
             <div className="rounded-2xl border border-green-500/20 bg-green-500/5 p-5">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-green-400">Verified OpenAlex Matches</p>
-              <p className="mb-4 text-xs text-muted-foreground">Review relevance yourself before outreach. These are retrieved profiles, not AI-generated people.</p>
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-green-400">Retrieved OpenAlex profiles</p>
+              <p className="mb-4 text-xs text-muted-foreground">Review relevance yourself before outreach. Topic overlap compares words in proposed role labels and skills with indexed publication topics; it does not verify expertise, availability or willingness to collaborate.</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {team.candidate_researchers?.slice(0, 6).map((researcher) => (
-                  <a key={researcher.id} href={researcher.profile_url} target="_blank" rel="noopener noreferrer"
+                {team.candidate_researchers?.slice(0, 6).map((researcher) => {
+                  const researcherId = researcher.openalex_id || researcher.id;
+                  const hasSavedResearcher = Object.prototype.hasOwnProperty.call(savedResearcherProjects, researcherId);
+                  const savedProjectId = savedResearcherProjects[researcherId];
+                  const alreadySavedHere = hasSavedResearcher
+                    && (!selectedProjectId || savedProjectId === selectedProjectId || Boolean(savedProjectId));
+                  return <article key={researcherId}
                     className="rounded-xl border border-border bg-card p-3 hover:border-primary/30">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -268,10 +391,30 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                         <p className="mt-0.5 text-[10px] text-muted-foreground">{researcher.institution}</p>
                         <p className="mt-1 text-[10px] text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
                       </div>
-                      <ExternalLink size={11} className="text-primary" />
+                      <a href={researcher.profile_url} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Open verified OpenAlex profile for ${researcher.name}`}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-primary hover:bg-secondary">
+                        Open profile <ExternalLink size={11} aria-hidden="true" />
+                      </a>
                     </div>
-                  </a>
-                ))}
+                    <div className="mt-2 text-[10px] text-muted-foreground">
+                      {researcher.topic_overlap.status === 'unavailable' ? 'Structured publication topics unavailable.'
+                        : researcher.topic_overlap.status === 'role_terms_unavailable' ? 'Proposed roles lack comparable terms; relevance remains unknown.'
+                        : researcher.topic_overlap.status === 'no_overlap' ? 'No literal overlap found in available topics; relevance remains unknown.'
+                        : researcher.topic_overlap.roleMatches.map((match, index) => <p key={index}>{match.role}: {match.topics.join(', ')}</p>)}
+                    </div>
+                    <button type="button"
+                      onClick={() => saveResearcher(researcher)}
+                      disabled={Boolean(savingResearcherId) || alreadySavedHere}
+                      className="mt-3 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:border-primary/40 disabled:cursor-default disabled:opacity-60">
+                      {savingResearcherId === researcherId
+                        ? 'Saving…'
+                        : alreadySavedHere
+                          ? selectedProjectId ? savedProjectId === selectedProjectId ? 'Added to project' : 'Linked to another project' : 'Saved to Library'
+                          : selectedProjectId ? 'Add to project' : 'Save to Library'}
+                    </button>
+                  </article>;
+                })}
               </div>
             </div>
           )}
@@ -334,9 +477,6 @@ Return project_summary, team_health_score, current_gaps, dream_team, hiring_sequ
                               <span key={s} className="text-[10px] px-2 py-0.5 rounded-full border border-border/60 bg-secondary/50 text-muted-foreground">{s}</span>
                             ))}
                           </div>
-                          {member.equity_range && (
-                            <span className="ml-auto text-[10px] font-semibold text-green-400 flex-shrink-0">Equity: {member.equity_range}</span>
-                          )}
                         </div>
                       </div>
                     </div>

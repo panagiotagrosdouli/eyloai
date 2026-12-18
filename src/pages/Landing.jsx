@@ -1,178 +1,423 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Search, BookOpen, CheckCircle2, FolderOpen, Sparkles, CalendarCheck, ShieldCheck, LibraryBig, Users, FileText } from 'lucide-react';
-import { trackSearchStarted } from '@/lib/product-analytics';
+import '@/components/layout/premium-public-surfaces.css';
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  FlaskConical,
+  FolderOpen,
+  GraduationCap,
+  Layers3,
+  Menu,
+  Search,
+  UsersRound,
+  X,
+} from "lucide-react";
+import LandingPreview from "@/components/marketing/LandingPreview";
+import ProductEcosystem from "@/components/marketing/ProductEcosystem";
+import ThemeToggle from "@/components/marketing/ThemeToggle";
+import { useAuth } from "@/lib/AuthContext";
+import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
+import "./landing.css";
 
-const PROJECT_SIGNUP_HREF = `/register?from=${encodeURIComponent('/projects?new=1')}`;
+const audiences = [
+  {
+    label: "For students",
+    icon: GraduationCap,
+    title: "Start with a stronger foundation.",
+    body: "Explore a topic, build a reading list and turn scattered notes into a clearer plan for your next assignment or project.",
+    outcome: "From a new subject to a focused starting point.",
+    destination: "/learn",
+    action: "Explore learning tools",
+  },
+  {
+    label: "For academics",
+    icon: UsersRound,
+    title: "Keep ideas and evidence connected.",
+    body: "Bring literature, teaching preparation and project planning into a more coherent research workflow.",
+    outcome: "From a collection of sources to a useful body of work.",
+    destination: "/library",
+    action: "Build your research library",
+  },
+  {
+    label: "For researchers",
+    icon: FlaskConical,
+    title: "Move the question forward.",
+    body: "Find relevant work, explore the people behind it and organize the evidence and tasks around your research question.",
+    outcome: "From discovery to a considered next step.",
+    destination: "/projects",
+    action: "Create a research project",
+  },
+];
+const capabilities = [
+  {
+    number: "01",
+    title: "Discover",
+    subtitle: "Find the evidence that matters.",
+    body: "Explore source-linked research, researchers and opportunities across disciplines. Follow original records and build a starting point you can investigate.",
+    icon: Search,
+    link: "/discover",
+    cta: "Explore discovery",
+  },
+  {
+    number: "02",
+    title: "Decide",
+    subtitle: "Keep both sides of the evidence.",
+    body: "Tag sources as supporting, challenging or contextual. Record the alternatives, criteria and rationale beside the project decision.",
+    icon: Layers3,
+    link: "/projects",
+    workspace: true,
+    cta: "Start a project",
+  },
+  {
+    number: "03",
+    title: "Advance",
+    subtitle: "Give your next step a home.",
+    body: "Bring sources, notes, projects and tasks into your own workspace. Keep the decisions and next steps alongside the work that inspired them.",
+    icon: FolderOpen,
+    link: "/projects",
+    workspace: true,
+    cta: "Create your workspace",
+  },
+];
+const companyLinks = [
+  { to: "/company", label: "About EYLO" },
+  { to: "/company/what-we-do", label: "What we do" },
+  { to: "/company/vision", label: "Our vision" },
+  { to: "/company/careers", label: "Careers" },
+];
+const primary =
+  "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl company-primary px-6 text-sm font-semibold text-white transition hover:bg-[var(--company-soft)]";
+const tag =
+  "text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--company-muted)]";
 
 export default function Landing() {
-  const [question, setQuestion] = useState('');
-  const [previewTab, setPreviewTab] = useState('Literature');
   const navigate = useNavigate();
-
-  const explore = event => {
-    event?.preventDefault();
-    const query = question.trim();
-    if (query) trackSearchStarted('homepage');
-    navigate(query ? `/discover?q=${encodeURIComponent(query)}` : '/discover');
-  };
-
-
-
+  const { status } = useAuth();
+  const signedIn = status === "authenticated";
+  const [researchQuery, setResearchQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false),
+    menuButton = useRef(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const escape = (event) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [menuOpen]);
   return (
-    <main id="main-content" className="min-h-screen bg-[#F7F9FC] text-[#142D49]">
-      <a href="#research-question" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:shadow-lg">Skip to research search</a>
-
-      <header className="border-b border-[#DFE7EF] bg-white">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center gap-3 px-5 sm:px-8">
-          <Link to="/" aria-label="EYLO home" className="mr-auto shrink-0"><img src={`${import.meta.env.BASE_URL}brand/eylo-light.svg`} alt="EYLO" width="180" height="54" className="h-10 w-auto max-w-[130px] object-contain sm:h-12 sm:max-w-[180px]" fetchPriority="high" /></Link>
-          <Link to="/discover" className="hidden px-2 py-2 text-sm text-[#405B77] hover:text-[#174C7C] sm:inline-flex">Discover</Link>
-          <a href="#how-it-works" className="hidden px-2 py-2 text-sm text-[#405B77] hover:text-[#174C7C] sm:inline-flex">How it works</a>
-          <a href="#methodology" className="hidden px-2 py-2 text-sm text-[#405B77] hover:text-[#174C7C] md:inline-flex">Methodology</a>
-          <Link to="/contact" className="hidden px-2 py-2 text-sm text-[#405B77] hover:text-[#174C7C] lg:inline-flex">Contact</Link>
-          <Link to="/login" className="rounded-lg border border-[#B9CADB] bg-white px-4 py-2 text-sm font-medium text-[#173D67] transition hover:bg-[#F1F6FB]">Sign in</Link>
+    <div className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-50 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-3 px-5 sm:px-9 lg:px-16">
+          <Link to="/" aria-label="EYLO home" className="inline-flex shrink-0">
+            <img
+              src={import.meta.env.BASE_URL + "brand/eylo-light.svg"}
+              alt="EYLO"
+              width="148"
+              height="43"
+              fetchPriority="high"
+              className="company-brand h-9 w-auto sm:h-[42px]"
+            />
+          </Link>
+          <nav
+            aria-label="Company navigation"
+            className="hidden items-center gap-6 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
+          >
+            <a href="#ecosystem">Products</a>
+            <Link to="/discover">Research</Link>
+            <Link to="/careers">Opportunities</Link>
+            <Link to="/company">Company</Link>
+            <Link to="/plans">Pricing</Link>
+          </nav>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
+            <Link
+              to="/login"
+              className="hidden min-h-10 items-center px-3 text-[13px] font-medium sm:inline-flex"
+            >
+              Log in
+            </Link>
+            <Link
+              to="/register"
+              className="hidden min-h-10 items-center gap-2 rounded-xl company-primary px-3 text-xs font-semibold text-white transition sm:inline-flex sm:px-5 sm:text-[13px]"
+            >
+              Get started <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              ref={menuButton}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="company-mobile-nav"
+              onClick={() => setMenuOpen((value) => !value)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--company-border)] xl:hidden"
+            >
+              {menuOpen ? (
+                <X size={19} aria-hidden="true" />
+              ) : (
+                <Menu size={19} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
+        <nav
+          id="company-mobile-nav"
+          aria-label="Mobile navigation"
+          hidden={!menuOpen}
+          className={`${menuOpen ? "grid" : "hidden"} gap-1 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-5 py-4 text-sm font-medium xl:hidden`}
+        >
+          <a href="#ecosystem" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Products</a>
+          <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Research</Link>
+          <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Opportunities</Link>
+          <Link to="/company" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Company</Link>
+          <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Pricing</Link>
+          <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Log in</Link>
+          <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Get started</Link>
+          <Link to="/register?from=%2Fhome%3Feyra%3Dopen" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
+        </nav>
       </header>
-      <section className="border-b border-[#E3EAF1] bg-white px-5 pb-16 pt-16 sm:px-8 sm:pb-20 sm:pt-24" aria-labelledby="eylo-hero-title">
-        <div className="mx-auto max-w-5xl text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#276A99]">AI-powered scientific research</p>
-          <h1 id="eylo-hero-title" className="mx-auto mt-6 max-w-4xl font-serif text-[clamp(2.6rem,5.5vw,5rem)] font-normal leading-[1.08] tracking-[-0.045em] text-[#102B49]">Research begins with evidence.</h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-[#526A82] sm:text-lg">Discover scientific literature, explore researchers, and transform evidence into structured research projects — with AI assistance.</p>
-          <form role="search" onSubmit={explore} className="mx-auto mt-10 flex w-full max-w-2xl items-center gap-2 rounded-xl border border-[#BFCFDB] bg-white p-2 shadow-[0_12px_32px_-24px_rgba(16,43,73,0.3)] focus-within:ring-2 focus-within:ring-[#347BA8]">
-            <Search className="ml-3 shrink-0 text-[#567895]" size={20} aria-hidden="true" />
-            <label htmlFor="research-question" className="sr-only">Research question</label>
-            <input id="research-question" value={question} onChange={event => setQuestion(event.target.value)} placeholder="What would you like to research?" className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm text-[#142D49] outline-none placeholder:text-[#788CA0]" />
-            <button type="submit" aria-label="Explore research" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#174672] text-white transition hover:bg-[#245D91]"><ArrowRight size={19} /></button>
-          </form>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#526B83]">
-            <span>Try a topic:</span>
-            {['Climate adaptation', 'Public health', 'Machine learning'].map(topic => (
-              <button key={topic} type="button" onClick={() => { trackSearchStarted('homepage_suggestion'); navigate(`/discover?q=${encodeURIComponent(topic)}`); }} className="min-h-9 rounded-full border border-[#D6E1EB] bg-[#F6F9FC] px-3 font-medium hover:bg-[#EAF2F8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c68a0]">{topic}</button>
-            ))}
-          </div>
-          <div className="mx-auto mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/discover" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#174672] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#245D91]">Explore research <ArrowRight size={16} /></Link>
-            <Link to={PROJECT_SIGNUP_HREF} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#B9CADB] bg-white px-6 py-3 text-sm font-semibold text-[#174672] hover:bg-[#F2F7FB]">Create workspace <ArrowRight size={16} /></Link>
-          </div>
-          <p className="mt-5 text-xs leading-5 text-[#61778E]">Explore scholarly sources without creating an account. Sign in to save evidence and manage projects.</p>
-        </div>
-      </section>
-
-      <section id="research-preview" aria-labelledby="preview-title" className="border-b border-[#DFE7EF] bg-[#F6F9FC] px-5 py-20 sm:px-8">
-        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[0.83fr_1.17fr] lg:gap-14">
-          <div className="lg:pt-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#37749B]">Research discovery</p>
-            <h2 id="preview-title" className="mt-4 max-w-md font-serif text-4xl leading-tight text-[#102B49] sm:text-5xl">Explore research across disciplines.</h2>
-            <p className="mt-5 max-w-md text-base leading-8 text-[#536B82]">Inspect scholarly records, explore research context and identify the next step — without mistaking an AI suggestion for verified evidence.</p>
-            <Link to="/discover" className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174672] px-5 py-3 text-sm font-semibold text-white hover:bg-[#245D91]">Explore scholarly research <ArrowRight size={16}/></Link>
-            <p className="mt-5 max-w-sm text-xs leading-6 text-[#697D90]">Interface preview showing the workflow, not live results or research-quality claims.</p>
-          </div>
-          <div className="overflow-hidden rounded-2xl border border-[#D9E4EF] bg-white shadow-[0_20px_70px_-48px_rgba(16,43,73,0.35)]">
-            <div className="border-b border-[#E3EAF2] px-6 py-5 sm:px-7">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6D8498]">Research workspace preview</p>
-              <h3 className="mt-2 text-xl font-semibold text-[#173A5D]">Your research journey</h3>
-              <div role="tablist" aria-label="Example research views" className="mt-5 flex gap-1 border-b border-[#E4EBF1]">
-                {['Literature', 'Researchers', 'Projects'].map(tab => <button key={tab} id={'preview-tab-' + tab.toLowerCase()} type="button" role="tab" aria-controls="preview-tab-panel" aria-selected={previewTab === tab} onClick={()=>setPreviewTab(tab)} className={'min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition ' + (previewTab === tab ? 'border-[#205986] text-[#153C62]' : 'border-transparent text-[#647A90] hover:text-[#153C62]')}>{tab}</button>)}
+      <main id="main-content" tabIndex={-1}>
+        <section id="about" className="premium-landing-hero overflow-hidden">
+          <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
+            <div className="relative z-10">
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
+                RESEARCH · AI · PROJECTS
+              </p>
+              <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
+                Your research,
+                <br />
+                all in one place
+                <span className="text-[#24AAF3]" aria-hidden="true">.</span>
+              </h1>
+              <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
+                Find papers. Connect ideas. Move research forward.
+              </p>
+              <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
+                Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
+              </p>
+              <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
+                <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
+                <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
+                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers, topics, questions…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
+                  <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
+                </div>
+              </form>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
+                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
+                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
+                <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Create a workspace</Link>
+                <Link to="/register?from=%2Fhome%3Feyra%3Dopen" className={primary}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
+                {audiences.map(({ label, icon: Icon }) => (
+                  <span key={label} className="inline-flex items-center gap-2">
+                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                    {label.replace("For ", "")}
+                  </span>
+                ))}
               </div>
             </div>
-            <div id="preview-tab-panel" role="tabpanel" aria-labelledby={'preview-tab-' + previewTab.toLowerCase()} className="space-y-4 p-5 sm:p-7">
-              {previewTab === 'Literature' && <>
-                <article className="rounded-xl border border-[#DCE6EF] bg-[#FBFCFE] p-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#356E98]">Discover scholarly literature</p>
-                  <h4 className="mt-3 text-base font-semibold leading-7 text-[#173452]">Find publications relevant to your research question</h4>
-                  <p className="mt-2 text-sm leading-6 text-[#61788E]">Review titles, authors, publication dates and source links before deciding what evidence is useful.</p>
-                  <Link to="/discover" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#1C5B8B] hover:underline">Search the literature <ArrowRight size={15}/></Link>
+            <div className="premium-landing-preview"><LandingPreview /><p className="premium-preview-caption">Interactive product walkthrough · illustrative, not your saved workspace</p></div>
+          </div>
+        </section>
+        <ProductEcosystem />
+        <section
+          id="how-it-works"
+          tabIndex={-1}
+          className="scroll-mt-24 bg-[var(--company-soft)] px-5 py-9 sm:px-9 sm:py-12 lg:px-16"
+        >
+          <div id="features" className="mx-auto max-w-[1350px]">
+            <p className={tag}>One connected workspace</p>
+            <div className="mt-4 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <h2 className="max-w-2xl text-[clamp(2.1rem,4vw,3.6rem)] font-bold leading-[1.1] tracking-[-.055em]">
+                Find it. Think it through. Move it forward.
+              </h2>
+              <p className="max-w-md text-sm leading-7 text-[var(--company-muted)]">
+                Choose your next step.
+              </p>
+            </div>
+            <div className="mt-5 grid gap-3 md:grid-cols-3">
+              {capabilities.map(({ number, title, subtitle, body, icon: Icon, link: destination, workspace, cta }) => (
+                <article
+                  key={title}
+                  className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-7"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--company-tint)] text-[var(--company-ink)]">
+                      <Icon size={21} strokeWidth={1.6} aria-hidden="true" />
+                    </span>
+                    <span className="text-xs text-[var(--company-muted)]">{number}</span>
+                  </div>
+                  <p className="mt-6 text-xs font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
+                    {title}
+                  </p>
+                  <h3 className="mt-2 text-xl font-semibold tracking-[-.03em]">
+                    {subtitle}
+                  </h3>
+                  <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
+                    {body}
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
+                    <Link to={workspace ? publicWorkspaceHref(destination, signedIn) : destination} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></Link>
+                  </p>
                 </article>
-                <article className="rounded-xl border border-[#DCE6EF] bg-white p-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#356E98]">Evaluate research evidence</p>
-                  <h4 className="mt-3 text-base font-semibold text-[#173452]">Follow sources. Assess relevance. Keep context.</h4>
-                  <p className="mt-2 text-sm leading-6 text-[#61788E]">Examine original records and distinguish reported findings from AI-assisted interpretations.</p>
-                </article>
-              </>}
-              {previewTab === 'Researchers' && <div className="rounded-xl border border-[#DCE6EF] bg-[#FBFCFE] p-6"><Users size={22} className="text-[#28658D]" aria-hidden="true"/><h4 className="mt-4 text-base font-semibold text-[#173452]">Explore researchers behind the literature</h4><p className="mt-2 text-sm leading-6 text-[#61788E]">Review public scholarly author records and follow their publications. Names and affiliations must be checked against original sources.</p><Link to="/discover" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#1C5B8B] hover:underline">Explore public discovery <ArrowRight size={15}/></Link></div>}
-              {previewTab === 'Projects' && <div className="rounded-xl border border-[#DCE6EF] bg-[#FBFCFE] p-6"><FolderOpen size={22} className="text-[#28658D]" aria-hidden="true"/><h4 className="mt-4 text-base font-semibold text-[#173452]">Turn a research question into a project</h4><p className="mt-2 text-sm leading-6 text-[#61788E]">Save sources, organize research milestones and use EYRA to explore next steps while reviewing the evidence yourself.</p><Link to={PROJECT_SIGNUP_HREF} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#1C5B8B] hover:underline">Create a workspace <ArrowRight size={15}/></Link></div>}
+              ))}
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" aria-labelledby="how-title" className="border-b border-[#E3EAF1] bg-white px-5 py-20 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#37749B]">How EYLO works</p>
-          <h2 id="how-title" className="mt-4 font-serif text-4xl text-[#102B49] sm:text-5xl">Question. Evidence. Project.</h2>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-[#587187]">A focused research journey, from asking a question to organizing the findings you can examine and build upon.</p>
-          <ol className="mt-10 grid gap-4 md:grid-cols-3">
-            {[
-              {icon: Search, title:'Ask', text:'Start with a research question, topic or methodological challenge.'},
-              {icon: BookOpen, title:'Discover', text:'Explore scholarly literature, source records and relevant research context.'},
-              {icon: FolderOpen, title:'Build', text:'Organize sources and next steps into a structured research project.'}
-            ].map(({icon:Icon,title,text},index)=><li key={title} className="rounded-xl border border-[#DDE7F0] bg-white p-7"><div className="flex items-center justify-between"><Icon size={24} className="text-[#2C719C]" aria-hidden="true"/><span className="text-xs font-semibold text-[#8A9BAC]">0{index+1}</span></div><h3 className="mt-6 text-xl font-semibold text-[#173452]">{title}</h3><p className="mt-3 text-sm leading-7 text-[#61778B]">{text}</p></li>)}
-          </ol>
-        </div>
-      </section>
-
-      <section id="methodology" aria-labelledby="methodology-title" className="border-b border-[#E3EAF1] bg-[#F6F9FC] px-5 py-20 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+        </section>
+        <section
+          id="why-eylo"
+          tabIndex={-1}
+          className="scroll-mt-24 px-5 py-16 sm:px-9 sm:py-20 lg:px-16"
+        >
+          <div className="mx-auto grid max-w-[1350px] gap-8 md:grid-cols-[1.1fr_.9fr] md:items-center">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#37749B]">Built for transparent research</p>
-              <h2 id="methodology-title" className="mt-4 font-serif text-4xl leading-tight text-[#102B49] sm:text-5xl">Transparency is part of the workflow.</h2>
-              <p className="mt-5 text-sm leading-7 text-[#587187]">EYLO helps researchers investigate evidence. It does not independently verify studies or replace scientific judgment.</p>
+              <p className={tag}>Why EYLO</p>
+              <h2 className="mt-4 max-w-2xl text-[clamp(2rem,3.8vw,3.3rem)] font-bold leading-[1.12] tracking-[-.05em]">
+                Your research keeps its thread.
+              </h2>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--company-muted)]">
+                Keep sources, notes and decisions together.
+              </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[
-                {icon:BookOpen,title:'Scholarly sources',text:'Discover public records through sources such as OpenAlex, arXiv, Crossref, Semantic Scholar and Europe PMC.'},
-                {icon:ShieldCheck,title:'Traceable evidence',text:'Inspect original records and keep source information distinct from AI-generated interpretation.'},
-                {icon:CheckCircle2,title:'Research judgment',text:'Review the methods, limitations and conclusions in original studies before relying on a finding.'},
-                {icon:FileText,title:'Clear limitations',text:'Coverage and availability vary by provider; AI suggestions can be inaccurate or incomplete.'}
-              ].map(({icon:Icon,title,text})=><article key={title} className="rounded-xl border border-[#DEE7F0] bg-white p-6"><Icon className="text-[#2D6B94]" size={23} aria-hidden="true"/><h3 className="mt-4 text-base font-semibold text-[#173452]">{title}</h3><p className="mt-2 text-sm leading-6 text-[#5B7187]">{text}</p></article>)}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="research-workspace" aria-labelledby="workspace-title" className="border-b border-[#E3EAF1] bg-white px-5 py-20 sm:px-8">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#37749B]">Research workspace</p>
-            <h2 id="workspace-title" className="mt-4 max-w-lg font-serif text-4xl leading-tight text-[#102B49] sm:text-5xl">From discovery to structured research work.</h2>
-            <p className="mt-5 max-w-lg text-sm leading-8 text-[#587187]">Keep your scholarly evidence connected to the questions, notes and milestones that move your research forward.</p>
-            <Link to={PROJECT_SIGNUP_HREF} className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174672] px-5 py-3 text-sm font-semibold text-white hover:bg-[#245D91]">Create a research workspace <ArrowRight size={16}/></Link>
-          </div>
-          <div className="rounded-2xl border border-[#DCE6EF] bg-[#F8FAFD] p-5 sm:p-7">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#67839B]">Workspace overview · illustrative</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {[
-                {icon:LibraryBig,title:'Library',text:'Save and revisit source records'},
-                {icon:Sparkles,title:'EYRA',text:'Explore evidence and uncertainty'},
-                {icon:FolderOpen,title:'Projects',text:'Connect sources to research goals'},
-                {icon:CalendarCheck,title:'Milestones',text:'Plan concrete next steps'}
-              ].map(({icon:Icon,title,text})=><article key={title} className="rounded-lg border border-[#DFE8F0] bg-white p-5"><Icon size={20} className="text-[#2D6B94]" aria-hidden="true"/><h3 className="mt-3 text-sm font-semibold text-[#183C5C]">{title}</h3><p className="mt-2 text-xs leading-5 text-[#65798C]">{text}</p></article>)}
+            <div id="who-its-for" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[.14em] text-[var(--company-muted)]">
+                Made for curious minds
+              </p>
+              <h3 className="mt-4 text-lg font-semibold leading-8">
+                Students. Academics. Researchers.
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">
+                <Link to="/start" className="font-semibold underline underline-offset-4">Choose your workflow →</Link>
+              </p>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="about-eylo" aria-labelledby="about-title" className="bg-[#F6F9FC] px-5 py-20 sm:px-8">
-        <div className="mx-auto max-w-4xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#37749B]">About EYLO</p>
-          <h2 id="about-title" className="mt-4 font-serif text-4xl text-[#102B49] sm:text-5xl">Research begins with a question. Progress needs evidence.</h2>
-          <p className="mx-auto mt-6 max-w-3xl text-base leading-8 text-[#587187]">EYLO is an independently developed research software platform designed to support scientific discovery, source-aware analysis and structured research workflows. Our goal is to help researchers move from questions to evidence to meaningful projects.</p>
-          <div className="mt-7 flex flex-wrap justify-center gap-4 text-sm">
-            <Link to="/discover" className="inline-flex items-center gap-2 font-semibold text-[#1B5B8A] hover:underline">Explore EYLO <ArrowRight size={16}/></Link>
-            <Link to="/contact" className="inline-flex items-center gap-2 font-semibold text-[#1B5B8A] hover:underline">Contact <ArrowRight size={16}/></Link>
+          <div className="mx-auto mt-8 grid max-w-[1350px] gap-3 md:grid-cols-3" aria-label="Choose a research workflow">
+            {audiences.map(({label, icon: Icon, title, body, outcome, destination, action}) => (
+              <article key={label} className="flex flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--company-muted)]"><Icon size={18} aria-hidden="true" />{label}</p>
+                <h3 className="mt-4 text-xl font-semibold tracking-tight">{title}</h3>
+                <p className="mt-3 flex-1 text-sm leading-6 text-[var(--company-muted)]">{body}</p>
+                <p className="mt-4 text-xs leading-5 text-[var(--company-muted)]">{outcome}</p>
+                <Link to={publicWorkspaceHref(destination, signedIn)} className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></Link>
+                {!signedIn && <p className="text-xs text-[var(--company-muted)]">Account required for saved work.</p>}
+              </article>
+            ))}
           </div>
-        </div>
-      </section>
-
-      <footer className="border-t border-slate-200 bg-white px-5 py-7 sm:px-8">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <img src={`${import.meta.env.BASE_URL}brand/eylo-light.svg`} alt="EYLO" width="160" height="48" loading="lazy" className="h-10 w-auto max-w-[150px] object-contain" />
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-3">
-            <Link to="/discover" className="hover:text-slate-900">Discover</Link><a href="#methodology" className="hover:text-slate-900">Methodology</a><a href="#about-eylo" className="hover:text-slate-900">About</a><Link to="/contact" className="hover:text-slate-900">Contact</Link><Link to="/login" className="hover:text-slate-900">Sign in</Link><span>© {new Date().getFullYear()} EYLO</span>
-          </nav>
+        </section>
+        <section
+          id="getting-started"
+          className="bg-[var(--company-soft)] px-5 py-12 sm:px-9 lg:px-16"
+        >
+          <div className="mx-auto max-w-[900px]">
+            <details className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
+              <summary className="min-h-11 cursor-pointer text-base font-semibold">
+                Can I explore before creating an account?
+              </summary>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-[var(--company-muted)]">
+                Yes. You can search public research before creating an account.
+                Saving sources, organizing them in a project, and using EYRA
+                require an account. EYRA availability depends on the current
+                service configuration.
+              </p>
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
+              <summary className="min-h-11 cursor-pointer text-base font-semibold">Does EYRA verify scientific conclusions?</summary>
+              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">EYRA can help organize and interpret retrieved records. A linked citation does not establish that a claim is correct or that the full text was checked. Read original sources and evaluate methods and limitations yourself.</p>
+            </details>
+            <details className="mt-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
+              <summary className="min-h-11 cursor-pointer text-base font-semibold">Can I subscribe to a paid plan?</summary>
+              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">EYLO is in early access. Paid plans are planned; no live payment is collected here. <Link to="/plans" className="font-semibold underline">Review plans and availability.</Link></p>
+            </details>
+          </div>
+        </section>
+        <section className="px-5 pb-16 sm:px-9 sm:pb-20 lg:px-16">
+          <div className="mx-auto grid max-w-[1350px] gap-6 rounded-[24px] bg-[var(--company-tint)] px-6 py-9 sm:px-10 md:grid-cols-[1fr_auto] md:items-center lg:px-12">
+            <div>
+              <p className={tag}>Your next question starts somewhere</p>
+              <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,3.4vw,3rem)] font-bold leading-[1.1] tracking-[-.05em]">
+                Start exploring. Keep moving.
+              </h2>
+              <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--company-muted)]">
+                Explore without an account.
+              </p>
+            </div>
+            <Link to="/discover" className={primary}>
+              Explore EYLO <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      </main>
+      <footer className="border-t border-[var(--company-border)] px-5 pb-8 pt-12 sm:px-9 lg:px-16">
+        <div className="mx-auto max-w-[1350px]">
+          <div className="grid gap-10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <div>
+              <Link to="/" aria-label="EYLO home" className="inline-flex">
+                <img
+                  src={import.meta.env.BASE_URL + "brand/eylo-light.svg"}
+                  alt="EYLO"
+                  width="130"
+                  height="38"
+                  loading="lazy"
+                  className="company-brand h-[38px] w-auto"
+                />
+              </Link>
+              <p className="mt-5 max-w-xs text-sm leading-7 text-[var(--company-muted)]">
+                Research, learning and collaboration.
+              </p>
+            </div>
+            <FooterGroup title="The platform">
+              <Link to="/start">Start here — simple guide</Link>
+              <Link to="/discover">Discover research</Link>
+              <a href="#ecosystem">Explore products</a>
+              <a href="#how-it-works">How it works</a>
+              <Link to="/register">Create a workspace</Link>
+              <Link to="/plans">Plans & Premium</Link>
+              <Link to="/login">Log in</Link>
+            </FooterGroup>
+            <FooterGroup title="The company">
+              {companyLinks.map((item) => (
+                <Link key={item.to} to={item.to}>
+                  {item.label}
+                </Link>
+              ))}
+            </FooterGroup>
+            <FooterGroup title="Let’s connect">
+              <Link to="/contact">Contact EYLO</Link>
+              <a href="#why-eylo">Why EYLO</a>
+              <a href="#who-its-for">Who it’s for</a>
+            </FooterGroup>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] pt-6 text-xs text-[var(--company-muted)]">
+            <p>© {new Date().getFullYear()} EYLO</p>
+            <p>For curious minds. Across disciplines.</p>
+          </div>
         </div>
       </footer>
-    </main>
+    </div>
+  );
+}
+function FooterGroup({ title, children }) {
+  return (
+    <nav
+      aria-label={title}
+      className="flex flex-col items-start gap-3 text-sm text-[var(--company-muted)]"
+    >
+      <h2 className="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
+        {title}
+      </h2>
+      {children}
+    </nav>
   );
 }

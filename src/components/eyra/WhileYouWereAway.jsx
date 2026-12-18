@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import {
   FileText, Users, TrendingUp, AlertTriangle, Sparkles,
@@ -150,10 +151,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
       >
         <div className="relative flex-shrink-0">
           <div className="w-9 h-9 rounded-xl overflow-hidden bg-white">
-            <img
-              src="/brand/eyra.png"
-              alt="EYRA" className="w-full h-full object-contain"
-            />
+            <EyraOrb className="w-full h-full" decorative={false} />
           </div>
         </div>
         <div className="flex-1 min-w-0">

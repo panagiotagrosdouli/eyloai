@@ -1,6 +1,17 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/eyra.js';
+
+const previousSupabaseUrl = process.env.VITE_SUPABASE_URL;
+const previousSupabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
+process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
+after(() => {
+  if (previousSupabaseUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+  else process.env.VITE_SUPABASE_URL = previousSupabaseUrl;
+  if (previousSupabaseKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+  else process.env.SUPABASE_PUBLISHABLE_KEY = previousSupabaseKey;
+});
 
 function responseMock() {
   return {
@@ -48,11 +59,19 @@ test('unauthenticated EYRA errors are explicitly private and uncached', async ()
 test('EYRA rejects a partial OpenAI generation even when it contains text', async () => {
   const previousFetch = globalThis.fetch;
   const previousKey = process.env.OPENAI_API_KEY;
+  const previousServerKey = process.env.SUPABASE_SECRET_KEY;
   process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test_key';
   globalThis.fetch = async (url) => {
     const address = String(url);
     if (address.endsWith('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: 'test-researcher' }), { status: 200 });
+    }
+    if (address.endsWith('/rest/v1/rpc/reserve_eyra_usage')) {
+      return new Response(JSON.stringify([{ allowed: true, used: 1 }]), { status: 200 });
+    }
+    if (address.endsWith('/rest/v1/rpc/release_eyra_usage')) {
+      return new Response('true', { status: 200 });
     }
     if (address === 'https://api.openai.com/v1/responses') {
       return new Response(JSON.stringify({
@@ -78,12 +97,14 @@ test('EYRA rejects a partial OpenAI generation even when it contains text', asyn
     globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousKey;
+    if (previousServerKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = previousServerKey;
   }
 });
 
 test('EYRA records a failed quota refund when rollback RPC returns HTTP error', async () => {
   const source = (await import('node:fs')).readFileSync(
-    new URL('../api/eyra.js', import.meta.url), 'utf8',
+    new URL('../server/eyra-usage-boundary.mjs', import.meta.url), 'utf8',
   );
   assert.match(source, /const rollback = await fetch\(/);
   assert.match(source, /if \(!rollback\.ok\)/);
@@ -92,7 +113,7 @@ test('EYRA records a failed quota refund when rollback RPC returns HTTP error', 
 
 test('quota rollback errors include action ID for operator reconciliation', async () => {
   const source = (await import('node:fs')).readFileSync(
-    new URL('../api/eyra.js', import.meta.url), 'utf8',
+    new URL('../server/eyra-usage-boundary.mjs', import.meta.url), 'utf8',
   );
   assert.match(source, /EYRA usage rollback was rejected'[\s\S]*?actionId: reservation\.actionId/);
   assert.match(source, /EYRA usage rollback failed', \{ actionId: reservation\.actionId \}/);

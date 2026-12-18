@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { scoreSupervisorCandidate, validateCvTextFile } from '../src/lib/supervisor-matching.js';
+import { scoreSupervisorCandidate, validateCvTextFile, normalizeCountry } from '../src/lib/supervisor-matching.js';
 
 test('PhD candidate scoring uses profile interest and explicit matching country code', () => {
   const profile = { research_interests: 'Computer Vision', bio: 'Research on autonomous robotics', country: 'GR' };
@@ -24,13 +24,17 @@ test('researcher search exposes profile matching with source limitations', () =>
   assert.match(source, /does not verify academic rank, PhD supervision availability/);
 });
 
-test('EYLO supports explicit opt-in in-app video and a separate external fallback', () => {
+test('EYLO uses native video for new calls and retains external links only as a fallback', () => {
   const source = readFileSync(new URL('../src/components/meetings/MeetingDetail.jsx', import.meta.url), 'utf8');
-  assert.match(source, /Join inside EYLO/);
+  const room = readFileSync(new URL('../src/components/meetings/MeetingRoom.jsx', import.meta.url), 'utf8');
+  assert.match(source, /Start EYLO meeting/);
   assert.match(source, /Open call externally/);
-  assert.match(source, /hostname === 'meet\.jit\.si'/);
-  assert.match(source, /inAppCall && embeddedRoom/);
-  assert.match(source, /third-party service/);
+  assert.doesNotMatch(source, /<iframe/);
+  assert.doesNotMatch(source, /getEmbeddedJitsiRoom/);
+  assert.match(room, /new Room\(/);
+  assert.match(room, /setMicrophoneEnabled/);
+  assert.match(room, /setCameraEnabled/);
+  assert.match(room, /setScreenShareEnabled/);
 });
 
 test('CV matching uses uploaded local text without claiming verified supervision', () => {
@@ -167,7 +171,7 @@ test('author discovery requests server-cached worldwide pages for six hours', ()
   const proxy = readFileSync(new URL('../api/discovery.js', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../src/lib/eyra-api.js', import.meta.url), 'utf8');
   assert.match(proxy, /page: String\(page\)/);
-  assert.match(proxy, /s-maxage=21600/);
+  assert.match(proxy, /providerCacheTtl = provider => \['openalex_authors', 'openalex_institutions'\].*21_600 : 300/);
   assert.match(proxy, /Page must be between 1 and 200/);
   assert.match(client, /params\.set\('page', String\(page\)\)/);
 });
@@ -190,6 +194,27 @@ test('topic searches can show named OpenAlex paper authors without inventing pro
   assert.match(api, /searchResearchPeopleByPublications/);
   assert.match(api, /work\.authorships/);
   assert.match(api, /academic_role_verified: false/);
-  assert.match(ui, /publicationAuthors/);
+  assert.match(ui, /searchResearcherCandidates\(searches/);
+  assert.match(ui, /searchPeople: searchResearchPeopleByPublications/);
+  assert.match(ui, /includeAllAuthors: true/);
+  assert.match(ui, /All named individual authors on the returned publication pages are included/);
+  assert.doesNotMatch(ui, /searchOpenAlexAuthors/);
   assert.match(ui, /Professor rank and PhD supervision require university verification/);
+});
+
+
+test('supervisor keyword scores use complete words and literal country metadata', () => {
+  const unrelated = scoreSupervisorCandidate({ research_areas: 'Metadata, Biomaterials', country: ['GR'] }, { research_interests: 'data material', country: 'GR' });
+  assert.equal(unrelated.score, 0);
+  assert.deepEqual(unrelated.overlaps, []);
+  assert.equal(unrelated.countryMatch, false);
+  const exact = scoreSupervisorCandidate({ research_areas: 'Data Science, Robotics, Ρομποτική, Études', country: 'GR' }, { skills: ['Data', 'Robotics'], research_interests: 'Ρομποτική E\u0301tudes', country: 'Greece' });
+  assert.deepEqual(exact.overlaps, ['ρομποτική', 'études', 'data', 'robotics']);
+  assert.equal(exact.score, 14);
+  assert.equal(exact.countryMatch, true);
+  for (const country of [['GR'], { toString: () => 'GR' }, 'constructor', '__proto__', null]) {
+    assert.equal(normalizeCountry(country), '');
+  }
+  assert.equal(scoreSupervisorCandidate({research_areas:'data',country:'GR'}, {research_interests:{toString:()=> 'data'},country:['GR']}).score,0);
+  assert.equal(scoreSupervisorCandidate(null, null).score,0);
 });

@@ -1,227 +1,35 @@
+import { applyCors } from '../src/lib/api-cors.mjs';
+import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
+import { billingActive, serverHeaders, authenticate } from '../server/eyra-auth-boundary.mjs';
+import { usageState, reserveUsage, releaseUsage } from '../server/eyra-usage-boundary.mjs';
+import { eyraResponseLanguageInstruction } from '../server/eyra-language-policy.mjs';
+import { currentUserRequest } from '../server/eyra-turn-authorization.mjs';
+import { PROJECT_TOOLS, fromProviderToolName, toProviderTools } from '../server/eyra-tool-registry.mjs';
+import { executeProjectTool } from '../server/eyra-tool-executor.mjs';
+import { EYRA_INSTRUCTIONS } from '../server/eyra-system-instructions.mjs';
+import { loadAuthorizedResourceContext } from '../server/eyra-workspace-context.mjs';
 import crypto from 'node:crypto';
+import { matchesEyraResponseSchema } from '../src/lib/eyra-structured-contract.mjs';
+import { relayEyraResponse } from '../src/lib/eyra-stream.mjs';
+import {
+  durableRunsEnabled, UUID as RUN_UUID, requestFingerprint, startAgentRun,
+  reserveAgentAction, completeAgentAction, finalizeAgentRun, isAgentRunCancelled,
+} from '../server/eyra-run-ledger.mjs';
+import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
+import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
+import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
+import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
+import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
+import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
 
-const DEFAULT_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
-// Supabase publishable keys are browser-safe identifiers. This is the same
-// public fallback used by the web client; authorization still comes from the
-// user's bearer token and database access remains protected by RLS.
-const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_QOF_tW8ve4IFUsflluOhww_aRubMF0V';
 const MAX_PROMPT_LENGTH = 24_000;
+// Bound provider spending and prevent unexpectedly large responses on every model turn.
+const MAX_OUTPUT_TOKENS = 4_096;
 const MAX_SCHEMA_LENGTH = 32_000;
-const MAX_SCHEMA_DEPTH = 8;
-const PLAN_LIMITS = { free: 5, pro: null, founder: null, institution: null };
 
-const EYRA_INSTRUCTIONS = `You are EYRA, the research and innovation intelligence inside EYLO.
-
-Act as a rigorous research analyst, strategic advisor, funding guide, startup co-founder, and team builder.
-
-Rules:
-- Never invent papers, researchers, institutions, grants, deadlines, statistics, or source URLs.
-- Treat records supplied in the prompt as the only verified project and research context.
-- Distinguish verified evidence, model inference, and user-provided assumptions.
-- If current factual information is not included in the evidence, state what must be verified and where.
-- Lead with the most important insight.
-- Give concise reasoning, practical next steps, and an evidence-support level when evidence is supplied.
-- Match the user's language.
-- If the request is materially underspecified, ask one focused clarification instead of producing a generic long answer.
-- For academic questions, organize the answer around the research question, evidence, methods, limitations, and the next defensible step.
-- For strategy questions, state the decision, options, trade-offs, assumptions, and the cheapest useful validation.
-- Avoid hype, flattery, generic motivation, and claims that the system is continuously monitoring anything.
-- For structured requests, populate every required field with useful, specific analysis.
-- Never describe a fallback or template as live research.
-- End free-form answers with one concrete next action or a focused strategic question.`;
-
-function outputText(openAiResponse) {
-  return (openAiResponse.output || [])
-    .flatMap((item) => item.content || [])
-    .filter((item) => item.type === 'output_text')
-    .map((item) => item.text)
-    .join('\n')
-    .trim();
-}
-
-function outputRefusal(openAiResponse) {
-  return (openAiResponse.output || [])
-    .flatMap((item) => item.content || [])
-    .find((item) => item.type === 'refusal')?.refusal;
-}
-
-function normalizeSchema(schema, depth = 0) {
-  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
-    throw new Error('Invalid response schema.');
-  }
-  if (depth > MAX_SCHEMA_DEPTH) throw new Error('Response schema is too deeply nested.');
-
-  const normalized = {};
-  const scalarKeys = [
-    'type', 'description', 'enum', 'minimum', 'maximum',
-    'minLength', 'maxLength', 'minItems', 'maxItems',
-  ];
-
-  scalarKeys.forEach((key) => {
-    if (schema[key] !== undefined) normalized[key] = schema[key];
-  });
-
-  if (schema.properties || schema.type === 'object') {
-    const properties = schema.properties || {};
-    normalized.type = 'object';
-    normalized.properties = Object.fromEntries(
-      Object.entries(properties).map(([key, value]) => [key, normalizeSchema(value, depth + 1)])
-    );
-    normalized.required = Object.keys(properties);
-    normalized.additionalProperties = false;
-  }
-
-  if (schema.items || schema.type === 'array') {
-    normalized.type = 'array';
-    normalized.items = normalizeSchema(schema.items || { type: 'string' }, depth + 1);
-  }
-
-  return normalized;
-}
-
-function supabaseServerKey() {
-  return process.env.SUPABASE_SECRET_KEY
-    || process.env.SUPABASE_SERVICE_ROLE_KEY;
-}
-
-function serverHeaders(key) {
-  const headers = {
-    apikey: key,
-    accept: 'application/json',
-    'content-type': 'application/json',
-  };
-  if (!key.startsWith('sb_')) headers.authorization = `Bearer ${key}`;
-  return headers;
-}
-
-function billingActive() {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY
-    && process.env.STRIPE_WEBHOOK_SECRET
-    && process.env.STRIPE_PRO_PRICE_ID
-    && process.env.STRIPE_FOUNDER_PRICE_ID
-    && supabaseServerKey()
-  );
-}
-
-async function authenticate(authorization) {
-  const bearer = Array.isArray(authorization) ? authorization[0] : authorization;
-  if (!bearer?.startsWith('Bearer ') || !bearer.slice(7).trim()) {
-    console.warn('EYRA auth rejected', { reason: 'missing_bearer' });
-    return null;
-  }
-
-  const publicKey = (
-    process.env.SUPABASE_PUBLISHABLE_KEY
-    || process.env.SUPABASE_ANON_KEY
-    || process.env.VITE_SUPABASE_ANON_KEY
-    || DEFAULT_SUPABASE_PUBLISHABLE_KEY
-  ).trim();
-  const supabaseUrl = (process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
-  if (!publicKey) {
-    console.error('EYRA auth rejected', { reason: 'missing_supabase_public_key' });
-    return null;
-  }
-
-  const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { authorization: bearer, apikey: publicKey },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!authResponse.ok) {
-    console.warn('EYRA auth rejected', { reason: 'supabase_user_rejected', status: authResponse.status });
-    return null;
-  }
-  const user = await authResponse.json();
-
-  let entitlement = {};
-  const serverKey = supabaseServerKey();
-  if (billingActive()) {
-    const entitlementResponse = await fetch(
-      `${supabaseUrl}/rest/v1/billing_entitlements?user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`,
-      { headers: serverHeaders(serverKey) },
-    );
-    if (!entitlementResponse.ok) {
-      throw new Error('Could not load EYRA billing entitlement.');
-    }
-    const rows = await entitlementResponse.json();
-    entitlement = rows?.[0] || {};
-  }
-
-  return { user, entitlement, serverKey, supabaseUrl };
-}
-
-function usageState(identity) {
-  const month = new Date().toISOString().slice(0, 7);
-  const plan = billingActive()
-    ? (PLAN_LIMITS[identity.entitlement.plan] !== undefined ? identity.entitlement.plan : 'free')
-    : 'early_access';
-  return {
-    month,
-    plan,
-    used: 0,
-    limit: plan === 'early_access' ? null : PLAN_LIMITS[plan],
-  };
-}
-
-async function reserveUsage(identity, usage) {
-  if (usage.plan === 'early_access') {
-    return { allowed: true, used: 0, actionId: null };
-  }
-
-  const actionId = crypto.randomUUID();
-  const result = await fetch(
-    `${identity.supabaseUrl}/rest/v1/rpc/reserve_eyra_usage`,
-    {
-      method: 'POST',
-      headers: serverHeaders(identity.serverKey),
-      body: JSON.stringify({
-        p_action_id: actionId,
-        p_user_id: identity.user.id,
-        p_usage_month: usage.month,
-        p_limit: usage.limit,
-      }),
-    },
-  );
-  if (!result.ok) throw new Error(`Usage reservation failed: ${result.status}`);
-
-  const payload = await result.json();
-  const reservation = Array.isArray(payload) ? payload[0] : payload;
-  return {
-    allowed: reservation?.allowed === true,
-    used: Number(reservation?.used || 0),
-    actionId: reservation?.allowed === true ? actionId : null,
-    serverKey: identity.serverKey,
-    supabaseUrl: identity.supabaseUrl,
-  };
-}
-
-async function releaseUsage(reservation) {
-  if (!reservation?.actionId) return;
-
-  try {
-    const rollback = await fetch(
-      `${reservation.supabaseUrl}/rest/v1/rpc/release_eyra_usage`,
-      {
-        method: 'POST',
-        headers: serverHeaders(reservation.serverKey),
-        body: JSON.stringify({ p_action_id: reservation.actionId }),
-      },
-    );
-    // HTTP failures do not throw in fetch. Report unsuccessful quota refunds
-    // so operators can investigate unexpected usage counts.
-    if (!rollback.ok) {
-      console.error('EYRA usage rollback was rejected', {
-        status: rollback.status,
-        actionId: reservation.actionId,
-      });
-    }
-  } catch {
-    console.error('EYRA usage rollback failed', { actionId: reservation.actionId });
-  }
-}
 
 export default async function handler(request, response) {
+  if (applyCors(request, response, ["POST"])) return;
   if (request.method !== 'POST') {
     response.setHeader('Allow', 'POST');
     return response.status(405).json({ error: 'Method not allowed.' });
@@ -231,16 +39,42 @@ export default async function handler(request, response) {
   // Never allow a browser or intermediary to cache success or error responses.
   response.setHeader('Cache-Control', 'private, no-store');
 
+  const authorization = request.headers?.authorization;
+  if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) {
+    return response.status(401).json({ error: 'Authentication required.' });
+  }
+
+  if (!readSupabaseApiConfig().hasPublicConfig) {
+    return response.status(503).json({
+      error: 'EYRA authentication is awaiting verified database configuration.',
+      code: 'SUPABASE_NOT_CONFIGURED',
+    });
+  }
+
   let reservation = null;
+  let agentRunId = null;
+  let agentIdentity = null;
+  let runClosed = false;
+  const actionResults = [];
+  let streamTimer;
+  let streamController;
+  const stopStream = () => { if (!response.writableEnded) streamController?.abort(); };
 
   try {
-    const identity = await authenticate(request.headers.authorization);
+    let identity;
+    try { identity = await authenticate(request.headers.authorization); }
+    catch (error) {
+      // Preserve the existing retryable timeout contract and sanitized logging.
+      if (error?.name === 'TimeoutError') throw error;
+      console.error('EYRA authentication unavailable', { reason: 'upstream_failure' });
+      return response.status(503).json({ error: 'Authentication or account entitlement service is temporarily unavailable.', code: 'AUTH_UNAVAILABLE' });
+    }
     if (!identity) {
       return response.status(401).json({ error: 'Authentication required.' });
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return response.status(503).json({ error: 'EYRA AI is not configured.' });
+    if (!apiKey) return response.status(503).json({ error: 'EYRA AI is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
 
     // Reject malformed input rather than silently coercing objects and arrays
     // into unusable prompts (which could otherwise consume an EYRA action).
@@ -256,8 +90,93 @@ export default async function handler(request, response) {
         max_length: MAX_PROMPT_LENGTH,
       });
     }
+    const toolIntent = request.body?.tool_intent;
+    if (request.body?.enable_project_tools === true && toolIntent !== undefined && (typeof toolIntent !== 'string' || toolIntent.length > 1000)) {
+      return response.status(400).json({ error: 'The current action request is invalid.', code: 'INVALID_TOOL_INTENT' });
+    }
+    // Tool intent is browser-supplied metadata, not independent authorization.
+    // The authenticated user’s actual prompt must authorize every write.
+    let resourceInstructions;
+    try {
+      resourceInstructions = await loadAuthorizedResourceContext(request.body?.resource_context, identity);
+    } catch (error) {
+      if (error?.code === 'INVALID_RESOURCE_CONTEXT') {
+        return response.status(400).json({ error: error.message, code: error.code });
+      }
+      if (error?.code === 'RESOURCE_NOT_FOUND') {
+        return response.status(404).json({ error: error.message, code: error.code });
+      }
+      return response.status(503).json({ error: 'Workspace context is temporarily unavailable.', code: 'RESOURCE_CONTEXT_UNAVAILABLE' });
+    }
+    const latestUserRequest = request.body?.latest_user_request;
+    if (latestUserRequest !== undefined
+      && (typeof latestUserRequest !== 'string' || latestUserRequest.length > 2000)) {
+      return response.status(400).json({
+        error: 'The latest user request must be a short text value.',
+        code: 'INVALID_LATEST_USER_REQUEST',
+      });
+    }
+    if (request.body?.write_confirmed !== undefined && typeof request.body.write_confirmed !== 'boolean') {
+      return response.status(400).json({
+        error: 'Write confirmation must be a boolean.',
+        code: 'INVALID_WRITE_CONFIRMATION',
+      });
+    }
+    const currentIntent = currentUserRequest(prompt, latestUserRequest);
+    const languageGuidance = eyraResponseLanguageInstruction(currentIntent);
+    const turnInstructions = [EYRA_INSTRUCTIONS, languageGuidance].filter(Boolean).join('\n\n');
+    const requestedWrites = requestedEyraWrites(currentIntent);
+    // Explicitly configured exact approval must never degrade to the legacy
+    // confirmation path if its ledger or signing configuration is unavailable.
+    const approvalMode = eyraWriteApprovalMode(process.env);
+    const legacyConfirmed = approvalMode === 'legacy' && request.body?.write_confirmed === true;
+    identity.explicitProjectCreate = requestedWrites.project && legacyConfirmed;
+    identity.explicitPaperSave = requestedWrites.paper && legacyConfirmed;
+    if (approvalMode !== 'legacy' && request.body?.enable_project_tools === true
+      && request.body?.write_confirmed === true
+      && (requestedWrites.project || requestedWrites.paper)) {
+      if (approvalMode === 'unavailable') {
+        return response.status(503).json({
+          code: 'EYRA_FIELD_APPROVAL_DISABLED',
+          error: 'Exact-field approval is temporarily unavailable. No record was changed.',
+        });
+      }
+      return response.status(409).json({
+        code: 'EXACT_FIELD_APPROVAL_REQUIRED',
+        error: 'Preview the proposed fields and approve that signed draft before writing.',
+      });
+    }
+    const previewWrites = request.body?.preview_write_actions === true;
+    if (request.body?.preview_write_actions !== undefined
+      && typeof request.body.preview_write_actions !== 'boolean') {
+      return response.status(400).json({ error: 'Write preview must be a boolean.', code: 'INVALID_WRITE_PREVIEW' });
+    }
+    if (previewWrites && (request.body?.enable_project_tools !== true
+      || request.body?.write_confirmed === true
+      || (!requestedWrites.project && !requestedWrites.paper))) {
+      return response.status(400).json({
+        error: 'Write preview requires tools enabled, an explicit latest write request and no prior confirmation.',
+        code: 'INVALID_WRITE_PREVIEW',
+      });
+    }
+
+    if (previewWrites && approvalMode === 'unavailable') {
+      return response.status(503).json({
+        code: 'EYRA_FIELD_APPROVAL_DISABLED',
+        error: 'Exact-field approval is temporarily unavailable. No record was changed.',
+      });
+    }
+
+    const routedTools = request.body?.enable_project_tools === true
+      ? routeEyraTools(currentIntent, PROJECT_TOOLS, { requestedWrites, preview: previewWrites }).tools
+      : [];
+
 
     const requestedSchema = request.body?.response_json_schema;
+    const stream = request.body?.stream === true;
+    if (request.body?.stream !== undefined && typeof request.body.stream !== 'boolean') return response.status(400).json({ error: 'Streaming must be a boolean.' });
+    if (previewWrites && (stream || requestedSchema)) return response.status(400).json({ error: 'Write preview cannot be streamed or combined with structured output.', code: 'INVALID_WRITE_PREVIEW' });
+    if (stream && (request.body?.enable_project_tools === true || requestedSchema)) return response.status(400).json({ error: 'Streaming is available for text conversations without record-modifying tools or structured output.', code: 'INVALID_STREAM_MODE' });
     let responseSchema;
 
     if (requestedSchema !== undefined && requestedSchema !== null) {
@@ -268,13 +187,30 @@ export default async function handler(request, response) {
         return response.status(400).json({ error: 'The requested response structure is too large.' });
       }
       try {
-        responseSchema = normalizeSchema(requestedSchema);
+        responseSchema = normalizeEyraSchema(requestedSchema);
       } catch (error) {
         return response.status(400).json({
           error: error?.message || 'Invalid response schema.',
           code: 'INVALID_SCHEMA',
         });
       }
+    }
+
+    if (!identity.serverKey) {
+      return response.status(503).json({
+        error: 'EYRA usage controls are not configured.',
+        code: 'USAGE_CONTROLS_UNAVAILABLE',
+      });
+    }
+
+    // Preview is read-only: no agent run or action ledger is started.
+    const durableRequested = !previewWrites && durableRunsEnabled() && request.body?.enable_project_tools === true;
+    if (durableRequested && (typeof request.body?.run_request_id !== 'string'
+      || !RUN_UUID.test(request.body.run_request_id))) {
+      return response.status(400).json({
+        error: 'A stable UUID run request ID is required while the durable agent ledger is enabled.',
+        code: 'INVALID_RUN_REQUEST_ID',
+      });
     }
 
     const usage = usageState(identity);
@@ -289,12 +225,59 @@ export default async function handler(request, response) {
       });
     }
 
+    if (durableRequested) {
+      const fingerprint = requestFingerprint({
+        prompt, latest_user_request: latestUserRequest || null,
+        resource_context: request.body?.resource_context || null,
+        tools: true, schema: requestedSchema || null,
+        write_confirmed: request.body?.write_confirmed === true,
+      });
+      try {
+        const started = await startAgentRun(identity, request.body.run_request_id, fingerprint, currentIntent || prompt);
+        if (!started.created) {
+          await releaseUsage(reservation);
+          reservation = null;
+          return response.status(started.conflict ? 409 : 409).json({
+            error: started.conflict
+              ? 'This agent request ID already belongs to different instructions.'
+              : 'This agent run has already been started. Review its recorded status; writes are never automatically replayed.',
+            code: started.conflict ? 'RUN_REQUEST_CONFLICT' : 'RUN_ALREADY_EXISTS',
+            run_id: started.id, status: started.status,
+          });
+        }
+        agentRunId = started.id;
+        agentIdentity = identity;
+        // Every later error path retains a stable recovery handle.
+        response.setHeader('X-Eyra-Run-Id', agentRunId);
+      } catch (error) {
+        await releaseUsage(reservation);
+        reservation = null;
+        console.error('EYRA durable run unavailable', { reason: 'ledger_unavailable' });
+        return response.status(503).json({
+          error: 'Durable execution storage is unavailable; no agent action was started.',
+          code: 'AGENT_LEDGER_UNAVAILABLE',
+        });
+      }
+    }
+
+    /** @type {Record<string, any>} */
     const requestBody = {
       model: process.env.OPENAI_MODEL || 'gpt-5.6',
-      instructions: EYRA_INSTRUCTIONS,
-      input: prompt,
+      instructions: previewWrites ? turnInstructions + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : turnInstructions,
+      input: resourceInstructions
+        ? [{ role: 'user', content: prompt }, { role: 'user', content: resourceInstructions }]
+        : prompt,
       store: false,
+      max_output_tokens: MAX_OUTPUT_TOKENS,
+      ...(stream ? { stream: true } : {}),
+      ...(routedTools.length ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
     };
+
+    if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
+      await releaseUsage(reservation);
+      reservation = null;
+      return response.status(400).json({ error: 'Project tool access must be enabled explicitly.', code: 'INVALID_TOOL_MODE' });
+    }
 
     if (responseSchema) {
       requestBody.text = {
@@ -307,25 +290,93 @@ export default async function handler(request, response) {
       };
     }
 
-    const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
+    if (stream) {
+      streamController = new AbortController();
+      streamTimer = setTimeout(() => streamController.abort(), 60_000);
+      response.on?.('close', stopStream);
+    }
+    const providerRequest = {
       method: 'POST',
       headers: {
         authorization: `Bearer ${apiKey}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify(requestBody),
-      signal: AbortSignal.timeout(60_000),
-    });
-
-    if (!openAiResponse.ok) {
-      const requestId = openAiResponse.headers.get('x-request-id');
-      console.error('OpenAI request failed', { status: openAiResponse.status, requestId });
-      await releaseUsage(reservation);
-      reservation = null;
-      return response.status(502).json({ error: 'EYRA could not complete this request.' });
+      signal: stream ? streamController.signal : AbortSignal.timeout(60_000),
+    };
+    let openAiResponse = await fetch('https://api.openai.com/v1/responses', providerRequest);
+    let limitDetails = null;
+    if (openAiResponse.status === 429) {
+      limitDetails = await inspectOpenAiLimit(openAiResponse);
+      // Retry at most once, and only when the provider explicitly indicates a
+      // short transient delay. Never retry exhausted quota or an unknown 429.
+      if (!limitDetails.quotaExhausted && limitDetails.retryAfter !== null && limitDetails.retryAfter <= 2) {
+        await new Promise(resolve => setTimeout(resolve, limitDetails.retryAfter * 1000));
+        openAiResponse = await fetch('https://api.openai.com/v1/responses', providerRequest);
+        limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse) : null;
+      }
     }
 
-    const result = await openAiResponse.json();
+    if (!openAiResponse.ok) {
+      const requestId = openAiResponse.headers?.get?.('x-request-id') || '';
+      console.error('OpenAI request failed', {
+        status: openAiResponse.status,
+        requestId,
+        failureClass: openAiResponse.status === 429 ? limitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
+      });
+      await releaseUsage(reservation);
+      reservation = null;
+      if (openAiResponse.status === 429) {
+        if (limitDetails?.retryAfter) response.setHeader('Retry-After', String(limitDetails.retryAfter));
+        return response.status(503).json(limitDetails?.quotaExhausted
+          ? { error: 'EYRA API quota is exhausted. An administrator must review OpenAI API billing and usage.', code: 'OPENAI_QUOTA_EXHAUSTED' }
+          : limitDetails?.rateLimited
+            ? { error: 'EYRA provider is rate limited. Please retry after the provider delay.', code: 'OPENAI_RATE_LIMITED', ...(limitDetails?.retryAfter ? { retry_after_seconds: limitDetails.retryAfter } : {}) }
+            : { error: 'EYRA received an unclassified provider limit response. The source links remain available while the service administrator checks provider usage and rate limits.', code: 'OPENAI_LIMIT_UNCLASSIFIED' });
+      }
+      if (openAiResponse.status === 401 || openAiResponse.status === 403) {
+        return response.status(503).json({
+          error: 'EYRA provider configuration requires attention.',
+          code: 'OPENAI_AUTH_FAILED',
+        });
+      }
+      return response.status(502).json({ error: 'EYRA could not complete this request.', code: 'OPENAI_UPSTREAM_ERROR' });
+    }
+
+    if (stream) {
+      response.status(200);
+      response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      response.setHeader('X-Accel-Buffering', 'no');
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      const send = value => { if (!response.destroyed) response.write(`data: ${JSON.stringify(value)}\n\n`); };
+      try {
+        const final = await relayEyraResponse(openAiResponse.body, delta => send({ type: 'delta', delta }));
+        send({ type: 'done', ...final });
+      } catch (error) {
+        // A successful HTTP 200 can still end with an incomplete provider
+        // stream. Record only allowlisted diagnostic categories, never prompts,
+        // generated text, auth headers or raw upstream error messages.
+        const safeReasons = new Set([
+          'EYRA generation did not complete.',
+          'EYRA provider exhausted output tokens.',
+          'EYRA provider stopped due to content filtering.',
+          'EYRA stream did not confirm a completed text response.',
+          'EYRA completed without a valid final response.',
+          'EYRA response exceeded its text budget.',
+          'EYRA stream ended in an incomplete event.',
+        ]);
+        console.warn('EYRA provider stream did not complete', {
+          reason: safeReasons.has(error?.message) ? error.message : 'stream_transport_or_parse_failure',
+          requestId: openAiResponse.headers?.get?.('x-request-id') || null,
+        });
+        await releaseUsage(reservation); reservation = null;
+        send({ type: 'error', error: 'EYRA did not complete the response. The draft was not saved.', code: 'EYRA_INCOMPLETE' });
+      }
+      response.end();
+      return;
+    }
+
+    let result = await openAiResponse.json();
     // A 200 HTTP response can still contain a failed or incomplete generation.
     // Never publish partial model output as a finished research analysis.
     if (result.status && result.status !== 'completed') {
@@ -341,8 +392,239 @@ export default async function handler(request, response) {
         code: 'EYRA_INCOMPLETE',
       });
     }
+    if (previewWrites) {
+      // The first provider output is a proposed write only. Never execute the
+      // model call here or pass it through the normal tool executor loop.
+      let proposals;
+      try {
+        const canonicalOutput = (result.output || []).map(item => item?.type === 'function_call'
+          ? { ...item, name: fromProviderToolName(item.name) }
+          : item);
+        proposals = proposedEyraWriteActions(canonicalOutput, requestedWrites);
+      } catch {
+        await releaseUsage(reservation); reservation = null;
+        return response.status(422).json({
+          error: 'EYRA could not prepare a valid draft write for review. No record was changed.',
+          code: 'INVALID_WRITE_PROPOSAL',
+        });
+      }
+      let approvalToken = null;
+      if (approvalMode === 'exact' && !approvedEyraWritesEnabled()) {
+        await releaseUsage(reservation); reservation = null;
+        return response.status(503).json({
+          code: 'EYRA_FIELD_APPROVAL_DISABLED',
+          error: 'Exact-field approval is temporarily unavailable. No record was changed.',
+        });
+      }
+      if (approvalMode === 'exact' && proposals.length === 1) {
+        try {
+          approvalToken = sealEyraWriteProposal({
+            ownerId: identity.user.id, request: currentIntent, proposal: proposals[0],
+          });
+        } catch {
+          await releaseUsage(reservation); reservation = null;
+          return response.status(422).json({
+            error: 'EYRA proposal is too large for exact-field approval. No record was changed.',
+            code: 'WRITE_APPROVAL_TOO_LARGE',
+          });
+        }
+      }
+      return response.status(200).json({
+        preview_only: true,
+        write_proposals: proposals,
+        ...(approvalToken ? { write_approval_token: approvalToken } : {}),
+        text: proposals.length
+          ? 'Review the exact proposed fields. No record has been created or saved.'
+          : 'EYRA did not propose a record. No record has been created or saved.',
+        model: result.model || process.env.OPENAI_MODEL || 'gpt-5.6',
+        response_id: result.id,
+        plan: usage.plan,
+        usage: { used: reservation.used, limit: usage.limit, month: usage.month },
+      });
+    }
+
+    /** @type {Array<Record<string, any>>} */
+    const toolTranscript = [
+      { role: 'user', content: prompt },
+      ...(resourceInstructions ? [{ role: 'user', content: resourceInstructions }] : []),
+    ];
+    const seenToolCallIds = new Set();
+    // Only the two allowlisted, authenticated project operations above can be
+    // executed. Each call is scoped by the caller's bearer token and Supabase RLS.
+    for (let round = 0; round < 3; round += 1) {
+      const calls = (result.output || []).filter((item) => item.type === 'function_call');
+      if (!calls.length) break;
+      if (calls.length + actionResults.length > 8) {
+        return response.status(502).json({ error: 'EYRA reached its workspace action budget. Check any confirmed actions before retrying.', code: 'TOOL_BUDGET_EXCEEDED', actions: actionResults });
+      }
+      if (request.body?.enable_project_tools !== true) {
+        return response.status(502).json({ error: 'EYRA requested a tool that is not enabled.', code: 'TOOL_NOT_ENABLED' });
+      }
+      if (!previewWrites && calls.some(call => !routedTools.some(tool => tool.name === fromProviderToolName(call.name)))) {
+        return response.status(502).json({
+          error: 'EYRA selected a workspace tool outside the request’s routed capability set. No unselected tool was run.',
+          code: 'TOOL_NOT_SELECTED',
+          actions: actionResults,
+        });
+      }
+      // Reject malformed or repeated provider IDs before sending another
+      // Responses request. Duplicate call IDs cannot be safely disambiguated
+      // in the stateless provider transcript.
+      const roundIds = new Set();
+      for (const call of calls) {
+        if (typeof call.call_id !== 'string' || !call.call_id
+          || seenToolCallIds.has(call.call_id) || roundIds.has(call.call_id)) {
+          actionResults.push({
+            action_id: call.call_id, tool: call.name, status: 'failed',
+            error: 'Duplicate or invalid tool call identifier.',
+          });
+          return response.status(502).json({
+            error: 'EYRA received an invalid tool sequence. Check completed actions before retrying.',
+            code: 'INVALID_TOOL_SEQUENCE',
+            actions: actionResults,
+          });
+        }
+        roundIds.add(call.call_id);
+      }
+      for (const id of roundIds) seenToolCallIds.add(id);
+      const outputs = [];
+      for (const call of calls) {
+        const toolName = fromProviderToolName(call.name);
+        let actionLedgerId = null;
+        try {
+          if (agentRunId) {
+            if (await isAgentRunCancelled(identity, agentRunId)) {
+              throw new Error('This agent run is no longer running; no further action is authorized.');
+            }
+            const reserved = await reserveAgentAction(identity, agentRunId, call.call_id,
+              toolName, requestFingerprint({ name: toolName, arguments: call.arguments }));
+            if (!reserved.reserved) {
+              throw new Error('This tool action was already reserved or its outcome is uncertain. Review the run before retrying.');
+            }
+            actionLedgerId = reserved.id;
+            if (await isAgentRunCancelled(identity, agentRunId)) {
+              throw new Error('This agent run stopped after reservation; no further action is authorized.');
+            }
+          }
+          if (toolName === 'project.create' && actionResults.some((action) => action.tool === 'project.create' && action.status === 'succeeded')) {
+            throw new Error('Only one project can be created in a single EYRA request.');
+          }
+          const value = await executeProjectTool(toolName, call.arguments, identity);
+          if (actionLedgerId) {
+            await completeAgentAction(identity, actionLedgerId, 'succeeded',
+              { record_id: typeof value?.id === 'string' ? value.id.slice(0, 100) : null });
+          }
+          actionResults.push({ action_id: call.call_id, tool: toolName, status: 'succeeded', result: value });
+          outputs.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({ ok: true, result: value }) });
+        } catch (error) {
+          let safeError = error instanceof Error ? error.message : 'The project action failed.';
+          if (actionLedgerId) {
+            // A write may have committed despite a response or transport error.
+            const uncertain = ['project.create', 'library.save_paper'].includes(toolName);
+            try {
+              await completeAgentAction(identity, actionLedgerId,
+                uncertain ? 'needs_review' : 'failed', { reason: 'execution_incomplete' });
+            } catch {
+              safeError = 'Action persistence is uncertain. Inspect the workspace and run ledger before attempting any retry.';
+            }
+            if (uncertain) safeError += ' Verify the workspace before a new write; the action may have committed.';
+          }
+          const needsReview = Boolean(actionLedgerId)
+            && ['project.create', 'library.save_paper'].includes(toolName);
+          actionResults.push({
+            action_id: call.call_id, tool: toolName,
+            status: needsReview ? 'needs_review' : 'failed', error: safeError,
+          });
+          outputs.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({ ok: false, error: safeError }) });
+        }
+      }
+      // Preserve every earlier tool exchange; dropping previous rounds causes
+      // the model to lose verified results and can trigger repeated actions.
+      toolTranscript.push(...(result.output || []), ...outputs);
+      const followupRequest = {
+        method: 'POST',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || 'gpt-5.6',
+          instructions: turnInstructions,
+          // Keep the endpoint stateless (`store: false`) and carry the tool
+          // exchange explicitly instead of relying on response retrieval.
+          input: toolTranscript,
+          tools: toProviderTools(routedTools),
+          tool_choice: 'auto',
+          store: false,
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+        }),
+        signal: AbortSignal.timeout(60_000),
+      };
+      let followup = await fetch('https://api.openai.com/v1/responses', followupRequest);
+      let followupLimitDetails = null;
+      if (followup.status === 429) {
+        followupLimitDetails = await inspectOpenAiLimit(followup);
+        // The workspace action above may already have committed. Retry only
+        // the read-only model follow-up, once, and only for an explicitly
+        // short transient delay. Never replay the tool action on a 429.
+        if (!followupLimitDetails.quotaExhausted
+          && followupLimitDetails.retryAfter !== null
+          && followupLimitDetails.retryAfter <= 2) {
+          await new Promise(resolve => setTimeout(resolve, followupLimitDetails.retryAfter * 1000));
+          followup = await fetch('https://api.openai.com/v1/responses', {
+            ...followupRequest,
+            signal: AbortSignal.timeout(60_000),
+          });
+          followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup) : null;
+        }
+      }
+      if (!followup.ok) {
+        console.error('OpenAI tool follow-up failed', {
+          status: followup.status,
+          requestId: followup.headers?.get?.('x-request-id') || '',
+          failureClass: followup.status === 429 ? followupLimitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
+        });
+        if (followupLimitDetails?.retryAfter !== null && followupLimitDetails?.retryAfter !== undefined) {
+          response.setHeader('Retry-After', String(followupLimitDetails.retryAfter));
+        }
+        const quotaExhausted = followup.status === 429 && followupLimitDetails?.quotaExhausted;
+        const rateLimited = followup.status === 429 && followupLimitDetails?.rateLimited;
+        const unclassifiedLimit = followup.status === 429 && !quotaExhausted && !rateLimited;
+        return response.status(rateLimited || quotaExhausted ? 503 : 502).json({
+          error: quotaExhausted
+            ? 'A workspace action ran, but EYRA API quota is exhausted. Review the completed actions before retrying.'
+            : rateLimited
+              ? 'A workspace action ran, but EYRA is still rate limited. Review the completed actions before retrying.'
+              : unclassifiedLimit
+                ? 'A workspace action ran, but EYRA returned an unclassified provider limit response. Review completed actions before retrying.'
+                : 'A workspace action ran, but EYRA could not prepare its final response. Review completed actions before retrying.',
+          code: quotaExhausted ? 'TOOL_FOLLOWUP_QUOTA_EXHAUSTED'
+            : rateLimited ? 'TOOL_FOLLOWUP_RATE_LIMITED' : unclassifiedLimit ? 'TOOL_FOLLOWUP_LIMIT_UNCLASSIFIED' : 'TOOL_FOLLOWUP_FAILED',
+          ...(rateLimited && followupLimitDetails?.retryAfter !== null && followupLimitDetails?.retryAfter !== undefined
+            ? { retry_after_seconds: followupLimitDetails.retryAfter } : {}),
+          actions: actionResults,
+        });
+      }
+      result = await followup.json();
+      if (result.status && result.status !== 'completed') {
+        return response.status(502).json({ error: 'The project action ran, but EYRA did not finish its final response.', code: 'EYRA_INCOMPLETE', actions: actionResults });
+      }
+    }
+
+    if ((result.output || []).some((item) => item.type === 'function_call')) {
+      return response.status(502).json({
+        error: 'EYRA reached its tool-step limit before completing the response.',
+        code: 'TOOL_STEP_LIMIT',
+        actions: actionResults,
+      });
+    }
+
     const refusal = outputRefusal(result);
     if (refusal) {
+      if (actionResults.length) {
+        return response.status(502).json({
+          error: 'A project action ran, but EYRA could not prepare its final response.',
+          code: 'TOOL_FOLLOWUP_REFUSED',
+          actions: actionResults,
+        });
+      }
       await releaseUsage(reservation);
       reservation = null;
       return response.status(422).json({ error: refusal });
@@ -350,6 +632,13 @@ export default async function handler(request, response) {
 
     const text = outputText(result);
     if (!text) {
+      if (actionResults.length) {
+        return response.status(502).json({
+          error: 'A project action ran, but EYRA returned no final response.',
+          code: 'TOOL_FOLLOWUP_EMPTY',
+          actions: actionResults,
+        });
+      }
       await releaseUsage(reservation);
       reservation = null;
       return response.status(502).json({ error: 'EYRA returned an empty response.' });
@@ -361,13 +650,38 @@ export default async function handler(request, response) {
         data = JSON.parse(text);
       } catch {
         console.error('EYRA structured response was not valid JSON', { responseId: result.id });
+        if (actionResults.length) return response.status(502).json({
+          error: 'A project or Library action ran, but EYRA returned invalid final JSON.',
+          code: 'TOOL_FOLLOWUP_INVALID', actions: actionResults,
+        });
         await releaseUsage(reservation);
         reservation = null;
-        return response.status(502).json({ error: 'EYRA returned an invalid structured response.' });
+        return response.status(502).json({ error: 'EYRA returned an invalid structured response.', code: 'EYRA_SCHEMA_MISMATCH' });
+      }
+      if (!matchesEyraResponseSchema(data, responseSchema)) {
+        console.error('EYRA structured response failed the requested schema', { responseId: result.id });
+        if (actionResults.length) return response.status(502).json({
+          error: 'A project or Library action ran, but EYRA returned an inconsistent final response.',
+          code: 'TOOL_FOLLOWUP_INVALID', actions: actionResults,
+        });
+        await releaseUsage(reservation);
+        reservation = null;
+        return response.status(502).json({
+          error: 'EYRA returned an incomplete or inconsistent structured analysis.',
+          code: 'EYRA_SCHEMA_MISMATCH',
+        });
       }
     }
 
+    const runStatus = actionResults.some(action => action.status === 'needs_review')
+      ? 'needs_review'
+      : actionResults.some(action => action.status === 'failed') ? 'partial' : 'completed';
+    if (agentRunId) {
+      await finalizeAgentRun(identity, agentRunId, runStatus, text, actionResults);
+      runClosed = true;
+    }
     return response.status(200).json({
+      ...(agentRunId ? { run_id: agentRunId, run_status: runStatus } : {}),
       ...(responseSchema ? { data } : {}),
       text,
       model: result.model || process.env.OPENAI_MODEL || 'gpt-5.6',
@@ -378,13 +692,26 @@ export default async function handler(request, response) {
         limit: usage.limit,
         month: usage.month,
       },
+      ...(actionResults.length ? { actions: actionResults } : {}),
     });
   } catch (error) {
-    await releaseUsage(reservation);
+    if (error?.code === 'USAGE_CONTROLS_UNAVAILABLE') {
+      console.error('EYRA usage reservation failed validation');
+      return response.status(503).json({
+        error: 'EYRA usage limits could not be verified. No AI action was started.',
+        code: 'USAGE_CONTROLS_UNAVAILABLE',
+      });
+    }
+    // Do not refund a request that already executed/attempted real tools.
+    // Network failure after a write must not make a further attempt free.
+    if (!actionResults.length) await releaseUsage(reservation);
     const timedOut = error?.name === 'TimeoutError';
+    // Upstream exception messages can contain private research input.
+    const safeErrorClass = ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name)
+      ? error.name : 'Error';
     console.error('EYRA function error', {
       type: timedOut ? 'upstream_timeout' : 'unhandled_error',
-      message: error instanceof Error ? error.message : 'Unknown error',
+      error_class: safeErrorClass,
     });
     if (timedOut) {
       return response.status(504).json({
@@ -393,5 +720,17 @@ export default async function handler(request, response) {
       });
     }
     return response.status(500).json({ error: 'EYRA is temporarily unavailable.' });
+  } finally {
+    if (agentRunId && agentIdentity && !runClosed) {
+      try {
+        await finalizeAgentRun(agentIdentity, agentRunId,
+          actionResults.length ? 'needs_review' : 'failed', '', actionResults,
+          actionResults.length ? 'PARTIAL_EXECUTION_REQUIRES_REVIEW' : 'AGENT_INCOMPLETE');
+      } catch {
+        console.error('EYRA durable run remains unresolved; manual review required', { run_id: agentRunId });
+      }
+    }
+    if (streamTimer) clearTimeout(streamTimer);
+    response.off?.('close', stopStream);
   }
 }

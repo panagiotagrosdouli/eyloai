@@ -2,13 +2,48 @@ const FALLBACK_PATH = '/home';
 
 const ALLOWED_PREFIXES = [
   '/',
+  '/home',
+  '/workspace/careers',
+  '/workspace/search',
+  '/workspace/literature-search',
+  '/cv-builder',
+  '/research-journey',
+  '/roadmap',
+  '/study-planner',
+  '/flashcards',
+  '/habits',
+  '/activity',
+  '/search',
+  '/research-gaps',
+  '/knowledge-graph',
+  '/grant-builder',
+  '/pitchdeck',
+  '/institution',
   '/library',
+  '/literature-review',
   '/projects',
   '/researchers',
+  '/careers',
+  '/discover',
+  '/find-researchers',
   '/opportunities',
   '/history',
   '/profile',
   '/settings',
+  '/account-deletion',
+  '/tools',
+  '/collaboration',
+  '/automations',
+  '/calendar',
+  '/notes',
+  '/files',
+  '/documents',
+  '/life',
+  '/study',
+  '/learn',
+  '/quiz-generator',
+  '/time-tracker',
+  '/offline',
   '/ideas',
   '/meetings',
   '/radar',
@@ -16,6 +51,7 @@ const ALLOWED_PREFIXES = [
   '/foryou',
   '/notifications',
   '/labs',
+  '/voice',
   '/future',
   '/futureme',
   '/battlefield',
@@ -42,6 +78,9 @@ export function getSafeRedirect(
   const decoded = decodeCandidate(candidate.trim());
   if (!decoded) return fallback;
   if (!decoded.startsWith('/') || decoded.startsWith('//')) return fallback;
+  // Authentication must return to a known application workflow, not the public landing.
+  // Keep genuine deep links (projects, library, research tools) intact.
+  if (decoded === '/' || decoded.startsWith('/?') || decoded.startsWith('/#')) return fallback;
   if (/^[\s]*javascript:/i.test(decoded)) return fallback;
   if (decoded.includes('\\')) return fallback;
 
@@ -51,7 +90,7 @@ export function getSafeRedirect(
 
     const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     const allowed = ALLOWED_PREFIXES.some((prefix) =>
-      prefix === '/' ? path === '/' : path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`),
+      prefix === '/' ? parsed.pathname === '/' : parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`),
     );
 
     return allowed ? path : fallback;

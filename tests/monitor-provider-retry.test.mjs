@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchResearchProvider } from '../api/monitor.js';
 
-test('research monitoring retries a transient 429 and succeeds', async () => {
+test('research monitoring respects a 429 without immediately retrying', async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {
@@ -11,8 +11,8 @@ test('research monitoring retries a transient 429 and succeeds', async () => {
   };
   try {
     const response = await fetchResearchProvider('https://provider.example/search');
-    assert.equal(response.status, 200);
-    assert.equal(calls, 2);
+    assert.equal(response.status, 429);
+    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }

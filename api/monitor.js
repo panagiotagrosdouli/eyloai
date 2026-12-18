@@ -1,12 +1,15 @@
+import { applyCors } from '../src/lib/api-cors.mjs';
+import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 import { monitorWatchlistsQuery } from '../src/lib/monitor-scheduling.mjs';
+import {
+  readMonitorProviderRecords, boundedOpenAlexAbstract,
+} from '../supabase/functions/_shared/monitor-provider-response.mjs';
 
-const DEFAULT_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
 
 function supabaseServerKey() {
-  return process.env.SUPABASE_SECRET_KEY
-    || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return readSupabaseApiConfig().serverKey;
 }
 
 function headers() {
@@ -20,7 +23,8 @@ function headers() {
 }
 
 async function supabase(path, options = {}) {
-  const url = process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const { url } = readSupabaseApiConfig();
+  if (!url) throw new Error('Supabase project URL is not configured.');
   const response = await fetch(`${url}/rest/v1/${path}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
   if (!response.ok) throw Object.assign(new Error(`Supabase ${path} failed: ${response.status}`), { status: response.status });
   if (response.status === 204) return null;
@@ -37,7 +41,9 @@ export async function fetchResearchProvider(url, options = {}) {
       const response = await fetch(url, { ...options, signal: AbortSignal.timeout(12_000) });
       if (response.ok) return response;
       lastResponse = response;
-      if (response.status !== 429 && response.status < 500) break;
+      // A rate-limited request must not immediately consume another quota slot.
+      // The scheduler will report the failed check instead of an empty result.
+      if (response.status < 500) break;
     } catch (error) {
       // Network disconnects and provider timeouts are transient. A second
       // failed attempt still rejects so the watchlist is counted as failed.
@@ -45,13 +51,6 @@ export async function fetchResearchProvider(url, options = {}) {
     }
   }
   return lastResponse;
-}
-
-function abstractFromInverted(index) {
-  if (!index) return '';
-  const words = [];
-  Object.entries(index).forEach(([word, positions]) => positions.forEach(position => { words[position] = word; }));
-  return words.filter(Boolean).join(' ').slice(0, 500);
 }
 
 async function searchOpenAlex(query) {
@@ -66,14 +65,16 @@ async function searchOpenAlex(query) {
     || '',
   ).trim();
   if (contactEmail) params.set('mailto', contactEmail);
+  const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
+  if (apiKey) params.set('api_key', apiKey);
   const response = await fetchResearchProvider(`${OPENALEX_URL}?${params}`);
-  if (!response.ok) throw new Error(`OpenAlex failed: ${response.status}`);
-  const payload = await response.json();
-  return (payload.results || []).map(work => ({
+  if (!response.ok) throw Object.assign(new Error('OpenAlex request failed.'), { status: response.status });
+  const works = await readMonitorProviderRecords(response, 'openalex');
+  return works.map(work => ({
     external_id: work.id,
     type: 'paper',
     title: work.title || 'Untitled paper',
-    summary: abstractFromInverted(work.abstract_inverted_index),
+    summary: boundedOpenAlexAbstract(work.abstract_inverted_index),
     source: work.primary_location?.source?.display_name || 'OpenAlex',
     source_url: work.doi || work.id,
     published_at: work.publication_date || '',
@@ -93,9 +94,9 @@ async function searchGrants(query) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ rows: 5, keyword: query, oppStatuses: 'forecasted|posted' }),
   });
-  if (!response.ok) throw new Error(`Grants.gov failed: ${response.status}`);
-  const payload = await response.json();
-  return (payload.data?.oppHits || []).map(hit => {
+  if (!response.ok) throw Object.assign(new Error('Grants.gov request failed.'), { status: response.status });
+  const hits = await readMonitorProviderRecords(response, 'grants');
+  return hits.map(hit => {
     const remaining = daysUntil(hit.closeDate);
     return {
       external_id: `grants:${hit.id}`,
@@ -205,12 +206,13 @@ async function processWatchlist(row, seen) {
 }
 
 export default async function handler(request, response) {
+  if (applyCors(request, response, ["GET"])) return;
   if (request.method !== 'GET') return response.status(405).json({ error: 'Method not allowed.' });
   if (!process.env.CRON_SECRET || request.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
     return response.status(401).json({ error: 'Cron authorization required.' });
   }
-  if (!supabaseServerKey()) {
-    return response.status(503).json({ error: 'Scheduled monitoring needs a Supabase server key.' });
+  if (!readSupabaseApiConfig().hasServerConfig) {
+    return response.status(503).json({ error: 'Scheduled monitoring needs an explicitly configured Supabase project and server key.' });
   }
 
   try {
@@ -244,7 +246,7 @@ export default async function handler(request, response) {
         failedWatchlistIds.push(row.id);
         console.error('Watchlist monitoring failed', {
           watchlistId: row.id,
-          reason: result.reason instanceof Error ? result.reason.message : 'Unknown error',
+          status: result.reason?.status || null,
         });
         // Persist failure state for the next scheduler run and the owner UI.
         // Never store upstream exception text, which may include sensitive URLs.
@@ -283,7 +285,7 @@ export default async function handler(request, response) {
       completed_at: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Scheduled monitoring failed', { message: error instanceof Error ? error.message : 'Unknown error' });
+    console.error('Scheduled monitoring failed', { status: error?.status || null });
     return response.status(500).json({ error: 'Scheduled monitoring failed.' });
   }
 }

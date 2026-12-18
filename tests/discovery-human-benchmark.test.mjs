@@ -40,3 +40,33 @@ test('summary reports mean values without treating missing cases as success', ()
   assert.equal(s.precision_at_5, 0.5);
   assert.equal(s.zero_result_rate, 0.5);
 });
+
+test('single-snapshot scoring rejects grades outside the retrieved top-ten pool', () => {
+  const results = [{ id: 'a' }, { id: 'b' }];
+  const judgments = [{ record_id: 'id:a', grade: 1 }, { record_id: 'id:b', grade: 0 }];
+  assert.equal(evaluateQuery({ results, judgments }).ndcg_at_10, 1);
+  assert.throws(() => evaluateQuery({ results, judgments: [...judgments, { record_id: 'id:foreign', grade: 2 }] }), /outside the frozen top-10 pool/);
+  const extended = Array.from({ length: 11 }, (_, i) => ({ id: 'p' + i }));
+  const labels = extended.map(row => ({ record_id: 'id:' + row.id, grade: 2 }));
+  assert.throws(() => evaluateQuery({ results: extended, judgments: labels }), /outside the frozen top-10 pool/);
+  assert.equal(evaluateQuery({ results: extended, judgments: labels.slice(0, 10) }).precision_at_10, 1);
+  assert.throws(() => evaluateQuery({ results: [], judgments: [{ record_id: 'id:a', grade: 2 }] }), /outside the frozen/);
+  assert.equal(evaluateQuery({ results: [], judgments: [] }).zero_results, true);
+});
+
+test('explicit frozen comparative pool controls ideal DCG and requires all labels', () => {
+  const results = [{ id: 'a' }, { id: 'a' }, { id: 'b' }];
+  const candidate_pool = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const judgments = [{ record_id: 'id:a', grade: 1 }, { record_id: 'id:b', grade: 0 }, { record_id: 'id:c', grade: 2 }];
+  const row = evaluateQuery({ results, candidate_pool, judgments });
+  assert.equal(row.judgment_pool, 'explicit-comparative');
+  assert.equal(row.judgment_pool_size, 3);
+  assert.equal(row.duplicates_at_10, 1);
+  assert.ok(Math.abs(row.ndcg_at_10 - 1 / (3 + 1 / Math.log2(3))) < 1e-12);
+  assert.throws(() => evaluateQuery({ results, candidate_pool, judgments: judgments.slice(0, 2) }), /Unjudged comparative pool/);
+  assert.throws(() => evaluateQuery({ results, candidate_pool, judgments: [...judgments, { record_id: 'id:d', grade: 0 }] }), /outside the frozen comparative pool/);
+  assert.throws(() => evaluateQuery({ results, candidate_pool: candidate_pool.slice(1), judgments }), /Retrieved record missing/);
+  assert.throws(() => evaluateQuery({ results, candidate_pool: [...candidate_pool, { id: 'A' }], judgments }), /Duplicate frozen pool/);
+  assert.throws(() => evaluateQuery({ results, candidate_pool: null, judgments }), /must be an array/);
+  assert.equal(evaluateQuery({ results: [], candidate_pool, judgments }).ndcg_at_10, 0);
+});

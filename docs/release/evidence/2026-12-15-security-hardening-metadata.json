@@ -1,0 +1,506 @@
+{
+  "observed_date": "2026-12-15",
+  "audited_main": "c8639cc60d957d94cdbd9ba6c54f5042bd0f5db6",
+  "local_security_migration_blob": "4877434c0bc846747f7e218f8a12f5fbcc2fb1b8",
+  "query": "WITH target(name) AS (VALUES ('profiles'),('projects'),('ideas'),('meetings'),('saved_papers'),('saved_researchers'),('saved_opportunities'),('search_history'),('billing_entitlements'),('stripe_webhook_events'),('eyra_usage_actions'),('institution_memberships')),\npolicies AS (SELECT tablename,policyname,permissive,roles,cmd,qual,with_check FROM pg_policies WHERE schemaname='public' AND tablename IN (SELECT name FROM target)),\nrelations AS (SELECT t.name,c.oid IS NOT NULL AS present,coalesce(c.relrowsecurity,false) AS rls_enabled,coalesce(has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE'),false) AS anon_any_crud FROM target t LEFT JOIN pg_class c ON c.oid=to_regclass(format('public.%I',t.name))),\nhelpers AS (SELECT p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon',p.oid,'EXECUTE') AS anon_execute,has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated_execute FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('set_updated_at','handle_new_user') AND p.pronargs=0),\nconstraints AS (SELECT conname,convalidated,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid=to_regclass('public.profiles') AND contype='c' AND conname='profiles_bridge_owner_matches'),\nowner_columns AS (SELECT attname,attnotnull FROM pg_attribute WHERE attrelid=to_regclass('public.profiles') AND attname IN ('id','user_id') AND NOT attisdropped)\nSELECT jsonb_build_object('relations',(SELECT jsonb_agg(to_jsonb(r) ORDER BY name) FROM relations r),'policies',(SELECT jsonb_agg(to_jsonb(p) ORDER BY tablename,policyname) FROM policies p),'helpers',(SELECT jsonb_agg(to_jsonb(h) ORDER BY proname) FROM helpers h),'profile_owner_constraints',(SELECT jsonb_agg(to_jsonb(c)) FROM constraints c),'profile_owner_columns',(SELECT jsonb_agg(to_jsonb(o) ORDER BY attname) FROM owner_columns o)) AS hardening_metadata;",
+  "helpers": [
+    {
+      "proname": "handle_new_user",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "prosecdef": true,
+      "anon_execute": false,
+      "authenticated_execute": false
+    },
+    {
+      "proname": "set_updated_at",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "prosecdef": false,
+      "anon_execute": true,
+      "authenticated_execute": true
+    }
+  ],
+  "policies": [
+    {
+      "cmd": "ALL",
+      "qual": "true",
+      "roles": [
+        "service_role"
+      ],
+      "tablename": "billing_entitlements",
+      "permissive": "PERMISSIVE",
+      "policyname": "Service role only",
+      "with_check": "true"
+    },
+    {
+      "cmd": "ALL",
+      "qual": "true",
+      "roles": [
+        "service_role"
+      ],
+      "tablename": "eyra_usage_actions",
+      "permissive": "PERMISSIVE",
+      "policyname": "Service role only",
+      "with_check": "true"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ideas",
+      "permissive": "PERMISSIVE",
+      "policyname": "ideas_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ideas",
+      "permissive": "PERMISSIVE",
+      "policyname": "ideas_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ideas",
+      "permissive": "PERMISSIVE",
+      "policyname": "ideas_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ideas",
+      "permissive": "PERMISSIVE",
+      "policyname": "ideas_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "ALL",
+      "qual": "true",
+      "roles": [
+        "service_role"
+      ],
+      "tablename": "institution_memberships",
+      "permissive": "PERMISSIVE",
+      "policyname": "Service role only",
+      "with_check": "true"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "meetings",
+      "permissive": "PERMISSIVE",
+      "policyname": "meetings_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "meetings",
+      "permissive": "PERMISSIVE",
+      "policyname": "meetings_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "meetings",
+      "permissive": "PERMISSIVE",
+      "policyname": "meetings_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "meetings",
+      "permissive": "PERMISSIVE",
+      "policyname": "meetings_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "profiles",
+      "permissive": "PERMISSIVE",
+      "policyname": "profiles_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "profiles",
+      "permissive": "PERMISSIVE",
+      "policyname": "profiles_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "profiles",
+      "permissive": "PERMISSIVE",
+      "policyname": "profiles_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = id)"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "projects",
+      "permissive": "PERMISSIVE",
+      "policyname": "projects_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "projects",
+      "permissive": "PERMISSIVE",
+      "policyname": "projects_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "projects",
+      "permissive": "PERMISSIVE",
+      "policyname": "projects_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "projects",
+      "permissive": "PERMISSIVE",
+      "policyname": "projects_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_opportunities",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_opportunities_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_opportunities",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_opportunities_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_opportunities",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_opportunities_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_opportunities",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_opportunities_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_papers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_papers_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_papers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_papers_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_papers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_papers_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_papers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_papers_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_researchers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_researchers_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_researchers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_researchers_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_researchers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_researchers_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "saved_researchers",
+      "permissive": "PERMISSIVE",
+      "policyname": "saved_researchers_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "search_history",
+      "permissive": "PERMISSIVE",
+      "policyname": "search_history_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "search_history",
+      "permissive": "PERMISSIVE",
+      "policyname": "search_history_insert",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "search_history",
+      "permissive": "PERMISSIVE",
+      "policyname": "search_history_select",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "search_history",
+      "permissive": "PERMISSIVE",
+      "policyname": "search_history_update",
+      "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+    },
+    {
+      "cmd": "ALL",
+      "qual": "true",
+      "roles": [
+        "service_role"
+      ],
+      "tablename": "stripe_webhook_events",
+      "permissive": "PERMISSIVE",
+      "policyname": "Service role only",
+      "with_check": "true"
+    }
+  ],
+  "relations": [
+    {
+      "name": "billing_entitlements",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": false
+    },
+    {
+      "name": "eyra_usage_actions",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": false
+    },
+    {
+      "name": "ideas",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "institution_memberships",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": false
+    },
+    {
+      "name": "meetings",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "profiles",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "projects",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "saved_opportunities",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "saved_papers",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "saved_researchers",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "search_history",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": true
+    },
+    {
+      "name": "stripe_webhook_events",
+      "present": true,
+      "rls_enabled": true,
+      "anon_any_crud": false
+    }
+  ],
+  "profile_owner_columns": [
+    {
+      "attname": "id",
+      "attnotnull": true
+    },
+    {
+      "attname": "user_id",
+      "attnotnull": true
+    }
+  ],
+  "profile_owner_constraints": [
+    {
+      "conname": "profiles_bridge_owner_matches",
+      "definition": "CHECK ((id = user_id))",
+      "convalidated": true
+    }
+  ],
+  "scope": "Catalog definitions only, not executed RLS behavior or full historical equivalence",
+  "remote_application_authorized": false
+}

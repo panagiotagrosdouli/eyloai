@@ -1,0 +1,381 @@
+{
+  "version": "2.0",
+  "description": "Purposively stratified query bank, not a population-representative sample or relevance gold labels. Nine topical queries and one externally checked known-item anchor per domain. Anchors are separate from topical relevance evaluation; verify source availability at capture. Anchor records checked 2026-12-16.",
+  "queries": [
+    {
+      "id": "BIO-01",
+      "domain": "medicine",
+      "intent": "review",
+      "level": "student",
+      "query": "machine learning early detection pancreatic cancer"
+    },
+    {
+      "id": "BIO-02",
+      "domain": "medicine",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "long COVID cognitive symptoms longitudinal cohort"
+    },
+    {
+      "id": "BIO-03",
+      "domain": "medicine",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "single cell RNA sequencing tumor microenvironment"
+    },
+    {
+      "id": "BIO-04",
+      "domain": "medicine",
+      "intent": "review",
+      "level": "student",
+      "query": "antimicrobial resistance wastewater surveillance"
+    },
+    {
+      "id": "BIO-05",
+      "domain": "medicine",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "wearable sensors atrial fibrillation screening"
+    },
+    {
+      "id": "BIO-06",
+      "domain": "medicine",
+      "intent": "review",
+      "level": "researcher",
+      "query": "microbiome interventions inflammatory bowel disease randomized trials"
+    },
+    {
+      "id": "BIO-07",
+      "domain": "medicine",
+      "intent": "recent",
+      "level": "student",
+      "query": "Alzheimer disease plasma biomarkers clinical validation"
+    },
+    {
+      "id": "BIO-08",
+      "domain": "medicine",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "CRISPR off target effects detection methods"
+    },
+    {
+      "id": "BIO-09",
+      "domain": "medicine",
+      "intent": "review",
+      "level": "researcher",
+      "query": "vaccine effectiveness older adults observational bias"
+    },
+    {
+      "id": "MED-A1",
+      "domain": "medicine",
+      "intent": "known_item",
+      "level": "student",
+      "query": "RECOVERY dexamethasone hospitalized COVID-19 final randomized trial",
+      "anchor": {
+        "doi": "10.1056/nejmoa2021436",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/32678530/",
+        "title": "Dexamethasone in Hospitalized Patients with Covid-19"
+      }
+    },
+    {
+      "id": "ENG-01",
+      "domain": "engineering",
+      "intent": "review",
+      "level": "student",
+      "query": "fatigue crack growth additive manufactured titanium alloys"
+    },
+    {
+      "id": "ENG-02",
+      "domain": "engineering",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "model predictive control grid connected battery storage"
+    },
+    {
+      "id": "ENG-03",
+      "domain": "engineering",
+      "intent": "recent",
+      "level": "student",
+      "query": "solid state lithium battery interface degradation"
+    },
+    {
+      "id": "ENG-04",
+      "domain": "engineering",
+      "intent": "review",
+      "level": "researcher",
+      "query": "seismic retrofitting reinforced concrete buildings"
+    },
+    {
+      "id": "ENG-05",
+      "domain": "engineering",
+      "intent": "methods",
+      "level": "student",
+      "query": "computational fluid dynamics validation wind turbine wakes"
+    },
+    {
+      "id": "ENG-06",
+      "domain": "engineering",
+      "intent": "review",
+      "level": "researcher",
+      "query": "membrane fouling seawater reverse osmosis"
+    },
+    {
+      "id": "ENG-07",
+      "domain": "engineering",
+      "intent": "methods",
+      "level": "student",
+      "query": "structural health monitoring fiber Bragg grating sensors"
+    },
+    {
+      "id": "ENG-08",
+      "domain": "engineering",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "green hydrogen electrolyzer durability"
+    },
+    {
+      "id": "ENG-09",
+      "domain": "engineering",
+      "intent": "foundational",
+      "level": "student",
+      "query": "finite element mesh convergence verification"
+    },
+    {
+      "id": "ENG-A1",
+      "domain": "engineering",
+      "intent": "known_item",
+      "level": "student",
+      "query": "SuperVINS real time visual inertial SLAM challenging imaging conditions journal article",
+      "anchor": {
+        "doi": "10.1109/jsen.2025.3556257",
+        "url": "https://ieeexplore.ieee.org/document/10949688/",
+        "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions"
+      }
+    },
+    {
+      "id": "COM-01",
+      "domain": "computer_science",
+      "intent": "review",
+      "level": "student",
+      "query": "visual inertial SLAM robust low light"
+    },
+    {
+      "id": "COM-02",
+      "domain": "computer_science",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "uncertainty aware pedestrian trajectory prediction"
+    },
+    {
+      "id": "COM-03",
+      "domain": "computer_science",
+      "intent": "review",
+      "level": "researcher",
+      "query": "federated learning non IID medical imaging"
+    },
+    {
+      "id": "COM-04",
+      "domain": "computer_science",
+      "intent": "methods",
+      "level": "student",
+      "query": "retrieval augmented generation factuality evaluation"
+    },
+    {
+      "id": "COM-05",
+      "domain": "computer_science",
+      "intent": "foundational",
+      "level": "researcher",
+      "query": "formal verification autonomous robot planning"
+    },
+    {
+      "id": "COM-06",
+      "domain": "computer_science",
+      "intent": "review",
+      "level": "researcher",
+      "query": "graph neural networks molecular property prediction"
+    },
+    {
+      "id": "COM-07",
+      "domain": "computer_science",
+      "intent": "methods",
+      "level": "student",
+      "query": "energy efficient inference on edge devices"
+    },
+    {
+      "id": "COM-08",
+      "domain": "computer_science",
+      "intent": "review",
+      "level": "researcher",
+      "query": "privacy preserving synthetic data generation"
+    },
+    {
+      "id": "COM-09",
+      "domain": "computer_science",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "multimodal transformer sensor fusion autonomous driving"
+    },
+    {
+      "id": "COM-A1",
+      "domain": "computer_science",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Attention Is All You Need transformer Vaswani arXiv preprint",
+      "anchor": {
+        "arxiv": "1706.03762",
+        "url": "https://arxiv.org/abs/1706.03762",
+        "title": "Attention Is All You Need"
+      }
+    },
+    {
+      "id": "NAT-01",
+      "domain": "natural_sciences",
+      "intent": "review",
+      "level": "student",
+      "query": "ocean acidification coral calcification experimental studies"
+    },
+    {
+      "id": "NAT-02",
+      "domain": "natural_sciences",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "single molecule fluorescence spectroscopy protein folding"
+    },
+    {
+      "id": "NAT-03",
+      "domain": "natural_sciences",
+      "intent": "recent",
+      "level": "student",
+      "query": "perovskite crystal defect passivation mechanisms"
+    },
+    {
+      "id": "NAT-04",
+      "domain": "natural_sciences",
+      "intent": "review",
+      "level": "researcher",
+      "query": "soil microbial diversity drought ecosystem recovery"
+    },
+    {
+      "id": "NAT-05",
+      "domain": "natural_sciences",
+      "intent": "methods",
+      "level": "student",
+      "query": "stable isotope tracing carbon cycling in forests"
+    },
+    {
+      "id": "NAT-06",
+      "domain": "natural_sciences",
+      "intent": "review",
+      "level": "researcher",
+      "query": "exoplanet atmospheric biosignature detection limitations"
+    },
+    {
+      "id": "NAT-07",
+      "domain": "natural_sciences",
+      "intent": "methods",
+      "level": "student",
+      "query": "quantum entanglement Bell inequality experimental tests"
+    },
+    {
+      "id": "NAT-08",
+      "domain": "natural_sciences",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "methane emissions satellite detection validation"
+    },
+    {
+      "id": "NAT-09",
+      "domain": "natural_sciences",
+      "intent": "foundational",
+      "level": "student",
+      "query": "CRISPR Cas9 molecular mechanism DNA cleavage"
+    },
+    {
+      "id": "NAT-A1",
+      "domain": "natural_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "first direct detection gravitational waves binary black hole merger LIGO",
+      "anchor": {
+        "doi": "10.1103/physrevlett.116.061102",
+        "url": "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.116.061102",
+        "title": "Observation of Gravitational Waves from a Binary Black Hole Merger"
+      }
+    },
+    {
+      "id": "SOC-01",
+      "domain": "social_sciences",
+      "intent": "review",
+      "level": "student",
+      "query": "algorithmic fairness university admissions"
+    },
+    {
+      "id": "SOC-02",
+      "domain": "social_sciences",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "digital divide rural higher education"
+    },
+    {
+      "id": "SOC-03",
+      "domain": "social_sciences",
+      "intent": "review",
+      "level": "researcher",
+      "query": "teacher feedback formative assessment student achievement"
+    },
+    {
+      "id": "SOC-04",
+      "domain": "social_sciences",
+      "intent": "methods",
+      "level": "student",
+      "query": "remote work social isolation longitudinal studies"
+    },
+    {
+      "id": "SOC-05",
+      "domain": "social_sciences",
+      "intent": "review",
+      "level": "researcher",
+      "query": "misinformation correction effectiveness social media"
+    },
+    {
+      "id": "SOC-06",
+      "domain": "social_sciences",
+      "intent": "recent",
+      "level": "researcher",
+      "query": "open science incentives early career researchers"
+    },
+    {
+      "id": "SOC-07",
+      "domain": "social_sciences",
+      "intent": "review",
+      "level": "student",
+      "query": "housing affordability mental health population studies"
+    },
+    {
+      "id": "SOC-08",
+      "domain": "social_sciences",
+      "intent": "methods",
+      "level": "researcher",
+      "query": "participatory research indigenous data governance"
+    },
+    {
+      "id": "SOC-09",
+      "domain": "social_sciences",
+      "intent": "review",
+      "level": "researcher",
+      "query": "migration integration language learning outcomes"
+    },
+    {
+      "id": "SOC-A1",
+      "domain": "social_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Freeman active learning undergraduate STEM student performance meta analysis",
+      "anchor": {
+        "doi": "10.1073/pnas.1407304111",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/24821756/",
+        "title": "Active learning increases student performance in science, engineering, and mathematics"
+      }
+    }
+  ]
+}

@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { EyraOrb } from '@/components/brand/BrandLogo';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
 import {
   FileText, Users, Award, FolderOpen, TrendingUp,
@@ -28,54 +31,88 @@ const ACHIEVEMENTS = [
   { label: 'Power User', test: (s) => s.searches >= 25, icon: '⚡' },
 ];
 
+const profileForm = profile => {
+  const field = key => typeof profile?.[key] === 'string' ? profile[key] : '';
+  return {
+    bio: field('bio'), skills: field('skills'), research_interests: field('research_interests'),
+    organization: field('organization'), country: field('country'), career_goal: field('career_goal'),
+    startup_interest: field('startup_interest'), user_type: field('user_type'),
+  };
+};
+const emptyStats = { papers: null, researchers: null, opportunities: null, projects: null, searches: null };
+
 export default function Profile() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private profile.</div>;
+  return <OwnedProfile key={user.id} ownerId={user.id} />;
+}
+
+function OwnedProfile({ ownerId }) {
+  const alive = useRef(true);
+  const operationRef = useRef(null);
+  const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
-  const [stats, setStats] = useState({ papers: 0, researchers: 0, opportunities: 0, projects: 0, searches: 0 });
+  const [stats, setStats] = useState(emptyStats);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ bio: '', skills: '', research_interests: '', organization: '', country: '', career_goal: '', startup_interest: '', user_type: '' });
   const { toast } = useToast();
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    alive.current = true;
+    void loadData();
+    return () => { alive.current = false; operationRef.current = null; };
+  }, [ownerId]);
 
   const loadData = async () => {
-    setLoading(true);
-    setLoadError('');
+    if (!alive.current || operationRef.current) return;
+    const operation = {}; operationRef.current = operation;
+    const current = () => alive.current && operationRef.current === operation;
+    setLoading(true); setLoadError('');
     try {
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       const me = await base44.auth.me();
+      if (me?.id !== ownerId) throw new Error('Profile owner could not be verified.');
       const results = await Promise.allSettled([
-        base44.entities.SavedPaper.list('-created_date', 999),
-        base44.entities.SavedResearcher.list('-created_date', 999),
-        base44.entities.SavedOpportunity.list('-created_date', 999),
-        base44.entities.Project.list('-created_date', 999),
-        base44.entities.SearchHistory.list('-created_date', 999),
+        base44.entities.SavedPaper.list('-created_date', 999, ownerId),
+        base44.entities.SavedResearcher.list('-created_date', 999, ownerId),
+        base44.entities.SavedOpportunity.list('-created_date', 999, ownerId),
+        base44.entities.Project.list('-created_date', 999, ownerId),
+        base44.entities.SearchHistory.list('-created_date', 999, ownerId),
       ]);
-      const [papers, researchers, opportunities, projects, searches] = results.map(result => result.status === 'fulfilled' ? result.value : []);
-      const failures = results.filter(result => result.status === 'rejected').length;
-      if (failures) setLoadError(`${failures} activity collection${failures === 1 ? '' : 's'} could not be counted.`);
-      setUser(me);
-      setForm({
-        bio: me.bio || '', skills: me.skills || '', research_interests: me.research_interests || '',
-        organization: me.organization || '', country: me.country || '',
-        career_goal: me.career_goal || '', startup_interest: me.startup_interest || '',
-        user_type: me.user_type || '',
-      });
-      setStats({ papers: papers.length, researchers: researchers.length, opportunities: opportunities.length, projects: projects.length, searches: searches.length });
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (!current()) return;
+      const [papers, researchers, opportunities, projects, searches] = results.map(result => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value.length : null);
+      const failures = [papers, researchers, opportunities, projects, searches].filter(value => value === null).length;
+      if (failures) setLoadError(`${failures} activity collection(s) could not be counted.`);
+      setUser(me); setForm(profileForm(me));
+      setStats({ papers, researchers, opportunities, projects, searches });
     } catch (error) {
-      setLoadError(error?.message || 'Profile could not be loaded.');
+      if (current()) { setUser(null); setStats(emptyStats); setLoadError(error?.message || 'Profile could not be loaded.'); }
     } finally {
-      setLoading(false);
+      if (current()) { operationRef.current = null; setLoading(false); }
     }
   };
 
   const saveProfile = async () => {
+    if (!alive.current || operationRef.current || !editing || user?.id !== ownerId) return;
+    const operation = {}; operationRef.current = operation;
+    const current = () => alive.current && operationRef.current === operation;
+    const baseline = profileForm(user);
+    const patch = Object.fromEntries(Object.entries(form).filter(([key, value]) => value !== baseline[key]));
+    if (!Object.keys(patch).length) { operationRef.current = null; setEditing(false); return; }
+    setSaving(true);
     try {
-      await base44.auth.updateMe(form);
-      setEditing(false);
+      const saved = await base44.auth.updateMe(patch, { expectedUserId: ownerId, syncAuthMetadata: false });
+      if (!current()) return;
+      if (saved?.id !== ownerId || Object.entries(patch).some(([key, value]) => saved[key] !== value)) throw new Error('Profile save could not be confirmed.');
+      setUser(saved); setForm(profileForm(saved)); setEditing(false);
       toast({ title: 'Profile updated' });
     } catch (error) {
-      toast({ title: 'Could not update profile', description: error?.message || 'Please try again.', variant: 'destructive' });
+      if (current()) toast({ title: 'Could not update profile', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally {
+      if (current()) { operationRef.current = null; setSaving(false); }
     }
   };
 
@@ -89,6 +126,8 @@ export default function Profile() {
       </div>
     );
   }
+
+  if (!user) return <div className="eylo-page"><h1 className="eylo-page-heading">Profile</h1><p role="alert">{loadError || 'Profile is unavailable.'}</p><button type="button" onClick={loadData} className="mt-3 underline">Retry profile</button></div>;
 
   return (
     <div className="eylo-page max-w-4xl">
@@ -115,7 +154,7 @@ export default function Profile() {
                 <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               </div>
               <button
-                onClick={() => editing ? saveProfile() : setEditing(true)}
+                disabled={saving} aria-label={editing ? 'Save profile changes' : 'Edit profile'} onClick={() => editing ? saveProfile() : setEditing(true)}
                 className={`p-2 rounded-lg transition-colors flex-shrink-0 ${editing ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-muted-foreground'}`}
               >
                 {editing ? <Check size={14} /> : <Edit2 size={14} />}
@@ -147,7 +186,7 @@ export default function Profile() {
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setForm(f => ({ ...f, user_type: opt.value }))}
+                      disabled={saving} onClick={() => setForm(f => ({ ...f, user_type: opt.value }))}
                       className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left text-xs transition-all ${
                         form.user_type === opt.value
                           ? 'border-primary bg-primary/10 text-primary'
@@ -176,7 +215,7 @@ export default function Profile() {
                   {editing ? (
                     field.multiline ? (
                       <textarea
-                        value={form[field.key]}
+                        value={form[field.key]} disabled={saving} aria-label={field.label}
                         onChange={e => setForm(f => ({ ...f, [field.key]: e.target.value }))}
                         placeholder={field.placeholder}
                         rows={2}
@@ -184,7 +223,7 @@ export default function Profile() {
                       />
                     ) : (
                       <input
-                        value={form[field.key]}
+                        value={form[field.key]} disabled={saving} aria-label={field.label}
                         onChange={e => setForm(f => ({ ...f, [field.key]: e.target.value }))}
                         placeholder={field.placeholder}
                         className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
@@ -200,10 +239,10 @@ export default function Profile() {
 
               {editing && (
                 <div className="flex gap-2 pt-2">
-                  <button onClick={saveProfile} className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold">
+                  <button onClick={saveProfile} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold">
                     Save Profile
                   </button>
-                  <button onClick={() => setEditing(false)} className="px-4 py-2.5 rounded-xl border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors">
+                  <button disabled={saving} onClick={() => { setForm(profileForm(user)); setEditing(false); }} className="px-4 py-2.5 rounded-xl border border-border text-xs text-muted-foreground hover:bg-secondary transition-colors">
                     Cancel
                   </button>
                 </div>
@@ -215,7 +254,7 @@ export default function Profile() {
         {/* Right — exact activity and achievements */}
         <div className="lg:col-span-2 space-y-5">
           {/* Activity stats */}
-          <div><h2 className="text-sm font-semibold text-foreground">Workspace activity</h2><p className="mt-1 text-xs text-muted-foreground">Exact counts from your private workspace — no synthetic reputation score.</p></div>
+          <div><h2 className="text-sm font-semibold text-foreground">Workspace activity</h2><p className="mt-1 text-xs text-muted-foreground">Counts from up to 999 recent records per collection; unavailable counts are not treated as zero.</p></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: 'Papers', value: stats.papers, icon: FileText, color: 'text-primary' },
@@ -227,7 +266,7 @@ export default function Profile() {
               return (
                 <div key={s.label} className="p-4 rounded-xl border border-border bg-card text-center">
                   <Icon size={15} className={`${s.color} mx-auto mb-2`} />
-                  <div className="font-bold text-xl font-heading">{s.value}</div>
+                  <div className="font-bold text-xl font-heading">{s.value === null ? '—' : s.value >= 999 ? '999+' : s.value}</div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">{s.label}</div>
                 </div>
               );
@@ -240,7 +279,7 @@ export default function Profile() {
               <Award size={13} className="text-primary" />
               <h3 className="font-semibold text-sm text-foreground">Achievements</h3>
               <span className="text-[10px] text-muted-foreground ml-1">
-                {ACHIEVEMENTS.filter(a => a.test(stats)).length} / {ACHIEVEMENTS.length} unlocked
+                {ACHIEVEMENTS.filter(a => a.test(stats)).length} / {ACHIEVEMENTS.length} confirmed unlocked
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -265,7 +304,7 @@ export default function Profile() {
           {profilePct < 70 && (
             <div className="p-4 rounded-xl border border-primary/15 bg-primary/5 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
-                <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+                <EyraOrb className="w-full h-full" decorative={false} />
               </div>
               <div>
                 <p className="text-xs font-semibold text-foreground mb-0.5">Complete your profile</p>

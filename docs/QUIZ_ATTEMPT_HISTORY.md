@@ -1,0 +1,3 @@
+# Saved quiz attempt history
+
+Quiz Generator shows loaded saved attempt scores for the selected quiz after the active attempt ends. The existing database query remains owner-scoped; the view validates quiz identity, attempt uniqueness, answer identity, answer bounds, score totals and completion times. No extra reads, writes or provider calls are introduced. A best loaded score is shown only when question totals match; even equal totals do not establish equal difficulty, mastery or independent scientific assessment. Historical attempts may be missing due to the existing query cap. No answers or scores from history appear in this new panel during an active attempt. Native CI and browser acceptance remain pending.

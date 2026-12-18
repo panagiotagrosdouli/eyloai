@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "observed_date": "2026-12-15",
+  "audited_main": "2c1b0ebfb81fe6faa56bc85e26c2ad5cfda3060c",
+  "scope": "Production catalog metadata only; no application rows or changes",
+  "query_path": "scripts/hosted-schema-contract-preflight.sql",
+  "eyra_preflight_source_blob": "e353670c98a3ca86a4327106c59e9ff8605d24c3",
+  "object_count": 28,
+  "missing_objects": 25,
+  "rpc_count": 7,
+  "missing_rpcs": 5,
+  "rpcs": [
+    {
+      "args": "uuid",
+      "name": "accept_eylo_team_invite",
+      "present": false,
+      "anon_execute": null,
+      "service_execute": null,
+      "security_definer": null,
+      "authenticated_execute": null
+    },
+    {
+      "args": "text, text, bigint, uuid, text, text, text, text, timestamp with time zone",
+      "name": "apply_billing_entitlement",
+      "present": true,
+      "anon_execute": false,
+      "service_execute": true,
+      "security_definer": false,
+      "authenticated_execute": false
+    },
+    {
+      "args": "uuid, timestamp with time zone",
+      "name": "complete_recurring_life_task",
+      "present": false,
+      "anon_execute": null,
+      "service_execute": null,
+      "security_definer": null,
+      "authenticated_execute": null
+    },
+    {
+      "args": "text, text, text, jsonb",
+      "name": "create_research_project_with_papers",
+      "present": false,
+      "anon_execute": null,
+      "service_execute": null,
+      "security_definer": null,
+      "authenticated_execute": null
+    },
+    {
+      "args": "uuid, uuid",
+      "name": "remove_eylo_team_member",
+      "present": false,
+      "anon_execute": null,
+      "service_execute": null,
+      "security_definer": null,
+      "authenticated_execute": null
+    },
+    {
+      "args": "text, jsonb, uuid",
+      "name": "save_eyra_conversation_snapshot",
+      "present": true,
+      "anon_execute": false,
+      "service_execute": false,
+      "security_definer": false,
+      "authenticated_execute": true
+    },
+    {
+      "args": "uuid, uuid, text",
+      "name": "set_eylo_team_member_role",
+      "present": false,
+      "anon_execute": null,
+      "service_execute": null,
+      "security_definer": null,
+      "authenticated_execute": null
+    }
+  ],
+  "objects": [
+    {
+      "kind": "column",
+      "present": false,
+      "object_name": "eylo_peer_submissions.authorization_connection_id",
+      "schema_name": "public"
+    },
+    {
+      "kind": "column",
+      "present": false,
+      "object_name": "eylo_peer_submissions.request_id",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "eylo_bind_peer_connection",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "eylo_lock_review_connection",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "eylo_reserve_supervision_revision",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": true,
+      "object_name": "get_workspace_analytics_internal",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "require_eyra_memory_consent",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "verify_eyra_memory_account_deletion",
+      "schema_name": "private"
+    },
+    {
+      "kind": "function",
+      "present": true,
+      "object_name": "apply_billing_entitlement",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": true,
+      "object_name": "get_workspace_analytics",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "save_onboarding_life_goal",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "search_eyra_memory",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "search_learning_records",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "set_eyra_memory_consent",
+      "schema_name": "public"
+    },
+    {
+      "kind": "function",
+      "present": false,
+      "object_name": "submit_supervision_snapshot",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "eylo_peer_submissions_connection_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "eylo_peer_submissions_request_identity_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "eyra_agent_actions_run_user_fk_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "eyra_messages_conversation_user_fk_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "grant_applications_project_user_fk_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "grant_applications_saved_opportunity_user_fk_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "learning_courses_workspace_search_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "learning_lessons_workspace_search_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "life_goals_onboarding_identity_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "index",
+      "present": false,
+      "object_name": "meeting_participants_invited_by_fk_idx",
+      "schema_name": "public"
+    },
+    {
+      "kind": "table",
+      "present": false,
+      "object_name": "eylo_supervision_revision_counters",
+      "schema_name": "private"
+    },
+    {
+      "kind": "table",
+      "present": false,
+      "object_name": "eyra_memories",
+      "schema_name": "public"
+    },
+    {
+      "kind": "table",
+      "present": false,
+      "object_name": "eyra_memory_preferences",
+      "schema_name": "public"
+    }
+  ],
+  "eyra_schema_report": {
+    "tables": {
+      "eyra_messages": {
+        "present": true,
+        "anon_access": false,
+        "rls_enabled": true,
+        "service_role_write": false,
+        "authenticated_delete": true,
+        "authenticated_insert": true,
+        "authenticated_select": true,
+        "authenticated_update": true
+      },
+      "eyra_agent_runs": {
+        "present": true,
+        "anon_access": false,
+        "rls_enabled": true,
+        "service_role_write": true,
+        "authenticated_delete": false,
+        "authenticated_insert": false,
+        "authenticated_select": true,
+        "authenticated_update": false
+      },
+      "eyra_agent_actions": {
+        "present": true,
+        "anon_access": false,
+        "rls_enabled": true,
+        "service_role_write": true,
+        "authenticated_delete": false,
+        "authenticated_insert": false,
+        "authenticated_select": true,
+        "authenticated_update": false
+      },
+      "eyra_conversations": {
+        "present": true,
+        "anon_access": false,
+        "rls_enabled": true,
+        "service_role_write": false,
+        "authenticated_delete": true,
+        "authenticated_insert": true,
+        "authenticated_select": true,
+        "authenticated_update": true
+      }
+    },
+    "snapshot_rpc": {
+      "present": true,
+      "anon_execute": false,
+      "security_invoker": true,
+      "authenticated_execute": true
+    },
+    "schema_version": 1,
+    "recorded_versions": []
+  },
+  "authorization_to_migrate": false,
+  "semantic_equivalence_verified": false
+}

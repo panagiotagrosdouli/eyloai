@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/admin-analytics.js';
-import { validWorkspaceAnalyticsPayload } from '../src/lib/analytics-readiness.mjs';
+import { validWorkspaceAnalyticsPayload, projectWorkspaceAnalytics } from '../src/lib/analytics-readiness.mjs';
 
 const analyticsEnvKeys = [
   'EYLO_ANALYTICS_ENABLED',
@@ -102,6 +102,27 @@ test('invalid Supabase URL fails closed without network access', async () => {
   assert.equal(calls, 0);
 });
 
+test('analytics refuses Supabase URLs with userinfo, ports, paths, queries or fragments', async () => {
+  configureAnalytics();
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw Error('Must not forward user bearer'); };
+  for (const url of [
+    'https://user:pass@test-project.supabase.co',
+    'https://test-project.supabase.co:8443',
+    'https://test-project.supabase.co/custom-path',
+    'https://test-project.supabase.co?redirect=1',
+    'https://test-project.supabase.co/#fragment',
+    'http://test-project.supabase.co',
+  ]) {
+    process.env.VITE_SUPABASE_URL = url;
+    const res = response();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer disposable-token' } }, res);
+    assert.equal(res.statusCode, 503, url);
+    assert.equal(res.body.code, 'ANALYTICS_NOT_CONFIGURED', url);
+  }
+  assert.equal(requests, 0);
+});
+
 test('explicitly configured analytics delegates to same-user Supabase RPC and retains no-store', async () => {
   configureAnalytics();
   let called = 0;
@@ -112,6 +133,7 @@ test('explicitly configured analytics delegates to same-user Supabase RPC and re
     assert.equal(opts.headers.authorization, 'Bearer disposable-token');
     assert.equal(opts.headers.apikey, 'sb_publishable_disposable');
     assert.equal(opts.cache, 'no-store');
+    assert.equal(opts.redirect, 'error');
     return { ok: true, status: 200, json: async () => payload() };
   };
   const res = response();
@@ -141,4 +163,42 @@ test('upstream permission failures are not treated as empty analytics', async ()
   await handler({ method: 'GET', headers: { authorization: 'Bearer disposable-token' } }, res);
   assert.equal(res.statusCode, 403);
   assert.equal(res.headers['Cache-Control'], 'private, no-store');
+});
+
+
+test('analytics timestamps retain explicit offsets and interpret canonical database timestamps as UTC', () => {
+  for (const [generated_at, expected] of [
+    ['2026-12-16T08:30:00', '2026-12-16T08:30:00Z'],
+    ['2026-12-16T08:30:00.123456', '2026-12-16T08:30:00.123456Z'],
+    ['2026-12-16T08:30:00Z', '2026-12-16T08:30:00Z'],
+    ['2026-12-16T10:30:00+02:00', '2026-12-16T10:30:00+02:00'],
+    ['2024-02-29T00:00:00', '2024-02-29T00:00:00Z'],
+  ]) {
+    const value = {...payload(), generated_at};
+    assert.equal(validWorkspaceAnalyticsPayload(value), true);
+    assert.equal(projectWorkspaceAnalytics(value).generated_at, expected);
+    assert.equal(Date.parse(projectWorkspaceAnalytics(value).generated_at), Date.parse(expected));
+  }
+  for (const generated_at of ['2026-02-29T00:00:00Z', '2026-04-31T12:00:00Z',
+    '2026-12-16T24:00:00Z', '2026-12-16T12:60:00Z', '2026-12-16T12:00:60Z',
+    '2026-12-16T12:00', '2026-12-16T12:00:00+25:00', ['2026-12-16T12:00:00Z']]) {
+    const value = {...payload(), generated_at};
+    assert.equal(validWorkspaceAnalyticsPayload(value), false);
+    assert.throws(() => projectWorkspaceAnalytics(value), /invalid response/);
+  }
+});
+
+test('analytics API normalizes canonical SQL UTC timestamps and omits undocumented metadata', async () => {
+  configureAnalytics();
+  globalThis.fetch = async () => ({ok:true,status:200,json:async()=>({
+    ...payload(), generated_at:'2026-12-16T08:30:00.123456', private_metadata:'not an aggregate',
+    counts: {...payload().counts, unexpected: 123},
+  })});
+  const res = response();
+  await handler({method:'GET',headers:{authorization:'Bearer disposable-token'}},res);
+  assert.equal(res.statusCode,200);
+  assert.equal(res.body.generated_at,'2026-12-16T08:30:00.123456Z');
+  assert.equal('private_metadata' in res.body,false);
+  assert.equal('unexpected' in res.body.counts,false);
+  assert.equal(res.headers['Cache-Control'],'private, no-store');
 });

@@ -44,6 +44,7 @@ function createApiResponse() {
 try {
   process.env.SUPABASE_SECRET_KEY = modernServerKey;
   process.env.CRON_SECRET = 'cron-regression-test';
+  process.env.VITE_SUPABASE_URL = 'https://monitor-test.supabase.co';
 
   const monitorServerHeaders = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -83,6 +84,7 @@ try {
       analyticsHeaders = options.headers || {};
       return mockResponse({
         scope: 'personal',
+        institution_id: 'fixture-workspace',
         institution_name: 'My workspace',
         members: 1,
         ai_actions_this_month: 0,

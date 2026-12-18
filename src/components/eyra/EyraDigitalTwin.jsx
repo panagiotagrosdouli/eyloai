@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
@@ -125,7 +126,7 @@ Do NOT invent papers, researcher names, or statistics not in the data above.`,
       >
         <div className="relative flex-shrink-0">
           <div className="w-9 h-9 rounded-xl overflow-hidden bg-white">
-            <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+            <EyraOrb className="w-full h-full" decorative={false} />
           </div>
         </div>
         <div className="flex-1 min-w-0">

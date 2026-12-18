@@ -1,13 +1,15 @@
-import { applyTheme } from '@/lib/theme';
+import { applyTheme } from './theme.js';
+import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, normalizeMonitoringNotificationPreferences } from './notification-preferences.mjs';
 
 export const DEFAULT_PREFERENCES = {
   language: 'en',
-  theme: 'light',
+  theme: 'system',
   accent: 'blue',
   voice_style: 'professional',
   accessibility: [],
   ai_response_style: 'balanced',
   notifications_browser: false,
+  notifications_by_type: DEFAULT_MONITORING_NOTIFICATION_PREFERENCES,
   data_personalization: true,
 };
 
@@ -30,7 +32,7 @@ export const LANGUAGE_LOCALES = {
 };
 
 const ACCENTS = {
-  blue: ['213 94% 55%', '217 91% 60%'],
+  blue: ['205 67% 34%', '205 58% 42%'],
   purple: ['264 83% 63%', '271 81% 56%'],
   teal: ['173 80% 40%', '174 72% 45%'],
   green: ['142 71% 45%', '142 69% 50%'],
@@ -47,6 +49,7 @@ function normalize(raw = {}) {
     ...DEFAULT_PREFERENCES,
     ...raw,
     accessibility,
+    notifications_by_type: normalizeMonitoringNotificationPreferences(raw.notifications_by_type),
   };
 }
 
@@ -75,9 +78,17 @@ export function applyPreferences(preferences = loadPreferences()) {
   applyTheme(prefs.theme);
   root.lang = locale.split('-')[0];
   root.dir = prefs.language === 'ar' ? 'rtl' : 'ltr';
-  root.style.setProperty('--primary', primary);
-  root.style.setProperty('--ring', primary);
-  root.style.setProperty('--accent-brand', accent);
+  // The default EYLO identity is supplied by light/dark CSS tokens so contrast
+  // remains correct in both themes. An explicit personal accent is optional.
+  if (prefs.accent === 'blue') {
+    root.style.removeProperty('--primary');
+    root.style.removeProperty('--ring');
+    root.style.removeProperty('--accent-brand');
+  } else {
+    root.style.setProperty('--primary', primary);
+    root.style.setProperty('--ring', primary);
+    root.style.setProperty('--accent-brand', accent);
+  }
 
   ['comfort', 'focus', 'high_contrast', 'large_text', 'reading'].forEach((mode) => {
     root.classList.toggle(`a11y-${mode.replace('_', '-')}`, prefs.accessibility.includes(mode));
@@ -88,7 +99,7 @@ export function applyPreferences(preferences = loadPreferences()) {
 
 export function savePreferences(patch) {
   const preferences = normalize({ ...loadPreferences(), ...patch });
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); } catch { /* Keep this session usable when persistence is unavailable. */ }
   applyPreferences(preferences);
   window.dispatchEvent(new CustomEvent(EVENT, { detail: preferences }));
   return preferences;
