@@ -41,6 +41,12 @@ function sameOperation(candidate, target) {
   return candidate.ownerId === target.ownerId && candidate.operationId === target.operationId;
 }
 
+// Separate buckets represent different tables; a UUID alone is not a record key.
+// Both queue traversal paths already restrict operations to the active owner.
+function recordKey(item) {
+  return `${item.bucket}:${item.itemId}`;
+}
+
 function removeQueuedOperation(storage, target) {
   const current = readQueueForWrite(storage);
   writeQueue(storage, current.filter(item => !sameOperation(item, target)));
@@ -98,8 +104,9 @@ export function nextMonitoringRetryAt(storage, ownerId) {
   for (const item of queue) {
     // Match flush ordering: later writes and dependent notifications cannot
     // drive retries while their predecessor is still queued.
-    if (seenItems.has(item.itemId)) continue;
-    seenItems.add(item.itemId);
+    const key = recordKey(item);
+    if (seenItems.has(key)) continue;
+    seenItems.add(key);
     if (item.bucket === 'notifications' && item.operation === 'create'
         && pendingDiscoveries.has(item.payload?.discoveryId)) continue;
     if (!(Number(item.attempts || 0) > 0)) continue;
@@ -139,10 +146,12 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
   const blockedItems = new Set();
 
   for (const item of queue) {
-    if (item.ownerId !== ownerId || blockedItems.has(item.itemId)) continue;
+    if (item.ownerId !== ownerId) continue;
+    const key = recordKey(item);
+    if (blockedItems.has(key)) continue;
     if (Number(item.retryAt || 0) > startedAt) {
       // Preserve record order while an earlier operation waits for its retry.
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     if (!isOwner(ownerId)) break;
@@ -157,12 +166,12 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
           && candidate.operation === 'create'
           && candidate.itemId === item.payload.discoveryId)) {
       // Updates and deletes must not overtake this deferred create either.
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     const repository = repositories[item.bucket];
     if (!repository) {
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     try {
@@ -178,7 +187,7 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
       removeQueuedOperation(storage, item);
       saved += 1;
     } catch {
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       const failedAt = Math.max(startedAt, clock());
       const backoff = candidate => ({
         ...candidate,
