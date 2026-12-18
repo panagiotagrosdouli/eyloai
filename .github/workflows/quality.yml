@@ -108,7 +108,7 @@ jobs:
         id: screenshots
         if: always() && !cancelled()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eylo-browser-screenshots-${{ github.sha }}
           path: ${{ runner.temp }}/eylo-e2e-screenshots/*.png
