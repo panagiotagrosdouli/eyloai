@@ -108,7 +108,7 @@ export default function VoiceAssistant() {
     window.speechSynthesis?.cancel();
 
     try {
-      const discovery = await runEyraDiscovery(query);
+      const discovery = await runEyraDiscovery(query, undefined);
       if (!mountedRef.current) return;
       setResult(discovery);
       const spoken = discovery.goal_analysis
