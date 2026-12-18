@@ -347,7 +347,7 @@ export default function PublicDiscovery() {
           <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
           <form onSubmit={submitHeader} className="order-last ml-auto flex min-w-0 w-full max-w-2xl sm:order-none items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-1.5 shadow-sm">
             <Search className="ml-3 text-muted-foreground" size={15} />
-            <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none" placeholder="Ask anything: topic, question or researcher…" />
+            <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
             <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
           </form>
@@ -431,7 +431,7 @@ export default function PublicDiscovery() {
         {initialQuery && (
           <div className="mx-auto mb-5 flex max-w-5xl justify-end">
             <button type="button" onClick={() => setShowRefinement(open => !open)}
-              aria-expanded={showRefinement} aria-controls="public-discovery-refinement"
+              aria-expanded={showRefinement} aria-controls={showRefinement ? "public-discovery-refinement" : undefined}
               className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:border-primary/40">
               {showRefinement ? 'Close research scope' : 'Refine research scope'}
             </button>
@@ -449,8 +449,8 @@ export default function PublicDiscovery() {
         )}
 
         {loading && (
-          <div className="flex min-h-[480px] flex-col items-center justify-center text-center">
-            <div className="relative mb-6 grid h-20 w-20 place-items-center rounded-3xl bg-primary text-primary-foreground shadow-2xl shadow-primary/20"><Loader2 className="animate-spin" size={28} /></div>
+          <div role="status" aria-live="polite" className="flex min-h-[480px] flex-col items-center justify-center text-center">
+            <div className="relative mb-6 grid h-20 w-20 place-items-center rounded-3xl bg-primary text-primary-foreground shadow-2xl shadow-primary/20"><Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" size={28} /></div>
             <p className="font-semibold">Searching and organizing scholarly indexes…</p>
             <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Records from OpenAlex, arXiv, Europe PMC, Crossref and Semantic Scholar are being retrieved, deduplicated and organized for your level.</p>
           </div>
