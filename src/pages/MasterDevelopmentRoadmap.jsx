@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, ClipboardCheck, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import productMatrix from '../../docs/integration/product-matrix.json';
+// Import only the public roadmap snapshot fields; do not bundle the engineering evidence register.
+import { products, scope, audited_main_commit, inventory_commit } from '../../docs/integration/product-matrix.json';
 import { buildProductEngineeringStatusSnapshot, summarizeProductEngineering, ENGINEERING_STATUS_LEVELS } from '@/lib/product-engineering-status.mjs';
 import {
   MASTER_DEVELOPMENT_ROADMAP,
@@ -40,7 +41,7 @@ export default function MasterDevelopmentRoadmap() {
   const completed = progress.ownerId === userId ? progress.completed : [];
   const completedSet = useMemo(() => new Set(completed), [completed]);
   const percentage = Math.round(completed.length / MASTER_ROADMAP_TOTAL * 100);
-  const engineeringSnapshot = useMemo(() => buildProductEngineeringStatusSnapshot(productMatrix), []);
+  const engineeringSnapshot = useMemo(() => buildProductEngineeringStatusSnapshot({ products, scope, audited_main_commit, inventory_commit }), []);
   const [productQuery, setProductQuery] = useState('');
   const [blockersOnly, setBlockersOnly] = useState(false);
   const inventorySummary = useMemo(() => summarizeProductEngineering(engineeringSnapshot), [engineeringSnapshot]);
