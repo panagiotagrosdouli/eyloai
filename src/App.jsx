@@ -8,7 +8,6 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'r
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
 import { WorkspaceNavigationProvider } from '@/components/layout/WorkspaceNavigationProvider';
-import ThemeWelcomeChoice from '@/components/marketing/ThemeWelcomeChoice';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { redactAnalyticsEvent } from '@/lib/product-analytics';
 import Login from '@/pages/Login';
@@ -62,6 +61,7 @@ const ProjectDecisions = lazy(() => import('@/pages/ProjectDecisions'));
 const Researchers = lazy(() => import('@/pages/Researchers'));
 const PublicCareers = lazy(() => import('@/pages/PublicCareers'));
 const Careers = lazy(() => import('@/pages/Careers'));
+const CvBuilder = lazy(() => import('@/pages/CvBuilder'));
 const Opportunities = lazy(() => import('@/pages/Opportunities'));
 const History = lazy(() => import('@/pages/History'));
 const Profile = lazy(() => import('@/pages/Profile'));
@@ -86,6 +86,7 @@ const PitchDeckBuilder = lazy(() => import('@/pages/PitchDeckBuilder'));
 const GrantBuilder = lazy(() => import('@/pages/GrantBuilder'));
 const InstitutionAdmin = lazy(() => import('@/pages/InstitutionAdmin'));
 const ResearchDataLab = lazy(() => import('@/pages/ResearchDataLab'));
+const MasterDevelopmentRoadmap = lazy(() => import('@/pages/MasterDevelopmentRoadmap'));
 const ResearchKnowledgeGraph = lazy(() => import('@/pages/ResearchKnowledgeGraph'));
 
 const AiTool = ({ minimum, children }) => (
@@ -131,6 +132,7 @@ const AuthenticatedApp = () => {
         <Route element={<AppLayout />}>
           <Route path="/home" element={<Home />} />
           <Route path="/workspace/careers" element={<Careers />} />
+          <Route path="/cv-builder" element={<CvBuilder />} />
           <Route path="/workspace/literature-search" element={<Home searchOnly />} />
           <Route path="/library" element={<Library />} />
           <Route path="/files" element={<EyloFiles />} />
@@ -152,6 +154,7 @@ const AuthenticatedApp = () => {
               <Route path="/research-journey" element={<ResearchJourney />} />
           <Route path="/literature-review" element={<LiteratureReview />} />
           <Route path="/labs/data" element={<ResearchDataLab />} />
+          <Route path="/roadmap" element={<MasterDevelopmentRoadmap />} />
           <Route path="/knowledge-graph" element={<ResearchKnowledgeGraph />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/automations" element={<TaskAutomations />} />
@@ -209,7 +212,6 @@ function App() {
         <Router basename={import.meta.env.BASE_URL === '/eyloai/' ? '/eyloai' : '/'}>
           <WorkspaceNavigationProvider>
           <ScrollToTop />
-          <ThemeWelcomeChoice />
           <RouteErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Routes>

@@ -105,7 +105,7 @@ function rpc(name, args) {
     const course = { id: randomUUID(), user_id: user.id, title: args.p_title, subject: args.p_subject, description: args.p_description, source_note_id: args.p_source_note_id, revision: 1, created_at: now(), updated_at: now() };
     tables.learning_courses.push(course);
     args.p_lessons.forEach((lesson, position) => tables.learning_lessons.push({ ...lesson, id: randomUUID(), user_id: user.id, course_id: course.id, position, pass_threshold: 60 }));
-    return [{ id: course.id, lesson_count: args.p_lessons.length, created_at: course.created_at }];
+    return [{ id: course.id, title: course.title, lesson_count: args.p_lessons.length, created_at: course.created_at }];
   }
   if (name === 'set_learning_lesson_progress') {
     const lesson = tables.learning_lessons.find(l => l.id === args.p_lesson_id);
@@ -156,6 +156,24 @@ try {
   await page.route('**/api/capabilities', route => json(route, { ai: false, billing: false, contact: false, scheduled_monitoring: false, institution_analytics: false }));
   await page.route('**/api/eyra', async route => {
     const body = route.request().postDataJSON();
+    if (body.prompt?.includes('Extract funding-call requirements from the supplied official document text')) {
+      const item = (value, evidence_quote) => ({ value, classification: 'direct', evidence_quote, section_or_page: '' });
+      const list = (value, evidence_quote) => [item(value, evidence_quote)];
+      return json(route, { data: {
+        programme: item('Urban Research Call', 'Programme: Urban Research Call'),
+        funding_body: item('Example Research Agency', 'Funding body: Example Research Agency'),
+        call_identifier: item('URC-2027-A', 'Call identifier: URC-2027-A'),
+        eligibility: list('Public universities may apply.', 'Eligibility: Public universities may apply.'),
+        deadline: item('1 December 2027', 'Deadline: 1 December 2027.'),
+        scientific_scope: item('Urban heat adaptation', 'Scientific scope: Urban heat adaptation.'),
+        evaluation_criteria: list('Excellence and impact.', 'Evaluation criteria: Excellence and impact.'),
+        required_sections: list('Excellence; Impact; Implementation.', 'Required sections: Excellence; Impact; Implementation.'),
+        page_limits: list('10 pages.', 'Page limits: 10 pages.'),
+        formatting: list('11 point font.', 'Formatting: 11 point font.'),
+        budget_constraints: list('Personnel and travel costs are eligible.', 'Budget constraints: Personnel and travel costs are eligible.'),
+        required_attachments: list('Applicant CVs.', 'Required attachments: Applicant CVs.'),
+      } });
+    }
     if (body.prompt?.includes('planning a research proposal from a researcher')) {
       autonomousPlanCalls += 1;
       assert.match(body.prompt, /Write all string values in English/);
@@ -246,15 +264,25 @@ try {
         autonomousProposalMode = 'normal';
         return route.fulfill({ status: 504, headers, contentType: 'application/json', body: JSON.stringify({ error: 'fixture provider token must not reach the interface' }) });
       }
-      assert.match(body.prompt, /Return all 23 proposal sections/);
-      const sectionIds = ['research_title','abstract','background','problem_statement','research_gap','scientific_rationale','research_objectives','research_questions','hypotheses','literature_context','conceptual_framework','research_methodology','study_design','sampling_and_data_sources','data_collection','data_analysis_plan','ethical_considerations','data_management_reproducibility','expected_contributions','research_limitations','risk_management','research_timeline','bibliography'];
+      assert.match(body.prompt, /Return all 65 proposal sections/);
+      const sectionIds = ['research_title','applicant_details','institutional_information','abstract','executive_summary','keywords','introduction','background','problem_statement','literature_context','state_of_the_art','research_gap','scientific_rationale','research_novelty','research_aim','research_objectives','research_questions','hypotheses','theoretical_framework','conceptual_framework','research_methodology','study_design','study_setting','study_population','sampling_and_data_sources','sample_size_justification','recruitment','variables_and_instruments','measurement_instruments','data_collection','experimental_procedures','data_analysis_plan','qualitative_analysis_plan','validation_methods','quality_assurance','ethical_considerations','consent','privacy','data_management_reproducibility','open_science','reproducibility','expected_contributions','impact','societal_impact','economic_impact','innovation_potential','research_limitations','risk_management','mitigation_measures','research_resources','project_organization','team_responsibilities','work_packages','deliverables','milestones','research_timeline','budget','budget_justification','dissemination','communication','exploitation','sustainability','bibliography','appendices','supporting_documents'];
       const sections = sectionIds.map((section_id, index) => ({
         section_id, status: section_id === 'bibliography' ? 'drafted' : 'needs_input',
         claims: section_id === 'background' ? [{ heading: 'Available abstract evidence', text: 'The selected abstract reports a controlled intervention.', kind: 'source_fact', source_ids: [sourceId] }]
           : section_id === 'research_title' ? [{ heading: 'Working title', text: 'A proposed study of the selected question.', kind: 'proposal', source_ids: [] }] : [],
       }));
       const methodology_plan = Object.fromEntries(['approach','population_sampling','variables_constructs','validation','reproducibility'].map(id => [id, { status: 'needs_input', claims: [] }]));
-      return json(route, { data: { sections, methodology_plan, milestones: [{ task_key: 'review-protocol', phase: 'Preparation', title: 'Review the study protocol', deliverable: 'Researcher-reviewed study protocol', due_date: '', depends_on: [], risk: 'Study feasibility and approvals require local researcher assessment.', researcher_notes: '', evidence_summary: '', evidence_kind: 'proposal', source_ids: [] }] } });
+      const draft = { sections, methodology_plan, milestones: [{ task_key: 'review-protocol', phase: 'Preparation', title: 'Review the study protocol', deliverable: 'Researcher-reviewed study protocol', due_date: '', depends_on: [], risk: 'Study feasibility and approvals require local researcher assessment.', researcher_notes: '', evidence_summary: '', evidence_kind: 'proposal', source_ids: [] }] };
+      if (body.prompt.includes('GRANT PROPOSAL MODE')) {
+        assert.match(body.prompt, /DIRECTLY EXTRACTED REQUIREMENTS/);
+        assert.match(body.prompt, /APPLICANT INFORMATION PROVIDED BY RESEARCHER/);
+        assert.match(body.prompt, /\["Excellence","Impact","Implementation"\]/);
+        draft.call_sections = ['Excellence','Impact','Implementation'].map(section_name => ({ section_name, status: 'drafted', claims: [{ heading: section_name, text: `Draft ${section_name} content for researcher review.`, kind: 'proposal', source_ids: [] }] }));
+        draft.work_packages = [{ title: 'Protocol design', objective: 'Develop the research protocol.', activities: ['Define measures with the research team.'], deliverables: ['Draft protocol.'], milestone_keys: ['review-protocol'] }];
+        draft.budget_notes = ['Cost categories require researcher confirmation.'];
+        draft.requirement_coverage = ['programme','funding_body','call_identifier','eligibility','deadline','scientific_scope','evaluation_criteria','required_sections','page_limits','formatting','budget_constraints','required_attachments'].map(requirement_id => ({ requirement_id, status: 'unverified', note: 'Researcher verification required.' }));
+      }
+      return json(route, { data: draft });
     }
     if (body.prompt?.includes('preliminary narrative literature review')) {
       const [sourceId] = [...body.prompt.matchAll(/"source_id":"([^"]+)"/g)].map(match => match[1]);
@@ -320,8 +348,14 @@ try {
     if (request.method() !== 'GET') {
       if (request.method() === 'POST') {
         const payload = request.postDataJSON(); assert.equal(payload.user_id, user.id);
-        const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
-        tables[table].push(row); rows = [row];
+        const conflictTarget = url.searchParams.get('on_conflict')?.split(',') || [];
+        const conflict = conflictTarget.length ? tables[table].find(row => conflictTarget.every(key => row[key] === payload[key])) : null;
+        if (conflict && request.headers().prefer?.includes('resolution=merge-duplicates')) {
+          Object.assign(conflict, payload, { updated_date: now() }); rows = [conflict];
+        } else {
+          const row = { ...payload, id: randomUUID(), created_at: now(), updated_at: now(), ...(table === 'life_tasks' ? { created_date: now(), updated_date: now() } : {}), ...(table === 'time_entries' ? { pause_intervals: [], timer_revision: 0 } : {}) };
+          tables[table].push(row); rows = [row];
+        }
       } else {
         assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'writes must be owner filtered');
         if (request.method() === 'PATCH') rows.forEach(row => {
@@ -355,15 +389,16 @@ try {
   assert.equal(aiCalls, beforePublicAiCalls, 'new visitors do not trigger an AI call on the public guide');
   await capture(page, 'getting-started-mobile');
   await page.getByRole('link', { name: 'See plans and availability' }).click();
-  await page.waitForURL('**/pricing');
+  await page.waitForURL('**/plans');
   await page.goBack();
   await page.getByRole('link', { name: 'Contact EYLO' }).click();
   await page.getByRole('heading', { name: 'Get in touch.' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/contact');
   await page.goBack();
   await page.getByRole('link', { name: 'Search publications' }).click();
-  await page.waitForURL('**/search');
-  assert.equal(new URL(page.url()).pathname, '/search');
+  await page.waitForURL('**/discover');
+  assert.equal(new URL(page.url()).pathname, '/discover');
+  await page.locator('input[aria-label="Research topic"]:visible').first().waitFor();
   console.log('PASS fixture: public first-use guide opens on mobile, presents real reachable research goals and works without AI or sign-in.');
 
   await page.goto(`${origin}/login`);
@@ -465,11 +500,20 @@ try {
   await page.getByRole('button', { name: 'Save quiz and questions' }).click();
   await page.getByRole('heading', { name: 'Manual methods quiz' }).waitFor();
   await page.getByRole('button', { name: 'Start quiz', exact: true }).click();
+  assert.equal(await page.getByRole('region', {name:'Saved quiz attempt history'}).count(),0);
   for (let i = 1; i <= 3; i++) await page.getByRole('radio', { name: `Q${i} option 1`, exact: true }).check();
   await page.getByRole('button', { name: 'Submit for grading' }).click();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  const attemptHistory = page.getByRole('region', {name:'Saved quiz attempt history'});
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
+  console.log('PASS fixture: Quiz saved attempt history renders the confirmed score and survives reload.');
   assert.equal(aiCalls, 0, 'manual quiz creation must not invoke AI');
   console.log('PASS fixture: manual quiz creation, saved attempt, grading response and reload.');
 
@@ -673,7 +717,8 @@ try {
   tables.projects[0].updated_date = '2026-11-14T00:00:00.000Z';
   tables.projects[0].data.reproducibility_review = { ...tables.projects[0].data.reproducibility_review, manuscript_reference: 'Other session revision' };
   await page.getByRole('button', { name: 'Save checklist', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Checklist save could not be confirmed. Export your draft or reload the latest saved checklist before retrying.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Save checklist', exact: true }).isDisabled());
   assert.equal(await page.getByLabel('Materials assessed (required)').inputValue(), 'My unsaved revision');
   assert.equal(tables.projects[0].data.reproducibility_review.manuscript_reference, 'Other session revision');
   console.log('PASS fixture: reproducibility checklist save/reload and stale-write rejection preserve both the winning record and unsaved draft.');
@@ -684,6 +729,9 @@ try {
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const question = 'Do randomized interventions improve clinical outcomes?';
   await page.getByLabel('Research question', { exact: true }).fill(question);
+  const publicSearch = page.getByRole('button', { name: 'Search scholarly sources', exact: true });
+  assert.ok(await publicSearch.isDisabled(), 'Private research questions must not trigger provider queries');
+  await page.getByLabel('Public search query', { exact: true }).fill('randomized interventions clinical outcomes');
   await page.getByRole('button', { name: 'Search scholarly sources', exact: true }).click();
   await page.getByRole('heading', { name: 'Randomized intervention improves clinical outcome in a controlled trial' }).waitFor();
   await page.getByRole('button', { name: 'Add to project', exact: true }).click();
@@ -775,7 +823,14 @@ try {
   assert.ok(await page.locator('a[href="https://doi.org/10.5555/eylo-matrix-fixture"]').count() > 0, 'proposal sources must link to the saved scholarly record');
   await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByRole('button', { name: 'Save to project', exact: true }).click();
   await page.getByText('Proposal saved to this private research project.', { exact: true }).waitFor();
-  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 23);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 65);
+  assert.deepEqual(tables.projects[0].data.research_proposal.edited_sections.map(section => section.section_id), ['research_title','applicant_details','institutional_information','abstract','executive_summary','keywords','introduction','background','problem_statement','literature_context','state_of_the_art','research_gap','scientific_rationale','research_novelty','research_aim','research_objectives','research_questions','hypotheses','theoretical_framework','conceptual_framework','research_methodology','study_design','study_setting','study_population','sampling_and_data_sources','sample_size_justification','recruitment','variables_and_instruments','measurement_instruments','data_collection','experimental_procedures','data_analysis_plan','qualitative_analysis_plan','validation_methods','quality_assurance','ethical_considerations','consent','privacy','data_management_reproducibility','open_science','reproducibility','expected_contributions','impact','societal_impact','economic_impact','innovation_potential','research_limitations','risk_management','mitigation_measures','research_resources','project_organization','team_responsibilities','work_packages','deliverables','milestones','research_timeline','budget','budget_justification','dissemination','communication','exploitation','sustainability','bibliography','appendices','supporting_documents']);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'sample_size_justification').status, 'needs_input', 'unreported sample size must not be invented');
+  for (const id of ['applicant_details', 'institutional_information', 'consent', 'supporting_documents']) {
+    const section = tables.projects[0].data.research_proposal.edited_sections.find(item => item.section_id === id);
+    assert.equal(section.status, 'needs_input', id);
+    assert.deepEqual(section.claims, [], id);
+  }
   assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'background').claims[0].text, 'Researcher-edited proposal evidence note.');
   assert.deepEqual(tables.projects[0].data.research_proposal.selected_paper_ids, [tables.saved_papers[0].id]);
   const approval = page.locator('section[aria-label="Research quality review"]');
@@ -994,6 +1049,10 @@ try {
   await page.waitForFunction(() => document.querySelector('section[aria-labelledby="grant-proposal-builder-title"]')?.innerText.includes('Grant draft is ready for researcher review'));
   console.log('PASS fixture: local PDF/DOCX/TXT/Markdown extraction with provenance, untrusted-text filtering, exact-revision reapproval, 429 retry without duplicate writes, active-request cancellation, account-switch write isolation and actual Markdown/DOCX files.');
   const methodologySection = page.locator('section[aria-labelledby="research-methodology-studio-title"]');
+  // A grant checkpoint advanced the project version. Do not spend AI quota on a stale editor.
+  assert.ok(await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).isDisabled());
+  await page.reload();
+  await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const methodologyQuestion = methodologySection.locator('label').filter({ hasText: 'Methodology research question' }).locator('textarea');
   assert.equal(await methodologyQuestion.inputValue(), question, 'methodology must reuse the saved project question');
   await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).click();
@@ -1084,6 +1143,61 @@ try {
   assert.equal(await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByRole('button', { name: 'Export Markdown', exact: true }).isDisabled(), true, 'a later edit invalidates the prior approval and disables export');
   console.log('PASS fixture: selected scholarly source + Evidence Matrix + Literature Review → structured proposal generation, edit-preserving regeneration, private project save/reload and DOI-linked Markdown export.');
 
+  // Grant call intake must quote the supplied notice, require review, and reuse the same autonomous engine.
+  await page.reload();
+  await page.getByRole('button', { name: 'Evidence', exact: true }).click();
+  const grantCallText = 'Programme: Urban Research Call\nFunding body: Example Research Agency\nCall identifier: URC-2027-A\nEligibility: Public universities may apply.\nDeadline: 1 December 2027.\nScientific scope: Urban heat adaptation.\nEvaluation criteria: Excellence and impact.\nRequired sections: Excellence; Impact; Implementation.\nPage limits: 10 pages.\nFormatting: 11 point font.\nBudget constraints: Personnel and travel costs are eligible.\nRequired attachments: Applicant CVs.';
+  const grantStudio = page.locator('section[aria-labelledby="research-proposal-builder-title"]');
+  await grantStudio.getByLabel('Proposal type').selectOption('grant_proposal');
+  await grantStudio.getByLabel('Official call text').fill(grantCallText);
+  await grantStudio.getByLabel('Applicant and institutional information supplied by you').fill('Public university; applicant team roles and facilities need researcher confirmation.');
+  await grantStudio.getByRole('button', { name: 'Extract call requirements', exact: true }).click();
+  await grantStudio.getByText(/Inspect provenance and confirm critical requirements/).waitFor();
+  const requirementChecks = grantStudio.locator('label').filter({ hasText: 'I reviewed this requirement or its missing status.' });
+  assert.equal(await requirementChecks.count(), 10, 'every critical requirement, including absent facts, needs an explicit researcher review');
+  for (let i = 0; i < 10; i++) await requirementChecks.nth(i).getByRole('checkbox').check();
+  await grantStudio.getByRole('button', { name: 'Save critical requirement review', exact: true }).click();
+  await grantStudio.getByText(/Critical call requirements saved as researcher-reviewed/).waitFor();
+  autonomousProposalMode = 'normal';
+  assert.equal(await grantStudio.getByRole('heading', { name: 'Call coverage and proposed work packages', exact: true }).count(), 0, 'old academic draft cannot masquerade as a completed grant');
+  await grantStudio.getByRole('button', { name: 'Generate Complete Proposal', exact: true }).click();
+  await grantStudio.getByRole('heading', { name: 'Call coverage and proposed work packages', exact: true }).waitFor();
+  assert.equal(tables.projects[0].data.research_proposal.output_kind, 'grant_proposal');
+  assert.equal(tables.projects[0].data.research_proposal.grant_context.confirmed, true);
+  assert.equal(tables.projects[0].data.research_proposal.ai_draft.work_packages.length, 1);
+  assert.deepEqual(tables.projects[0].data.research_proposal.ai_draft.call_sections.map(section => section.section_name), ['Excellence','Impact','Implementation']);
+  assert.equal(tables.projects[0].data.research_proposal.requirement_coverage, undefined, 'coverage remains within the saved draft version');
+  assert.equal(tables.projects[0].data.research_proposal.ai_draft.requirement_coverage.length, 12);
+  assert.equal(tables.projects[0].data.plan_items.length, 2, 'grant milestones and work packages do not write to the real workplan');
+  const grantTitle = grantStudio.getByLabel('Title', { exact: true });
+  await grantTitle.fill('Researcher-edited work package title');
+  const grantExcellence = grantStudio.getByLabel('Excellence', { exact: true });
+  await grantExcellence.fill('Researcher-edited Excellence section.');
+  await grantStudio.getByRole('button', { name: 'Save to project', exact: true }).click();
+  await grantStudio.getByText('Proposal saved to this private research project.', { exact: true }).waitFor();
+  assert.equal(tables.projects[0].data.research_proposal.edited_work_packages[0].title, 'Researcher-edited work package title');
+  assert.equal(tables.projects[0].data.research_proposal.edited_call_sections[0].claims[0].text, 'Researcher-edited Excellence section.');
+  const grantReview = grantStudio.getByRole('button', { name: 'Save review approval for export', exact: true });
+  await grantStudio.getByLabel(/I reviewed the sources, claims, uncertainties/).check();
+  await grantReview.click();
+  await grantStudio.getByText(/Your review approval is saved/).waitFor();
+  const grantDownloadEvent = page.waitForEvent('download');
+  await grantStudio.getByRole('button', { name: 'Export Markdown', exact: true }).click();
+  const grantDownload = await grantDownloadEvent;
+  const callGroundedGrantMarkdown = await readFile(await grantDownload.path(), 'utf8');
+  assert.match(callGroundedGrantMarkdown, /Eligibility: Public universities may apply/);
+  assert.match(callGroundedGrantMarkdown, /Researcher-edited work package title/);
+  assert.match(callGroundedGrantMarkdown, /Researcher-edited Excellence section/);
+  assert.match(callGroundedGrantMarkdown, /Requirement coverage/);
+  await page.reload();
+  await page.getByRole('button', { name: 'Evidence', exact: true }).click();
+  assert.equal(await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByLabel('Proposal type').inputValue(), 'grant_proposal');
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), 'Researcher-edited work package title');
+  assert.equal(await page.getByLabel('Excellence', { exact: true }).inputValue(), 'Researcher-edited Excellence section.');
+  assert.equal(await grantStudio.getByRole('button', { name: 'Export Markdown', exact: true }).isDisabled(), false, 'a saved exact-revision researcher approval survives reload');
+  assert.equal(tables.projects[0].data.research_proposal.autonomous_run.output_kind, 'grant_proposal');
+  console.log('PASS fixture: grant call quotes + critical confirmation → same autonomous scholarly proposal engine → editable work package → owner-scoped save/reload and approval-gated export; no workplan write.');
+
   const savedReviewSnapshot = structuredClone(tables.projects[0].data.literature_review);
   tables.projects[0].updated_date = '2099-01-01T00:00:00.000Z';
   await page.locator('section[aria-labelledby="literature-review-builder-title"]').getByRole('button', { name: 'Save to project', exact: true }).click();
@@ -1130,7 +1244,7 @@ try {
   tables.projects[0].updated_date = '2026-11-16T00:00:00.000Z';
   tables.projects[0].data.review_protocol = { ...protocolSnapshot, question: 'Other session protocol' };
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Protocol save could not be confirmed. Export your draft and reload saved records before retrying.').waitFor();
   assert.equal(await page.getByLabel('Research question').inputValue(), 'My protocol draft');
   assert.equal(tables.projects[0].data.review_protocol.question, 'Other session protocol');
   page.once('dialog', dialog => dialog.dismiss());
@@ -1199,6 +1313,10 @@ try {
   await capture(page, 'review-unavailable-source-mobile');
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'One screening record is not in your authorized saved Library.' }).waitFor();
+  page.once("dialog", async dialog => {
+    assert.equal(dialog.message(), "Remove this researcher-authored screening decision?");
+    await dialog.accept();
+  });
   await page.getByRole('button', { name: `Remove unavailable publication ${retainedRows[0].id}`, exact: true }).click();
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByText('Protocol saved privately in this research project.').waitFor();
@@ -1530,6 +1648,32 @@ try {
   delete tables.eylo_directory[0].id;
   tables.eylo_api_tokens[0].token_hash='digest-never-export';
   tables.eylo_api_tokens[0].raw_token='secret-never-export';
+  const notificationProfile = {
+    user_id: user.id,
+    data: { monitoring_notifications: { paper: true, researcher: true, institution: true, opportunity: true } },
+  };
+  tables.profiles.push(notificationProfile);
+  await page.goto(`${origin}/settings`);
+  await page.getByLabel('Settings section').selectOption('notifications');
+  const paperAlertSwitch = page.getByRole('switch', { name: 'Papers alerts' });
+  await paperAlertSwitch.waitFor();
+  await page.waitForFunction(() => {
+    const control = [...document.querySelectorAll('[role="switch"]')].find(item => item.getAttribute('aria-label') === 'Papers alerts');
+    return control && !control.disabled && JSON.parse(localStorage.getItem('eylo_prefs') || '{}').notifications_by_type?.paper === true;
+  });
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'true');
+  const savedCategoryChange = page.waitForResponse(response => response.url().includes('/rest/v1/profiles') && response.request().method() === 'POST' && response.ok());
+  await paperAlertSwitch.click();
+  await savedCategoryChange;
+  assert.equal(await paperAlertSwitch.getAttribute('aria-checked'), 'false');
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'category choices sync to the authenticated owner profile');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('eylo_prefs')).notifications_by_type.paper), false);
+  await page.evaluate(async () => {
+    const { supabaseProfile } = await import('/src/services/supabase-entities.js');
+    await supabaseProfile.updateMe({ full_name: 'Updated fixture profile' });
+  });
+  assert.equal(notificationProfile.data.monitoring_notifications.paper, false, 'later profile edits preserve custom notification preferences');
+  console.log('PASS fixture: notification category switches persist to the signed-in owner profile and local preferences.');
   await page.goto(`${origin}/settings`);
   await page.getByLabel('Settings section').selectOption('privacy');
   const workspaceDownloadEvent = page.waitForEvent('download');
@@ -1701,6 +1845,139 @@ try {
     assert.equal(await page.getByText('Private account A draft', { exact: true }).count(), 0);
     console.log('PASS fixture: same-route timer account switch hides old records, draft controls and exports before the new-owner history query resolves.');
   } finally { releaseTimeOwnerQuery(); }
+
+  const flashcardATitle = 'Account A private flashcard deck';
+  const flashcardBTitle = 'Account B private flashcard deck';
+  tables.study_flashcard_decks.push(
+    { id: randomUUID(), user_id: user.id, data: { title: flashcardATitle, cards: [] }, updated_date: now() },
+    { id: randomUUID(), user_id: ownerB.id, data: { title: flashcardBTitle, cards: [] }, updated_date: now() },
+  );
+  let markFlashcardOwnerQuery, releaseFlashcardOwnerQuery;
+  const flashcardOwnerStarted = new Promise(resolve => { markFlashcardOwnerQuery = resolve; });
+  const flashcardOwnerGate = new Promise(resolve => { releaseFlashcardOwnerQuery = resolve; });
+  await page.route(`${supabaseUrl}/rest/v1/study_flashcard_decks**`, async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}`) {
+      markFlashcardOwnerQuery();
+      await flashcardOwnerGate;
+    }
+    await route.fallback();
+  });
+  fixtureUser = user;
+  try {
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, user.email);
+    await page.goto(`${origin}/flashcards`);
+    await Promise.race([flashcardOwnerStarted, new Promise((_, reject) => setTimeout(() => reject(new Error('Account A flashcard request did not start')), 5000))]);
+    fixtureUser = ownerB;
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, ownerB.email);
+    await page.getByText(flashcardBTitle, { exact: true }).waitFor();
+    releaseFlashcardOwnerQuery();
+    await page.getByText(flashcardBTitle, { exact: true }).waitFor();
+    assert.equal(await page.getByText(flashcardATitle, { exact: true }).count(), 0, 'a late Account A flashcard response must not replace the new owner’s deck list');
+    console.log('PASS fixture: Flashcards ignores a delayed old-owner load after an authenticated account switch.');
+  } finally {
+    releaseFlashcardOwnerQuery();
+    await page.unroute(`${supabaseUrl}/rest/v1/study_flashcard_decks**`);
+  }
+
+  const exactDeckId = randomUUID();
+  const foreignDeckId = randomUUID();
+  tables.study_flashcard_decks.push(
+    ...Array.from({ length: 1000 }, (_, i) => ({ id: randomUUID(), user_id: ownerB.id, data: { title: 'Recent deck ' + i, cards: [] }, updated_date: now() })),
+    { id: exactDeckId, user_id: ownerB.id, data: { title: 'Older exact flashcard deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+    { id: foreignDeckId, user_id: user.id, data: { title: 'Foreign confidential deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+  );
+  const deckCountBeforeLinks = tables.study_flashcard_decks.length;
+  await page.goto(origin + '/flashcards?focus=' + exactDeckId);
+  await page.getByText('Opened the requested flashcard deck.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), 'Older exact flashcard deck');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/flashcards?focus=' + foreignDeckId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private flashcard deck could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential deck', { exact: true }).count(), 0);
+  assert.equal(tables.study_flashcard_decks.length, deckCountBeforeLinks, 'Opening or refusing a link must not create a deck.');
+  tables.study_flashcard_decks = tables.study_flashcard_decks.filter(row => !String(row.data?.title || '').startsWith('Recent deck '));
+  console.log('PASS fixture: older exact Flashcards target opens; same-route foreign target is refused without mutation.');
+
+  const studyTaskA = 'Account A private study item';
+  const studyTaskB = 'Account B private study item';
+  tables.life_tasks.push(
+    { id: randomUUID(), user_id: user.id, data: { title: studyTaskA, status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: randomUUID(), user_id: ownerB.id, data: { title: studyTaskB, status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+  );
+  let markStudyOwnerQuery, releaseStudyOwnerQuery;
+  const studyOwnerStarted = new Promise(resolve => { markStudyOwnerQuery = resolve; });
+  const studyOwnerGate = new Promise(resolve => { releaseStudyOwnerQuery = resolve; });
+  await page.route(`${supabaseUrl}/rest/v1/life_tasks**`, async route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.searchParams.get('user_id') === `eq.${user.id}`) {
+      markStudyOwnerQuery();
+      await studyOwnerGate;
+    }
+    await route.fallback();
+  });
+  fixtureUser = user;
+  try {
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, user.email);
+    await page.goto(`${origin}/study-planner`);
+    await Promise.race([studyOwnerStarted, new Promise((_, reject) => setTimeout(() => reject(new Error('Account A Study Planner request did not start')), 5000))]);
+    fixtureUser = ownerB;
+    await page.evaluate(async email => {
+      const { supabase } = await import('/src/lib/supabaseClient.js');
+      const result = await supabase.auth.signInWithPassword({ email, password: 'Fixture-password-123' });
+      if (result.error) throw result.error;
+    }, ownerB.email);
+    await page.getByText(studyTaskB, { exact: true }).waitFor();
+    releaseStudyOwnerQuery();
+    await page.getByText(studyTaskB, { exact: true }).waitFor();
+    assert.equal(await page.getByText(studyTaskA, { exact: true }).count(), 0, 'a late Account A planner response must not replace the new owner’s plan');
+    console.log('PASS fixture: Study Planner ignores a delayed old-owner load after an authenticated account switch.');
+  } finally {
+    releaseStudyOwnerQuery();
+    await page.unroute(`${supabaseUrl}/rest/v1/life_tasks**`);
+  }
+
+  // Course and status filters must not confuse an empty subset with an empty plan.
+  const biologyId = randomUUID();
+  const physicsId = randomUUID();
+  const foreignStudyId = randomUUID();
+  tables.life_tasks.push(
+    { id: biologyId, user_id: ownerB.id, data: { title: 'Cell structure session', course: 'Biology fixture', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: physicsId, user_id: ownerB.id, data: { title: 'Physics revision completed', course: 'Physics fixture', status: 'done', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: foreignStudyId, user_id: user.id, data: { title: 'Foreign confidential study item', course: 'Foreign course', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+  );
+  const beforeStudyLinks = tables.life_tasks.length;
+  await page.goto(origin + '/study-planner');
+  await page.getByText('Cell structure session', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Physics fixture');
+  await page.getByText('No items match these filters.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Cell structure session', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await page.getByText('Physics revision completed', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Biology fixture');
+  assert.equal(await page.getByText('Physics revision completed', { exact: true }).count(), 0);
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + physicsId);
+  await page.getByText('Opened the requested study item.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), 'Physics revision completed');
+  assert.equal(await page.getByLabel('Filter by course', { exact: true }).inputValue(), '');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + foreignStudyId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private study item could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential study item', { exact: true }).count(), 0);
+  assert.equal(tables.life_tasks.length, beforeStudyLinks, 'Filtering or opening links must not create records.');
+  console.log('PASS fixture: Study Planner course/status filters and exact-link editor isolation.');
 
 } finally {
   try {

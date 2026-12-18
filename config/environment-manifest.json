@@ -9,6 +9,34 @@
   ],
   "variables": [
     {
+      "name": "EYRA_ORCHESTRATION_STORAGE_ENABLED",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging",
+        "test"
+      ],
+      "required": false,
+      "description": "Explicit opt-in for immutable EYRA orchestration plan storage after reviewed migration and isolated staging acceptance. Disabled by default; does not authorize dispatch."
+    },
+    {
+      "name": "EYRA_QUEUE_STORAGE_ENABLED",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging",
+        "test"
+      ],
+      "required": false,
+      "description": "Explicit opt-in for durable EYRA queue storage after migration and access checks. Disabled by default."
+    },
+    {
       "name": "VITE_SUPABASE_URL",
       "class": "Public client configuration",
       "kind": "required dependency",
@@ -580,6 +608,16 @@
       ],
       "required": false,
       "description": "Explicit public base URL used only for authorized live-retrieval benchmarks."
+    },
+    {
+      "name": "EYLO_DISCOVERY_BANK",
+      "class": "Staging-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Selects the versioned query bank for authorized discovery benchmark captures (v1, v2 or anchors-v1). Defaults to v1; does not change application retrieval or authorize provider requests."
     },
     {
       "name": "EYLO_RETRIEVAL_REPORT_PATH",

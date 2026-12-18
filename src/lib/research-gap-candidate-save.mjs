@@ -1,3 +1,5 @@
+import { validateGapSourceSet } from './research-gap-report.mjs';
+
 /**
  * Save an AI-suggested research question as a human-selected candidate.
  * Only owner-scoped Project repositories may persist the result; all cited IDs
@@ -13,6 +15,7 @@ export function buildSavedGapCandidate(gap, selectedPapers, recordedAt) {
   if (!Array.isArray(selectedPapers) || selectedPapers.length < 2) {
     throw new Error('Select at least two authorized saved papers.');
   }
+  validateGapSourceSet(selectedPapers);
   const refs = new Map(selectedPapers.map((paper, index) => [
     `P${index + 1}`,
     { paper_id: String(paper?.id || ''), title: bounded(paper?.title, 400),
@@ -42,6 +45,7 @@ export function buildSavedGapCandidate(gap, selectedPapers, recordedAt) {
     explanation: bounded(gap?.explanation, 2000),
     limitations: bounded(gap?.limitations, 2000),
     uncertainty: bounded(gap?.uncertainty, 2000),
+    counterevidence_explanation: bounded(gap?.counterevidence, 2000),
     suggested_methodology: bounded(gap?.methodology, 2000),
     supporting_papers: support,
     counterevidence_papers: counterevidence,
@@ -52,15 +56,18 @@ export function buildSavedGapCandidate(gap, selectedPapers, recordedAt) {
   };
 }
 
-export async function saveResearchGapCandidate({ entities, projectId, gap, selectedPapers, recordedAt }) {
+export async function saveResearchGapCandidate({ entities, projectId, gap, selectedPapers, recordedAt, expectedOwnerId = null }) {
   if (!projectId) throw new Error('Choose an existing research project first.');
   const candidate = buildSavedGapCandidate(gap, selectedPapers, recordedAt);
-  const project = await entities.Project.get(projectId);
+  const project = await entities.Project.get(projectId, expectedOwnerId);
   if (!project || project.id !== projectId) throw new Error('The selected project is unavailable.');
   const saved = Array.isArray(project.gap_candidates) ? project.gap_candidates : [];
   const key = entry => `${bounded(entry?.question, 500).toLowerCase()}|${(entry?.selected_source_ids || []).slice().sort().join(',')}`;
   if (saved.some(entry => key(entry) === key(candidate))) return { status: 'already_saved', count: saved.length };
   if (saved.length >= 20) throw new Error('This project has reached its 20-candidate review limit.');
-  await entities.Project.updateIfUnchanged(projectId, { gap_candidates: [...saved, candidate] }, project.updated_date);
+  const intended = [...saved, candidate];
+  const receipt = await entities.Project.updateIfUnchanged(projectId, { gap_candidates: intended }, project.updated_date, expectedOwnerId);
+  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
+  if (receipt?.id !== projectId || !Number.isFinite(Date.parse(receipt.updated_date)) || JSON.stringify(stable(receipt.gap_candidates)) !== JSON.stringify(stable(intended))) throw new Error('Candidate save was not confirmed. Reload before retrying.');
   return { status: 'saved', count: saved.length + 1 };
 }

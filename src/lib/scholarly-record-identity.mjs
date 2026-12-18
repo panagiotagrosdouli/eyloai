@@ -127,3 +127,42 @@ export function mergeScholarlyRecords(records) {
   }
   return [...unique.values()];
 }
+
+/**
+ * Flag possible preprint/publication relationships within a result set.
+ * Matching titles are not proof of version identity. Never merge citations,
+ * abstracts or identifiers on this basis, and do not change ranking.
+ */
+export function markPossiblePublicationVersions(records) {
+  const groups = new Map();
+  const candidates = new Set();
+  for (const [index, record] of records.entries()) {
+    const title = textKey(record.title);
+    if (title.split(' ').length < 5 || title.length < 25 || record.metadata_conflict) continue;
+    const doi = scholarlyDoi(record.doi) || scholarlyDoi(record.url);
+    const preprint = Boolean(doi.startsWith(ARXIV_DOI_PREFIX)
+      ? arxivWorkId(doi.slice(ARXIV_DOI_PREFIX.length), true)
+      : !doi && arxivIdFromRecordUrl(record.url));
+    const publication = Boolean(doi && !doi.startsWith(ARXIV_DOI_PREFIX)
+      && ['article', 'journal-article', 'conference-paper', 'proceedings-article'].includes(String(record.type || '').toLowerCase()));
+    if (!preprint && !publication) continue;
+    const authors = textKey(record.authors);
+    const year = Number(record.year);
+    if (!authors || !Number.isInteger(year) || year < 1500) continue;
+    const key = title + '|' + authors;
+    const group = groups.get(key) || [];
+    for (const other of group) {
+      if (other.preprint !== preprint && Math.abs(other.year - year) <= 3) {
+        candidates.add(index);
+        candidates.add(other.index);
+      }
+    }
+    group.push({ index, preprint, year });
+    groups.set(key, group);
+  }
+  return records.map((record, index) => {
+    const rest = { ...record };
+    delete rest.possible_publication_version;
+    return candidates.has(index) ? { ...rest, possible_publication_version: true } : rest;
+  });
+}

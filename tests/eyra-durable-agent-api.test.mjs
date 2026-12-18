@@ -99,16 +99,16 @@ test('new durable run records once-only project.list action and verified termina
     if (u.pathname === '/rest/v1/rpc/reserve_eyra_usage') return ok([{ allowed: true, used: 1 }]);
     if (u.pathname === '/rest/v1/eyra_agent_runs') {
       assert.equal(options.headers.apikey, 'sb_secret_test');
-      if (options.method === 'POST') return ok([{ id: runId, user_id: owner, request_id: requestId }]);
+      if (options.method === 'POST') return ok([{ id: runId, user_id: owner, request_id: requestId, request_hash: JSON.parse(options.body).request_hash, status: 'running' }]);
       if (options.method === 'GET') {
         assert.equal(u.searchParams.get('user_id'), 'eq.' + owner);
-        return ok([{ id: runId, status: 'running' }]);
+        return ok([{ id: runId, user_id: owner, status: 'running' }]);
       }
       runCompletes++;
       assert.equal(options.method, 'PATCH');
       assert.equal(JSON.parse(options.body).status, 'completed');
       assert.equal(u.searchParams.get('status'), 'eq.running');
-      return ok([{ id: runId, status: 'completed' }]);
+      return ok([{ id: runId, user_id: owner, status: 'completed' }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
       assert.equal(options.headers.apikey, 'sb_secret_test');
@@ -116,12 +116,12 @@ test('new durable run records once-only project.list action and verified termina
         actionReserves++;
         assert.equal(JSON.parse(options.body).tool_name, 'project.list');
         return ok([{ id: actionId, user_id: owner, run_id: runId,
-          call_id: 'list-once', status: 'started' }]);
+          call_id: 'list-once', status: 'started', tool_name: 'project.list', arguments_hash: JSON.parse(options.body).arguments_hash }]);
       }
       actionCompletes++;
       assert.equal(options.method, 'PATCH');
       assert.equal(JSON.parse(options.body).status, 'succeeded');
-      return ok([{ id: actionId, status: 'succeeded' }]);
+      return ok([{ id: actionId, user_id: owner, status: 'succeeded' }]);
     }
     if (u.pathname === '/rest/v1/projects') {
       assert.equal(options.headers.authorization, 'Bearer user-access-token');
@@ -161,17 +161,17 @@ test('write whose response is lost is marked for review rather than claimed comp
     if (u.pathname === '/auth/v1/user') return ok({ id: owner });
     if (u.pathname === '/rest/v1/rpc/reserve_eyra_usage') return ok([{ allowed: true, used: 1 }]);
     if (u.pathname === '/rest/v1/eyra_agent_runs') {
-      if (options.method === 'POST') return ok([{ id: runId, user_id: owner, request_id: requestId }]);
-      if (options.method === 'GET') return ok([{ id: runId, status: 'running' }]);
+      if (options.method === 'POST') return ok([{ id: runId, user_id: owner, request_id: requestId, request_hash: JSON.parse(options.body).request_hash, status: 'running' }]);
+      if (options.method === 'GET') return ok([{ id: runId, user_id: owner, status: 'running' }]);
       terminalStatus = JSON.parse(options.body).status;
-      return ok([{ id: runId, status: terminalStatus }]);
+      return ok([{ id: runId, user_id: owner, status: terminalStatus }]);
     }
     if (u.pathname === '/rest/v1/eyra_agent_actions') {
       if (options.method === 'POST') return ok([{
-        id: actionId, user_id: owner, run_id: runId, call_id: 'write-once', status: 'started',
+        id: actionId, user_id: owner, run_id: runId, call_id: 'write-once', status: 'started', tool_name: 'project.create', arguments_hash: JSON.parse(options.body).arguments_hash,
       }]);
       actionStatus = JSON.parse(options.body).status;
-      return ok([{ id: actionId, status: actionStatus }]);
+      return ok([{ id: actionId, user_id: owner, status: actionStatus }]);
     }
     if (u.pathname === '/rest/v1/projects' && options.method === 'POST') {
       projectWrites++;

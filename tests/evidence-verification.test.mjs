@@ -101,9 +101,9 @@ test('rejects a quote that is trivially short', () => {
   assert.equal(output.key_findings.length, 0);
 });
 
-test('accepts a literal supported excerpt beyond the first 240 abstract characters', () => {
-  const tail = 'The intervention improved retention across the full study cohort.';
-  const longAbstract = 'Background information about the research context. '.repeat(7) + tail;
+test('accepts a literal excerpt inside the actual 260-character review window', () => {
+  const tail = 'Improved retention across the cohort.';
+  const longAbstract = 'x'.repeat(220) + ' ' + tail;
   const output = selectExcerptSupportedClaims(analysis, [{
     claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: tail,
   }], [{ summary: longAbstract, url: 'https://example.org/full-abstract' }]);
@@ -138,4 +138,112 @@ test('unreviewable findings, trends and research gaps cannot bypass the empty re
   const { readFile } = await import('node:fs/promises');
   const engine = await readFile(new URL('../src/lib/eyra-engine.js', import.meta.url), 'utf8');
   assert.match(engine, /else \{\s*\/\/ Missing or malformed citations[\s\S]*?aiAnalysis = \{ \.\.\.aiAnalysis, key_findings: \[\], trends: \[\], research_gaps: \[\] \};\s*evidenceReview = \{ status: 'no_reviewable_claims'/);
+});
+
+test('reports separate retained, disputed, and unaccepted candidate counts', () => {
+  const input = {key_findings:[
+    {finding:'Retained',evidence:'[P1]'},
+    {finding:'Contradicted',evidence:'[P2]'},
+    {finding:'Not assessed',evidence:'[P1]'},
+  ]};
+  const r = selectExcerptSupportedClaims(input,[
+    {claim_id:'F0',verdict:'supported',source_id:'P1',quote:papers[0].summary},
+    {claim_id:'F1',verdict:'contradicted',source_id:'P2',quote:papers[1].summary},
+  ],papers);
+  assert.equal(r.evidence_review.claims_retained,1);
+  assert.equal(r.evidence_review.claims_with_conflicting_evidence,1);
+  assert.equal(r.evidence_review.claims_without_accepted_excerpt,1);
+});
+test('does not expose malformed, credential-bearing or non-HTTPS evidence URLs', () => {
+  for (const url of ['https://user:pass@example.org/paper','https://','javascript:alert(1)','http://example.org']) {
+    const r=selectExcerptSupportedClaims(analysis,[{claim_id:'F0',verdict:'supported',source_id:'P1',quote:papers[0].summary}],[{...papers[0],url}]);
+    assert.equal(r.key_findings[0].source_url,'');
+  }
+});
+
+test('rejects unseen, case-changed, whitespace-changed and coerced quotations', () => {
+  const source = 'The intervention improved  retention across the full study cohort.';
+  const tail = 'A different outcome was reported after the review window.';
+  const paper = {summary:source+' '.repeat(200)+tail,url:'https://example.org/study'};
+  const review = {claim_id:'F0',verdict:'supported',source_id:'P1',quote:source};
+  assert.equal(selectExcerptSupportedClaims(analysis,[review],[paper]).key_findings.length,1);
+  for (const patch of [{quote:tail},{quote:source.toUpperCase()},{quote:source.replace('  ',' ')},{quote:[source]},{source_id:['P1']}]) {
+    assert.equal(selectExcerptSupportedClaims(analysis,[{...review,...patch}],[paper]).key_findings.length,0);
+  }
+  assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'x'.repeat(451),evidence:'[P1]'}]},[review],[paper]).key_findings.length,0);
+  assert.equal(selectExcerptSupportedClaims({key_findings:[{finding:'Claim',evidence:['[P1]']}]},[review],[paper]).key_findings.length,0);
+});
+
+
+test('a real supporting excerpt cannot hide additional invalid paper references', () => {
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[P0]', '[P01]', '[P3]', '[P999999999999999999999]', '[P13]']) {
+    const result = selectExcerptSupportedClaims({ key_findings: [{ finding: 'Claim', evidence: '[P1] ' + citation }] }, [review], papers);
+    assert.equal(result.key_findings.length, 0, citation);
+    assert.equal(result.evidence_review.claims_without_accepted_excerpt, 1);
+  }
+  const input = { key_findings: [{ finding: 'Claim', evidence: '[P1] [P2]' }] };
+  assert.equal(selectExcerptSupportedClaims(input, [review], [papers[0], null]).key_findings.length, 0);
+  assert.equal(selectExcerptSupportedClaims(input, [review], papers).key_findings.length, 1);
+});
+
+test('malformed analysis payloads fail closed and research gaps require positive canonical paper IDs', () => {
+  for (const input of [null, [], 42, 'invalid']) {
+    assert.deepEqual(reviewableClaims(input), []);
+    const result = selectExcerptSupportedClaims(input, [], papers);
+    assert.deepEqual(result.key_findings, []);
+    assert.deepEqual(result.trends, []);
+    assert.deepEqual(result.research_gaps, []);
+    assert.equal(result.evidence_review.claims_checked, 0);
+  }
+  assert.deepEqual(reviewableClaims({ research_gaps: ['Invalid [P0]', 'Invalid [P01]'] }), []);
+});
+
+
+test('retained evidence links preserve the exact bounded source URL supplied to analysis', async () => {
+  const { buildEyraAnalysisEvidence } = await import('../src/lib/eyra-evidence-budget.mjs');
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  const exact = 'HTTPS://EXAMPLE.org/article%20name?version=2#abstract';
+  const boundary = 'https://example.org/' + 'a'.repeat(160);
+  for (const url of [exact, boundary]) {
+    const paper = { ...papers[0], url };
+    assert.ok(buildEyraAnalysisEvidence([paper]).paperContext.includes('Record: ' + url + '\n'));
+    const output = selectExcerptSupportedClaims(analysis, [review], [paper]);
+    assert.equal(output.key_findings[0].source_url, url);
+  }
+  for (const url of [boundary + 'a', ' https://example.org/paper', 'https:///example.org/paper',
+    'https://user:pass@example.org/paper', 'https://example.org/a b',
+    'https://example.org/a\\b', 'https://example.org/a\nb', [exact]]) {
+    const paper = { ...papers[0], url };
+    assert.ok(buildEyraAnalysisEvidence([paper]).paperContext.includes('Record: Not provided\n'));
+    const output = selectExcerptSupportedClaims(analysis, [review], [paper]);
+    assert.equal(output.key_findings[0].source_url, '');
+    assert.equal(output.key_findings[0].source_excerpt, papers[0].summary);
+  }
+});
+
+test('literal excerpts do not validate claims with additional malformed paper citation shapes', () => {
+  const review = { claim_id: 'F0', verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[p2]', '[P 2]', '[ P2]', '[P2 ]', '[P2-P3]', '[P2, P3]']) {
+    const input = { key_findings: [{ finding: 'Claim', evidence: '[P1] ' + citation }] };
+    assert.deepEqual(selectExcerptSupportedClaims(input, [review], papers).key_findings, [], citation);
+  }
+});
+
+test('a genuine evidence excerpt cannot validate undeclared inline finding or trend citations', () => {
+  const supported = { verdict: 'supported', source_id: 'P1', quote: papers[0].summary };
+  for (const citation of ['[P99]', '[P2]', '[P0]', '[P01]', '[p1]', '[P 1]', '[P1, P2]']) {
+    const input = {
+      key_findings: [{ finding: 'Finding ' + citation, evidence: '[P1]' }],
+      trends: [{ description: 'Trend ' + citation, evidence: '[P1]' }],
+    };
+    const result = selectExcerptSupportedClaims(input, [{ ...supported, claim_id: 'F0' }, { ...supported, claim_id: 'T0' }], papers);
+    assert.deepEqual(result.key_findings, [], citation);
+    assert.deepEqual(result.trends, [], citation);
+    assert.equal(result.evidence_review.claims_without_accepted_excerpt, 2);
+  }
+  const input = { key_findings: [{ finding: 'Finding [P1]', evidence: '[P1]' }], trends: [{ description: 'Trend [P2]', evidence: '[P1] [P2]' }] };
+  const result = selectExcerptSupportedClaims(input, [{ ...supported, claim_id: 'F0' }, { ...supported, claim_id: 'T0' }], papers);
+  assert.equal(result.key_findings.length, 1);
+  assert.equal(result.trends.length, 1);
 });

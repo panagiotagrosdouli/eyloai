@@ -8,6 +8,17 @@ on:
       - 'src/lib/eyra-schema-readiness.mjs'
       - 'scripts/check-eyra-schema-readiness.mjs'
       - 'scripts/integration/test-local-postgres.py'
+      - 'scripts/integration/*.py'
+      - 'scripts/backend-contract-readiness.sql'
+      - 'scripts/check-backend-contract-readiness.mjs'
+      - 'tests/backend-contract-readiness.test.mjs'
+      - 'scripts/hosted-schema-contract-preflight.sql'
+      - 'scripts/check-hosted-schema-contract.mjs'
+      - 'tests/hosted-schema-contract.test.mjs'
+      - 'scripts/integration/test-eyra-orchestration-postgres.py'
+      - 'docs/eyra-orchestration-schema-proposal.sql'
+      - 'docs/eyra-queue-schema-proposal.sql'
+      - 'scripts/integration/test-eyra-queue-postgres.py'
       - 'scripts/integration/prepare-local-supabase-project.mjs'
       - 'scripts/integration/export-local-supabase-env.mjs'
       - 'scripts/integration/test-local-supabase.mjs'
@@ -81,6 +92,27 @@ jobs:
             python3 scripts/integration/test-local-postgres.py
           ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
           echo "PASS: isolated database step completed."
+
+      - name: Verify the exact orchestration schema proposal in disposable PostgreSQL
+        shell: bash
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            python3 scripts/integration/test-eyra-orchestration-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated orchestration database step completed."
+
+      - name: Verify the queue schema proposal and concurrent claim in disposable PostgreSQL
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          (
+            set -euo pipefail
+            python3 scripts/integration/test-eyra-queue-postgres.py
+          ) 2>&1 | node "$GITHUB_WORKSPACE/scripts/integration/print-local-auth-failure.mjs"
+          echo "PASS: isolated queue database step completed."
 
   full-local-supabase-acceptance:
     # GitHub-hosted runners provide disposable Docker; this job never links a hosted project.

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
@@ -10,9 +11,11 @@ import { getPreferenceLocale, loadPreferences, subscribePreferences } from '@/li
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { checkEyraCitationIds } from '@/lib/eyra-citation-ids.mjs';
 import { buildEyraCommandEvidence, buildEyraCommandPrompt } from '@/lib/eyra-command-evidence.mjs';
+import { retrievalCoverageIncomplete, retrievalCoverageNotice } from '@/lib/eyra-retrieval-coverage.mjs';
 import { buildEvidenceOnlyFallback } from '@/lib/eyra-evidence-fallback.mjs';
+import { eyraProviderRecoveryNotice } from '@/lib/eyra-provider-recovery.mjs';
 import {
-  X, Volume2, VolumeX, Trash2, History, FileDown
+  X, Volume2, VolumeX, Trash2, History, FileDown, ExternalLink
 } from 'lucide-react';
 import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
 import { TypingIndicator, Message } from '@/components/eyra/EyraConversationTimeline';
@@ -22,6 +25,7 @@ import EyraWriteIntentReview from '@/components/eyra/EyraWriteIntentReview';
 import EyraAgentRunHistory from '@/components/eyra/EyraAgentRunHistory';
 import { useAuth } from '@/lib/AuthContext';
 import { eyraConversationKey, normalizeEyraConversation } from '@/lib/eyra-conversation.mjs';
+import { saveOwnedEyraInsight } from '@/lib/eyra-insight-save.mjs';
 import { EYRA_MODES, EYRA_LANGUAGE_NAMES, EYRA_STYLE_INSTRUCTIONS, EYRA_BASE_SYSTEM } from '@/lib/eyra-next-policy.mjs';
 import { retrieveEyraEvidence } from '@/lib/eyra-retrieval-service.mjs';
 
@@ -29,7 +33,7 @@ import { listEyraConversations, saveEyraConversation, loadEyraConversation, rena
 
 import { snapshotPayload, snapshotIdentity, conversationExport } from '@/lib/eyra-snapshot.mjs';
 import { requestedEyraWrites } from '@/lib/eyra-write-intent.mjs';
-import { formatUnverifiedEyraToolAction, hasEyraWriteReceipt, formatEyraToolFailure } from '@/lib/eyra-tool-outcome.mjs';
+import { formatUnverifiedEyraToolAction, hasEyraWriteReceipt, formatEyraToolFailure, formatEyraMemoryReceipt } from '@/lib/eyra-tool-outcome.mjs';
 import { buildEyraConversationContext } from '@/lib/eyra-conversation-context.mjs';
 import { listEyraAgentRuns, loadEyraAgentRun, cancelEyraAgentRun, reviewStaleEyraAgentRun, deleteEyraAgentRun } from '@/lib/eyra-run-history';
 
@@ -45,7 +49,10 @@ async function retrieveEvidence(content, mode, workspaceContext, signal) {
     searchAuthors: searchOpenAlexAuthors,
     searchInstitutions: searchOpenAlexInstitutions,
     searchFunding: searchFundingOpportunities,
-    buildEvidence: buildEyraCommandEvidence,
+    buildEvidence: (groups, failedCount) => ({
+      ...buildEyraCommandEvidence(groups, failedCount),
+      coverageIncomplete: retrievalCoverageIncomplete(groups, failedCount),
+    }),
   });
 }
 
@@ -78,6 +85,7 @@ function formatEyraToolActions(actions) {
   return actions.map(action => {
     if (!action || typeof action !== 'object') return formatUnverifiedEyraToolAction(action);
     if (['project.create', 'library.save_paper'].includes(action.tool) && !hasEyraWriteReceipt(action)) return formatUnverifiedEyraToolAction(action);
+    if (action.tool === 'memory.search') return formatEyraMemoryReceipt(action) || formatEyraToolFailure(action);
     if (action.status === 'succeeded' && action.tool === 'project.create') {
       const p = action.result || {};
       return `- Created and verified project **${p.title || 'Untitled'}** (ID: \`${p.id || 'unavailable'}\`).`;
@@ -155,6 +163,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [selectedAgentRun, setSelectedAgentRun] = useState(null);
   const [agentRunsBusy, setAgentRunsBusy] = useState(false);
   const [agentRunsError, setAgentRunsError] = useState('');
+  const agentRunRequestRef = useRef(null);
   const historyEpochRef = useRef(0);
   const historyRestoreRef = useRef(null);
   const snapshotRequestRef = useRef(null);
@@ -176,15 +185,17 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [userName, setUserName] = useState('');
   const [savedMessageIds, setSavedMessageIds] = useState(() => new Set());
   const [savingMessageId, setSavingMessageId] = useState(null);
+  const insightWriteRef = useRef(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [providerNotice, setProviderNotice] = useState(null);
   const messagesEndRef = useRef(null);
   const conversationScrollRef = useRef(null);
   const inputRef = useRef(null);
   const recognitionRef = useRef(null);
   const dialogRef = useRef(null);
   const activeRequestRef = useRef(null);
-  useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
+  useEffect(() => () => { activeRequestRef.current?.abort(); agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null; insightWriteRef.current = null; }, []);
 
   useEffect(() => {
     activeRequestRef.current?.abort(); activeRequestRef.current = null;
@@ -194,8 +205,10 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     setPendingWriteReview(null); setWritePreview(null);
     historyRestoreRef.current?.abort(); historyRestoreRef.current = null;
     historyEpochRef.current += 1; snapshotRequestRef.current = null; historyWriteLockRef.current = false; setHistoryBusy(false);
-    setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError('');
+    insightWriteRef.current = null; setSavingMessageId(null);
+    setSavingConversation(false); setSavedMessageIds(new Set()); setUserName(''); setActionError(''); setProviderNotice(null);
     setCloudHistoryState({ ownerId: user?.id ?? null, status: 'checking' });
+    agentRunRequestRef.current?.abort(); agentRunRequestRef.current = null;
     setShowAgentRuns(false); setAgentRuns([]); setSelectedAgentRun(null);
     setAgentRunsBusy(false); setAgentRunsError('');
   }, [user?.id]);
@@ -386,6 +399,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     activeRequestRef.current = controller;
     setInput('');
     setActionError('');
+    setProviderNotice(null);
     setLiveDraft('');
 
     const userMsg = { role: 'user', content, timestamp: Date.now() };
@@ -449,7 +463,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       const runReference = typeof response?.run_id === 'string'
         ? `Execution ID: \`${response.run_id.slice(0, 36)}\` · Status: ${response.run_status || 'unknown'}`
         : '';
-      const answer = [baseAnswer, toolActions ? `### Workspace action results\n${toolActions}` : '', runReference]
+      const answer = [retrievalCoverageNotice(evidence), baseAnswer, toolActions ? `### Workspace action results\n${toolActions}` : '', runReference]
         .filter(Boolean).join('\n\n');
       const eyraMsg = {
         role: 'eyra',
@@ -464,6 +478,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       speak(eyraMsg.content);
     } catch (error) {
       if (controller.signal.aborted) return;
+      setProviderNotice(eyraProviderRecoveryNotice(error));
       const fallbackContent = buildEvidenceOnlyFallback(evidence, error);
       const toolActions = formatEyraToolActions(error?.actions);
       const runReference = typeof error?.runId === 'string'
@@ -471,7 +486,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         : '';
       setMessages(previous => [...previous, {
         role: 'eyra',
-        content: [fallbackContent, toolActions ? `### Workspace action status\n${toolActions}` : '', runReference].filter(Boolean).join('\n\n'),
+        content: [retrievalCoverageNotice(evidence), fallbackContent, toolActions ? `### Workspace action status\n${toolActions}` : '', runReference].filter(Boolean).join('\n\n'),
         timestamp: Date.now(),
         mode: activeMode,
         sources: evidence.sources || [],
@@ -512,6 +527,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         tool_intent: review.content,
         enable_project_tools: true,
         preview_write_actions: true,
+        expected_user_id: owner,
         stream: false,
         signal: controller.signal,
       });
@@ -558,6 +574,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     try {
       const result = await approveEyraWrite({
         request: review.content, approvalToken: preview.approvalToken, signal: controller.signal,
+        expectedUserId: owner, expectedTool: preview.proposals[0]?.tool,
       });
       controller.signal.throwIfAborted();
       if (ownerRef.current !== owner) return;
@@ -568,7 +585,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
         { role: 'user', content: review.content, timestamp: Date.now() },
         {
           role: 'eyra', content: `Approved exact-field action completed. Execution ID: \`${result.run_id}\`.
-The saved record was returned by the server. Check the workspace for the final record.`,
+The server confirmed the approved action and returned a record ID. Check the workspace for the final record.`,
           timestamp: Date.now() + 1, mode: activeMode, sources: [],
         },
       ]);
@@ -589,93 +606,102 @@ The saved record was returned by the server. Check the workspace for the final r
 
   const refreshAgentRuns = async () => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      const rows = await listEyraAgentRuns();
-      if (ownerRef.current !== owner) return;
+      const rows = await listEyraAgentRuns(owner, request.signal);
+      if (!current()) return;
       setAgentRuns(rows);
       setShowAgentRuns(true);
       setSelectedAgentRun(null);
     } catch (error) {
-      if (ownerRef.current === owner) {
+      if (current()) {
         setAgentRunsError(error?.message || 'Agent runs could not be loaded.');
         setShowAgentRuns(true);
       }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const inspectAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      const result = await loadEyraAgentRun(id);
-      if (ownerRef.current === owner) setSelectedAgentRun(result);
+      const result = await loadEyraAgentRun(id, owner, request.signal);
+      if (current()) setSelectedAgentRun(result);
     } catch (error) {
-      if (ownerRef.current === owner) {
+      if (current()) {
         setAgentRunsError(error?.message || 'Agent run details could not be loaded.');
       }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const cancelAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Request cancellation of this agent run? A write already in progress might still finish.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await cancelEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await cancelEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.map(item => item.id === id
         ? { ...item, status: 'cancelled' } : item));
       setSelectedAgentRun(previous => previous?.run?.id === id
         ? { ...previous, run: { ...previous.run, status: 'cancelled' } } : previous);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Cancellation was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Cancellation was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const markAgentRunForReview = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Mark this stale execution for manual review? This never retries or reverses a previously started write.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await reviewStaleEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await reviewStaleEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.map(item => item.id === id
         ? { ...item, status: 'needs_review' } : item));
-      setSelectedAgentRun(previous => previous?.run?.id === id
-        ? { ...previous, run: { ...previous.run, status: 'needs_review' } }
-        : previous);
+      // Action records may have changed too; reopen the run for fresh details.
+      setSelectedAgentRun(null);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Stale run review was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Stale run review was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
   const removeAgentRun = async id => {
     const owner = user?.id;
-    if (!owner || agentRunsBusy) return;
+    if (!owner || owner !== conversationOwner || agentRunsBusy || agentRunRequestRef.current) return;
     if (!window.confirm('Permanently delete this completed agent run and its action history? This cannot be undone.')) return;
+    const request = new AbortController(); agentRunRequestRef.current = request;
+    const current = () => ownerRef.current === owner && agentRunRequestRef.current === request && !request.signal.aborted;
     setAgentRunsBusy(true); setAgentRunsError('');
     try {
-      await deleteEyraAgentRun(id);
-      if (ownerRef.current !== owner) return;
+      await deleteEyraAgentRun(id, owner, request.signal);
+      if (!current()) return;
       setAgentRuns(items => items.filter(item => item.id !== id));
       setSelectedAgentRun(previous => previous?.run?.id === id ? null : previous);
     } catch (error) {
-      if (ownerRef.current === owner) setAgentRunsError(error?.message || 'Deletion was not confirmed.');
+      if (current()) { setSelectedAgentRun(null); setAgentRunsError((error?.message || 'Deletion was not confirmed.') + ' Refresh and inspect the run before retrying.'); }
     } finally {
-      if (ownerRef.current === owner) setAgentRunsBusy(false);
+      if (current()) { agentRunRequestRef.current = null; setAgentRunsBusy(false); }
     }
   };
 
@@ -785,23 +811,25 @@ The saved record was returned by the server. Check the workspace for the final r
   };
 
   const saveInsight = async (msg) => {
-    if (!msg?.content || savedMessageIds.has(msg.timestamp)) return;
+    const owner = user?.id;
+    if (!owner || conversationOwner !== owner || ownerRef.current !== owner || insightWriteRef.current
+      || !msg?.content || savedMessageIds.has(msg.timestamp)) return;
+    const operation = {};
+    const epoch = historyEpochRef.current;
+    insightWriteRef.current = operation;
+    const isCurrent = () => insightWriteRef.current === operation && ownerRef.current === owner && historyEpochRef.current === epoch;
     setActionError('');
     setSavingMessageId(msg.timestamp);
-    const plainText = msg.content.replace(/[#*\x60]/g, '').replace(/\s+/g, ' ').trim();
     try {
-      await base44.entities.Idea.create({
-        title: `EYRA · ${plainText.slice(0, 72) || 'Saved insight'}`,
-        description: msg.content,
-        status: 'saved',
-        source: 'eyra',
-        category: msg.mode || activeMode,
-      });
-      setSavedMessageIds((previous) => new Set([...previous, msg.timestamp]));
-    } catch {
-      setActionError('This insight could not be saved. Check your connection and try again.');
+      await saveOwnedEyraInsight(base44.entities.Idea, msg, activeMode, owner);
+      if (isCurrent()) setSavedMessageIds(previous => new Set([...previous, msg.timestamp]));
+    } catch (error) {
+      if (isCurrent()) setActionError(error?.message || 'Insight save could not be confirmed. Check Idea Vault before retrying.');
     } finally {
-      setSavingMessageId(null);
+      if (insightWriteRef.current === operation) {
+        insightWriteRef.current = null;
+        if (ownerRef.current === owner) setSavingMessageId(null);
+      }
     }
   };
 
@@ -833,6 +861,7 @@ The saved record was returned by the server. Check the workspace for the final r
       setMessages([{ ...createWelcomeMessage(userName), mode: activeMode }]);
       setTranscriptRevision(version => version + 1);
       setInput('');
+      setProviderNotice(null); setActionError('');
     });
     window.speechSynthesis?.cancel();
   };
@@ -864,10 +893,10 @@ The saved record was returned by the server. Check the workspace for the final r
           role="dialog"
           aria-modal="true"
           aria-labelledby="eyra-dialog-title"
-          className="relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1060px,calc(100vw-2rem))] sm:rounded-[32px]"
+          className="eyra-command-dialog premium-eyra-dialog relative isolate flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden rounded-none border border-border/60 bg-background shadow-[0_35px_100px_-30px_rgba(16,31,66,0.55)] sm:h-[min(900px,calc(100dvh-2rem))] sm:w-[min(1100px,calc(100vw-2rem))] sm:rounded-[32px]"
         >
           {/* Calm conversation header: history and tools live below, not above the transcript. */}
-          <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
+          <div className="eyra-command-header premium-eyra-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <span className="hidden rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-cyan-400/10 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
@@ -895,40 +924,9 @@ The saved record was returned by the server. Check the workspace for the final r
 
           <EyraModeSelector activeMode={activeMode} onChange={setActiveMode} disabled={loading} />
 
-          {/* Messages */}
-          <div ref={conversationScrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
-            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'justify-center' : ''}`}>
-              {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
-                <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="relative mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
-                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
-                  <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
-                    Where should we begin?
-                  </h3>
-                  <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Work through a question, review your sources, or decide what to do next.
-                  </p>
-                  {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
-                </section>
-              ) : null) : (
-                <Message key={`${msg.timestamp}-${index}`} msg={msg}
-                  onSave={saveInsight} onCopy={copyInsight}
-                  saved={savedMessageIds.has(msg.timestamp)}
-                  saving={savingMessageId === msg.timestamp}
-                  copied={copiedMessageId === msg.timestamp}
-                />
-              ))}
-            {loading && <TypingIndicator stage={loadingStage} />}
-            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
-              <div ref={messagesEndRef} />
-            </div>
-          </div>
-
-          {/* Composer stays visible; optional controls are accessible on demand. */}
-          <div className="relative z-10 shrink-0 border-t border-border/50 bg-card/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:px-8 sm:py-4">
-            <div className="mx-auto w-full max-w-3xl">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <details className="group min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
+          <div className="premium-eyra-body">
+              <aside className="premium-eyra-history" aria-label="Conversation history and tools">
+                <details className="group premium-eyra-history-disclosure min-w-0 max-w-full flex-1 rounded-xl border border-border/50 bg-secondary/30 text-xs text-muted-foreground">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                     <History size={16} aria-hidden="true" />
                     <span className="truncate">History &amp; tools</span>
@@ -936,7 +934,7 @@ The saved record was returned by the server. Check the workspace for the final r
                       {cloudHistoryReady ? 'Cloud available' : cloudHistoryStatus === 'checking' ? 'Checking cloud…' : 'Local export available'}
                     </span>
                   </summary>
-                  <div className="max-h-[min(38dvh,290px)] space-y-3 overflow-y-auto border-t border-border p-3">
+                  <div className="premium-eyra-history-content max-h-[min(38dvh,290px)] space-y-3 overflow-y-auto border-t border-border p-3">
                     {cloudHistoryStatus !== 'available' && (
                       <section role="status" aria-label="Cloud conversation history" className="rounded-xl border border-border bg-secondary/30 p-3 text-xs leading-5 text-muted-foreground">
                         <p>{cloudHistoryStatus === 'checking'
@@ -969,7 +967,7 @@ The saved record was returned by the server. Check the workspace for the final r
                       <span><span className="font-semibold">Allow authorized workspace and research tools for this request</span><span className="block text-muted-foreground">Optional · private workspace actions require authorization and review.</span></span>
                     </label>
                     <EyraAgentRunHistory
-                      open={showAgentRuns} runs={agentRuns} selected={selectedAgentRun}
+                      open={showAgentRuns && conversationOwner === user?.id && Boolean(user?.id)} runs={agentRuns} selected={selectedAgentRun}
                       busy={agentRunsBusy} error={agentRunsError}
                       onRefresh={() => void refreshAgentRuns()}
                       onInspect={id => void inspectAgentRun(id)}
@@ -997,7 +995,40 @@ The saved record was returned by the server. Check the workspace for the final r
                   className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-transparent bg-secondary/60 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">
                   <FileDown size={16} aria-hidden="true" /> Export conversation
                 </button>
-              </div>
+              </aside>
+            <div className="premium-eyra-conversation">
+          {/* Messages */}
+          <div ref={conversationScrollRef} className="premium-eyra-transcript relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-5 sm:px-8 sm:py-7" aria-label="EYRA conversation">
+            <div key={transcriptRevision} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 ${messages.length === 1 ? 'eyra-welcome-flow' : ''}`}>
+              {messages.map((msg, index) => msg.welcome ? (messages.length === 1 ? (
+                  <section key={`${msg.timestamp}-${index}`} aria-label="Start a conversation with EYRA" className="eyra-welcome relative premium-eyra-welcome mx-auto w-full max-w-[740px] px-1 py-3 sm:px-5 sm:py-5">
+                  <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">✦</div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">EYRA / RESEARCH INTELLIGENCE</p>
+                  <h3 className="mt-2 max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl">
+                    Where should we begin?
+                  </h3>
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
+                    Work through a question, review your sources, or decide what to do next.
+                  </p>
+                  {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
+                </section>
+              ) : null) : (
+                <Message key={`${msg.timestamp}-${index}`} msg={msg}
+                  onSave={saveInsight} onCopy={copyInsight}
+                  saved={savedMessageIds.has(msg.timestamp)}
+                  saving={savingMessageId === msg.timestamp}
+                  copied={copiedMessageId === msg.timestamp}
+                />
+              ))}
+            {loading && <TypingIndicator stage={loadingStage} />}
+            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {/* Composer stays visible; optional controls are accessible on demand. */}
+          <div className="premium-eyra-compose-dock relative z-10 shrink-0 border-t border-border/50 bg-card/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:px-8 sm:py-4">
+            <div className="mx-auto w-full max-w-3xl">
             <EyraWriteIntentReview
               review={pendingWriteReview}
               preview={writePreview?.ownerId === user?.id
@@ -1025,9 +1056,20 @@ The saved record was returned by the server. Check the workspace for the final r
             {actionError && (
               <p role="alert" className="mt-2 text-center text-[10px] text-amber-300">{actionError}</p>
             )}
+            {providerNotice && (
+              <section role="status" aria-label="EYRA provider recovery" className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4">
+                <p className="text-sm font-semibold text-foreground">{providerNotice.title}</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">{providerNotice.message}</p>
+                <Link to="/search" onClick={onClose} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold text-primary hover:bg-secondary">
+                  Browse publications without AI <ExternalLink size={15} aria-hidden="true" />
+                </Link>
+              </section>
+            )}
             <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground/80">
               Check original sources before relying on research claims · Enter to send · Shift+Enter for a new line
             </p>
+            </div>
+          </div>
             </div>
           </div>
         </motion.div>

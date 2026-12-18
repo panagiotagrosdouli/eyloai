@@ -18,19 +18,25 @@ function requireRecord(value) {
   return value;
 }
 
-/** Validate the current accept_eylo_team_invite JSON contract before UI success. */
-/** @param {unknown} receipt @param {{inviteId?: string, teamId?: string, ownerId?: string}} [expected] */
-export function verifyTeamInvitationAcceptanceReceipt(receipt, expected = {}) {
-  const { inviteId, teamId, ownerId } = expected;
+/** @param {{inviteId?: unknown, teamId?: unknown, ownerId?: unknown}} [expected] */
+function requireInvitationIdentity({ inviteId, teamId, ownerId } = {}) {
   if (![inviteId, teamId, ownerId].every(value => typeof value === 'string' && UUID.test(value))) {
     throw invalidReceipt();
   }
+}
+
+/** Validate the current accept_eylo_team_invite JSON contract before UI success. */
+/** @param {unknown} receipt @param {{inviteId?: string, teamId?: string, ownerId?: string}} [expected] */
+export function verifyTeamInvitationAcceptanceReceipt(receipt, expected = {}) {
+  requireInvitationIdentity(expected);
+  const { inviteId, teamId, ownerId } = expected;
   const result = requireRecord(receipt);
   const invite = requireRecord(result.invite);
   const member = requireRecord(result.member);
   if (invite.id !== inviteId || invite.team_id !== teamId || invite.recipient_id !== ownerId
       || invite.status !== 'joined' || member.team_id !== teamId || member.user_id !== ownerId
-      || typeof member.id !== 'string' || !UUID.test(member.id)) {
+      || typeof member.id !== 'string' || !UUID.test(member.id)
+      || !['admin', 'member'].includes(member.role)) {
     throw invalidReceipt();
   }
   return { invite, member };
@@ -117,6 +123,8 @@ export function verifyResearchProjectCreationReceipt(receipt, expected = {}) {
 /** Call the current RPC, bind it to the active account and validate its receipt. */
 /** @param {{rpc: Function, auth?: {getUser?: Function}} | null} client @param {{inviteId?: string, teamId?: string, ownerId?: string}} [expected] */
 export async function acceptTeamInvitation(client, expected = {}) {
+  // Reject an invalid reviewed identity before any authentication or mutation.
+  requireInvitationIdentity(expected);
   const { inviteId, teamId, ownerId } = expected;
   if (!client || typeof client.rpc !== 'function' || typeof client.auth?.getUser !== 'function') {
     throw Object.assign(new Error('Team service is unavailable.'), { code: 'TEAM_SERVICE_UNAVAILABLE' });

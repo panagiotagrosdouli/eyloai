@@ -1,11 +1,16 @@
+import GoalMilestoneOverview from '@/components/learning/GoalMilestoneOverview.jsx';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '@/lib/eyra-api';
-import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { ArrowRight, Briefcase, ExternalLink, FileText, Loader2, MapPin, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { extractCvText } from '@/lib/cv-extraction';
 import { phdSourceLinks } from '@/lib/phd-search-links.mjs';
 import { broaderCareerSearchTerm, combineCareerSearchResults, cvSearchTerms, filterCareerItemsByRegion, loadGeneralCareerListings, rankCareers, searchCareers } from '@/lib/careers-api';
+
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { createCareerGoalRecord, verifiedCareerGoal } from '@/lib/career-plan.mjs';
 
 const TOPICS = ['PhD climate research', 'postdoctoral AI', 'public health research'];
 const REVIEW_FLAG_LABELS = {
@@ -15,6 +20,54 @@ const REVIEW_FLAG_LABELS = {
 };
 
 export default function Careers() {
+  const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open your private career workspace.</main>;
+  return <OwnedCareers key={user.id} user={user} owner={user.id} />;
+}
+
+// Public listings have no account identity and cannot load or save private goals.
+export function PublicCareerSearch() {
+  return <OwnedCareers user={null} owner={null} />;
+}
+
+function OwnedCareers({ user, owner }) {
+  const careerOwner = useRef(owner);
+  careerOwner.current = owner;
+  const careerOperation = useRef(null);
+  const [careerGoalTitle, setCareerGoalTitle] = useState('');
+  const [careerGoals, setCareerGoals] = useState([]);
+  const [careerGoalsLoading, setCareerGoalsLoading] = useState(true);
+  const [careerSaving, setCareerSaving] = useState(false);
+  const [careerGoalError, setCareerGoalError] = useState('');
+  const [careerGoalNotice, setCareerGoalNotice] = useState('');
+  const [careerReload, setCareerReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    careerOperation.current = null;
+    setCareerSaving(false); setCareerGoalTitle(''); setCareerGoals([]); setCareerGoalError(''); setCareerGoalNotice('');
+    setCareerGoalsLoading(Boolean(owner));
+    if (owner) base44.entities.LifeGoal.filter({ area: 'work' }, '-updated_date', 100, owner)
+      .then(rows => { if (active && careerOwner.current === owner) setCareerGoals(rows.map(row => verifiedCareerGoal(row, owner))); })
+      .catch(() => { if (active && careerOwner.current === owner) setCareerGoalError('Career goals could not be loaded.'); })
+      .finally(() => { if (active && careerOwner.current === owner) setCareerGoalsLoading(false); });
+    return () => { active = false; careerOperation.current = null; };
+  }, [owner, careerReload]);
+  const saveCareerGoal = async event => {
+    event.preventDefault();
+    if (!owner || careerOwner.current !== owner || careerOperation.current || careerGoalsLoading) return;
+    const operation = {}; careerOperation.current = operation;
+    setCareerSaving(true); setCareerGoalError(''); setCareerGoalNotice('');
+    try {
+      const goal = createCareerGoalRecord(careerGoalTitle);
+      const saved = verifiedCareerGoal(await base44.entities.LifeGoal.create(goal, owner), owner, goal.title);
+      if (careerOwner.current !== owner || careerOperation.current !== operation) return;
+      setCareerGoals(current => [saved, ...current.filter(row => row.id !== saved.id)]);
+      setCareerGoalTitle(''); setCareerGoalNotice('Career goal saved. Add milestones in your goal editor.');
+    } catch (error) {
+      if (careerOwner.current === owner && careerOperation.current === operation) setCareerGoalError(error?.message || 'Save not verified. Reload before retrying.');
+    } finally { if (careerOperation.current === operation) { careerOperation.current = null; setCareerSaving(false); } }
+  };
+
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') || '');
   // Keep the PhD entry context as the person refines a topic or adds CV terms.
@@ -24,6 +77,8 @@ export default function Careers() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [retrievedAt, setRetrievedAt] = useState('');
   const [remotiveSnapshotAt, setRemotiveSnapshotAt] = useState('');
+  const cvReadGeneration = useRef(0);
+  const [cvReading, setCvReading] = useState(false);
   const [cvText, setCvText] = useState('');
   const [cvName, setCvName] = useState('');
   const [cvError, setCvError] = useState('');
@@ -150,7 +205,7 @@ export default function Careers() {
     setLoading(false);
   };
 
-  useEffect(() => () => activeSearch.current?.abort(), []);
+  useEffect(() => () => { activeSearch.current?.abort(); cvReadGeneration.current += 1; }, []);
 
   useEffect(() => {
     const initial = params.get('q');
@@ -158,24 +213,29 @@ export default function Careers() {
   }, []);
 
   const handleCvFile = async file => {
-    setCvError('');
-    setCvText('');
-    setCvName('');
+    const request = ++cvReadGeneration.current;
+    setCvError(''); setCvText(''); setCvName('');
+    setConsentOpen(false); setConsentTerms([]);
+    setCvReading(Boolean(file));
     if (!file) return;
     try {
       const text = await extractCvText(file);
+      if (request !== cvReadGeneration.current) return;
       if (!text.trim()) throw new Error('This CV file does not contain readable text.');
       setCvText(text.slice(0, 120000));
       setCvName(file.name);
     } catch (readError) {
-      setCvError(readError?.message || 'Could not read this CV.');
+      if (request === cvReadGeneration.current) setCvError(readError?.message || 'Could not read this CV.');
+    } finally {
+      if (request === cvReadGeneration.current) setCvReading(false);
     }
   };
 
   const startCvMatch = () => {
+    if (cvReading) return;
     const terms = cvSearchTerms(cvText);
     if (!terms.length) {
-      setCvError('Add a text or Markdown CV with research skills and topics before matching.');
+      setCvError('Add a CV with research skills and topics before matching.');
       return;
     }
     setConsentTerms(terms);
@@ -183,12 +243,37 @@ export default function Careers() {
   };
 
   const confirmCvMatch = () => {
+    if (!consentOpen || cvReading || !consentTerms.length) return;
     setConsentOpen(false);
     runSearch(consentTerms.join(' '));
   };
 
   return (
     <main className="eylo-page max-w-7xl">
+      {user?.id && (
+        <section className="mb-6 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="career-plan-title">
+          <div className="mb-4">
+            <p className="eylo-eyebrow">Career plan</p>
+            <h2 id="career-plan-title" className="mt-1 text-lg font-semibold text-foreground">Track a career or portfolio goal</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Goals stay in your private workspace. Add dated milestones in Life Goals to track progress.</p>
+          </div>
+          <form onSubmit={saveCareerGoal} className="flex flex-col gap-2 sm:flex-row">
+            <label className="sr-only" htmlFor="career-goal-title">Career or portfolio goal</label>
+            <input id="career-goal-title" value={careerGoalTitle} onChange={event => setCareerGoalTitle(event.target.value)} maxLength={160} minLength={5} required placeholder="For example, prepare a postdoctoral application" className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground" />
+            <button type="submit" disabled={careerSaving || careerGoalsLoading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus size={15} aria-hidden="true" /> {careerSaving ? "Saving…" : "Save goal"}</button>
+          </form>
+          {careerGoalError && <p role="alert" className="mt-3 text-sm text-destructive">{careerGoalError} <button type="button" onClick={() => setCareerReload(n => n + 1)} className="underline">Reload</button></p>}
+          {careerGoalNotice && <p role="status" className="mt-3 text-sm text-muted-foreground">{careerGoalNotice}</p>}
+          <GoalMilestoneOverview goals={careerGoals} owner={owner} unavailable={careerGoalsLoading || Boolean(careerGoalError)} />
+          <div className="mt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved career goals</h3>
+            {careerGoalsLoading ? <p role="status" className="mt-2 text-sm text-muted-foreground">Loading your goals…</p>
+              : careerGoals.length ? <ul className="mt-2 divide-y divide-border rounded-xl border border-border px-3">
+                {careerGoals.filter(goal => goal.user_id === user.id).map(goal => <li key={goal.id}><Link to={'/life/goals?focus=' + encodeURIComponent(goal.id)} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm font-medium text-foreground hover:text-primary"><span className="truncate">{goal.title}</span><span className="shrink-0 text-xs text-muted-foreground">{goal.status || 'active'} · {goal.milestones?.filter(item => item.complete).length || 0}/{goal.milestones?.length || 0} milestones</span></Link></li>)}
+              </ul> : careerGoalError ? null : <p className="mt-2 text-sm text-muted-foreground">No career goals saved yet.</p>}
+          </div>
+        </section>
+      )}
       <section className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-sm">
         <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
           <div>
@@ -297,9 +382,10 @@ export default function Careers() {
         <aside className="h-fit rounded-2xl border border-border bg-card p-5">
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} /></span><div><h2 className="text-sm font-semibold text-foreground">Match to your CV</h2><p className="text-[11px] text-muted-foreground">Private, browser-side matching</p></div></div>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Your CV stays in this browser. EYLO compares its terms with listings downloaded from EURAXESS, Arbeitnow and Remotive. It never decides eligibility or hiring fit.</p>
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted/40"><Upload size={14} />{cvName || 'Choose your CV'}<input className="sr-only" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" onChange={event => handleCvFile(event.target.files?.[0])} /></label>
+          <Link to="/cv-builder" className="mt-3 inline-flex min-h-10 items-center text-sm text-primary underline">Build and export a CV</Link>
+          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted/40"><Upload size={14} />{cvReading ? 'Reading CV locally…' : cvName || 'Choose your CV'}<input className="sr-only" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" onChange={event => handleCvFile(event.target.files?.[0])} /></label>
           {cvError && <p role="alert" className="mt-2 text-xs text-destructive">{cvError}</p>}
-          {cvText && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">Ready to match · {Math.min(cvText.length, 120000).toLocaleString()} characters</p><button type="button" onClick={startCvMatch} disabled={loading} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Match roles to my CV <ArrowRight size={14} /></button></div>}
+          {cvText && <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3"><p className="text-[10px] text-muted-foreground">Ready to match · {Math.min(cvText.length, 120000).toLocaleString()} characters</p><button type="button" onClick={startCvMatch} disabled={loading || cvReading} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Match roles to my CV <ArrowRight size={14} /></button></div>}
           <p className="mt-3 text-[10px] text-muted-foreground">Supported: PDF, DOCX, TXT and Markdown · up to 5 MB. Scanned PDFs may need OCR.</p>
           <button type="button" disabled={supervisorLoading} onClick={loadSupervisors} className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-primary hover:underline">{supervisorLoading ? 'Searching profiles…' : 'Explore potential supervisors'} <ArrowRight size={13} /></button>
           {supervisorStatus && <p role="status" className="mt-2 text-xs text-muted-foreground">{supervisorStatus}</p>}

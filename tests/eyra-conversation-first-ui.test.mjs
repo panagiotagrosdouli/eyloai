@@ -14,7 +14,7 @@ test('EYRA is a full-height mobile-safe conversation-first dialog', () => {
   assert.match(center, /h-\[100dvh\]/);
   assert.match(center, /min-h-0 flex-1 overflow-y-auto/);
   assert.match(center, /max-w-3xl/);
-  assert.match(center, /min\(1060px,calc\(100vw-2rem\)\)/);
+  assert.match(center, /min\(1100px,calc\(100vw-2rem\)\)/);
   assert.match(center, /safe-area-inset-bottom/);
   assert.match(center, /sm:hidden.*EyraOrb className="h-10 w-10 shadow-sm/);
   assert.match(center, /hidden rounded-2xl.*sm:block.*BrandLogo brand="eyra"/);

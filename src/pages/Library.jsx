@@ -1,3 +1,4 @@
+import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -8,6 +9,8 @@ import {
 import EyraResearchCompanion from '@/components/eyra/EyraResearchCompanion';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import CitationVerification from '@/components/library/CitationVerification';
+import { citationVerificationScopeKey } from '@/lib/citation-verification-scope.mjs';
+import ReferenceImportPreview from '@/components/library/ReferenceImportPreview.jsx';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
@@ -40,7 +43,7 @@ function ProjectLinkControl({ item, projects, projectsLoaded, onLink, label }) {
     <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <span>Project</span>
       <select value={item.project_id || ''} onChange={event => onLink(item, event.target.value)} aria-label={`Link ${label} to a project`}
-        className="min-h-10 min-w-44 rounded-lg border border-border bg-secondary px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
+        className="min-h-11 w-full min-w-0 max-w-xs rounded-lg border border-border bg-secondary px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40">
         <option value="">No project</option>
         {item.project_id && !projects.some(project => project.id === item.project_id) && <option value={item.project_id} disabled>Current linked project (not loaded)</option>}
         {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
@@ -63,7 +66,7 @@ const COLLECTION_STATE = {
 
 export default function Library() {
   const { user } = useAuth();
-  const [tab, setTab] = useState('papers');
+  const [selectedTab, setTab] = useState('papers');
   const [papers, setPapers] = useState([]);
   const [researchers, setResearchers] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
@@ -84,6 +87,7 @@ export default function Library() {
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project_id') || '';
   const focusedPaperId = searchParams.get('focus') || '';
+  const tab = focusedPaperId ? 'papers' : selectedTab;
   const scopeKey = JSON.stringify([user?.id, projectId, focusedPaperId]);
   const requestGenerationRef = useRef(0);
   const loading = fetching || loadedScope !== scopeKey;
@@ -182,11 +186,11 @@ export default function Library() {
     };
   }, [user?.id, projectId, focusedPaperId, attempt]);
   useEffect(() => {
-    setSearchTerm(searchParams.get('q') || '');
+    setSearchTerm(focusedPaperId ? '' : searchParams.get('q') || '');
     const requestedTab = searchParams.get('tab');
     if (searchParams.get('focus')) setTab('papers');
     else if (TABS.some(candidate => candidate.key === requestedTab)) setTab(requestedTab);
-  }, [searchParams]);
+  }, [searchParams, focusedPaperId]);
   useEffect(() => { setVisibleCount(50); }, [scopeKey, searchTerm, tab]);
 
   const linkToProject = async (entityName, item, projectId, _setItems, label) => {
@@ -268,12 +272,13 @@ export default function Library() {
   };
 
   const filteredPapers = focusedPaperId
-    ? filter(papers, ['title', 'authors', 'source']).filter(paper => String(paper.id) === focusedPaperId)
+    ? withinProject(papers).filter(paper => String(paper.id) === focusedPaperId)
     : filter(papers, ['title', 'authors', 'source']);
   const filteredResearchers = filter(researchers, ['name', 'institution', 'research_areas']);
   const filteredOpportunities = filter(opportunities, ['title', 'description', 'type']);
   const allParams = new URLSearchParams(searchParams);
   allParams.delete('project_id'); allParams.delete('focus');
+  if (focusedPaperId) { allParams.delete('q'); allParams.delete('tab'); }
   const allLibraryHref = '/library' + (allParams.size ? '?' + allParams.toString() : '');
   const exportPaperReferences = format => {
     if (loading || failedCollections.includes('papers') || !filteredPapers.length) return;
@@ -290,9 +295,9 @@ export default function Library() {
   const filteredCount = tab === 'papers' ? filteredPapers.length : tab === 'researchers' ? filteredResearchers.length : filteredOpportunities.length;
   const failedCollectionMessage = 'This collection could not be loaded. Use Retry loading above instead of assuming it is empty.';
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-library-page">
       {/* Header */}
-      <div className="mb-6">
+      <div className="premium-page-banner mb-6">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Your saved scientific literature, researchers and opportunities — organized for future reference.</p>
@@ -305,7 +310,8 @@ export default function Library() {
               const next = new URLSearchParams(current);
               if (event.target.value) next.set('project_id', event.target.value); else next.delete('project_id');
               next.delete('focus');
-              if (searchTerm) next.set('q', searchTerm); else next.delete('q');
+              if (!focusedPaperId && searchTerm) next.set('q', searchTerm); else next.delete('q');
+              if (focusedPaperId) next.set('tab', 'papers');
               return next;
             })}
             className="mt-2 block min-h-11 w-full max-w-xl rounded-lg border border-border bg-card px-3 text-sm">
@@ -317,7 +323,7 @@ export default function Library() {
         {(projectId || focusedPaperId) && <Link to={allLibraryHref} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Show entire Library</Link>}
       </div>
       {scopeProject && <p role="status" className="mb-4 text-sm text-muted-foreground">Showing saved records linked to {scopeProject.title || 'this project'}. <Link to={'/literature-review?project_id=' + encodeURIComponent(scopeProject.id)} className="text-primary underline">Open review protocol</Link></p>}
-      {focusedPaperId && <p role="status" className="mb-4 text-sm text-muted-foreground">Publication link selected. Cards and citation exports use this publication only.</p>}
+      {focusedPaperId && <p role="status" className="mb-4 text-sm text-muted-foreground">Focused publication view. Cards and citation exports use this publication only. Open the entire Library to search or browse other saved records.</p>}
 
       {projects.length >= 1000 && !loading && <p role="status" className="mb-4 text-xs text-muted-foreground">The project picker includes up to 1,000 recent projects and the project opened by a direct link.</p>}
 
@@ -331,7 +337,8 @@ export default function Library() {
         </div>
       )}
 
-      {/* Stats */}
+      {/* Counts describe loaded records, not an unmeasured library total. */}
+      {!focusedPaperId && <><p className="mb-2 text-xs text-muted-foreground">Loaded records in this view</p>
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           { key: 'papers', label: 'Saved Papers', value: counts.papers, icon: FileText, color: 'text-primary bg-primary/10' },
@@ -340,18 +347,19 @@ export default function Library() {
         ].map(s => {
           const Icon = s.icon;
           return (
-            <div key={s.label} className="p-4 rounded-xl border border-border bg-card text-center">
+            <div key={s.label} className="premium-library-metric p-4 rounded-xl border border-border bg-card text-center">
               <div className={`w-8 h-8 rounded-lg ${s.color} flex items-center justify-center mx-auto mb-2`}>
                 <Icon size={14} />
               </div>
-              <div className="font-bold text-xl font-heading">{loading || failedCollections.includes(s.key) ? '—' : s.value}</div>
+              <div className="font-bold text-xl font-heading">{loading || failedCollections.includes(s.key) ? '—' : `${s.value}${hasMore[s.key] ? '+' : ''}`}</div>
               <div className="text-xs text-muted-foreground">{s.label}</div>
             </div>
           );
         })}
-      </div>
+      </div></>}
 
       {/* Search */}
+      {!focusedPaperId && <>
       <div className="relative mb-5 max-w-md">
         <label htmlFor="library-search" className="sr-only">Search saved library items</label>
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -367,7 +375,7 @@ export default function Library() {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
+      <div className="premium-tabstrip mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
@@ -384,11 +392,11 @@ export default function Library() {
             >
               <Icon size={13} />
               {t.label}
-              <span className="text-xs opacity-50">{failedCollections.includes(t.key) ? '—' : counts[t.key]}</span>
+              <span className="text-xs opacity-50">{loading || failedCollections.includes(t.key) ? '—' : `${counts[t.key]}${hasMore[t.key] ? '+' : ''}`}</span>
             </button>
           );
         })}
-      </div>
+      </div></>}
 
       {loading ? (
         <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-20 text-sm text-muted-foreground">
@@ -399,6 +407,7 @@ export default function Library() {
           {/* Papers */}
           {tab === 'papers' && (
             <div className="space-y-3">
+              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
               {!failedCollections.includes('papers') && filteredPapers.length > 0 && (
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3" aria-label="Export saved publications">
                   <p className="text-xs leading-5 text-muted-foreground">
@@ -422,19 +431,19 @@ export default function Library() {
                 : filteredPapers.length === 0
                 ? <EmptyState icon={FileText} label={searchTerm.trim() ? 'No matching papers' : projectId ? 'No papers linked to this project' : 'No saved papers yet'} sub={searchTerm.trim() ? 'Try another search term or clear the search.' : 'Start by exploring trusted sources and save useful results here.'} href="/search" action="Find publications" onClear={searchTerm.trim() ? () => setSearchTerm('') : undefined} />
                 : filteredPapers.slice(0, visibleCount).map(p => (
-                  <div key={p.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
-                    <div className="flex items-start justify-between gap-3">
+                  <div key={p.id} className="premium-publication-card p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
+                    <div className="premium-publication-layout flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1.5">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2">
                           {p.source && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">{p.source}</span>}
                           {p.year && <span className="text-xs text-muted-foreground">{p.year}</span>}
                           {p.open_access && <span className="text-xs text-emerald-300">Open access</span>}
                         </div>
-                        <h4 className="font-semibold text-sm text-foreground">{p.title}</h4>
+                        <h4 className="premium-publication-title font-semibold text-sm text-foreground">{p.title}</h4>
                         {p.authors && <p className="text-xs text-muted-foreground mt-1">{p.authors}</p>}
-                        {p.doi && <p className="mt-1 text-xs text-muted-foreground">DOI: {p.doi}</p>}
+                        {p.doi && <p className="mt-1 break-all text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
-                        <CitationVerification paper={p} />
+                        <CitationVerification key={citationVerificationScopeKey(user?.id, p)} paper={p} />
                         {p.summary && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{p.summary}</p>}
                         <EyraResearchCompanion paper={p} />
                         <PaperSummary paper={p} projectId={p.project_id || ''} />
@@ -468,14 +477,14 @@ export default function Library() {
                         <p className="text-xs text-muted-foreground mt-0.5">{r.institution}</p>
                         {r.research_areas && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{r.research_areas}</p>}
                         <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-                          <span><BookOpen size={11} className="inline mr-1" />{(r.works_count || 0).toLocaleString()} works</span>
-                          <span>{(r.citation_count || 0).toLocaleString()} citations</span>
+                          <span><BookOpen size={11} className="inline mr-1" />{Number.isFinite(r.works_count) ? `${r.works_count.toLocaleString()} works` : 'Works not reported'}</span>
+                          <span>{Number.isFinite(r.citation_count) ? `${r.citation_count.toLocaleString()} citations` : 'Citations not reported'}</span>
                         </div>
                         <ProjectLinkControl item={r} projects={projects} projectsLoaded={projectsLoaded} label="researcher" onLink={(item, projectId) => linkToProject('SavedResearcher', item, projectId, setResearchers, 'researcher')} />
                       </div>
                       <div className="flex flex-col gap-1 flex-shrink-0">
                         {isSafeLiteratureSourceUrl(r.profile_url) && <SourceRecordDetails record={r} label="View researcher profile" sourceLabel={`Open researcher profile for ${r.name}`} />}
-                        <button onClick={() => deleteResearcher(r.id)} aria-label={`Remove ${r.name} from library`} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                        <button onClick={() => deleteResearcher(r.id)} aria-label={`Remove ${r.name} from library`} className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                           <Trash2 size={13} className="text-destructive/60" />
                         </button>
                       </div>
@@ -496,7 +505,7 @@ export default function Library() {
                 : filteredOpportunities.slice(0, visibleCount).map(o => (
                   <div key={o.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                         {o.type && <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-secondary text-muted-foreground mb-2 inline-block">{o.type}</span>}
                         <h4 className="font-semibold text-sm text-foreground">{o.title}</h4>
                         {o.agency && <p className="text-sm text-muted-foreground mt-1">{o.agency}</p>}

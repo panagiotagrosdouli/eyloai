@@ -101,6 +101,123 @@ function checkResult(label, result) {
   if (result.error) throw new Error(`${label}: ${result.error.message || result.error.code || 'request failed'}`);
   return result.data;
 }
+function runLocalSql(sql, label) {
+  const projectName = path.basename(process.env.LOCAL_SUPABASE_PROJECT_DIR);
+  const databaseContainer = `supabase_db_${projectName}`;
+  const result = spawnSync('docker', [
+    'exec', '-i', databaseContainer, 'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1',
+  ], { input: sql, encoding: 'utf8', timeout: 30_000 });
+  assert.equal(result.status, 0, `${label}: ${(result.stderr || result.stdout || '').slice(-1200)}`);
+}
+async function reloadLocalPostgrest() {
+  runLocalSql("notify pgrst, 'reload schema';", 'PostgREST schema reload');
+  await new Promise(resolve => setTimeout(resolve, 750));
+}
+async function expectRpcErrorAfterSchemaReload(label, call, expectedCode = 'PGRST202') {
+  let result;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    result = await call();
+    if (result.error?.code === expectedCode) return result.error;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.fail(`${label}: expected ${expectedCode}, received ${result?.error?.code || 'success'}`);
+}
+async function testOnboardingRpcCompatibility({ idA, idB, userA, userB, admin }) {
+  const oldMigration = await (await import('node:fs/promises')).readFile(
+    path.join(repoRoot, 'supabase/migrations/20261204170000_personalized_onboarding_goals.sql'), 'utf8',
+  );
+  const newMigration = await (await import('node:fs/promises')).readFile(
+    path.join(repoRoot, 'supabase/migrations/20261208110000_onboarding_goal_owner_binding.sql'), 'utf8',
+  );
+  const oldTitle = `Compat old-old ${randomUUID()}`;
+  const newOnOldTitle = `Compat new-old ${randomUUID()}`;
+  const oldOnNewTitle = `Compat old-new ${randomUUID()}`;
+  const newTitle = `Compat new-new ${randomUUID()}`;
+  const anonymousClient = makeClient();
+  const assertNoGoal = async (label, title) => {
+    const stored = await admin.from('life_goals').select('id').filter('data->>title', 'eq', title);
+    checkResult(label, stored);
+    assert.deepEqual(stored.data, []);
+  };
+  let restored = false;
+  try {
+    // Reconstruct the prior schema using the checked-in prior migration itself.
+    // All calls below still traverse local Auth and local PostgREST.
+    runLocalSql(`drop function if exists public.save_onboarding_life_goal(uuid,text,text);\n${oldMigration}`, 'Reconstruct old onboarding RPC schema');
+    await reloadLocalPostgrest();
+
+    const oldOldA = checkResult('Old frontend with old database, account A', await userA.rpc('save_onboarding_life_goal', {
+      p_title: oldTitle, p_area: 'research',
+    }));
+    const oldOldRetry = checkResult('Old frontend old-database idempotent retry', await userA.rpc('save_onboarding_life_goal', {
+      p_title: oldTitle, p_area: 'research',
+    }));
+    const oldOldB = checkResult('Old frontend with old database, account B', await userB.rpc('save_onboarding_life_goal', {
+      p_title: oldTitle, p_area: 'research',
+    }));
+    assert.equal(oldOldA.id, oldOldRetry.id, 'legacy RPC retries must remain idempotent per owner');
+    assert.notEqual(oldOldA.id, oldOldB.id, 'legacy RPC rows must remain account-scoped');
+    assert.equal(oldOldA.user_id, idA);
+    assert.equal(oldOldB.user_id, idB);
+    const anonymousOld = await anonymousClient.rpc('save_onboarding_life_goal', {
+      p_title: `Compat anonymous old ${randomUUID()}`, p_area: 'research',
+    });
+    assert.ok(anonymousOld.error, 'anonymous callers must not execute the legacy RPC');
+
+    await expectRpcErrorAfterSchemaReload('New frontend with old database must fail safely', () => userA.rpc('save_onboarding_life_goal', {
+      p_expected_owner_id: idA, p_title: newOnOldTitle, p_area: 'research',
+    }));
+    await assertNoGoal('New frontend with old database leaves no goal row', newOnOldTitle);
+
+    // Restore the exact candidate RPC migration and exercise both old and new
+    // PostgREST call signatures against the new schema.
+    runLocalSql(newMigration, 'Apply owner-bound onboarding RPC migration');
+    restored = true;
+    await reloadLocalPostgrest();
+
+    await expectRpcErrorAfterSchemaReload('Old frontend with new database must fail safely', () => userA.rpc('save_onboarding_life_goal', {
+      p_title: oldOnNewTitle, p_area: 'research',
+    }));
+    await assertNoGoal('Old frontend with new database leaves no goal row', oldOnNewTitle);
+    const newNew = checkResult('New frontend with new database', await userA.rpc('save_onboarding_life_goal', {
+      p_expected_owner_id: idA, p_title: newTitle, p_area: 'research',
+    }));
+    const newRetry = checkResult('New frontend new-database idempotent retry', await userA.rpc('save_onboarding_life_goal', {
+      p_expected_owner_id: idA, p_title: newTitle, p_area: 'research',
+    }));
+    assert.equal(newNew.id, newRetry.id, 'owner-bound RPC retries must return the canonical row');
+    assert.equal(newNew.user_id, idA);
+
+    for (const [label, client, ownerId] of [
+      ['Account A with account B expected', userA, idB],
+      ['Account B with account A expected', userB, idA],
+    ]) {
+      const title = `Compat mismatch ${label} ${randomUUID()}`;
+      const mismatch = await client.rpc('save_onboarding_life_goal', {
+        p_expected_owner_id: ownerId, p_title: title, p_area: 'research',
+      });
+      assert.ok(mismatch.error, `${label} must be rejected`);
+      assert.equal(mismatch.error.code, '42501', `${label} must fail authorization, not create a goal`);
+      await assertNoGoal(`${label} leaves no goal row`, title);
+    }
+    const anonymous = await anonymousClient.rpc('save_onboarding_life_goal', {
+      p_expected_owner_id: idA, p_title: `Compat anonymous ${randomUUID()}`, p_area: 'research',
+    });
+    assert.ok(anonymous.error, 'anonymous callers must not execute the owner-bound onboarding RPC');
+    const grants = execFileSync('docker', [
+      'exec', `supabase_db_${path.basename(process.env.LOCAL_SUPABASE_PROJECT_DIR)}`,
+      'psql', '-X', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c',
+      "select has_function_privilege('authenticated','public.save_onboarding_life_goal(uuid,text,text)','execute')::text || '|' || has_function_privilege('anon','public.save_onboarding_life_goal(uuid,text,text)','execute')::text;",
+    ], { encoding: 'utf8' }).trim();
+    assert.equal(grants, 'true|false', 'only authenticated callers may execute the new RPC');
+    console.log('PASS: onboarding RPC compatibility matrix: old/old works with legacy owner scope; new/old and old/new fail safely; new/new enforces expected owner, retry idempotency and grants.');
+  } finally {
+    if (!restored) {
+      runLocalSql(newMigration, 'Restore owner-bound onboarding RPC after compatibility test');
+      await reloadLocalPostgrest();
+    }
+  }
+}
 function inspectDeletedAccountRows(userId) {
   assert.match(userId, /^[0-9a-f-]{36}$/i, 'database verification accepts only a generated UUID');
   const projectName = path.basename(process.env.LOCAL_SUPABASE_PROJECT_DIR);
@@ -284,6 +401,7 @@ try {
   const loginB = checkResult('Account B login', await userB.auth.signInWithPassword({ email: emailB, password: passB }));
   assert.equal(loginA.user.id, idA);
   assert.equal(loginB.user.id, idB);
+  await testOnboardingRpcCompatibility({ idA, idB, userA, userB, admin });
   const refreshed = checkResult('Account A token refresh', await userA.auth.refreshSession());
   assert.equal(refreshed.user.id, idA);
   const restored = makeClient();

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Bookmark, ChevronRight, FolderOpen, Lightbulb, Loader2, Plus, Search, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Bookmark, ChevronRight, FilePlus, Calendar, ListChecks, FolderOpen, Lightbulb, Loader2, Plus, Search, Zap } from 'lucide-react';
 import { buildUserProfile } from '@/lib/second-brain';
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
@@ -82,29 +82,52 @@ export default function EyraHome({ onSearch }) {
 
   return (
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
-      <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-8 sm:pt-7 lg:px-10">
-        <section aria-labelledby="home-title" className="relative isolate overflow-hidden rounded-[24px] border border-border/80 bg-card p-5 shadow-sm sm:p-7 lg:p-8">
-          <p className="mb-3 inline-flex items-center text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
-          <p className="text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
-          <h1 id="home-title" className="mt-1.5 max-w-4xl text-[1.65rem] font-semibold leading-tight tracking-tight sm:text-3xl lg:text-[2.35rem]">What would you like to work on?</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Explore source-linked academic records, check the original sources, and save useful work for later. EYRA can help with follow-up questions when available.</p>
-          <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="mt-5 flex flex-col gap-2 rounded-xl border border-border bg-background p-2 sm:flex-row sm:items-center">
+      <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
+        <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-5 shadow-sm sm:p-6 lg:p-7">
+          <div className="premium-hero-main">
+          <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
+          <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
+          <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">What would you like to work on?</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Explore source-linked academic records. EYRA can help with follow-up questions when available.</p>
+          <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-background p-2 sm:flex-row sm:items-center">
             <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
             <input id="home-research-query" type="search" value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
               placeholder="Search a topic or question…" className="min-h-12 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-4 text-base text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />
-            <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
+              <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
               <Search size={17} aria-hidden="true" /> Start researching
             </button>
           </form>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">Academic search is separate from EYRA. Always check the original papers.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Academic search is separate from EYRA. Always check the original papers.</p>
+          </div>
+          <aside className="premium-hero-assistant" aria-label="EYRA research assistant">
+            <div className="premium-eyra-emblem"><Lightbulb size={24} aria-hidden="true" /></div>
+            <p className="premium-assistant-kicker">EYRA</p>
+            <h2 className="premium-assistant-title">Think beyond the search.</h2>
+            <p className="premium-assistant-copy">Discuss a research question, explore methods and plan your next step with your AI research assistant.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new Event('eylo:open-eyra'))}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
               <Lightbulb size={16} aria-hidden="true" /> Ask EYRA
             </button>
           </div>
+          {!eyraReady && !capabilitiesLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
+          </aside>
         </section>
-
+        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
+            {title:'New document',href:'/documents/new',Icon:FilePlus},
+            {title:'Saved research',href:'/library',Icon:Bookmark},
+            {title:'Tasks',href:'/life',Icon:ListChecks},
+            {title:'Calendar',href:'/calendar',Icon:Calendar},
+            {title:'All tools',href:'/tools',Icon:Zap},
+          ].map(({title,href,Icon}) => (
+            <Link key={href} to={href} className="premium-quick-action flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="premium-action-icon"><Icon size={20} className="shrink-0 text-primary" aria-hidden="true" /></span>
+              <span>{title}</span>
+            </Link>
+          ))}
+        </nav>
 
         {loaded && workspaceWarnings.length > 0 && (
           <div role="status" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground">
@@ -113,9 +136,9 @@ export default function EyraHome({ onSearch }) {
           </div>
         )}
 
-        <div className="mt-7 sm:mt-8">
+        <div className="mt-6">
           <section aria-labelledby="continue-heading">
-            <div className="mb-5 flex items-end justify-between gap-4 border-b border-border pb-4">
+            <div className="eylo-home-section-heading mb-5 flex items-end justify-between gap-4 border-b border-border pb-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Your work</p>
                 <h2 id="continue-heading" className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Pick up where you left off</h2>
@@ -132,8 +155,8 @@ export default function EyraHome({ onSearch }) {
                 <button type="button" onClick={retryProfile} className="mt-3 text-xs font-semibold text-primary hover:underline">Try again</button>
               </div>
             ) : (
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="lg:col-span-2">
+              <div className="premium-recent-grid grid gap-6 lg:grid-cols-2">
+                <div className="premium-recent-projects lg:col-span-2">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-sm font-bold tracking-tight text-foreground">Active projects</h3>
                     <Link to="/projects" className="text-[11px] font-semibold text-muted-foreground hover:text-primary">View all</Link>
@@ -146,8 +169,8 @@ export default function EyraHome({ onSearch }) {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-border bg-card/60 p-5">
-                      <div><h3 className="text-sm font-semibold text-foreground">Make space for your next idea.</h3><p className="mt-1 text-xs text-muted-foreground">Keep papers, people and decisions together in a project.</p></div>
-                      <Link to="/projects" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"><Plus size={14} aria-hidden="true" /> Create project</Link>
+                      <div><h3 className="text-sm font-semibold text-foreground">No active projects yet.</h3><p className="mt-1 text-xs text-muted-foreground">Start with a research question.</p></div>
+                      <Link to="/projects?new=1" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"><Plus size={14} aria-hidden="true" /> Create project</Link>
                     </div>
                   )}
                 </div>
@@ -183,7 +206,7 @@ export default function EyraHome({ onSearch }) {
                       ))}
                     </div>
                   ) : (
-                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">Your searches will appear here so you can return to them quickly.</p>
+                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">No recent searches.</p>
                   )}
                 </div>
 
@@ -208,7 +231,7 @@ export default function EyraHome({ onSearch }) {
                       ))}
                     </div>
                   ) : (
-                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">Saved publications will appear here when you add them to your library.</p>
+                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">No saved publications yet.</p>
                   )}
                 </div>
 
@@ -233,7 +256,7 @@ export default function EyraHome({ onSearch }) {
                       ))}
                     </div>
                   ) : (
-                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">Ideas you save will be ready here when you return.</p>
+                    <p className="rounded-2xl border border-border/70 bg-card px-4 py-4 text-xs text-muted-foreground">No saved ideas yet.</p>
                   )}
                 </div>
               </div>
@@ -248,7 +271,7 @@ export default function EyraHome({ onSearch }) {
             <div>
               <h2 id="start-here-title" className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">New to EYLO? Start here.</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                You do not need technical or research experience. Choose a simple task, and use Back or Home whenever you want.
+                Choose a task to get started.
               </p>
             </div>
             <Link to="/tools" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary hover:bg-secondary">Browse all tools <ArrowRight size={15} aria-hidden="true" /></Link>
@@ -259,7 +282,7 @@ export default function EyraHome({ onSearch }) {
               {step:'2', title:'Save and review papers', help:'See your saved papers. To save a new one, start in Discover.', href: '/library', Icon:Bookmark},
               {step:'3', title:'Create a project', help:'Keep papers, ideas and next steps together.', href: '/projects?new=1', Icon:FolderOpen},
             ].map(({step,title,help,href,Icon}) => (
-              <Link key={href} to={href} className="group flex min-h-24 items-start gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <Link key={href} to={href} className="group flex min-h-20 items-start gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary" aria-hidden="true">{step}</span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-foreground">{title}</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">{help}</span></span>
                 <Icon size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />

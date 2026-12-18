@@ -1,5 +1,8 @@
+import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbookSheet, removeWorkbookSheet, replaceWorkbookSheet, MAX_WORKBOOK_SHEETS, savedWorkbookMatchesDraft, requireSavedWorkbookExport } from '@/lib/multi-sheet-workbook.mjs';
+import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
+import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
-import { readOptionalEyraMessages } from "@/lib/memory-source-availability.mjs";
+import { memoryMessageText, readOptionalEyraMessages, verifyMemorySourceRecords } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -14,10 +17,8 @@ import ProjectDocumentWorkspace, {
 import {
   createPersonalToken,
   evaluateSheetCell,
-  importSheetCsv,
-  readSheet,
   runRecoveryChecks,
-  searchCanonicalMemory,
+  searchCanonicalMemoryPage,
   sheetCsv,
   sheetPatch,
 } from "@/lib/product-utilities.mjs";
@@ -37,6 +38,11 @@ const TITLES = {
   developer: "API & Developer Hub",
 };
 export default function PersonalTools({ tool }) {
+  const { user } = useAuth();
+  if (!user?.id) return <main className="eylo-page">Sign in to open private tools.</main>;
+  return <OwnedPersonalTools key={JSON.stringify([user.id, tool])} tool={tool} />;
+}
+function OwnedPersonalTools({ tool }) {
   const Component = {
     memory: Memory,
     translate: Translate,
@@ -55,6 +61,7 @@ export default function PersonalTools({ tool }) {
 }
 function useOperation() {
   const alive = useRef(true),
+    operation = useRef(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -65,7 +72,8 @@ function useOperation() {
     };
   }, []);
   const act = async (fn) => {
-    if (busy) return;
+    if (!alive.current || operation.current) return;
+    operation.current = true;
     setBusy(true);
     setError("");
     try {
@@ -73,6 +81,7 @@ function useOperation() {
     } catch (f) {
       if (alive.current) setError(f.message || "Operation failed.");
     } finally {
+      operation.current = false;
       if (alive.current) setBusy(false);
     }
   };
@@ -101,19 +110,26 @@ function Memory() {
     [sources, setSources] = useState([]),
     [query, setQuery] = useState(""),
     [loaded, setLoaded] = useState(false),
-    [loadedOwnerId, setLoadedOwnerId] = useState(null);
-  useEffect(() => {
-    // Invalidate in-flight requests and private results on every account switch.
+    [loadedOwnerId, setLoadedOwnerId] = useState(null),
+    [resultPage, setResultPage] = useState(1);
+  const clearSources = () => {
     requestGeneration.current += 1;
     setSources([]);
     setQuery("");
+    setResultPage(1);
     setLoaded(false);
     setLoadedOwnerId(null);
     state.setNotice("");
     state.setError("");
+  };
+  useEffect(() => {
+    // Invalidate in-flight requests and private results on every account switch.
+    clearSources();
   }, [user?.id]);
   const load = () =>
     state.act(async () => {
+      // A failed refresh must not leave the previous private snapshot visible.
+      clearSources();
       const generation = requestGeneration.current;
       const session = await getUsableSession({
         required: true,
@@ -137,6 +153,8 @@ function Memory() {
       const { records: eyraRows, historyAvailable } = readOptionalEyraMessages(
         messages, session.user.id,
       );
+      verifyMemorySourceRecords(notes, session.user.id);
+      verifyMemorySourceRecords(projects, session.user.id);
       if (
         new TextEncoder().encode(
           JSON.stringify([notes, projects, eyraRows]),
@@ -165,8 +183,8 @@ function Memory() {
           id: m.id,
           kind: "EYRA message",
           title: "Saved conversation message",
-          text: m.content,
-          href: "/eyra",
+          text: memoryMessageText(m.content),
+          href: "/home?eyra=open",
           conversation_id: m.conversation_id,
         })),
       ]);
@@ -178,6 +196,7 @@ function Memory() {
           : "Notes and projects loaded. EYRA message history is not configured yet.",
       );
     });
+  const result = searchCanonicalMemoryPage(query, loaded && loadedOwnerId === user?.id ? sources : [], resultPage);
   return (
     <div className="space-y-4">
       <p className="text-sm">
@@ -189,20 +208,26 @@ function Memory() {
       <button className={button} disabled={state.busy || !user?.id} onClick={load}>
         Load my saved sources
       </button>
+      {loaded && loadedOwnerId === user?.id && (
+        <button type="button" className={button} disabled={state.busy} onClick={clearSources}>
+          Clear loaded sources
+        </button>
+      )}
       <label className="block text-sm">
         Search remembered content
         <input
           className={input}
           value={query}
           maxLength={200}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setResultPage(1); }}
         />
       </label>
-      {loaded && loadedOwnerId === user?.id && query
-        && !searchCanonicalMemory(query, sources).length && (
-          <p>No matching loaded sources.</p>
+      {loaded && loadedOwnerId === user?.id && query.trim() && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {result.total ? `${result.total} matches in loaded sources · Page ${result.page} of ${result.pages}` : "No matching loaded sources."}
+        </p>
       )}
-      {(loadedOwnerId === user?.id ? searchCanonicalMemory(query, sources) : []).map((row) => (
+      {result.items.map((row) => (
         <article
           key={`${row.kind}/${row.id}`}
           className="space-y-2 rounded-xl border border-border p-4"
@@ -221,10 +246,15 @@ function Memory() {
             className="inline-flex min-h-11 items-center text-primary"
             to={row.href}
           >
-            Open source workspace
+            {row.kind === "EYRA message" ? "Open EYRA workspace" : "Open source workspace"}
           </Link>
         </article>
       ))}
+      {result.pages > 1 && <nav aria-label="Memory result pages" className="flex items-center justify-between gap-3">
+        <button type="button" className={button} disabled={result.page <= 1} onClick={() => setResultPage(result.page - 1)}>Previous</button>
+        <span className="text-xs text-muted-foreground">{result.page} / {result.pages}</span>
+        <button type="button" className={button} disabled={result.page >= result.pages} onClick={() => setResultPage(result.page + 1)}>Next</button>
+      </nav>}
     </div>
   );
 }
@@ -235,26 +265,62 @@ export function Spreadsheet() {
       key={id}
       id={id}
       title="Spreadsheets"
-      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN and MAX over cell ranges, for example =SUM(A1:A3). No scripts or external links execute."
-      read={readSheet}
-      patch={sheetPatch}
-      compare={(sheet) => sheetCsv(sheet)}
+      description="Private bounded workbook. Supported formulas: SUM, AVERAGE, MIN, MAX, COUNT, MEDIAN and PRODUCT over numeric cell ranges (text produces an error), for example =SUM(A1:A3). No scripts or external links execute."
+      read={readWorkbook}
+      patch={workbookPatch}
+      compare={compareWorkbook}
       loadExtras={null}
       beforeSave={null}
     >
-      {(state) => <SheetEditor {...state} />}
+      {(state) => <WorkbookEditor {...state} />}
     </ProjectDocumentWorkspace>
   );
 }
-function SheetEditor({ project, draft, setDraft, busy, setError }) {
+function WorkbookEditor(state) {
+  const { draft, setDraft, busy, setError } = state;
+  const [selected, setSelected] = useState(0);
+  const sheets = workbookSheets(draft);
+  const index = Math.min(selected, sheets.length - 1);
+  return <div className="space-y-4">
+    <div role="group" aria-label="Workbook sheets" className="flex flex-wrap gap-2">
+      {sheets.map((sheet, i) => <button key={i} type="button" className={button} aria-pressed={i === index} disabled={busy} onClick={() => setSelected(i)}>{sheet.title || 'Untitled sheet'}</button>)}
+      <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
+      <button type="button" className={button} disabled={busy || sheets.length < 2} onClick={() => { if (!window.confirm('Remove this sheet from the workbook draft?')) return; try { setDraft(removeWorkbookSheet(draft, index)); setSelected(Math.max(0, index - 1)); } catch (failure) { setError(failure.message); } }}>Remove selected sheet</button>
+    </div>
+    <p className="text-xs text-muted-foreground">Up to eight sheets; formulas reference only the current sheet. Save Spreadsheets to persist all sheets. Save pending changes before exporting. CSV exports the selected saved sheet; JSON and XLSX export the entire saved workbook.</p>
+    <SheetEditor key={index} {...state} workbookDraft={draft} sheetIndex={index} draft={sheets[index]} setDraft={sheet => setDraft(previous => replaceWorkbookSheet(previous, index, sheet))} />
+  </div>;
+}
+function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, sheetIndex }) {
   const [showValues, setShowValues] = useState(false);
+  const savedWorkbook = readWorkbook(project);
+  const exportReady = !busy && savedWorkbookMatchesDraft(savedWorkbook, workbookDraft);
+  const exportWorkbook = (evaluated) => {
+    try {
+      if (busy) return;
+      const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+      const bytes = createWorkbookXlsx(workbook, evaluated);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = evaluated ? "eylo-workbook-values.xlsx" : "eylo-workbook.xlsx";
+      anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (failure) { setError(failure.message || "Workbook export failed."); }
+  };
+
+
+  const [csvPreview, setCsvPreview] = useState(null);
+  const [csvLabels, setCsvLabels] = useState([]);
+  const [csvDelimiter, setCsvDelimiter] = useState('auto');
+  const csvGeneration = useRef(0);
+  useEffect(() => () => { csvGeneration.current += 1; }, []);
+
   return (
     <div className="space-y-4">
       <label className="block text-sm">
-        Workbook title
+        Sheet name
         <input
           className={input}
-          maxLength={160}
+          maxLength={31}
           disabled={busy}
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -289,54 +355,65 @@ function SheetEditor({ project, draft, setDraft, busy, setError }) {
         <button className={button} onClick={() => setShowValues(!showValues)}>
           {showValues ? "Show formulas / edit" : "Show evaluated values"}
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              sheetCsv(readSheet(project), true),
-              "eylo-workbook-values.csv",
-              "text/csv",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { sheet } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(sheetCsv(sheet, true), "eylo-workbook-values.csv", "text/csv");
+            } catch (failure) { setError(failure.message || "CSV export failed."); }
+          }}
         >
           Export saved values CSV
         </button>
-        <button
-          className={button}
-          onClick={() =>
-            downloadWorkspace(
-              JSON.stringify(readSheet(project), null, 2),
-              "eylo-workbook.json",
-            )
-          }
+        <button type="button" className={button} disabled={!exportReady}
+          onClick={() => {
+            if (busy) return;
+            try {
+              const { workbook } = requireSavedWorkbookExport(savedWorkbook, workbookDraft, sheetIndex);
+              downloadWorkspace(JSON.stringify(workbook, null, 2), "eylo-workbook.json");
+            } catch (failure) { setError(failure.message || "JSON export failed."); }
+          }}
         >
           Export saved workbook JSON
         </button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(false)}>Export editable XLSX</button>
+        <button type="button" className={button} disabled={!exportReady} onClick={() => exportWorkbook(true)}>Export calculated XLSX</button>
+
+
       </div>
-      <label className="block text-sm">
-        Import CSV into draft
-        <input
-          className="mt-2 block w-full min-w-0 max-w-full text-sm"
-          type="file"
-          accept=".csv,text/csv"
-          disabled={busy}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            try {
-              if (file.size > 1048576) throw new Error("CSV exceeds1 MiB.");
-              if (
-                window.confirm(
-                  "Replace this workbook draft with the CSV contents?",
-                )
-              )
-                setDraft(importSheetCsv(await file.text()));
-            } catch (f) {
-              setError(f.message);
-            }
-          }}
-        />
+      <p className="text-xs text-muted-foreground" role="status">{exportReady ? 'Exports use the saved workbook and selected sheet.' : 'Save your workbook changes and resolve any conflicts before exporting.'}</p>
+      <label className="block text-sm">CSV delimiter
+        <select className={input} value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
+          <option value="auto">Detect automatically</option><option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
+        </select>
       </label>
+      <label className="block text-sm">
+        Import CSV or Excel workbook into draft
+        <input className="mt-2 block w-full text-sm" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={async e => {
+          const file = e.target.files?.[0]; const generation = ++csvGeneration.current; setCsvPreview(null); e.target.value = "";
+          if (!file) return;
+          try {
+            if (file.size > 1048576) throw new Error("Import file exceeds 1 MiB.");
+            const bytes = await file.arrayBuffer();
+            const isXlsx = /\.xlsx$/i.test(file.name);
+            const isCsv = /\.(?:csv|tsv)$/i.test(file.name) || /^(?:text\/csv|text\/tab-separated-values)$/i.test(file.type);
+            if (!isXlsx && !isCsv) throw new Error("Choose a .csv, .tsv or .xlsx file.");
+            const parsed = isXlsx
+              ? parseSmartImportXlsx(bytes)
+              : parseSmartImportCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes), csvDelimiter);
+            if (generation !== csvGeneration.current) return;
+            setCsvPreview(parsed); setCsvLabels([...parsed.headers]);
+          } catch (failure) { if (generation === csvGeneration.current) setError(failure.message); }
+        }} />
+      </label>
+      {csvPreview && <section aria-label="Workbook import preview" className="space-y-3 rounded-xl border border-border p-3">
+        <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.{csvPreview.formulaCells > 0 ? ` ${csvPreview.formulaCells} formula cells use only their last saved value; formulas are never recalculated.` : ''}</p>
+        {csvPreview.headers.map((header,i) => <label key={i} className="block text-sm">Column {i+1}: {header}<input className={input} value={csvLabels[i]} maxLength={100} disabled={busy} onChange={e => setCsvLabels(labels => labels.map((label,j) => i===j ? e.target.value : label))}/></label>)}
+        <div className="overflow-auto"><table><thead><tr>{csvLabels.map((label,i)=><th key={i}>{label}</th>)}</tr></thead><tbody>{csvPreview.rows.slice(0,5).map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
+        <button type="button" className={button} disabled={busy} onClick={() => { try { const next = mapSmartImportWorkbook(csvPreview,csvLabels); sheetPatch(project,next); if (window.confirm("Replace selected sheet with all previewed file observations? Save separately to persist.")) { setDraft({ ...next, title: draft.title }); setCsvPreview(null); } } catch (failure) { setError(failure.message); } }}>Confirm import into draft</button>
+        <button type="button" className={button} onClick={() => { csvGeneration.current++; setCsvPreview(null); }}>Cancel import</button>
+      </section>}
       <div className="max-h-[32rem] w-full min-w-0 max-w-full overflow-auto rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead>
@@ -728,7 +805,7 @@ function Business() {
         validate: true,
       });
       const [projects, time] = await Promise.all([
-        base44.entities.Project.list("-updated_date", 100),
+        base44.entities.Project.list("-updated_date", 100, session.user.id),
         requireSupabase()
           .from("time_entries")
           .select("*")
@@ -858,7 +935,7 @@ function Developer() {
         validate: true,
       });
       const [projectRows, result] = await Promise.all([
-        base44.entities.Project.list("-updated_date", 1000),
+        base44.entities.Project.list("-updated_date", 1000, session.user.id),
         requireSupabase()
           .from("eylo_api_tokens")
           .select("id,name,project_ids,expires_at,revoked_at,updated_date")

@@ -1,4 +1,4 @@
-import { checkEyraCitationIds } from './eyra-citation-ids.mjs';
+import { checkReportCitationIds } from './eyra-citation-ids.mjs';
 
 /**
  * Check identity of cited retrieved metadata. Does not verify whether a
@@ -21,7 +21,7 @@ export function assertPitchDeckEvidenceReferences(deck, papers = [], funding = [
       throw new Error('Pitch deck has a citation that does not exist in retrieved sources.');
     }
     const text = [slide.title, slide.headline, ...slide.bullets, slide.speaker_notes].join('\n');
-    const citationCheck = checkEyraCitationIds(text, availableIds);
+    const citationCheck = checkReportCitationIds(text, availableIds);
     if (!citationCheck.valid) {
       throw new Error('Pitch deck text refers to a citation that does not exist in retrieved sources.');
     }
@@ -32,4 +32,12 @@ export function assertPitchDeckEvidenceReferences(deck, papers = [], funding = [
     }
   }
   return deck;
+}
+
+/** Preserve the exact IDs given to the drafting model in exported source manifests. */
+export function pitchDeckSourceRecords(papers = [], funding = []) {
+  return [
+    ...papers.slice(0, 10).map((paper, index) => ({ ...paper, source_id: 'P' + (index + 1) })),
+    ...funding.slice(0, 8).map((item, index) => ({ ...item, source_id: 'F' + (index + 1) })),
+  ];
 }

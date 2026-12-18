@@ -8,6 +8,7 @@ import {
   PAPER_SUMMARY_MODES,
   verifyPaperEvidenceQuote,
   verifyPaperClaimResult,
+  verifyPaperQuestionResult,
 } from '../src/lib/paper-summary.mjs';
 
 test('paper summaries use the accessible abstract and leave missing evidence explicit', () => {
@@ -155,4 +156,55 @@ test('claim verdict requires an exact substantial quote for supported outcomes',
   assert.equal(verifyPaperClaimResult(source, {
     verdict: 'invented_verdict', explanation: 'Unknown output.', evidence_quote: '',
   }).verdict, 'not_assessable');
+});
+
+test('paper evidence quotes must occur inside the exact bounded prompt source', () => {
+  const quote = 'This statement is outside the supplied excerpt.';
+  const source = 'x'.repeat(24_000) + quote;
+  assert.equal(verifyPaperEvidenceQuote(source, quote), '');
+  assert.equal(verifyPaperEvidenceQuote('  ' + quote + '  ', quote), quote);
+  assert.equal(verifyPaperEvidenceQuote(quote, [quote]), '');
+  assert.equal(verifyPaperEvidenceQuote([quote], quote), '');
+});
+
+test('failed claim evidence validation suppresses the unverified positive explanation', () => {
+  const result = verifyPaperClaimResult('The study measured sleep duration.', {
+    verdict: 'supported',
+    explanation: 'The treatment caused recovery.',
+    evidence_quote: 'The treatment caused recovery.',
+    uncertainty: 'There is no uncertainty.',
+  });
+  assert.equal(result.verdict, 'not_assessable');
+  assert.equal(result.evidenceQuote, '');
+  assert.doesNotMatch(result.explanation, /treatment caused recovery/);
+  assert.match(result.uncertainty, /does not establish scientific correctness/);
+});
+
+test('claim verification uses a meaningful uncertainty fallback for blank model output', () => {
+  const source = 'The study measured sleep duration.';
+  const result = verifyPaperClaimResult(source, {
+    verdict: 'supported',
+    explanation: 'The source reports the measurement.',
+    evidence_quote: source,
+    uncertainty: '   ',
+  });
+  assert.equal(result.verdict, 'supported');
+  assert.match(result.uncertainty, /does not establish scientific correctness/);
+});
+
+
+test('paper Q&A fails closed on missing, invented, malformed or out-of-excerpt quotations', () => {
+  const source = 'The study randomly assigned 40 participants to two groups.';
+  const valid = {answer:'40 participants were assigned.',evidence_quote:source,uncertainty:'Limited to the abstract.'};
+  const checked = verifyPaperQuestionResult(source, valid);
+  assert.equal(checked.content,valid.answer);
+  assert.equal(checked.evidenceQuote,source);
+  assert.match(checked.uncertainty,/does not establish/);
+  for (const result of [{...valid,evidence_quote:''},{...valid,evidence_quote:'The study randomly assigned 400 participants.'},{...valid,evidence_quote:[source]},{...valid,answer:42},{...valid,answer:'x'.repeat(6001)},null]) {
+    const refused=verifyPaperQuestionResult(source,result);
+    assert.equal(refused.evidenceQuote,'');
+    assert.match(refused.content,/could not be verified/);
+    assert.doesNotMatch(refused.content,/participants were assigned/);
+  }
+  assert.equal(verifyPaperQuestionResult('x'.repeat(24000)+source,valid).evidenceQuote,'');
 });

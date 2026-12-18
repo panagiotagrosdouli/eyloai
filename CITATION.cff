@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you reference EYLO or EYRA in research, publications, presentations, or software documentation, please cite this project. Citation does not grant permission to reuse copyrighted material."
+title: "EYLO — Research, Learning and Productivity Workspace"
+type: software
+authors:
+  - family-names: "panagiotagrosdouli"
+    alias: "panagiotagrosdouli"
+    website: "https://github.com/panagiotagrosdouli"
+repository-code: "https://github.com/panagiotagrosdouli/eyloai"
+url: "https://eyloai.vercel.app/"
+abstract: "EYLO is a research, learning and productivity platform with EYRA as its AI-assisted workspace layer. The project is attributed to its originating founder and repository owner, identified here by their GitHub account."
+keywords:
+  - research
+  - scholarly discovery
+  - research productivity
+  - learning
+  - artificial intelligence

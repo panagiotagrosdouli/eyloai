@@ -169,6 +169,9 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
       if (exactVersionFiles.has(candidate.filename)) {
         status = 'UNKNOWN';
         reason = 'fingerprint_claims_exact_version_mapping';
+      } else if (aliasedLocalFiles.has(candidate.filename)) {
+        status = 'UNKNOWN';
+        reason = 'fingerprint_claims_reviewed_alias_mapping';
       } else if ((unmatchedRemoteDigests.get(item.sql_md5) || []).length > 1) {
         status = 'UNKNOWN';
         reason = 'ambiguous_remote_fingerprint';
@@ -188,6 +191,9 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
         if (exactVersionFiles.has(candidate.filename)) {
           status = 'UNKNOWN';
           reason = 'name_claims_exact_version_mapping';
+        } else if (aliasedLocalFiles.has(candidate.filename)) {
+          status = 'UNKNOWN';
+          reason = 'name_claims_reviewed_alias_mapping';
         } else if ((unmatchedRemoteNames.get(item.name) || []).length > 1) {
           status = 'UNKNOWN';
           reason = 'ambiguous_remote_name';
@@ -238,7 +244,7 @@ export function reconcileMigrationFingerprints(remoteEntries, localEntries, sche
     remote_inventory: remoteInventory,
     local_inventory: localInventory,
     status_counts: counts,
-    version_aliases_verified: aliasesByRemoteVersion.size,
+    version_aliases_verified: counts.VERIFIED_SEMANTIC_EQUIVALENCE,
     remote_history_verified: remote.length > 0 && verified,
     schema_comparison: schemaComparison,
     schema_equivalence_verified: false,

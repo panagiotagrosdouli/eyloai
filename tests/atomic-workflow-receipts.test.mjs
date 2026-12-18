@@ -166,3 +166,34 @@ test('atomic workflow UI validates invite receipts before showing success and re
   assert.match(repository, /verifyResearchProjectCreationReceipt\(data,\s*\{ ownerId: user\.id, papers \}\)/);
   assert.match(repository, /verifyRecurringTaskCompletionReceipt\(data,\s*\{ taskId: entityId, ownerId: user\.id \}\)/);
 });
+
+test('team invitation must have valid expected identities before authentication or RPC writes', async () => {
+  let authCalls = 0;
+  let writes = 0;
+  const client = {
+    auth: { async getUser() { authCalls++; return { data: { user: { id: ownerId } }, error: null }; } },
+    async rpc() { writes++; return { data: inviteReceipt, error: null }; },
+  };
+  for (const key of ['inviteId', 'teamId', 'ownerId']) {
+    for (const value of [undefined, null, '', 'not-a-uuid', [inviteId], 42]) {
+      await assert.rejects(acceptTeamInvitation(client, { inviteId, teamId, ownerId, [key]: value }), { code: 'RPC_RECEIPT_INVALID' });
+    }
+  }
+  assert.equal(authCalls, 0);
+  assert.equal(writes, 0);
+  assert.deepEqual(await acceptTeamInvitation(client, { inviteId, teamId, ownerId }), inviteReceipt);
+  assert.equal(authCalls, 2);
+  assert.equal(writes, 1);
+});
+
+test('team acceptance cannot confirm an unsupported membership role', () => {
+  const expected = { inviteId, teamId, ownerId };
+  for (const role of [undefined, null, 'owner', 'viewer', 'ADMIN', ['member']]) {
+    const receipt = { ...inviteReceipt, member: { ...inviteReceipt.member, role } };
+    assert.throws(() => verifyTeamInvitationAcceptanceReceipt(receipt, expected), { code: 'RPC_RECEIPT_INVALID' });
+  }
+  for (const role of ['admin', 'member']) {
+    const receipt = { ...inviteReceipt, member: { ...inviteReceipt.member, role } };
+    assert.deepEqual(verifyTeamInvitationAcceptanceReceipt(receipt, expected), receipt);
+  }
+});

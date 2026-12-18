@@ -25,24 +25,29 @@ export const RELEASE_CHECKS = Object.freeze([
   ['legal_pilot', 'human-review', ['controller_identified', 'terms_privacy_retention_reviewed', 'external_pilot_feedback']],
 ]);
 
-function recent(date, now) {
-  const time = typeof date === 'string' ? Date.parse(date) : NaN;
+export function isRecentReleaseTimestamp(date, now) {
+  // Require an explicit, real calendar timestamp; Date.parse alone accepts
+  // date-only inputs and silently normalizes impossible dates.
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(date)) return false;
+  const calendar = new Date(date.slice(0, 10) + 'T00:00:00Z');
+  if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== date.slice(0, 10)) return false;
+  const time = Date.parse(date);
   return Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 7 * 86400_000;
 }
-function evidenceReference(value) {
+export function isReleaseEvidenceReference(value) {
   if (typeof value !== 'string') return false;
   return /^docs\/release\/evidence\/[a-zA-Z0-9_.-]+\.(?:json|md|txt)$/.test(value)
-    || /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/.test(value);
+    || /^https:\/\/github\.com\/panagiotagrosdouli\/eyloai\/actions\/runs\/[1-9]\d*$/.test(value);
 }
 export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now() } = {}) {
   const issues = [];
   const target = input?.target || {};
   if (input?.schema_version !== 1) issues.push('Unsupported or missing evidence schema.');
-  if (!SHA.test(expectedCommit || '') || input?.commit !== expectedCommit) issues.push('Evidence must identify the exact reviewed source commit.');
+  if (typeof expectedCommit !== 'string' || !SHA.test(expectedCommit) || input?.commit !== expectedCommit) issues.push('Evidence must identify the exact reviewed source commit.');
   if (input?.scope !== 'research-workspace-v1') issues.push('The first release scope must be explicit.');
-  if (target.environment !== 'staging' || !REF.test(target.supabase_ref || '') || FORBIDDEN_REFS.has(target.supabase_ref)) issues.push('A separate authorized staging database is required; live and unrelated refs are forbidden.');
+  if (target.environment !== 'staging' || typeof target.supabase_ref !== 'string' || !REF.test(target.supabase_ref) || FORBIDDEN_REFS.has(target.supabase_ref)) issues.push('A separate authorized staging database is required; live and unrelated refs are forbidden.');
   if (target.owner_confirmed !== true || target.connector_verified !== true) issues.push('Owner confirmation and independent connector identity verification are required.');
-  if (!/^team_[\w]+$/.test(target.vercel_team_id || '') || !/^prj_[\w]+$/.test(target.vercel_project_id || '')) issues.push('Exact Vercel team and project identities are missing.');
+  if (typeof target.vercel_team_id !== 'string' || !/^team_[\w]+$/.test(target.vercel_team_id) || typeof target.vercel_project_id !== 'string' || !/^prj_[\w]+$/.test(target.vercel_project_id)) issues.push('Exact Vercel team and project identities are missing.');
   if (target.deployment_environment !== 'preview' || target.deployment_sha !== expectedCommit || target.manifest_sha !== expectedCommit) issues.push('Preview deployment, server provenance and browser manifest must match the reviewed commit.');
   const hasPreviewId = typeof target.vercel_deployment_id === 'string' && VERCEL_DEPLOYMENT_ID.test(target.vercel_deployment_id);
   if (!hasPreviewId) issues.push('The exact immutable Vercel Preview deployment ID is required.');
@@ -53,8 +58,8 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
     if (!report || report.status !== 'PASS') reasons.push('Successful acceptance evidence not recorded.');
     if (report?.scope !== scope) reasons.push(`Required scope is ${scope}; local fixtures cannot replace hosted or human evidence.`);
     if (report?.commit !== expectedCommit) reasons.push('Report belongs to another source commit.');
-    if (!recent(report?.executed_at, now)) reasons.push('Report is missing, stale or dated in the future.');
-    if (!evidenceReference(report?.evidence)) reasons.push('A sanitized acceptance artifact or exact CI run reference is required.');
+    if (!isRecentReleaseTimestamp(report?.executed_at, now)) reasons.push('Report is missing, stale or dated in the future.');
+    if (!isReleaseEvidenceReference(report?.evidence)) reasons.push('A sanitized acceptance artifact or exact EYLO repository CI run reference is required.');
     if (typeof report?.reviewed_by !== 'string' || !report.reviewed_by.trim()) reasons.push('An accountable reviewer must inspect the evidence.');
     for (const assertion of requiredAssertions) if (report?.assertions?.[assertion] !== true) reasons.push(`Unverified: ${assertion}.`);
     if (scope === 'hosted-staging') {
@@ -68,13 +73,13 @@ export function evaluateReleaseReadiness(input, { expectedCommit, now = Date.now
     }
     if (id === 'research') {
       const metrics = report?.metrics;
-      if (!Number.isSafeInteger(metrics?.queries) || metrics.queries < 5 || metrics.covered_queries !== metrics.queries || !Number.isSafeInteger(metrics.human_reviewed_queries) || metrics.human_reviewed_queries < metrics.queries) reasons.push('All five or more research queries require sufficient source coverage and independent human relevance review.');
+      if (!Number.isSafeInteger(metrics?.queries) || metrics.queries < 5 || metrics.covered_queries !== metrics.queries || !Number.isSafeInteger(metrics.human_reviewed_queries) || metrics.human_reviewed_queries !== metrics.queries) reasons.push('All five or more research queries require sufficient source coverage and independent human relevance review.');
     }
     if (id === 'scientific_quality') {
       const reviewers = report?.expert_reviewer_ids;
       if (!Array.isArray(reviewers) || reviewers.length < 2
         || reviewers.some(value => typeof value !== 'string' || !/^[a-z0-9_-]{3,64}$/i.test(value))
-        || new Set(reviewers).size < 2) {
+        || new Set(reviewers.map(value => String(value).toLowerCase())).size < 2) {
         reasons.push('At least two distinct pseudonymous domain expert reviewers must independently evaluate the science.');
       }
       const metrics = report?.metrics;

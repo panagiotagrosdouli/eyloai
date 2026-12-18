@@ -98,7 +98,7 @@ test('migration enforces owner scoped parent references, pair uniqueness, RLS, a
 
 
 test('grant application reads and writes reject unverified owner, pair and version receipts', async () => {
-  const valid = { id: 'application-1', user_id: 'user-1', saved_opportunity_id: 'opportunity-1', project_id: 'project-a', version: 1 };
+  const valid = { id: 'application-1', user_id: 'user-1', saved_opportunity_id: 'opportunity-1', project_id: 'project-a', version: 1, status: 'drafting', notes: '', draft: null };
   let receipt = valid;
   const builder = {
     select() { return this; }, insert() { return this; }, update() { return this; },

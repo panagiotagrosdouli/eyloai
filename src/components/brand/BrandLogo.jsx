@@ -2,8 +2,10 @@ import React from 'react';
 
 const BRAND_ASSETS = {
   eylo: `${import.meta.env.BASE_URL}brand/eylo-light.svg`,
-  eyra: `${import.meta.env.BASE_URL}brand/eyra.png`,
+  eyra: `${import.meta.env.BASE_URL}brand/eyra-identity-light.webp`,
 };
+
+const EYRA_ORB = `${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`;
 
 const SIZE_CLASSES = {
   eylo: {
@@ -32,7 +34,7 @@ export default function BrandLogo({
 
   return (
     <span
-      className={`relative block shrink-0 overflow-hidden ${normalizedBrand === 'eylo' ? 'bg-transparent' : 'rounded-xl border border-white/10 bg-[#050712] shadow-[0_12px_32px_-20px_rgba(56,189,248,0.8)]'} ${SIZE_CLASSES[normalizedBrand][size] || SIZE_CLASSES[normalizedBrand].nav} ${className}`}
+      className={`relative block shrink-0 overflow-hidden ${normalizedBrand === 'eylo' ? 'bg-transparent' : 'rounded-xl border border-slate-200 bg-white dark:border-slate-600'} ${SIZE_CLASSES[normalizedBrand][size] || SIZE_CLASSES[normalizedBrand].nav} ${className}`}
     >
       <img
         src={BRAND_ASSETS[normalizedBrand]}
@@ -40,7 +42,7 @@ export default function BrandLogo({
         aria-hidden={decorative ? 'true' : undefined}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
-        className={`${normalizedBrand === 'eylo' ? 'company-brand' : ''} absolute inset-0 h-full w-full object-center ${normalizedBrand === 'eyra' ? 'object-cover' : 'object-contain'}`}
+        className={`${normalizedBrand === 'eylo' ? 'company-brand' : ''} absolute inset-0 h-full w-full object-center object-contain`}
       />
     </span>
   );
@@ -52,8 +54,8 @@ export function EyraOrb({ className = '', decorative = true }) {
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : 'EYRA'}
       aria-hidden={decorative ? 'true' : undefined}
-      style={{ backgroundImage: `url(${BRAND_ASSETS.eyra})` }}
-      className={`block shrink-0 rounded-xl border border-white/10 bg-[#050712] bg-[length:auto_220%] bg-[position:13%_50%] bg-no-repeat shadow-[0_8px_24px_-16px_rgba(56,189,248,0.9)] ${className}`}
+      style={{ backgroundImage: `url(${EYRA_ORB})` }}
+      className={`block shrink-0 rounded-xl border border-slate-200 bg-white bg-contain bg-center bg-no-repeat dark:border-slate-600 ${className}`}
     />
   );
 }

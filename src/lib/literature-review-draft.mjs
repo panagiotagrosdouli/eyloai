@@ -1,4 +1,6 @@
-import { isSafeLiteratureSourceUrl } from './literature-review-protocol.mjs';
+import { validateReviewExtraction } from './literature-review-extraction.mjs';
+import { auditReviewMethods } from './literature-review-methods-audit.mjs';
+import { isSafeLiteratureSourceUrl, validateBiasAppraisal } from './literature-review-protocol.mjs';
 
 function plain(value, limit = 6000) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
@@ -21,18 +23,33 @@ function recorded(value) {
  */
 export function createReviewEvidenceOutline({ project, protocol, papers }) {
   if (!project?.id) throw new Error('Choose an authorized research project.');
-  const allowedPapers = new Map((Array.isArray(papers) ? papers : [])
-    .filter(paper => paper?.id != null)
-    .map(paper => [String(paper.id), paper]));
+  if (!auditReviewMethods(protocol).screeningTotalsAvailable) {
+    throw new Error('Invalid or ambiguous screening decisions. Review the saved protocol before exporting.');
+  }
+  const allowedPapers = new Map();
+  for (const paper of Array.isArray(papers) ? papers : []) {
+    if (typeof paper?.id !== 'string' || !paper.id || paper.id !== paper.id.trim() || allowedPapers.has(paper.id)) {
+      throw new Error('Invalid or ambiguous saved publication identity. Reload the library before exporting.');
+    }
+    allowedPapers.set(paper.id, paper);
+  }
   const included = [];
+  const fullTextById = new Map();
+  const biasById = new Map();
+  const extractionById = new Map();
   const seen = new Set();
   for (const screening of Array.isArray(protocol?.screening) ? protocol.screening : []) {
     const id = String(screening?.paper_id || '');
-    if (screening?.decision !== 'include' || seen.has(id)) continue;
+    if (screening?.decision !== 'include' || ['exclude', 'not_retrieved'].includes(screening.full_text_decision) || seen.has(id)) continue;
     const paper = allowedPapers.get(id);
     if (!paper) continue;
     seen.add(id);
     included.push(paper);
+    fullTextById.set(id, screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() ? 'Included after researcher full-text review' : 'Not assessed — candidate only');
+    const appraisal = validateBiasAppraisal(screening.bias_appraisal);
+    if (screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() && appraisal.ok) biasById.set(id, appraisal.value);
+    const extraction = validateReviewExtraction(screening.data_extraction);
+    if (screening.full_text_decision === 'include' && typeof screening.full_text_reason === 'string' && screening.full_text_reason.trim() && extraction.ok) extractionById.set(id, extraction.value);
     if (included.length >= 100) break;
   }
   if (!included.length) throw new Error('Include at least one saved paper in the screening log before preparing an evidence outline.');
@@ -75,8 +92,22 @@ export function createReviewEvidenceOutline({ project, protocol, papers }) {
     lines.push(isSafeLiteratureSourceUrl(link)
       ? `- Recorded source: [Open publication](<${link.replaceAll('>', '%3E')}>)`
       : '- Recorded source: No validated HTTP(S) URL available');
-    lines.push('- Extracted findings: **Not provided — review the original study**');
-    lines.push('- Methodological quality / bias: **Not assessed**');
+    lines.push('- Full-text status: ' + fullTextById.get(String(paper.id)));
+    const extraction = extractionById.get(String(paper.id));
+    if (extraction) {
+      lines.push('- Extracted findings: researcher-transcribed, not independently verified');
+      lines.push('  - Study design: ' + markdown(extraction.study_design));
+      lines.push('  - Population: ' + markdown(extraction.population));
+      for (const [resultIndex, result] of extraction.results.entries()) {
+        lines.push('  - Recorded result ' + (resultIndex + 1) + ':');
+        for (const [label, value] of [['Outcome',result.outcome],['Timepoint',result.timepoint],['Comparison',result.comparison],['Reported result',result.reported_result],['Source location',result.source_location]]) lines.push('    - ' + label + ': ' + markdown(value));
+      }
+    } else lines.push('- Extracted findings: **Not provided — review the original study**');
+    const appraisal = biasById.get(String(paper.id));
+    if (appraisal) {
+      lines.push('- Risk of bias: researcher-authored appraisal, not independently verified');
+      for (const [label, value] of [['Instrument and version', appraisal.instrument], ['Scope', appraisal.scope], ['Judgment', appraisal.judgment], ['Rationale and source locations', appraisal.rationale]]) lines.push('  - ' + label + ': ' + markdown(value));
+    } else lines.push('- Methodological quality / bias: **Not assessed**');
     lines.push('');
   }
 

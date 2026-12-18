@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  canRecordHabitOccurrence, habitOccurrenceState, isOverdueLifeTask, lifeGoalProgress, nextLifeTaskDate, normalizeLifeGoal, normalizeLifeTask, sortLifeTasks, summarizeHabits,
+  canRecordHabitOccurrence, habitOccurrenceState, isOverdueLifeTask, lifeGoalProgress, nextLifeTaskDate, normalizeLifeGoal, normalizeLifeTask, sortLifeTasks, summarizeHabits, verifyLifeTaskReceipt,
 } from '../src/lib/life-domain.mjs';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261112161818_eylo_life_tasks.sql', import.meta.url), 'utf8');
@@ -154,4 +154,44 @@ test('habit history distinguishes scheduled, overdue and recorded occurrences wi
   assert.equal(habit.completedCount, 2);
   assert.equal(habit.currentStreak, 2);
   assert.equal(summarizeHabits(tasks, '2026-11-16')[0].completedCount, 3);
+});
+
+
+test('Life due-today and overdue counts use the same local date and refresh after midnight', () => {
+  assert.match(page, /useState\(localDateString\)/);
+  assert.match(page, /setInterval\(\(\) => setToday\(localDateString\(\)\), 30_000\)/);
+  assert.match(page, /task\.due_date === today/);
+  assert.match(page, /isOverdueLifeTask\(task, today\)/);
+  assert.match(page, /\[tasks, filter, today\]/);
+});
+
+test('Habits blocks destructive series deletion when loaded history may be truncated', () => {
+  assert.match(habitsPage, /if \(tasks\.length >= 1000\) \{\s*setError\([^;]+;\s*return;/);
+  assert.match(habitsPage, /disabled=\{saving \|\| loading \|\| needsReload \|\| tasks\.length >= 1000\}/);
+  assert.match(habitsPage, /Habit deletion is disabled until complete history can be loaded/);
+});
+
+test('Life save receipts confirm every intended field and retain the original task identity', () => {
+  const payload = { ...normalizeLifeTask({ title: 'Review evidence', due_date: '2026-12-17' }), project_title: '' };
+  const id = '40000000-0000-4000-8000-000000000001';
+  const saved = { ...payload, id, user_id: 'owner-a', updated_date: '2026-12-17T10:00:00Z' };
+  const options = { ownerId: 'owner-a', taskId: id };
+  assert.equal(verifyLifeTaskReceipt(saved, payload, options), saved);
+  assert.equal(verifyLifeTaskReceipt(saved, payload, { ownerId: 'owner-a' }), saved);
+  for (const bad of [null, { ...saved, user_id: 'owner-b' }, { ...saved, id: 'other' },
+    { ...saved, updated_date: 'invalid' }, { ...saved, title: 'Different' }, { ...saved, due_date: null },
+    { ...saved, project_title: undefined }]) {
+    assert.throws(() => verifyLifeTaskReceipt(bad, payload, options), error => error.code === 'LIFE_TASK_UNCONFIRMED');
+  }
+  assert.throws(() => verifyLifeTaskReceipt(saved, payload, {}), /could not be confirmed/);
+});
+
+test('Life status receipts reject a false completion and never fall back after an atomic recurrence', () => {
+  const task = { id: 'task-1', user_id: 'owner-a', status: 'done', updated_date: '2026-12-17T10:00:00Z' };
+  const options = { ownerId: 'owner-a', taskId: task.id };
+  assert.equal(verifyLifeTaskReceipt(task, { status: 'done' }, options), task);
+  assert.throws(() => verifyLifeTaskReceipt({ ...task, status: 'todo' }, { status: 'done' }, options), /could not be confirmed/);
+  assert.throws(() => verifyLifeTaskReceipt(undefined, { status: 'done' }, options), /could not be confirmed/);
+  assert.ok(page.includes('recurringCompletion ? atomicResult?.completed : await'));
+  assert.ok(page.indexOf('verifyLifeTaskReceipt(saved, savePayload') < page.indexOf('setSelected(saved)'));
 });

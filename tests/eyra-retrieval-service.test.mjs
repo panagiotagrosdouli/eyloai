@@ -5,7 +5,7 @@ import { retrieveEyraEvidence } from '../src/lib/eyra-retrieval-service.mjs';
 test('partial scientific source outage preserves verified record groups and failure count', async () => {
   const calls = [];
   const result = await retrieveEyraEvidence('Find university researcher and literature evidence', 'research', '', undefined, {
-    searchPapers: async query => { calls.push('papers'); return { papers: [{ id: 'P1' }], source_status: ['openalex'] }; },
+    searchPapers: async query => { calls.push('papers'); return { papers: [{ id: 'P1' }], source_status: [{ id: 'openalex', status: 'available' }] }; },
     searchAuthors: async () => { calls.push('researchers'); throw new Error('provider outage'); },
     searchInstitutions: async () => { calls.push('institutions'); return [{ id: 'I1' }]; },
     searchFunding: async () => { calls.push('funding'); return { items: [] }; },

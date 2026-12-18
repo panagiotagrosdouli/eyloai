@@ -18,6 +18,7 @@ import {
   evaluateSheetCell,
   sheetCsv,
   searchCanonicalMemory,
+  searchCanonicalMemoryPage,
   runRecoveryChecks,
   createPersonalToken,
 } from "../src/lib/product-utilities.mjs";
@@ -239,6 +240,18 @@ test("canonical memory requires all query words and retains exact source identit
   assert.equal(searchCanonicalMemory("supplied invented", source).length, 0);
   assert.equal(searchCanonicalMemory("", source).length, 0);
 });
+test("canonical memory excerpts retain literal late matches and bounded original context", () => {
+  const text = "intro ".repeat(200) + "C++ (trial) result" + " conclusion".repeat(100);
+  const row = { id: "n", title: "Methods", text, kind: "Note", href: "/notes?focus=n" };
+  const result = searchCanonicalMemory("c++ (trial)", [row])[0];
+  assert.ok(result.snippet.includes("C++ (trial) result"));
+  assert.ok(result.snippet.startsWith("…"));
+  assert.ok(result.snippet.endsWith("…"));
+  assert.ok(result.snippet.length <= 600);
+  assert.equal(result.href, row.href);
+  assert.ok(text.includes(result.snippet.slice(1, -1)));
+  assert.equal(searchCanonicalMemory("methods", [{ ...row, text: "Short source" }])[0].snippet, "Short source");
+});
 test("read-only recovery retries transient responses and rejects HTML200", async () => {
   const calls = [];
   let count = 0;
@@ -357,6 +370,8 @@ test("operation retry metadata survives reload without storing source text or cr
       source,
     );
   assert.equal(first.id, retry.id);
+  assert.equal(first.expectedTasks, 1);
+  assert.equal(retry.expectedTasks, 1);
   assert.equal([...saved.values()].join("").includes("Private canary"), false);
   await assert.rejects(
     () =>
@@ -409,4 +424,143 @@ test("workbook evaluation stops excessive dependency chains instead of freezing 
 test("unrecognized prototype names cannot select a workbench product", () => {
   for (const tool of ["__proto__", "constructor", "toString"])
     assert.throws(() => readWorkbench({}, tool), /Unknown product/);
+});
+
+
+test("spreadsheet formulas support scientific notation and chained small values", () => {
+  const sheet = {
+    ...blankSheet(),
+    rows: [
+      ["1e-8", "2e-8", "=SUM(A1:B1)"],
+      ["=AVERAGE(C1:C1)", "=MIN(A1:B1)", "=MAX(A1:B1)"],
+      ["1e309", "=SUM(A3:A3)", ""],
+    ],
+  };
+  assert.ok(Math.abs(Number(evaluateSheetCell(sheet, 0, 2)) - 3e-8) < 1e-20);
+  assert.equal(evaluateSheetCell(sheet, 1, 0), evaluateSheetCell(sheet, 0, 2));
+  assert.equal(evaluateSheetCell(sheet, 1, 1), "1e-8");
+  assert.equal(evaluateSheetCell(sheet, 1, 2), "2e-8");
+  assert.equal(evaluateSheetCell(sheet, 2, 1), "#VALUE!");
+});
+
+test("CSV export neutralizes leading line feed spreadsheet injection", () => {
+  const sheet = { ...blankSheet(), rows: [["\nunsafe", "\n=SUM(A1:A1)", "ordinary"]] };
+  const csv = sheetCsv(sheet);
+  assert.ok(csv.includes("\"'\nunsafe\""));
+  assert.ok(csv.includes("\"'\n=SUM(A1:A1)\""));
+  assert.ok(csv.includes('"ordinary"'));
+});
+
+
+test("all nine workbenches reject array-shaped records and case-equivalent record identities", () => {
+  for (const tool of Object.keys(WORKBENCH_TOOLS)) {
+    const row = { ...record(tool), id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+    const upper = { ...row, id: row.id.toUpperCase() };
+    const wrap = records => ({ product_workbench: { [tool]: { version: 1, records } } });
+    assert.throws(() => validateWorkbenchRecord(tool, Object.assign([], row)), /supported record identity/);
+    assert.throws(() => readWorkbench(wrap([row, upper]), tool), /Duplicate saved record/);
+    assert.throws(() => readWorkbench(wrap(Array(1)), tool), /supported record identity/);
+    assert.throws(() => readWorkbench({ product_workbench: { [tool]: Object.assign([], { version: 1, records: [row] }) } }, tool), /Unsupported saved workspace/);
+    assert.deepEqual(readWorkbench(wrap([upper]), tool).records, [upper]);
+  }
+});
+
+test("spaces and forms require literal project identities and form definitions", () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const row = record("spaces");
+  for (const project_ids of [Array(1), [id, id.toUpperCase()], [[id]]]) {
+    assert.throws(() => validateWorkbenchRecord("spaces", { ...row, project_ids }), /distinct owned projects/);
+  }
+  assert.deepEqual(validateWorkbenchRecord("spaces", { ...row, project_ids: [id.toUpperCase()] }).project_ids, [id.toUpperCase()]);
+  const many = Array.from({ length: 51 }, (_, i) => "aaaaaaaa-aaaa-4aaa-8aaa-" + String(i).padStart(12, "0"));
+  const records = [many.slice(0, 20), many.slice(20, 40), many.slice(40)].map((project_ids, i) => ({ ...row, id: many[i], project_ids }));
+  assert.throws(() => readWorkbench({ product_workbench: { spaces: { version: 1, records } } }, "spaces"), /50 distinct/);
+  const form = record("forms");
+  for (const value of [[form.definition], { toString: () => form.definition }, null]) {
+    assert.throws(() => parseFormDefinition(value), /must be text/);
+  }
+  const response = Object.assign([], { id, definition: form.definition, answers: { field_0: "Synthetic" } });
+  assert.throws(() => validateWorkbenchRecord("forms", { ...form, responses: [response] }), /unique IDs/);
+});
+
+
+test("spreadsheet PRODUCT rejects intermediate underflow and preserves genuine zero", () => {
+  for (const [left, right, expected] of [
+    ["1e-200", "1e-200", "#VALUE!"],
+    ["-1e-200", "1e-200", "#VALUE!"],
+    ["1e200", "1e200", "#VALUE!"],
+    ["0", "1e-200", "0"],
+    ["5e-324", "1", "5e-324"],
+    ["2", "3", "6"],
+  ]) {
+    const sheet = { ...blankSheet(), rows: [[left, right, "=PRODUCT(A1:B1)"], ["=SUM(C1:C1)", "", ""]] };
+    assert.equal(evaluateSheetCell(sheet, 0, 2), expected);
+    assert.equal(evaluateSheetCell(sheet, 1, 0), expected);
+    assert.ok(sheetCsv(sheet, true).includes('"' + expected + '"'));
+  }
+});
+
+
+test("workflow operation receipt confirms the complete distinct task set", async () => {
+  const { pendingProductOperation, verifyProductOperationResult } =
+    await import("../src/lib/product-operation-recovery.mjs");
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+  const owner = "00000000-0000-4000-8000-000000000001";
+  const record = { id: crypto.randomUUID(), steps: "Review evidence\n \n Draft methods" };
+  const operation = await pendingProductOperation(storage, owner, project, "workflows", record);
+  const retry = await pendingProductOperation(storage, owner, project, "workflows", record);
+  assert.equal(operation.expectedTasks, 2);
+  assert.deepEqual(retry, operation);
+  assert.deepEqual(Object.keys(JSON.parse(saved.get(operation.key))).sort(), ["digest", "id"]);
+  const one = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const two = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const valid = { id: operation.id, task_ids: [one, two] };
+  assert.equal(verifyProductOperationResult("workflows", operation, valid), valid);
+  for (const ids of [[one], [one, one], [one, one.toUpperCase()], Array(2), [one, null], [one, two, crypto.randomUUID()]]) {
+    assert.throws(() => verifyProductOperationResult("workflows", operation, { ...valid, task_ids: ids }), /confirm the created tasks/);
+  }
+  assert.throws(() => verifyProductOperationResult("workflows", { id: operation.id }, valid), /confirm the created tasks/);
+  assert.throws(() => verifyProductOperationResult("workflows", operation, Object.assign([], valid)), /confirm this operation identity/);
+  await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", { ...record, steps: " " }), /Invalid workflow steps/);
+});
+
+
+test("workflow preview and receipt reject whitespace that disagrees with database task parsing", async () => {
+  const { pendingProductOperation, parseWorkflowTaskTitles } =
+    await import("../src/lib/product-operation-recovery.mjs");
+  const owner = "00000000-0000-4000-8000-000000000001";
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+  const draft = { ...record("workflows"), steps: "  Review sources\r\n\t \r\n\tDraft methods " };
+  assert.deepEqual(parseWorkflowTaskTitles(draft.steps), ["Review sources", "Draft methods"]);
+  assert.equal(previewWorkbenchRecord("workflows", draft), "1. Create task: Review sources\n2. Create task: Draft methods");
+  assert.equal((await pendingProductOperation(storage, owner, project, "workflows", draft)).expectedTasks, 2);
+  assert.deepEqual(parseWorkflowTaskTitles("Ανάλυση\u00a0δεδομένων"), ["Ανάλυση\u00a0δεδομένων"]);
+  for (const steps of ["Review\n\u00a0\nDraft", "\u2003Review", "Draft\uFEFF", "Task\n\v\nNext", "Task\f", "a\0b", "a".repeat(161), Array(21).fill("a").join("\n")]) {
+    const invalid = { ...record("workflows"), steps };
+    const before = saved.size;
+    assert.throws(() => validateWorkbenchRecord("workflows", invalid), /Invalid workflow steps/);
+    assert.throws(() => previewWorkbenchRecord("workflows", invalid), /Invalid workflow steps/);
+    await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", invalid), /Invalid workflow steps/);
+    assert.equal(saved.size, before);
+  }
+});
+
+test("Memory paginates all loaded matches without losing original source identity", () => {
+  const rows = Array.from({ length: 137 }, (_, i) => ({ id: "n"+i, title: "Research", text: "Matching field methods "+i, kind: "Note", href: "/notes?focus=n"+i }));
+  rows.push({ id: "unmatched", title: "Research", text: "Other", kind: "Note", href: "/notes?focus=unmatched" });
+  const first = searchCanonicalMemoryPage("field methods", rows);
+  assert.equal(first.total, 137);
+  assert.equal(first.pages, 6);
+  assert.equal(first.items.length, 25);
+  const all = Array.from({ length: first.pages }, (_, i) => searchCanonicalMemoryPage("field methods", rows, i+1)).flatMap(p => p.items);
+  assert.deepEqual(all.map(r => r.id), rows.slice(0,137).map(r => r.id));
+  assert.equal(all.at(-1).href, "/notes?focus=n136");
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 999).page, 6);
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 0).page, 1);
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 1, 999).pageSize, 100);
+  assert.deepEqual(searchCanonicalMemoryPage("absent", rows, 9), { items: [], total: 0, page: 1, pageSize: 25, pages: 1 });
+  assert.equal(searchCanonicalMemoryPage("  ", rows).total, 0);
+  assert.equal(searchCanonicalMemory("field methods", rows).length, 100);
 });

@@ -27,9 +27,9 @@ export function applyTheme(theme) {
 
 export function initTheme() {
   const stored = localStorage.getItem('eylo_prefs');
-  let theme = 'light';
+  let theme = 'system';
   if (stored) {
-    try { theme = JSON.parse(stored).theme || 'light'; } catch {}
+    try { theme = JSON.parse(stored).theme || 'system'; } catch {}
   }
   applyTheme(theme);
 

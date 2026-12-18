@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { EyraOrb } from '@/components/brand/BrandLogo';
+import '@/components/layout/premium-research-surfaces.css';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -32,6 +34,15 @@ const FILTERS = [
 
 export default function Projects() {
   const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private projects.</div>;
+  return <OwnedProjects key={user.id} user={user} />;
+}
+
+function OwnedProjects({ user }) {
+  const active = useRef(true);
+  const loadEpoch = useRef(0);
+  const mutation = useRef(null);
+  const [uncertainCreate, setUncertainCreate] = useState(false);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
@@ -52,11 +63,13 @@ export default function Projects() {
   const { toast } = useToast();
 
   useEffect(() => {
+    active.current = true;
     setProjects([]);
     setHasMoreProjects(false);
     setLoadingMore(false);
     if (user?.id) void loadProjects(user.id);
     else setLoading(false);
+    return () => { active.current = false; loadEpoch.current += 1; mutation.current = null; };
   }, [user?.id]);
 
   useWorkspaceSyncRefresh(user?.id, ['projects'], () => { void loadProjects(user?.id); });
@@ -77,70 +90,88 @@ export default function Projects() {
   }, [searchParams, setSearchParams]);
 
   const loadProjects = async (ownerId = user?.id) => {
-    if (!ownerId || ownerId !== user?.id) return;
+    if (!ownerId || ownerId !== user?.id || !active.current) return;
+    const epoch = ++loadEpoch.current;
+    setLoadingMore(false);
     setLoading(true);
     setLoadError('');
-    setError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, 0, ownerId);
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects(page.items);
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects([]);
       setHasMoreProjects(false);
       setLoadError(failure?.message || 'Projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoading(false);
+      if (ownerId === user?.id && active.current && epoch === loadEpoch.current) setLoading(false);
     }
   };
 
   const loadOlderProjects = async () => {
     const ownerId = user?.id;
-    if (!ownerId || loadingMore || !hasMoreProjects) return;
+    if (!ownerId || !active.current || loading || loadingMore || !hasMoreProjects) return;
+    const epoch = ++loadEpoch.current;
     setLoadingMore(true);
     setLoadError('');
     try {
       const page = await base44.entities.Project.listPage('-updated_date', PROJECT_PAGE_SIZE, projects.length, ownerId);
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setProjects(current => {
         const existingIds = new Set(current.map(project => project.id));
         return [...current, ...page.items.filter(project => !existingIds.has(project.id))];
       });
       setHasMoreProjects(page.hasMore);
     } catch (failure) {
-      if (ownerId !== user?.id) return;
+      if (ownerId !== user?.id || !active.current || epoch !== loadEpoch.current) return;
       setLoadError(failure?.message || 'Older projects could not be loaded.');
     } finally {
-      if (ownerId === user?.id) setLoadingMore(false);
+      if (ownerId === user?.id && active.current && epoch === loadEpoch.current) setLoadingMore(false);
     }
   };
 
   const createProject = async () => {
-    if (!newTitle.trim() || !newGoal.trim()) return;
+    if (!active.current || mutation.current || uncertainCreate || !newTitle.trim() || !newGoal.trim()) return;
+    const ownerId = user.id;
+    const operation = {};
+    mutation.current = operation;
     setWorking(true);
     setError('');
     try {
-      await base44.entities.Project.create({
-        title: newTitle.trim(),
-        goal: newGoal.trim(),
-        milestones: newMilestones.trim(),
-        tasks: newTasks.trim(),
-        status: 'active',
-      });
+      const payload = { title: newTitle.trim(), goal: newGoal.trim(), milestones: newMilestones.trim(), tasks: newTasks.trim(), status: 'active' };
+      const saved = await base44.entities.Project.create(payload, ownerId);
+      if (!active.current || mutation.current !== operation) return;
+      if (typeof saved?.id !== 'string' || !saved.id || Object.keys(payload).some(key => saved[key] !== payload[key])) {
+        throw new Error('Project creation receipt could not be verified.');
+      }
       setNewTitle(''); setNewGoal(''); setNewMilestones(''); setNewTasks('');
       setSelectedTemplate(null); setShowTemplates(true); setShowNew(false);
-      await loadProjects();
-      toast({ title: 'Project created' });
+      await loadProjects(ownerId);
+      if (active.current && mutation.current === operation) toast({ title: 'Project created' });
     } catch (createError) {
-      setError(createError?.message || 'Project could not be created.');
+      if (!active.current || mutation.current !== operation) return;
+      setError('Project creation could not be confirmed. Your draft is retained. Check saved projects before retrying.');
+      setUncertainCreate(true);
     } finally {
-      setWorking(false);
+      if (mutation.current === operation) { mutation.current = null; setWorking(false); }
+    }
+  };
+
+  const reviewCreate = async () => {
+    if (!active.current || mutation.current || !uncertainCreate) return;
+    await loadProjects(user.id);
+    // Refresh alone is not proof of non-creation: the list is bounded.
+    if (active.current && window.confirm('Have you checked saved projects, including older entries, for the previous creation? Retrying may create a duplicate.')) {
+      setUncertainCreate(false);
+      setError('');
     }
   };
 
   const applyTemplate = (t) => {
+    if (mutation.current || uncertainCreate) return;
+    if ((newGoal.trim() || newMilestones.trim() || newTasks.trim()) && !window.confirm('Replace the current goal, milestones and tasks with this template?')) return;
     setSelectedTemplate(t);
     setNewGoal(t.goal);
     setNewMilestones(t.milestones);
@@ -149,6 +180,8 @@ export default function Projects() {
   };
 
   const resetForm = () => {
+    if (mutation.current || uncertainCreate) return;
+    if ((newTitle.trim() || newGoal.trim() || newMilestones.trim() || newTasks.trim()) && !window.confirm('Discard this project draft?')) return;
     setShowNew(false);
     setSelectedTemplate(null);
     setShowTemplates(true);
@@ -158,13 +191,22 @@ export default function Projects() {
   const deleteProject = async (id, e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!window.confirm('Delete this project? This cannot be undone.')) return;
+    if (!active.current || mutation.current || !window.confirm('Delete this project? This cannot be undone.')) return;
+    const ownerId = user.id;
+    const operation = {};
+    mutation.current = operation;
+    setWorking(true);
     try {
-      await base44.entities.Project.delete(id);
-      setProjects(prev => prev.filter(p => p.id !== id));
-      toast({ title: 'Project deleted' });
+      const receipt = await base44.entities.Project.delete(id, ownerId);
+      if (!active.current || mutation.current !== operation) return;
+      if (receipt?.id !== id) throw new Error('Deletion receipt could not be verified.');
+      await loadProjects(ownerId);
+      if (active.current && mutation.current === operation) toast({ title: 'Project deleted' });
     } catch (deleteError) {
-      toast({ title: 'Could not delete project', description: deleteError?.message || 'Please try again.', variant: 'destructive' });
+      if (!active.current || mutation.current !== operation) return;
+      toast({ title: 'Deletion not confirmed', description: 'Reload saved projects before retrying.', variant: 'destructive' });
+    } finally {
+      if (mutation.current === operation) { mutation.current = null; setWorking(false); }
     }
   };
 
@@ -181,10 +223,10 @@ export default function Projects() {
   });
 
   return (
-    <div className="eylo-page max-w-5xl">
+    <div className="eylo-page premium-projects-page max-w-5xl">
 
       {/* Header */}
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <div className="premium-page-banner mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
@@ -213,8 +255,8 @@ export default function Projects() {
       {(error || loadError) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
           <span>{loadError || error}</span>
-          {loadError && <button type="button" onClick={projects.length > 0 ? loadOlderProjects : loadProjects} disabled={loading || loadingMore}
-            className="min-h-9 rounded-lg border border-red-500/30 px-3 font-semibold transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50">
+          {loadError && <button type="button" onClick={() => projects.length > 0 ? void loadOlderProjects() : void loadProjects(user.id)} disabled={loading || loadingMore}
+            className="min-h-11 rounded-lg border border-destructive/30 px-3 font-semibold transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">
             {loading || loadingMore ? 'Retrying…' : 'Retry loading'}
           </button>}
         </div>
@@ -241,7 +283,7 @@ export default function Projects() {
 
             {/* Template picker */}
             {showTemplates && (
-              <ProjectTemplates onSelect={applyTemplate} onClose={() => setShowTemplates(false)} />
+              <ProjectTemplates disabled={working || uncertainCreate} onSelect={applyTemplate} onClose={() => setShowTemplates(false)} />
             )}
 
             {/* Selected template badge */}
@@ -257,6 +299,7 @@ export default function Projects() {
               <label htmlFor="new-project-title" className="block text-sm font-medium text-foreground">Project title <span aria-hidden="true">*</span></label>
               <input
                 id="new-project-title"
+                disabled={working || uncertainCreate}
                 type="text"
                 required
                 maxLength={180}
@@ -269,6 +312,7 @@ export default function Projects() {
               <label htmlFor="new-project-goal" className="block text-sm font-medium text-foreground">Research goal <span aria-hidden="true">*</span></label>
               <textarea
                 id="new-project-goal"
+                disabled={working || uncertainCreate}
                 required
                 value={newGoal}
                 onChange={e => setNewGoal(e.target.value)}
@@ -281,6 +325,7 @@ export default function Projects() {
                   <label htmlFor="new-project-milestones" className="block text-sm font-medium text-foreground">Milestones</label>
                   <textarea
                     id="new-project-milestones"
+                disabled={working || uncertainCreate}
                     value={newMilestones}
                     onChange={e => setNewMilestones(e.target.value)}
                     placeholder="Milestones..."
@@ -290,6 +335,7 @@ export default function Projects() {
                   <label htmlFor="new-project-tasks" className="block text-sm font-medium text-foreground">Tasks</label>
                   <textarea
                     id="new-project-tasks"
+                disabled={working || uncertainCreate}
                     value={newTasks}
                     onChange={e => setNewTasks(e.target.value)}
                     placeholder="Tasks..."
@@ -298,10 +344,11 @@ export default function Projects() {
                   />
                 </>
               )}
+              {uncertainCreate && <button type="button" disabled={working || loading} onClick={() => void reviewCreate()} className="min-h-11 rounded-lg border border-border px-3 text-sm">Review previous creation before retrying</button>}
               <div className="flex items-center gap-2">
                 <button
                   onClick={createProject}
-                  disabled={!newTitle.trim() || !newGoal.trim() || working}
+                  disabled={!newTitle.trim() || !newGoal.trim() || working || uncertainCreate}
                   className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-40"
                 >
                   {working ? 'Creating…' : 'Create Project'}
@@ -320,22 +367,25 @@ export default function Projects() {
         {FILTERS.map(f => (
           <button
             key={f.key}
+            type="button"
             onClick={() => setFilterStatus(f.key)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+            aria-pressed={filterStatus === f.key}
+            className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
               filterStatus === f.key
                 ? 'bg-primary/15 text-primary border border-primary/25'
                 : 'text-muted-foreground hover:text-foreground border border-transparent hover:border-border/50'
             }`}
           >
             {f.label}
-            <span className="opacity-50 tabular-nums">{counts[f.key] || 0}{hasMoreProjects ? '+' : ''}</span>
+            <span className="opacity-50 tabular-nums">{loading || (loadError && projects.length === 0) ? '—' : `${counts[f.key] || 0}${hasMoreProjects ? '+' : ''}`}</span>
           </button>
         ))}
       </div>
 
       {/* Content */}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div role="status" aria-live="polite" className="grid gap-4 sm:grid-cols-2">
+          <span className="sr-only">Loading your projects…</span>
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="h-36 rounded-xl bg-secondary/30 animate-pulse" />
           ))}
@@ -355,7 +405,7 @@ export default function Projects() {
           <p className="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed">
             {projects.length === 0
               ? filterStatus === 'all'
-                ? 'Create a project and EYRA will generate research intelligence, roadmaps, and funding recommendations.'
+                ? 'Create a project to organize your research. When EYRA is available, you can request research guidance and review its suggestions.'
                 : 'Try a different filter or create a new project.'
               : hasMoreProjects
                 ? 'Load older projects to include them in search and filters.'
@@ -374,8 +424,8 @@ export default function Projects() {
             const sc = STATUS_CONFIG[p.status || 'planning'] || STATUS_CONFIG.planning;
             const hasAnalysis = !!p.eyra_analysis;
             return (
-              <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative">
-                <Link to={`/projects/${p.id}`} className="block p-5 rounded-xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
+              <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="premium-project-card group relative">
+                <Link to={`/projects/${p.id}`} className="premium-project-card-main block p-5 rounded-xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${sc.color}`}>{sc.label}</span>
                     <div className="flex items-center gap-2">
@@ -389,7 +439,8 @@ export default function Projects() {
                       </span>
                     </div>
                   </div>
-                  <h4 className="font-semibold text-sm text-foreground mb-1.5">{p.title}</h4>
+                  <div className="premium-project-mark"><FolderOpen size={22} aria-hidden="true" /></div>
+                  <h4 className="premium-project-title font-semibold text-sm text-foreground mb-1.5">{p.title}</h4>
                   <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mb-4">{p.goal}</p>
                   <div className="flex items-center justify-between pt-3 border-t border-border/50">
                     {!hasAnalysis ? (
@@ -404,6 +455,7 @@ export default function Projects() {
                     </span>
                   </div>
                 </Link>
+                <div className="premium-project-card-actions">
                 <Link to={'/research-journey?project_id=' + encodeURIComponent(p.id)}
                   className="mx-5 mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
                   Research journey
@@ -416,11 +468,13 @@ export default function Projects() {
                 </Link>
                 <button
                   onClick={(e) => deleteProject(p.id, e)}
+                  disabled={working}
                   aria-label={`Delete ${p.title}`}
-                  className="absolute top-3.5 right-3.5 p-1.5 rounded-lg hover:bg-destructive/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                  className="premium-project-remove grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
                 >
-                  <Trash2 size={12} className="text-destructive/50" />
+                  <Trash2 size={16} className="text-destructive" />
                 </button>
+                </div>
               </motion.div>
             );
           })}
@@ -446,7 +500,7 @@ export default function Projects() {
         <div className="mt-8 p-5 rounded-2xl border border-border bg-card">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
-              <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+              <EyraOrb className="w-full h-full" decorative={false} />
             </div>
             <div>
               <p className="text-xs font-semibold text-foreground mb-1">EYRA tip</p>

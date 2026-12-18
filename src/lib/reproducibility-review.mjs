@@ -16,6 +16,16 @@ export const REPRODUCIBILITY_STATUSES = Object.freeze(['not_assessed', 'document
 const validIds = new Set(REPRODUCIBILITY_ITEMS.map(item => item[0]));
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
+// The live inventory and saved checklist must read the same own entries.
+function checklistEntries(review) {
+  const raw = review?.entries;
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+}
+
+function ownChecklistEntry(raw, id) {
+  return Object.hasOwn(raw, id) ? raw[id] : undefined;
+}
+
 export function emptyReproducibilityReview() {
   return { version: 1, manuscript_reference: '', scope_notes: '', entries: {}, updated_at: '' };
 }
@@ -23,11 +33,22 @@ export function emptyReproducibilityReview() {
 export function validateReproducibilityReview(input = {}) {
   const errors = [];
   const entries = {};
-  const raw = input?.entries && typeof input.entries === 'object' && !Array.isArray(input.entries) ? input.entries : {};
+  if (!input || typeof input !== 'object' || Array.isArray(input) || ('version' in input && input.version !== undefined && input.version !== 1)) errors.push('Unsupported checklist format.');
+  if (input?.entries !== undefined && (!input.entries || typeof input.entries !== 'object' || Array.isArray(input.entries))) errors.push('Invalid checklist entries.');
+  for (const [field, max] of /** @type {const} */ ([['manuscript_reference', 400], ['scope_notes', 2000], ['updated_at', 40]])) {
+    if (input?.[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > max)) errors.push('Invalid or oversized ' + field + '.');
+  }
+  if (input?.updated_at && !Number.isFinite(Date.parse(input.updated_at))) errors.push('Invalid checklist timestamp.');
+  const raw = checklistEntries(input);
   if (Object.keys(raw).some(key => !validIds.has(key))) errors.push('Unknown assessment item.');
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const source = raw[id] || {};
-    const status = source.status || 'not_assessed';
+    const source = Object.hasOwn(raw, id) ? ownChecklistEntry(raw, id) : {};
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      errors.push('Invalid entry for ' + id + '.');
+      continue;
+    }
+    const status = source.status === undefined ? 'not_assessed' : source.status;
+    if (source.evidence !== undefined && (typeof source.evidence !== 'string' || source.evidence.length > 1200)) errors.push('Invalid or oversized evidence for ' + id + '.');
     if (!REPRODUCIBILITY_STATUSES.includes(status)) {
       errors.push(`Invalid status for ${id}.`);
       continue;
@@ -54,12 +75,28 @@ export function validateReproducibilityReview(input = {}) {
   };
 }
 
+// Use the same evidence requirements for live draft totals and follow-ups as
+// for saving. A checked box alone is not a documented source location.
+function reproducibilityEntryState(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !REPRODUCIBILITY_STATUSES.includes(entry.status)) {
+    return { status: 'not_assessed', reason: 'not_assessed' };
+  }
+  const evidenceValid = entry.evidence === undefined || (typeof entry.evidence === 'string' && entry.evidence.length <= 1200);
+  if (entry.status === 'documented' || entry.status === 'not_applicable') {
+    return evidenceValid && typeof entry.evidence === 'string' && entry.evidence.trim()
+      ? { status: entry.status, reason: null }
+      : { status: 'not_assessed', reason: 'explanation_required' };
+  }
+  if (!evidenceValid) return { status: 'not_assessed', reason: 'not_assessed' };
+  return { status: entry.status, reason: entry.status };
+}
+
 export function reproducibilityDocumentationSummary(review) {
-  const raw = review?.entries || {};
+  const raw = checklistEntries(review);
   const counts = Object.fromEntries(REPRODUCIBILITY_STATUSES.map(status => [status, 0]));
   for (const [id] of REPRODUCIBILITY_ITEMS) {
-    const status = raw?.[id]?.status;
-    counts[REPRODUCIBILITY_STATUSES.includes(status) ? status : 'not_assessed'] += 1;
+    const { status } = reproducibilityEntryState(ownChecklistEntry(raw, id));
+    counts[status] += 1;
   }
   return {
     counts,
@@ -78,4 +115,27 @@ export function reproducibilityReviewSnapshot(project, review, exportedAt) {
     summary: reproducibilityDocumentationSummary(result.value),
     limitation: 'Self-reported source locations have not been independently validated; no rerun or reproducibility verification was performed.',
   };
+}
+
+/** The receipt must contain the actual submitted review, not merely a project ID. */
+export function verifyReproducibilitySave(saved, projectId, intended, ownerId) {
+  const review = saved?.reproducibility_review;
+  const result = validateReproducibilityReview(review);
+  const expected = validateReproducibilityReview(intended);
+  if (!ownerId || saved?.user_id !== ownerId || saved?.id !== projectId || !projectId || typeof saved.updated_date !== 'string'
+      || !Number.isFinite(Date.parse(saved.updated_date)) || review?.version !== 1
+      || !result.ok || !expected.ok || !expected.value.updated_at
+      || JSON.stringify(result.value) !== JSON.stringify(expected.value)) {
+    throw new Error('Saved checklist could not be verified. Reload before retrying.');
+  }
+  return result.value;
+}
+
+/** Human-review action inventory derived from the existing checklist without new stored fields. */
+export function reproducibilityFollowUps(review) {
+  const raw = checklistEntries(review);
+  return REPRODUCIBILITY_ITEMS.flatMap(([id, label, help]) => {
+    const { reason } = reproducibilityEntryState(ownChecklistEntry(raw, id));
+    return reason ? [{ id, label, action: help, reason }] : [];
+  });
 }

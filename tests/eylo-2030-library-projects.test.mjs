@@ -25,6 +25,17 @@ test('Library uses native expandable source details with an optional original so
   assert.match(details, /<summary\b[^>]*>\{label\}<\/summary>/);
   assert.match(details, /Open original source/);
 });
+test('Discovery institution cards qualify indexed work and citation counts as coverage metadata', () => {
+  const discovery = readFileSync(new URL('../src/components/discovery/DiscoveryResults.jsx', import.meta.url), 'utf8');
+  assert.match(discovery, /Real institutions from OpenAlex database/);
+  assert.match(discovery, /role="note"/);
+  assert.match(discovery, /OpenAlex-indexed works and citation counts describe database coverage/);
+  assert.match(discovery, /not independently verified measures of institutional quality or performance/);
+  assert.match(discovery, /OpenAlex institution search is unavailable/);
+  assert.match(discovery, /Other discovery sources may still have results/);
+  assert.match(discovery, /source\.id === 'institutions' && source\.status === 'unavailable'/);
+  assert.match(discovery, /<SourceRecordDetails record=\{inst\} label="View institution details"/);
+});
 test('Project creation has field labels and preserves creation action', () => {
   for (const id of ['new-project-title','new-project-goal','new-project-milestones','new-project-tasks']) {
     assert.ok(projects.includes('htmlFor="' + id + '"'));

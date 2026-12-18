@@ -1,3 +1,4 @@
+import { fundingDeadlineState } from '@/lib/funding-deadline.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -7,6 +8,7 @@ import {
   filterFundingOpportunities,
   formatFundingComparisonValue,
   getFundingComparisonRecords,
+  ambiguousFundingComparisonIds,
   isSafeFundingSourceUrl,
   toggleFundingComparisonSelection,
 } from '@/lib/funding-comparison.mjs';
@@ -252,7 +254,8 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
   });
 
   const difficultyColor = { Low: 'text-green-400', Medium: 'text-amber-400', High: 'text-red-400' };
-  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds);
+  const ambiguousComparisonIds = ambiguousFundingComparisonIds(results);
+  const comparisonRecords = getFundingComparisonRecords(filteredResults, comparisonIds, results);
   const comparisonFields = [
     ['type', 'Opportunity type'],
     ['agency', 'Agency / programme'],
@@ -338,7 +341,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             {results.length} verified records
           </span>
           <span>Source: {sourceMeta.source}</span>
-          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success.</span>
+          <span>AI relevance is an estimate of query fit only; it does not estimate eligibility or funding success. Deadline filters use UTC calendar dates, not official closing times. Check the notice and current status before applying.</span>
           {sourceMeta.partial_results && <span className="text-amber-300">One official provider was unavailable; results may be incomplete.</span>}
           <span>Retrieved {new Date(sourceMeta.retrieved_at).toLocaleString()}</span>
         </div>
@@ -346,12 +349,13 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
       {hasSearched && !loading && results.length > 0 && <div className="mb-4 grid gap-2 sm:grid-cols-3">
         <select value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} aria-label="Filter calls by deadline" className="min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm text-foreground">
-          <option value="all">All deadlines</option><option value="active">Not expired / deadline unknown</option><option value="expired">Expired</option>
+          <option value="all">All deadlines</option><option value="active">Date today or later (UTC)</option><option value="expired">Date passed (UTC)</option><option value="unknown">Unknown / ambiguous date</option>
         </select>
         <input value={fieldFilter} onChange={(event) => setFieldFilter(event.target.value)} placeholder="Filter by research field" aria-label="Filter by research field" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
         <input value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} placeholder="Filter by country or eligibility" aria-label="Filter by country" className="rounded-lg border border-border bg-secondary px-3 py-2 text-xs text-foreground" />
       </div>}
 
+      {ambiguousComparisonIds.size > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Some retrieved opportunities have ambiguous source identifiers and cannot be compared. Refine the query or consult the official notice.</p>}
       {comparisonRecords.length > 0 && (
         <section aria-labelledby="funding-comparison-heading" className="mb-6 overflow-hidden rounded-xl border border-primary/25 bg-card">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -453,7 +457,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             {opp.difficulty === 'Unranked' ? 'Difficulty unranked' : `AI difficulty estimate: ${opp.difficulty}`}
                           </span>
                         )}
-                        {opp.deadline_days !== null && opp.deadline_days < 0 && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Expired</span>}
+                        {fundingDeadlineState(opp).dateState === 'expired' && <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300">Date passed</span>}
                         {opp.country && <span className="text-[10px] text-muted-foreground">{opp.country}</span>}
                       </div>
                       <h4 className="font-semibold text-sm text-foreground mb-1">{opp.title}</h4>
@@ -477,6 +481,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                       <button
                         type="button"
                         onClick={() => {
+                          if (ambiguousComparisonIds.has(opp.id)) return;
                           const next = toggleFundingComparisonSelection(comparisonIds, opp.id);
                           if (next === null) {
                             toast({ title: 'Comparison limit reached', description: 'Compare up to three opportunities at a time.' });
@@ -484,7 +489,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                             setComparisonIds(next);
                           }
                         }}
-                        disabled={!comparisonIds.includes(opp.id) && comparisonIds.length >= 3}
+                        disabled={typeof opp.id !== 'string' || !opp.id.trim() || ambiguousComparisonIds.has(opp.id) || (!comparisonIds.includes(opp.id) && comparisonIds.length >= 3)}
                         aria-label={`${comparisonIds.includes(opp.id) ? 'Remove' : 'Add'} ${opp.title} ${comparisonIds.includes(opp.id) ? 'from' : 'to'} comparison`}
                         aria-pressed={comparisonIds.includes(opp.id)}
                         className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${comparisonIds.includes(opp.id) ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}

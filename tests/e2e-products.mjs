@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { WORKBENCH_TOOLS } from "../src/lib/product-workbench.mjs";
 import { WORKSPACE_EXPORT_TABLES } from "../src/lib/workspace-export.mjs";
 import { PRODUCT_TOOLS } from "../src/lib/product-registry.mjs";
+import { createSupervisionSnapshotRpcFixture } from "./fixtures/supervision-snapshot-rpc.mjs";
 const probe = createServer();
 await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
 const port = probe.address().port;
@@ -26,6 +27,7 @@ const user = {
   user_metadata: {},
 };
 const ownerB = "00000000-0000-4000-8000-000000000002";
+const ownerC = "00000000-0000-4000-8000-000000000003";
 const now = () => new Date().toISOString();
 const tables = {
   projects: [
@@ -96,6 +98,20 @@ const json = (route, value, status = 200) =>
 let rpcResults = {},
   aiCalls = 0,
   recoveryCalls = 0;
+const supervisionTokens = new Map([
+  ["product-fixture-access-token", user.id],
+  ["reviewer-fixture-access-token", ownerB],
+  ["outsider-fixture-access-token", ownerC],
+]);
+const submitSupervisionSnapshot = createSupervisionSnapshotRpcFixture({
+  submissions: tables.eylo_peer_submissions,
+  connections: tables.eylo_connections,
+  tokens: supervisionTokens,
+  makeId: randomUUID,
+  now,
+});
+const supervisionRpcCalls = [];
+let loseNextSupervisionResponse = false;
 let browser, server, page;
 async function capture(name) {
   if (!process.env.EYLO_E2E_ARTIFACT_DIR) return;
@@ -255,6 +271,21 @@ try {
           });
         return json(route, body.p_id);
       }
+      if (rpc === "submit_supervision_snapshot") {
+        supervisionRpcCalls.push(body);
+        const result = await submitSupervisionSnapshot({
+          body,
+          authorization: req.headers().authorization,
+        });
+        if (loseNextSupervisionResponse && result.status === 200) {
+          loseNextSupervisionResponse = false;
+          return json(route, {
+            code: "fixture_response_lost_after_commit",
+            message: "The response was lost after the server committed the snapshot.",
+          }, 503);
+        }
+        return json(route, result.body, result.status);
+      }
       throw new Error("Unknown fixture RPC " + rpc);
     }
     const table = url.pathname.split("/").at(-1);
@@ -284,6 +315,7 @@ try {
       }
       const row = {
         id: randomUUID(),
+        ...(table === "notes" ? {version: 1} : {}),
         created_date: now(),
         updated_date: now(),
         ...(table === "eylo_connections" || table === "eylo_team_invites"
@@ -296,7 +328,7 @@ try {
       rows = [row];
     } else if (req.method() === "PATCH") {
       rows.forEach((row) =>
-        Object.assign(row, req.postDataJSON(), { updated_date: now() }),
+        Object.assign(row, req.postDataJSON(), { updated_date: now(), ...(table === "notes" ? {version: row.version + 1} : {}) }),
       );
     } else if (req.method() === "DELETE")
       tables[table] = tables[table].filter((row) => !matches(row));
@@ -323,6 +355,11 @@ try {
   // Wait for the actual authenticated navigation; click completion does not
   // wait for asynchronous Supabase sign-in/session persistence.
   await page.waitForURL(url => url.pathname !== "/login");
+  if (process.env.EYLO_DIRECTORY_ROUTES === "1") {
+    const { verifyDirectoryRoutes, verifyResearchRecords } = await import("./fixtures/directory-routes.mjs");
+    await verifyResearchRecords(page, host, tables.projects[0].id);
+    await verifyDirectoryRoutes(page, host, tables.projects[0].id);
+  }
   await page.goto(host + "/tools");
   // Regression: outside-click handling must not dismiss the mobile directory
   // while a keyboard or touch user focuses and types into its search.
@@ -361,6 +398,16 @@ try {
       1,
       product.title + " discoverable",
     );
+  const researchJourneyCard = page.locator(".eylo-tool-card").filter({ hasText: "Research journey" }).first();
+  await researchJourneyCard.getByRole("button", { name: "Add Research journey to favorites" }).click();
+  await page.getByRole("heading", { name: "Favorites", exact: true }).waitFor();
+  await researchJourneyCard.getByRole("button", { name: "Remove Research journey from favorites" }).waitFor();
+  await researchJourneyCard.getByRole("link", { name: /Research journey:/ }).click();
+  await page.waitForURL(url => url.pathname === "/research-journey");
+  await page.goto(host + "/tools");
+  await page.getByRole("heading", { name: "Recently opened", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "More in Research", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Favorites", exact: true }).waitFor();
   await capture("tools-hub-mobile");
   await page.setViewportSize({ width: 1280, height: 900 });
   await capture("tools-hub-desktop");
@@ -513,10 +560,14 @@ try {
     await page.getByLabel("Cell A1", { exact: true }).fill("2");
     await page.getByLabel("Cell A2", { exact: true }).fill("3");
     await page.getByLabel("Cell B1", { exact: true }).fill("=SUM(A1:A2)");
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isDisabled(), true);
     await page
       .getByRole("button", { name: "Save Spreadsheets", exact: true })
       .click();
     await page.getByText("Spreadsheets saved.", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Export saved values CSV", exact: true }).isEnabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Export editable XLSX", exact: true }).isEnabled(), true);
     await page.reload();
     assert.equal(
       await page.getByLabel("Cell B1", { exact: true }).inputValue(),
@@ -534,6 +585,52 @@ try {
     console.log(
       "PASS fixture: Spreadsheet real cell editing, saved formula, reload and evaluated aggregate.",
     );
+    await page.goto(host + "/notes");
+    await page.getByRole("heading", { name: "Notes", exact: true }).waitFor();
+    await page.getByLabel("Note title", { exact: true }).fill("First save fixture note");
+    await page.getByLabel("Note content", { exact: true }).fill("First revision");
+    await page.getByPlaceholder("methods, grant, reading").fill("portable-fixture");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.getByRole("heading", { name: "Version history", exact: true }).waitFor();
+    const firstSavedNote = tables.notes.find(row => row.data?.title === "First save fixture note");
+    assert.ok(firstSavedNote, "first save created a canonical note");
+    const firstSavedId = firstSavedNote.id;
+    await page.getByLabel("Note content", { exact: true }).fill("Second revision");
+    await page.getByRole("button", { name: "Save note", exact: true }).click();
+    await page.waitForFunction(() => document.body.innerText.includes("Version history updates when note content changes."));
+    assert.equal(tables.notes.filter(row => row.data?.title === "First save fixture note").length, 1);
+    assert.equal(tables.notes.find(row => row.id === firstSavedId).data.content, "Second revision");
+    await page.reload();
+    await page.getByRole("button", { name: /First save fixture note/ }).click();
+    assert.equal(await page.getByLabel("Note content", { exact: true }).inputValue(), "Second revision");
+    console.log("PASS fixture: Notes first-save receipt adopts the saved record, next edit updates that record, and reload restores its content.");
+    // Export only the saved note selected by the visible tag filter.
+    await page.getByRole("button",{name:"portable-fixture",exact:true}).click();
+    const notesExportButton=page.getByRole("button",{name:"Export visible saved notes (.json)",exact:true});
+    await notesExportButton.waitFor();
+    assert.equal(await notesExportButton.isEnabled(),true);
+    page.once("dialog",dialog=>dialog.dismiss());
+    await notesExportButton.click();
+    assert.equal(await page.getByText("Local download requested. No notes changed.",{exact:true}).count(),0);
+    const notesDownloadEvent=page.waitForEvent("download");
+    page.once("dialog",dialog=>dialog.accept());
+    await notesExportButton.click();
+    const notesDownload=await notesDownloadEvent;
+    assert.equal(notesDownload.suggestedFilename(),"eylo-notes-snapshot.json");
+    const notesStream=await notesDownload.createReadStream();
+    assert.ok(notesStream);
+    const noteChunks=[];
+    for await(const chunk of notesStream)noteChunks.push(chunk);
+    const portableNotes=JSON.parse(Buffer.concat(noteChunks).toString("utf8"));
+    assert.equal(portableNotes.format,"eylo-notes-snapshot-v1");
+    assert.equal(portableNotes.count,1);
+    assert.deepEqual(portableNotes.notes,[{title:"First save fixture note",content:"Second revision",tags:["portable-fixture"],version:tables.notes.find(row=>row.id===firstSavedId).version,updatedAt:new Date(tables.notes.find(row=>row.id===firstSavedId).updated_date).toISOString()}]);
+    assert.ok(!JSON.stringify(portableNotes).includes(user.id));
+    assert.ok(!JSON.stringify(portableNotes).includes(firstSavedId));
+    assert.ok(!JSON.stringify(portableNotes).includes("Private offline memory canary supplied by user."));
+    assert.equal(tables.notes.find(row=>row.id===firstSavedId).data.content,"Second revision");
+    console.log("PASS fixture: Notes confirms local export, respects a visible tag filter and downloads exact saved content without other note or account IDs.");
+
     await page.goto(host + "/tools/memory");
     await page.getByRole("button", { name: "Load my saved sources" }).click();
     await page
@@ -549,6 +646,49 @@ try {
     console.log(
       "PASS fixture: Memory retrieves canonical source text and attribution without a model or memory table.",
     );
+    await page.getByRole("button", { name: "Clear loaded sources", exact: true }).click();
+    assert.equal(await page.getByLabel("Search remembered content").inputValue(), "");
+    assert.equal(await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).count(), 0);
+    await page.getByLabel("Search remembered content").fill("offline memory");
+    assert.equal(await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Load my saved sources" }).click();
+    await page.getByText("Loaded up to 1,000 recent records per source.", { exact: true }).waitFor();
+    await page.getByLabel("Search remembered content").fill("offline memory");
+    await page.getByRole("heading", { name: "Canonical fixture note", exact: true }).waitFor();
+    assert.equal(aiCalls, 0);
+    console.log("PASS fixture: Memory clears private loaded sources and requires a fresh explicit load.");
+    // Real Chromium navigation across >100 owner-scoped loaded matches.
+    const extraMemoryRows = Array.from({ length: 137 }, (_, i) => ({
+      id: randomUUID(), user_id: user.id, conversation_id: randomUUID(),
+      content: { text: "Pagination fixture phrase " + i, metadata: "Unindexed private fixture metadata" }, created_date: now(),
+    }));
+    tables.eyra_messages.push(...extraMemoryRows);
+    try {
+      await page.getByRole("button", { name: "Load my saved sources", exact: true }).click();
+      await page.getByText("Loaded up to 1,000 recent records per source.", { exact: true }).waitFor();
+      await page.getByLabel("Search remembered content").fill("Pagination fixture phrase");
+      await page.getByText("137 matches in loaded sources · Page 1 of 6", { exact: true }).waitFor();
+      const nav = page.getByRole("navigation", { name: "Memory result pages" });
+      assert.equal(await nav.getByRole("button", { name: "Previous", exact: true }).isDisabled(), true);
+      for (let n = 2; n <= 6; n++) {
+        await nav.getByRole("button", { name: "Next", exact: true }).click();
+        await page.getByText("137 matches in loaded sources · Page " + n + " of 6", { exact: true }).waitFor();
+      }
+      assert.equal(await nav.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
+      await page.getByText("Pagination fixture phrase 136", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("link", { name: "Open EYRA workspace" }).last().getAttribute("href"), "/home?eyra=open");
+      await page.getByLabel("Search remembered content").fill("Unindexed private fixture metadata");
+      await page.getByText("No matching loaded sources.", { exact: true }).waitFor();
+      await page.getByLabel("Search remembered content").fill("offline memory");
+      await page.getByText("1 matches in loaded sources · Page 1 of 1", { exact: true }).waitFor();
+      assert.equal(await nav.count(), 0);
+      assert.equal(aiCalls, 0);
+    } finally {
+      const fixtureIds = new Set(extraMemoryRows.map(row => row.id));
+      tables.eyra_messages = tables.eyra_messages.filter(row => !fixtureIds.has(row.id));
+    }
+    await page.getByRole("button", { name: "Clear loaded sources", exact: true }).click();
+    console.log("PASS fixture: Memory reaches results beyond the previous first-100 cap and resets pagination on query change.");
     await page.goto(host + "/tools/translate");
     await page.getByLabel("Text to translate").fill("Supplied source text");
     await page
@@ -598,6 +738,30 @@ try {
     assert.equal(deadline.data.all_day,true);
     assert.equal(deadline.data.start_at,firstDate+"T00:00:00.000Z");
     assert.equal(deadline.data.end_at,endDate+"T00:00:00.000Z");
+    // Download the saved occurrence, not an unsaved editor draft.
+    await page.getByLabel("Title",{exact:true}).fill("Unsaved calendar draft canary");
+    const calendarExportButton = page.getByRole("button",{name:"Export calendar (.ics)",exact:true});
+    await calendarExportButton.waitFor();
+    assert.equal(await calendarExportButton.isEnabled(),true);
+    const calendarDownloadEvent = page.waitForEvent("download");
+    page.once("dialog", dialog => dialog.accept());
+    await calendarExportButton.click();
+    const calendarDownload = await calendarDownloadEvent;
+    assert.equal(calendarDownload.suggestedFilename(),"eylo-calendar.ics");
+    const calendarStream = await calendarDownload.createReadStream();
+    assert.ok(calendarStream);
+    const calendarChunks = [];
+    for await (const chunk of calendarStream) calendarChunks.push(chunk);
+    const calendarText = Buffer.concat(calendarChunks).toString("utf8");
+    assert.ok(calendarText.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
+    assert.ok(calendarText.includes("DTSTART;VALUE=DATE:"+firstDate.replace(/-/g,"")+"\r\n"));
+    assert.ok(calendarText.includes("DTEND;VALUE=DATE:"+endDate.replace(/-/g,"")+"\r\n"));
+    assert.ok(calendarText.includes("UID:"+deadline.id+"@calendar.eyloai.vercel.app\r\n"));
+    assert.ok(calendarText.includes("SUMMARY:Reviewed floating deadline\r\n"));
+    for (const excluded of ["Unsaved calendar draft canary","Supplied official deadline",user.id,"VALARM","RRULE"]) assert.ok(!calendarText.includes(excluded));
+    assert.equal(deadline.data.title,"Reviewed floating deadline");
+    await page.getByLabel("Title",{exact:true}).fill("Reviewed floating deadline");
+    console.log("PASS fixture: Calendar browser downloads saved iCalendar occurrence with floating dates and omits unsaved text, description and owner ID. External calendar import is not exercised.");
     await capture("calendar-all-day-mobile");
     console.log("PASS fixture: conference all-day date at UTC month boundary stays on day1 and survives Calendar editing in America/Los_Angeles.");
     await page.goto(host + "/tools/self-healing");
@@ -673,6 +837,7 @@ try {
   await page.getByRole("button", { name: "Request connection" }).click();
   await page.getByText("Connection request saved.", { exact: true }).waitFor();
   tables.eylo_connections[0].status = "accepted";
+  tables.eylo_connections[0].id ??= randomUUID();
   console.log(
     "PASS fixture: Connect opt-in directory and explicit connection request persistence.",
   );
@@ -730,6 +895,76 @@ try {
   assert.equal(tables.eylo_feedback[0].status, "submitted");
   console.log("PASS fixture: Feedback saved receipt and status tracking.");
   await page.goto(host + "/collaboration/peer-review");
+  await page.getByLabel("Academic supervision revision").check();
+  await page.getByLabel("Member", { exact: true }).selectOption(ownerB);
+  const supervisionTitle = "Greek and English researcher supervision draft";
+  const supervisionContent = "A deliberately supplied draft used to verify durable retry behavior.";
+  await page.getByLabel("Submission title").fill(supervisionTitle);
+  await page.getByLabel("Shared manuscript snapshot").fill(supervisionContent);
+  loseNextSupervisionResponse = true;
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Share review snapshot", exact: true }).click();
+  await page.getByRole("alert").getByText(/response was lost/i).waitFor();
+  assert.equal(await page.getByLabel("Submission title").inputValue(), supervisionTitle,
+    "failed submission preserves title draft");
+  assert.equal(await page.getByLabel("Shared manuscript snapshot").inputValue(), supervisionContent,
+    "failed submission preserves content draft");
+  const failedRequestId = supervisionRpcCalls.at(-1)?.p_request_id;
+  assert.match(failedRequestId ?? "", /^[0-9a-f-]{36}$/i, "submission assigned an idempotency key");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Retry exact submission", exact: true }).click();
+  await page.getByText("Review snapshot shared.", { exact: true }).waitFor();
+  const retryPayload = supervisionRpcCalls.at(-1);
+  assert.equal(retryPayload.p_request_id, failedRequestId,
+    "retry after lost response reuses the same request identity");
+  const savedSnapshot = tables.eylo_peer_submissions.find((row) => row.request_id === failedRequestId);
+  assert.ok(savedSnapshot, "snapshot persisted after retry");
+  assert.equal(savedSnapshot.user_id, user.id, "snapshot ownership comes from authenticated identity");
+  assert.equal(savedSnapshot.reviewer_id, ownerB, "snapshot targets selected reviewer");
+  assert.equal(savedSnapshot.title, "EYLO Supervision · v1 · " + supervisionTitle);
+  assert.equal(savedSnapshot.content, supervisionContent);
+  assert.equal(savedSnapshot.authorization_connection_id, tables.eylo_connections[0].id,
+    "accepted collaboration relationship is bound to the snapshot");
+  assert.equal(await page.getByLabel("Submission title").inputValue(), "",
+    "confirmed success clears the title draft");
+  assert.equal(await page.getByLabel("Shared manuscript snapshot").inputValue(), "",
+    "confirmed success clears the content draft");
+  assert.equal(tables.eylo_peer_submissions.filter((row) => row.request_id === failedRequestId).length, 1,
+    "lost response retry does not create duplicates");
+  await page.reload();
+  await page.getByText("Read shared manuscript", { exact: true }).first().click();
+  await page.getByText(supervisionContent, { exact: true }).waitFor();
+  const duplicate = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer product-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(duplicate.body.id, savedSnapshot.id, "same exact request returns canonical persisted snapshot");
+  const conflict = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer product-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, p_content: payload.p_content + " changed" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(conflict.body.code, "22023", "conflicting payload is rejected");
+  const unauthorized = await page.evaluate(async ({ sb, payload }) => {
+    const response = await fetch(sb + "/rest/v1/rpc/submit_supervision_snapshot", {
+      method: "POST",
+      headers: { apikey: "products-public-fixture", authorization: "Bearer outsider-fixture-access-token", "content-type": "application/json" },
+      body: JSON.stringify({ ...payload, p_request_id: crypto.randomUUID(), p_reviewer_id: "00000000-0000-4000-8000-000000000001" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { sb, payload: retryPayload });
+  assert.equal(unauthorized.body.code, "42501", "unauthorized requester cannot submit as another owner");
+  assert.equal(tables.eylo_peer_submissions.filter((row) => row.request_id === failedRequestId).length, 1,
+    "conflict and unauthorized calls do not add records");
+  console.log("PASS fixture: Supervision snapshots preserve failed drafts, bind accepted reviewer authorization, and enforce idempotent retry/conflict/ownership behavior.");
+  await page.goto(host + "/collaboration/peer-review");
   await page.getByLabel("Member", { exact: true }).selectOption(ownerB);
   await page.getByLabel("Submission title").fill("Shared fixture manuscript");
   await page
@@ -746,9 +981,12 @@ try {
     "PASS fixture: Peer Review explicit snapshot sharing to an accepted connection; real draft privacy SQL checked separately.",
   );
   await page.goto(host + "/offline");
-  await page
-    .getByLabel("Offline passphrase")
-    .fill("Fixture offline passphrase");
+  // The account-bound Offline component deliberately remounts on session restoration.
+  // Wait for the authenticated prepare control before entering a private passphrase.
+  const prepareSnapshot = page.getByRole("button", { name: "Prepare encrypted snapshot while online", exact: true });
+  await prepareSnapshot.and(page.locator(":enabled")).waitFor();
+  await page.getByLabel("Offline passphrase").fill("Fixture offline passphrase");
+  assert.equal(await page.getByLabel("Offline passphrase").inputValue(), "Fixture offline passphrase");
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Prepare encrypted snapshot while online" })

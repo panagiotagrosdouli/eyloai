@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-15",
+  "source_commit": "07e51a9e99aca95cd329003aa32301f5d5bb952d",
+  "project_ref": "kbzjngpzxpniaumlupaa",
+  "observation_mode": "read_only",
+  "production_changes_made": false,
+  "remote_application_authorized": false,
+  "hosted_acceptance_proven": false,
+  "query": "SELECT version, name, cardinality(statements) AS statement_count, md5(statements[1]) AS md5, CASE WHEN cardinality(statements)=1 THEN encode(sha256(convert_to(statements[1],'UTF8')),'hex') ELSE NULL END AS sha256 FROM supabase_migrations.schema_migrations ORDER BY version;",
+  "comparison": "SHA-256 of the UTF-8 bytes of the sole migration-history array element compared with SHA-256 pins in the reviewed local plan. An array element may contain multiple SQL statements. No claim of present schema equivalence or migration application authorization.",
+  "remote_records": 25,
+  "exact_single_local_file_matches": 21,
+  "unmatched_records": 4,
+  "historical_md5_matches": 19,
+  "items": [
+    {
+      "remote_version": "20260817083110",
+      "remote_name": "production_billing_entitlements",
+      "statement_array_elements": 1,
+      "remote_md5": "0873007b008aebada77e111b44aa8c4b",
+      "remote_sha256": "b0cb8ba1aab4cb3a2edd260b08dabcd72d914f58c9883465ea1e5863242445b9",
+      "matching_local_files": [
+        "20260811053718_production_billing_entitlements.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20260817083217",
+      "remote_name": "operational_services",
+      "statement_array_elements": 1,
+      "remote_md5": "727a23c638b294eaca040281e71e8fe2",
+      "remote_sha256": "8e3a9340fada7b6b97c12a35e143ea19814f6d7e12999da78c69fb48e1cbeaec",
+      "matching_local_files": [
+        "20260817090000_operational_services.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20260817083616",
+      "remote_name": "security_hardening",
+      "statement_array_elements": 1,
+      "remote_md5": "46518c869218662e544fc3b73b19bea0",
+      "remote_sha256": "bebba15871d1cf83197c8e8a8e47a1d7c63be6e0bb7c5a75e9dd86a2d8ea8e51",
+      "matching_local_files": [],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20260817083711",
+      "remote_name": "analytics_rpc_boundary",
+      "statement_array_elements": 1,
+      "remote_md5": "c2baf96801794b0416236f3470a3a5c6",
+      "remote_sha256": "f61919db035e4367d5186af5b244816bdc61930c0c72ca423b1bee13c5eafebe",
+      "matching_local_files": [
+        "20260817090600_analytics_rpc_boundary.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20260817083904",
+      "remote_name": "analytics_smoke_verification",
+      "statement_array_elements": 1,
+      "remote_md5": "bafa48399b73ec21e43dcd0a910e4009",
+      "remote_sha256": "322ce8bb4e8f4f91c10e5effcd3a813bbb48edb05f13d356cda2cfae9ae64cd0",
+      "matching_local_files": [
+        "20260817090700_analytics_smoke_verification.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115185428",
+      "remote_name": "shared_discovery_quota",
+      "statement_array_elements": 1,
+      "remote_md5": "8c93f94168a5f253fedd086c102478c6",
+      "remote_sha256": "9d3116719d0f4afc42a4c9dde9f9a2b5c28d8f71921c547be00bf3e984fd6249",
+      "matching_local_files": [
+        "20261113113010_shared_discovery_quota.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115191303",
+      "remote_name": "bridge_legacy_workspace_schema",
+      "statement_array_elements": 1,
+      "remote_md5": "b057ce99ca8e04454ac9e7ec183ba80a",
+      "remote_sha256": "a27964a76263ad0de9976db6a33ccf81cc5b3c0e904140995a21678bba0d6dd0",
+      "matching_local_files": [
+        "20261115190203_bridge_legacy_workspace_schema.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115192654",
+      "remote_name": "eylo_life_tasks",
+      "statement_array_elements": 1,
+      "remote_md5": "0df38d1ffe5daf10834d0c5b79a68641",
+      "remote_sha256": "ab17d5cb7eeaac3b0982ee3ef03adc94544b7176a35e8bc5bb9ffb7461580a71",
+      "matching_local_files": [
+        "20261112161818_eylo_life_tasks.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115192808",
+      "remote_name": "eylo_life_goals_milestones",
+      "statement_array_elements": 1,
+      "remote_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4",
+      "remote_sha256": "3139e27218ef22c6ffd922572292c12131a229c9ed1b01d69910f231e1095897",
+      "matching_local_files": [
+        "20261112163010_eylo_life_goals_milestones.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115193737",
+      "remote_name": "restore_missing_eylo_files_and_versions",
+      "statement_array_elements": 1,
+      "remote_md5": "084af8eaa193f77be8a55d465f6b13ab",
+      "remote_sha256": "a696cb755e270a04aabb0a7271dc708e84a978de0ca6de49c2e283b0e2332225",
+      "matching_local_files": [
+        "20261112190430_eylo_files.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194119",
+      "remote_name": "restore_private_notes",
+      "statement_array_elements": 1,
+      "remote_md5": "185bfe5c1363367ab89b3bf65a0c99a3",
+      "remote_sha256": "a0882563ab83cfb2f7a7ec8737f0f594ebe69b771fbf2aea6a2cecf0699f6fa2",
+      "matching_local_files": [
+        "20261112154425_private_notes.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194121",
+      "remote_name": "restore_study_flashcards",
+      "statement_array_elements": 1,
+      "remote_md5": "089a8e7f04d5c6ed6731b310e2c6252a",
+      "remote_sha256": "a9ced160b97bc401077cb3c1ffcf73385967480eff814c6c1c03a2c5efbc2560",
+      "matching_local_files": [
+        "20261112165449_eylo_study_flashcards.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194124",
+      "remote_name": "restore_calendar_events",
+      "statement_array_elements": 1,
+      "remote_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d",
+      "remote_sha256": "0af888dae3fd7237fd4e95b8230fe8844313e8ae03d743b4eb7be827786bc703",
+      "matching_local_files": [
+        "20261112173500_eylo_calendar_events.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194126",
+      "remote_name": "restore_research_dataset_catalog",
+      "statement_array_elements": 1,
+      "remote_md5": "0e6dfe58a7faa5dcca701e65d130ff5c",
+      "remote_sha256": "127b102ef59c0925b5326dd7ec9b24916d3573f542c178d3fd8cd690f505ea52",
+      "matching_local_files": [
+        "20261115090000_research_dataset_catalog.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194209",
+      "remote_name": "restore_canonical_learning_time",
+      "statement_array_elements": 1,
+      "remote_md5": "2d258ad56c9b74e364a63a36ca257411",
+      "remote_sha256": "1b79e4f07b03267558d68d4459da2546cd1a7d8d7d5734b88e49869a7186dee1",
+      "matching_local_files": [
+        "20261113062923_canonical_learning_time.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194212",
+      "remote_name": "restore_workspace_activity_history",
+      "statement_array_elements": 1,
+      "remote_md5": "0d633c96e2b82789a4455a5fd8929bb3",
+      "remote_sha256": "b3011694afd09cd2f8d852bf6ea027eb01630ca7f922a1203b12a690420dae4c",
+      "matching_local_files": [
+        "20261112181000_eylo_activity_history.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194215",
+      "remote_name": "restore_workspace_search",
+      "statement_array_elements": 1,
+      "remote_md5": "4431d31d01d2ba4f862ca40ca12d2ba1",
+      "remote_sha256": "74c9eba963b8b433e0fabe486103fd92a68bdd595479a6fd436808e14c74d30b",
+      "matching_local_files": [
+        "20261112183722_universal_workspace_search.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194217",
+      "remote_name": "restore_private_file_search",
+      "statement_array_elements": 1,
+      "remote_md5": "6c445dd41bc6605099979691459ad2e4",
+      "remote_sha256": "3a0c0f4867a9799ed60ffef9d6597b9c28e8a20dfbc811f4c4846b26299713fc",
+      "matching_local_files": [
+        "20261112200000_private_file_search.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261115194359",
+      "remote_name": "restore_time_tracker_pause_resume",
+      "statement_array_elements": 1,
+      "remote_md5": "144690d7664519f5be27d1c1a9b642ac",
+      "remote_sha256": "fb7c2a4883311062dfe1d8e2b1c604a4000fe2b290156c08596c9e6b11b425e8",
+      "matching_local_files": [
+        "20261115181809_time_tracker_pause_resume.sql"
+      ],
+      "historical_md5_matches": true
+    },
+    {
+      "remote_version": "20261129142052",
+      "remote_name": "scholarly_provider_coordination",
+      "statement_array_elements": 1,
+      "remote_md5": "7a498eb772e261f1877cf3dcb4d626e2",
+      "remote_sha256": "aefd33f4589ec8201245e95611e11294de455cc745c6f082b2687c5166e69d53",
+      "matching_local_files": [
+        "20261128145000_scholarly_provider_coordination.sql"
+      ],
+      "historical_md5_matches": false
+    },
+    {
+      "remote_version": "20261129142801",
+      "remote_name": "restore_eyra_conversations_snapshots_and_agent_ledger",
+      "statement_array_elements": 1,
+      "remote_md5": "aded143bebb6a67342b5c3a2b77f1877",
+      "remote_sha256": "1b638a03026959b8a1ab4ba1eaa3064509a329b5cadecc378c5b0156f7fbb405",
+      "matching_local_files": [],
+      "historical_md5_matches": false
+    },
+    {
+      "remote_version": "20261129143414",
+      "remote_name": "restore_grant_applications_and_meeting_participants",
+      "statement_array_elements": 1,
+      "remote_md5": "4e4c99cd61cdf37308251d8643ddb59f",
+      "remote_sha256": "d01cce92d2a87a3daa5b5bab3f8432af155c776be3cf08dfe8625bd666bee4f5",
+      "matching_local_files": [],
+      "historical_md5_matches": false
+    },
+    {
+      "remote_version": "20261129144150",
+      "remote_name": "restore_workspace_collaboration_and_developer_contracts",
+      "statement_array_elements": 1,
+      "remote_md5": "1404adb53041e6326e495b8d2984f68e",
+      "remote_sha256": "619e54e6252548ac766436603a30782f9120f31b1bc5d32a355779c07d0f98af",
+      "matching_local_files": [],
+      "historical_md5_matches": false
+    },
+    {
+      "remote_version": "20261129163111",
+      "remote_name": "index_uncovered_foreign_keys",
+      "statement_array_elements": 1,
+      "remote_md5": "49fd01c9abc12d37e2215d41498c0bb9",
+      "remote_sha256": "a34db2f2548cdd32d2d0042ca056314f67ec067d74449d757f30085c86861620",
+      "matching_local_files": [
+        "20261129163111_index_uncovered_foreign_keys.sql"
+      ],
+      "historical_md5_matches": false
+    },
+    {
+      "remote_version": "20261129163112",
+      "remote_name": "learning_lesson_progress_policy_qualification",
+      "statement_array_elements": 1,
+      "remote_md5": "188f0be254432691f1c43dca27fbc4dc",
+      "remote_sha256": "503cbfd822fbcda4bbe5d9ac2141760cec810098fe0795a3960b3622500923a2",
+      "matching_local_files": [
+        "20261129163112_learning_lesson_progress_policy_qualification.sql"
+      ],
+      "historical_md5_matches": false
+    }
+  ],
+  "limitations": [
+    "Unmatched entries require reconciliation; they are not presumed unapplied.",
+    "An exact digest match is text evidence, not proof of effective privileges, current schema state or functional acceptance.",
+    "The historical security-hardening divergence and three restoration bundles require separate statement-level review."
+  ]
+}

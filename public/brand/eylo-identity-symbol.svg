@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="148 325 400 400" role="img" aria-labelledby="title">
+  <title id="title">EYLO</title>
+  <rect x="148" y="325" width="400" height="400" rx="40" fill="#ffffff"/>
+  <defs>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00dce5"/><stop offset=".58" stop-color="#0087f5"/><stop offset="1" stop-color="#00d5e9"/></linearGradient>
+  </defs>
+  <path fill="url(#wing)" d="M180 385 326 503Q348 524 370 503L515 385 430 493Q409 518 384 534Q367 546 364 568L349 665 333 568Q330 546 313 534Q287 516 266 492Z"/>
+</svg>

@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-15",
+  "project_ref": "kbzjngpzxpniaumlupaa",
+  "local_source_commit": "07e51a9e99aca95cd329003aa32301f5d5bb952d",
+  "observation_mode": "read_only",
+  "remote_application_authorized": false,
+  "hosted_acceptance_proven": false,
+  "production_changes_made": false,
+  "method": "Locate candidate first-line anchors inside sole migration-history array elements using strpos; hash exact UTF-8 character slices with SHA-256 and compare reviewed local pins. Offsets are 1-based PostgreSQL character offsets. Remaining spans are independently hashed and classified by whitespace only. No raw SQL text exported.",
+  "bundles": [
+    {
+      "remote_version": "20261129142801",
+      "total_chars": 13160,
+      "classification": "exact_segments_and_whitespace_only",
+      "segments": [
+        {
+          "local_file": "20261113090000_eyra_conversations.sql",
+          "start_char": 1,
+          "chars": 4652,
+          "sha256": "8ec0bb81df8733471037609a93413e597c34aad2c7ab61c90eb7613fc9bb62cb"
+        },
+        {
+          "local_file": "20261113114924_eyra_conversation_snapshots.sql",
+          "start_char": 4655,
+          "chars": 2019,
+          "sha256": "e58b684da4e47de4bdf786bee7935b5ced70807a95c6a3161b828ac8c5c82a8a"
+        },
+        {
+          "local_file": "20261113120556_eyra_snapshot_retry_identity.sql",
+          "start_char": 6676,
+          "chars": 3086,
+          "sha256": "9a2eb1b5d9b6ddc025d7816a3edcf9350e022d4669c2d87a7a7460eb5599da42"
+        },
+        {
+          "local_file": "20261115233000_eyra_agent_runs.sql",
+          "start_char": 9764,
+          "chars": 3397,
+          "sha256": "99914aa4650382600f1c66513a3e0fe903a8d66385d4c7a9ee55837e7bd9aeee"
+        }
+      ],
+      "remaining_spans": [
+        {
+          "start_char": 4653,
+          "chars": 2,
+          "whitespace_only": true,
+          "sha256": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+        },
+        {
+          "start_char": 6674,
+          "chars": 2,
+          "whitespace_only": true,
+          "sha256": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+        },
+        {
+          "start_char": 9762,
+          "chars": 2,
+          "whitespace_only": true,
+          "sha256": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+        }
+      ]
+    },
+    {
+      "remote_version": "20261129143414",
+      "total_chars": 5669,
+      "classification": "partial_exact_segments_requires_review",
+      "segments": [
+        {
+          "local_file": "20261112090000_project_scoped_grant_applications.sql",
+          "start_char": 156,
+          "chars": 2405,
+          "sha256": "b92b4bf50228901eb46ff96bdad35f5905860b20e898991e798e1499554f02ea"
+        },
+        {
+          "local_file": "20261110_native_video_meetings.sql",
+          "start_char": 2563,
+          "chars": 2779,
+          "sha256": "36bf1d7df1925f8dddc4a8791db385181ae5686e28e2b8a8d310908421cbfced"
+        }
+      ],
+      "remaining_spans": [
+        {
+          "start_char": 1,
+          "chars": 155,
+          "whitespace_only": false,
+          "sha256": "ae1e914951f692b14eb8e9cc3da71288eb0eb242bd9e5676775e40f4f02456fd"
+        },
+        {
+          "start_char": 2561,
+          "chars": 2,
+          "whitespace_only": true,
+          "sha256": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+        },
+        {
+          "start_char": 5342,
+          "chars": 328,
+          "whitespace_only": false,
+          "sha256": "891e415ca9d78125c90186443b479e70411e890589284996c4c8c2098d2ef71f"
+        }
+      ]
+    },
+    {
+      "remote_version": "20261129144150",
+      "total_chars": 34129,
+      "classification": "partial_exact_segments_requires_review",
+      "segments": [
+        {
+          "local_file": "20261113180517_complete_workspace_products.sql",
+          "start_char": 1,
+          "chars": 27202,
+          "sha256": "708bbb6e369930543c6b49d4dd2e0609ea37382c1335ee38d3f93f46462772ab"
+        },
+        {
+          "local_file": "20261128141000_eylo_api_token_events.sql",
+          "start_char": 31713,
+          "chars": 2417,
+          "sha256": "07383da3a48bfd0ba12804424c76d597bf5638fc9daab37a86003a013fe1bfb3"
+        }
+      ],
+      "remaining_spans": [
+        {
+          "start_char": 27203,
+          "chars": 4510,
+          "whitespace_only": false,
+          "sha256": "1e07fba9ca591682db274008db369053122bf3b37bf936897397a93847915e0c"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Text identity does not establish current catalog state or authorize replay.",
+    "Non-whitespace spans are not classified as executable statements or harmless comments without further review.",
+    "The separate historical security-hardening divergence is unresolved."
+  ]
+}

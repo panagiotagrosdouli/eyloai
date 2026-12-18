@@ -21,7 +21,7 @@ export function EyraModeSelector({ activeMode, onChange, disabled = false }) {
           const active = activeMode === mode.id;
           return (
             <button
-              key={mode.id} type="button" disabled={disabled}
+              key={mode.id} type="button" disabled={disabled} data-eyra-mode={mode.id}
               onClick={() => onChange(mode.id)} aria-pressed={active}
               title={mode.prompt}
               className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${active

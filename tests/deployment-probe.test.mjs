@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { probeReleaseTarget } from '../src/lib/deployment-probe.mjs';
+import { probeReleaseTarget, probeScholarlyProviders } from '../src/lib/deployment-probe.mjs';
 const commit = 'a'.repeat(40);
 const flags = { ai: true, contact: true, billing: true, scheduled_monitoring: false, institution_analytics: false };
 function fetcher(overrides = {}) {
@@ -63,7 +63,9 @@ test('an old manifest and disabled billing cannot be promoted to source/provider
     fetcher: fetcher({ '/release.json': () => Response.json({ release: 'old label only' }), '/api/capabilities': () => Response.json({ ...flags, billing: false }) }) });
   assert.equal(result.decision, 'PROBE_FAILED');
   assert.equal(result.observed_manifest_sha, null);
-  assert.equal(result.configured_capabilities.billing, false);
+  assert.equal(result.configured_capabilities, null);
+  assert.equal(result.discovery_available, null);
+  assert.equal(result.smoke_attempted, false);
 });
 test('public probes reject embedded credentials and cap JSON responses instead of logging untrusted bodies', async () => {
   await assert.rejects(probeReleaseTarget({ baseUrl: 'https://user:password@preview.example.org', expectedCommit: commit, fetcher: fetcher() }), /without credentials/);
@@ -127,4 +129,125 @@ test('free beta smoke can omit billing but still checks other capabilities and d
   });
   assert.equal(noContact.decision, 'PROBE_FAILED');
   assert.ok(noContact.issues.some(issue => issue.includes('contact')));
+});
+
+test('all-source diagnostic distinguishes provider records from rate limits and HTTP 200 error bodies', async () => {
+  const calls = [];
+  const fallback = fetcher();
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async (url, options) => {
+      if (url.pathname !== '/api/discovery') return fallback(url, options);
+      const provider = url.searchParams.get('provider'); calls.push(provider);
+      assert.equal(url.searchParams.get('limit'), '1');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.method, undefined);
+      if (provider === 'crossref') return Response.json({ message: { items: [{ DOI: '10.1234/fixture', title: ['Fixture paper'] }] } });
+      if (provider === 'europe_pmc') return Response.json({ resultList: { result: [{ id: '123', title: 'Fixture paper' }] } });
+      if (provider === 'arxiv') return new Response('<feed><entry><id>https://arxiv.org/abs/1234</id><title>Fixture</title></entry></feed>', { headers: { 'content-type': 'application/atom+xml' } });
+      if (provider === 'semantic_scholar') return Response.json({ code: 'SOURCE_RATE_LIMITED', error: 'private-marker' }, { status: 429 });
+      return Response.json({ error: 'unavailable' });
+    } });
+  assert.equal(new Set(calls).size, 5);
+  assert.equal(calls.length, 5);
+  assert.equal(result.identity_verified, true);
+  assert.deepEqual(result.providers.map(row => row.outcome), ['no_verified_record', 'record_returned', 'record_returned', 'record_returned', 'unavailable']);
+  assert.equal(result.providers[4].code, 'SOURCE_RATE_LIMITED');
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.production_authorized, false);
+  assert.doesNotMatch(JSON.stringify(result), /private-marker/);
+});
+
+test('all-source diagnostic skips all providers on wrong deployment SHA', async () => {
+  const calls = [];
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async url => { calls.push(url.pathname); return Response.json({ git_commit: 'b'.repeat(40) }); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status']);
+  assert.equal(result.providers.length, 5);
+  assert.ok(result.providers.every(row => row.outcome === 'not_tested'));
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('all-source diagnostic cannot pass if the deployment changes during the sample', async () => {
+  let manifestReads = 0;
+  const result = await probeScholarlyProviders({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: async url => {
+      if (url.pathname === '/release.json') return Response.json({ git_commit: ++manifestReads === 1 ? commit : 'b'.repeat(40) });
+      if (url.pathname === '/api/deployment-status') return Response.json({ deployment_sha: commit, provenance_verified: true });
+      switch (url.searchParams.get('provider')) {
+        case 'openalex_works': return Response.json({ results: [{ id: 'W1', title: 'Paper' }] });
+        case 'crossref': return Response.json({ message: { items: [{ DOI: '10.1234/fixture', title: ['Paper'] }] } });
+        case 'europe_pmc': return Response.json({ resultList: { result: [{ id: '123', title: 'Paper' }] } });
+        case 'arxiv': return new Response('<feed><entry><id>1</id><title>Paper</title></entry></feed>', { headers: { 'content-type': 'application/atom+xml' } });
+        default: return Response.json({ data: [{ paperId: '1', title: 'Paper' }] });
+      }
+    } });
+  assert.ok(result.providers.every(row => row.outcome === 'record_returned'));
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('coordination failures keep their safe code in a public release probe', async () => {
+  for (const code of ['PROVIDER_COORDINATION_UNAVAILABLE', 'SOURCE_COORDINATION_DEFERRED']) {
+    const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+      fetcher: fetcher({ '/api/discovery': () => Response.json({ code, error: 'private-detail' }, { status: 503 }) }) });
+    assert.ok(result.issues.some(issue => issue.includes(code)));
+    assert.doesNotMatch(JSON.stringify(result), /private-detail/);
+  }
+});
+
+test('public probe distinguishes shared coordination, internal deferral and invalid upstream envelope without raw messages', async () => {
+  for (const [code,status] of [['PROVIDER_COORDINATION_UNAVAILABLE',503], ['SOURCE_COORDINATION_DEFERRED',429], ['INVALID_SOURCE_RESPONSE',502], ['UNRECOGNIZED_PRIVATE_CODE',503]]) {
+    const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+      fetcher: fetcher({ '/api/discovery': () => Response.json({ code, error: 'private-marker' }, { status }) }) });
+    assert.equal(result.decision, 'PROBE_FAILED');
+    assert.equal(result.discovery_available, false);
+    const serialized = JSON.stringify(result);
+    assert.equal(serialized.includes(code), code !== 'UNRECOGNIZED_PRIVATE_CODE');
+    assert.doesNotMatch(serialized, /private-marker/);
+  }
+});
+
+test('wrong initial SHA skips capability and discovery requests entirely', async () => {
+  const calls = [];
+  const fixture = fetcher({ '/release.json': () => Response.json({ git_commit: 'b'.repeat(40) }) });
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: (url, options) => { calls.push(url.pathname); return fixture(url, options); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status']);
+  assert.equal(result.smoke_attempted, false);
+  assert.equal(result.configured_capabilities, null);
+  assert.equal(result.discovery_available, null);
+  assert.equal(result.decision, 'PROBE_FAILED');
+});
+
+test('smoke cannot pass if deployment identity changes after the sample', async () => {
+  let manifestReads = 0;
+  const calls = [];
+  const fixture = fetcher({ '/release.json': () => Response.json({ git_commit: ++manifestReads === 1 ? commit : 'b'.repeat(40) }) });
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: (url, options) => { calls.push(url.pathname); return fixture(url, options); } });
+  assert.deepEqual(calls, ['/release.json', '/api/deployment-status', '/api/capabilities', '/api/discovery', '/release.json', '/api/deployment-status']);
+  assert.equal(result.smoke_attempted, true);
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.postflight_manifest_sha, 'b'.repeat(40));
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.production_authorized, false);
+});
+
+test('smoke cannot pass with unavailable postflight identity', async () => {
+  let reads = 0;
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: fetcher({ '/api/deployment-status': () => ++reads === 1
+      ? Response.json({ deployment_sha: commit, provenance_verified: true })
+      : Response.json({ error: 'private-marker' }, { status: 503 }) }) });
+  assert.equal(result.identity_verified, false);
+  assert.equal(result.decision, 'PROBE_FAILED');
+  assert.equal(result.endpoints.find(e => e.phase === 'postflight' && e.path === '/api/deployment-status').status, 503);
+  assert.doesNotMatch(JSON.stringify(result), /private-marker/);
+});
+
+test('a whitespace-only record ID and non-string expected SHA cannot pass smoke', async () => {
+  const result = await probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: commit,
+    fetcher: fetcher({ '/api/discovery': () => Response.json({ results: [{ id: ' ', title: 'Paper' }] }) }) });
+  assert.equal(result.decision, 'PROBE_FAILED');
+  await assert.rejects(probeReleaseTarget({ baseUrl: 'https://preview.example.org', expectedCommit: [commit], fetcher: fetcher() }), /exact reviewed commit/);
 });

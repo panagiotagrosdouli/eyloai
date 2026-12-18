@@ -42,3 +42,12 @@ test('signed-in researcher creates a project directly rather than returning to r
   assert.match(publicHome, /authStatus === 'authenticated' \? buildResearchWorkspacePath\(initialQuery\) : buildResearchWorkspaceSignupHref\(initialQuery\)/);
   assert.match(publicHome, /authStatus === 'authenticated' \? 'Create research project' : 'Save research'/);
 });
+
+test('Discover uses one account-aware project handoff for header, mobile and results actions', () => {
+  const source = readFileSync(new URL('../src/pages/PublicDiscovery.jsx', import.meta.url), 'utf8');
+  assert.match(source, /const workspaceHref = authStatus === 'authenticated' \? buildResearchWorkspacePath\(initialQuery\) : buildResearchWorkspaceSignupHref\(initialQuery\)/);
+  assert.equal((source.match(/to=\{workspaceHref\}/g) || []).length, 3);
+  assert.match(source, /sm:hidden"><Link to=\{workspaceHref\}/);
+  assert.match(source, /authStatus === 'authenticated' \? '\/home' : '\/'/);
+  assert.match(source, /authStatus === 'authenticated' \? 'Back to workspace' : 'Back to EYLO'/);
+});

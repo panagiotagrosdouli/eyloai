@@ -1,0 +1,804 @@
+{
+  "schema_version": 1,
+  "observed_date": "2026-12-15",
+  "audited_main": "c8639cc60d957d94cdbd9ba6c54f5042bd0f5db6",
+  "baseline_commit": "b44b2d4726bc3e92246139285fd6182f29789f29",
+  "scope": "Read-only registry SQL MD5 equality; unchanged blobs reuse historical digests; new blobs hashed from connector bytes. Not semantic equivalence.",
+  "remote_count": 25,
+  "local_count": 53,
+  "reused_hashes": 44,
+  "fresh_hashes": 9,
+  "status_counts": {
+    "VERSION_ALIAS_CANDIDATE": 19,
+    "SAME_NAME_DIFFERENT_CONTENT": 1,
+    "NO_CONTENT_MATCH": 3,
+    "EXACT": 2
+  },
+  "remote_inventory": [
+    {
+      "version": "20260817083110",
+      "name": "production_billing_entitlements",
+      "statement_count": 1,
+      "sql_md5": "0873007b008aebada77e111b44aa8c4b",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20260811053718_production_billing_entitlements.sql"
+      ],
+      "name_matches": [
+        "20260811053718_production_billing_entitlements.sql"
+      ]
+    },
+    {
+      "version": "20260817083217",
+      "name": "operational_services",
+      "statement_count": 1,
+      "sql_md5": "727a23c638b294eaca040281e71e8fe2",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20260817090000_operational_services.sql"
+      ],
+      "name_matches": [
+        "20260817090000_operational_services.sql"
+      ]
+    },
+    {
+      "version": "20260817083616",
+      "name": "security_hardening",
+      "statement_count": 1,
+      "sql_md5": "46518c869218662e544fc3b73b19bea0",
+      "status": "SAME_NAME_DIFFERENT_CONTENT",
+      "version_matches": [],
+      "content_matches": [],
+      "name_matches": [
+        "20260817090500_security_hardening.sql"
+      ]
+    },
+    {
+      "version": "20260817083711",
+      "name": "analytics_rpc_boundary",
+      "statement_count": 1,
+      "sql_md5": "c2baf96801794b0416236f3470a3a5c6",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20260817090600_analytics_rpc_boundary.sql"
+      ],
+      "name_matches": [
+        "20260817090600_analytics_rpc_boundary.sql"
+      ]
+    },
+    {
+      "version": "20260817083904",
+      "name": "analytics_smoke_verification",
+      "statement_count": 1,
+      "sql_md5": "bafa48399b73ec21e43dcd0a910e4009",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20260817090700_analytics_smoke_verification.sql"
+      ],
+      "name_matches": [
+        "20260817090700_analytics_smoke_verification.sql"
+      ]
+    },
+    {
+      "version": "20261115185428",
+      "name": "shared_discovery_quota",
+      "statement_count": 1,
+      "sql_md5": "8c93f94168a5f253fedd086c102478c6",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261113113010_shared_discovery_quota.sql"
+      ],
+      "name_matches": [
+        "20261113113010_shared_discovery_quota.sql"
+      ]
+    },
+    {
+      "version": "20261115191303",
+      "name": "bridge_legacy_workspace_schema",
+      "statement_count": 1,
+      "sql_md5": "b057ce99ca8e04454ac9e7ec183ba80a",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261115190203_bridge_legacy_workspace_schema.sql"
+      ],
+      "name_matches": [
+        "20261115190203_bridge_legacy_workspace_schema.sql"
+      ]
+    },
+    {
+      "version": "20261115192654",
+      "name": "eylo_life_tasks",
+      "statement_count": 1,
+      "sql_md5": "0df38d1ffe5daf10834d0c5b79a68641",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112161818_eylo_life_tasks.sql"
+      ],
+      "name_matches": [
+        "20261112161818_eylo_life_tasks.sql"
+      ]
+    },
+    {
+      "version": "20261115192808",
+      "name": "eylo_life_goals_milestones",
+      "statement_count": 1,
+      "sql_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112163010_eylo_life_goals_milestones.sql"
+      ],
+      "name_matches": [
+        "20261112163010_eylo_life_goals_milestones.sql"
+      ]
+    },
+    {
+      "version": "20261115193737",
+      "name": "restore_missing_eylo_files_and_versions",
+      "statement_count": 1,
+      "sql_md5": "084af8eaa193f77be8a55d465f6b13ab",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112190430_eylo_files.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194119",
+      "name": "restore_private_notes",
+      "statement_count": 1,
+      "sql_md5": "185bfe5c1363367ab89b3bf65a0c99a3",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112154425_private_notes.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194121",
+      "name": "restore_study_flashcards",
+      "statement_count": 1,
+      "sql_md5": "089a8e7f04d5c6ed6731b310e2c6252a",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112165449_eylo_study_flashcards.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194124",
+      "name": "restore_calendar_events",
+      "statement_count": 1,
+      "sql_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112173500_eylo_calendar_events.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194126",
+      "name": "restore_research_dataset_catalog",
+      "statement_count": 1,
+      "sql_md5": "0e6dfe58a7faa5dcca701e65d130ff5c",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261115090000_research_dataset_catalog.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194209",
+      "name": "restore_canonical_learning_time",
+      "statement_count": 1,
+      "sql_md5": "2d258ad56c9b74e364a63a36ca257411",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261113062923_canonical_learning_time.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194212",
+      "name": "restore_workspace_activity_history",
+      "statement_count": 1,
+      "sql_md5": "0d633c96e2b82789a4455a5fd8929bb3",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112181000_eylo_activity_history.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194215",
+      "name": "restore_workspace_search",
+      "statement_count": 1,
+      "sql_md5": "4431d31d01d2ba4f862ca40ca12d2ba1",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112183722_universal_workspace_search.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194217",
+      "name": "restore_private_file_search",
+      "statement_count": 1,
+      "sql_md5": "6c445dd41bc6605099979691459ad2e4",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261112200000_private_file_search.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261115194359",
+      "name": "restore_time_tracker_pause_resume",
+      "statement_count": 1,
+      "sql_md5": "144690d7664519f5be27d1c1a9b642ac",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261115181809_time_tracker_pause_resume.sql"
+      ],
+      "name_matches": []
+    },
+    {
+      "version": "20261129142052",
+      "name": "scholarly_provider_coordination",
+      "statement_count": 1,
+      "sql_md5": "7a498eb772e261f1877cf3dcb4d626e2",
+      "status": "VERSION_ALIAS_CANDIDATE",
+      "version_matches": [],
+      "content_matches": [
+        "20261128145000_scholarly_provider_coordination.sql"
+      ],
+      "name_matches": [
+        "20261128145000_scholarly_provider_coordination.sql"
+      ]
+    },
+    {
+      "version": "20261129142801",
+      "name": "restore_eyra_conversations_snapshots_and_agent_ledger",
+      "statement_count": 1,
+      "sql_md5": "aded143bebb6a67342b5c3a2b77f1877",
+      "status": "NO_CONTENT_MATCH",
+      "version_matches": [],
+      "content_matches": [],
+      "name_matches": []
+    },
+    {
+      "version": "20261129143414",
+      "name": "restore_grant_applications_and_meeting_participants",
+      "statement_count": 1,
+      "sql_md5": "4e4c99cd61cdf37308251d8643ddb59f",
+      "status": "NO_CONTENT_MATCH",
+      "version_matches": [],
+      "content_matches": [],
+      "name_matches": []
+    },
+    {
+      "version": "20261129144150",
+      "name": "restore_workspace_collaboration_and_developer_contracts",
+      "statement_count": 1,
+      "sql_md5": "1404adb53041e6326e495b8d2984f68e",
+      "status": "NO_CONTENT_MATCH",
+      "version_matches": [],
+      "content_matches": [],
+      "name_matches": []
+    },
+    {
+      "version": "20261129163111",
+      "name": "index_uncovered_foreign_keys",
+      "statement_count": 1,
+      "sql_md5": "49fd01c9abc12d37e2215d41498c0bb9",
+      "status": "EXACT",
+      "version_matches": [
+        "20261129163111_index_uncovered_foreign_keys.sql"
+      ],
+      "content_matches": [
+        "20261129163111_index_uncovered_foreign_keys.sql"
+      ],
+      "name_matches": [
+        "20261129163111_index_uncovered_foreign_keys.sql"
+      ]
+    },
+    {
+      "version": "20261129163112",
+      "name": "learning_lesson_progress_policy_qualification",
+      "statement_count": 1,
+      "sql_md5": "188f0be254432691f1c43dca27fbc4dc",
+      "status": "EXACT",
+      "version_matches": [
+        "20261129163112_learning_lesson_progress_policy_qualification.sql"
+      ],
+      "content_matches": [
+        "20261129163112_learning_lesson_progress_policy_qualification.sql"
+      ],
+      "name_matches": [
+        "20261129163112_learning_lesson_progress_policy_qualification.sql"
+      ]
+    }
+  ],
+  "local_inventory": [
+    {
+      "filename": "20260803_eylo_core_entities.sql",
+      "version": "20260803",
+      "blob_sha": "b73e239c57b53f6409bfd4882df78887184d6495",
+      "sql_md5": "6efd3572c614c15f117ba55ec4d28f8b",
+      "bytes": 2737,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260803_eylo_monitoring_entities.sql",
+      "version": "20260803",
+      "blob_sha": "93aa5676379e6a00479a2c902b0791d6a08ebf6e",
+      "sql_md5": "600e9a772f0fbadb5550b6b39a5c5b46",
+      "bytes": 1732,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260811053718_production_billing_entitlements.sql",
+      "version": "20260811053718",
+      "blob_sha": "b9257b7bde2590d60b16eddaec53e688747608aa",
+      "sql_md5": "0873007b008aebada77e111b44aa8c4b",
+      "bytes": 6465,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260817090000_operational_services.sql",
+      "version": "20260817090000",
+      "blob_sha": "c120fdf72cd90ff77d393ab2ebe5d21cf04a7542",
+      "sql_md5": "727a23c638b294eaca040281e71e8fe2",
+      "bytes": 7649,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260817090500_security_hardening.sql",
+      "version": "20260817090500",
+      "blob_sha": "4877434c0bc846747f7e218f8a12f5fbcc2fb1b8",
+      "sql_md5": "4e15258714896ad570cd845967c4e65c",
+      "bytes": 2760,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260817090600_analytics_rpc_boundary.sql",
+      "version": "20260817090600",
+      "blob_sha": "1b788206a5501aa9d09100ab918c70400e18fa1b",
+      "sql_md5": "c2baf96801794b0416236f3470a3a5c6",
+      "bytes": 3521,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260817090700_analytics_smoke_verification.sql",
+      "version": "20260817090700",
+      "blob_sha": "69da46a1e4206439df1212befd655cece8bd9ad7",
+      "sql_md5": "bafa48399b73ec21e43dcd0a910e4009",
+      "bytes": 624,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20260817091000_scheduled_monitoring.sql",
+      "version": "20260817091000",
+      "blob_sha": "ee8b47340cb07ff6bc60f057e5a937e56beb34f6",
+      "sql_md5": "81d31466999f5d2f3a97d954e537a73b",
+      "bytes": 2271,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261017090000_monitoring_discovery_uniqueness.sql",
+      "version": "20261017090000",
+      "blob_sha": "f08917156e2adef2492b4814e5ac076d8cc36b8d",
+      "sql_md5": "8e6b97fadeb542dc9fa63a6c3e9b3618",
+      "bytes": 984,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261110_native_video_meetings.sql",
+      "version": "20261110",
+      "blob_sha": "8333d16e83ed7a18cefc728a41e84d3d73e45c9a",
+      "sql_md5": "46a5aaabf91010486028cc27c6c06f58",
+      "bytes": 2779,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112090000_project_scoped_grant_applications.sql",
+      "version": "20261112090000",
+      "blob_sha": "4872006ddbfa70e17cb99954f1e5944f7b00bbd9",
+      "sql_md5": "e2b0f7f8fc77ac78b013a169c375a1dc",
+      "bytes": 2405,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112091000_saved_paper_identity_uniqueness.sql",
+      "version": "20261112091000",
+      "blob_sha": "a16680b2f880b5a8ca92a3c63a6995bdbe189854",
+      "sql_md5": "89df5b7e9868e908fecd407f9abe4922",
+      "bytes": 1845,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112154425_private_notes.sql",
+      "version": "20261112154425",
+      "blob_sha": "b6b8eeccc659b8fcea876de5b56863d6e7867dc9",
+      "sql_md5": "185bfe5c1363367ab89b3bf65a0c99a3",
+      "bytes": 6965,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112161818_eylo_life_tasks.sql",
+      "version": "20261112161818",
+      "blob_sha": "41f6827d894ec31db5f6cc242008f0e8fb6cde0a",
+      "sql_md5": "0df38d1ffe5daf10834d0c5b79a68641",
+      "bytes": 8261,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112163010_eylo_life_goals_milestones.sql",
+      "version": "20261112163010",
+      "blob_sha": "01c48155cb0030ab6fe1ce8e67b54006920e477e",
+      "sql_md5": "2207aa457868ea4a4dcc8f0b0e6da6a4",
+      "bytes": 6803,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112165449_eylo_study_flashcards.sql",
+      "version": "20261112165449",
+      "blob_sha": "390a04955954f2fc62f72752976b8b82867b80f0",
+      "sql_md5": "089a8e7f04d5c6ed6731b310e2c6252a",
+      "bytes": 7678,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112173500_eylo_calendar_events.sql",
+      "version": "20261112173500",
+      "blob_sha": "fe1b9784c05294de8040d73bc1a39644ce3ad0b6",
+      "sql_md5": "e8f5b1d77a6c24d7ef6a7a46f09ffc7d",
+      "bytes": 3543,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112181000_eylo_activity_history.sql",
+      "version": "20261112181000",
+      "blob_sha": "6c34dfc8516a70902da8afd7f543da351c0d1d51",
+      "sql_md5": "0d633c96e2b82789a4455a5fd8929bb3",
+      "bytes": 4142,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112183722_universal_workspace_search.sql",
+      "version": "20261112183722",
+      "blob_sha": "d175ff1aa379b622136047de30b61d95fe1b21d8",
+      "sql_md5": "4431d31d01d2ba4f862ca40ca12d2ba1",
+      "bytes": 4066,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112190430_eylo_files.sql",
+      "version": "20261112190430",
+      "blob_sha": "ed923c259b3e9039160282c52bd729fac27503f5",
+      "sql_md5": "084af8eaa193f77be8a55d465f6b13ab",
+      "bytes": 5030,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261112200000_private_file_search.sql",
+      "version": "20261112200000",
+      "blob_sha": "3982c4ab8b12ebed3472819281a69ee76a245927",
+      "sql_md5": "6c445dd41bc6605099979691459ad2e4",
+      "bytes": 2767,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113062923_canonical_learning_time.sql",
+      "version": "20261113062923",
+      "blob_sha": "6ed9d36d92371a93a7c438ad87371d7fb806ce5a",
+      "sql_md5": "2d258ad56c9b74e364a63a36ca257411",
+      "bytes": 30616,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113090000_eyra_conversations.sql",
+      "version": "20261113090000",
+      "blob_sha": "854651ecb01401b7907bbd0bf9a97cccfd38ca59",
+      "sql_md5": "b16c148b7f8b2a2135670725cec67a8d",
+      "bytes": 4652,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113113010_shared_discovery_quota.sql",
+      "version": "20261113113010",
+      "blob_sha": "a0866d0554b9a46f53deb82e0041ca3994bf07e2",
+      "sql_md5": "8c93f94168a5f253fedd086c102478c6",
+      "bytes": 3178,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113114924_eyra_conversation_snapshots.sql",
+      "version": "20261113114924",
+      "blob_sha": "b5d390c28e3424128937feedd1285c57913a94f2",
+      "sql_md5": "1ce6c1296fc757e09f32dd14257bd74e",
+      "bytes": 2019,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113120556_eyra_snapshot_retry_identity.sql",
+      "version": "20261113120556",
+      "blob_sha": "7586642c5b8bd32186219b2cb9a53b5808788946",
+      "sql_md5": "390e2ef2f839ea838ffdf4a1e22e7b39",
+      "bytes": 3086,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261113180517_complete_workspace_products.sql",
+      "version": "20261113180517",
+      "blob_sha": "c5d339543de558260ad63650335498e2f7fb9640",
+      "sql_md5": "f75cd61472a50db7c1b739eb41a9d2af",
+      "bytes": 27202,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261114063216_account_deletion_lifecycle.sql",
+      "version": "20261114063216",
+      "blob_sha": "c7cebc2681916bb88ae59907a0f17f1b3f5a27f4",
+      "sql_md5": "97cf6e47ccbdf02eec75bbecf7ec8465",
+      "bytes": 12689,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261115090000_research_dataset_catalog.sql",
+      "version": "20261115090000",
+      "blob_sha": "bbe00649d68eadf23809097f2db83d69ed77b608",
+      "sql_md5": "0e6dfe58a7faa5dcca701e65d130ff5c",
+      "bytes": 3867,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261115181809_time_tracker_pause_resume.sql",
+      "version": "20261115181809",
+      "blob_sha": "8c22f40fc595035e07093ba6756f78ea3e52e005",
+      "sql_md5": "144690d7664519f5be27d1c1a9b642ac",
+      "bytes": 5686,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261115190203_bridge_legacy_workspace_schema.sql",
+      "version": "20261115190203",
+      "blob_sha": "e3618c636c0fe9de479504fb77b04c949daa6be5",
+      "sql_md5": "b057ce99ca8e04454ac9e7ec183ba80a",
+      "bytes": 5952,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261115191510_workspace_timestamp_support.sql",
+      "version": "20261115191510",
+      "blob_sha": "8cebc4a47dfaf9e9cd90e5153cbef1554664457e",
+      "sql_md5": "cd0ae74987be6fbd2ff284e83eef6744",
+      "bytes": 484,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261115233000_eyra_agent_runs.sql",
+      "version": "20261115233000",
+      "blob_sha": "90089c547f0f583b21e76da334a5cc76e3597528",
+      "sql_md5": "1894dafb6692c038d2c2bb856c7df695",
+      "bytes": 3397,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261128141000_eylo_api_token_events.sql",
+      "version": "20261128141000",
+      "blob_sha": "d15ba7b036c5a1fefcee924a35a222e1e947f2c4",
+      "sql_md5": "6d49dd251bb0f253856fbed4ac785aea",
+      "bytes": 2417,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261128145000_scholarly_provider_coordination.sql",
+      "version": "20261128145000",
+      "blob_sha": "0a9d7a076b34ac2be77a3fc1be6422be756b9e73",
+      "sql_md5": "7a498eb772e261f1877cf3dcb4d626e2",
+      "bytes": 9686,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261128152000_auth_account_cascade_privileges.sql",
+      "version": "20261128152000",
+      "blob_sha": "3704005a6e85b12741327d3030773a25f11bfc9a",
+      "sql_md5": "e8fc1e582ed033b7a875f5106c922874",
+      "bytes": 3648,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261128170000_auth_account_cascade_key_reads.sql",
+      "version": "20261128170000",
+      "blob_sha": "55cb5564977006c0c389f318486dac8e3b684545",
+      "sql_md5": "3fd9d9f7447111af06534ee665363eab",
+      "bytes": 2932,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261128180000_auth_cascade_skip_project_unlink.sql",
+      "version": "20261128180000",
+      "blob_sha": "a606ce7e615fdef4428cb92d5babf124d4644a00",
+      "sql_md5": "e6196ba5b7ae49fdef9d47055f1fbd9d",
+      "bytes": 2206,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261129163111_index_uncovered_foreign_keys.sql",
+      "version": "20261129163111",
+      "blob_sha": "dfa6a76bfcb98a7e4e0c343b2de7d65e6bf20069",
+      "sql_md5": "49fd01c9abc12d37e2215d41498c0bb9",
+      "bytes": 1615,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261129163112_learning_lesson_progress_policy_qualification.sql",
+      "version": "20261129163112",
+      "blob_sha": "884fe81a64e3332f65c428ef6c3c7457d9a030af",
+      "sql_md5": "188f0be254432691f1c43dca27fbc4dc",
+      "bytes": 1121,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261130100000_atomic_workflows.sql",
+      "version": "20261130100000",
+      "blob_sha": "f1a6cccde2e7d9bead7f81f10dcb80fdaa5457f3",
+      "sql_md5": "0c7fc91aeb6de6915783eb7cceaf13cf",
+      "bytes": 7837,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261130113000_atomic_research_project.sql",
+      "version": "20261130113000",
+      "blob_sha": "28945508cc56cbf9912f41706a811f091b0a6601",
+      "sql_md5": "543ef59f89cffff032cff89cb476a1da",
+      "bytes": 2968,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261201193000_billing_webhook_owner_binding.sql",
+      "version": "20261201193000",
+      "blob_sha": "fd8e1a6ec1c487ec8b6b9b8dae830622fd67d74d",
+      "sql_md5": "d88796cfa8934af684eec8a9fbd16218",
+      "bytes": 6681,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261202120000_eyra_explicit_memory.sql",
+      "version": "20261202120000",
+      "blob_sha": "f78118708c08d37bcbddb7de7f04cbcf4d8f8ab3",
+      "sql_md5": "a316d2ba223112ea94fc8b6665791014",
+      "bytes": 8857,
+      "hash_source": "historical fingerprint, identical Git blob at baseline commit"
+    },
+    {
+      "filename": "20261203123000_analytics_canonical_profiles.sql",
+      "version": "20261203123000",
+      "blob_sha": "53fb49ea4ce4dff74343f83e7ab8cf485cc92ec3",
+      "sql_md5": "ca87812b9e26f42b151e045fd0bcfc6e",
+      "bytes": 4867,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261203220000_eyra_memory_update_consent.sql",
+      "version": "20261203220000",
+      "blob_sha": "b67798aa32269fbe2d7d50218c768d3fd6c66eeb",
+      "sql_md5": "c86e3fb04208254adcf91e262d78e9b3",
+      "bytes": 542,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204073400_cover_remaining_foreign_keys.sql",
+      "version": "20261204073400",
+      "blob_sha": "726a52febe88777154dc40353a85138a2217e309",
+      "sql_md5": "2ed79cce2f7219469d9d9880c0b30c55",
+      "bytes": 691,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204150000_peer_review_authorization_and_revisions.sql",
+      "version": "20261204150000",
+      "blob_sha": "7ce0a22d519256b592c6302ff0614231d8f6df40",
+      "sql_md5": "3685255d978246633e0885dc8ea3e8ad",
+      "bytes": 7431,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204170000_personalized_onboarding_goals.sql",
+      "version": "20261204170000",
+      "blob_sha": "982814c03d09a1bc2d0e503bf7337871d974a9b0",
+      "sql_md5": "cb4a53c85b14e3d0da32671551434eea",
+      "bytes": 2176,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204190000_universal_learning_search.sql",
+      "version": "20261204190000",
+      "blob_sha": "4ee026bb23f4e68654df3ec1bc2ec069dae43cfa",
+      "sql_md5": "35dc3b7ec6000c8c1dbb4fec7bc39f81",
+      "bytes": 4572,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204200000_supervision_first_revision_validation.sql",
+      "version": "20261204200000",
+      "blob_sha": "ecc8d11b23638f85201594fc167b6b1ec8f9cba9",
+      "sql_md5": "2b37bb58cf68dd2619ed49bf340786fb",
+      "bytes": 1689,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261204210000_supervision_idempotent_submission.sql",
+      "version": "20261204210000",
+      "blob_sha": "6637432a1b9500d80a214aafdb69a8a07df3956a",
+      "sql_md5": "753064853fe46e8237367067e72af936",
+      "bytes": 2259,
+      "hash_source": "fresh connector bytes"
+    },
+    {
+      "filename": "20261214212000_auth_membership_peer_cascade.sql",
+      "version": "20261214212000",
+      "blob_sha": "7ee6dddd12e8826a1437d48c29479f6856468ad8",
+      "sql_md5": "cd25a3067c80baa62954a831544ffc14",
+      "bytes": 1488,
+      "hash_source": "fresh connector bytes"
+    }
+  ],
+  "local_without_content_match": [
+    "20260803_eylo_core_entities.sql",
+    "20260803_eylo_monitoring_entities.sql",
+    "20260817090500_security_hardening.sql",
+    "20260817091000_scheduled_monitoring.sql",
+    "20261017090000_monitoring_discovery_uniqueness.sql",
+    "20261110_native_video_meetings.sql",
+    "20261112090000_project_scoped_grant_applications.sql",
+    "20261112091000_saved_paper_identity_uniqueness.sql",
+    "20261113090000_eyra_conversations.sql",
+    "20261113114924_eyra_conversation_snapshots.sql",
+    "20261113120556_eyra_snapshot_retry_identity.sql",
+    "20261113180517_complete_workspace_products.sql",
+    "20261114063216_account_deletion_lifecycle.sql",
+    "20261115191510_workspace_timestamp_support.sql",
+    "20261115233000_eyra_agent_runs.sql",
+    "20261128141000_eylo_api_token_events.sql",
+    "20261128152000_auth_account_cascade_privileges.sql",
+    "20261128170000_auth_account_cascade_key_reads.sql",
+    "20261128180000_auth_cascade_skip_project_unlink.sql",
+    "20261130100000_atomic_workflows.sql",
+    "20261130113000_atomic_research_project.sql",
+    "20261201193000_billing_webhook_owner_binding.sql",
+    "20261202120000_eyra_explicit_memory.sql",
+    "20261203123000_analytics_canonical_profiles.sql",
+    "20261203220000_eyra_memory_update_consent.sql",
+    "20261204073400_cover_remaining_foreign_keys.sql",
+    "20261204150000_peer_review_authorization_and_revisions.sql",
+    "20261204170000_personalized_onboarding_goals.sql",
+    "20261204190000_universal_learning_search.sql",
+    "20261204200000_supervision_first_revision_validation.sql",
+    "20261204210000_supervision_idempotent_submission.sql",
+    "20261214212000_auth_membership_peer_cascade.sql"
+  ],
+  "duplicate_local_versions": [
+    "20260803"
+  ],
+  "remote_application_authorized": false,
+  "schema_equivalence_verified": false
+}

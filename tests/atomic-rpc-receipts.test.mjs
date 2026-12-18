@@ -67,10 +67,29 @@ test('non-recurring task receipts require completion and no next record', () => 
 test('research project receipts match project owner, fields and every linked paper', () => {
   const receipt = {
     project: { id: '30000000-0000-4000-8000-000000000001', user_id: owner, data: { title: 'Protocol', goal: 'Test outcomes', status: 'active' } },
-    papers: [{ id: '40000000-0000-4000-8000-000000000001', user_id: owner, data: { id: '40000000-0000-4000-8000-000000000001', project_id: '30000000-0000-4000-8000-000000000001', project_title: 'Protocol' } }],
+    papers: [{ id: '40000000-0000-4000-8000-000000000001', user_id: owner, data: { id: '40000000-0000-4000-8000-000000000001', project_id: '30000000-0000-4000-8000-000000000001', project_title: 'Protocol', title: 'Source paper', abstract: 'Original abstract' } }],
   };
-  const options = { ownerId: owner, payload: { title: 'Protocol', goal: 'Test outcomes' }, paperIds: ['40000000-0000-4000-8000-000000000001'] };
+  receipt.project.data.eyra_analysis = 'Reviewed analysis';
+  receipt.project.data.evidence_papers = structuredClone(receipt.papers);
+  const options = { ownerId: owner, payload: { title: 'Protocol', goal: 'Test outcomes', eyra_analysis: 'Reviewed analysis' }, paperIds: ['40000000-0000-4000-8000-000000000001'] };
   assert.equal(requireResearchProjectReceipt(receipt, options), receipt);
+  for (const mutate of [
+    data => { data.project.data.eyra_analysis = 'Wrong analysis'; },
+    data => { delete data.project.data.evidence_papers; },
+    data => { data.project.data.evidence_papers = []; },
+    data => { data.project.data.evidence_papers[0].user_id = 'user-b'; },
+    data => { data.project.data.evidence_papers[0].data.project_id = 'other'; },
+    data => { data.project.data.evidence_papers[0].data.title = 'Forged title'; },
+    data => { data.project.data.evidence_papers[0].data.abstract = 'Forged abstract'; },
+  ]) {
+    const bad = structuredClone(receipt);
+    mutate(bad);
+    assert.throws(() => requireResearchProjectReceipt(bad, options), { code: 'RPC_RECEIPT_INVALID' });
+  }
+  const reordered = structuredClone(receipt);
+  const embeddedData = reordered.project.data.evidence_papers[0].data;
+  reordered.project.data.evidence_papers[0].data = Object.fromEntries(Object.entries(embeddedData).reverse());
+  assert.equal(requireResearchProjectReceipt(reordered, options), reordered);
   const foreign = structuredClone(receipt);
   foreign.papers[0].user_id = 'user-b';
   assert.throws(() => requireResearchProjectReceipt(foreign, options), error => error.code === 'ENTITY_OWNER_MISMATCH');
@@ -115,4 +134,29 @@ test('monthly recurring receipts preserve calendar month-end and reject inconsis
     mutate(bad);
     assert.throws(() => requireRecurringTaskReceipt(bad, { taskId, ownerId: owner }), { code: 'RPC_RECEIPT_INVALID' });
   }
+});
+
+test('atomic RPC receipts fail closed when the caller has no explicit account identity', () => {
+  const invite = {
+    invite: { id: 'invite-1', team_id: 'team-1', status: 'joined' },
+    member: { id: '50000000-0000-4000-8000-000000000001', team_id: 'team-1', role: 'member' },
+  };
+  const taskId = '10000000-0000-4000-8000-000000000001';
+  const task = { completed: { id: taskId, data: { status: 'done' } }, next: null };
+  const project = { project: { id: '30000000-0000-4000-8000-000000000001', data: {} }, papers: [] };
+  for (const ownerId of [undefined, null, '', ' ', ' padded ', 42]) {
+    assert.throws(() => requireAcceptedTeamInviteReceipt(invite, {
+      inviteId: 'invite-1', teamId: 'team-1', recipientId: ownerId,
+    }), { code: 'ENTITY_OWNER_MISMATCH' });
+    assert.throws(() => requireRecurringTaskReceipt(task, { taskId, ownerId }), { code: 'ENTITY_OWNER_MISMATCH' });
+    assert.throws(() => requireResearchProjectReceipt(project, { ownerId }), { code: 'ENTITY_OWNER_MISMATCH' });
+  }
+});
+
+test('team receipt requires explicit expected invitation and team identities', () => {
+  const receipt = {
+    invite: { recipient_id: owner, status: 'joined' },
+    member: { id: '50000000-0000-4000-8000-000000000001', user_id: owner, role: 'member' },
+  };
+  assert.throws(() => requireAcceptedTeamInviteReceipt(receipt, { recipientId: owner }), { code: 'RPC_RECEIPT_INVALID' });
 });
