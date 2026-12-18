@@ -4,7 +4,9 @@ import {readFileSync} from 'node:fs';
 const read = path => readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 test('history requests carry initiating account and bounded cancellation',()=>{
  const history=read('lib/eyra-history.js'),ui=read('components/eyra/EyraCommandCenter.jsx');
- assert.match(history,/session.user.id !== expectedOwnerId/);
+ assert.match(history,/sessionRequest\(url, init/);
+ assert.match(history,/invalidateAuthentication, expectedUserId/);
+ assert.match(read('lib/auth/sessionRequest.mjs'),/ownerId !== expectedUserId/);
  assert.match(history,/AbortSignal.timeout\(15000\)/);
  assert.match(ui,/saveEyraConversation\(title, conversationMessages, identity.id, owner\)/);
 });

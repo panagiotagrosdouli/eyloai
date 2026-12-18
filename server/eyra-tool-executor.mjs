@@ -1,7 +1,19 @@
+import { verifyApprovedWriteRow } from './eyra-approved-write-row.mjs';
 import { billingActive } from './eyra-auth-boundary.mjs';
 import { usageState } from './eyra-usage-boundary.mjs';
 import { validatedEyraToolArguments, boundedJsonResponse } from './eyra-tool-contract.mjs';
 import { UUID as RUN_UUID } from './eyra-run-ledger.mjs';
+import { validateMemorySearchRows } from './eyra-memory-retrieval.mjs';
+
+// Reuse the bounded reader before interpreting external provider metadata.
+// Five search results may include large reference lists; fail closed above 1 MiB.
+async function readCrossrefMetadata(response) {
+  try {
+    return await boundedJsonResponse(response, 1_048_576);
+  } catch {
+    throw new Error('Crossref metadata was unreadable or exceeded its safety budget.');
+  }
+}
 
 /** Owner-scoped agent tools. Writes retain explicit server-side permission checks. */
 function entityFromRow(row) {
@@ -55,7 +67,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!upstream.ok) throw new Error('Crossref search is unavailable.');
-    const response = await upstream.json();
+    const response = await readCrossrefMetadata(upstream);
     if (!Array.isArray(response?.message?.items)) throw new Error('Crossref returned invalid search data.');
     const records = response.message.items.slice(0, 5).flatMap(item => {
       const doi = typeof item.DOI === 'string' ? item.DOI.trim().toLowerCase() : '';
@@ -88,7 +100,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!sourceResponse.ok) throw new Error('Crossref could not retrieve this DOI.');
-    const payload = await sourceResponse.json();
+    const payload = await readCrossrefMetadata(sourceResponse);
     const metadata = payload?.message;
     if (typeof metadata?.DOI !== 'string' || metadata.DOI.toLowerCase() !== doi) {
       throw new Error('Crossref returned inconsistent DOI metadata.');
@@ -111,6 +123,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
     };
   }
   const url = `${identity.supabaseUrl}/rest/v1/projects`;
+  const exactApproval = identity.exactFieldApproval === true;
+  const writeFields = exactApproval ? 'id,user_id,data,created_date,updated_date' : 'id,data,created_date,updated_date';
   const headers = {
     apikey: identity.publicKey,
     authorization: identity.bearer,
@@ -238,22 +252,8 @@ export async function executeProjectTool(name, rawArguments, identity) {
     });
     if (!upstream.ok) throw new Error('Consented EYRA memory is unavailable. Check memory settings and try again.');
     const rows = await boundedJsonResponse(upstream);
-    if (!Array.isArray(rows) || rows.length > 5) throw new Error('EYRA memory search returned invalid results.');
-    return rows.map(row => {
-      if (!RUN_UUID.test(row?.id || '')
-        || !['preference', 'interest', 'goal', 'project_context', 'other'].includes(row.category)
-        || row.provenance !== 'user_asserted' || typeof row.content !== 'string'
-        || row.content.length > 2000 || !Number.isFinite(row.relevance)
-        || !Number.isFinite(Date.parse(row.expires_at))) {
-        throw new Error('EYRA memory search returned an invalid record.');
-      }
-      return {
-        id: row.id, category: row.category, content: row.content,
-        provenance: 'user_asserted_not_verified_scientific_evidence',
-        relevance: Math.max(0, Math.min(1, row.relevance)),
-        expires_at: row.expires_at,
-      };
-    });
+    // Keep user_asserted_not_verified_scientific_evidence distinct from publications.
+    return validateMemorySearchRows(rows);
   }
   if (name === 'time.list_entries') {
     const params = new URLSearchParams({
@@ -462,14 +462,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
       tasks: String(args.tasks || '').trim().slice(0, 6000),
       status: 'planning',
     };
-    const result = await fetch(`${url}?select=id,data,created_date,updated_date`, {
-      method: 'POST', headers,
+    const result = await fetch(`${url}?select=${writeFields}`, {
+      method: 'POST', headers, redirect: 'error',
       body: JSON.stringify({ user_id: identity.user.id, data: project }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!result.ok) throw new Error(`Project creation failed (${result.status}).`);
     const rows = await result.json();
-    const created = entityFromRow(Array.isArray(rows) ? rows[0] : null);
+    const created = entityFromRow(exactApproval ? verifyApprovedWriteRow(rows, identity.user.id, project) : Array.isArray(rows) ? rows[0] : null);
     if (created.title !== title) throw new Error('Project persistence could not be verified.');
     return { ...created, verified: true };
   }
@@ -494,7 +494,7 @@ export async function executeProjectTool(name, rawArguments, identity) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!sourceResponse.ok) throw new Error('Crossref could not verify this DOI. The paper was not saved.');
-    const sourcePayload = await sourceResponse.json();
+    const sourcePayload = await readCrossrefMetadata(sourceResponse);
     const metadata = sourcePayload?.message;
     if (typeof metadata?.DOI !== 'string' || metadata.DOI.trim().toLowerCase() !== doi) {
       throw new Error('Crossref returned a different DOI. The paper was not saved.');
@@ -507,10 +507,10 @@ export async function executeProjectTool(name, rawArguments, identity) {
 
     const papersUrl = `${identity.supabaseUrl}/rest/v1/saved_papers`;
     const duplicateQuery = new URLSearchParams({
-      select: 'id,data,created_date,updated_date',
+      select: writeFields,
       user_id: `eq.${identity.user.id}`,
       'data->>doi': `eq.${doi}`,
-      limit: '1',
+      limit: exactApproval ? '2' : '1',
     });
     const duplicateResponse = await fetch(`${papersUrl}?${duplicateQuery}`, {
       headers, cache: 'no-store', signal: AbortSignal.timeout(15_000),
@@ -518,7 +518,15 @@ export async function executeProjectTool(name, rawArguments, identity) {
     if (!duplicateResponse.ok) throw new Error(`Library duplicate check failed (${duplicateResponse.status}).`);
     const duplicates = await duplicateResponse.json();
     if (!Array.isArray(duplicates)) throw new Error('Library duplicate check returned an invalid result.');
-    if (duplicates.length) return { ...entityFromRow(duplicates[0]), verified: true, already_saved: true };
+    if (duplicates.length) {
+      // Existing records may contain user-edited metadata. Verify identity and
+      // DOI, rather than rewriting the existing record to match this proposal.
+      const existing = exactApproval ? verifyApprovedWriteRow(duplicates, identity.user.id, { doi }) : duplicates[0];
+      if (exactApproval && normalizeTitle(existing.data.title) !== normalizeTitle(verifiedTitle)) {
+        throw new Error('Existing paper receipt could not be verified. Inspect the library before retrying.');
+      }
+      return { ...entityFromRow(existing), verified: true, already_saved: true };
+    }
 
     const authorNames = (metadata.author || []).slice(0, 40).map((author) => [author.given, author.family].filter(Boolean).join(' ')).filter(Boolean);
     const publishedParts = metadata.published?.['date-parts']?.[0]
@@ -535,14 +543,14 @@ export async function executeProjectTool(name, rawArguments, identity) {
       url: `https://doi.org/${doi}`,
       summary: '',
     };
-    const saveResponse = await fetch(`${papersUrl}?select=id,data,created_date,updated_date`, {
-      method: 'POST', headers,
+    const saveResponse = await fetch(`${papersUrl}?select=${writeFields}`, {
+      method: 'POST', headers, redirect: 'error',
       body: JSON.stringify({ user_id: identity.user.id, data: record }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!saveResponse.ok) throw new Error(`Library save failed (${saveResponse.status}).`);
     const savedRows = await saveResponse.json();
-    const saved = entityFromRow(Array.isArray(savedRows) ? savedRows[0] : null);
+    const saved = entityFromRow(exactApproval ? verifyApprovedWriteRow(savedRows, identity.user.id, record) : Array.isArray(savedRows) ? savedRows[0] : null);
     if (saved.doi !== doi || saved.title !== record.title) throw new Error('Library persistence could not be verified.');
     return { ...saved, verified: true, already_saved: false };
   }

@@ -157,3 +157,48 @@ test('host join derives its own room even when stored JSON names a different roo
     assert.equal(claims.video.roomAdmin, true);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('meeting access requires an exact owner-bound accepted membership receipt', async () => {
+  setMeetingEnv();
+  const originalFetch = globalThis.fetch;
+  const meetingId = '123e4567-e89b-12d3-a456-426614174000';
+  const owner = '123e4567-e89b-12d3-a456-426614174003';
+  const user = '123e4567-e89b-12d3-a456-426614174002';
+  const row = { id: '123e4567-e89b-12d3-a456-426614174001', meeting_id: meetingId, owner_user_id: owner, user_id: user, status: 'accepted' };
+  try {
+    for (const [receipt, status] of [
+      [[row], 200], [[], 403], [[{ ...row, user_id: owner }], 403],
+      [[{ ...row, meeting_id: owner }], 403], [[{ ...row, owner_user_id: user }], 403],
+      [[{ ...row, status: 'invited' }], 403], [[{ id: row.id }], 403],
+      [[row, row], 503], [{ ...row }, 503], [[null], 403],
+    ]) {
+      for (const action of ['info', 'join']) {
+        const calls = [];
+        globalThis.fetch = async (input, options) => {
+          const url = new URL(String(input));
+          calls.push(url.pathname);
+          assert.equal(options.redirect, 'error');
+          assert.equal(options.cache, 'no-store');
+          if (url.pathname === '/auth/v1/user') return Response.json({ id: user, email: 'participant@example.test' });
+          if (url.pathname === '/rest/v1/meetings') return Response.json([{ id: meetingId, user_id: owner, data: { native_status: 'live', title: 'Synthetic meeting' } }]);
+          assert.equal(url.pathname, '/rest/v1/meeting_participants');
+          assert.equal(url.searchParams.get('owner_user_id'), 'eq.' + owner);
+          assert.equal(url.searchParams.get('limit'), '2');
+          return Response.json(receipt);
+        };
+        const response = responseRecorder();
+        await handler({ method: 'POST', headers: { authorization: 'Bearer fixture' }, body: { action, meetingId } }, response);
+        assert.equal(response.statusCode, status);
+        assert.equal(calls.length, 3);
+        if (status !== 200) {
+          assert.equal(response.body.token, undefined);
+          assert.equal(response.body.title, undefined);
+        } else if (action === 'join') {
+          const claims = JSON.parse(Buffer.from(response.body.token.split('.')[1], 'base64url').toString('utf8'));
+          assert.equal(claims.video.roomAdmin, false);
+          assert.equal(response.body.role, 'participant');
+        }
+      }
+    }
+  } finally { globalThis.fetch = originalFetch; }
+});

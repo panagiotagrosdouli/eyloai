@@ -74,3 +74,28 @@ test('not-applicable rationale is distinct from hidden draft content', () => {
   field.rationale = 'Exploratory qualitative design does not test a prespecified hypothesis.';
   assert.equal(reviewProposalDraft({ sections, methodologyPlan: methods, papers: [paper] })[0].status, 'passed');
 });
+
+test('ambiguous duplicate citation IDs and malformed lists cannot pass proposal review', () => {
+  const sections = structuredClone(completeSections);
+  sections[0].claims=[{text:'A cited result',kind:'source_fact',source_ids:['dup']},{text:'Malformed reference',kind:'source_fact',source_ids:'dup'}];
+  const findings=reviewProposalDraft({sections,methodologyPlan:methods,papers:[{id:'dup',doi:'10.1/first'},{id:'dup',doi:'10.1/second'}]});
+  assert.equal(findings.find(f=>f.pass==='D').status,'failed');
+  assert.match(findings.find(f=>f.pass==='D').details,/ambiguous/);
+  assert.match(findings.find(f=>f.pass==='D').details,/malformed/);
+  assert.match(findings.find(f=>f.pass==='E').details,/2 have no resolved source ID/);
+});
+test('large drafts disclose the bounded contradiction screen rather than imply full coverage', () => {
+  const sections=structuredClone(completeSections);
+  sections[0].claims=Array.from({length:201},()=>({text:'Research working plan',kind:'proposal',source_ids:[]}));
+  const finding=reviewProposalDraft({sections,methodologyPlan:methods}).find(f=>f.pass==='F');
+  assert.equal(finding.status,'needs_review');assert.match(finding.details,/first 200 claims/);
+});
+
+
+test('separate reproducibility section cannot be credited by the legacy data management section', () => {
+  const sections = structuredClone(completeSections).filter(section => section.section_id !== 'reproducibility');
+  const finding = reviewProposalDraft({sections,methodologyPlan:methods,papers:[paper]}).find(item=>item.pass==='G');
+  assert.equal(finding.status,'needs_review');
+  assert.match(finding.details,/data management section is present/);
+  assert.match(finding.details,/reproducibility section needs input/);
+});

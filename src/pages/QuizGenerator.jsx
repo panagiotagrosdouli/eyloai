@@ -1,9 +1,10 @@
+import QuizAttemptHistory from '@/components/learning/QuizAttemptHistory.jsx';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt } from '@/lib/quiz-data.mjs';
+import { buildQuizAnswers, normalizeQuizQuestions, normalizeQuizTitle, quizPercent, validateQuizAttempt, resolveQuizSelection } from '@/lib/quiz-data.mjs';
 import { AlertCircle, CheckCircle2, CircleHelp, LoaderCircle, Play, Sparkles, Trash2, X } from 'lucide-react';
 
 const questionSchema = {
@@ -30,6 +31,8 @@ function PrivateQuizGenerator({ ownerId }) {
   const [quizzes, setQuizzes] = useState([]);
   const [notes, setNotes] = useState([]);
   const [selectedQuizId, setSelectedQuizId] = useState('');
+  const selectedQuizRef = useRef(selectedQuizId);
+  selectedQuizRef.current = selectedQuizId;
   const [questions, setQuestions] = useState([]);
   const [loadedQuizId, setLoadedQuizId] = useState('');
   const [detailRefresh, setDetailRefresh] = useState(0);
@@ -74,12 +77,25 @@ function PrivateQuizGenerator({ ownerId }) {
       ]);
       if (quizResult.error) throw quizResult.error;
       if (noteResult.error) throw noteResult.error;
-      const ownedQuizzes = quizResult.data || [];
+      const selection = await resolveQuizSelection({
+        quizzes: quizResult.data || [], preferredId, currentId: selectedQuizRef.current, ownerId,
+        lookup: async (id, capturedOwner) => {
+          const { data, error: targetError } = await client.from('quizzes')
+            .select('id,user_id,title,subject,source_note_id,created_at,revision')
+            .eq('id', id).eq('user_id', capturedOwner).single();
+          if (targetError) throw targetError;
+          return data;
+        },
+      });
       const current = await ownerSession();
       if (current.user.id !== session.user.id) throw new Error('Quiz loading canceled because your account changed.');
       if (!alive.current || epoch !== loadEpoch.current) return;
-      setQuizzes(ownedQuizzes); setNotes(noteResult.data || []);
-      setSelectedQuizId(id => ownedQuizzes.some(quiz => quiz.id === preferredId) ? preferredId : ownedQuizzes.some(quiz => quiz.id === id) ? id : ownedQuizzes[0]?.id || '');
+      setQuizzes(selection.quizzes); setNotes(noteResult.data || []);
+      setSelectedQuizId(selection.selectedId);
+      if (selection.targetError) {
+        setLoadedQuizId(''); setQuestions([]); setAttempts([]); setAnswers({}); setLatestAttempt(null); setStartedAt(null);
+        setError(selection.targetError);
+      }
     } catch (loadError) { if (alive.current && epoch === loadEpoch.current) setError(errorMessage(loadError)); }
     finally { if (alive.current && epoch === loadEpoch.current) setLoading(false); }
   }, [ownerId, ownerSession]);
@@ -122,7 +138,7 @@ function PrivateQuizGenerator({ ownerId }) {
     if (startedAt && !window.confirm('Reload this quiz? Unsubmitted answers will be discarded.')) return;
     setLoadedQuizId('');
     setDetailRefresh(value => value + 1);
-    void load(selectedQuizId);
+    void load(selectedQuizId || routeQuizId || '');
   };
 
   const generate = async event => {
@@ -237,10 +253,11 @@ function PrivateQuizGenerator({ ownerId }) {
     {(error || status) && <div role={error ? 'alert' : 'status'} className={`mb-4 rounded-xl border p-3 text-sm ${error ? 'border-destructive/40 bg-destructive/10' : 'border-primary/30 bg-primary/5'}`}>{error || status}{error && <button type="button" onClick={reload} disabled={editorBusy || loading} className="ml-3 font-semibold underline">Reload</button>}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <section className="space-y-5">
-        {!selectedQuiz ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><CircleHelp size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create your first quiz</h2><p className="mt-1 text-sm text-muted-foreground">Write your own questions, or use EYRA with material you explicitly choose to send. Review before saving.</p></div> : <>
+        {!selectedQuiz ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><CircleHelp size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">{loading ? 'Loading quizzes…' : quizzes.length ? 'Select a saved quiz' : 'Create your first quiz'}</h2><p className="mt-1 text-sm text-muted-foreground">Write your own questions, or use EYRA with material you explicitly choose to send. Review before saving.</p></div> : <>
           <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"><div><h2 className="text-xl font-semibold">{selectedQuiz.title}</h2>{selectedQuiz.subject && <p className="mt-1 text-sm text-primary">{selectedQuiz.subject}</p>}<p className="mt-2 text-xs text-muted-foreground">{questions.length} questions · {attempts.length} saved attempts{selectedQuiz.source_note_id ? ` · Source note: ${notes.find(note => note.id === selectedQuiz.source_note_id)?.title || 'Linked note'}` : ''}</p></div><div className="flex gap-2"><button type="button" onClick={startQuiz} disabled={editorBusy || loading || !quizReady || !questions.length || Boolean(startedAt)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Play size={15}/>{completedAttempt ? 'Retry quiz' : 'Start quiz'}</button><button type="button" onClick={deleteQuiz} disabled={editorBusy || loading || !quizReady} aria-label={`Delete quiz ${selectedQuiz.title}`} className="rounded-lg border border-border p-2 text-destructive"><Trash2 size={16}/></button></div></div>
           {quizReady && startedAt && <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 sm:p-6"><h3 className="mb-4 text-lg font-semibold">Answer every question</h3><ol className="space-y-5">{questions.map((question, index) => <li key={question.id} className="rounded-xl border border-border p-4"><fieldset><legend className="font-medium"><span className="mr-2 text-primary">{index + 1}.</span>{question.prompt}</legend><div className="mt-3 space-y-2">{question.options.map((option, optionIndex) => <label key={`${question.id}:${optionIndex}`} className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm hover:bg-muted/40"><input type="radio" name={question.id} value={optionIndex} checked={answers[question.id] === String(optionIndex)} disabled={submitting || saving || generating} onChange={() => setAnswers(previous => ({ ...previous, [question.id]: String(optionIndex) }))} className="mt-0.5 accent-primary"/><span>{option}</span></label>)}</div></fieldset></li>)}</ol><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{answeredCount} of {questions.length} answered</p><button type="submit" disabled={generating || saving || submitting || answeredCount !== questions.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{submitting ? <LoaderCircle size={16} className="animate-spin"/> : <CheckCircle2 size={16}/>}Submit for grading</button></div></form>}
           {completedAttempt && !startedAt && <section className="rounded-2xl border border-primary/25 bg-card p-4 sm:p-6" aria-labelledby="result-title"><h3 id="result-title" className="text-lg font-semibold">Saved result: {completedAttempt.correct_count}/{completedAttempt.total_count} ({quizPercent(completedAttempt.correct_count, completedAttempt.total_count)}%)</h3><p className="mt-1 text-xs text-muted-foreground">Completed {new Date(completedAttempt.completed_at).toLocaleString()}</p><ul className="mt-4 space-y-3">{questions.map((question, index) => {const answer = completedAttempt.answers.find(item => item.question_id === question.id); return <li key={question.id} className="rounded-xl border border-border p-4"><p className="font-medium">{index + 1}. {question.prompt}</p>{answer && <p className={`mt-2 text-sm ${answer.is_correct ? 'text-green-700' : 'text-destructive'}`}>{answer.is_correct ? 'Correct' : `Your answer: ${question.options[answer.selected_index]}`} · Correct answer: {question.options[question.correct_index]}</p>}<p className="mt-2 text-sm text-muted-foreground">{question.explanation}</p></li>;})}</ul></section>}
+          {quizReady && !startedAt && !loading && <QuizAttemptHistory attempts={attempts} quizId={selectedQuiz.id} />}
           {quizReady && !startedAt && !completedAttempt && <section className="rounded-2xl border border-border bg-card p-5"><h3 className="font-semibold">Quiz questions</h3><ol className="mt-3 list-decimal space-y-3 pl-5 text-sm">{questions.map(question => <li key={question.id}>{question.prompt}</li>)}</ol><p className="mt-3 text-xs text-muted-foreground">Correct answers are hidden until you complete and submit an attempt.</p></section>}
         </>}
       </section>

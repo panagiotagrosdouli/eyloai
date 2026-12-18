@@ -1,6 +1,9 @@
+import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
+import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
 import '@/pages/landing.css';
+import '@/components/layout/premium-public-surfaces.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
@@ -30,23 +33,25 @@ function browserStores() {
   catch { return {}; }
 }
 
-function PaperCard({ paper, saved = false, onToggleSave }) {
+function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
   return (
-    <article className="group rounded-xl border border-[var(--company-border)] bg-card p-5 transition-colors hover:border-[var(--company-border)] hover:shadow-[0_18px_45px_-34px_rgba(16,43,73,0.35)] sm:p-6">
+    <article className="premium-public-paper group rounded-xl border border-[var(--company-border)] bg-card p-5 transition-colors hover:border-[var(--company-border)] hover:shadow-[0_18px_45px_-34px_rgba(16,43,73,0.35)] sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-primary">{paper.source_index || paper.source}</span>
         <span className="text-[10px] text-muted-foreground">{paper.year || 'Year unavailable'}</span>
         <span className="text-[10px] text-muted-foreground">{publicationTypeLabel(paper.type)}</span>
         {paper.open_access && <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-semibold text-emerald-400">Open access</span>}
       </div>
-      <h3 className="font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
+      <h3 className="premium-public-paper-title font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
       <p className="mt-2 text-xs text-muted-foreground">{paper.authors || 'Authors unavailable'}</p>
-      {paper.identity_warning && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
+      {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
+          {paper.identity_warning && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
       {paper.summary && <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">{paper.summary}</p>}
-      <div className="mt-5 flex items-center justify-between gap-3">
+      <div className="premium-public-paper-footer mt-5 flex flex-wrap items-center justify-between gap-3">
         <span className="text-[10px] text-muted-foreground">{(paper.cited_by_count || 0).toLocaleString()} citations · context, not a quality score</span>
-        <div className="flex items-center gap-3">
-          {onToggleSave && <button type="button" onClick={() => onToggleSave(paper)} aria-label={saved ? 'Remove saved paper' : 'Save paper'} aria-pressed={saved} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--company-border)] px-2.5 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]">{saved ? <BookmarkCheck size={15}/> : <Bookmark size={15}/>} {saved ? 'Saved' : 'Save'}</button>}
+        <div className="flex flex-wrap items-center gap-3">
+          {ownerId && <LibrarySaveAction key={JSON.stringify([ownerId, paper.doi, paper.id, paper.url, paper.title])} ownerId={ownerId} paper={paper} />}
+          {onToggleSave && <button type="button" onClick={() => onToggleSave(paper)} aria-label={saved ? 'Remove saved paper' : 'Save paper'} aria-pressed={saved} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--company-border)] px-2.5 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]">{saved ? <BookmarkCheck size={15}/> : <Bookmark size={15}/>} {saved ? 'Bookmarked' : 'Bookmark in browser'}</button>}
           {paper.url && <SourceRecordDetails record={paper} />}
         </div>
       </div>
@@ -54,7 +59,7 @@ function PaperCard({ paper, saved = false, onToggleSave }) {
   );
 }
 
-function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSave }) {
+function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSave, ownerId = '' }) {
   if (!papers.length) return null;
   return (
     <section>
@@ -63,7 +68,7 @@ function PaperGroup({ title, eyebrow, description, papers, savedIds, onToggleSav
         <h2 className="mt-1 font-heading text-2xl font-bold">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} />)}</div>
+      <div className="premium-public-paper-list grid gap-4 lg:grid-cols-2">{papers.map(paper => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} saved={savedIds?.has(paper.url || paper.id || paper.title)} onToggleSave={onToggleSave} ownerId={ownerId} />)}</div>
     </section>
   );
 }
@@ -72,17 +77,23 @@ export default function PublicDiscovery() {
   const { status: authStatus, user, initializeAuth } = useAuth();
   const scope = useMemo(() => discoveryBrowserScope(authStatus, user?.id), [authStatus, user?.id]);
   const scopeKey = scope ? `${scope.storage}:${scope.namespace}` : '';
+  const libraryOwnerId = authStatus === 'authenticated' ? user?.id || '' : '';
   const [params, setParams] = useSearchParams();
   const initialQuery = params.get('q') || '';
   const level = params.get('level') || 'researcher';
   const goal = params.get('goal') || 'review';
   const recency = params.get('recency') || 'balanced';
   const refined = Boolean(initialQuery);
+  const workspaceHref = authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery);
+  const workspaceLabel = authStatus === 'authenticated' ? 'Create research project' : 'Save research';
   const [query, setQuery] = useState(initialQuery);
   const [data, setData] = useState({ papers: [], researchers: [], institutions: [] });
   const [loading, setLoading] = useState(refined);
   const [error, setError] = useState('');
   const [sourceStatus, setSourceStatus] = useState([]);
+  const sourceSessionRef = useRef(null);
+  const retryMissing = useRef(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [paperPage, setPaperPage] = useState(2);
   const [europePmcCursor, setEuropePmcCursor] = useState(null);
@@ -142,31 +153,51 @@ export default function PublicDiscovery() {
   }, [initialQuery, scope, scopeKey]);
 
   useEffect(() => {
-    if (!refined) return;
+    if (!refined) {
+      sourceSessionRef.current = null;
+      retryMissing.current = false;
+      setRetrying(false);
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
     let active = true;
     const profile = normalizeDiscoveryRequest({ topic: initialQuery, level, goal, recency });
+
+    const reuse = retryMissing.current && sourceSessionRef.current?.matches(profile);
+    retryMissing.current = false;
+    if (!reuse) sourceSessionRef.current = createDiscoverySourceSession(profile);
+    const sourceSession = sourceSessionRef.current;
+    // A null cursor can also mean the reader has exhausted all later pages.
+    const retainCursor = reuse && sourceSession.has('europe_pmc');
+    const strict = { throwOnError: true, signal };
 
     const retrieve = async () => {
       pageController.current?.abort();
       pageController.current = null;
-      setPaging(false); setPaperPage(2); setEuropePmcCursor(null); setPageNotice('');
-      setLoading(true);
-      setError('');
-      setSourceStatus([]);
-      setData({ papers: [], researchers: [], institutions: [] });
+      setPaging(false);
+      setRetrying(Boolean(reuse));
+      if (!reuse) {
+        setPaperPage(2); setEuropePmcCursor(null); setPageNotice('');
+        setLoading(true);
+        setError('');
+        setSourceStatus([]);
+        setData({ papers: [], researchers: [], institutions: [] });
+      }
 
       const [paperResult, researcherResult, institutionResult] = await Promise.allSettled([
-        searchAllPapersWithStatus(initialQuery, { ...profile, limit: 24 }),
+        searchAllPapersWithStatus(initialQuery, { ...profile, limit: 24, sourceSession, signal }),
         Promise.allSettled([
-          searchOpenAlexAuthors(initialQuery, 8, { throwOnError: true }),
-          searchResearchPeopleByPublications(initialQuery, 12, { throwOnError: true }),
+          sourceSession.run('openalex_authors', () => searchOpenAlexAuthors(initialQuery, 8, { ...strict, publicationFallback: false }), signal),
+          sourceSession.run('openalex_authorships', () => searchResearchPeopleByPublications(initialQuery, 12, strict), signal),
         ]).then(outcomes => {
           if (outcomes.every(outcome => outcome.status === 'rejected')) throw new Error('Researcher sources unavailable');
           const direct = outcomes[0].status === 'fulfilled' ? outcomes[0].value : [];
           const fromPapers = outcomes[1].status === 'fulfilled' ? outcomes[1].value : [];
           return [...direct, ...fromPapers.filter(person => !direct.some(author => author.id === person.id))].slice(0, 12);
         }),
-        searchOpenAlexInstitutions(initialQuery, 6, { throwOnError: true }),
+        sourceSession.run('openalex_institutions', () => searchOpenAlexInstitutions(initialQuery, 6, strict), signal),
       ]);
       if (!active) return;
 
@@ -196,9 +227,14 @@ export default function PublicDiscovery() {
       const totalRecords = nextData.papers.length + researchers.length + institutions.length;
       const availablePaperIndexCount = countAvailablePaperIndexes(nextSourceStatus);
 
+      if (reuse && paperResult.status === 'rejected') throw new Error('Retry failed');
+      setError('');
       setSourceStatus(nextSourceStatus);
-      setData(nextData);
-      setEuropePmcCursor(paperBundle.europe_pmc_cursor || null);
+      setData(previous => reuse
+        ? { ...nextData, papers: retainDiscoveryPapers(previous.papers, nextData.papers) }
+        : nextData);
+      if (!retainCursor) setEuropePmcCursor(paperBundle.europe_pmc_cursor || null);
+      setRetrying(false);
       if (!totalRecords) {
         const paperStatuses = nextSourceStatus.filter(source => PAPER_INDEX_SOURCE_IDS.includes(source.id));
         if (paperStatuses.length === PAPER_INDEX_SOURCE_IDS.length && paperStatuses.every(source => 'error_code' in source && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE'].includes(source.error_code))) {
@@ -218,14 +254,19 @@ export default function PublicDiscovery() {
 
     retrieve().catch(() => {
       if (!active) return;
+      setRetrying(false);
+      if (reuse) {
+        setPageNotice('Could not refresh missing sources. Your existing results are still available.');
+        return;
+      }
       setError('The live research indexes could not be reached. No records have been invented.');
       setLoading(false);
     });
-    return () => { active = false; pageController.current?.abort(); pageController.current = null; };
+    return () => { active = false; controller.abort(); pageController.current?.abort(); pageController.current = null; };
   }, [attempt, goal, initialQuery, level, recency, refined]);
 
   const loadMorePapers = async () => {
-    if (loading || pageController.current || paperPage > 200) return;
+    if (loading || retrying || pageController.current || paperPage > 200) return;
     const controller = new AbortController();
     pageController.current = controller;
     setPaging(true); setPageNotice('');
@@ -298,17 +339,17 @@ export default function PublicDiscovery() {
   const availablePaperIndexCount = countAvailablePaperIndexes(sourceStatus);
 
   return (
-    <main className="eylo-company eylo-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <main className="eylo-company eylo-public-discovery premium-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
-          <Link to="/" className="flex items-center gap-2 text-sm font-semibold" aria-label="Back to EYLO"><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
+          <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
           <form onSubmit={submitHeader} className="order-last ml-auto flex min-w-0 w-full max-w-2xl sm:order-none items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-1.5 shadow-sm">
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none" placeholder="Ask anything: topic, question or researcher…" />
             <VoiceSearchButton onTranscript={text => setQuery(text)} />
             <button type="submit" className="rounded-lg company-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--company-soft)]">Refine</button>
           </form>
-          <Link to={authStatus === 'authenticated' ? buildResearchWorkspacePath(initialQuery) : buildResearchWorkspaceSignupHref(initialQuery)} className="hidden rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:block">{authStatus === 'authenticated' ? 'Create research project' : 'Save research'}</Link>
+          <Link to={workspaceHref} className="hidden min-h-11 shrink-0 items-center rounded-xl bg-[var(--company-soft)] px-4 py-2 text-sm font-semibold text-[var(--company-muted)] sm:inline-flex">{workspaceLabel}</Link>
           <div className="ml-auto sm:ml-0"><ThemeToggle /></div>
         </div>
       </header>
@@ -330,14 +371,16 @@ export default function PublicDiscovery() {
           </div>
         </aside>
         <div id="papers" className="min-w-0 px-4 py-10 sm:px-8 lg:px-10">
+        <div className="mb-4 sm:hidden"><Link to={workspaceHref} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary">{workspaceLabel}<ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="mb-5 flex flex-wrap gap-2 text-xs lg:hidden" aria-label="Research sections">
           {['discover', 'papers', 'saved', 'history'].map(panel => <button key={panel} type="button" onClick={() => navigatePanel(panel)} aria-pressed={activePanel === panel} className={`rounded-full border px-4 py-2.5 capitalize ${activePanel === panel ? 'border-[var(--company-border)] bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)]'}`}>{panel}</button>)}
           <Link to="/academics" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Academics</Link>
           <Link to="/find-phd" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Find a PhD</Link>
         </div>
+        {libraryOwnerId && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--company-border)] p-3 text-sm"><span>Save evidence to your account Library, then link it to a project.</span><Link to="/library" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4">Open Library <ArrowRight size={14} aria-hidden="true" /></Link></div>}
         {activePanel === 'saved' && <section aria-label="Saved papers" className="mx-auto max-w-5xl pb-12">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Saved for this account on this browser only; not synced to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
-          {savedPapers.length ? <div className="grid gap-4 lg:grid-cols-2">{savedPapers.map(paper => <PaperCard key={paper.url || paper.id || paper.title} paper={paper} saved onToggleSave={scope ? toggleSavedPaper : undefined}/>)}</div> : <EmptyState>Save a paper from your research results to see it here.</EmptyState>}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Older browser bookmarks for this account are separate from your Library. New research results can be saved directly to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
+          {savedPapers.length ? <div className="grid gap-4 lg:grid-cols-2">{savedPapers.map(paper => <PaperCard key={paper.url || paper.id || paper.title} paper={paper} saved onToggleSave={scope ? toggleSavedPaper : undefined}/>)}</div> : <EmptyState>{libraryOwnerId ? 'No browser bookmarks. Open your Library to see account-saved evidence.' : 'Bookmark a paper from your research results to see it here.'}</EmptyState>}
         </section>}
         {activePanel === 'history' && <section aria-label="Search history" className="mx-auto max-w-5xl pb-12">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser history</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Recent searches</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Account-specific searches on this browser only. You can clear them any time.' : 'Guest searches last for this browser tab only. You can clear them any time.'}</p></div>{searchHistory.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'history', [], browserStores())) setHistoryState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear history</button>}</div>
@@ -345,7 +388,7 @@ export default function PublicDiscovery() {
         </section>}
         {(activePanel === 'discover' || activePanel === 'papers') && <div>
         {!initialQuery && (
-          <section className="mx-auto max-w-5xl py-8 text-center sm:py-12">
+          <section className="premium-public-search mx-auto max-w-5xl py-8 text-center sm:py-12">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evidence discovery</p>
             <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-.055em] text-[var(--company-muted)] sm:text-6xl">Explore science with confidence.</h1>
             <div className="mx-auto mt-8 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
@@ -362,7 +405,7 @@ export default function PublicDiscovery() {
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Discover doctoral roles and check original listings.</span>
               </Link>
             </div>
-            <div className="mx-auto mt-6 max-w-5xl text-left"><GuidedSearch onSearch={runGuidedSearch} /></div>
+            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2" aria-label="Example research searches">
               <span className="text-xs text-muted-foreground">Try an example:</span>
               {[
@@ -420,9 +463,9 @@ export default function PublicDiscovery() {
                 {' '}{unavailableSources.map(formatUnavailableSource).join('; ')}.
               </p>
             </div>
-            <button type="button" onClick={() => setAttempt(value => value + 1)}
+            <button type="button" disabled={paging || retrying} onClick={() => { retryMissing.current = true; setAttempt(value => value + 1); }}
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-300/10">
-              <RefreshCw size={13} aria-hidden="true" /> Retry missing sources
+              <RefreshCw size={13} aria-hidden="true" /> {retrying ? 'Retrying missing sources…' : 'Retry missing sources'}
             </button>
           </div>
         )}
@@ -431,7 +474,7 @@ export default function PublicDiscovery() {
           <EmptyState>
             <AlertTriangle className="mx-auto mb-3 text-amber-400" size={22} aria-hidden="true" />
             <p className="mx-auto max-w-xl leading-6">{error}</p>
-            <button type="button" onClick={() => setAttempt(value => value + 1)}
+            <button type="button" disabled={retrying} onClick={() => setAttempt(value => value + 1)}
               className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-semibold text-foreground hover:border-primary/40">
               <RefreshCw size={13} aria-hidden="true" /> Retry live retrieval
             </button>
@@ -440,7 +483,7 @@ export default function PublicDiscovery() {
 
         {!loading && !error && refined && (
           <div className="space-y-14">
-            <section className="relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
+            <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
               <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--company-soft)]/50 blur-3xl" />
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>
@@ -468,12 +511,12 @@ export default function PublicDiscovery() {
               </div>
             </section>
 
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
-            <PaperGroup savedIds={savedIds} onToggleSave={scope ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />
+            <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Broaden the map" title="More relevant evidence" description="Additional deduplicated records from across the connected scholarly indexes." papers={groups.relevant} />
             {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
-            {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
+            {data.papers.length > 0 && paperPage <= 200 && <button type="button" disabled={paging || retrying} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
             {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
 
             <section>
@@ -498,7 +541,7 @@ export default function PublicDiscovery() {
             </section>
 
             <section className="rounded-[2rem] company-primary p-8 text-white sm:p-12">
-              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={buildResearchWorkspaceSignupHref(initialQuery)} className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">Create free project <ArrowRight size={14} /></Link></div>
+              <div className="max-w-2xl"><BookOpen className="mb-5" size={26} /><h2 className="font-heading text-3xl font-bold">Keep the path, not just the links.</h2><p className="mt-3 text-sm leading-6 text-white/80">Create an EYLO workspace to save evidence, compare researchers, build milestones, and ask EYRA follow-up questions with the same context.</p><Link to={workspaceHref} className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--company-surface)] px-5 py-3 text-sm font-semibold text-slate-950">{authStatus === 'authenticated' ? 'Create research project' : 'Create free project'} <ArrowRight size={14} aria-hidden="true" /></Link></div>
             </section>
           </div>
         )}

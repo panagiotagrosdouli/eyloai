@@ -1,10 +1,11 @@
+import WorkloadOverview from '@/components/learning/WorkloadOverview.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, Circle, Clock3, Plus, Save, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
-import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks } from '@/lib/life-domain.mjs';
+import { isOverdueLifeTask, normalizeLifeTask, sortLifeTasks, verifyLifeTaskReceipt } from '@/lib/life-domain.mjs';
 import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs';
 
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
@@ -236,6 +237,7 @@ function OwnedLife({ user }) {
         ? await base44.entities.LifeTask.updateIfUnchanged(selected.id, savePayload, selected.updated_date, ownerId)
         : await base44.entities.LifeTask.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
+      verifyLifeTaskReceipt(saved, savePayload, { ownerId, taskId: selected?.id });
       setSelected(saved);
       setEditor(copyTask(saved));
       setBaseline(copyTask(saved));
@@ -280,8 +282,9 @@ function OwnedLife({ user }) {
       const atomicResult = recurringCompletion
         ? await base44.entities.LifeTask.completeRecurrence(task.id, task.updated_date, ownerId)
         : null;
-      const updated = atomicResult?.completed || await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
-      if (ownerId !== ownerRef.current) return;
+      const updated = recurringCompletion ? atomicResult?.completed : await base44.entities.LifeTask.updateIfUnchanged(task.id, { status: nextStatus }, task.updated_date, ownerId);
+      if (ownerId !== ownerRef.current || operationRef.current !== operation) return;
+      verifyLifeTaskReceipt(updated, { status: nextStatus }, { ownerId, taskId: task.id });
       setTasks(current => sortLifeTasks(current.map(item => item.id === task.id ? updated : item)));
       if (task.id === selected?.id) {
         setSelected(updated);
@@ -323,6 +326,7 @@ function OwnedLife({ user }) {
         ].map(({ label, value, Icon }) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={14} aria-hidden="true" />{label}</div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
 
+      <WorkloadOverview records={tasks} today={today} kind="life" unavailable={loading || Boolean(error)} />
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 

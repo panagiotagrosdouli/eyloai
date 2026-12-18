@@ -6,18 +6,23 @@ This checks actual PostgreSQL policies/triggers, not Supabase Auth/Storage servi
 import os
 import json
 import hashlib
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from backend_contract_upgrade import verify_backend_upgrade
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
 ENV = {k: v for k, v in os.environ.items() if k not in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')}
 NAME = 'eylo-sql-test-' + uuid.uuid4().hex[:10]
-IMAGE = 'postgres:17.6-bookworm'
+# Docker Official Images postgres:17.6-bookworm multi-platform index digest.
+IMAGE_DIGEST = 'sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3'
+IMAGE = 'docker.io/library/postgres@' + IMAGE_DIGEST
+MIRROR_IMAGE = 'public.ecr.aws/docker/library/postgres@' + IMAGE_DIGEST
 if shutil.which(DOCKER[0]) is None:
     raise SystemExit('Disposable PostgreSQL tests require Docker; no database was started.')
 # One reviewed manifest drives the actual local replay and read-only safety audit.
@@ -53,6 +58,28 @@ $$ select (string_to_array($1, '/'))[1:array_length(string_to_array($1, '/'), 1)
 
 def run(*args, **kwargs):
     return subprocess.run([*DOCKER, *args], env=ENV, check=True, **kwargs)
+
+def select_postgres_image():
+    """Use only the reviewed image digest; alternate registry only on throttling."""
+    for image in (IMAGE, MIRROR_IMAGE):
+        cached = subprocess.run([*DOCKER, 'image', 'inspect', image], env=ENV,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if cached.returncode == 0:
+            return image
+        pull = subprocess.run([*DOCKER, 'pull', image], env=ENV,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if pull.returncode == 0:
+            return image
+        throttled = re.search(r'^\s*(?:docker:\s*)?Error response from daemon:.*(?:toomanyrequests|too many requests)',
+                              pull.stderr, flags=re.IGNORECASE | re.MULTILINE)
+        if throttled:
+            print('Error response from daemon: too many requests', flush=True)
+        if not throttled or image == MIRROR_IMAGE:
+            stage = 'image-pull-mirror' if image == MIRROR_IMAGE else 'image-pull-primary'
+            print('LOCAL_POSTGRES_STARTUP_FAILURE: ' + stage, flush=True)
+            raise subprocess.CalledProcessError(pull.returncode, pull.args)
+    raise RuntimeError('No verified disposable PostgreSQL image available')
+
 
 def sql(text):
     run('exec', '-i', NAME, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-q', input=text, text=True)
@@ -136,8 +163,18 @@ def verify_scholarly_recovery_atomicity_and_restore():
     print('PASS: exact migration SHA/version, interrupted-transaction rollback, read-only postflight, and synthetic database backup/restore.', flush=True)
 
 try:
-    run('run', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
-        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE, stdout=subprocess.DEVNULL)
+    try:
+        image = select_postgres_image()
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
+    try:
+        run('run', '--pull=never', '-d', '--name', NAME, '--network', 'none', '--tmpfs', '/var/lib/postgresql/data',
+            '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: container-run', flush=True)
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: docker-start', flush=True)
+        raise
     ready = False
     for _ in range(100):
         # The image starts a temporary socket-only server during initialization.
@@ -148,6 +185,7 @@ try:
             break
         time.sleep(0.2)
     if not ready:
+        print('LOCAL_POSTGRES_STARTUP_FAILURE: postgres-readiness', flush=True)
         raise RuntimeError('Disposable PostgreSQL did not become ready')
     sql(BOOTSTRAP)
     verify_scholarly_recovery_atomicity_and_restore()
@@ -184,6 +222,14 @@ try:
         print('RECOVERY candidate applied locally from the SHA-pinned read-only manifest:', coordination['file'], flush=True)
     else:
         for name in MIGRATIONS:
+            if not legacy_replay and name == '20261130100000_atomic_workflows.sql':
+                # Clone the real pre-contract schema; the main fixture remains untouched.
+                clone = 'eylo_backend_upgrade'
+                run('exec', NAME, 'createdb', '-U', 'postgres', '--maintenance-db=template1',
+                    '-T', 'postgres', clone)
+                verify_backend_upgrade(ROOT, MIGRATIONS[MIGRATIONS.index(name):],
+                                       lambda statement: sql_database(clone, statement))
+                run('exec', NAME, 'dropdb', '-U', 'postgres', clone)
             migration = (ROOT / 'supabase/migrations' / name).read_text()
             # Exercise the twelve recent launch migrations as atomic transactions
             # on the disposable database. Do not change historical replay semantics.
@@ -196,6 +242,7 @@ try:
                 sql((ROOT / 'supabase/migrations' / name).read_text())  # Idempotent replay preserves rows.
                 sql((ROOT / 'tests/integration/legacy-schema-postgres.sql').read_text())
                 print('PASS: legacy content/timestamps/trigger states preserved, bidirectional writes, canonical profile upsert and unchanged RLS isolation.', flush=True)
+        sql((ROOT / 'tests/integration/membership-peer-cascade-postgres.sql').read_text())
         sql((ROOT / 'tests/integration/workspace-foreign-key-indexes-postgres.sql').read_text())
         print('PASS: thirteen valid workspace foreign-key covering indexes with exact ordered keys.', flush=True)
         sql((ROOT / 'tests/integration/remaining-foreign-key-indexes-postgres.sql').read_text())
@@ -263,7 +310,7 @@ try:
             begin;
             set local role authenticated;
             set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-            select (public.save_onboarding_life_goal('{onboarding_title}', 'research')->>'id');
+            select (public.save_onboarding_life_goal('00000000-0000-0000-0000-000000000001', '{onboarding_title}', 'research')->>'id');
             select pg_sleep(0.4);
             commit;
             """
@@ -588,11 +635,18 @@ try:
                 raise AssertionError('EYRA catalog metadata must never authorize a remote release')
             return result
 
-        def assert_backend_preflight(expected, context):
-            output = subprocess.check_output([
-                *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
-                '-qAt', '-v', 'ON_ERROR_STOP=1',
-            ], env=ENV, input=(ROOT / 'scripts/backend-contract-readiness.sql').read_text(), text=True)
+        def assert_backend_preflight(expected, context, mutation=None):
+            statement = (ROOT / 'scripts/backend-contract-readiness.sql').read_text()
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            try:
+                output = subprocess.check_output([
+                    *DOCKER, 'exec', '-i', NAME, 'psql', '-X', '-U', 'postgres',
+                    '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose',
+                ], env=ENV, input=statement, text=True)
+            except subprocess.CalledProcessError:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
+                raise
             evaluation = subprocess.check_output([
                 'node', '--input-type=module', '-e',
                 "import {evaluateBackendContract as check} from './scripts/check-backend-contract-readiness.mjs';"
@@ -601,7 +655,143 @@ try:
             ], cwd=ROOT, input=output, text=True)
             result = json.loads(evaluation)
             if result['metadata_passed'] is not expected or result['production_authorized']:
+                print('BACKEND_CONTRACT_FAILURE: ' + context, flush=True)
                 raise AssertionError('Backend contract ' + context + ': ' + repr(result))
+            return result
+
+        # The broader hosted inventory must reject lookalike object kinds.
+        # Run the actual read-only query on the disposable database only.
+        hosted_contract_sql = (ROOT / 'scripts/hosted-schema-contract-preflight.sql').read_text()
+
+        def inspect_hosted_contract(mutation=None):
+            statement = hosted_contract_sql
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            return json.loads(sql_database('postgres', statement))
+
+        def hosted_object_present(report, kind, schema, name):
+            matches = [row for row in report['objects']
+                       if (row['kind'], row['schema_name'], row['object_name']) == (kind, schema, name)]
+            if len(matches) != 1:
+                raise AssertionError('Ambiguous hosted catalog object: ' + name)
+            return matches[0]['present']
+
+        def hosted_rpc_present(report, name):
+            matches = [row for row in report['rpcs'] if row['name'] == name]
+            if len(matches) != 1:
+                raise AssertionError('Ambiguous hosted catalog RPC: ' + name)
+            return matches[0]['present']
+
+        hosted_baseline = inspect_hosted_contract()
+        if not (hosted_rpc_present(hosted_baseline, 'accept_eylo_team_invite')
+                and hosted_object_present(hosted_baseline, 'function', 'public', 'search_eyra_memory')
+                and hosted_object_present(hosted_baseline, 'column', 'public', 'eylo_peer_submissions.request_id')):
+            raise AssertionError('Missing canonical hosted inventory control objects')
+        wrong_exact = inspect_hosted_contract(
+            'alter function public.accept_eylo_team_invite(uuid) rename to accept_eylo_team_invite_hosted_fixture; '
+            "create procedure public.accept_eylo_team_invite(uuid) language plpgsql as 'BEGIN NULL; END;'")
+        if hosted_rpc_present(wrong_exact, 'accept_eylo_team_invite'):
+            raise AssertionError('Hosted exact RPC accepted a procedure')
+        wrong_named = inspect_hosted_contract(
+            'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_hosted_fixture; '
+            "create procedure public.search_eyra_memory(text,integer) language plpgsql as 'BEGIN NULL; END;'")
+        if hosted_object_present(wrong_named, 'function', 'public', 'search_eyra_memory'):
+            raise AssertionError('Hosted named function accepted a procedure')
+        wrong_column = inspect_hosted_contract(
+            'alter table public.eylo_peer_submissions rename to eylo_peer_submissions_hosted_fixture; '
+            'create view public.eylo_peer_submissions as select request_id, authorization_connection_id '
+            'from public.eylo_peer_submissions_hosted_fixture')
+        if any(hosted_object_present(wrong_column, 'column', 'public', 'eylo_peer_submissions.' + name)
+               for name in ('request_id', 'authorization_connection_id')):
+            raise AssertionError('Hosted table column accepted a view')
+        if inspect_hosted_contract() != hosted_baseline:
+            raise AssertionError('Hosted catalog object-kind rollback failed')
+        print('PASS: broader hosted catalog rejects procedures and view columns in disposable PostgreSQL.', flush=True)
+
+        # Execute the canonical full-platform grant query against the real
+        # disposable database, not just synthetic JavaScript catalog receipts.
+        # Each deliberately unsafe change is transaction-local and rolled back.
+        platform_query = subprocess.check_output([
+            'node', 'scripts/check-platform-privileges.mjs', '--sql',
+        ], cwd=ROOT, text=True).strip().rstrip(';')
+        platform_json_query = (
+            'WITH audit AS (' + platform_query + ') '
+            'SELECT jsonb_agg(to_jsonb(audit) ORDER BY name) FROM audit;'
+        )
+
+        def inspect_platform_privileges(mutation=None):
+            statement = platform_json_query
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            observed = sql_database('postgres', statement)
+            evaluation = subprocess.check_output([
+                'node', '--input-type=module', '-e',
+                "import {readFileSync} from 'node:fs';"
+                "import {evaluatePlatformPrivilegeAudit as check} from './scripts/platform-schema-audit.mjs';"
+                "const inventory=JSON.parse(readFileSync('docs/integration/product-matrix.json','utf8'));"
+                "let data='';for await(const part of process.stdin)data+=part;"
+                "process.stdout.write(JSON.stringify(check(inventory,JSON.parse(data))));",
+            ], cwd=ROOT, input=observed, text=True)
+            result = json.loads(evaluation)
+            if result['production_authorized'] or result['hosted_acceptance_proven'] or result['target_identity_verified']:
+                raise AssertionError('Local metadata must not authorize hosted release')
+            return result
+
+        platform_baseline = inspect_platform_privileges()
+        if not platform_baseline['metadata_check_passed']:
+            raise AssertionError('Canonical platform catalog incomplete: ' + repr(platform_baseline))
+        for mutation, field, table in [
+            ('grant select on public.billing_entitlements to anon', 'server_only_exposed', 'billing_entitlements'),
+            ('grant select(user_id) on public.billing_entitlements to authenticated', 'server_only_exposed', 'billing_entitlements'),
+            ('alter table public.eyra_memories disable row level security', 'rlsDisabled', 'eyra_memories'),
+            ('alter table public.eyra_memory_preferences rename to eyra_memory_preferences_audit_fixture', 'missing', 'eyra_memory_preferences'),
+        ]:
+            result = inspect_platform_privileges(mutation)
+            if result['metadata_check_passed'] or result[field] != [table]:
+                raise AssertionError('Full platform catalog negative control failed: ' + repr(result))
+        if inspect_platform_privileges() != platform_baseline:
+            raise AssertionError('Disposable privilege audit rollback did not restore baseline')
+        print('PASS: full-platform catalog privilege audit, table and column grant negative controls, missing table and RLS negative controls, rollback verified.', flush=True)
+
+        # Read-only memory recovery preflight: verify present, partial,
+        # missing-dependency and absent states on the disposable schema.
+        memory_preflight_sql = (ROOT / 'supabase/recovery/eyra_explicit_memory_preflight.sql').read_text()
+
+        def inspect_memory_recovery(mutation=None):
+            statement = memory_preflight_sql
+            if mutation:
+                statement = 'BEGIN; ' + mutation + '; ' + statement + ' ROLLBACK;'
+            result = json.loads(sql_database('postgres', statement))
+            if any(result[key] is not False for key in (
+                'migration_history_verified', 'hosted_acceptance_proven',
+                'production_application_authorized',
+            )):
+                raise AssertionError('Presence check must not authorize recovery or release')
+            return result
+
+        memory_baseline = inspect_memory_recovery()
+        if (memory_baseline['dependencies_present'], memory_baseline['candidate_objects_present'],
+                memory_baseline['decision']) != (6, 6, 'PRESENT_REQUIRES_CONTRACT_VERIFICATION'):
+            raise AssertionError('Unexpected canonical memory schema: ' + repr(memory_baseline))
+        for mutation, expected in [
+            ('alter table public.eyra_memory_preferences rename to eyra_memory_preferences_preflight_fixture',
+             (6, 5, 'BLOCKED_PARTIAL_SCHEMA')),
+            ('alter function public.set_updated_date() rename to set_updated_date_preflight_fixture',
+             (5, 6, 'BLOCKED_MISSING_DEPENDENCY')),
+            ('alter table public.eyra_memories rename to eyra_memories_preflight_fixture; '
+             'alter table public.eyra_memory_preferences rename to eyra_memory_preferences_preflight_fixture; '
+             'alter function public.set_eyra_memory_consent(boolean) rename to set_eyra_memory_consent_preflight_fixture; '
+             'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_preflight_fixture; '
+             'alter function private.require_eyra_memory_consent() rename to require_eyra_memory_consent_preflight_fixture; '
+             'alter function private.verify_eyra_memory_account_deletion() rename to verify_eyra_memory_account_deletion_preflight_fixture',
+             (6, 0, 'ABSENT_REQUIRES_STAGING_REVIEW')),
+        ]:
+            observed = inspect_memory_recovery(mutation)
+            if (observed['dependencies_present'], observed['candidate_objects_present'], observed['decision']) != expected:
+                raise AssertionError('Memory recovery preflight did not distinguish schema state: ' + repr(observed))
+        if inspect_memory_recovery() != memory_baseline:
+            raise AssertionError('Memory recovery preflight rollback failed to restore baseline')
+        print('PASS: memory recovery metadata states and transaction-local rollback; no hosted authorization.', flush=True)
 
         assert_backend_preflight(True, 'canonical local schema')
         # Negative controls are confined to the disposable container.
@@ -612,6 +802,49 @@ try:
         assert_backend_preflight(False, 'disabled memory RLS')
         sql('alter table public.eyra_memories enable row level security;')
         assert_backend_preflight(True, 'restored local schema')
+        # Names alone are insufficient: a SQL procedure cannot replace a
+        # PostgREST function, and a view cannot replace a supervision table.
+        wrong_rpc = assert_backend_preflight(False, 'procedure impersonating RPC',
+            'alter function public.search_eyra_memory(text,integer) rename to search_eyra_memory_contract_fixture; '
+            "create procedure public.search_eyra_memory(text,integer) language plpgsql as 'BEGIN NULL; END;'; "
+            'revoke execute on procedure public.search_eyra_memory(text,integer) from public, anon; '
+            'grant execute on procedure public.search_eyra_memory(text,integer) to authenticated')
+        if wrong_rpc['failures'] != ['public.search_eyra_memory(text,integer)']:
+            raise AssertionError('Procedure negative control failed: ' + repr(wrong_rpc))
+        wrong_table = assert_backend_preflight(False, 'view impersonating supervision table',
+            'alter table public.eylo_peer_submissions rename to eylo_peer_submissions_contract_fixture; '
+            'create view public.eylo_peer_submissions as select authorization_connection_id, request_id '
+            'from public.eylo_peer_submissions_contract_fixture')
+        if wrong_table['failures'] != ['eylo_peer_submissions.authorization_connection_id', 'eylo_peer_submissions.request_id']:
+            raise AssertionError('View negative control failed: ' + repr(wrong_table))
+        wrong_memory = assert_backend_preflight(False, 'view impersonating memory table',
+            'alter table public.eyra_memory_preferences rename to eyra_memory_preferences_contract_fixture; '
+            'create view public.eyra_memory_preferences as select * from public.eyra_memory_preferences_contract_fixture')
+        if wrong_memory['failures'] != ['public.eyra_memory_preferences']:
+            raise AssertionError('Memory view negative control failed: ' + repr(wrong_memory))
+        assert_backend_preflight(True, 'object-kind controls rolled back')
+        # Verify exact failure attribution for isolated contract drift. These
+        # mutations run inside BEGIN/ROLLBACK in the disposable database only.
+        backend_baseline = assert_backend_preflight(True, 'before individual contract controls')
+        for mutation, expected_failure in [
+            ('revoke execute on function public.search_eyra_memory(text,integer) from authenticated',
+             'public.search_eyra_memory(text,integer)'),
+            ('grant execute on function public.search_eyra_memory(text,integer) to public',
+             'public.search_eyra_memory(text,integer)'),
+            ('alter function public.complete_recurring_life_task(uuid,timestamptz) rename to complete_recurring_life_task_contract_fixture',
+             'public.complete_recurring_life_task(uuid,timestamptz)'),
+            ('alter table public.eylo_peer_submissions rename column authorization_connection_id to authorization_connection_id_contract_fixture',
+             'eylo_peer_submissions.authorization_connection_id'),
+            ('alter table public.eylo_peer_submissions rename column request_id to request_id_contract_fixture',
+             'eylo_peer_submissions.request_id'),
+        ]:
+            result = assert_backend_preflight(False, expected_failure, mutation)
+            if result['failures'] != [expected_failure]:
+                raise AssertionError('Individual backend contract negative control failed: ' + repr(result))
+            if assert_backend_preflight(True, 'rollback of ' + expected_failure) != backend_baseline:
+                raise AssertionError('Individual backend contract rollback failed: ' + expected_failure)
+        print('PASS: backend contract exact failure attribution for grants, RPC and supervision columns; each rollback restored baseline.', flush=True)
+
         print('PASS: backend contract catalog checks and negative controls in disposable PostgreSQL.', flush=True)
 
         good_catalog = assert_eyra_preflight(True, 'canonical local schema')

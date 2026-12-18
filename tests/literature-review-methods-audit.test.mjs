@@ -48,7 +48,59 @@ test('an unfinished paged Library clearly warns when older publications remain',
 });
 
 test('empty or undecided screening is not treated as completed decisions', () => {
-  const result = auditReviewMethods({ screening: [{ decision: 'undecided' }] });
+  const result = auditReviewMethods({ screening: [{ paper_id: 'a', decision: 'undecided' }] });
   assert.equal(result.screenedDecisions, 0);
   assert.ok(result.warnings.some(message => /No include or exclude/.test(message)));
+});
+
+test('counts only recorded title/abstract exclusions by exact trimmed reason', () => {
+  const r = auditReviewMethods({screening:[
+    {paper_id:'a',decision:'exclude',reason:' Wrong population '},
+    {paper_id:'b',decision:'exclude',reason:'Wrong population'},
+    {paper_id:'c',decision:'exclude',reason:'Wrong design'},
+    {paper_id:'d',decision:'include',reason:'Wrong design'},
+    {paper_id:'e',decision:'exclude',reason:' '},
+  ]});
+  assert.equal(r.exclusionReasonsAvailable,true);
+  assert.deepEqual(r.exclusionReasons,[{reason:'Wrong population',count:2},{reason:'Wrong design',count:1}]);
+  assert.equal(r.exclusionsWithoutReason,1);
+});
+test('duplicate or malformed screening logs do not produce misleading reason totals', () => {
+  for (const screening of [
+    [{paper_id:'a',decision:'exclude',reason:'Wrong design'},{paper_id:'a',decision:'exclude',reason:'Wrong design'}],
+    [{decision:'exclude',reason:'Wrong design'}],
+    [{paper_id:'a',decision:'unknown'}],
+  ]) {
+    const r = auditReviewMethods({screening});
+    assert.equal(r.exclusionReasonsAvailable,false);
+    assert.deepEqual(r.exclusionReasons,[]);
+  }
+});
+
+
+test('invalid dates are not counted as documented search dates', () => {
+  for (const search_date of ['2026-02-30', 'next week', '2026-13-01']) {
+    const result = auditReviewMethods({search_date});
+    assert.equal(result.entries.find(entry => entry.id === 'date').recorded, false);
+    assert.ok(result.warnings.some(message => /valid calendar date/.test(message)));
+  }
+  assert.equal(auditReviewMethods({search_date:'2024-02-29'}).entries.find(entry => entry.id === 'date').recorded, true);
+});
+
+test('invalid logs never count malformed or duplicated decisions as completed screening', () => {
+  for (const screening of [
+    [{paper_id:'a',decision:'include'},{paper_id:'a',decision:'exclude',reason:'Wrong design'}],
+    [{paper_id:'a',decision:'exclude',reason:123}],
+    Array(2),
+    Array.from({length:101}, (_, i) => ({paper_id:String(i),decision:'include'})),
+    'invalid',
+  ]) {
+    const r = auditReviewMethods({screening});
+    assert.equal(r.screeningTotalsAvailable,false);
+    assert.equal(r.screenedDecisions,0);
+    assert.equal(r.exclusionReasonsAvailable,false);
+    assert.deepEqual(r.exclusionReasons,[]);
+    assert.ok(r.warnings.some(message => /totals are unavailable/.test(message)));
+    assert.ok(!r.warnings.some(message => /No include or exclude/.test(message)));
+  }
 });

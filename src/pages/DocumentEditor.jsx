@@ -3,7 +3,7 @@ import { ArrowLeft, Download, FilePlus2, Loader2, RotateCcw, Save } from 'lucide
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { createEyloFilesService } from '@/services/eylo-files.mjs';
-import { formatMarkdownSelection, ensureMarkdownFilename, readEditableDocumentVersion } from '@/lib/document-markdown.mjs';
+import { formatMarkdownSelection, ensureMarkdownFilename, readEditableDocumentVersion, recoverDocumentDraft, assertDocumentSaveBase } from '@/lib/document-markdown.mjs';
 import { useAuth } from '@/lib/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -57,6 +57,8 @@ function OwnedDocumentEditor({ user }) {
   const operationRef = useRef(null);
   const [error, setError] = useState('');
   const [recoveredDraft, setRecoveredDraft] = useState(false);
+  const [requiresReview, setRequiresReview] = useState(false);
+  const [uncertainSave, setUncertainSave] = useState(false);
   const [loadedKey, setLoadedKey] = useState('');
   const loadGeneration = useRef(0);
   const editorRef = useRef(null);
@@ -80,6 +82,8 @@ function OwnedDocumentEditor({ user }) {
     setFile(null);
     setLoadedKey('');
     setRecoveredDraft(false);
+    setRequiresReview(false);
+    setUncertainSave(false);
     try {
       let nextFile = null;
       let nextName = EMPTY_TITLE;
@@ -118,11 +122,13 @@ function OwnedDocumentEditor({ user }) {
       try {
         const recovered = sessionStorage.getItem(key);
         if (recovered) {
-          const value = JSON.parse(recovered);
-          if (typeof value?.name === 'string' && typeof value?.body === 'string' && value.body.length <= MAX_DOCUMENT_CHARACTERS) {
+          const value = recoverDocumentDraft(JSON.parse(recovered), nextFile?.latest_version_id ?? null, MAX_DOCUMENT_CHARACTERS);
+          if (value) {
             setName(value.name);
             setBody(value.body);
             setRecoveredDraft(true);
+            setRequiresReview(value.requiresReview);
+            setUncertainSave(value.uncertain);
           }
         }
       } catch {
@@ -143,24 +149,35 @@ function OwnedDocumentEditor({ user }) {
   useEffect(() => {
     if (loading || loadedKey !== key) return;
     try {
-      if (dirty) sessionStorage.setItem(key, JSON.stringify({ name, body }));
+      if (dirty || uncertainSave) sessionStorage.setItem(key, JSON.stringify({
+        name, body, baseVersionId: requiresReview ? undefined : (file?.latest_version_id ?? null), uncertain: uncertainSave,
+      }));
       else sessionStorage.removeItem(key);
     } catch {
       // The editor continues to work when browser storage is disabled.
     }
-  }, [body, dirty, key, loading, loadedKey, name]);
+  }, [body, dirty, key, loading, loadedKey, name, file, requiresReview, uncertainSave]);
 
   async function save() {
-    if (operationRef.current || saving || restoring || !documentReady || !dirty) return;
+    if (operationRef.current || saving || restoring || !documentReady || !dirty || requiresReview || uncertainSave) return;
     const generation = loadGeneration.current;
     const operation = {};
     operationRef.current = operation;
     setSaving(true);
     setError('');
+    let dispatched = false;
     try {
       const filename = ensureMarkdownFilename(name);
       if (body.length > MAX_DOCUMENT_CHARACTERS) throw new Error('The document exceeds the editor’s 200,000 character limit.');
       const payload = new File([body], filename, { type: 'text/markdown' });
+      if (!isNew) {
+        const current = await files.get(id, ownerId);
+        if (generation !== loadGeneration.current || operationRef.current !== operation) return;
+        assertDocumentSaveBase(current, { fileId: id, ownerId, baseVersionId: file?.latest_version_id });
+      }
+      dispatched = true;
+      // Persist the uncertainty before dispatch; a reload cannot silently retry.
+      try { sessionStorage.setItem(key, JSON.stringify({ name, body, baseVersionId: file?.latest_version_id ?? null, uncertain: true })); } catch { /* Optional storage. */ }
       if (isNew) {
         const created = await files.upload(payload, { description: 'Markdown document created in EYLO Document Editor', expectedOwnerId: ownerId });
         if (generation !== loadGeneration.current) return;
@@ -181,11 +198,33 @@ function OwnedDocumentEditor({ user }) {
       }
     } catch (cause) {
       if (generation !== loadGeneration.current) return;
-      setError(cause?.message || 'Your changes could not be saved. The draft is still available in this tab.');
-      toast({ title: 'Save failed', description: cause?.message || 'Your draft remains in this tab.', variant: 'destructive' });
+      if (dispatched) {
+        setUncertainSave(true);
+        setRequiresReview(true);
+        setError('The save could not be confirmed. Check EYLO Files and version history before retrying. Your draft is retained.');
+      } else {
+        if (cause?.code === 'DOCUMENT_BASE_UNCONFIRMED') setRequiresReview(true);
+        setError(cause?.message || 'Your changes could not be saved. The draft is still available in this tab.');
+      }
+      toast({ title: 'Save not confirmed', description: 'Your draft remains in this tab.', variant: 'destructive' });
     } finally {
       if (operationRef.current === operation) { operationRef.current = null; setSaving(false); }
     }
+  }
+
+  function reviewRecoveredDraft() {
+    if (!documentReady || operationRef.current || !requiresReview) return;
+    if (uncertainSave && !window.confirm('Have you checked EYLO Files and version history for the previous save? Retrying can create another file or version.')) return;
+    setRequiresReview(false);
+    setUncertainSave(false);
+    setError('');
+  }
+
+  function discardRecoveredDraft() {
+    if (!documentReady || operationRef.current || !savedSnapshot || !window.confirm('Discard this local draft and use the loaded document? This does not delete any saved file or version.')) return;
+    setName(savedSnapshot.name); setBody(savedSnapshot.body);
+    setRecoveredDraft(false); setRequiresReview(false); setUncertainSave(false);
+    clearDraft(key); setError('');
   }
 
   async function loadSelectedVersion() {
@@ -241,13 +280,27 @@ function OwnedDocumentEditor({ user }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={exportDocument} disabled={!documentReady || saving || restoring} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
-          <button type="button" onClick={() => void save()} disabled={!documentReady || saving || restoring || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : isNew ? 'Create document' : 'Save version'}</button>
+          <button type="button" onClick={() => void save()} disabled={!documentReady || saving || restoring || !dirty || requiresReview || uncertainSave} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : isNew ? 'Create document' : 'Save version'}</button>
         </div>
       </header>
       <p role="note" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
       {restoring && <p role="status" className="mb-4 text-sm text-muted-foreground">Opening the selected version. Your current editor is temporarily locked.</p>}
-      {recoveredDraft && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Unsaved changes were recovered for this account and document. Save to keep them in EYLO Files.</p>}
+      {(recoveredDraft || requiresReview) && documentReady && <section aria-label="Recovered document draft" className="mb-4 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+        <p role="status">{uncertainSave ? 'A previous save may already exist. Check EYLO Files and its version history before retrying.' : requiresReview ? 'The recovered draft may be based on an older or unknown saved version. Review the current saved content before creating a new version.' : 'Unsaved changes were recovered for this account and document.'}</p>
+        {requiresReview && !isNew && savedSnapshot && <details><summary className="cursor-pointer">Review the currently loaded saved document</summary><p className="mt-2 break-words font-medium">{savedSnapshot.name}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">{savedSnapshot.body}</pre></details>}
+        <div className="flex flex-wrap gap-2">
+          {requiresReview && !isNew && <button type="button" disabled={saving || restoring} onClick={() => {
+            try {
+              sessionStorage.setItem(key, JSON.stringify({ name, body, uncertain: uncertainSave }));
+              void loadDocument();
+            } catch { setError('Browser recovery storage is unavailable. Export your draft before reloading.'); }
+          }} className="min-h-11 rounded-lg border border-border px-3 font-semibold">Reload saved version and review draft</button>}
+          {requiresReview && <button type="button" disabled={saving || restoring} onClick={reviewRecoveredDraft} className="min-h-11 rounded-lg border border-border px-3 font-semibold">{uncertainSave ? 'I checked the previous save' : 'Keep draft after review'}</button>}
+          <button type="button" disabled={saving || restoring} onClick={discardRecoveredDraft} className="min-h-11 rounded-lg border border-border px-3">Discard local draft</button>
+          {uncertainSave && <a href="/files" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-3 text-primary underline">Check EYLO Files</a>}
+        </div>
+      </section>}
       {isNew && reviewOutline && !loading && !recoveredDraft && dirty && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Your source-linked review outline is ready to edit. It has not been saved to EYLO Files. Select Save version when you choose to keep it.</p>}
       {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Document editing surface">

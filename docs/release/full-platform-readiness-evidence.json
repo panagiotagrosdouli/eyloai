@@ -410,7 +410,88 @@
       "assertions": {}
     }
   },
-  "additional_features": {},
+  "additional_features": {
+    "Challenges": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Executive briefing": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Grant Proposal Workflow": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Grant proposal builder": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Idea vault": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Impact predictor": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Opportunity discovery": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Paper Intelligence": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Patent Search Workspace": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Research Compute": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Research Proposal Studio": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Research journey": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Research landscape": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Saved research library": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Scenario simulator": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    },
+    "Search history": {
+      "status": "NOT_RUN",
+      "scope": "hosted-staging",
+      "assertions": {}
+    }
+  },
   "workflows": {
     "research_to_deliverable": {
       "status": "NOT_RUN",

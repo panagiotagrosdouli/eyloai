@@ -1,0 +1,5 @@
+# EYRA reviewed write receipt — JSON boundary
+
+Base main `278d029bb103e0a9f070579debd1854b8e054ebc`. The previous JSON.stringify equality could conflate NaN/Infinity with null, drop undefined object properties, and equate sparse arrays with null entries. The candidate requires finite JSON values, rejects sparse arrays, cycles, symbols and non-plain objects, and compares valid structures recursively, retaining ordered arrays, unordered object fields and equivalent calendar instants. Owner, record ID and version checks remain intact. This is a client-side receipt check, not a substitute for server authorization or hosted persistence verification.
+
+Local isolated Node 22.16.0 test suite: 16/16 pass on exact implementation blob `351856f492e7235f8cb6f653da92efdf0252e6c2`. These are focused independent tests; full repository CI and real authenticated writes remain unverified. Status IMPLEMENTED with focused local evidence. No production changes. Next: verify callers and CI; then test real owner-scoped writes on isolated staging.

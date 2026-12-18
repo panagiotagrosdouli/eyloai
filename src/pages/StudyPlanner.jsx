@@ -1,3 +1,4 @@
+import WorkloadOverview from '@/components/learning/WorkloadOverview.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarDays, Check, GraduationCap, Plus, Save, Trash2 } from 'lucide-react';
@@ -38,6 +39,7 @@ function OwnedStudyPlanner() {
   const [params, setParams] = useSearchParams();
   const focusId = params.get('focus') || '';
   const handledFocus = useRef('');
+  const targetLoadingRef = useRef(false);
   const [loadingTarget, setLoadingTarget] = useState(false);
   const [focusAttempt, setFocusAttempt] = useState(0);
   const [items, setItems] = useState([]);
@@ -47,6 +49,7 @@ function OwnedStudyPlanner() {
   const [editor, setEditor] = useState(EMPTY_ITEM);
   const [baseline, setBaseline] = useState(EMPTY_ITEM);
   const [filter, setFilter] = useState('upcoming');
+  const [courseFilter, setCourseFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +70,7 @@ function OwnedStudyPlanner() {
   });
 
   const load = async (ownerId = ownerRef.current) => {
-    if (!ownerId || ownerId !== ownerRef.current || operationRef.current || loadingRef.current || loadingTarget) return;
+    if (!ownerId || ownerId !== ownerRef.current || operationRef.current || loadingRef.current || targetLoadingRef.current) return;
     const selectedId = selected?.id || null;
     loadingRef.current = true;
     const generation = ++loadGeneration.current;
@@ -99,7 +102,7 @@ function OwnedStudyPlanner() {
   };
 
   const reload = () => {
-    if (operationRef.current || loadingRef.current || loadingTarget) return;
+    if (operationRef.current || loadingRef.current || targetLoadingRef.current) return;
     if (selected && dirty && !window.confirm('Reload the saved study item? Unsaved edits will be discarded only if reload succeeds.')) return;
     handledFocus.current = ''; setFocusAttempt(value => value + 1); void load();
   };
@@ -129,12 +132,13 @@ function OwnedStudyPlanner() {
   }), [items, today]);
 
   const visible = useMemo(() => items.filter(item => {
+    if (courseFilter && item.course !== courseFilter) return false;
     if (filter === 'upcoming') return item.status !== 'done';
     if (filter === 'overdue') return isOverdueLifeTask(item, today);
     if (filter === 'exams') return item.kind === 'exam';
     if (filter === 'completed') return item.status === 'done';
     return true;
-  }), [items, filter, today]);
+  }), [items, filter, courseFilter, today]);
 
   const clearFocus = () => {
     handledFocus.current = '';
@@ -145,7 +149,7 @@ function OwnedStudyPlanner() {
   };
 
   const resetEditor = () => {
-    if (operationRef.current || loadingRef.current || loadingTarget) return;
+    if (operationRef.current || loadingRef.current || targetLoadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     clearFocus();
     setSelected(null);
@@ -156,7 +160,7 @@ function OwnedStudyPlanner() {
   };
 
   const chooseItem = item => {
-    if (operationRef.current || loadingRef.current || loadingTarget) return;
+    if (operationRef.current || loadingRef.current || targetLoadingRef.current) return;
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     clearFocus();
     const next = copyItem(item);
@@ -173,39 +177,49 @@ function OwnedStudyPlanner() {
       setLoadingTarget(false);
       return;
     }
-    if (loading || loadingRef.current || saving || !user?.id || handledFocus.current === focusId) return;
     // Do not replace a draft through an external link or background reload.
-    if (dirty) return;
+    if (loading || loadingRef.current || saving || operationRef.current || !user?.id || dirty || handledFocus.current === focusId) {
+      setLoadingTarget(false);
+      return;
+    }
     let active = true;
     const ownerId = ownerRef.current;
-    handledFocus.current = focusId;
+    targetLoadingRef.current = true;
     setLoadingTarget(true);
     setError('');
     void loadExactStudyItem({ repository: base44.entities.LifeTask, id: focusId, ownerId }).then(item => {
       if (!active || ownerRef.current !== ownerId || operationRef.current) return;
+      handledFocus.current = focusId;
       const next = copyItem(item);
       setItems(current => sortLifeTasks([item, ...current.filter(value => value.id !== item.id)]));
       setSelected(item);
       setEditor(next);
       setBaseline(next);
       setFilter('all');
+      setCourseFilter('');
       setNotice('Opened the requested study item.');
     }).catch(() => {
-      if (active && ownerRef.current === ownerId) setError(STUDY_TARGET_ERROR);
+      if (!active || ownerRef.current !== ownerId) return;
+      handledFocus.current = focusId;
+      setSelected(null);
+      setEditor(EMPTY_ITEM);
+      setBaseline(EMPTY_ITEM);
+      setNotice('');
+      setError(STUDY_TARGET_ERROR);
     }).finally(() => {
-      if (active && ownerRef.current === ownerId) setLoadingTarget(false);
+      if (active && ownerRef.current === ownerId) {
+        targetLoadingRef.current = false;
+        setLoadingTarget(false);
+      }
     });
-    return () => {
-      active = false;
-      if (handledFocus.current === focusId) handledFocus.current = '';
-    };
+    return () => { active = false; targetLoadingRef.current = false; };
   }, [focusId, loading, saving, user?.id, dirty, focusAttempt]);
 
   const save = async event => {
     event.preventDefault();
     const ownerId = ownerRef.current;
     if (!ownerId || operationRef.current) return;
-    if (loadingRef.current || loadingTarget) return;
+    if (loadingRef.current || targetLoadingRef.current) return;
     const operation = {};
     operationRef.current = operation;
     loadGeneration.current += 1;
@@ -239,7 +253,7 @@ function OwnedStudyPlanner() {
   const complete = async item => {
     const ownerId = ownerRef.current;
     if (!ownerId || operationRef.current) return;
-    if (loadingRef.current || loadingTarget) return;
+    if (loadingRef.current || targetLoadingRef.current) return;
     const operation = {};
     operationRef.current = operation;
     loadGeneration.current += 1;
@@ -274,7 +288,7 @@ function OwnedStudyPlanner() {
 
   const removeItem = async () => {
     const ownerId = ownerRef.current;
-    if (!ownerId || operationRef.current || loadingRef.current || loadingTarget || !isStudyPlannerItem(selected)) return;
+    if (!ownerId || operationRef.current || loadingRef.current || targetLoadingRef.current || !isStudyPlannerItem(selected)) return;
     const item = selected;
     if (!window.confirm(dirty
       ? 'Delete this saved study item and discard its unsaved edits? This removes only the selected item.'
@@ -305,6 +319,9 @@ function OwnedStudyPlanner() {
 
   const projectNames = useMemo(() => new Map(projects.map(project => [project.id, project.title || 'Untitled project'])), [projects]);
   const courses = useMemo(() => [...new Set(items.map(item => item.course).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [items]);
+  useEffect(() => {
+    if (courseFilter && !courses.includes(courseFilter)) setCourseFilter('');
+  }, [courseFilter, courses]);
 
   return (
     <div className="eylo-page max-w-7xl">
@@ -318,11 +335,12 @@ function OwnedStudyPlanner() {
           { label: 'Plan items', value: counts.total, Icon: BookOpen },
           { label: 'Open', value: counts.open, Icon: GraduationCap },
           { label: 'Overdue', value: counts.overdue, Icon: CalendarDays },
-          { label: 'Upcoming exams', value: counts.exams, Icon: CalendarDays },
+          { label: 'Open exams', value: counts.exams, Icon: CalendarDays },
         ].map(({ label, value, Icon }) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={14} />{label}</div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
 
       {courses.length > 0 && <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-3"><span className="text-xs font-semibold">Courses</span>{courses.map(course => <span key={course} className="rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground">{course}</span>)}</div>}
+      <WorkloadOverview records={items} today={today} kind="study" unavailable={loading || loadingTarget || Boolean(error)} />
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="font-semibold underline">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
       {loadingTarget && <p role="status" className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-sm">Opening your requested study item…</p>}
@@ -330,9 +348,10 @@ function OwnedStudyPlanner() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
         <section className="rounded-xl border border-border bg-card p-4" aria-labelledby="study-items-heading">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id="study-items-heading" className="text-sm font-semibold">Schedule <span className="font-normal text-muted-foreground">({visible.length})</span></h2><label className="sr-only" htmlFor="study-filter">Filter plan items</label><select id="study-filter" value={filter} onChange={event => setFilter(event.target.value)} className="min-h-9 rounded-lg border border-border bg-background px-3 text-xs"><option value="upcoming">Open items</option><option value="all">All items</option><option value="overdue">Overdue</option><option value="exams">Exams</option><option value="completed">Completed</option></select></div>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id="study-items-heading" className="text-sm font-semibold">Schedule <span className="font-normal text-muted-foreground">({visible.length})</span></h2><label className="sr-only" htmlFor="study-filter">Filter plan items</label><select id="study-filter" value={filter} onChange={event => setFilter(event.target.value)} className="min-h-9 rounded-lg border border-border bg-background px-3 text-xs"><option value="upcoming">Open items</option><option value="all">All items</option><option value="overdue">Overdue</option><option value="exams">Exams</option><option value="completed">Completed</option></select><label className="sr-only" htmlFor="study-course-filter">Filter by course</label><select id="study-course-filter" value={courseFilter} onChange={event => setCourseFilter(event.target.value)} className="min-h-9 max-w-full rounded-lg border border-border bg-background px-3 text-xs"><option value="">All courses</option>{courses.map(course => <option key={course} value={course}>{course}</option>)}</select></div>
           {loading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading study plan…</p>
             : visible.length ? <ul className="space-y-2">{visible.map(item => <li key={item.id} className={`rounded-lg border px-3 py-3 ${selected?.id === item.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><div className="flex items-start gap-3"><button type="button" onClick={() => void complete(item)} disabled={loading || saving || loadingTarget} aria-label={`${item.status === 'done' ? 'Reopen' : 'Complete'} ${item.title}`} className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${item.status === 'done' ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>{item.status === 'done' && <Check size={12} />}</button><button type="button" onClick={() => chooseItem(item)} disabled={loading || saving || loadingTarget} aria-current={selected?.id === item.id ? 'true' : undefined} className="min-w-0 flex-1 text-left"><span className={`block truncate text-sm font-medium ${item.status === 'done' ? 'text-muted-foreground line-through' : ''}`}>{item.title}</span><span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span>{KIND_LABELS[item.kind] || 'Study task'}</span><span>{dateLabel(item.due_date)}</span>{item.course && <span>{item.course}</span>}{item.syllabus_item && <span>{item.syllabus_item}</span>}{item.project_id && <span>{projectNames.get(item.project_id) || item.project_title || 'Linked project'}</span>}</span></button></div></li>)}</ul>
+              : items.length ? <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center"><p className="text-sm font-medium">No items match these filters.</p><button type="button" onClick={() => { setFilter('all'); setCourseFilter(''); }} className="mt-3 min-h-9 text-xs font-semibold text-primary underline">Clear filters</button></div>
               : <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center"><BookOpen size={24} className="mx-auto text-muted-foreground" /><p className="mt-2 text-sm font-medium">No study items yet</p><p className="mt-1 text-xs text-muted-foreground">Add a syllabus section, study session or exam date to start your plan.</p><button type="button" onClick={resetEditor} className="mt-3 text-xs font-semibold text-primary underline">Add first item</button></div>}
           {goals.length > 0 && <div className="mt-5 border-t border-border pt-4"><div className="flex items-center justify-between"><h3 className="text-xs font-semibold">Study goals</h3><Link to="/life/goals" className="text-xs text-primary underline">Manage goals</Link></div><ul className="mt-2 space-y-2">{goals.map(goal => <li key={goal.id} className="flex items-center justify-between gap-3 text-xs"><span className="truncate">{goal.title}</span><span className="shrink-0 text-muted-foreground">{goal.milestones?.filter(step => step.complete).length || 0}/{goal.milestones?.length || 0} milestones</span></li>)}</ul></div>}
         </section>

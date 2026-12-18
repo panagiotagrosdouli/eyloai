@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paginateSearchResults, searchSourcePage, searchWorkspaceRecords } from '../src/lib/universal-search-domain.mjs';
+import { normalizeSearchPage, paginateSearchResults, searchSourcePage, searchWorkspaceRecords, hasSearchResultPages } from '../src/lib/universal-search-domain.mjs';
 import { readFileSync } from 'node:fs';
 
 const privateFileSearchMigration = readFileSync(new URL('../supabase/migrations/20261112200000_private_file_search.sql', import.meta.url), 'utf8');
@@ -57,7 +57,7 @@ test('server search sends bounded page parameters and normalizes results into in
 
 test('server search bounds requests and rejects invalid providers, malformed responses and errors', async () => {
   let call;
-  await searchSourcePage({ rpc: async (...args) => { call = args; return { data: { total: 0, page: 1, page_size: 50, items: [] }, error: null }; }, source: 'Project', query: 'ab', page: 10001, pageSize: 500 });
+  await searchSourcePage({ rpc: async (...args) => { call = args; return { data: { total: 0, page: 10000, page_size: 50, items: [] }, error: null }; }, source: 'Project', query: 'ab', page: 10001, pageSize: 500 });
   assert.deepEqual(call[1], { p_source: 'Project', p_query: 'ab', p_page: 10000, p_page_size: 50 });
   await assert.rejects(searchSourcePage({ rpc: async () => ({ data: null, error: null }), source: 'Profile', query: 'ab' }), { code: 'SEARCH_SOURCE_INVALID' });
   await assert.rejects(searchSourcePage({ rpc: async () => ({ data: { total: 1, page: 1, page_size: 20, items: [{ title: 'missing id' }] }, error: null }), source: 'Note', query: 'ab' }), { code: 'SEARCH_RESPONSE_INVALID' });
@@ -113,3 +113,60 @@ test('private file search migration enforces authenticated owner scope, bounded 
   assert.match(privateFileSearchMigration, /revoke all on function public\.search_private_files\(text, integer, integer\) from public, anon/i);
 });
 
+
+test('server search rejects mismatched page and page size instead of showing the wrong records', async () => {
+  for (const payload of [
+    { total: 25, page: 1, page_size: 20, items: [] },
+    { total: 25, page: 2, page_size: 10, items: [] },
+  ]) {
+    await assert.rejects(searchSourcePage({ rpc: async () => ({ data: payload }), source: 'Note', query: 'climate', page: 2, pageSize: 20 }), { code: 'SEARCH_RESPONSE_INVALID' });
+  }
+});
+test('search metadata is not coerced from null, strings or booleans', () => {
+  for (const fields of [{ total: null }, { page: '1' }, { page_size: true }, { page: 10001 }, { total: '0' }]) {
+    assert.throws(() => normalizeSearchPage({ total: 0, page: 1, page_size: 20, items: [], ...fields }, 'Note'), { code: 'SEARCH_RESPONSE_INVALID' });
+  }
+  assert.throws(() => normalizeSearchPage({ total: 0, page: 1, page_size: 20, items: [] }, 'constructor'), { code: 'SEARCH_RESPONSE_INVALID' });
+});
+test('duplicate IDs, impossible counts and missing lesson course links are rejected', () => {
+  const item = { id: 'one', title: 'Result' };
+  const page = { total: 2, page: 1, page_size: 20 };
+  for (const items of [[item, item], [{ ...item, id: ' ' }], [{ ...item, id: ' one' }]]) {
+    assert.throws(() => normalizeSearchPage({ ...page, items }, 'Note'), { code: 'SEARCH_RESPONSE_INVALID' });
+  }
+  assert.throws(() => normalizeSearchPage({ ...page, total: 0, items: [item] }, 'Note'), { code: 'SEARCH_RESPONSE_INVALID' });
+  for (const course_id of [undefined, '', ' ']) {
+    assert.throws(() => normalizeSearchPage({ ...page, items: [{ ...item, course_id }] }, 'LearningLesson'), { code: 'SEARCH_RESPONSE_INVALID' });
+  }
+});
+test('page limit is capped and a stale empty page can be handled without fabricated records', () => {
+  const cap = normalizeSearchPage({ total: 2000000, page: 10000, page_size: 20, items: [] }, 'Note');
+  assert.equal(cap.pages, 10000);
+  const stale = normalizeSearchPage({ total: 1, page: 3, page_size: 20, items: [] }, 'Note');
+  assert.equal(stale.page, 3);
+  assert.equal(stale.pages, 1);
+  assert.deepEqual(stale.items, []);
+});
+test('missing or nonnumeric score stays unknown instead of becoming zero', () => {
+  for (const score of [null, undefined, '0', false]) {
+    const result = normalizeSearchPage({ total: 1, page: 1, page_size: 20, items: [{ id: 'x', title: 'Note', score }] }, 'Note');
+    assert.equal(result.items[0].score, null);
+  }
+});
+
+test('stale zero-count pages retain their recovery controls', () => {
+  const sources = ['Note', 'Project'];
+  const zero = normalizeSearchPage({ total: 0, page: 3, page_size: 20, items: [] }, 'Note');
+  const first = normalizeSearchPage({ total: 0, page: 1, page_size: 20, items: [] }, 'Project');
+  assert.equal(hasSearchResultPages({ Note: zero, Project: first }, sources), true);
+  assert.equal(hasSearchResultPages({ Note: zero }, ['Project']), false);
+  assert.equal(hasSearchResultPages({ Project: first }, sources), false);
+  assert.equal(hasSearchResultPages({}, sources), false);
+  const populated = normalizeSearchPage({ total: 1, page: 1, page_size: 20, items: [{ id: 'p1', title: 'Result' }] }, 'Project');
+  assert.equal(hasSearchResultPages({ Project: populated }, sources), true);
+  const page = readFileSync(new URL('../src/pages/UniversalSearch.jsx', import.meta.url), 'utf8');
+  assert.match(page, /hasSearchResultPages\(sourcePages, eligibleSources\)/);
+  assert.match(page, /showResultPages \? <div/);
+  assert.match(page, /Return to first page/);
+  assert.match(page, /No matches in the sources that responded/);
+});

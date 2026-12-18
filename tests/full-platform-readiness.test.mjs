@@ -18,7 +18,7 @@ const actors = [
   '00000000-0000-4000-8000-000000000001',
   '00000000-0000-4000-8000-000000000002',
 ];
-const evidence = 'https://github.com/example/fixture/actions/runs/123';
+const evidence = 'https://github.com/panagiotagrosdouli/eyloai/actions/runs/123';
 const pass = assertions => ({
   status: 'PASS', scope: 'hosted-staging', commit, deployment_sha: commit,
   supabase_ref: ref, vercel_project_id: project, vercel_deployment_id: deployment,
@@ -53,6 +53,7 @@ function fixture() {
     schema_version: 1,
     products: REQUIRED_PRODUCT_NAMES.map((name, i) => ({ id: i + 1, name, status: 'COMPLETE',
       supabase_entities: i === 0 ? ['life_tasks', 'life_goals'] : [],
+      known_blockers: [],
     })),
     additional_features: [],
     additional_entities: [],
@@ -240,4 +241,90 @@ test('UUID letter case cannot represent a second independent acceptance actor', 
   assert.equal(result.underlying_workspace_decision, 'READY_FOR_OWNER_REVIEW');
   assert.equal(result.decision, 'NO-GO');
   assert.match(result.products[0].reasons.join(' '), /Two distinct/);
+});
+
+test('complete implementation and passing hosted evidence cannot override recorded blockers', () => {
+  const input = fixture();
+  input.inventory.products[0].known_blockers = ['Unresolved account isolation concern'];
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.products[0].status, 'BLOCKED');
+  assert.match(result.products[0].reasons.join(' '), /unresolved product blockers/);
+  input.inventory.products[0].known_blockers = [];
+  assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
+});
+
+test('malformed explicit blocker inventory cannot pass full-platform release review', () => {
+  for (const known_blockers of [null, 'unresolved', [null], [' ']]) {
+    const input = fixture();
+    input.inventory.products[0].known_blockers = known_blockers;
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.match(result.products[0].reasons.join(' '), /blocker inventory is malformed/);
+  }
+});
+
+test('full-platform hosted reports apply the same evidence provenance and timestamp rules as the workspace gate', () => {
+  for (const [field, value] of [
+    ['evidence', 'https://github.com/example/fixture/actions/runs/123'],
+    ['evidence', ['https://github.com/panagiotagrosdouli/eyloai/actions/runs/123']],
+    ['executed_at', '2026-11-16'],
+    ['executed_at', '2026-11-16T16:59:00'],
+  ]) {
+    const input = fixture();
+    input.fullEvidence.products['1'][field] = value;
+    const result = evaluate(input);
+    assert.equal(result.underlying_workspace_decision, 'READY_FOR_OWNER_REVIEW');
+    assert.equal(result.products[0].status, 'BLOCKED');
+    assert.equal(result.decision, 'NO-GO');
+  }
+});
+
+test('a missing or malformed per-product entity inventory blocks acceptance instead of silently omitting tables', () => {
+  for (const entities of [undefined, null, 'life_tasks', ['life_tasks', 'life_tasks'], ['invalid-name'], ['x'.repeat(64)]]) {
+    const input = fixture();
+    input.inventory.products[1].supabase_entities = entities;
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.equal(result.products[1].status, 'BLOCKED');
+    assert.match(result.products[1].reasons.join(' '), /schema entity inventory/);
+  }
+  const input = fixture();
+  input.inventory.additional_entities = ['life_tasks','life_tasks'];
+  assert.equal(evaluate(input).decision, 'NO-GO');
+});
+test('unknown or noncanonical acceptance report keys block owner review', () => {
+  for (const modify of [
+    input => { input.fullEvidence.products['78'] = pass(PRODUCT_ACCEPTANCE); },
+    input => { input.fullEvidence.products['01'] = pass(PRODUCT_ACCEPTANCE); },
+    input => { input.fullEvidence.workflows.uninventoried = pass(WORKFLOW_ACCEPTANCE); },
+    input => { input.fullEvidence.products = Object.values(input.fullEvidence.products); },
+  ]) {
+    const input = fixture();
+    modify(input);
+    const result = evaluate(input);
+    assert.equal(result.decision, 'NO-GO');
+    assert.match(result.identity_issues.join(' '), /report inventory/);
+  }
+});
+test('overlapping public and private route classifications cannot establish site acceptance', () => {
+  const input = fixture();
+  input.sourceRoutes.private_routes[0] = '/';
+  input.fullEvidence.site.tested_private_routes = [...input.sourceRoutes.private_routes];
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.site.status, 'BLOCKED');
+  assert.match(result.site.reasons.join(' '), /both public and private/);
+});
+
+
+test('removing the explicit blocker inventory cannot turn a product into a release candidate', () => {
+  const input = fixture();
+  delete input.inventory.products[0].known_blockers;
+  const result = evaluate(input);
+  assert.equal(result.decision, 'NO-GO');
+  assert.equal(result.products[0].status, 'BLOCKED');
+  assert.match(result.products[0].reasons.join(' '), /blocker inventory is malformed or missing/);
+  input.inventory.products[0].known_blockers = [];
+  assert.equal(evaluate(input).decision, 'READY_FOR_OWNER_REVIEW');
 });

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DATA_LAB_LIMITS,
+  compareResearchNumericColumns,
+  pairedResearchTTest,
   exportOneSampleTTestCsv,
   exportResearchDataSummaryCsv,
   getResearchDataChartRows,
@@ -253,4 +255,26 @@ test('one-sample result CSV is rectangular, aggregate-only, quoted, and formula-
   assert.match(csv, /Aggregate-only output does not guarantee anonymity/);
   assert.equal(csv.includes('\r\n"1"\r\n'), false, 'source observations are not exported as rows');
   assert.equal(parsed.rows.find(row => row[0] === 'Two-sided p-value')[1], String(result.pValue));
+});
+
+
+test('numeric analyses do not convert out-of-range decimals to zero or silently omit them', () => {
+  for (const invalid of ['1e-400', '-1e-400', '9e999']) {
+    const data = parseResearchCsv('x,y\n1,2\n2,4\n3,6\n' + invalid + ',8');
+    const summary = summarizeResearchData(data, { minimumCellSize: 1 })[0];
+    assert.equal(summary.type, 'text');
+    assert.equal(summary.statistics, undefined);
+    assert.deepEqual(getResearchDataChartRows(data, 'x', 2), []);
+    assert.equal(oneSampleTTest(data, 'x', 0, { minimumCellSize: 1 }).available, false);
+    assert.equal(pairedResearchTTest(data, 'x', 'y', { minimumCellSize: 1 }).available, false);
+    const correlation = compareResearchNumericColumns(data, 'x', 'y', { minimumCellSize: 1 });
+    assert.equal(correlation.available, false);
+    assert.match(correlation.reason, /representable numeric range/);
+    const validData = parseResearchCsv('x\n1\n2\n3');
+    assert.equal(oneSampleTTest(validData, 'x', invalid, { minimumCellSize: 1 }).available, false);
+  }
+  const zeros = parseResearchCsv('x\n0e-400\n-0.00\n+0E999');
+  assert.equal(summarizeResearchData(zeros, { minimumCellSize: 1 })[0].type, 'numeric');
+  assert.equal(getResearchDataChartRows(zeros, 'x').length, 3);
+  assert.ok(getResearchDataChartRows(zeros, 'x').every(row => row.value === 0));
 });

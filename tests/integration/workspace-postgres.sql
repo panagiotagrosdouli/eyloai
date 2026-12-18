@@ -108,3 +108,134 @@ do $$ declare old_version timestamptz; n int; begin
   perform pg_temp.assert(n = 0, 'stale compare-and-set denied');
 end $$;
 reset role;
+
+-- AEGIS: verify note history and project associations in both directions.
+-- These extra fixtures are rolled back; the preceding workspace fixtures remain unchanged.
+begin;
+select pg_temp.assert(
+  has_table_privilege('authenticated', 'public.note_versions', 'SELECT')
+  and not has_any_column_privilege('authenticated', 'public.note_versions', 'INSERT')
+  and not has_any_column_privilege('authenticated', 'public.note_versions', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.note_versions', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.note_versions', 'TRUNCATE'),
+  'note history is readable but not directly mutable by authenticated clients');
+select pg_temp.assert(
+  not has_any_column_privilege('anon', 'public.notes', 'SELECT')
+  and not has_any_column_privilege('anon', 'public.notes', 'INSERT')
+  and not has_any_column_privilege('anon', 'public.notes', 'UPDATE')
+  and not has_table_privilege('anon', 'public.notes', 'DELETE')
+  and not has_table_privilege('anon', 'public.notes', 'TRUNCATE')
+  and not has_any_column_privilege('anon', 'public.note_versions', 'SELECT')
+  and not has_any_column_privilege('anon', 'public.note_versions', 'INSERT')
+  and not has_any_column_privilege('anon', 'public.note_versions', 'UPDATE')
+  and not has_table_privilege('anon', 'public.note_versions', 'DELETE')
+  and not has_table_privilege('anon', 'public.note_versions', 'TRUNCATE')
+  and not has_function_privilege('anon', 'public.search_notes(text,integer)', 'EXECUTE'),
+  'anonymous clients cannot access notes, history or note search');
+set local role authenticated;
+do $aegis$
+declare
+  fixture_user_ids uuid[] := array['00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002']::uuid[];
+  fixture_project_ids uuid[] := array['71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002']::uuid[];
+  fixture_note_ids uuid[] := array['72000000-0000-4000-8000-000000000001','72000000-0000-4000-8000-000000000002']::uuid[];
+  fixture_search_markers text[] := array['aegisfixturealpha','aegisfixturebeta'];
+  i int;
+  j int;
+  n bigint;
+begin
+  -- Establish positive controls for both identities before negative tests.
+  for i in 1..2 loop
+    perform set_config('request.jwt.claim.sub', fixture_user_ids[i]::text, true);
+    insert into public.projects(id,user_id,data) values
+      (fixture_project_ids[i],auth.uid(),jsonb_build_object('title',fixture_search_markers[i],'plan_items','[]'::jsonb,'decision_records','[]'::jsonb));
+    insert into public.notes(id,user_id,data) values
+      (fixture_note_ids[i],auth.uid(),jsonb_build_object('title',fixture_search_markers[i],'content','synthetic original','project_id',fixture_project_ids[i]::text));
+    update public.notes set data = data || '{"content":"synthetic revision"}' where id = fixture_note_ids[i];
+    get diagnostics n = row_count;
+    perform pg_temp.assert(n = 1, 'owner can revise linked note');
+    perform pg_temp.assert((select count(*) = 1 from public.note_versions v
+      where v.note_id = fixture_note_ids[i] and v.user_id = auth.uid() and v.version = 1
+        and v.snapshot->>'content' = 'synthetic original'
+        and v.snapshot->>'project_id' = fixture_project_ids[i]::text), 'owner sees exact generated history');
+    perform pg_temp.assert((select count(*) = 1 from public.search_notes(fixture_search_markers[i], 100) s
+      where s.id = fixture_note_ids[i] and s.user_id = auth.uid()), 'owner can search linked note');
+  end loop;
+
+  for i in 1..2 loop
+    j := 3-i;
+    perform set_config('request.jwt.claim.sub', fixture_user_ids[i]::text, true);
+    perform pg_temp.assert((select count(*) = 0 from public.notes where id = fixture_note_ids[j]),
+      'foreign current note is hidden');
+    perform pg_temp.assert((select count(*) = 0 from public.note_versions where note_id = fixture_note_ids[j]),
+      'foreign historical note is hidden');
+    perform pg_temp.assert((select count(*) = 0 from public.search_notes(fixture_search_markers[j], 100)),
+      'foreign note cannot be found by search');
+
+    -- A valid, owned note cannot be linked to the other account's project.
+    begin
+      update public.notes set data = data || jsonb_build_object('project_id', fixture_project_ids[j]::text)
+        where id = fixture_note_ids[i];
+      raise exception 'cross-owner project update unexpectedly accepted';
+    exception when foreign_key_violation then null; end;
+    begin
+      insert into public.notes(user_id,data) values
+        (auth.uid(), jsonb_build_object('title','synthetic rejected link','project_id',fixture_project_ids[j]::text));
+      raise exception 'cross-owner project insert unexpectedly accepted';
+    exception when foreign_key_violation then null; end;
+    perform pg_temp.assert((select count(*) = 1 from public.notes
+      where id = fixture_note_ids[i] and user_id = auth.uid() and version = 2
+        and data->>'project_id' = fixture_project_ids[i]::text and data->>'content' = 'synthetic revision'),
+      'rejected project links preserve current note');
+    perform pg_temp.assert((select count(*) = 1 from public.note_versions v where v.note_id = fixture_note_ids[i]),
+      'rejected project links do not create history');
+
+    -- Both owners and foreign callers must be denied direct history mutations.
+    for j in 1..2 loop
+      begin
+        insert into public.note_versions(note_id,user_id,version,snapshot)
+          values(fixture_note_ids[j],auth.uid(),99,'{"content":"synthetic rejected history"}');
+        raise exception 'direct history insert unexpectedly accepted';
+      exception when insufficient_privilege then null; end;
+      begin
+        update public.note_versions set snapshot = '{"content":"synthetic rejected history"}'
+          where note_id = fixture_note_ids[j];
+        raise exception 'direct history update unexpectedly accepted';
+      exception when insufficient_privilege then null; end;
+      begin
+        delete from public.note_versions where note_id = fixture_note_ids[j];
+        raise exception 'direct history delete unexpectedly accepted';
+      exception when insufficient_privilege then null; end;
+    end loop;
+  end loop;
+
+  -- Owner-side state, project deletion/unlink, and note deletion/cascade.
+  for i in 1..2 loop
+    perform set_config('request.jwt.claim.sub', fixture_user_ids[i]::text, true);
+    perform pg_temp.assert((select count(*) = 1 from public.note_versions v
+      where v.note_id = fixture_note_ids[i] and v.user_id = auth.uid() and v.version = 1
+        and v.snapshot->>'content' = 'synthetic original'
+        and v.snapshot->>'project_id' = fixture_project_ids[i]::text),
+      'negative tests preserve original owner history');
+    delete from public.projects where id = fixture_project_ids[i];
+    get diagnostics n = row_count;
+    perform pg_temp.assert(n = 1, 'owner can delete own project');
+    perform pg_temp.assert((select count(*) = 1 from public.notes
+      where id = fixture_note_ids[i] and user_id = auth.uid() and version = 3
+        and data->'project_id' = 'null'::jsonb and data->>'content' = 'synthetic revision'),
+      'project deletion unlinks owned note without destroying content');
+    perform pg_temp.assert((select count(*) = 2 from public.note_versions where note_id = fixture_note_ids[i]),
+      'unlink retains the expected generated history');
+    delete from public.notes where id = fixture_note_ids[i];
+    get diagnostics n = row_count;
+    perform pg_temp.assert(n = 1, 'owner can delete own note');
+    perform pg_temp.assert((select count(*) = 0 from public.note_versions where note_id = fixture_note_ids[i]),
+      'note deletion cascades to owner-visible history');
+  end loop;
+end
+$aegis$;
+reset role;
+-- Privileged verification proves actual deletion, not merely RLS invisibility.
+select pg_temp.assert((select count(*) = 0 from public.note_versions
+  where note_id in ('72000000-0000-4000-8000-000000000001','72000000-0000-4000-8000-000000000002')),
+  'both synthetic note histories are physically removed from the local database');
+rollback;

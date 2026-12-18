@@ -31,3 +31,12 @@ test('screening UI exposes candidates and explicitly preserves human decisions',
   assert.match(source, /does not merge or exclude papers automatically/);
   assert.match(source, /isSafeLiteratureSourceUrl\(paper.url\)/);
 });
+
+test('invalid saved screening logs are preserved and do not render false zero totals or enable outline creation', () => {
+  const source = readFileSync(new URL('../src/pages/LiteratureReview.jsx', import.meta.url), 'utf8');
+  assert.match(source, /screening: saved\.screening === undefined \? \[\] : saved\.screening/);
+  assert.match(source, /methodsAudit\.screeningTotalsAvailable \? <>\{counts\.considered\}/);
+  assert.match(source, /Full-text totals unavailable until the screening log is corrected/);
+  assert.match(source, /Screening editing is paused because this log is invalid/);
+  assert.match(source, /!methodsAudit\.screeningTotalsAvailable \|\| counts\.included === 0/);
+});

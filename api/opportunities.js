@@ -1,3 +1,6 @@
+import { fundingDateSignals } from '../src/lib/funding-deadline.mjs';
+import { grantsSearchRows, euSearchRows } from '../src/lib/funding-provider-envelope.mjs';
+import { isSafeFundingSourceUrl } from '../src/lib/funding-comparison.mjs';
 import { applyCors } from '../src/lib/api-cors.mjs';
 import { readSupabaseApiConfig } from '../server/supabase-config.mjs';
 const GRANTS_SEARCH_URL = 'https://api.grants.gov/v1/api/search2';
@@ -40,13 +43,6 @@ function moneyRange(record = {}) {
   return '';
 }
 
-function daysUntil(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return Math.ceil((date.getTime() - Date.now()) / 86_400_000);
-}
-
 async function fetchGrantDetail(hit) {
   try {
     const detailResponse = await fetch(GRANTS_DETAIL_URL, {
@@ -62,7 +58,8 @@ async function fetchGrantDetail(hit) {
     const eligibility = (record.applicantTypes || []).map((item) => item.description).filter(Boolean);
     const instruments = (record.fundingInstruments || []).map((item) => item.description).filter(Boolean);
     const deadline = hit.closeDate || detail.originalDueDateDesc || record.responseDateDesc || '';
-    const deadlineDays = daysUntil(deadline);
+    const openDate = hit.openDate || record.postingDate || '';
+    const status = hit.oppStatus || '';
 
     return {
       id: String(hit.id),
@@ -73,23 +70,17 @@ async function fetchGrantDetail(hit) {
       eligibility: eligibility.join('; '),
       amount: moneyRange(record),
       deadline,
-      deadline_days: deadlineDays,
-      open_date: hit.openDate || record.postingDate || '',
-      status: hit.oppStatus || '',
+      open_date: openDate,
+      status,
       agency: hit.agency || hit.agencyName || record.agencyName || detail.agencyDetails?.agencyName || '',
       instruments,
       categories: (record.fundingActivityCategories || []).map((item) => item.description).filter(Boolean),
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: (() => {
-        const opened = daysUntil(hit.openDate);
-        return opened !== null && opened <= 0 && opened >= -30;
-      })(),
+      ...fundingDateSignals({ deadline, open_date: openDate, status, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   } catch {
-    const deadlineDays = daysUntil(hit.closeDate);
     return {
       id: String(hit.id),
       source_id: hit.number || String(hit.id),
@@ -99,7 +90,6 @@ async function fetchGrantDetail(hit) {
       eligibility: '',
       amount: '',
       deadline: hit.closeDate || '',
-      deadline_days: deadlineDays,
       open_date: hit.openDate || '',
       status: hit.oppStatus || '',
       agency: hit.agency || hit.agencyName || '',
@@ -107,8 +97,7 @@ async function fetchGrantDetail(hit) {
       categories: [],
       source: 'Grants.gov',
       source_url: `https://www.grants.gov/search-results-detail/${hit.id}`,
-      is_expiring: deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 60,
-      is_new: false,
+      ...fundingDateSignals({ deadline: hit.closeDate, open_date: hit.openDate, status: hit.oppStatus, source: 'Grants.gov' }),
       retrieved_at: new Date().toISOString(),
     };
   }
@@ -149,24 +138,32 @@ function euCall(item) {
     return '';
   };
   const identifier = read('identifier', 'callIdentifier', 'topicIdentifier', 'reference');
+  // Never create a record identity from a generic directory URL or untrusted link.
+  const stableIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(identifier) ? identifier : '';
+  const providerId = read('id');
   const providerUrl = read('webLink', 'callUrl');
-  const sourceUrl = (identifier
-    ? `https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/${encodeURIComponent(identifier)}`
-    : providerUrl || 'https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/calls-for-proposals');
+  const fallbackId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(providerId) ? providerId : '';
+  const sourceUrl = stableIdentifier
+    ? `https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/${encodeURIComponent(stableIdentifier)}`
+    : isSafeFundingSourceUrl(providerUrl) && /^https:\/\/ec\.europa\.eu\/info\/funding-tenders\/opportunities\/portal\/screen\/opportunities\/topic-details\/[A-Za-z0-9._-]+\/?$/.test(providerUrl) ? providerUrl : '';
+  if ((!stableIdentifier && !fallbackId) || !sourceUrl) return null;
   const rawStatus = read('status');
   const status = ({ '31094501': 'Open', '31094502': 'Closed', '31094503': 'Forthcoming' })[rawStatus] || rawStatus || 'Unknown';
   const title = read('title', 'callTitle', 'topicTitle') || euText(item?.content) || 'Untitled EU funding opportunity';
   const programme = read('programmeName', 'programme') || (/^HORIZON/i.test(identifier) ? 'Horizon Europe' : 'European Commission');
+  const deadline = read('deadlineDate', 'deadline', 'submissionDeadline');
+  const openDate = read('openingDate', 'openDate', 'publicationDate');
   return {
-    id: `eu:${identifier || read('id') || sourceUrl}`,
-    source_id: identifier || read('id'),
+    id: `eu:${stableIdentifier || fallbackId}`,
+    source_id: stableIdentifier || fallbackId,
     title,
     type: 'call',
     description: read('description', 'objective', 'scope', 'summary') || euText(item?.summary),
     eligibility: read('eligibility', 'eligibleApplicants', 'eligibleBeneficiaries', 'conditions'),
     amount: read('budget', 'topicBudget', 'maxGrantAmount', 'callBudget'),
-    deadline: read('deadlineDate', 'deadline', 'submissionDeadline'),
-    deadline_days: daysUntil(read('deadlineDate', 'deadline', 'submissionDeadline')),
+    deadline,
+    open_date: openDate,
+    ...fundingDateSignals({ deadline, open_date: openDate, status }),
     status,
     agency: programme,
     country: read('country', 'geographicalZone', 'countries'),
@@ -186,8 +183,15 @@ async function searchEuCalls(query, limit) {
   const result = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(12_000) });
   if (!result.ok) throw new Error(`EU Portal request failed: ${result.status}`);
   const payload = await result.json();
-  const raw = payload?.results || payload?.data?.results || payload?.items || [];
-  return raw.map(euCall).filter((call) => call.title !== 'Untitled EU funding opportunity' || call.source_id).slice(0, limit);
+  const raw = euSearchRows(payload);
+  const mapped = raw.map(euCall);
+  // A nonempty response with no safely identified calls is not a successful empty search.
+  if (raw.length && mapped.every(call => !call)) throw new Error('EU portal records lacked a verifiable identifier and official topic link.');
+  const counts = new Map();
+  for (const call of mapped) if (call) counts.set(call.id, (counts.get(call.id) || 0) + 1);
+  const items = mapped.filter(call => call && counts.get(call.id) === 1);
+  // Surface partial provider records explicitly rather than quietly claiming completeness.
+  return { items: items.slice(0, limit), partial: items.length !== raw.length };
 }
 
 export default async function handler(request, response) {
@@ -228,12 +232,11 @@ export default async function handler(request, response) {
       }).then(async (r) => {
         if (!r.ok) throw new Error(`Grants.gov request failed: ${r.status}`);
         const payload = await r.json();
-        if (payload?.errorcode !== 0) throw new Error('Grants.gov rejected the search');
-        return Promise.all((payload?.data?.oppHits || []).slice(0, limit).map(fetchGrantDetail));
+        return Promise.all(grantsSearchRows(payload).slice(0, limit).map(fetchGrantDetail));
       }),
       searchEuCalls(query, limit),
     ]);
-    const items = providers.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+    const items = [...(providers[0].status === 'fulfilled' ? providers[0].value : []), ...(providers[1].status === 'fulfilled' ? providers[1].value.items : [])];
     const sources = providers.flatMap((result, index) => result.status === 'fulfilled' ? [index === 0 ? 'Grants.gov' : 'EU Funding & Tenders Portal'] : []);
     if (!sources.length) return response.status(502).json({ error: 'Official funding sources are temporarily unavailable.' });
     const failures = providers.filter((result) => result.status === 'rejected').length;
@@ -245,7 +248,7 @@ export default async function handler(request, response) {
       source_url: 'https://www.grants.gov/search-grants',
       retrieved_at: new Date().toISOString(),
       hit_count: items.length,
-      partial_results: failures > 0,
+      partial_results: failures > 0 || (providers[1].status === 'fulfilled' && providers[1].value.partial),
       items,
     });
   } catch (error) {

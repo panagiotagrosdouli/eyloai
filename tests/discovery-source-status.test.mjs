@@ -60,3 +60,16 @@ test('EYRA distinguishes complete source outage from partial retrieval and healt
   assert.equal(formatRetrievalWarning([{ label: 'OpenAlex', status: 'available' }]), '');
   assert.equal(formatRetrievalWarning([]), '');
 });
+
+test('conflicting or malformed paper-index receipts cannot inflate source coverage', () => {
+  const valid = { id: 'openalex', status: 'available' };
+  const crossref = { id: 'crossref', status: 'available' };
+  assert.equal(countAvailablePaperIndexes([valid, valid]), 1);
+  for (const status of ['unavailable', 'unknown', undefined, null, true]) {
+    const conflicting = { id: 'openalex', status };
+    assert.equal(countAvailablePaperIndexes([valid, conflicting, crossref]), 1);
+    assert.equal(countAvailablePaperIndexes([conflicting, valid, crossref]), 1);
+  }
+  for (const value of [null, {}, 42, 'available']) assert.equal(countAvailablePaperIndexes(value), 0);
+  assert.equal(countAvailablePaperIndexes([null, undefined, [], valid]), 1);
+});

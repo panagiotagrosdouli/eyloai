@@ -187,7 +187,14 @@ try {
     if (request.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
     const url = new URL(request.url());
     if (request.method() === 'GET') {
-      await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(catalogRows) });
+      const ownerFilter = url.searchParams.get('user_id');
+      const idFilter = url.searchParams.get('id');
+      const requestedIds = idFilter?.startsWith('in.(') && idFilter.endsWith(')')
+        ? idFilter.slice(4, -1).split(',').map(id => id.replace(/^"|"$/g, '')) : null;
+      assert.equal(ownerFilter, 'eq.' + testUser.id, 'Catalog reads must be owner-scoped');
+      if (idFilter) assert.ok(requestedIds, 'Unexpected catalog ID filter');
+      const rows = catalogRows.filter(row => row.user_id === testUser.id && (!requestedIds || requestedIds.includes(row.id)));
+      await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(rows) });
       return;
     }
     if (request.method() === 'POST') {
@@ -198,7 +205,8 @@ try {
     }
     if (request.method() === 'DELETE') {
       const id = url.searchParams.get('id')?.replace(/^eq\./, '');
-      const index = catalogRows.findIndex((row) => row.id === id);
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + testUser.id, 'Catalog deletes must be owner-scoped');
+      const index = catalogRows.findIndex((row) => row.id === id && row.user_id === testUser.id);
       const [removed] = index >= 0 ? catalogRows.splice(index, 1) : [];
       await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(removed ? [{ id: removed.id }] : []) });
       return;
@@ -333,15 +341,21 @@ try {
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 1,
     'Replacing the active file must not silently erase its separately saved catalog metadata');
   await dataLab.getByRole('button', { name: 'Remove study.csv from catalog' }).click();
+  // The list is temporarily hidden while the mutation is pending. Wait for the
+  // verified deletion receipt and refresh, not merely for the item to disappear.
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
   await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).waitFor({ state: 'detached' });
   assert.equal(await dataLab.getByRole('listitem').filter({ hasText: digestOf(originalCsv) }).count(), 0,
     'Removing a catalog entry must remove its saved fingerprint');
   assert.equal(catalogRows.length, 0, 'Removing a catalog entry must delete its cloud metadata');
   await dataLab.getByRole('button', { name: 'Save metadata to Data Catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Clear catalog' }).click();
-  await dataLab.getByRole('button', { name: 'Confirm clear catalog' }).click();
-  await dataLab.getByRole('status').filter({ hasText: 'Cloud catalog cleared.' }).waitFor();
-  assert.equal(catalogRows.length, 0, 'Clear catalog must remove the cloud metadata');
+  await dataLab.getByRole('status').filter({ hasText: 'Dataset metadata saved to your EYLO workspace.' }).waitFor();
+  assert.equal(catalogRows.length, 1, 'The modified dataset must be saved before bulk removal');
+  assert.ok(JSON.stringify(catalogRows).includes(digestOf(modifiedCsv)));
+  await dataLab.getByRole('button', { name: 'Remove loaded entries' }).click();
+  await dataLab.getByRole('alertdialog', { name: 'Remove the loaded catalog entries?' }).getByRole('button', { name: 'Confirm removal' }).click();
+  await dataLab.getByRole('status').filter({ hasText: 'Selected metadata entry removed.' }).waitFor();
+  assert.equal(catalogRows.length, 0, 'Removal must delete the selected cloud metadata');
 
   await dataLab.getByRole('button', { name: 'Clear data' }).click();
   await dataLab.getByRole('heading', { name: 'Column summary' }).waitFor({ state: 'detached' });
@@ -793,8 +807,8 @@ try {
   const reviewProject = {
     id: 'graph-project-1',
     user_id: testUser.id,
-    created_at: '2026-11-10T00:00:00.000Z',
-    updated_at: '2026-11-10T00:00:00.000Z',
+    created_date: '2026-11-10T00:00:00.000Z',
+    updated_date: '2026-11-10T00:00:00.000Z',
     data: { title: 'Graph project' },
   };
   let protocolSaves = 0;
@@ -816,7 +830,10 @@ try {
       const patch = request.postDataJSON();
       assert.equal(url.searchParams.get('id'), 'eq.graph-project-1');
       assert.equal(patch.data.review_protocol.question, 'How do graph-based evidence tools support source tracing?');
+      assert.equal(url.searchParams.get('user_id'), `eq.${testUser.id}`);
+      assert.equal(url.searchParams.get('updated_date'), `eq.${reviewProject.updated_date}`);
       reviewProject.data = { ...reviewProject.data, ...patch.data };
+      reviewProject.updated_date = new Date(Date.parse(reviewProject.updated_date) + 1000).toISOString();
       protocolSaves++;
       await sendAuthJson(route, reviewProject);
       return;
@@ -898,7 +915,16 @@ try {
   await dataLab.route('**/rest/v1/notes**', async route => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
-    await route.fulfill({ status: 200, headers, body: JSON.stringify([{ id: 'note-1', user_id: testUser.id, updated_date: '2026-11-12T00:00:00Z', data: { title: 'Climate note', content: 'Saved source-backed note', tags: [], project_id: '' } }]) });
+    const request = route.request();
+    const url = new URL(request.url());
+    const row = { id: 'note-1', user_id: testUser.id, updated_date: '2026-11-12T00:00:00Z', data: { title: 'Climate note', content: 'Saved source-backed note', tags: [], project_id: '' } };
+    assert.equal(url.searchParams.get('user_id'), 'eq.' + testUser.id, 'Notes requests must be owner scoped');
+    if (request.headers().accept?.includes('application/vnd.pgrst.object+json')) {
+      assert.equal(url.searchParams.get('id'), 'eq.' + row.id, 'Exact Notes lookup must request the linked ID');
+      await route.fulfill({ status: 200, headers, body: JSON.stringify(row) });
+      return;
+    }
+    await route.fulfill({ status: 200, headers, body: JSON.stringify([row]) });
   });
   await dataLab.route('**/rest/v1/note_versions**', async route => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
@@ -1118,7 +1144,7 @@ try {
   let workplanData = { title: 'Workplan E2E project', goal: 'Verify project task persistence', status: 'active', plan_items: [] };
   let workplanVersion = '2026-11-12T00:00:00.000Z';
   const workplanRow = () => ({
-    id: workplanId, user_id: testUser.id, created_at: '2026-11-11T00:00:00.000Z', updated_at: workplanVersion,
+    id: workplanId, user_id: testUser.id, created_date: '2026-11-11T00:00:00.000Z', updated_date: workplanVersion,
     data: workplanData,
   });
   let workplanWrites = 0;
@@ -1381,6 +1407,12 @@ try {
   await dataLab.getByLabel('Tracker notes').fill('Notes unique to project A');
   await dataLab.getByRole('button', { name: 'Save tracker' }).click();
   await dataLab.getByText('Application tracker saved').waitFor();
+  // Re-selecting the active pair must not discard its draft or invalidate a load.
+  await dataLab.getByLabel('Project').selectOption('grant-project-a');
+  await dataLab.getByLabel('Official opportunity').selectOption('grant-opportunity-1');
+  await dataLab.getByText('Draft saved for Grant Project A').waitFor();
+  assert.equal(await dataLab.getByLabel('Tracker notes').inputValue(), 'Notes unique to project A');
+  assert.equal(await dataLab.getByRole('button', { name: 'Generate working draft' }).isEnabled(), true);
   await dataLab.getByLabel('Project').selectOption('grant-project-b');
   await dataLab.getByText('Draft saved for Grant Project A').waitFor({ state: 'detached' });
   await dataLab.getByLabel('Tracker notes').fill('Notes unique to project B');
@@ -1396,6 +1428,72 @@ try {
   await dataLab.getByText('Draft saved for Grant Project A').waitFor();
   assert.equal(await dataLab.getByLabel('Tracker notes').inputValue(), 'Notes unique to project A');
   console.log('Grant Builder project isolation passed with authenticated PostgREST fixtures; live RLS and concurrent database writes were not exercised.');
+
+  // Executive Briefing recovery and durable Notes receipt, on the same isolated
+  // authenticated browser. No model or live provider invocation is needed.
+  const briefingTime = new Date();
+  const briefingCacheKey = 'eylo-private-v1:executive-briefing:' + testUser.id;
+  const briefingCache = {
+    ownerId: testUser.id, date: briefingTime.toDateString(), savedAt: briefingTime.toISOString(),
+    analysis: { generated_at: briefingTime.toISOString(), weekly_focus: 'Private briefing recovery fixture', strategic_summary: 'Review recorded research evidence.' },
+  };
+  await dataLab.evaluate(({ key, value }) => sessionStorage.setItem(key, JSON.stringify(value)), { key: briefingCacheKey, value: briefingCache });
+  let briefingReadMode = 'unavailable';
+  let briefingReads = 0;
+  let briefingWrites = 0;
+  let savedBriefingNote = null;
+  const briefingNotesRoute = async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (request.method() === 'GET') {
+      if (!url.searchParams.get('data')?.includes('executive_briefing')) return route.fallback();
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + testUser.id);
+      briefingReads += 1;
+      if (briefingReadMode === 'unavailable') return route.fulfill({ status: 503, headers, contentType: 'application/json', body: JSON.stringify({ message: 'Fixture Notes read unavailable' }) });
+      const rows = savedBriefingNote ? [savedBriefingNote] : [];
+      return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(rows) });
+    }
+    if (request.method() === 'POST') {
+      const row = request.postDataJSON();
+      if (row.data?.kind !== 'executive_briefing') return route.fallback();
+      assert.equal(row.user_id, testUser.id);
+      assert.equal(row.data.briefing_payload.weekly_focus, briefingCache.analysis.weekly_focus);
+      briefingWrites += 1;
+      savedBriefingNote = { ...row, id: 'briefing-fixture-note', version: 1, created_date: briefingTime.toISOString(), updated_date: briefingTime.toISOString() };
+      return route.fulfill({ status: 201, headers, contentType: 'application/json', body: JSON.stringify(savedBriefingNote) });
+    }
+    return route.fallback();
+  };
+  await dataLab.route('**/rest/v1/notes**', briefingNotesRoute);
+  try {
+    await dataLab.goto(baseUrl + '/briefing');
+    await dataLab.getByRole('heading', { name: 'Executive Briefing', exact: true }).waitFor();
+    await dataLab.getByText('Private briefing recovery fixture', { exact: true }).waitFor();
+    await dataLab.getByText('Saved Notes could not be verified.', { exact: false }).waitFor();
+    assert.equal(await dataLab.getByRole('button', { name: 'Check Notes before retrying' }).isDisabled(), true);
+    assert.equal(briefingWrites, 0, 'unverified Notes read must not create another copy');
+
+    briefingReadMode = 'healthy';
+    await dataLab.reload();
+    await dataLab.getByText('Private briefing recovery fixture', { exact: true }).waitFor();
+    await dataLab.getByRole('button', { name: 'Save to Notes', exact: true }).click();
+    await dataLab.getByRole('button', { name: 'Saved to Notes', exact: true }).waitFor();
+    assert.equal(briefingWrites, 1, 'one confirmed private Notes write');
+    assert.equal(await dataLab.getByRole('button', { name: 'Saved to Notes', exact: true }).isDisabled(), true);
+
+    await dataLab.evaluate(key => sessionStorage.removeItem(key), briefingCacheKey);
+    await dataLab.reload();
+    await dataLab.getByText('Private briefing recovery fixture', { exact: true }).waitFor();
+    await dataLab.getByRole('button', { name: 'Saved to Notes', exact: true }).waitFor();
+    assert.ok(briefingReads >= 3);
+    assert.equal(briefingWrites, 1, 'durable recovery must not insert again');
+    console.log('Executive Briefing browser fixture passed: failed Notes read, private cache recovery, confirmed save and durable reload; no hosted RLS or live AI exercised.');
+  } finally {
+    await dataLab.unroute('**/rest/v1/notes**', briefingNotesRoute);
+    await dataLab.evaluate(key => sessionStorage.removeItem(key), briefingCacheKey);
+  }
 
   // Research Gap Finder live-search and save workflow using scholarly-provider
   // shaped responses plus an isolated authenticated PostgREST persistence fixture.

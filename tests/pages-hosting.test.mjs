@@ -28,8 +28,9 @@ test('Client router and brand assets respect /eyloai/ project hosting', () => {
   const brand = read('src/components/brand/BrandLogo.jsx');
   assert.match(brand, /import\.meta\.env\.BASE_URL/);
   assert.match(brand, /brand\/eylo-light\.svg/);
-  assert.match(brand, /brand\/eyra\.png/);
-  // Original logos resolve through Vite's base URL on GitHub Pages and Vercel.
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-identity-light\.webp/);
+  assert.match(brand, /import\.meta\.env\.BASE_URL\}brand\/eyra-runtime-orb\.webp/);
+  // Selected logos resolve through Vite's base URL on GitHub Pages and Vercel.
   assert.match(read('src/pages/Landing.jsx'), /import\.meta\.env\.BASE_URL/);
 });
 
@@ -151,4 +152,19 @@ test('Public researcher outreach never claims mail app opening sends a message',
   assert.ok(finder.includes('Opening your email app does not send the message'));
   assert.ok(finder.includes('A meeting is confirmed only when the researcher agrees'));
   assert.ok(finder.includes('Browser storage'));
+});
+
+
+test('Pages manual and automatic publication fail closed before artifact creation', () => {
+  const workflow = read('.github/workflows/deploy-pages.yml');
+  const build = workflow.split('  build:\n')[1].split('  deploy:\n')[0];
+  const ordered = ['test "$GITHUB_REF" = "refs/heads/main"', 'uses: actions/checkout@v4',
+    'run: npm ci --no-audit --no-fund', 'run: npm run typecheck', 'run: npm run lint',
+    'run: npm test', 'run: npm run build', 'uses: actions/upload-pages-artifact@v5'];
+  for (let i=0;i<ordered.length;i++) {
+    assert.ok(build.includes(ordered[i]), ordered[i]);
+    if(i>0) assert.ok(build.indexOf(ordered[i-1])<build.indexOf(ordered[i]), ordered[i]);
+  }
+  assert.doesNotMatch(build,/continue-on-error|if: always\(\)|\|\| true/);
+  assert.match(workflow,/  deploy:\n    needs: build/);
 });

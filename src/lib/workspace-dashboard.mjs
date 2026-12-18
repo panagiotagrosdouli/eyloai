@@ -48,7 +48,7 @@ export function workspaceRecordHref(kind, item) {
   if (!Object.hasOwn(RECORD_ROUTES, type)) return '/activity';
   const route = RECORD_ROUTES[type];
   const id = kind === 'activity' ? item?.entity_id : item?.id;
-  if (item?.action === 'deleted' || type === 'saved_papers' || !RECORD_ID.test(String(id || ''))) return route;
+  if (item?.action === 'deleted' || typeof id !== 'string' || !RECORD_ID.test(id)) return route;
   return type === 'projects' ? route + '/' + encodeURIComponent(id) : route + '?focus=' + encodeURIComponent(id);
 }
 
@@ -106,4 +106,49 @@ export async function loadWorkspaceDashboardSources(sources, { ownerId, today, t
     else failed.push(key);
   });
   return { data, failed };
+}
+
+const PRIORITY_RANK = Object.freeze({ urgent: 0, high: 1, normal: 2, low: 3 });
+
+/** Rank only loaded, open tasks due on the selected local day. */
+export function selectDashboardTasks(tasks, today) {
+  if (!Array.isArray(tasks) || typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return [];
+  const rank = task => Object.hasOwn(PRIORITY_RANK, task.priority) ? PRIORITY_RANK[task.priority] : PRIORITY_RANK.normal;
+  return tasks.filter(task => task && typeof task.id === 'string' && task.id.trim()
+    && task.due_date === today && task.completed !== true
+    && !['done', 'complete', 'completed'].includes(String(task.status || '').toLowerCase()))
+    .sort((a, b) => rank(a) - rank(b)
+      || Number(b.status === 'in_progress') - Number(a.status === 'in_progress')
+      || a.id.localeCompare(b.id));
+}
+
+/**
+ * Explainable shortcuts from available saved records, not AI predictions.
+ * The source lists are bounded; absence of a suggestion is not proof of no work.
+ */
+export function buildDashboardFocus(data = {}, failed = [], today, now = new Date()) {
+  const available = key => !failed.includes(key) && Array.isArray(data[key]);
+  const items = [];
+  if (available('tasks')) {
+    for (const task of selectDashboardTasks(data.tasks, today).slice(0, 2)) {
+      const priority = Object.hasOwn(PRIORITY_RANK, task.priority) ? task.priority : null;
+      items.push({
+        key: 'task:' + task.id, kind: 'task', title: task.title || 'Untitled task',
+        detail: priority ? 'Due today · ' + priority + ' priority' : 'Due today',
+        href: workspaceRecordHref('tasks', task),
+      });
+    }
+  }
+  if (available('events')) {
+    const event = selectDashboardEvents(data.events, now)[0];
+    if (event) items.push({ key: 'event:' + event.id, kind: 'event', title: event.title || 'Untitled event',
+      detail: 'Upcoming or ongoing calendar event', href: workspaceRecordHref('events', event) });
+  }
+  if (available('projects')) {
+    const project = data.projects.find(item => item && typeof item.id === 'string' && item.id.trim()
+      && ['active', 'planning'].includes(item.status));
+    if (project) items.push({ key: 'project:' + project.id, kind: 'project', title: project.title || 'Untitled project',
+      detail: 'Recently updated active or planning project', href: workspaceRecordHref('projects', project) });
+  }
+  return { items, incomplete: ['tasks', 'events', 'projects'].some(key => !available(key)) };
 }

@@ -118,11 +118,17 @@ export function parseResearchCsv(input, limits = DATA_LAB_LIMITS) {
   return { headers, rows: data };
 }
 
-function numericValue(value) {
+function numericCell(value) {
   const normalized = String(value ?? '').trim();
-  if (!normalized || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return null;
+  if (!normalized || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return { value: null, outsideRange: false };
   const number = Number(normalized);
-  return Number.isFinite(number) ? number : null;
+  const outsideRange = !Number.isFinite(number)
+    || (number === 0 && /[1-9]/.test(normalized.split(/[eE]/)[0]));
+  return { value: outsideRange ? null : number, outsideRange };
+}
+
+function numericValue(value) {
+  return numericCell(value).value;
 }
 
 function median(sortedValues) {
@@ -450,6 +456,8 @@ export function summarizeResearchData(dataset, options = {}) {
 export function getResearchDataChartRows(dataset, column, limit = 1000) {
   const index = dataset?.headers?.indexOf(column) ?? -1;
   if (index < 0 || !Array.isArray(dataset?.rows)) return [];
+  // Do not display a partial numeric series when a decimal is unrepresentable.
+  if (dataset.rows.some(row => numericCell(row?.[index]).outsideRange)) return [];
   return dataset.rows.slice(0, limit).flatMap((row, rowIndex) => {
     const value = numericValue(row?.[index]);
     return value === null ? [] : [{ row: rowIndex + 1, value }];
@@ -594,8 +602,11 @@ export function compareResearchNumericColumns(dataset, firstColumn, secondColumn
   let incomplete = 0;
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex];
-    const first = numericValue(row?.[firstIndex]);
-    const second = numericValue(row?.[secondIndex]);
+    const firstCell = numericCell(row?.[firstIndex]);
+    const secondCell = numericCell(row?.[secondIndex]);
+    if (firstCell.outsideRange || secondCell.outsideRange) return { available: false, reason: 'A numeric observation is outside the representable numeric range.' };
+    const first = firstCell.value;
+    const second = secondCell.value;
     if (first === null || second === null) {
       incomplete += 1;
       continue;

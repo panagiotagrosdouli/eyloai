@@ -5,6 +5,7 @@
 // presents it as live AI.
 
 import { protectedApiFetch } from '@/lib/protected-api';
+import { validEyraApprovalInput, validEyraApprovalReceipt } from './eyra-approval-receipt.mjs';
 import { trackEyraActionCompleted } from '@/lib/product-analytics';
 import { readEyraReply } from '@/lib/eyra-stream.mjs';
 import { assertProtectedResponseActive, readProtectedJson } from '@/lib/auth/sessionRequest.mjs';
@@ -122,10 +123,9 @@ export async function invokeEyra({ prompt = '', response_json_schema: responseSc
  * Execute only server-signed exact fields (never an LLM regeneration).
  * Requires a hosted durable ledger and explicit production feature approval.
  */
-/** @param {{ request?: string, approvalToken?: string, signal?: AbortSignal }} [options] */
-export async function approveEyraWrite({ request, approvalToken, signal } = {}) {
-  if (typeof request !== 'string' || !request.trim()
-    || typeof approvalToken !== 'string' || !approvalToken) {
+/** @param {{ request?: string, approvalToken?: string, signal?: AbortSignal, expectedUserId?: string, expectedTool?: string }} [options] */
+export async function approveEyraWrite({ request, approvalToken, signal, expectedUserId, expectedTool } = {}) {
+  if (!validEyraApprovalInput({ request, approvalToken, expectedUserId, expectedTool })) {
     throw new EyraRequestError('A reviewed exact-field approval is required.', 400);
   }
   signal?.throwIfAborted();
@@ -134,8 +134,11 @@ export async function approveEyraWrite({ request, approvalToken, signal } = {}) 
     headers: { 'content-type': 'application/json' },
     signal,
     body: JSON.stringify({ request, approval_token: approvalToken }),
-  });
+    cache: 'no-store', redirect: 'error',
+  }, expectedUserId);
   const result = await readProtectedJson(response);
+  assertProtectedResponseActive(response);
+  signal?.throwIfAborted();
   if (!response.ok) {
     throw new EyraRequestError(
       typeof result.error === 'string' ? result.error : 'EYRA could not confirm the approved record.',
@@ -143,7 +146,7 @@ export async function approveEyraWrite({ request, approvalToken, signal } = {}) 
       { ...result, run_id: result.run_id || response.headers?.get?.('x-eyra-run-id') || null },
     );
   }
-  if (result?.status !== 'completed' || typeof result.run_id !== 'string') {
+  if (!validEyraApprovalReceipt(result, expectedTool)) {
     throw new EyraRequestError('Approved record completion was not confirmed. Inspect run history.', 502);
   }
   return result;

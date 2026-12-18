@@ -12,24 +12,25 @@ export const blankSheet = () => ({
 export function validateSheet(sheet) {
   if (
     !sheet ||
+    typeof sheet !== "object" || Array.isArray(sheet) ||
     sheet.version !== 1 ||
     typeof sheet.title !== "string" ||
     sheet.title.length > 160 ||
     !Array.isArray(sheet.headers) ||
     !sheet.headers.length ||
     sheet.headers.length > 12 ||
-    new Set(sheet.headers.map((h) => String(h).toLowerCase())).size !==
-      sheet.headers.length ||
-    sheet.headers.some(
+    Array.from(sheet.headers).some(
       (h) => typeof h !== "string" || !h.trim() || h.length > 100,
     ) ||
+    new Set(sheet.headers.map((h) => h.toLowerCase())).size !==
+      sheet.headers.length ||
     !Array.isArray(sheet.rows) ||
     sheet.rows.length > 100 ||
-    sheet.rows.some(
+    Array.from(sheet.rows).some(
       (row) =>
         !Array.isArray(row) ||
         row.length !== sheet.headers.length ||
-        row.some((cell) => typeof cell !== "string" || cell.length > 500),
+        Array.from(row).some((cell) => typeof cell !== "string" || cell.length > 500),
     )
   )
     throw new Error(
@@ -64,7 +65,8 @@ export function evaluateSheetCell(sheet, row, column) {
     const id = `${r}:${c}`;
     if (stack.has(id)) return "#CYCLE!";
     if (memo.has(id)) return memo.get(id);
-    const raw = sheet.rows[r][c];
+    const raw = sheet.rows[r]?.[c];
+    if (typeof raw !== "string") return "#VALUE!";
     if (!raw.startsWith("=")) {
       memo.set(id, raw);
       return raw;
@@ -97,14 +99,16 @@ export function evaluateSheetCell(sheet, row, column) {
           break outer;
         }
         if (!value) continue;
+        const number = Number(value);
         if (
           !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) ||
-          !Number.isFinite(Number(value))
+          !Number.isFinite(number) ||
+          (number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]))
         ) {
           failure = "#VALUE!";
           break outer;
         }
-        values.push(Number(value));
+        values.push(number);
       }
     stack.delete(id);
     if (failure) {
@@ -122,8 +126,13 @@ export function evaluateSheetCell(sheet, row, column) {
       return Number.isFinite(median) ? String(median) : "#VALUE!";
     }
     if (op === "PRODUCT") {
-      const result = values.reduce((a, b) => a * b, 1);
-      return Number.isFinite(result) ? String(result) : "#VALUE!";
+      let result = 1;
+      for (const value of values) {
+        const next = result * value;
+        if (!Number.isFinite(next) || (next === 0 && result !== 0 && value !== 0)) return "#VALUE!";
+        result = next;
+      }
+      return String(result);
     }
     const result =
       op === "SUM"
@@ -160,16 +169,35 @@ export function sheetCsv(sheet, evaluated = false) {
   );
 }
 export function searchCanonicalMemory(query, sources) {
-  const words = String(query).toLowerCase().trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return sources
-    .filter((row) =>
-      words.every((word) =>
-        `${row.title} ${row.text}`.toLowerCase().includes(word),
-      ),
-    )
-    .slice(0, 100)
-    .map((row) => ({ ...row, snippet: String(row.text).slice(0, 600) }));
+  return searchCanonicalMemoryPage(query, sources, 1, 100).items;
+}
+
+/** Paginate only already loaded, owner-verified memory sources. */
+export function searchCanonicalMemoryPage(query, sources, page = 1, pageSize = 25) {
+  const words = String(query ?? "").toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const size = Number.isSafeInteger(pageSize) ? Math.max(1, Math.min(100, pageSize)) : 25;
+  const matches = words.length && Array.isArray(sources) ? sources.filter((row) =>
+    words.every((word) => `${row.title} ${row.text}`.toLowerCase().includes(word)),
+  ) : [];
+  const total = matches.length;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const currentPage = Number.isSafeInteger(page) ? Math.max(1, Math.min(pages, page)) : 1;
+  const items = matches.slice((currentPage - 1) * size, currentPage * size).map((row) => {
+      const text = String(row.text ?? "");
+      // Find a literal hit in the original text so offsets remain correct
+      // even when lowercasing expands a Unicode character.
+      const hits = words.flatMap(word => {
+        const match = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu").exec(text);
+        return match ? [match.index] : [];
+      });
+      const first = hits.length ? Math.min(...hits) : 0;
+      const start = Math.max(0, first - 120);
+      const end = Math.min(text.length, start + 598);
+      const snippet = (start > 0 ? "…" : "") + text.slice(start, end)
+        + (end < text.length ? "…" : "");
+      return { ...row, snippet };
+    });
+  return { items, total, page: currentPage, pageSize: size, pages };
 }
 export async function runRecoveryChecks(fetcher, signal) {
   const paths = ["/api/capabilities", "/api/deployment-status"];

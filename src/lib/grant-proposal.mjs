@@ -1,3 +1,5 @@
+import { hasDirectQuoteValue } from './grant-proposal-workflow.mjs';
+
 const MAX_CALL_CHARACTERS = 30_000;
 const REQUIREMENT_PATTERN = /\b(must|shall|required|eligib(?:le|ility)|deadline|cut[- ]off|maximum|minimum|limit|budget|funding rate|consortium|partner|institution|ethic|data management|open science|deliverables?|milestones?|duration|page limit|word limit|format|annex|template|evaluation criterion|submission|attachments?|scope|topic|expected outcome|award criterion|scoring)\b/i;
 const CRITICAL_CATEGORIES = [
@@ -76,43 +78,47 @@ export function extractGrantCallRequirements(options = {}) {
   return { call_text: callText, source_title: String(title).trim().slice(0, 200), source_url: safeOfficialCallUrl(sourceUrl), source_lines: sourceRecords, requirements, missing_information: missingInformation, candidate_section_headings: headingLines, source_documents: [...new Map(sourceRecords.filter(line => line.source_document_id).map(line => [line.source_document_id, { id: line.source_document_id, name: line.source_document_name || '', extraction_method: line.extraction_method || '' }])).values()] };
 }
 
+function validGrantLocation(documentId, line, page, section) {
+  const validIndex = value => value == null || (Number.isSafeInteger(value) && value > 0);
+  return typeof documentId === 'string' && typeof section === 'string' && validIndex(line) && validIndex(page);
+}
+
+function matchesGrantLocation(record, documentId, line, page, section) {
+  return (!documentId || record.source_document_id === documentId)
+    && (line == null || record.line === line)
+    && (page == null || record.page === page)
+    && (!section || record.section === section);
+}
+
 /** Reject provenance that cannot be reproduced from the supplied document lines. */
 export function classifyGrantRequirement({ sourceQuote = '', interpretation = '', sourceLines = [], sourceDocumentId = '', line = null, page = null, section = '' } = {}) {
-  const quote = String(sourceQuote || '').trim();
+  if (typeof sourceQuote !== 'string' || typeof interpretation !== 'string' || !validGrantLocation(sourceDocumentId, line, page, section)) throw new Error('Invalid requirement quotation or source location.');
+  const quote = sourceQuote.trim();
   if (!quote) return { classification: 'MISSING', quote: '', interpretation: '', source_document_id: '', line: null, page: null, section: '', confirmation_status: 'unconfirmed' };
-  const exactSource = (Array.isArray(sourceLines) ? sourceLines : []).some(record => String(record?.text || '').includes(quote)
-    && (!sourceDocumentId || String(record.source_document_id || '') === String(sourceDocumentId))
-    && (line == null || Number(record.line) === Number(line))
-    && (page == null || Number(record.page) === Number(page))
-    && (!section || String(record.section || '') === String(section)));
+  const exactSource = (Array.isArray(sourceLines) ? sourceLines : []).some(record => typeof record?.text === 'string' && record.text.includes(quote)
+    && matchesGrantLocation(record, sourceDocumentId, line, page, section));
   if (!exactSource) throw new Error('A requirement quotation and its source location must match supplied call material.');
-  if (String(interpretation || '').trim()) return { classification: 'INFERRED', quote, interpretation: String(interpretation).trim().slice(0, 1200), source_document_id: String(sourceDocumentId || ''), line, page, section: String(section || ''), confirmation_status: 'unconfirmed' };
-  return { classification: 'DIRECT', quote, interpretation: '', source_document_id: String(sourceDocumentId || ''), line, page, section: String(section || ''), confirmation_status: 'unconfirmed' };
+  if (interpretation.trim()) return { classification: 'INFERRED', quote, interpretation: interpretation.trim().slice(0, 1200), source_document_id: sourceDocumentId, line, page, section, confirmation_status: 'unconfirmed' };
+  return { classification: 'DIRECT', quote, interpretation: '', source_document_id: sourceDocumentId, line, page, section, confirmation_status: 'unconfirmed' };
 }
 
 export function validateGrantRequirementProvenance(requirements = [], sourceLines = []) {
+  if (!Array.isArray(requirements)) throw new Error('Invalid requirements list.');
   const lines = (Array.isArray(sourceLines) ? sourceLines : [])
     .filter(line => typeof line?.text === 'string' && line.text.trim())
-    .map((line, index) => ({ ...line, line: Number.isInteger(Number(line.line)) && Number(line.line) > 0 ? Number(line.line) : index + 1 }));
+    .map((line, index) => ({ ...line, line: line.line == null ? index + 1 : line.line }));
   for (const requirement of requirements) {
-    if (!['DIRECT', 'INFERRED'].includes(requirement.classification)) throw new Error('Every extracted requirement must be DIRECT or INFERRED; absent information is MISSING.');
+    if (!requirement || !['DIRECT', 'INFERRED'].includes(requirement.classification)) throw new Error('Every extracted requirement must be DIRECT or INFERRED; absent information is MISSING.');
     if (requirement.classification === 'INFERRED') {
-      if (!String(requirement.interpretation || '').trim()) throw new Error('An inferred requirement needs a clearly labeled researcher-confirmable interpretation.');
+      if (typeof requirement.interpretation !== 'string' || !requirement.interpretation.trim()) throw new Error('An inferred requirement needs a clearly labeled researcher-confirmable interpretation.');
       if (requirement.confirmation_status !== 'unconfirmed') throw new Error('Inferred requirements must remain unconfirmed until researcher review.');
     }
-    if (requirement.classification === 'DIRECT' || requirement.classification === 'INFERRED') {
-      const quote = String(requirement.quote || '');
-      if (!quote.trim()) throw new Error('A direct requirement needs an exact source quotation.');
-      const matches = lines.filter(line => String(line?.text || '').includes(quote.trim()));
-      if (!matches.length) throw new Error('A direct requirement quotation must match an exact supplied document line.');
-      const docId = String(requirement.source_document_id || '');
-      const lineNo = Number(requirement.line);
-      const located = matches.some(line => (!docId || String(line.source_document_id || '') === docId)
-        && (!Number.isInteger(lineNo) || Number(line.line) === lineNo)
-        && (requirement.page == null || Number(line.page) === Number(requirement.page))
-        && (!requirement.section || String(line.section || '') === String(requirement.section)));
-      if (!located) throw new Error('The direct requirement source document or page/section/line location does not match the supplied document.');
-    }
+    const quote = requirement.quote;
+    if (typeof quote !== 'string' || !quote.trim()) throw new Error('A direct requirement needs an exact source quotation.');
+    const matches = lines.filter(line => line.text.includes(quote.trim()));
+    if (!matches.length) throw new Error('A direct requirement quotation must match an exact supplied document line.');
+    const { source_document_id: docId = '', line: lineNo = null, page = null, section = '' } = requirement;
+    if (!validGrantLocation(docId, lineNo, page, section) || !matches.some(record => matchesGrantLocation(record, docId, lineNo, page, section))) throw new Error('The direct requirement source document or page/section/line location does not match the supplied document.');
   }
   return true;
 }
@@ -159,7 +165,7 @@ export function validateGrantProposalInputs(options = {}) {
       throw new Error('Every supplied budget figure needs an exact amount, source quote and HTTPS provenance URL.');
     }
     if (!suppliedCallText.includes(quote)) throw new Error('A budget figure quote must appear verbatim in the supplied official call text or source document.');
-    if (!quote.includes(amount)) throw new Error('A budget amount must occur exactly within its source quote.');
+    if (!quote.includes(amount) || !hasDirectQuoteValue(amount, quote)) throw new Error('A budget amount must occur exactly within its source quote.');
   }
   return { sectionHeadings: [...new Set(sectionHeadings.map(value => String(value).trim().slice(0, 160)))], figures };
 }

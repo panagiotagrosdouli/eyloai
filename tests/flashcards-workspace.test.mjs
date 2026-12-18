@@ -110,5 +110,5 @@ test('flashcard reload protects unsaved work and resets review only after exact 
   assert.match(page, /FlashcardDeck\.get\(selectedId, ownerId\)/);
   assert.match(page, /!window\.confirm\('Reload the saved deck\?/);
   assert.match(page, /setSelected\(refreshed.selected\);[\s\S]*?setBaseline\(copyDeck\(refreshed.selected\)\);[\s\S]*?setReviewQueue\(\[\]\)/);
-  assert.match(page, /disabled=\{loading \|\| saving \|\| reviewSaving \|\| reviewQueue.length > 0\}/);
+  assert.match(page, /disabled=\{loading \|\| loadingTarget \|\| saving \|\| reviewSaving \|\| reviewQueue.length > 0\}/);
 });

@@ -1,3 +1,7 @@
+import { readResearchRecords, RESEARCH_WORKSPACES } from './research-records.mjs';
+import { projectDestination } from './product-destinations.mjs';
+import { reproducibilityDocumentationSummary, validateReproducibilityReview } from './reproducibility-review.mjs';
+
 // This read-only map describes recorded workspace evidence, not scientific quality.
 // Never infer that an article, screening decision, or thesis has been independently verified.
 export const researchJourneyLinks = projectId => {
@@ -13,6 +17,21 @@ export const researchJourneyLinks = projectId => {
     study: '/study-planner',
   };
 };
+
+// Match the existing AppLayout project-context route contract.
+const CONTEXT_PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SAVED_RECORD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function researchJourneyEyraHref(projectId) {
+  return typeof projectId === 'string' && CONTEXT_PROJECT_ID.test(projectId)
+    ? '/projects/' + projectId + '?eyra=open' : null;
+}
+
+export function researchJourneyPaperHref(projectId, paper) {
+  if (typeof projectId !== 'string' || !SAVED_RECORD_ID.test(projectId)
+    || paper?.project_id !== projectId || typeof paper.id !== 'string' || !SAVED_RECORD_ID.test(paper.id)) return null;
+  return '/library?project_id=' + encodeURIComponent(projectId) + '&focus=' + encodeURIComponent(paper.id);
+}
 
 export function buildResearchJourney(project, { linkedPapers = null, papersLoaded = false, paperLimit = 100 } = {}) {
   if (!project || !project.id) return [];
@@ -98,4 +117,31 @@ export function researchJourneyNextAction(stages = []) {
     label: 'Review your scientific evidence', description: 'Inspect counterevidence, search coverage and methodological limitations. Recorded fields do not certify completion.',
     href: byId('gaps')?.href || null,
   };
+}
+
+// Keep optional research records independent of the five thesis milestones.
+export function projectResearchInventory(project) {
+  if (!projectDestination('journal', project?.id)) return [];
+  const cards = ['experiments', 'journal', 'publications'].map(kind => {
+    const config = RESEARCH_WORKSPACES[kind];
+    let summary;
+    try {
+      if (project[config.key] === null) throw new Error('Invalid collection');
+      const count = readResearchRecords(kind, project).length;
+      summary = count + (count === 1 ? ' saved record' : ' saved records');
+    } catch {
+      summary = 'Count unavailable. Review saved records.';
+    }
+    return { title: config.title, href: projectDestination(kind, project.id), summary };
+  });
+  const review = project.reproducibility_review;
+  let summary = 'No checklist recorded';
+  if (review !== undefined) {
+    const checked = validateReproducibilityReview(review);
+    const { counts, total } = reproducibilityDocumentationSummary(checked.value);
+    summary = checked.ok && review?.version === 1
+      ? counts.documented + ' of ' + total + ' items documented'
+      : 'Checklist unavailable. Review saved entries.';
+  }
+  return [...cards, { title: 'Reproducibility review', href: projectDestination('reproducibility', project.id), summary }];
 }

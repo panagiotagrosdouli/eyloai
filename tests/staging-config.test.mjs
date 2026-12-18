@@ -19,3 +19,13 @@ test('staging deployment configuration has no production Supabase rewrite or aut
 });
 
 test('staging routes consolidated APIs before the guarded SPA fallback',()=>{const config=JSON.parse(readFileSync(new URL('../vercel.staging.json',import.meta.url),'utf8'));for(const endpoint of ['capabilities','contact','deployment-status','admin-operations','developer','account-deletion'])assert.ok(config.rewrites.some(rule=>rule.source==='/api/'+endpoint&&rule.destination==='/api/system?endpoint='+endpoint));});
+
+test('shared staging preflight rejects malformed and cross-project browser keys',()=>{
+  const jwt=(claims,alg='HS256')=>[Buffer.from(JSON.stringify({alg})).toString('base64url'),Buffer.from(JSON.stringify(claims)).toString('base64url'),'fixture-signature'].join('.');
+  assert.equal(verifyStagingConfig({...valid,VITE_SUPABASE_ANON_KEY:jwt({role:'anon',ref:valid.EYLO_STAGING_SUPABASE_REF})}).ok,true);
+  for(const key of ['arbitrary-key','sb_publishable_','sb_publishable_abc def','a.b.c',jwt({role:'anon'}),jwt({role:'anon',ref:'kbzjngpzxpniaumlupaa'}),jwt({role:'service_role',ref:valid.EYLO_STAGING_SUPABASE_REF}),jwt({role:'anon',ref:valid.EYLO_STAGING_SUPABASE_REF},'none')]){
+    const result=verifyStagingConfig({...valid,VITE_SUPABASE_ANON_KEY:key});
+    assert.equal(result.ok,false);assert.ok(result.errors.length);
+    assert.ok(!JSON.stringify(result.errors).includes(key));
+  }
+});

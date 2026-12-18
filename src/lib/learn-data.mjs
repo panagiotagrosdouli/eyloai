@@ -34,10 +34,48 @@ export function summarizeLearningProgress(lessons, progress) {
   return { completed, total: rows.length, percent: rows.length ? Math.round(completed * 100 / rows.length) : 0 };
 }
 
-export function validateSavedCourse(result, expectedLessons) {
-  const row = Array.isArray(result) ? result[0] : result;
-  if (!row?.id || row.lesson_count !== expectedLessons || !Number.isFinite(Date.parse(row.created_at))) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const singleton = result => Array.isArray(result) ? (result.length === 1 ? result[0] : null) : result;
+const validId = value => typeof value === 'string' && UUID.test(value);
+const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+export function validateSavedCourse(result, expectedLessons, expectedTitle) {
+  const row = singleton(result);
+  if (!validId(row?.id) || !Number.isInteger(expectedLessons) || expectedLessons < 1 || expectedLessons > 20
+    || row.lesson_count !== expectedLessons || !validDate(row.created_at)
+    || (expectedTitle !== undefined && row.title !== expectedTitle)) {
     throw new Error('The saved course did not confirm every lesson. Reload and verify before retrying.');
   }
   return row;
+}
+
+export function validateSavedLessonProgress(result, lesson, nextStatus) {
+  const row = singleton(result);
+  if (!validId(row?.id) || !validId(lesson?.id) || !validId(lesson?.course_id)
+    || row.lesson_id !== lesson.id || row.course_id !== lesson.course_id
+    || !['in_progress', 'completed'].includes(nextStatus) || row.status !== nextStatus
+    || !validDate(row.updated_at)
+    || (nextStatus === 'completed' ? !validDate(row.completed_at) : row.completed_at !== null)) {
+    throw new Error('Progress was not confirmed by the server. Reload before continuing.');
+  }
+  return row;
+}
+
+export const COURSE_TARGET_ERROR = 'The requested private course could not be loaded. Check access and retry.';
+
+export async function resolveLearningCourse({ courses, preferredId, currentId, ownerId, lookup }) {
+  const hasOwner = typeof ownerId === 'string' && Boolean(ownerId.trim());
+  const owned = hasOwner && Array.isArray(courses) ? courses.filter(course => validId(course?.id) && course.user_id === ownerId) : [];
+  if (!preferredId) {
+    return { courses: owned, selectedId: owned.some(course => course.id === currentId) ? currentId : owned[0]?.id || '', targetError: '' };
+  }
+  if (owned.some(course => course.id === preferredId)) return { courses: owned, selectedId: preferredId, targetError: '' };
+  try {
+    if (!hasOwner || !validId(preferredId)) throw new Error(COURSE_TARGET_ERROR);
+    const target = await lookup(preferredId, ownerId);
+    if (target?.id !== preferredId || target.user_id !== ownerId) throw new Error(COURSE_TARGET_ERROR);
+    return { courses: [target, ...owned], selectedId: preferredId, targetError: '' };
+  } catch {
+    return { courses: owned, selectedId: '', targetError: COURSE_TARGET_ERROR };
+  }
 }

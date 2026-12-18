@@ -1,3 +1,4 @@
+import { PROPOSAL_PURPOSES, isProposalPurposeForMode, proposalPurposeLabel } from '../src/lib/proposal-purpose.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -83,7 +84,7 @@ test('complete proposal orchestration checkpoints stages, saves authentic source
   });
   assert.equal(result.run.status, 'complete');
   assert.deepEqual(result.run.selected_paper_ids, ['record-1']);
-  assert.equal(result.run.proposal_draft.sections.length, 23);
+  assert.equal(result.run.proposal_draft.sections.length, 65);
   assert.ok(result.run.search_queries.length <= 3);
   assert.equal(new Set(result.run.search_queries).size, result.run.search_queries.length);
   assert.equal(result.run.bibliography[0].doi, '10.1000/alpha');
@@ -256,4 +257,90 @@ test('provider errors expose no raw details and cancellation has a recoverable m
   assert.match(autonomousProposalErrorMessage('provider_timeout'), /checkpoint is saved/);
   assert.match(autonomousProposalErrorMessage('cancelled'), /resume it/);
   assert.doesNotMatch(autonomousProposalErrorMessage('provider_failed'), /credential|token|provider detail/i);
+});
+
+test('proposal purpose catalog covers 21 purposes independently of methodology and grant authorization', () => {
+  assert.equal(PROPOSAL_PURPOSES.length,21);
+  assert.equal(new Set(PROPOSAL_PURPOSES.map(item=>item.id)).size,21);
+  assert.equal(isProposalPurposeForMode('doctoral_research','academic_proposal'),true);
+  assert.equal(isProposalPurposeForMode('european_grant','academic_proposal'),false);
+  assert.equal(isProposalPurposeForMode('european_grant','grant_proposal'),true);
+  assert.equal(isProposalPurposeForMode('unspecified','grant_proposal'),true);
+  assert.equal(isProposalPurposeForMode('unknown','academic_proposal'),false);
+  assert.equal(proposalPurposeLabel('unknown'),'Not specified');
+});
+test('selected purpose is checkpointed, included in prompts, and cannot change on resume', async () => {
+  const deps=adapters();
+  const prompts=[];
+  const base={idea:'Study urban tree shade and pedestrian heat exposure',discipline:'environmental',language:'en',project,savedPapers:[source],...deps};
+  const result=await runAutonomousProposal({...base,proposalPurpose:'doctoral_research',invoke:async request=>{prompts.push(request.prompt);return deps.invoke(request);}});
+  assert.equal(result.run.proposal_purpose,'doctoral_research');
+  assert.equal(result.run.generation_context.proposal_purpose,'doctoral_research');
+  assert.match(prompts[0],/Doctoral research proposal/);
+  assert.match(prompts.at(-1),/Doctoral research proposal/);
+  assert.ok(deps.checkpoints.every(run=>run.proposal_purpose==='doctoral_research'));
+  const paused={...result.run,status:'paused',stage:'draft'};
+  await assert.rejects(()=>runAutonomousProposal({...base,resumeRun:paused,proposalPurpose:'master_thesis'}),/proposal_resume_mismatch/);
+  await assert.rejects(()=>runAutonomousProposal({...base,proposalPurpose:'european_grant'}),/proposal_purpose_invalid/);
+  const markdown=exportResearchProposalMarkdown({question:'Question',researchType:'other',sections:[],methodologyPlan:{},bibliography:[],proposalPurpose:'doctoral_research'});
+  assert.match(markdown,/Proposal purpose:\*\* Doctoral research proposal/);
+});
+
+test('proposal checkpoints bind the originating project before any resume side effects', async () => {
+  const first = adapters({ failDraft: true });
+  let paused;
+  const input = {
+    idea: 'Study urban tree shade and pedestrian heat exposure', discipline: 'environmental', language: 'en',
+    project, savedPapers: [source], ...first,
+  };
+  await assert.rejects(runAutonomousProposal(input), error => {
+    paused = error.run;
+    return error.run?.stage === 'draft' && error.run?.status === 'failed';
+  });
+  assert.equal(paused.project_id, project.id);
+  assert.ok(first.checkpoints.every(run => run.project_id === project.id));
+  let calls = 0;
+  const never = async () => { calls += 1; throw new Error('unexpected side effect'); };
+  const guarded = { ...input, invoke: never, search: never, savePaper: never, verifySource: never, checkpoint: never };
+  const foreign = { ...project, id: 'project-b' };
+  const legacy = { ...paused }; delete legacy.project_id;
+  await assert.rejects(runAutonomousProposal({ ...guarded, project: foreign, resumeRun: paused }), /proposal_resume_project_mismatch/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, resumeRun: legacy }), /proposal_resume_project_mismatch/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, project: {} }), /proposal_project_required/);
+  assert.equal(calls, 0);
+  assert.match(autonomousProposalErrorMessage('proposal_resume_project_mismatch'), /saved contents are preserved/);
+  const resumed = adapters();
+  const result = await runAutonomousProposal({ ...input, ...resumed, resumeRun: paused });
+  assert.equal(result.run.status, 'complete');
+  assert.equal(result.run.project_id, project.id);
+});
+
+test('dedicated grant resume is bound to the approved generation inputs before side effects', async () => {
+  const first = adapters({ failDraft: true });
+  const grantGenerationInputs = { call: { title: 'Call A', text: 'Official requirements' }, sectionHeadings: ['Methods'], budgetFigures: [{ amount_text: 'EUR 200 000' }], researcherFacts: 'Approved applicant facts', selectedIds: ['record-1'], confirmedRequirementIds: ['req-1'] };
+  const input = {
+    idea: 'Study urban tree shade and pedestrian heat exposure', discipline: 'environmental', language: 'en', project,
+    savedPapers: [source], proposalKind: 'grant', grantGenerationInputs, ...first,
+  };
+  let paused;
+  await assert.rejects(runAutonomousProposal(input), error => {
+    paused = error.run; return paused?.stage === 'draft' && paused?.status === 'failed';
+  });
+  assert.match(paused.grant_generation_revision, /^[a-f0-9]{64}$/);
+  assert.ok(first.checkpoints.every(run => run.grant_generation_revision === paused.grant_generation_revision));
+  let calls = 0;
+  const never = async () => { calls++; throw Error('unexpected side effect'); };
+  const guarded = { ...input, resumeRun: paused, invoke: never, search: never, savePaper: never, verifySource: never, checkpoint: never };
+  for (const changes of [{ call: { ...grantGenerationInputs.call, title: 'Call B' } }, { sectionHeadings: ['Impact'] }, { budgetFigures: [{ amount_text: 'EUR 100' }] }, { researcherFacts: 'Changed facts' }, { selectedIds: ['record-2'] }, { confirmedRequirementIds: [] }]) {
+    await assert.rejects(runAutonomousProposal({ ...guarded, grantGenerationInputs: { ...grantGenerationInputs, ...changes } }), /grant_resume_inputs_changed/);
+  }
+  const legacy = { ...paused }; delete legacy.grant_generation_revision;
+  await assert.rejects(runAutonomousProposal({ ...guarded, resumeRun: legacy }), /grant_resume_inputs_changed/);
+  await assert.rejects(runAutonomousProposal({ ...guarded, grantGenerationInputs: null }), /grant_generation_inputs_required/);
+  assert.equal(calls, 0);
+  const resumed = adapters();
+  const reordered = Object.fromEntries(Object.entries(grantGenerationInputs).reverse());
+  const result = await runAutonomousProposal({ ...input, ...resumed, grantGenerationInputs: reordered, resumeRun: paused });
+  assert.equal(result.run.status, 'complete');
+  assert.equal(result.run.grant_generation_revision, paused.grant_generation_revision);
 });

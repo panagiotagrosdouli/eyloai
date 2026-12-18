@@ -1,3 +1,4 @@
+import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
 import { buildScholarlyQuery } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
@@ -5,30 +6,11 @@ import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 
 import { httpStatusFromError } from './discovery-source-status.js';
 import { parseArxivFeed } from './arxiv-feed.js';
-import { mergeScholarlyRecords } from './scholarly-record-identity.mjs';
+import { markPossiblePublicationVersions, mergeScholarlyRecords } from './scholarly-record-identity.mjs';
 
 const OPENALEX_BASE = 'https://api.openalex.org';
 const RESEARCH_CONTACT_EMAIL = String(import.meta.env?.VITE_RESEARCH_CONTACT_EMAIL || '').trim();
 const OPENALEX_CONTACT = RESEARCH_CONTACT_EMAIL ? `&mailto=${encodeURIComponent(RESEARCH_CONTACT_EMAIL)}` : '';
-// Allow the discovery proxy to return HTTP status for a slow scholarly source.
-const SOURCE_TIMEOUT_MS = 18_000;
-
-async function fetchWithTimeout(url, options = {}) {
-  const controller = new AbortController();
-  const externalSignal = options.signal;
-  const abortFromExternalSignal = () => controller.abort(externalSignal.reason);
-  if (externalSignal?.aborted) abortFromExternalSignal();
-  else externalSignal?.addEventListener('abort', abortFromExternalSignal, { once: true });
-  const timeout = setTimeout(() => controller.abort(new DOMException('The request timed out.', 'TimeoutError')), SOURCE_TIMEOUT_MS);
-  try {
-    const { signal: _externalSignal, ...fetchOptions } = options;
-    return await fetch(url, { ...fetchOptions, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-    externalSignal?.removeEventListener('abort', abortFromExternalSignal);
-  }
-}
-
 function emptyOrThrow(error, options = {}) {
   if (options.throwOnError) throw error;
   return [];
@@ -225,7 +207,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
     // OpenAlex's author search may return no rows for multiword research topics
     // even when its works index has matching papers. Recover real people from
     // those papers' authorship records instead of returning an empty list.
-    if (!authors.length) return searchResearchPeopleByPublications(query, limit, strictOptions);
+    if (!authors.length && strictOptions.publicationFallback !== false) return searchResearchPeopleByPublications(query, limit, strictOptions);
     return authors;
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
@@ -668,7 +650,7 @@ export function rankPaperRecords(records, query, options = {}) {
     .slice(0, 3);
   const startIds = new Set(startCandidates.map(paper => paper._dedupeKey));
 
-  return selected.map(paper => ({
+  return markPossiblePublicationVersions(selected).map(paper => ({
     ...paper,
     discovery_category: startIds.has(paper._dedupeKey) ? 'start_here' : paper.discovery_category,
   }));
@@ -676,6 +658,7 @@ export function rankPaperRecords(records, query, options = {}) {
 
 // Retrieve broadly, preserve source health, deduplicate, then rank for the user's level and goal.
 export async function searchAllPapersWithStatus(query, options = {}) {
+  options.signal?.throwIfAborted();
   const normalizedProfile = normalizeRankingProfile(query, options);
   const proxyBaseUrl = options && typeof options === 'object' && 'proxyBaseUrl' in options
     ? options.proxyBaseUrl
@@ -707,14 +690,30 @@ export async function searchAllPapersWithStatus(query, options = {}) {
   // Semantic Scholar relevance search has a 1,000-record provider ceiling.
   const enabled = definitions.filter(source => (page === 1 || source.id !== 'europe_pmc' || Boolean(options.europePmcCursor))
     && (source.id !== 'semantic_scholar' || page * candidateLimit <= 1000));
-  const settled = await Promise.allSettled(enabled.map(source => source.load()));
+  const sourceLatencyMs = new Map();
+  const settled = await Promise.allSettled(enabled.map(async source => {
+    const start = options.includeSourceLatency ? performance.now() : null;
+    try {
+      if (!options.sourceSession || page !== 1) return await source.load();
+      const result = await options.sourceSession.run(source.id, async () => {
+        const records = await source.load();
+        return { records, cursor: source.id === 'europe_pmc' ? nextEuropePmcCursor : null };
+      }, options.signal);
+      if (source.id === 'europe_pmc') nextEuropePmcCursor = result.cursor;
+      return result.records;
+    } finally {
+      if (start !== null) sourceLatencyMs.set(source.id, Math.round(performance.now() - start));
+    }
+  }));
+  options.signal?.throwIfAborted();
   const sourceStatus = settled.map((result, sourceIndex) => ({
     id: enabled[sourceIndex].id,
     label: enabled[sourceIndex].label,
     status: result.status === 'fulfilled' ? 'available' : 'unavailable',
     count: result.status === 'fulfilled' ? result.value.length : 0,
+    ...(options.includeSourceLatency ? { latency_ms: sourceLatencyMs.get(enabled[sourceIndex].id) } : {}),
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
-    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED'].includes(result.reason?.code) ? result.reason.code : null,
+    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED', 'SOURCE_RATE_LIMITED', 'INVALID_SOURCE_RESPONSE'].includes(result.reason?.code) ? result.reason.code : null,
   }));
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({

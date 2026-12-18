@@ -77,3 +77,28 @@ test('billing refuses malformed authenticated identities and foreign entitlement
     }
   } finally { globalThis.fetch = prior; }
 });
+
+test('uncertain or invalid Stripe linkage refuses checkout before sending a Stripe request',async()=>{
+ const prior=globalThis.fetch;
+ const owner='123e4567-e89b-42d3-a456-426614174000';
+ try{
+   for(const row of [
+     {stripe_customer_id:'cus_fixture',stripe_subscription_id:'sub_fixture',subscription_status:'unknown'},
+     {stripe_customer_id:'bad',stripe_subscription_id:null},
+     {stripe_customer_id:null,stripe_subscription_id:'sub_fixture',subscription_status:'canceled'},
+   ]){
+     let calls=0;
+     globalThis.fetch=async(url)=>{
+       calls++;
+       if(String(url).endsWith('/auth/v1/user'))return Response.json({id:owner});
+       if(String(url).includes('/billing_entitlements?'))return Response.json([{user_id:owner,plan:'free',...row}]);
+       throw Error('Unexpected Stripe call');
+     };
+     const r=res();
+     await handler({method:'POST',headers:{authorization:'Bearer fixture'},body:{action:'checkout',plan:'pro'}},r);
+     assert.equal(r.statusCode,409);
+     assert.equal(r.body.code,'EXISTING_SUBSCRIPTION');
+     assert.equal(calls,2);
+   }
+ }finally{globalThis.fetch=prior;}
+});

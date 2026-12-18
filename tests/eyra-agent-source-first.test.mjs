@@ -111,3 +111,19 @@ test('EYRA agent panel handles source search, loading, errors, abort and evidenc
   assert.match(client, /this\.code = typeof details\.code === 'string'/);
   assert.match(client, /this\.retryAfterSeconds =/);
 });
+
+test('research and funding agent evidence rejects URL parser repairs before assigning source IDs', () => {
+  const invalid = ['https:publisher.example/paper', 'https:///publisher.example/paper',
+    'https://publisher.example/a\nb', 'https://publisher.example/a b',
+    'https://publisher.example/a\\b', 'https://user:pass@publisher.example/paper'];
+  for (const kind of ['research', 'funding']) {
+    const field = kind === 'research' ? 'url' : 'source_url';
+    const records = invalid.map(url => ({ title: 'Invalid source', [field]: url }));
+    records.push({ title: 'Valid source', [field]: 'https://publisher.example/a%20b' });
+    const result = buildEyraAgentEvidence(kind, records);
+    assert.equal(result.records.length, 1);
+    assert.equal(result.records[0].id, kind === 'research' ? 'P1' : 'F1');
+    assert.equal(result.records[0].url, 'https://publisher.example/a%20b');
+    assert.doesNotMatch(result.context, /Invalid source/);
+  }
+});

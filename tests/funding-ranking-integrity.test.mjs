@@ -94,3 +94,16 @@ test('ranking explanations remain plain bounded text', () => {
   });
   assert.equal(result[0].match_reason, '<img src=x onerror=alert(1)> matches topic');
 });
+
+
+test('ambiguous official IDs cannot receive a model score and malformed provider entries do not crash ranking', () => {
+  const records = [null, [], 12, { id: 'same', title: 'Call A' }, { id: 'same', title: 'Call B' }, { id: ' ', title: 'Missing ID' }, { id: 'unique', title: 'Call C' }];
+  const ranked = applyFundingRanking(records, { ranked: [
+    { id: 'same', match_score: 99, difficulty: 'Low' },
+    { id: ' ', match_score: 100, difficulty: 'Low' },
+    { id: 'unique', match_score: 73, difficulty: 'Medium' },
+  ] });
+  assert.deepEqual(ranked.map(({ title, match_score }) => [title, match_score]), [
+    ['Call C', 73], ['Call A', null], ['Call B', null], ['Missing ID', null],
+  ]);
+});

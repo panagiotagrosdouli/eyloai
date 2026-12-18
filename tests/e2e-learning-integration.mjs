@@ -105,7 +105,7 @@ function rpc(name, args) {
     const course = { id: randomUUID(), user_id: user.id, title: args.p_title, subject: args.p_subject, description: args.p_description, source_note_id: args.p_source_note_id, revision: 1, created_at: now(), updated_at: now() };
     tables.learning_courses.push(course);
     args.p_lessons.forEach((lesson, position) => tables.learning_lessons.push({ ...lesson, id: randomUUID(), user_id: user.id, course_id: course.id, position, pass_threshold: 60 }));
-    return [{ id: course.id, lesson_count: args.p_lessons.length, created_at: course.created_at }];
+    return [{ id: course.id, title: course.title, lesson_count: args.p_lessons.length, created_at: course.created_at }];
   }
   if (name === 'set_learning_lesson_progress') {
     const lesson = tables.learning_lessons.find(l => l.id === args.p_lesson_id);
@@ -264,8 +264,8 @@ try {
         autonomousProposalMode = 'normal';
         return route.fulfill({ status: 504, headers, contentType: 'application/json', body: JSON.stringify({ error: 'fixture provider token must not reach the interface' }) });
       }
-      assert.match(body.prompt, /Return all 23 proposal sections/);
-      const sectionIds = ['research_title','abstract','background','problem_statement','research_gap','scientific_rationale','research_objectives','research_questions','hypotheses','literature_context','conceptual_framework','research_methodology','study_design','sampling_and_data_sources','data_collection','data_analysis_plan','ethical_considerations','data_management_reproducibility','expected_contributions','research_limitations','risk_management','research_timeline','bibliography'];
+      assert.match(body.prompt, /Return all 65 proposal sections/);
+      const sectionIds = ['research_title','applicant_details','institutional_information','abstract','executive_summary','keywords','introduction','background','problem_statement','literature_context','state_of_the_art','research_gap','scientific_rationale','research_novelty','research_aim','research_objectives','research_questions','hypotheses','theoretical_framework','conceptual_framework','research_methodology','study_design','study_setting','study_population','sampling_and_data_sources','sample_size_justification','recruitment','variables_and_instruments','measurement_instruments','data_collection','experimental_procedures','data_analysis_plan','qualitative_analysis_plan','validation_methods','quality_assurance','ethical_considerations','consent','privacy','data_management_reproducibility','open_science','reproducibility','expected_contributions','impact','societal_impact','economic_impact','innovation_potential','research_limitations','risk_management','mitigation_measures','research_resources','project_organization','team_responsibilities','work_packages','deliverables','milestones','research_timeline','budget','budget_justification','dissemination','communication','exploitation','sustainability','bibliography','appendices','supporting_documents'];
       const sections = sectionIds.map((section_id, index) => ({
         section_id, status: section_id === 'bibliography' ? 'drafted' : 'needs_input',
         claims: section_id === 'background' ? [{ heading: 'Available abstract evidence', text: 'The selected abstract reports a controlled intervention.', kind: 'source_fact', source_ids: [sourceId] }]
@@ -389,15 +389,16 @@ try {
   assert.equal(aiCalls, beforePublicAiCalls, 'new visitors do not trigger an AI call on the public guide');
   await capture(page, 'getting-started-mobile');
   await page.getByRole('link', { name: 'See plans and availability' }).click();
-  await page.waitForURL('**/pricing');
+  await page.waitForURL('**/plans');
   await page.goBack();
   await page.getByRole('link', { name: 'Contact EYLO' }).click();
   await page.getByRole('heading', { name: 'Get in touch.' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/contact');
   await page.goBack();
   await page.getByRole('link', { name: 'Search publications' }).click();
-  await page.waitForURL('**/search');
-  assert.equal(new URL(page.url()).pathname, '/search');
+  await page.waitForURL('**/discover');
+  assert.equal(new URL(page.url()).pathname, '/discover');
+  await page.locator('input[aria-label="Research topic"]:visible').first().waitFor();
   console.log('PASS fixture: public first-use guide opens on mobile, presents real reachable research goals and works without AI or sign-in.');
 
   await page.goto(`${origin}/login`);
@@ -499,11 +500,20 @@ try {
   await page.getByRole('button', { name: 'Save quiz and questions' }).click();
   await page.getByRole('heading', { name: 'Manual methods quiz' }).waitFor();
   await page.getByRole('button', { name: 'Start quiz', exact: true }).click();
+  assert.equal(await page.getByRole('region', {name:'Saved quiz attempt history'}).count(),0);
   for (let i = 1; i <= 3; i++) await page.getByRole('radio', { name: `Q${i} option 1`, exact: true }).check();
   await page.getByRole('button', { name: 'Submit for grading' }).click();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  const attemptHistory = page.getByRole('region', {name:'Saved quiz attempt history'});
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: 'Saved result: 3/3 (100%)' }).waitFor();
+  await attemptHistory.getByText('Best loaded score: 100%.',{exact:true}).waitFor();
+  assert.equal(await attemptHistory.getByRole('listitem').count(),1);
+  await attemptHistory.getByText('3/3 (100%)',{exact:true}).waitFor();
+  console.log('PASS fixture: Quiz saved attempt history renders the confirmed score and survives reload.');
   assert.equal(aiCalls, 0, 'manual quiz creation must not invoke AI');
   console.log('PASS fixture: manual quiz creation, saved attempt, grading response and reload.');
 
@@ -707,7 +717,8 @@ try {
   tables.projects[0].updated_date = '2026-11-14T00:00:00.000Z';
   tables.projects[0].data.reproducibility_review = { ...tables.projects[0].data.reproducibility_review, manuscript_reference: 'Other session revision' };
   await page.getByRole('button', { name: 'Save checklist', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Checklist save could not be confirmed. Export your draft or reload the latest saved checklist before retrying.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Save checklist', exact: true }).isDisabled());
   assert.equal(await page.getByLabel('Materials assessed (required)').inputValue(), 'My unsaved revision');
   assert.equal(tables.projects[0].data.reproducibility_review.manuscript_reference, 'Other session revision');
   console.log('PASS fixture: reproducibility checklist save/reload and stale-write rejection preserve both the winning record and unsaved draft.');
@@ -718,6 +729,9 @@ try {
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const question = 'Do randomized interventions improve clinical outcomes?';
   await page.getByLabel('Research question', { exact: true }).fill(question);
+  const publicSearch = page.getByRole('button', { name: 'Search scholarly sources', exact: true });
+  assert.ok(await publicSearch.isDisabled(), 'Private research questions must not trigger provider queries');
+  await page.getByLabel('Public search query', { exact: true }).fill('randomized interventions clinical outcomes');
   await page.getByRole('button', { name: 'Search scholarly sources', exact: true }).click();
   await page.getByRole('heading', { name: 'Randomized intervention improves clinical outcome in a controlled trial' }).waitFor();
   await page.getByRole('button', { name: 'Add to project', exact: true }).click();
@@ -809,7 +823,14 @@ try {
   assert.ok(await page.locator('a[href="https://doi.org/10.5555/eylo-matrix-fixture"]').count() > 0, 'proposal sources must link to the saved scholarly record');
   await page.locator('section[aria-labelledby="research-proposal-builder-title"]').getByRole('button', { name: 'Save to project', exact: true }).click();
   await page.getByText('Proposal saved to this private research project.', { exact: true }).waitFor();
-  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 23);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.length, 65);
+  assert.deepEqual(tables.projects[0].data.research_proposal.edited_sections.map(section => section.section_id), ['research_title','applicant_details','institutional_information','abstract','executive_summary','keywords','introduction','background','problem_statement','literature_context','state_of_the_art','research_gap','scientific_rationale','research_novelty','research_aim','research_objectives','research_questions','hypotheses','theoretical_framework','conceptual_framework','research_methodology','study_design','study_setting','study_population','sampling_and_data_sources','sample_size_justification','recruitment','variables_and_instruments','measurement_instruments','data_collection','experimental_procedures','data_analysis_plan','qualitative_analysis_plan','validation_methods','quality_assurance','ethical_considerations','consent','privacy','data_management_reproducibility','open_science','reproducibility','expected_contributions','impact','societal_impact','economic_impact','innovation_potential','research_limitations','risk_management','mitigation_measures','research_resources','project_organization','team_responsibilities','work_packages','deliverables','milestones','research_timeline','budget','budget_justification','dissemination','communication','exploitation','sustainability','bibliography','appendices','supporting_documents']);
+  assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'sample_size_justification').status, 'needs_input', 'unreported sample size must not be invented');
+  for (const id of ['applicant_details', 'institutional_information', 'consent', 'supporting_documents']) {
+    const section = tables.projects[0].data.research_proposal.edited_sections.find(item => item.section_id === id);
+    assert.equal(section.status, 'needs_input', id);
+    assert.deepEqual(section.claims, [], id);
+  }
   assert.equal(tables.projects[0].data.research_proposal.edited_sections.find(section => section.section_id === 'background').claims[0].text, 'Researcher-edited proposal evidence note.');
   assert.deepEqual(tables.projects[0].data.research_proposal.selected_paper_ids, [tables.saved_papers[0].id]);
   const approval = page.locator('section[aria-label="Research quality review"]');
@@ -1028,6 +1049,10 @@ try {
   await page.waitForFunction(() => document.querySelector('section[aria-labelledby="grant-proposal-builder-title"]')?.innerText.includes('Grant draft is ready for researcher review'));
   console.log('PASS fixture: local PDF/DOCX/TXT/Markdown extraction with provenance, untrusted-text filtering, exact-revision reapproval, 429 retry without duplicate writes, active-request cancellation, account-switch write isolation and actual Markdown/DOCX files.');
   const methodologySection = page.locator('section[aria-labelledby="research-methodology-studio-title"]');
+  // A grant checkpoint advanced the project version. Do not spend AI quota on a stale editor.
+  assert.ok(await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).isDisabled());
+  await page.reload();
+  await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   const methodologyQuestion = methodologySection.locator('label').filter({ hasText: 'Methodology research question' }).locator('textarea');
   assert.equal(await methodologyQuestion.inputValue(), question, 'methodology must reuse the saved project question');
   await methodologySection.getByRole('button', { name: 'Draft methodology with EYRA', exact: true }).click();
@@ -1219,7 +1244,7 @@ try {
   tables.projects[0].updated_date = '2026-11-16T00:00:00.000Z';
   tables.projects[0].data.review_protocol = { ...protocolSnapshot, question: 'Other session protocol' };
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
-  await page.getByText('This project changed in another tab. Reload before saving.').waitFor();
+  await page.getByText('Protocol save could not be confirmed. Export your draft and reload saved records before retrying.').waitFor();
   assert.equal(await page.getByLabel('Research question').inputValue(), 'My protocol draft');
   assert.equal(tables.projects[0].data.review_protocol.question, 'Other session protocol');
   page.once('dialog', dialog => dialog.dismiss());
@@ -1288,6 +1313,10 @@ try {
   await capture(page, 'review-unavailable-source-mobile');
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'One screening record is not in your authorized saved Library.' }).waitFor();
+  page.once("dialog", async dialog => {
+    assert.equal(dialog.message(), "Remove this researcher-authored screening decision?");
+    await dialog.accept();
+  });
   await page.getByRole('button', { name: `Remove unavailable publication ${retainedRows[0].id}`, exact: true }).click();
   await page.getByRole('button', { name: 'Save protocol to project', exact: true }).click();
   await page.getByText('Protocol saved privately in this research project.').waitFor();
@@ -1859,6 +1888,25 @@ try {
     await page.unroute(`${supabaseUrl}/rest/v1/study_flashcard_decks**`);
   }
 
+  const exactDeckId = randomUUID();
+  const foreignDeckId = randomUUID();
+  tables.study_flashcard_decks.push(
+    ...Array.from({ length: 1000 }, (_, i) => ({ id: randomUUID(), user_id: ownerB.id, data: { title: 'Recent deck ' + i, cards: [] }, updated_date: now() })),
+    { id: exactDeckId, user_id: ownerB.id, data: { title: 'Older exact flashcard deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+    { id: foreignDeckId, user_id: user.id, data: { title: 'Foreign confidential deck', cards: [] }, updated_date: '2001-01-01T00:00:00Z' },
+  );
+  const deckCountBeforeLinks = tables.study_flashcard_decks.length;
+  await page.goto(origin + '/flashcards?focus=' + exactDeckId);
+  await page.getByText('Opened the requested flashcard deck.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), 'Older exact flashcard deck');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/flashcards?focus=' + foreignDeckId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private flashcard deck could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential deck', { exact: true }).count(), 0);
+  assert.equal(tables.study_flashcard_decks.length, deckCountBeforeLinks, 'Opening or refusing a link must not create a deck.');
+  tables.study_flashcard_decks = tables.study_flashcard_decks.filter(row => !String(row.data?.title || '').startsWith('Recent deck '));
+  console.log('PASS fixture: older exact Flashcards target opens; same-route foreign target is refused without mutation.');
+
   const studyTaskA = 'Account A private study item';
   const studyTaskB = 'Account B private study item';
   tables.life_tasks.push(
@@ -1900,6 +1948,36 @@ try {
     releaseStudyOwnerQuery();
     await page.unroute(`${supabaseUrl}/rest/v1/life_tasks**`);
   }
+
+  // Course and status filters must not confuse an empty subset with an empty plan.
+  const biologyId = randomUUID();
+  const physicsId = randomUUID();
+  const foreignStudyId = randomUUID();
+  tables.life_tasks.push(
+    { id: biologyId, user_id: ownerB.id, data: { title: 'Cell structure session', course: 'Biology fixture', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: physicsId, user_id: ownerB.id, data: { title: 'Physics revision completed', course: 'Physics fixture', status: 'done', area: 'study', kind: 'study' }, updated_date: now() },
+    { id: foreignStudyId, user_id: user.id, data: { title: 'Foreign confidential study item', course: 'Foreign course', status: 'todo', area: 'study', kind: 'study' }, updated_date: now() },
+  );
+  const beforeStudyLinks = tables.life_tasks.length;
+  await page.goto(origin + '/study-planner');
+  await page.getByText('Cell structure session', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Physics fixture');
+  await page.getByText('No items match these filters.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Cell structure session', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await page.getByText('Physics revision completed', { exact: true }).waitFor();
+  await page.getByLabel('Filter by course', { exact: true }).selectOption('Biology fixture');
+  assert.equal(await page.getByText('Physics revision completed', { exact: true }).count(), 0);
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + physicsId);
+  await page.getByText('Opened the requested study item.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), 'Physics revision completed');
+  assert.equal(await page.getByLabel('Filter by course', { exact: true }).inputValue(), '');
+  await page.evaluate(target => { history.pushState(null, '', target); dispatchEvent(new PopStateEvent('popstate')); }, '/study-planner?focus=' + foreignStudyId);
+  await page.getByRole('alert').filter({ hasText: 'The requested private study item could not be loaded' }).waitFor();
+  assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByText('Foreign confidential study item', { exact: true }).count(), 0);
+  assert.equal(tables.life_tasks.length, beforeStudyLinks, 'Filtering or opening links must not create records.');
+  console.log('PASS fixture: Study Planner course/status filters and exact-link editor isolation.');
 
 } finally {
   try {

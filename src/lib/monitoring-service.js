@@ -1,4 +1,4 @@
-import { searchAllPapers, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
+import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchOpenAlexInstitutions } from '@/lib/eyra-api';
 import { supabaseEntities } from '@/services/supabase-entities';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { loadPreferences, savePreferences } from '@/lib/preferences';
@@ -12,6 +12,8 @@ import {
   overlayPendingMonitoringWrites, monitoringOutboxStatus,
 } from '@/lib/monitoring-outbox.mjs';
 import { createMonitoringRetryScheduler } from '@/lib/monitoring-retry.mjs';
+import { summarizeScholarlyWatchlist, summarizeFundingWatchlist, watchlistCheckPatch } from '@/lib/monitoring-source-summary.mjs';
+import { isCurrentActiveWatchlist } from '@/lib/monitoring-watchlist-guard.mjs';
 
 const KEYS = { watchlists: 'eylo_watchlists_v1', discoveries: 'eylo_monitoring_discoveries_v1', notifications: 'eylo_notifications_v1' };
 const EVENT = 'eylo:monitoring-updated';
@@ -227,7 +229,7 @@ function pushBrowserNotifications(items) {
     const notification = new Notification(item.title, {
       body: item.description,
       tag: `eylo-${item.discoveryId}`,
-      icon: '/brand/eyra.png',
+      icon: `${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`,
     });
     notification.onclick = () => {
       window.focus();
@@ -239,32 +241,38 @@ function pushBrowserNotifications(items) {
 export async function runWatchlist(watchlist) {
   const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
   if (!ownerId) throw new Error('Sign in before checking a private research watchlist.');
+  const requested = { id: watchlist?.id, query: watchlist?.query, type: watchlist?.type };
+  const requireCurrent = () => {
+    if (!isRadarCacheOwner(localStorage, ownerId)) {
+      throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    }
+    if (!isCurrentActiveWatchlist(read(KEYS.watchlists), requested)) {
+      throw Object.assign(new Error('Watchlist check was canceled because the watchlist changed or is no longer active.'), { code: 'WATCHLIST_CHANGED' });
+    }
+  };
+  requireCurrent();
   let candidates;
   let failedSources = 0;
 
-  if (watchlist.type === 'funding program') {
-    const fundingResult = await searchFundingOpportunities(watchlist.query, 12);
-    candidates = fundingResult.items.map((item) => normalize(item, 'opportunity', watchlist));
+  if (requested.type === 'funding program') {
+    const fundingResult = summarizeFundingWatchlist(await searchFundingOpportunities(requested.query, 12, {}, ownerId));
+    failedSources = fundingResult.failedSources;
+    candidates = fundingResult.items.map(item => normalize(item, 'opportunity', requested));
   } else {
     const results = await Promise.allSettled([
-      searchAllPapers(watchlist.query),
-      searchOpenAlexAuthors(watchlist.query, 6),
-      searchOpenAlexInstitutions(watchlist.query, 4),
+      searchAllPapersWithStatus(requested.query),
+      searchOpenAlexAuthors(requested.query, 6, { throwOnError: true, publicationFallback: false }),
+      searchOpenAlexInstitutions(requested.query, 4, { throwOnError: true }),
     ]);
-    failedSources = results.filter(result => result.status === 'rejected').length;
-    const [papers, researchers, institutions] = results.map(result => result.status === 'fulfilled' ? result.value : []);
-    if (failedSources === results.length) throw new Error(`No source answered the watchlist “${watchlist.query}”.`);
+    const summary = summarizeScholarlyWatchlist(results);
+    failedSources = summary.failedSources;
     candidates = [
-      ...papers.map(x => normalize(x, 'paper', watchlist)),
-      ...researchers.map(x => normalize(x, 'researcher', watchlist)),
-      ...institutions.map(x => normalize(x, 'institution', watchlist)),
+      ...summary.papers.map(x => normalize(x, 'paper', requested)),
+      ...summary.researchers.map(x => normalize(x, 'researcher', requested)),
+      ...summary.institutions.map(x => normalize(x, 'institution', requested)),
     ];
   }
-  if (!isRadarCacheOwner(localStorage, ownerId)) {
-    throw new Error('Watchlist check was canceled because the signed-in account changed.');
-  }
-  const existing = read(KEYS.discoveries);
-  const fresh = selectNewMonitoringDiscoveries(candidates, existing);
+  requireCurrent();
   let notificationPreferences = loadPreferences().notifications_by_type;
   const pendingNotificationPreferences = readPendingMonitoringNotificationPreferences(localStorage, ownerId);
   if (pendingNotificationPreferences) notificationPreferences = pendingNotificationPreferences;
@@ -274,26 +282,31 @@ export async function runWatchlist(watchlist) {
     if (accountPreferences.userId !== ownerId) {
       throw Object.assign(new Error('The signed-in account changed during the watchlist check.'), { code: 'ENTITY_OWNER_CHANGED' });
     }
+    requireCurrent();
     preferencesOwnerVerified = true;
     if (!pendingNotificationPreferences && accountPreferences.hasPreferences) {
       notificationPreferences = accountPreferences.preferences;
       savePreferences({ notifications_by_type: notificationPreferences });
     }
   } catch (error) {
+    if (error?.code === 'WATCHLIST_CHANGED') throw error;
     if (error?.code === 'ENTITY_OWNER_CHANGED') {
       throw new Error('Watchlist check was canceled because the signed-in account changed.');
     }
     // Keep device preferences available for offline scans; account sync is handled in Settings.
   }
-  if (!isRadarCacheOwner(localStorage, ownerId)) {
-    throw new Error('Watchlist check was canceled because the signed-in account changed.');
-  }
+  requireCurrent();
   if (!preferencesOwnerVerified) {
     const currentSession = await getUsableSession({ required: true, validate: true });
     if (currentSession.user.id !== ownerId) {
       throw new Error('Watchlist check was canceled because the signed-in account changed.');
     }
   }
+  // Recheck after the final awaited session/preferences operation, then compute
+  // deduplication from the latest local cache rather than an earlier snapshot.
+  requireCurrent();
+  const existing = read(KEYS.discoveries);
+  const fresh = selectNewMonitoringDiscoveries(candidates, existing);
   const disabledTypes = Object.entries(notificationPreferences || {})
     .filter(([, enabled]) => enabled === false).map(([type]) => type);
   const currentNotifications = read(KEYS.notifications);
@@ -319,18 +332,32 @@ export async function runWatchlist(watchlist) {
   write(KEYS.notifications, [...notifications, ...currentNotifications].slice(0, 100));
   pushBrowserNotifications(notifications);
   notifications.forEach(item => { const { id: temporaryId, ...payload } = item; persistCreate('notifications', temporaryId, payload); });
-  monitoringStore.updateWatchlist(watchlist.id, { lastCheckedAt: new Date().toISOString() });
+  monitoringStore.updateWatchlist(requested.id, watchlistCheckPatch(failedSources, candidates.length, new Date().toISOString()));
   return { discovered: fresh.length, notifications: notifications.length, failedSources };
 }
 
 export async function runAllWatchlists() {
+  const ownerId = localStorage.getItem(RADAR_OWNER_KEY);
+  if (!ownerId || !isRadarCacheOwner(localStorage, ownerId)) throw new Error('Sign in before checking watchlists.');
   const active = monitoringStore.watchlists().filter(item => item.active);
-  const settled = await Promise.allSettled(active.map(runWatchlist));
-  const successful = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  const summary = successful.reduce((total, result) => ({
-    discovered: total.discovered + result.discovered,
-    notifications: total.notifications + result.notifications,
-    failedSources: total.failedSources + result.failedSources,
-  }), { discovered: 0, notifications: 0, failedSources: 0 });
-  return { ...summary, failedWatchlists: settled.length - successful.length };
+  const summary = { discovered: 0, notifications: 0, failedSources: 0, failedWatchlists: 0 };
+  // Serialize scans in this batch so each sees discoveries written by the preceding scan.
+  for (const item of active) {
+    if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('Watchlist check was canceled because the signed-in account changed.');
+    if (!isCurrentActiveWatchlist(monitoringStore.watchlists(), item)) continue;
+    try {
+      const result = await runWatchlist(item);
+      summary.discovered += result.discovered;
+      summary.notifications += result.notifications;
+      summary.failedSources += result.failedSources;
+    } catch (error) {
+      if (!isRadarCacheOwner(localStorage, ownerId)) throw new Error('Watchlist check was canceled because the signed-in account changed.');
+      if (error?.code === 'WATCHLIST_CHANGED') continue;
+      summary.failedWatchlists++;
+      if (isCurrentActiveWatchlist(monitoringStore.watchlists(), item)) {
+        monitoringStore.updateWatchlist(item.id, { lastCheckStatus: 'failed', lastCheckAttemptAt: new Date().toISOString() });
+      }
+    }
+  }
+  return summary;
 }

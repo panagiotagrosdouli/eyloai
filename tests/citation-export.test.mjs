@@ -167,3 +167,57 @@ test('IPv6 local and mapped-private hosts stay private while public IPv6 remains
   }
   assert.equal(publicBibliographyUrl('https://[2606:4700:4700::fc]/study'), 'https://[2606:4700:4700::fc]/study');
 });
+
+test('publishing export preserves explicit books, chapters and conference papers without false journal fields', () => {
+  for (const [type,bibKind,risKind] of [
+    ['book','book','BOOK'], ['book-chapter','incollection','CHAP'],
+    ['conference-paper','inproceedings','CPAPER'], ['proceedings-article','inproceedings','CPAPER'],
+    ['dissertation','misc','THES'], ['report','misc','RPRT'],
+    ['preprint','misc','GEN'], ['conference-abstract','misc','GEN'],
+    ['unrecognized-provider-type','misc','GEN']
+  ]) {
+    const paper={title:'Scholarly record',type,booktitle:'Collected research',venue:'Provider venue',publisher:'Academic Press'};
+    const bib=toBibTeX([paper]),ris=toRIS([paper]);
+    assert.ok(bib.startsWith('@'+bibKind+'{'),type);
+    assert.ok(ris.startsWith('TY  - '+risKind+'\r\n'),type);
+    assert.doesNotMatch(bib,/journal = /);
+    if(bibKind==='incollection'||bibKind==='inproceedings'){
+      assert.ok(bib.includes('booktitle = {Collected research}'));
+      assert.ok(ris.includes('T2  - Collected research'));
+    }
+  }
+});
+test('untyped books are not inferred as journal articles; explicit journal aliases remain supported',()=>{
+  assert.ok(toBibTeX([{title:'Unknown record',booktitle:'Collected works'}]).startsWith('@misc{'));
+  for(const type of ['article-journal','JournalArticle','review-article']){
+    const paper={title:'Paper',publication_type:type,journal:'Journal of Methods'};
+    assert.ok(toBibTeX([paper]).startsWith('@article{'));
+    assert.ok(toRIS([paper]).startsWith('TY  - JOUR'));
+  }
+  assert.ok(toBibTeX([{title:'Paper',journal:'Journal of Methods'}]).startsWith('@article{'));
+});
+
+test('index names in explicit journal or container fields are never exported as publication venues',()=>{
+  for(const name of ['Crossref','OpenAlex','PubMed','arXiv','Europe PMC','Semantic Scholar','Web of Science']){
+    const record={title:'Paper',journal:name,venue:name,container_title:name,source:name};
+    assert.match(toBibTeX([record]),/^@misc\{/);
+    assert.doesNotMatch(toBibTeX([record]),/journal = /);
+    assert.doesNotMatch(toRIS([{...record,type:'journal-article'}]),/T2  - /);
+    assert.doesNotMatch(toBibTeX([{...record,type:'book-chapter',booktitle:name}]),/booktitle = /);
+    assert.match(toBibTeX([{...record,publication_title:'Journal of Methods'}]),/journal = \{Journal of Methods\}/);
+  }
+});
+test('conflicting explicit publication classifications remain generic; aliases agree',()=>{
+  for(const [type,publication_type] of [['journal-article','preprint'],['book','journal-article'],['conference-paper','book-chapter'],['unknown','journal-article']]){
+    const record={title:'Study',type,publication_type,journal:'Journal of Methods'};
+    assert.match(toBibTeX([record]),/^@misc\{/);assert.match(toRIS([record]),/^TY  - GEN/);
+    assert.doesNotMatch(toBibTeX([record]),/journal = |booktitle = /);
+  }
+  for(const record of [
+    {type:'journal-article',publication_type:'article-journal',journal:'Journal of Methods'},
+    {type:' ',publication_type:'journal-article',journal:'Journal of Methods'},
+  ])assert.match(toBibTeX([{title:'Study',...record}]),/^@article\{/);
+  assert.match(toBibTeX([{title:'Study',type:{},journal:'Journal of Methods'}]),/^@misc\{/);
+  assert.match(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/^@article\{/);
+  assert.doesNotMatch(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/journal = /);
+});

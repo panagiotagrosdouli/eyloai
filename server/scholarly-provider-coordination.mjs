@@ -3,6 +3,7 @@ import { readSupabaseApiConfig } from './supabase-config.mjs';
 
 const PROVIDERS = new Set(['openalex', 'semantic_scholar', 'arxiv', 'europe_pmc', 'crossref']);
 const MAX_RETRY_SECONDS = 86_400;
+export const MAX_SHARED_SCHOLARLY_CACHE_BYTES = 2_097_152;
 
 export class ProviderCoordinationError extends Error {
   constructor(code) {
@@ -63,9 +64,13 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
     async readCache(cacheKey) {
       if (!/^[a-f0-9]{64}$/.test(cacheKey)) throw new ProviderCoordinationError('cache_key');
       const result = await rpc('read_scholarly_provider_cache', { p_cache_key: cacheKey });
-      const record = Array.isArray(result) ? result[0] : result;
-      if (!record) return null;
-      if (typeof record.body !== 'string' || !['application/json', 'application/atom+xml'].includes(record.content_type)) {
+      // RETURNS TABLE has zero or one row for this primary key. Only an
+      // explicit empty array is a cache miss; malformed replies fail closed.
+      if (!Array.isArray(result) || result.length > 1) throw new ProviderCoordinationError('cache_response');
+      if (result.length === 0) return null;
+      const record = result[0];
+      if (typeof record?.body !== 'string' || Buffer.byteLength(record.body, 'utf8') > MAX_SHARED_SCHOLARLY_CACHE_BYTES
+        || !['application/json', 'application/atom+xml'].includes(record.content_type)) {
         throw new ProviderCoordinationError('cache_response');
       }
       return { body: record.body, contentType: record.content_type };
@@ -107,7 +112,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
 
     async writeCache({ cacheKey, provider, body, contentType, ttlSeconds }) {
       if (!/^[a-f0-9]{64}$/.test(cacheKey) || !PROVIDERS.has(provider)
-        || typeof body !== 'string' || Buffer.byteLength(body) > 2_097_152
+        || typeof body !== 'string' || Buffer.byteLength(body, 'utf8') > MAX_SHARED_SCHOLARLY_CACHE_BYTES
         || !['application/json', 'application/atom+xml'].includes(contentType)
         || !Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 21_600) {
         throw new ProviderCoordinationError('cache_input');

@@ -16,21 +16,25 @@ export const UNIVERSAL_SEARCH_PAGE_SIZE = 20;
 export const UNIVERSAL_SEARCH_SOURCES = Object.freeze(Object.keys(SOURCE_CONFIG));
 
 /** Validate and normalize the bounded, per-source server search response. */
-export function normalizeSearchPage(payload, source) {
-  if (!SOURCE_CONFIG[source] || !payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
+export function normalizeSearchPage(payload, source, requested = null) {
+  if (!Object.hasOwn(SOURCE_CONFIG, source) || !payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.items)) {
     throw Object.assign(new Error('The search service returned an invalid response.'), { code: 'SEARCH_RESPONSE_INVALID' });
   }
-  const total = Number(payload.total);
-  const page = Number(payload.page);
-  const pageSize = Number(payload.page_size);
-  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(page) || page < 1 ||
-      !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 50 || payload.items.length > pageSize) {
+  const { total, page, page_size: pageSize } = payload;
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(page) || page < 1 || page > 10000 ||
+      !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 50 ||
+      payload.items.length > Math.min(pageSize, Math.max(0, total - (page - 1) * pageSize)) ||
+      (requested && (page !== requested.page || pageSize !== requested.pageSize))) {
     throw Object.assign(new Error('The search service returned invalid pagination metadata.'), { code: 'SEARCH_RESPONSE_INVALID' });
   }
+  const seen = new Set();
+  const validId = value => typeof value === 'string' && value.trim().length > 0 && value === value.trim();
   const items = payload.items.map((row) => {
-    if (!row || typeof row.id !== 'string' || !row.id || typeof row.title !== 'string') {
+    if (!row || !validId(row.id) || seen.has(row.id) || typeof row.title !== 'string' ||
+        (source === 'LearningLesson' && !validId(row.course_id))) {
       throw Object.assign(new Error('The search service returned an invalid record.'), { code: 'SEARCH_RESPONSE_INVALID' });
     }
+    seen.add(row.id);
     return {
       id: `${source}:${row.id}`, recordId: row.id, source,
       sourceLabel: SOURCE_CONFIG[source].label,
@@ -38,11 +42,11 @@ export function normalizeSearchPage(payload, source) {
       snippet: typeof row.snippet === 'string' ? row.snippet.slice(0, 500) : '',
       ...(typeof row.course_id === 'string' ? { courseId: row.course_id } : {}),
       updatedDate: typeof row.updated_date === 'string' ? row.updated_date : null,
-      score: Number.isFinite(Number(row.score)) ? Number(row.score) : null,
+      score: typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : null,
       href: SOURCE_CONFIG[source].href({ id: row.id, area: row.area, course_id: row.course_id }),
     };
   });
-  return { items, total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) };
+  return { items, total, page, pageSize, pages: Math.max(1, Math.min(10000, Math.ceil(total / pageSize))) };
 }
 
 export async function searchSourcePage({ rpc, source, query, page = 1, pageSize = UNIVERSAL_SEARCH_PAGE_SIZE, signal }) {
@@ -73,7 +77,7 @@ export async function searchSourcePage({ rpc, source, query, page = 1, pageSize 
   };
   const { data, error } = await rpc(rpcName, args, signal);
   if (error) throw Object.assign(new Error(error.message || 'Workspace search failed.'), { code: error.code || 'SEARCH_FAILED' });
-  return normalizeSearchPage(data, source);
+  return normalizeSearchPage(data, source, { page: requestedPage, pageSize: requestedSize });
 }
 
 function valuesFor(item, fields) {
@@ -89,7 +93,7 @@ export function searchWorkspaceRecords(collections, query, sourceFilter = 'all')
   if (term.length < 2) return [];
   const results = [];
   for (const [source, records] of Object.entries(collections || {})) {
-    const config = SOURCE_CONFIG[source];
+    const config = Object.hasOwn(SOURCE_CONFIG, source) ? SOURCE_CONFIG[source] : null;
     if (!config || (sourceFilter !== 'all' && sourceFilter !== source)) continue;
     for (const item of Array.isArray(records) ? records : []) {
       const values = valuesFor(item, config.fields);
@@ -117,3 +121,12 @@ export function paginateSearchResults(results, page = 1, pageSize = 20) {
 }
 
 
+
+/** Keep navigation available when a previously populated result page shrinks
+ * to zero, including after deletion or a concurrent workspace update. */
+export function hasSearchResultPages(sourcePages, eligibleSources) {
+  return eligibleSources.some(source => {
+    const page = sourcePages[source];
+    return Boolean(page && (page.total > 0 || page.page > 1));
+  });
+}

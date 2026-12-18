@@ -1,91 +1,143 @@
-# EYLO
+<div align="center">
+  <a href="https://eyloai.vercel.app/">
+    <img src="public/brand/eylo-identity-logo.svg" alt="EYLO" width="420">
+  </a>
 
-EYLO is a research workspace that helps a user turn a question into a source-backed next step.
+  <h1>EYLO</h1>
+  <p><strong>From questions to clarity. From knowledge to action.</strong></p>
+  <p>A connected research, learning and productivity workspace for students, academics and researchers.</p>
+  <p>
+    <a href="https://eyloai.vercel.app/">Explore EYLO</a> ·
+    <a href="https://eyloai.vercel.app/discover">Discover research</a> ·
+    <a href="https://eyloai.vercel.app/company">About EYLO</a> ·
+    <a href="https://eyloai.vercel.app/contact">Contact</a>
+  </p>
+</div>
 
-It combines live scholarly discovery, AI-assisted reasoning, researchers, funding records and project execution while keeping evidence, inference and uncertainty distinguishable.
+---
 
-**Live product:** [eyloai.vercel.app](https://eyloai.vercel.app/)
+## Founder, ownership & citation
 
-## Careers & collaboration
+EYLO and EYRA originate from the project vision of [@panagiotagrosdouli](https://github.com/panagiotagrosdouli), the founder and owner of this repository.
 
-The public landing page includes a Careers section for future collaboration in research, AI engineering, product design and partnerships. There are no advertised vacancies. Expressions of interest use an email link, not an in-app submission form.
+Copyright © 2026 panagiotagrosdouli. All rights reserved in original material to the extent owned by the rights holder. See the [founder attribution and intellectual property notice](COPYRIGHT.md) for scope and third-party rights.
 
-## Core experience
+**Proprietary material — all legally held rights reserved.** See [LICENSE](LICENSE) for restrictions on unauthorized reuse and applicable legal exceptions. This public repository is not generally licensed as open source.
 
-A useful EYLO journey is deliberately narrow:
+If you reference EYLO in research, publications, or software documentation, please cite the project using [CITATION.cff](CITATION.cff). Citation does not grant reuse permission.
 
-1. Enter a research topic.
-2. State your level, goal and recency preference.
-3. Retrieve and deduplicate records from connected scholarly indexes.
-4. Separate recent, foundational and entry-point literature.
-5. Save relevant evidence, researchers and opportunities to a private workspace.
-6. Use EYRA to reason over that context and define the next research action.
+## What is EYLO?
 
-Public evidence discovery is available before account creation. Saving work, project context, funding search and EYRA actions require authentication.
+Research rarely ends with finding a paper. It involves understanding evidence, connecting ideas, learning new concepts, finding collaborators and turning questions into meaningful work.
 
-## Current capabilities
+EYLO brings these activities into one connected environment. It combines scholarly discovery, AI-assisted reasoning through **EYRA**, and a private workspace for organizing knowledge and managing projects.
 
-### Public
+Our goal is to make the journey from curiosity to a source-backed next step more accessible, organized and transparent.
 
-- Guided discovery tuned to the user's level, goal and recency preference
-- Scholarly metadata from OpenAlex, arXiv, Europe PMC, Crossref and Semantic Scholar
-- Deduplication and grouping into entry-point, recent, foundational and additional records
-- Researcher and institution discovery through OpenAlex
-- Direct links back to source records
+## The EYLO ecosystem
 
-### Authenticated workspace
+| Area | Explore |
+| --- | --- |
+| **Research** | Scholarly discovery, literature reviews, research gaps, a personal knowledge graph and research data analysis. |
+| **People & opportunities** | Researcher and institution discovery, academic career and PhD search, and funding exploration. |
+| **Library & knowledge** | Saved papers, notes, files, documents and ideas, organized around your research. |
+| **Project workspace** | Projects, tasks, milestones, research records, decisions, thesis writing and research budgets. |
+| **Learning** | Study planning, learning workspaces, flashcards and quizzes. |
+| **Personal productivity** | Calendar, time tracking, goals, habits and notifications. |
+| **Collaboration** | Meeting and collaboration tools designed to support connected work. |
+| **EYRA** | AI-assisted analysis, research planning and context-aware workspace workflows. |
 
-- Supabase authentication and user-scoped saved data
-- Evidence, researcher and opportunity collections
-- Projects, milestones, ideas and research history
-- A Research Data Lab with in-browser CSV previews, descriptive summaries, charts and export; dataset contents stay in page memory, while optional file metadata syncs to a private, user-scoped Supabase catalog
-- A private Knowledge Graph derived from your saved papers, researchers and projects, with source-backed OpenAlex authorship, topic and citation links where those IDs are available
-- EYRA analysis through the OpenAI Responses API
-- Project-aware research, team, impact and planning workflows
-- Official US funding records from Grants.gov
-- Stripe Checkout, webhook and entitlement foundations
+These are product areas represented in the repository, not a guarantee of full production availability. Some tools are embedded in other workspaces, require an account or plan, or depend on configured providers. See [development status](#development-status).
 
-## Trust model
+### Start exploring
 
-EYLO is designed to support research judgment, not replace it.
+Public entry points do not require an EYRA subscription or a workspace account:
 
-- Retrieved records are source-backed inputs, not automatic scientific truth.
-- Model inference is not presented as verified evidence.
-- Citation counts provide context and are not treated as quality scores.
-- Funding eligibility, deadlines and programme terms must be checked at the official source.
-- AI output must be reviewed before it informs scientific, funding or project decisions.
-- Saved workspace records are scoped to the authenticated user.
+- [Research discovery](https://eyloai.vercel.app/discover) — explore scholarly records.
+- [Researchers](https://eyloai.vercel.app/academics) — find researchers and institutions.
+- [Academic opportunities](https://eyloai.vercel.app/careers) — explore career and PhD opportunities.
 
-## Architecture
+[Create a workspace](https://eyloai.vercel.app/register) to access personal collections and authenticated tools. Funding search, saving records and EYRA workspace actions require authentication; feature access also depends on service availability and entitlements.
+
+## Meet EYRA
+
+<div align="center">
+  <img src="public/brand/eyra-identity-light.webp" alt="EYRA — The Intelligence Behind EYLO" width="480">
+</div>
+
+EYRA is EYLO's AI-assisted research and workspace layer. Its purpose is to help users interpret available context, ask better questions, compare evidence and plan their next actions.
+
+The implementation uses the OpenAI Responses API through authenticated server-side endpoints, with structured outputs and scoped workspace tools. Action permissions and review boundaries are part of the design. AI-generated interpretations and proposed actions must be reviewed by users; a suggested action is not evidence that it has been executed.
+
+Learn more in the [EYRA architecture](docs/EYRA_AGENT_ARCHITECTURE.md) and [action permission matrix](docs/EYRA_ACTION_PERMISSION_MATRIX.md).
+
+## Evidence and scientific integrity
+
+EYLO connects scholarly metadata from OpenAlex, arXiv, Europe PMC, Crossref and Semantic Scholar. Discovery groups and deduplicates results and provides links back to source records. Researcher discovery uses OpenAlex; official US funding records come from Grants.gov.
+
+Our design principles:
+
+- Keep retrieved evidence, AI inference and uncertainty distinguishable.
+- Preserve source links and bibliographic provenance where available.
+- Treat citation counts as context, not as a measure of scientific quality.
+- Make missing or unavailable sources visible rather than imply complete coverage.
+- Keep user-owned workspace records subject to authentication and access controls.
+
+EYLO is a research aid, not a systematic-review protocol, a substitute for scientific judgment or a guarantee of complete literature or funding coverage. Verify citations, full-text claims, funding eligibility and AI outputs at their original sources.
+
+## Development status
+
+**EYLO is under active development.** Public entry points are published, but the latest documented platform verification (14–15 December 2026) records a **NO-GO** decision for full release readiness. The product inventory tracks 77 product entries as partial at that checkpoint; this does not mean 77 independently completed or production-verified products.
+
+Remaining work includes hosted database reconciliation, isolated staging and two-account access-control testing, provider reliability, billing and entitlement acceptance, CI verification and researcher-led evaluation.
+
+- [Latest dated product verification (14–15 December 2026)](docs/integration/verification-20261214.md)
+- [Launch readiness gate](docs/LAUNCH_READINESS_GATE.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Discovery evaluation protocol](docs/DISCOVERY_EVALUATION.md)
+
+Provider availability and metadata quality affect search results. The Research Data Lab processes CSV contents in browser memory; optional file metadata may be synced to the authenticated catalog. Scheduled monitoring, institution analytics, AI and billing depend on server configuration. No claim is made about scientific benchmark performance, institutional adoption or commercial readiness.
+
+## Technical architecture
 
 ```mermaid
 flowchart LR
-  A[React + Vite] --> C[Supabase Auth + Data]
-  A --> D[Vercel Functions]
-  D --> B[Scholarly indexes]
-  D --> E[OpenAI Responses API]
-  D --> F[Grants.gov]
-  D --> G[Stripe]
-  A -. local/dev fallback .-> B
+    U[User] --> W[React workspace]
+    W --> S[Supabase Auth and Postgres]
+    W --> A[Vercel API functions]
+    A --> R[Scholarly providers]
+    A --> E[OpenAI Responses API]
+    A --> F[Grants.gov]
+    A --> B[Stripe]
+    A --> S
 ```
 
-| Layer | Implementation |
-|---|---|
-| Client | React 18, Vite, React Router, TanStack Query, Tailwind CSS |
-| Identity and persistence | Supabase Auth, Postgres and row-level security |
-| AI | Server-side OpenAI Responses API with structured-output support |
-| Research retrieval | Same-origin Vercel proxy to OpenAlex, arXiv, Europe PMC, Crossref and Semantic Scholar, with local/dev fallback |
-| Funding retrieval | Authenticated Vercel Function backed by Grants.gov |
-| Billing | Stripe-hosted Checkout, webhook verification and server-controlled entitlements |
-| Hosting | Vercel deployments and serverless functions |
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, Vite, React Router, Tailwind CSS, TanStack Query |
+| Authentication & data | Supabase Auth, PostgreSQL, row-level security |
+| AI | OpenAI Responses API, server-side orchestration and structured outputs |
+| Discovery | Same-origin scholarly retrieval gateway, with local/development fallback |
+| Funding | Authenticated API backed by Grants.gov |
+| Billing | Stripe Checkout, verified webhooks and server-controlled entitlements |
+| Hosting | Vercel and serverless functions |
+| Quality | Node test runner, TypeScript checks, ESLint, browser E2E and GitHub Actions |
 
-## Local setup
+### Repository layout
 
-Requirements:
+| Directory | Purpose |
+| --- | --- |
+| [`src/`](src/) | Application UI, workspace routes and client logic |
+| [`api/`](api/) | Vercel API entry points |
+| [`server/`](server/) | Server-side integrations and application logic |
+| [`supabase/`](supabase/) | Database migrations and security contracts |
+| [`tests/`](tests/) | Automated regression and browser tests |
+| [`docs/`](docs/) | Architecture, evaluation, security and release documentation |
+| [`scripts/`](scripts/) | Development, verification and release tooling |
 
-- Node.js 24
-- npm
-- A Supabase project for authenticated features
+## Getting started for developers
+
+Requirements: Node.js 24, npm and a Supabase project for authenticated functionality.
 
 ```bash
 git clone https://github.com/panagiotagrosdouli/eyloai.git
@@ -95,61 +147,52 @@ npm ci
 npm run dev
 ```
 
-During `npm run dev`, same-origin `/api/*` requests run through the repository's
-Vercel API handlers and aliases. Put server credentials in `.env.local`; they stay
-in the Node process and are never added to browser variables. Missing credentials
-keep the handlers' normal unavailable or unauthorized responses. `npm run preview`
-serves only the static production build.
+Set the public browser configuration in `.env.local`:
 
-The public client needs:
-
-```env
+```dotenv
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
 ```
 
-AI, funding verification, billing and monitoring also require server-only values. See [`.env.example`](.env.example). Never expose secret or service-role keys through `VITE_*` variables.
+See [`.env.example`](.env.example) for server-side configuration. Never expose OpenAI, Stripe, cron or Supabase service-role secrets through `VITE_*` variables.
 
-## Validation
+During development, same-origin `/api/*` requests are handled by the repository's Vercel API handlers and aliases. Server credentials remain in the Node process. Missing credentials may make dependent features unavailable. `npm run preview` serves only the static production build.
+
+### Validation
 
 ```bash
-npm run check:imports
-npm run typecheck
-npm run lint
-npm test
-npm run build
+npm run check
 ```
 
-GitHub Actions and Vercel preview deployments run the production build for proposed changes.
+This runs import checks, type checking, lint, Node tests and the production build. For configuration and deployment checks:
 
-For server configuration failures, see [production troubleshooting](docs/PRODUCTION_TROUBLESHOOTING.md). `npm run config:check` reports missing variable names without printing secrets; it checks the environment where it runs. `npm run release:probe -- https://eyloai.vercel.app` checks deployment identity, capability flags and one actual scholarly query, including discovery quota failures.
+```bash
+npm run config:check
+npm run release:probe -- https://eyloai.vercel.app
+```
 
-## Known limitations
+The configuration check reports missing variable names without printing secret values. The release probe checks deployment identity, capabilities and a scholarly query. Passing local checks does not replace hosted acceptance.
 
-- Discovery is a relevance aid, not a systematic-review protocol.
-- Search quality depends on source metadata, abstracts and upstream availability.
-- EYRA can reason over retrieved context, but its synthesis still requires human verification.
-- Funding coverage currently uses Grants.gov and is not global.
-- Billing remains in early-access mode until every required Stripe and server-side Supabase credential is configured.
-- Scheduled monitoring and institution analytics require their server-side configuration.
-- No claim is made about publications, institutional partnerships, benchmark performance or production adoption.
+See [production troubleshooting](docs/PRODUCTION_TROUBLESHOOTING.md) and [release readiness](docs/PRODUCTION_READINESS.md).
 
-## Near-term roadmap
+## Roadmap
 
-1. Build and publish a human-judged discovery set using the evaluation protocol in `docs/DISCOVERY_EVALUATION.md`.
-2. Make saved evidence trails shareable with explicit public/private controls.
-3. Expand browser-level regression coverage across auth, discovery, saving, projects and billing.
-4. Complete production billing and entitlement verification.
-5. Add privacy-conscious activation and retention measurement.
+The next priorities are reliable discovery and citation verification, stronger EYRA action safeguards, connected research and learning workflows, privacy and cross-account isolation, and independently reviewed product readiness. Scientific evaluation, accessible design and dependable execution take priority over unsupported feature claims.
 
-## Contributing
+See the [master roadmap](docs/EYLO_MASTER_ROADMAP.md) for the broader direction.
 
-Keep changes focused on user value, evidence integrity and maintainability.
+## Contributing & collaboration
 
-Before opening a pull request:
+Changes should improve user value, evidence integrity, accessibility and maintainability. Keep pull requests focused, explain the user problem, include loading, empty and error states, and run the relevant validation checks.
 
-- explain the user problem,
-- avoid unsupported product claims,
-- include loading, empty and error states,
-- verify keyboard and mobile behavior,
-- run the validation commands above.
+EYLO welcomes conversations about research technology, academic collaboration, AI engineering and product design. The [company site](https://eyloai.vercel.app/company) provides information about the project; the [contact page](https://eyloai.vercel.app/contact) is a starting point for collaboration. Expressions of interest are not advertised job vacancies.
+
+For security vulnerabilities, use the private reporting process in [SECURITY.md](SECURITY.md), not a public issue containing sensitive details.
+
+---
+
+<div align="center">
+  <strong>EYLO — Make knowledge easier to navigate.</strong>
+  <br>
+  <a href="https://eyloai.vercel.app/">eyloai.vercel.app</a>
+</div>

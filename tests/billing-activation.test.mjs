@@ -31,7 +31,7 @@ test('billing test-mode activation requires every explicit staging identity and 
 test('checkout is never activated on live EYLO, unrelated tenant or with live Stripe keys', () => {
   const productionRef = 'kbzjngpzxpniaumlupaa';
   const unrelatedRef = 'umzrggayitzfgrrofjnw';
-  for (const ref of [productionRef, unrelatedRef]) {
+  for (const ref of [productionRef, unrelatedRef, 'eqgukmgmmbpxjstleipe']) {
     assert.equal(isBillingTestEnabled({
       ...enabledSettings,
       VITE_SUPABASE_URL: `https://${ref}.supabase.co`,
@@ -72,6 +72,40 @@ test('disabled billing POST is blocked before user or Stripe network requests', 
   } finally {
     globalThis.fetch = originalFetch;
     for (const key of environmentKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test('billing refuses ambiguous plans, deletion-enabled staging, proxy routing and unknown deployment environments', () => {
+  for (const patch of [
+    { STRIPE_FOUNDER_PRICE_ID: enabledSettings.STRIPE_PRO_PRICE_ID },
+    { VITE_SUPABASE_USE_PROXY: 'true' },
+    { EYLO_PRIVACY_DELETION_ENABLED: 'true' },
+    { VERCEL_ENV: 'unknown' },
+  ]) assert.equal(isBillingTestEnabled({ ...enabledSettings, ...patch }), false);
+  assert.equal(isBillingTestEnabled({ ...enabledSettings, VERCEL_ENV: 'development' }), true);
+  assert.equal(isBillingTestEnabled({ ...enabledSettings, VERCEL_ENV: 'preview', SUPABASE_URL: enabledSettings.VITE_SUPABASE_URL }), true);
+});
+
+test('conflicting billing configuration blocks POST before any upstream request', async () => {
+  const keys = [...Object.keys(enabledSettings), 'VERCEL_ENV', 'SUPABASE_URL', 'VITE_SUPABASE_USE_PROXY', 'EYLO_PRIVACY_DELETION_ENABLED', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const key of keys) delete process.env[key];
+    Object.assign(process.env, enabledSettings, { STRIPE_FOUNDER_PRICE_ID: enabledSettings.STRIPE_PRO_PRICE_ID });
+    let calls = 0;
+    globalThis.fetch = () => { calls++; throw new Error('No upstream request permitted.'); };
+    const response = fakeResponse();
+    await billingHandler({ method: 'POST', headers: {}, body: { action: 'checkout', plan: 'pro' } }, response);
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.body.code, 'BILLING_TEST_DISABLED');
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
     }

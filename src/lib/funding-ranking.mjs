@@ -5,10 +5,14 @@ const RANKING_DIFFICULTIES = new Set(['Low', 'Medium', 'High']);
  * model-supplied fields to overwrite source facts.
  */
 export function applyFundingRanking(records, ranking) {
-  const sourceRecords = Array.isArray(records) ? records : [];
-  const knownIds = new Set(sourceRecords
-    .filter((record) => record && typeof record.id === 'string' && record.id.length > 0)
-    .map((record) => record.id));
+  const sourceRecords = (Array.isArray(records) ? records : [])
+    .filter(record => record && typeof record === 'object' && !Array.isArray(record));
+  // A ranking cannot establish which official record an ambiguous identifier denotes.
+  const counts = new Map();
+  for (const record of sourceRecords) {
+    if (typeof record.id === 'string' && record.id.trim()) counts.set(record.id, (counts.get(record.id) || 0) + 1);
+  }
+  const knownIds = new Set([...counts].filter(([, count]) => count === 1).map(([id]) => id));
   const rankedById = new Map();
 
   for (const candidate of Array.isArray(ranking?.ranked) ? ranking.ranked : []) {

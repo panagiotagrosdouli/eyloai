@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createMonitoringRetryScheduler } from '../src/lib/monitoring-retry.mjs';
 import {
   enqueueMonitoringWrite,
   flushMonitoringWrites,
@@ -235,4 +236,144 @@ test('dependent notification updates and deletes cannot overtake the deferred cr
   assert.deepEqual(calls, ['discovery']);
   assert.deepEqual(await flushMonitoringWrites({ ...options, now: retryAt }), { saved: 4, pending: 0 });
   assert.deepEqual(calls, ['discovery', 'discovery', 'notification', 'read', 'delete']);
+});
+
+test('slow rejected write keeps its retry timer and recovers with the same operation identity', async () => {
+  const storage = storageMock();
+  const original = entry({ operationId: 'slow-write' });
+  enqueueMonitoringWrite(storage, original);
+  let clock = 10_000;
+  const calls = [];
+  const repositories = { notifications: { async create(payload, owner) {
+    calls.push([payload.id, owner]);
+    if (calls.length === 1) {
+      clock = 12_000;
+      throw new Error('slow offline failure');
+    }
+    return payload;
+  } } };
+  const isOwner = owner => owner === 'account-a';
+  const flush = () => flushMonitoringWrites({ storage, ownerId: 'account-a', repositories, isOwner, clock: () => clock });
+  assert.deepEqual(await flush(), { saved: 0, pending: 1 });
+  const queued = pendingMonitoringWrites(storage, 'account-a')[0];
+  assert.equal(queued.operationId, original.operationId);
+  assert.equal(queued.retryAt, 13_000);
+  let timer;
+  const scheduler = createMonitoringRetryScheduler({
+    setTimer(callback, delay) { timer = { callback, delay }; return 1; },
+    clearTimer() {}, flush, isOwner,
+  });
+  assert.equal(scheduler.schedule('account-a', nextMonitoringRetryAt(storage, 'account-a'), clock), true);
+  assert.equal(timer.delay, 1000);
+  clock += timer.delay;
+  await timer.callback();
+  assert.deepEqual(calls, [[original.itemId, 'account-a'], [original.itemId, 'account-a']]);
+  assert.deepEqual(pendingMonitoringWrites(storage, 'account-a'), []);
+});
+
+test('retry deadline ignores blocked successors, dependent creates and invalid times', () => {
+  const storage = storageMock();
+  const discoveryId = 'c61a01cc-a3c5-4fd9-901a-f0c7ef8483ef';
+  enqueueMonitoringWrite(storage, entry({ operationId: 'discovery', bucket: 'discoveries', itemId: discoveryId }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification', payload: { discoveryId } }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'update', operation: 'update', patch: { read: true } }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'invalid-time', itemId: 'a51c0d2f-288a-47d0-b1e9-65f2134d540f' }));
+  const queue = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY));
+  for (const item of queue) {
+    item.attempts = 1;
+    item.retryAt = item.operationId === 'discovery' ? 20_000 : item.operationId === 'invalid-time' ? 'Infinity' : 10_000;
+  }
+  storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
+  assert.equal(nextMonitoringRetryAt(storage, 'account-a'), 20_000);
+  assert.equal(nextMonitoringRetryAt(storage, 'account-b'), null);
+});
+
+test('enqueue preserves an unreadable or malformed existing outbox instead of replacing it', () => {
+  for (const raw of ['{broken json', '', '{}', '[{"ownerId":"account-a"}]']) {
+    const storage = storageMock();
+    storage.setItem(MONITORING_OUTBOX_KEY, raw);
+    assert.throws(() => enqueueMonitoringWrite(storage, entry()));
+    assert.equal(storage.getItem(MONITORING_OUTBOX_KEY), raw);
+    assert.equal(monitoringOutboxStatus(storage, 'account-a').available, false);
+  }
+  let writes = 0;
+  const denied = {
+    getItem() { throw new Error('storage temporarily unreadable'); },
+    setItem() { writes += 1; },
+  };
+  assert.throws(() => enqueueMonitoringWrite(denied, entry()), /temporarily unreadable/);
+  assert.equal(writes, 0);
+});
+
+test('flush does not send records from a malformed queue or overwrite its bytes', async () => {
+  const storage = storageMock();
+  const raw = JSON.stringify([entry(), { ownerId: 'account-b' }]);
+  storage.setItem(MONITORING_OUTBOX_KEY, raw);
+  let calls = 0;
+  await assert.rejects(flushMonitoringWrites({
+    storage, ownerId: 'account-a', isOwner: () => true,
+    repositories: { notifications: { async create() { calls += 1; } } },
+  }), /queue is invalid/);
+  assert.equal(calls, 0);
+  assert.equal(storage.getItem(MONITORING_OUTBOX_KEY), raw);
+});
+
+test('flush preserves queue bytes if storage becomes unreadable during a remote write', async () => {
+  const backing = storageMock();
+  enqueueMonitoringWrite(backing, entry());
+  const original = backing.getItem(MONITORING_OUTBOX_KEY);
+  let denied = false;
+  let writes = 0;
+  const storage = {
+    getItem(key) {
+      if (denied) throw new Error('storage temporarily unreadable');
+      return backing.getItem(key);
+    },
+    setItem(key, value) { writes += 1; backing.setItem(key, value); },
+  };
+  await assert.rejects(flushMonitoringWrites({
+    storage, ownerId: 'account-a', isOwner: () => true,
+    repositories: { notifications: { async create() { denied = true; } } },
+  }), /temporarily unreadable/);
+  assert.equal(writes, 0);
+  assert.equal(backing.getItem(MONITORING_OUTBOX_KEY), original);
+});
+
+test('a failed write does not block an independent record with the same UUID in another bucket', async () => {
+  const storage = storageMock();
+  const id = entry().itemId;
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-create', bucket: 'watchlists' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-update', bucket: 'watchlists', operation: 'update', patch: { name: 'Updated' } }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification-create', bucket: 'notifications' }));
+  const calls = [];
+  let watchAttempts = 0;
+  const repositories = {
+    watchlists: {
+      async create(payload) {
+        calls.push(['watch-create', payload.id]);
+        if (watchAttempts++ === 0) throw new Error('watchlist unavailable');
+      },
+      async update(itemId) { calls.push(['watch-update', itemId]); },
+    },
+    notifications: { async create(payload) { calls.push(['notification-create', payload.id]); } },
+  };
+  const options = { storage, ownerId: 'account-a', repositories, isOwner: owner => owner === 'account-a', now: 10_000 };
+  assert.deepEqual(await flushMonitoringWrites(options), { saved: 1, pending: 2 });
+  assert.deepEqual(calls, [['watch-create', id], ['notification-create', id]]);
+  assert.deepEqual(await flushMonitoringWrites({ ...options, now: 11_000 }), { saved: 2, pending: 0 });
+  assert.deepEqual(calls, [['watch-create', id], ['notification-create', id], ['watch-create', id], ['watch-update', id]]);
+});
+
+test('retry selection treats records with the same UUID in different buckets independently', () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-create', bucket: 'watchlists' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification-create', bucket: 'notifications' }));
+  const queue = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY));
+  queue[0].attempts = 1;
+  queue[0].retryAt = 30_000;
+  queue[1].attempts = 1;
+  queue[1].retryAt = 15_000;
+  storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
+  assert.equal(nextMonitoringRetryAt(storage, 'account-a'), 15_000);
+  assert.equal(nextMonitoringRetryAt(storage, 'account-b'), null);
 });

@@ -12,6 +12,16 @@ function validEntry(item) {
     && ['create', 'update', 'delete'].includes(item.operation));
 }
 
+// Never replace an unreadable or malformed durable queue with a new empty one.
+function readQueueForWrite(storage) {
+  const raw = storage.getItem(MONITORING_OUTBOX_KEY);
+  const value = raw === null ? [] : JSON.parse(raw);
+  if (!Array.isArray(value) || value.length > MAX_QUEUE_ITEMS || !value.every(validEntry)) {
+    throw new Error('The local monitoring retry queue is invalid.');
+  }
+  return value;
+}
+
 function readQueue(storage) {
   try {
     const value = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY) || '[]');
@@ -25,14 +35,26 @@ function writeQueue(storage, queue) {
   storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
 }
 
-function removeQueuedOperation(storage, operationId) {
-  const current = readQueue(storage);
-  writeQueue(storage, current.filter(item => item.operationId !== operationId));
+// The durable queue is shared by accounts on this browser. Operation IDs
+// are idempotency keys within an owner, not permission to mutate other owners.
+function sameOperation(candidate, target) {
+  return candidate.ownerId === target.ownerId && candidate.operationId === target.operationId;
 }
 
-function updateQueuedOperation(storage, operationId, update) {
-  const current = readQueue(storage);
-  writeQueue(storage, current.map(item => item.operationId === operationId ? update(item) : item));
+// Separate buckets represent different tables; a UUID alone is not a record key.
+// Both queue traversal paths already restrict operations to the active owner.
+function recordKey(item) {
+  return `${item.bucket}:${item.itemId}`;
+}
+
+function removeQueuedOperation(storage, target) {
+  const current = readQueueForWrite(storage);
+  writeQueue(storage, current.filter(item => !sameOperation(item, target)));
+}
+
+function updateQueuedOperation(storage, target, update) {
+  const current = readQueueForWrite(storage);
+  writeQueue(storage, current.map(item => sameOperation(item, target) ? update(item) : item));
 }
 
 export function enqueueMonitoringWrite(storage, entry) {
@@ -44,8 +66,8 @@ export function enqueueMonitoringWrite(storage, entry) {
   if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > MAX_ENTRY_BYTES) {
     throw new Error('Monitoring write exceeds the local retry queue limit.');
   }
-  const queue = readQueue(storage);
-  if (!queue.some(item => item.operationId === entry.operationId)) {
+  const queue = readQueueForWrite(storage);
+  if (!queue.some(item => sameOperation(item, entry))) {
     if (queue.length >= MAX_QUEUE_ITEMS) throw new Error('The local monitoring retry queue is full.');
     queue.push({ ...entry, attempts: 0, retryAt: 0 });
     writeQueue(storage, queue);
@@ -59,9 +81,7 @@ export function pendingMonitoringWrites(storage, ownerId = null) {
 
 export function monitoringOutboxStatus(storage, ownerId) {
   try {
-    const raw = storage.getItem(MONITORING_OUTBOX_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return { available: false, pending: 0, remoteFailed: false };
+    const parsed = readQueueForWrite(storage);
     const entries = parsed.filter(item => validEntry(item) && item.ownerId === ownerId);
     return {
       available: true,
@@ -75,12 +95,27 @@ export function monitoringOutboxStatus(storage, ownerId) {
 
 export function nextMonitoringRetryAt(storage, ownerId) {
   if (!ownerId) return null;
-  return readQueue(storage)
-    .filter(item => item.ownerId === ownerId && Number(item.attempts || 0) > 0)
-    .reduce((earliest, item) => {
-      const retryAt = Number(item.retryAt || 0);
-      return retryAt > 0 && (earliest === null || retryAt < earliest) ? retryAt : earliest;
-    }, null);
+  const queue = pendingMonitoringWrites(storage, ownerId);
+  const pendingDiscoveries = new Set(queue
+    .filter(item => item.bucket === 'discoveries' && item.operation === 'create')
+    .map(item => item.itemId));
+  const seenItems = new Set();
+  let earliest = null;
+  for (const item of queue) {
+    // Match flush ordering: later writes and dependent notifications cannot
+    // drive retries while their predecessor is still queued.
+    const key = recordKey(item);
+    if (seenItems.has(key)) continue;
+    seenItems.add(key);
+    if (item.bucket === 'notifications' && item.operation === 'create'
+        && pendingDiscoveries.has(item.payload?.discoveryId)) continue;
+    if (!(Number(item.attempts || 0) > 0)) continue;
+    const retryAt = Number(item.retryAt || 0);
+    if (Number.isFinite(retryAt) && retryAt > 0 && (earliest === null || retryAt < earliest)) {
+      earliest = retryAt;
+    }
+  }
+  return earliest;
 }
 
 /** Overlay queued local writes on a remote snapshot so a failed sync is visible and recoverable. */
@@ -103,17 +138,20 @@ export function overlayPendingMonitoringWrites(collections, storage, ownerId) {
   return result;
 }
 
-export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = Date.now() }) {
+export async function flushMonitoringWrites({ storage, ownerId, repositories, isOwner, now = undefined, clock = now === undefined ? Date.now : () => now }) {
+  const startedAt = now ?? clock();
   if (!ownerId || !isOwner(ownerId)) return { saved: 0, pending: pendingMonitoringWrites(storage, ownerId).length };
-  let queue = readQueue(storage);
+  let queue = readQueueForWrite(storage);
   let saved = 0;
   const blockedItems = new Set();
 
   for (const item of queue) {
-    if (item.ownerId !== ownerId || blockedItems.has(item.itemId)) continue;
-    if (Number(item.retryAt || 0) > now) {
+    if (item.ownerId !== ownerId) continue;
+    const key = recordKey(item);
+    if (blockedItems.has(key)) continue;
+    if (Number(item.retryAt || 0) > startedAt) {
       // Preserve record order while an earlier operation waits for its retry.
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     if (!isOwner(ownerId)) break;
@@ -128,12 +166,12 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
           && candidate.operation === 'create'
           && candidate.itemId === item.payload.discoveryId)) {
       // Updates and deletes must not overtake this deferred create either.
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     const repository = repositories[item.bucket];
     if (!repository) {
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
       continue;
     }
     try {
@@ -145,18 +183,19 @@ export async function flushMonitoringWrites({ storage, ownerId, repositories, is
         await repository.delete(item.itemId, ownerId);
       }
       if (!isOwner(ownerId)) break;
-      queue = queue.filter(candidate => candidate.operationId !== item.operationId);
-      removeQueuedOperation(storage, item.operationId);
+      queue = queue.filter(candidate => !sameOperation(candidate, item));
+      removeQueuedOperation(storage, item);
       saved += 1;
     } catch {
-      blockedItems.add(item.itemId);
+      blockedItems.add(key);
+      const failedAt = Math.max(startedAt, clock());
       const backoff = candidate => ({
         ...candidate,
         attempts: Number(candidate.attempts || 0) + 1,
-        retryAt: now + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
+        retryAt: failedAt + Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(Number(candidate.attempts || 0), 12))),
       });
-      queue = queue.map(candidate => candidate.operationId === item.operationId ? backoff(candidate) : candidate);
-      updateQueuedOperation(storage, item.operationId, backoff);
+      queue = queue.map(candidate => sameOperation(candidate, item) ? backoff(candidate) : candidate);
+      updateQueuedOperation(storage, item, backoff);
     }
   }
 

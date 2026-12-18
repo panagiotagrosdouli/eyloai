@@ -152,7 +152,21 @@ try {
   assert.equal(await favicon.getAttribute("href"), "/eyloai/brand/eylo-mark.svg");
   const iconResponse = await page.request.get(new URL("/eyloai/brand/eylo-mark.svg", base).href);
   assert.equal(iconResponse.ok(), true);
-  assert.match(await iconResponse.text(), /<svg[\s\S]*<title id="title">EYLO<\/title>/);
+  const iconBody = await iconResponse.text();
+  assert.match(iconBody, /<svg[\s\S]*<title id="title">EYLO<\/title>/);
+  const markResponse = await page.request.get(new URL("/eyloai/brand/eylo-identity-symbol.svg", base).href);
+  assert.equal(markResponse.ok(), true);
+  const panels = (await markResponse.text()).match(/<path fill="[^"]+" d="[^"]+"\/>/g);
+  assert.equal(panels.length, 1);
+  for (const name of ["eylo-light.svg", "eylo-dark.svg", "eylo-app-icon.svg"]) {
+    const response = await page.request.get(new URL("/eyloai/brand/" + name, base).href);
+    assert.equal(response.ok(), true);
+    const asset = await response.text();
+    for (const panel of panels) {
+      assert.ok(asset.includes(name === "eylo-dark.svg" ? panel.match(/d="[^"]+"/)[0] : panel));
+      assert.ok(iconBody.includes(panel));
+    }
+  }
   for (const heading of [
     "Find it. Think it through. Move it forward.",
     "Explore the EYLO ecosystem.",

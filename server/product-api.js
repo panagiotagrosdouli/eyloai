@@ -136,10 +136,13 @@ export async function developerRead(req, res) {
       headers,
       { method: "POST", body: JSON.stringify({ p_token_hash: hash }) },
     );
+    if (!Array.isArray(tokens) || tokens.length > 1) throw new Error("Ambiguous token lookup");
     const token = tokens[0];
     if (
-      !token ||
+      !token || typeof token !== "object" || Array.isArray(token) ||
+      !uuid(token.id) ||
       token.revoked_at ||
+      typeof token.expires_at !== "string" ||
       !Number.isFinite(Date.parse(token.expires_at)) ||
       Date.parse(token.expires_at) <= Date.now()
     )
@@ -148,7 +151,9 @@ export async function developerRead(req, res) {
         .json({ error: "Token expired, revoked or invalid." });
     if (
       !uuid(token.user_id) ||
-      !Array.isArray(token.project_ids) ||
+      !Array.isArray(token.project_ids) || token.project_ids.length > 20 ||
+      Array.from(token.project_ids).some(id => !uuid(id)) ||
+      new Set(token.project_ids.map(id => id.toLowerCase())).size !== token.project_ids.length ||
       !token.project_ids.includes(projectId)
     )
       return res
@@ -173,10 +178,14 @@ export async function developerRead(req, res) {
           }),
         },
       );
-      if (!quota[0]?.allowed) {
+      if (!Array.isArray(quota) || quota.length !== 1 || typeof quota[0]?.allowed !== "boolean") {
+        throw new Error("Invalid quota receipt");
+      }
+      if (!quota[0].allowed) {
         res.setHeader(
           "Retry-After",
-          String(quota[0]?.retry_after_seconds || 60),
+          String(Number.isSafeInteger(quota[0].retry_after_seconds) && quota[0].retry_after_seconds > 0
+            ? Math.min(quota[0].retry_after_seconds, 86400) : 60),
         );
         return res
           .status(429)
@@ -195,10 +204,14 @@ export async function developerRead(req, res) {
     url.searchParams.set("offset", String((Number(page) - 1) * Number(limit)));
     const rows = await readJson(url, headers);
     if (
-      !Array.isArray(rows) ||
-      rows.some((row) => row.user_id !== token.user_id)
+      !Array.isArray(rows) || rows.length > Number(limit) ||
+      Array.from(rows).some(row => !row || typeof row !== "object" || Array.isArray(row)
+        || !uuid(row.id) || row.user_id !== token.user_id
+        || !row.data || typeof row.data !== "object" || Array.isArray(row.data)
+        || (resource === "projects" ? row.id !== projectId : row.data.project_id !== projectId)) ||
+      new Set(rows.map(row => row.id.toLowerCase())).size !== rows.length
     )
-      throw new Error("Ownership mismatch");
+      throw new Error("Ownership or project scope mismatch");
     if (Buffer.byteLength(JSON.stringify(rows), "utf8") > 3145728)
       return res
         .status(413)

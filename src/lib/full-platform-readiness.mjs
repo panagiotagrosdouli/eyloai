@@ -1,4 +1,4 @@
-import { evaluateReleaseReadiness } from './release-readiness.mjs';
+import { evaluateReleaseReadiness, isRecentReleaseTimestamp, isReleaseEvidenceReference } from './release-readiness.mjs';
 
 // This is the mandatory launch inventory, not a list of implemented features.
 // A matrix with 77 arbitrary names is not sufficient.
@@ -45,15 +45,10 @@ export const WORKFLOW_ACCEPTANCE = Object.freeze([
 export const REQUIRED_WORKFLOWS = Object.freeze(['research_to_deliverable', 'document_roundtrip', 'study_to_progress', 'opportunity_to_application', 'team_to_meeting']);
 const SHA = /^[0-9a-f]{40}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EVIDENCE = /^(?:docs\/release\/evidence\/[A-Za-z0-9_.-]+\.(?:json|md|txt)|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+)$/;
 const REF = /^[a-z]{20}$/;
 const VERCEL_DEPLOYMENT_ID = /^dpl_[A-Za-z0-9]+$/;
 const FORBIDDEN = new Set(['kbzjngpzxpniaumlupaa', 'umzrggayitzfgrrofjnw', 'eqgukmgmmbpxjstleipe']);
 
-function recent(value, now) {
-  const time = typeof value === 'string' ? Date.parse(value) : NaN;
-  return Number.isFinite(time) && time <= now + 300000 && time >= now - 7 * 86400000;
-}
 function actorsValid(value) {
   return Array.isArray(value) && value.length === 2
     && value.every(id => typeof id === 'string' && UUID.test(id))
@@ -70,14 +65,25 @@ function verifyReport(report, assertions, { commit, ref, project, deploymentId, 
     || report?.vercel_deployment_id !== deploymentId) {
     reasons.push('Hosted report must match the exact immutable Vercel Preview deployment ID.');
   }
-  if (!recent(report?.executed_at, now)) reasons.push('Report is stale, absent or in the future.');
-  if (!EVIDENCE.test(report?.evidence || '')) reasons.push('Sanitized evidence artifact or GitHub run is required.');
+  if (!isRecentReleaseTimestamp(report?.executed_at, now)) reasons.push('Report is stale, absent or in the future.');
+  if (!isReleaseEvidenceReference(report?.evidence)) reasons.push('Sanitized evidence artifact or GitHub run is required.');
   if (typeof report?.reviewed_by !== 'string' || !report.reviewed_by.trim()) reasons.push('Accountable reviewer is required.');
   if (requireActors && !actorsValid(report?.test_user_ids)) reasons.push('Two distinct disposable test-account IDs are required.');
   for (const assertion of assertions) {
     if (report?.assertions?.[assertion] !== true) reasons.push(`Unverified: ${assertion}.`);
   }
   return reasons;
+}
+
+function validEntityList(value) {
+  return Array.isArray(value) && value.length === new Set(value).size
+    && value.every(name => typeof name === 'string' && /^[a-z][a-z0-9_]{0,62}$/.test(name));
+}
+
+function exactReportKeys(value, expected) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length === expected.length && expected.every(key => Object.hasOwn(value, key));
 }
 
 function inventoryProblems(inventory) {
@@ -97,12 +103,13 @@ function inventoryProblems(inventory) {
     if (product.name !== REQUIRED_PRODUCT_NAMES[product.id - 1]) {
       issues.push(`Canonical name mismatch for product ${product.id}.`);
     }
+    if (!validEntityList(product.supabase_entities)) issues.push(`Missing or malformed schema entity inventory for product ${product.id}.`);
   }
   if (ids.size !== 77) issues.push('At least one mandatory product ID is missing.');
   if (!Array.isArray(inventory?.additional_features)) {
     issues.push('Additional existing and advertised feature inventory must be explicitly audited.');
   }
-  if (!Array.isArray(inventory?.additional_entities)) {
+  if (!validEntityList(inventory?.additional_entities)) {
     issues.push('Additional database entity inventory must be explicitly audited.');
   }
   return issues;
@@ -122,8 +129,14 @@ export function evaluateFullPlatformReadiness({
     commit: expectedCommit, ref: staging.supabase_ref,
     project: staging.vercel_project_id, deploymentId: staging.vercel_deployment_id, now,
   };
-  if (!SHA.test(expectedCommit || '') || fullEvidence?.commit !== expectedCommit) {
+  if (typeof expectedCommit !== 'string' || !SHA.test(expectedCommit) || fullEvidence?.commit !== expectedCommit) {
     issues.push('Full-platform evidence must match exact source SHA.');
+  }
+  if (!exactReportKeys(fullEvidence?.products, REQUIRED_PRODUCT_NAMES.map((_, index) => String(index + 1)))) {
+    issues.push('Product acceptance report inventory must contain exactly the 77 canonical IDs.');
+  }
+  if (!exactReportKeys(fullEvidence?.workflows, REQUIRED_WORKFLOWS)) {
+    issues.push('Cross-product workflow report inventory must contain exactly the required workflow IDs.');
   }
   if (fullEvidence?.schema_version !== 1 || fullEvidence?.scope !== 'full-platform-77') {
     issues.push('Invalid full-platform evidence schema or scope.');
@@ -143,8 +156,15 @@ export function evaluateFullPlatformReadiness({
     const report = fullEvidence?.products?.[String(id)];
     const reasons = [];
     if (!ids.has(id) || row?.name !== name) reasons.push('Required product inventory entry missing or mismatched.');
+    if (!validEntityList(row?.supabase_entities)) reasons.push('Explicit product schema entity inventory is missing or malformed.');
     if (String(row?.status || '').trim().toUpperCase() !== 'COMPLETE') {
       reasons.push('Current implementation matrix has not marked the product complete.');
+    }
+    if (!row || !Object.hasOwn(row, 'known_blockers') || !Array.isArray(row.known_blockers)
+      || row.known_blockers.some(value => typeof value !== 'string' || !value.trim())) {
+      reasons.push('The product blocker inventory is malformed or missing.');
+    } else if (row.known_blockers.length) {
+      reasons.push('The current inventory still records unresolved product blockers.');
     }
     reasons.push(...verifyReport(report, PRODUCT_ACCEPTANCE, context));
     return { id, name, status: reasons.length ? 'BLOCKED' : 'VERIFIED', reasons };
@@ -180,6 +200,10 @@ export function evaluateFullPlatformReadiness({
     }
   }
   const fullSiteReasons = verifyReport(fullEvidence?.site, SITE_ACCEPTANCE, context);
+  if (Array.isArray(sourceRoutes?.public_routes) && Array.isArray(sourceRoutes?.private_routes)
+    && sourceRoutes.public_routes.some(path => sourceRoutes.private_routes.includes(path))) {
+    fullSiteReasons.push('A route cannot be classified as both public and private.');
+  }
   const siteCoverage = fullEvidence?.site?.coverage || {};
   const routeTypes = [
     ['public_routes', sourceRoutes?.public_routes, fullEvidence?.site?.tested_public_routes],

@@ -1,0 +1,186 @@
+{
+  "version": "anchors-1.0",
+  "description": "Purposively selected known-item diagnostic, not a population-representative or independent holdout benchmark. Includes the five v2 anchors plus ten source-checked additions, 2026-12-16. DOI or arXiv identity is the target, not semantic relevance; source URLs record verification locations. Do not mix with topical scores.",
+  "queries": [
+    {
+      "id": "COM-A1",
+      "domain": "computer_science",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Attention Is All You Need transformer Vaswani arXiv preprint",
+      "anchor": {
+        "arxiv": "1706.03762",
+        "url": "https://arxiv.org/abs/1706.03762",
+        "title": "Attention Is All You Need"
+      }
+    },
+    {
+      "id": "COM-A2",
+      "domain": "computer_science",
+      "intent": "known_item",
+      "level": "student",
+      "query": "He Zhang Ren Sun deep residual learning image recognition ResNet preprint",
+      "anchor": {
+        "title": "Deep Residual Learning for Image Recognition",
+        "arxiv": "1512.03385",
+        "url": "https://arxiv.org/abs/1512.03385"
+      }
+    },
+    {
+      "id": "COM-A3",
+      "domain": "computer_science",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Devlin BERT pre-training bidirectional transformers language understanding preprint",
+      "anchor": {
+        "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+        "arxiv": "1810.04805",
+        "url": "https://arxiv.org/abs/1810.04805"
+      }
+    },
+    {
+      "id": "ENG-A1",
+      "domain": "engineering",
+      "intent": "known_item",
+      "level": "student",
+      "query": "SuperVINS real time visual inertial SLAM challenging imaging conditions journal article",
+      "anchor": {
+        "doi": "10.1109/jsen.2025.3556257",
+        "url": "https://ieeexplore.ieee.org/document/10949688/",
+        "title": "SuperVINS: A Real-Time Visual-Inertial SLAM Framework for Challenging Imaging Conditions"
+      }
+    },
+    {
+      "id": "ENG-A2",
+      "domain": "engineering",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Kalman linear filtering prediction problems 1960",
+      "anchor": {
+        "title": "A New Approach to Linear Filtering and Prediction Problems",
+        "doi": "10.1115/1.3662552",
+        "url": "https://openalex.org/works/W2105934661"
+      }
+    },
+    {
+      "id": "ENG-A3",
+      "domain": "engineering",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Goodenough Park lithium ion rechargeable battery perspective 2013",
+      "anchor": {
+        "title": "The Li-Ion Rechargeable Battery: A Perspective",
+        "doi": "10.1021/ja3091438",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/23294028/"
+      }
+    },
+    {
+      "id": "MED-A1",
+      "domain": "medicine",
+      "intent": "known_item",
+      "level": "student",
+      "query": "RECOVERY dexamethasone hospitalized COVID-19 final randomized trial",
+      "anchor": {
+        "doi": "10.1056/nejmoa2021436",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/32678530/",
+        "title": "Dexamethasone in Hospitalized Patients with Covid-19"
+      }
+    },
+    {
+      "id": "MED-A2",
+      "domain": "medicine",
+      "intent": "known_item",
+      "level": "student",
+      "query": "SPRINT randomized intensive standard blood pressure control Wright 2015",
+      "anchor": {
+        "title": "A Randomized Trial of Intensive versus Standard Blood-Pressure Control",
+        "doi": "10.1056/nejmoa1511939",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26551272/"
+      }
+    },
+    {
+      "id": "MED-A3",
+      "domain": "medicine",
+      "intent": "known_item",
+      "level": "student",
+      "query": "EMPA REG OUTCOME empagliflozin cardiovascular mortality type 2 diabetes Zinman 2015",
+      "anchor": {
+        "title": "Empagliflozin, Cardiovascular Outcomes, and Mortality in Type 2 Diabetes",
+        "doi": "10.1056/nejmoa1504720",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26378978/"
+      }
+    },
+    {
+      "id": "NAT-A1",
+      "domain": "natural_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "first direct detection gravitational waves binary black hole merger LIGO",
+      "anchor": {
+        "doi": "10.1103/physrevlett.116.061102",
+        "url": "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.116.061102",
+        "title": "Observation of Gravitational Waves from a Binary Black Hole Merger"
+      }
+    },
+    {
+      "id": "NAT-A2",
+      "domain": "natural_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Watson Crick structure deoxyribose nucleic acid 1953",
+      "anchor": {
+        "title": "Molecular structure of nucleic acids; a structure for deoxyribose nucleic acid",
+        "doi": "10.1038/171737a0",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/13054692/"
+      }
+    },
+    {
+      "id": "NAT-A3",
+      "domain": "natural_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Jinek Doudna Charpentier programmable dual RNA guided DNA endonuclease 2012",
+      "anchor": {
+        "title": "A programmable dual-RNA-guided DNA endonuclease in adaptive bacterial immunity",
+        "doi": "10.1126/science.1225829",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/22745249/"
+      }
+    },
+    {
+      "id": "SOC-A1",
+      "domain": "social_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Freeman active learning undergraduate STEM student performance meta analysis",
+      "anchor": {
+        "doi": "10.1073/pnas.1407304111",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/24821756/",
+        "title": "Active learning increases student performance in science, engineering, and mathematics"
+      }
+    },
+    {
+      "id": "SOC-A2",
+      "domain": "social_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Yeager national experiment growth mindset academic achievement 2019",
+      "anchor": {
+        "title": "A national experiment reveals where a growth mindset improves achievement",
+        "doi": "10.1038/s41586-019-1466-y",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/31391586/"
+      }
+    },
+    {
+      "id": "SOC-A3",
+      "domain": "social_sciences",
+      "intent": "known_item",
+      "level": "student",
+      "query": "Vosoughi Roy Aral spread true false news online Science 2018",
+      "anchor": {
+        "title": "The spread of true and false news online",
+        "doi": "10.1126/science.aap9559",
+        "url": "https://www.science.org/doi/10.1126/science.aap9559"
+      }
+    }
+  ]
+}
