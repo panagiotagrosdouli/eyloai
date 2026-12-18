@@ -415,6 +415,8 @@ export async function searchCrossref(query, limit = 5, sort = 'relevance', stric
         publication_date: completePublicationDate(dateParts),
         url: work.DOI ? `https://doi.org/${work.DOI}` : work.URL,
         type: work.type || '',
+        publication_types: typeof work.type === 'string' && work.type.trim() ? [work.type.trim()] : [],
+        ...(work.type === 'posted-content' ? { publication_status: 'posted-content' } : {}),
         source: work['container-title']?.[0] || 'Crossref',
         cited_by_count: citedBy,
         open_access: false,
