@@ -2,7 +2,7 @@ import { readWorkbook, workbookPatch, workbookSheets, compareWorkbook, addWorkbo
 import { createWorkbookXlsx } from '@/lib/xlsx-workbook.mjs';
 import { parseSmartImportCsv, parseSmartImportXlsx, mapSmartImportWorkbook } from '@/lib/smart-import-csv.mjs';
 import { assertTranslationReferences } from "@/lib/translation-references.mjs";
-import { readOptionalEyraMessages, verifyMemorySourceRecords } from "@/lib/memory-source-availability.mjs";
+import { memoryMessageText, readOptionalEyraMessages, verifyMemorySourceRecords } from "@/lib/memory-source-availability.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -181,8 +181,8 @@ function Memory() {
           id: m.id,
           kind: "EYRA message",
           title: "Saved conversation message",
-          text: m.content,
-          href: "/eyra",
+          text: memoryMessageText(m.content),
+          href: "/home?eyra=open",
           conversation_id: m.conversation_id,
         })),
       ]);
@@ -242,7 +242,7 @@ function Memory() {
             className="inline-flex min-h-11 items-center text-primary"
             to={row.href}
           >
-            Open source workspace
+            {row.kind === "EYRA message" ? "Open EYRA workspace" : "Open source workspace"}
           </Link>
         </article>
       ))}
