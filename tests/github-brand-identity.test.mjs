@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -36,4 +36,26 @@ test('shared runtime EYRA branding uses the selected white lockup and separate s
   assert.equal(orb.subarray(0,4).toString(), 'RIFF');
   assert.equal(orb.subarray(8,12).toString(), 'WEBP');
   assert.equal(orb.length, 2258);
+});
+
+test('all runtime source files use the selected EYRA branding, not the archived raster', () => {
+  function check(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
+      if (entry.isDirectory()) check(file);
+      else if (/\.(?:jsx?|tsx?|mjs|css)$/.test(entry.name)) {
+        assert.doesNotMatch(readFileSync(file, 'utf8'), /brand\/eyra\.png\b/i, file.pathname);
+      }
+    }
+  }
+  check(new URL('../src/', import.meta.url));
+  for (const path of ["src/components/eyra/EyraDailyBriefing.jsx","src/components/eyra/EyraDigitalTwin.jsx","src/components/eyra/WhileYouWereAway.jsx","src/components/discovery/DiscoveryResults.jsx","src/components/futureme/FutureMeDashboard.jsx","src/components/meetings/MeetingDetail.jsx","src/pages/OpportunityRadar.jsx","src/pages/Profile.jsx","src/pages/Projects.jsx"]) {
+    const source = read(path);
+    assert.match(source, /import \{ EyraOrb \} from '@\/components\/brand\/BrandLogo'/);
+    assert.match(source, /<EyraOrb\s/);
+  }
+  const landing = read('src/components/marketing/LandingPreview.jsx');
+  assert.match(landing, /brand\/eyra-identity-light\.webp/);
+  assert.match(landing, /width="480"\s+height="162"\s+loading="lazy"\s+decoding="async"\s+className="h-28 w-full object-contain"/);
+  assert.match(read('src/lib/monitoring-service.js'), /icon: `\$\{import\.meta\.env\.BASE_URL\}brand\/eyra-runtime-orb\.webp`/);
 });
