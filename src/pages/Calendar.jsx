@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'luc
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
-import { eventsForMonth, nextEventStart, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '@/lib/calendar-domain.mjs';
+import { eventsForMonth, nextCalendarOccurrence, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '@/lib/calendar-domain.mjs';
 
 const EMPTY = { title: '', description: '', start_at: '', end_at: '', reminder_at: '', recurrence: 'none', project_id: '', all_day: false };
 const toLocalInput = value => {
@@ -189,12 +189,16 @@ function OwnedCalendar({ user }) {
     const userId = owner.current; if (!userId) return;
     const operation = {}; operationRef.current = operation; setSaving(true); setError('');
     try {
-      const start = nextEventStart(selected.start_at, selected.recurrence);
-      const duration = Date.parse(selected.end_at) - Date.parse(selected.start_at);
-      const next = await base44.entities.CalendarEvent.create({ ...selected, id: undefined, start_at: start, end_at: new Date(Date.parse(start) + duration).toISOString(), reminder_at: null }, userId);
+      const payload = nextCalendarOccurrence(selected);
+      const next = await base44.entities.CalendarEvent.create(payload, userId);
       if (userId !== owner.current || operationRef.current !== operation) return;
-      if (typeof next?.id !== 'string' || !next.id || next.id === selected.id) throw new Error('Next occurrence could not be confirmed.');
+      if (typeof next?.id !== 'string' || !next.id || next.id === selected.id || next.user_id !== userId
+        || !Number.isFinite(Date.parse(next.updated_date))
+        || Object.keys(payload).some(key => payload[key] !== next[key])) throw new Error('Next occurrence could not be confirmed. Check your calendar before retrying.');
       setEvents(items => [...items.filter(item => item.id !== next.id), next].sort((a, b) => a.start_at.localeCompare(b.start_at)));
+      clearFocus();
+      const value = copy(next); setSelected(next); setEditor(value); setBaseline(value);
+      setViewDate(calendarEventViewDate(next));
       setNotice('Next occurrence added to your calendar.');
     } catch (nextError) { if (operationRef.current === operation) setError(nextError?.message || 'Next occurrence could not be created.'); }
     finally { if (operationRef.current === operation) { operationRef.current = null; setSaving(false); } }
@@ -227,6 +231,7 @@ function OwnedCalendar({ user }) {
         <label className="block text-xs font-medium">Reminder time<input type="datetime-local" value={editor.reminder_at} onChange={e => setEditor(v => ({ ...v, reminder_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"/><span className="mt-1 block font-normal text-muted-foreground">Stored on the event; delivery is not configured.</span></label>
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Repeat<select value={editor.recurrence} onChange={e => setEditor(v => ({ ...v, recurrence: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><label className="text-xs font-medium">Project<select value={editor.project_id} onChange={e => setEditor(v => ({ ...v, project_id: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}</select></label></div>
         <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Save size={15}/>{saving ? 'Saving…' : 'Save event'}</button>{selected && <><button type="button" onClick={() => void scheduleNext()} disabled={saving || dirty || selected.recurrence === 'none'} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add next occurrence</button><button type="button" onClick={() => void remove()} disabled={saving || dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm text-destructive"><Trash2 size={15}/>Delete</button></>}</div>
+        {selected && selected.recurrence !== 'none' && <p className="text-xs text-muted-foreground">Add the next occurrence manually at the same local start time (or floating all-day date), with the original duration. Reminders are not copied.</p>}
         {selected && dirty && <p className="text-xs text-muted-foreground">Save or discard your edits before deleting or adding the next occurrence.</p>}
         </fieldset>
       </form>
