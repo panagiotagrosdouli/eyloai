@@ -352,6 +352,8 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
     if (typeof strictOptions.onCursor === 'function') strictOptions.onCursor(typeof data.nextCursorMark === 'string' && data.nextCursorMark !== (strictOptions.cursor || '*') && data.nextCursorMark.length <= 2048 ? data.nextCursorMark : null);
     return (data.resultList?.result || []).map(r => {
       const year = parseInt(r.pubYear) || null;
+      const publicationTypes = [...new Set([...(Array.isArray(r.pubTypeList?.pubType) ? r.pubTypeList.pubType : []), ...(typeof r.pubType === 'string' ? r.pubType.split(';') : [])].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))];
+      const isRetracted = publicationTypes.some(value => value.toLowerCase() === 'retracted publication');
       const citedBy = parseInt(r.citedByCount) || 0;
       return {
         id: r.id || r.pmid || '',
@@ -362,7 +364,9 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
         year,
         publication_date: completePublicationDate(r.firstPublicationDate),
         url: r.doi ? `https://doi.org/${r.doi}` : `https://europepmc.org/article/${r.source}/${r.id}`,
-        type: r.pubType || r.pubTypeList?.pubType?.[0] || '',
+        type: r.pubType || publicationTypes[0] || '',
+        publication_types: publicationTypes,
+        ...(isRetracted ? { is_retracted: true, publication_status: 'retracted' } : {}),
         source: 'Europe PMC',
         cited_by_count: citedBy,
         open_access: r.isOpenAccess === 'Y',
