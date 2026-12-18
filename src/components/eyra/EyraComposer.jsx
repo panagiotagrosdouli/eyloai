@@ -25,7 +25,7 @@ export default function EyraComposer({
         maxLength={allowWorkspaceActions ? 1000 : 2000}
         placeholder={`Ask EYRA anything about your research…`}
         rows={2}
-        className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
+        className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-base leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
       />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/35 px-1 pt-2.5">
         <div className="inline-flex min-w-0 items-center gap-2 rounded-full bg-secondary/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
@@ -42,20 +42,20 @@ export default function EyraComposer({
               ? 'bg-destructive/10 text-destructive'
               : 'text-muted-foreground hover:bg-secondary'}`}
           >
-            {listening ? <MicOff size={17} /> : <Mic size={17} />}
+            {listening ? <MicOff size={17} aria-hidden="true" /> : <Mic size={17} aria-hidden="true" />}
           </button>
           {loading ? (
             <button
               type="button" aria-label="Stop EYRA generation" onClick={onStop}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-xs font-semibold text-foreground hover:bg-secondary"
-            ><StopCircle size={16} /> Stop</button>
+            ><StopCircle size={16} aria-hidden="true" /> Stop</button>
           ) : null}
           <button
             type="button" aria-label="Send message" onClick={onSend}
             disabled={!value.trim() || loading}
             className="grid min-h-11 min-w-11 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-all hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {loading ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+            {loading ? <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Send size={17} aria-hidden="true" />}
           </button>
         </div>
       </div>
