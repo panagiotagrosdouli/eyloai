@@ -38,3 +38,13 @@ export function readOptionalEyraMessages(result, ownerId) {
   }
   return { records: verifyMemorySourceRecords(result.data, ownerId), historyAvailable: true };
 }
+
+/** Extract searchable text without exposing unrelated JSON metadata. */
+export function memoryMessageText(content) {
+  // Canonical saved messages use JSONB { text }; older fixtures use strings.
+  const text = typeof content === 'string' ? content
+    : content && typeof content === 'object' && !Array.isArray(content)
+      && Object.hasOwn(content, 'text') ? content.text : undefined;
+  if (typeof text !== 'string') throw new Error('Saved EYRA message text could not be verified.');
+  return text;
+}

@@ -2,7 +2,7 @@ import PortableNotesExport from '@/components/notes/PortableNotesExport.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, History, Link2, Save, Search, Tag, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt } from '@/lib/notes-domain.mjs';
+import { normalizeNote, noteMatchesTag, noteToMarkdown, sameNoteSelection, parseNoteRecovery, canAutoSaveNote, verifyNoteSaveReceipt, verifyNoteVersionHistory } from '@/lib/notes-domain.mjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
@@ -67,6 +67,7 @@ function OwnedNotes({ user }) {
   const savingRef = useRef(/** @type {object | false} */ (false));
   const selectionEpochRef = useRef(0);
   const listEpochRef = useRef(0);
+  const historyEpochRef = useRef(0);
   const queryRef = useRef('');
   const focusedNoteRef = useRef('');
   const focusLoadingRef = useRef(false);
@@ -171,12 +172,14 @@ function OwnedNotes({ user }) {
 
   const loadVersions = async (noteId, ownerId = ownerRef.current) => {
     const epoch = selectionEpochRef.current;
+    const historyEpoch = ++historyEpochRef.current;
+    const stillCurrent = () => ownerId === ownerRef.current && epoch === selectionEpochRef.current && historyEpoch === historyEpochRef.current;
     setVersionError('');
     try {
       const result = await base44.entities.Note.versions(noteId, 50, ownerId);
-      if (ownerId === ownerRef.current && epoch === selectionEpochRef.current) setVersions(result);
+      if (stillCurrent()) setVersions(verifyNoteVersionHistory(result, noteId, ownerId));
     } catch {
-      if (ownerId === ownerRef.current && epoch === selectionEpochRef.current) {
+      if (stillCurrent()) {
         setVersions([]);
         setVersionError('Version history is unavailable. Your current note remains editable.');
       }
@@ -227,7 +230,7 @@ function OwnedNotes({ user }) {
     setNotice('Loading the requested private note…'); setError(''); setVersionError('');
     void base44.entities.Note.get(focusId, ownerId).then(note => {
       if (cancelled || ownerId !== ownerRef.current || epoch !== selectionEpochRef.current) return;
-      if (note?.id !== focusId || (note.user_id != null && note.user_id !== ownerId) || !Number.isFinite(Date.parse(note.updated_date))) throw new Error('Requested note unavailable.');
+      if (note?.id !== focusId || note.user_id !== ownerId || !Number.isFinite(Date.parse(note.updated_date))) throw new Error('Requested note unavailable.');
       focusedNoteRef.current = focusId;
       const next = editorValue(note);
       const recovered = readSessionDraft(ownerId, note.id);
@@ -345,7 +348,7 @@ function OwnedNotes({ user }) {
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
-      verifyNoteSaveReceipt(saved, savePayload, targetId);
+      verifyNoteSaveReceipt(saved, savePayload, targetId, ownerId);
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
       const sameTarget = sameNoteSelection(selectedRef.current, targetId, selectionEpochRef.current, targetEpoch);
       if (sameTarget) {
@@ -434,7 +437,7 @@ function OwnedNotes({ user }) {
     try {
       const latest = await base44.entities.Note.get(targetId, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation || epoch !== selectionEpochRef.current) return;
-      if (latest?.id !== targetId || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Latest note could not be verified.');
+      if (latest?.id !== targetId || latest.user_id !== ownerId || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Latest note could not be verified.');
       setSelected(latest);
       setBaseline(editorValue(latest));
       setNotes(current => [latest, ...current.filter(note => note.id !== targetId)]);
@@ -486,10 +489,15 @@ function OwnedNotes({ user }) {
   };
 
   const restoreVersion = (version) => {
-    if (savingRef.current) return;
+    if (savingRef.current || focusLoadingRef.current || !selected?.id) return;
+    try {
+      verifyNoteVersionHistory([version], selected.id, ownerRef.current);
+    } catch {
+      setVersionError('This saved version could not be verified. Your draft is unchanged.');
+      return;
+    }
     if (dirty && !window.confirm('Replace the current draft with this saved version?')) return;
-    const snapshot = version.snapshot || {};
-    const next = editorValue(snapshot);
+    const next = editorValue(version.snapshot);
     setEditor(next);
     setTagInput(next.tags.join(', '));
     pauseSaving(true);
@@ -582,7 +590,7 @@ function OwnedNotes({ user }) {
             {versionError && <p role="status" className="mb-3 text-xs text-muted-foreground">{versionError}</p>}
             {!versionError && versions.length === 0 ? <p className="text-xs text-muted-foreground">Older versions appear here after the note changes.</p> : <ul className="space-y-2">{versions.map(version => <li key={version.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
               <span className="text-xs text-muted-foreground">Version {version.version} · {displayDate(version.created_date)}</span>
-              <button type="button" onClick={() => restoreVersion(version)} className="text-xs font-medium text-primary underline">Load as draft</button>
+              <button type="button" onClick={() => restoreVersion(version)} disabled={saving || focusLoading} className="text-xs font-medium text-primary underline">Load as draft</button>
             </li>)}</ul>}
           </section>}
         </section>

@@ -338,3 +338,42 @@ test('flush preserves queue bytes if storage becomes unreadable during a remote 
   assert.equal(writes, 0);
   assert.equal(backing.getItem(MONITORING_OUTBOX_KEY), original);
 });
+
+test('a failed write does not block an independent record with the same UUID in another bucket', async () => {
+  const storage = storageMock();
+  const id = entry().itemId;
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-create', bucket: 'watchlists' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-update', bucket: 'watchlists', operation: 'update', patch: { name: 'Updated' } }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification-create', bucket: 'notifications' }));
+  const calls = [];
+  let watchAttempts = 0;
+  const repositories = {
+    watchlists: {
+      async create(payload) {
+        calls.push(['watch-create', payload.id]);
+        if (watchAttempts++ === 0) throw new Error('watchlist unavailable');
+      },
+      async update(itemId) { calls.push(['watch-update', itemId]); },
+    },
+    notifications: { async create(payload) { calls.push(['notification-create', payload.id]); } },
+  };
+  const options = { storage, ownerId: 'account-a', repositories, isOwner: owner => owner === 'account-a', now: 10_000 };
+  assert.deepEqual(await flushMonitoringWrites(options), { saved: 1, pending: 2 });
+  assert.deepEqual(calls, [['watch-create', id], ['notification-create', id]]);
+  assert.deepEqual(await flushMonitoringWrites({ ...options, now: 11_000 }), { saved: 2, pending: 0 });
+  assert.deepEqual(calls, [['watch-create', id], ['notification-create', id], ['watch-create', id], ['watch-update', id]]);
+});
+
+test('retry selection treats records with the same UUID in different buckets independently', () => {
+  const storage = storageMock();
+  enqueueMonitoringWrite(storage, entry({ operationId: 'watch-create', bucket: 'watchlists' }));
+  enqueueMonitoringWrite(storage, entry({ operationId: 'notification-create', bucket: 'notifications' }));
+  const queue = JSON.parse(storage.getItem(MONITORING_OUTBOX_KEY));
+  queue[0].attempts = 1;
+  queue[0].retryAt = 30_000;
+  queue[1].attempts = 1;
+  queue[1].retryAt = 15_000;
+  storage.setItem(MONITORING_OUTBOX_KEY, JSON.stringify(queue));
+  assert.equal(nextMonitoringRetryAt(storage, 'account-a'), 15_000);
+  assert.equal(nextMonitoringRetryAt(storage, 'account-b'), null);
+});

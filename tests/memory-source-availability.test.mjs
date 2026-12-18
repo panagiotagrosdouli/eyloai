@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readOptionalEyraMessages, verifyMemorySourceRecords } from '../src/lib/memory-source-availability.mjs';
+import { memoryMessageText, readOptionalEyraMessages, verifyMemorySourceRecords } from '../src/lib/memory-source-availability.mjs';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
@@ -72,5 +72,17 @@ test('memory source identity cannot be padded or supplied on an array', () => {
   const arrayRow = Object.assign([], { id: 'one', user_id: owner });
   for (const row of [{ id: ' one ', user_id: owner }, arrayRow]) {
     assert.throws(() => verifyMemorySourceRecords([row], owner));
+  }
+});
+
+test('canonical JSONB conversation text and legacy strings remain searchable without indexing metadata', () => {
+  assert.equal(memoryMessageText({ text: 'scientific evidence', metadata: 'not searchable' }), 'scientific evidence');
+  assert.equal(memoryMessageText('legacy research'), 'legacy research');
+  assert.equal(memoryMessageText({ text: 'Ερευνητική μέθοδος' }), 'Ερευνητική μέθοδος');
+  assert.equal(memoryMessageText({ text: '' }), '');
+});
+test('malformed conversation content fails closed without coercion or inherited text', () => {
+  for (const content of [null, {}, { text: 4 }, ['private'], Object.create({ text: 'inherited' })]) {
+    assert.throws(() => memoryMessageText(content), /could not be verified/);
   }
 });

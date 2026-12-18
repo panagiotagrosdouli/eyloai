@@ -39,7 +39,12 @@ test('entity creation derives owner from validated session, not caller payload',
   assert.match(create, /splitPayload\(payload\)/);
   assert.match(create, /const stableId = \['watchlists', 'monitoring_discoveries', 'notifications'\]/);
   assert.match(create, /insert\(\{ \.\.\.\(stableId \? \{ id: stableId \} : \{\}\), user_id: user\.id, \.\.\.write \}\)/);
-  assert.match(create, /JSON\.stringify\(existing\.data\) === JSON\.stringify\(write\.data\)/);
+  assert.match(create, /sameStoredEntityPayload\(existing\.data, write\.data\)/);
+  assert.match(create, /payload\.id\.toLowerCase\(\)/);
+  assert.match(create, /requireCreatedEntityRow\(data, user\.id, stableId\)/);
+  assert.match(create, /requireCreatedEntityRow\(existing, user\.id, stableId\)/);
+  assert.match(create, /await getUsableSession\(\{ required: true, validate: true, expectedUserId: user.id \}\);\s*const \{ data, error \} = await requireSupabase\(\)\.from\(table\)\s*\.insert/);
+  assert.match(create, /requireCreatedEntityRow\(data, user\.id, stableId\);\s*await getUsableSession\(\{ required: true, validate: true, expectedUserId: user.id \}\)/);
 });
 
 test('profile edits preserve custom canonical data without copying it into auth metadata', () => {

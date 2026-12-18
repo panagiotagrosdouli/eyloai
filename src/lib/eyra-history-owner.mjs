@@ -2,6 +2,7 @@ import { safeEyraCloudHistoryError } from './eyra-cloud-history.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isId = value => typeof value === 'string' && UUID.test(value);
+const canonicalId = value => { if (!isId(value)) throw invalid(); return value.toLowerCase(); };
 const isVersion = value => Number.isSafeInteger(value) && value >= 1;
 const fields = 'id,user_id,title,version,updated_date';
 const invalid = () => new Error('Saved conversation data could not be verified. Reload before retrying.');
@@ -47,10 +48,11 @@ export function createEyraHistoryForOwner({ ownerId, config, request, readJson, 
   return {
     async list() {
       const rows = await send('eyra_conversations', { select: fields, order: 'updated_date.desc,id.desc', limit: '20' });
-      if (rows.length > 20 || new Set(rows.map(row => row?.id)).size !== rows.length) throw invalid();
+      if (rows.length > 20 || new Set(rows.map(row => canonicalId(row?.id))).size !== rows.length) throw invalid();
       return rows.map(row => thread(row, ownerId));
     },
     async load(id) {
+      id = canonicalId(id);
       const filter = identity(id);
       const rows = await send('eyra_conversations', { ...filter, select: fields, limit: '2' });
       if (rows.length !== 1) throw invalid();
@@ -62,6 +64,7 @@ export function createEyraHistoryForOwner({ ownerId, config, request, readJson, 
       return { ...saved, messages: restoreMessages(messages.slice().reverse()) };
     },
     async rename(id, version, title) {
+      id = canonicalId(id);
       const filter = identity(id, version);
       if (!isVersion(version) || version >= Number.MAX_SAFE_INTEGER || typeof title !== 'string' || !title.trim() || title.length > 180) throw invalid();
       const rows = await send('eyra_conversations', { ...filter, select: fields }, 'PATCH', { title });
@@ -71,6 +74,7 @@ export function createEyraHistoryForOwner({ ownerId, config, request, readJson, 
       return saved;
     },
     async remove(id, version) {
+      id = canonicalId(id);
       const filter = identity(id, version);
       if (!isVersion(version)) throw invalid();
       const rows = await send('eyra_conversations', { ...filter, select: 'id,user_id,version' }, 'DELETE');

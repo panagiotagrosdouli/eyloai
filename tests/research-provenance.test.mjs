@@ -117,3 +117,20 @@ test('explicit isotope annotations remain prose without becoming citation eviden
     assert.deepEqual(traceableGapHypotheses(['Claim [P1] ' + token], 2), [], token);
   }
 });
+
+const bracketCounts = { paperCount: 2, researcherCount: 2 };
+for (const token of ['［P99］', '［P1］', '﹇P99﹈', '﹇P1﹈', '[P99］', '［P99]', '［P99', '［P99, [P1]］', '﹇Researcher 99﹈', '［Ｐ９９］']) {
+  test('rejects noncanonical square-bracket source: ' + token, () => {
+    const evidence = 'Claim [P1] ' + token;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), []);
+    assert.deepEqual(filterUnsupportedEvidenceClaims({ key_findings: [{ evidence }] }, bracketCounts).key_findings, []);
+    assert.deepEqual(traceableGapHypotheses([token], 2), []);
+  });
+}
+test('canonical source references and ordinary multilingual bracketed prose remain accepted', () => {
+  for (const suffix of ['[P2]', '［sample limitation］', '﹇方法﹈', '［P-32 isotope］', '[I−131 radiotracer study]']) {
+    const evidence = 'Claim [P1] ' + suffix;
+    assert.deepEqual(traceableGapHypotheses([evidence], 2), [evidence]);
+  }
+  assert.deepEqual(traceableGapHypotheses(['［P-32 isotope］'], 2), []);
+});

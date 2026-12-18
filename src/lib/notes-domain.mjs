@@ -92,15 +92,42 @@ export function canAutoSaveNote({ noteId, dirty, paused, saving, title }) {
 }
 
 /** Verify the stored note before removing its recoverable editor draft. */
-export function verifyNoteSaveReceipt(saved, intended, targetId = null) {
-  if (!saved || typeof saved.id !== 'string' || !saved.id
+export function verifyNoteSaveReceipt(saved, intended, targetId, ownerId) {
+  if (typeof ownerId !== 'string' || !ownerId.trim() || !saved || saved.user_id !== ownerId
+    || typeof saved.id !== 'string' || !saved.id.trim()
     || (targetId && saved.id !== targetId)
-    || !Number.isSafeInteger(saved.version) || saved.version < 1
+    || !Number.isSafeInteger(saved.version) || saved.version < 1 || saved.version > 2147483647
     || typeof saved.updated_date !== 'string' || !Number.isFinite(Date.parse(saved.updated_date))
     || saved.title !== intended.title || saved.content !== intended.content
     || !Array.isArray(saved.tags) || JSON.stringify(saved.tags) !== JSON.stringify(intended.tags)
-    || saved.project_id !== intended.project_id) {
+    || saved.project_id !== intended.project_id
+    || (Object.hasOwn(intended, 'project_title') && saved.project_title !== intended.project_title)) {
     throw new Error('Note save could not be confirmed. Your draft remains here.');
   }
   return saved;
+}
+
+/** Verify private history rows before displaying or restoring any snapshot.
+ * Missing optional legacy fields are allowed; malformed fields are not coerced.
+ */
+export function verifyNoteVersionHistory(rows, noteId, ownerId) {
+  const fail = () => { throw new Error('Note version history could not be verified.'); };
+  if (typeof noteId !== 'string' || !noteId.trim() || typeof ownerId !== 'string' || !ownerId.trim()
+    || !Array.isArray(rows) || rows.length > 50) fail();
+  const ids = new Set(), versions = new Set();
+  for (const row of rows) {
+    const snapshot = row?.snapshot;
+    if (!row || typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id)
+      || row.note_id !== noteId || row.user_id !== ownerId
+      || !Number.isSafeInteger(row.version) || row.version < 1 || row.version > 2147483647 || versions.has(row.version)
+      || typeof row.created_date !== 'string' || !Number.isFinite(Date.parse(row.created_date))
+      || !snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)
+      || typeof snapshot.title !== 'string' || !snapshot.title.trim() || snapshot.title.length > NOTE_LIMITS.title
+      || (Object.hasOwn(snapshot, 'content') && (typeof snapshot.content !== 'string' || snapshot.content.length > NOTE_LIMITS.content))
+      || (Object.hasOwn(snapshot, 'tags') && (!Array.isArray(snapshot.tags) || snapshot.tags.length > NOTE_LIMITS.tags
+        || Array.from(snapshot.tags).some(tag => typeof tag !== 'string' || !tag.trim() || tag.length > NOTE_LIMITS.tag)))
+      || (snapshot.project_id != null && (typeof snapshot.project_id !== 'string' || snapshot.project_id.length > 100))) fail();
+    ids.add(row.id); versions.add(row.version);
+  }
+  return rows;
 }
