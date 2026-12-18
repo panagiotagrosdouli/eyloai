@@ -45,6 +45,7 @@ function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
       <h3 className="premium-public-paper-title font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
       <p className="mt-2 text-xs text-muted-foreground">{paper.authors || 'Authors unavailable'}</p>
       {(paper.is_retracted === true || paper.publication_status === 'retracted') && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">Retracted publication — do not rely on its findings as valid evidence. Consult the original source for the retraction notice.</p>}
+      {(paper.year_conflict === true || paper.publication_date_conflict === true) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Publication dates differ across scholarly sources. Check the original records before using the date in a citation or evidence review.</p>}
       {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
           {paper.identity_warning && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
       {paper.summary && <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">{paper.summary}</p>}
@@ -118,7 +119,7 @@ export default function PublicDiscovery() {
     const previous = readDiscoveryBrowserList(scope, 'saved', browserStores());
     const exists = previous.some(item => (item.url || item.id || item.title) === identity);
     const next = exists ? previous.filter(item => (item.url || item.id || item.title) !== identity)
-      : [{ id: paper.id, url: paper.url, title: paper.title, authors: paper.authors, year: paper.year, source: paper.source, source_index: paper.source_index, type: paper.type, summary: paper.summary, cited_by_count: paper.cited_by_count, open_access: paper.open_access, is_retracted: paper.is_retracted === true, publication_status: paper.publication_status }, ...previous].slice(0, 100);
+      : [{ id: paper.id, url: paper.url, title: paper.title, authors: paper.authors, year: paper.year, source: paper.source, source_index: paper.source_index, type: paper.type, summary: paper.summary, cited_by_count: paper.cited_by_count, open_access: paper.open_access, is_retracted: paper.is_retracted === true, publication_status: paper.publication_status, year_conflict: paper.year_conflict === true, publication_date_conflict: paper.publication_date_conflict === true }, ...previous].slice(0, 100);
     if (writeDiscoveryBrowserList(scope, 'saved', next, browserStores())) {
       setSavedState({ scopeKey, values: next });
     }
