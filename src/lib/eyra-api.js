@@ -310,7 +310,8 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
     const entries = parseArxivFeed(text);
     return entries.map(entry => {
       const published = entry.published;
-      const year = new Date(published).getFullYear();
+      const submissionDate = completePublicationDate(typeof published === 'string' ? published.slice(0, 10) : '');
+      const year = submissionDate ? Number(submissionDate.slice(0, 4)) : null;
       return {
         id: entry.id,
         title: entry.title,
@@ -319,10 +320,12 @@ export async function searchArxiv(query, limit = 5, sort = 'relevance', strictOp
         year,
         url: entry.id,
         type: 'preprint',
+        publication_status: 'preprint',
+        ...(submissionDate ? { preprint_submission_date: submissionDate } : {}),
         source: 'arXiv',
         cited_by_count: 0,
         open_access: true,
-        _score: Math.max(0, 10 - (new Date().getFullYear() - year) * 0.5), // recency only for arXiv
+        _score: year ? Math.max(0, 10 - (new Date().getFullYear() - year) * 0.5) : 0, // recency only for arXiv
       };
     });
   } catch (error) {
