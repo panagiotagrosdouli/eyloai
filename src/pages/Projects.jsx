@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -499,7 +500,7 @@ function OwnedProjects({ user }) {
         <div className="mt-8 p-5 rounded-2xl border border-border bg-card">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
-              <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+              <EyraOrb className="w-full h-full" decorative={false} />
             </div>
             <div>
               <p className="text-xs font-semibold text-foreground mb-1">EYRA tip</p>

@@ -1,3 +1,4 @@
+import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Sparkles, RefreshCw, Zap, RotateCcw, ArrowRight } from 'lucide-react';
@@ -201,7 +202,7 @@ Return current_summary, future_summary, overall_progress, scores, score_labels, 
       {analysis?.mentor_message && (
         <div className="mb-6 p-4 rounded-2xl border border-primary/20 bg-primary/5 flex items-start gap-3">
           <div className="w-8 h-8 rounded-lg overflow-hidden bg-white flex-shrink-0">
-            <img src="/brand/eyra.png" alt="EYRA" className="w-full h-full object-contain" />
+            <EyraOrb className="w-full h-full" decorative={false} />
           </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-primary mb-1">EYRA · Your Mentor</p>

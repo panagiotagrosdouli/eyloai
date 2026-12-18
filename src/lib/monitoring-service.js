@@ -229,7 +229,7 @@ function pushBrowserNotifications(items) {
     const notification = new Notification(item.title, {
       body: item.description,
       tag: `eylo-${item.discoveryId}`,
-      icon: '/brand/eyra.png',
+      icon: `${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`,
     });
     notification.onclick = () => {
       window.focus();

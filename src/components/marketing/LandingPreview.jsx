@@ -259,15 +259,15 @@ export default function LandingPreview() {
                     <h2 className="mt-2 text-[25px] font-bold leading-tight tracking-[-.05em]">
                       Think it through.
                     </h2>
-                    <div className="mt-4 overflow-hidden rounded-xl bg-[#050712]">
+                    <div className="mt-4 overflow-hidden rounded-xl bg-white">
                       <img
-                        src={import.meta.env.BASE_URL + "brand/eyra.png"}
+                        src={import.meta.env.BASE_URL + "brand/eyra-identity-light.webp"}
                         alt="EYRA"
-                        width="1024"
-                        height="683"
+                        width="480"
+                        height="162"
                         loading="lazy"
                         decoding="async"
-                        className="h-28 w-full object-cover"
+                        className="h-28 w-full object-contain"
                       />
                     </div>
                     <p className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">
