@@ -18,7 +18,7 @@ import {
   createPersonalToken,
   evaluateSheetCell,
   runRecoveryChecks,
-  searchCanonicalMemory,
+  searchCanonicalMemoryPage,
   sheetCsv,
   sheetPatch,
 } from "@/lib/product-utilities.mjs";
@@ -110,11 +110,13 @@ function Memory() {
     [sources, setSources] = useState([]),
     [query, setQuery] = useState(""),
     [loaded, setLoaded] = useState(false),
-    [loadedOwnerId, setLoadedOwnerId] = useState(null);
+    [loadedOwnerId, setLoadedOwnerId] = useState(null),
+    [resultPage, setResultPage] = useState(1);
   const clearSources = () => {
     requestGeneration.current += 1;
     setSources([]);
     setQuery("");
+    setResultPage(1);
     setLoaded(false);
     setLoadedOwnerId(null);
     state.setNotice("");
@@ -194,6 +196,7 @@ function Memory() {
           : "Notes and projects loaded. EYRA message history is not configured yet.",
       );
     });
+  const result = searchCanonicalMemoryPage(query, loaded && loadedOwnerId === user?.id ? sources : [], resultPage);
   return (
     <div className="space-y-4">
       <p className="text-sm">
@@ -216,14 +219,15 @@ function Memory() {
           className={input}
           value={query}
           maxLength={200}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setResultPage(1); }}
         />
       </label>
-      {loaded && loadedOwnerId === user?.id && query
-        && !searchCanonicalMemory(query, sources).length && (
-          <p>No matching loaded sources.</p>
+      {loaded && loadedOwnerId === user?.id && query.trim() && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {result.total ? `${result.total} matches in loaded sources · Page ${result.page} of ${result.pages}` : "No matching loaded sources."}
+        </p>
       )}
-      {(loadedOwnerId === user?.id ? searchCanonicalMemory(query, sources) : []).map((row) => (
+      {result.items.map((row) => (
         <article
           key={`${row.kind}/${row.id}`}
           className="space-y-2 rounded-xl border border-border p-4"
@@ -246,6 +250,11 @@ function Memory() {
           </Link>
         </article>
       ))}
+      {result.pages > 1 && <nav aria-label="Memory result pages" className="flex items-center justify-between gap-3">
+        <button type="button" className={button} disabled={result.page <= 1} onClick={() => setResultPage(result.page - 1)}>Previous</button>
+        <span className="text-xs text-muted-foreground">{result.page} / {result.pages}</span>
+        <button type="button" className={button} disabled={result.page >= result.pages} onClick={() => setResultPage(result.page + 1)}>Next</button>
+      </nav>}
     </div>
   );
 }

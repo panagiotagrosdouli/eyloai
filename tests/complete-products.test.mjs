@@ -18,6 +18,7 @@ import {
   evaluateSheetCell,
   sheetCsv,
   searchCanonicalMemory,
+  searchCanonicalMemoryPage,
   runRecoveryChecks,
   createPersonalToken,
 } from "../src/lib/product-utilities.mjs";
@@ -544,4 +545,22 @@ test("workflow preview and receipt reject whitespace that disagrees with databas
     await assert.rejects(() => pendingProductOperation(storage, owner, project, "workflows", invalid), /Invalid workflow steps/);
     assert.equal(saved.size, before);
   }
+});
+
+test("Memory paginates all loaded matches without losing original source identity", () => {
+  const rows = Array.from({ length: 137 }, (_, i) => ({ id: "n"+i, title: "Research", text: "Matching field methods "+i, kind: "Note", href: "/notes?focus=n"+i }));
+  rows.push({ id: "unmatched", title: "Research", text: "Other", kind: "Note", href: "/notes?focus=unmatched" });
+  const first = searchCanonicalMemoryPage("field methods", rows);
+  assert.equal(first.total, 137);
+  assert.equal(first.pages, 6);
+  assert.equal(first.items.length, 25);
+  const all = Array.from({ length: first.pages }, (_, i) => searchCanonicalMemoryPage("field methods", rows, i+1)).flatMap(p => p.items);
+  assert.deepEqual(all.map(r => r.id), rows.slice(0,137).map(r => r.id));
+  assert.equal(all.at(-1).href, "/notes?focus=n136");
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 999).page, 6);
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 0).page, 1);
+  assert.equal(searchCanonicalMemoryPage("field methods", rows, 1, 999).pageSize, 100);
+  assert.deepEqual(searchCanonicalMemoryPage("absent", rows, 9), { items: [], total: 0, page: 1, pageSize: 25, pages: 1 });
+  assert.equal(searchCanonicalMemoryPage("  ", rows).total, 0);
+  assert.equal(searchCanonicalMemory("field methods", rows).length, 100);
 });

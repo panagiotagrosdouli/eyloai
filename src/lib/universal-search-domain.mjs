@@ -121,3 +121,12 @@ export function paginateSearchResults(results, page = 1, pageSize = 20) {
 }
 
 
+
+/** Keep navigation available when a previously populated result page shrinks
+ * to zero, including after deletion or a concurrent workspace update. */
+export function hasSearchResultPages(sourcePages, eligibleSources) {
+  return eligibleSources.some(source => {
+    const page = sourcePages[source];
+    return Boolean(page && (page.total > 0 || page.page > 1));
+  });
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSearchPage, paginateSearchResults, searchSourcePage, searchWorkspaceRecords } from '../src/lib/universal-search-domain.mjs';
+import { normalizeSearchPage, paginateSearchResults, searchSourcePage, searchWorkspaceRecords, hasSearchResultPages } from '../src/lib/universal-search-domain.mjs';
 import { readFileSync } from 'node:fs';
 
 const privateFileSearchMigration = readFileSync(new URL('../supabase/migrations/20261112200000_private_file_search.sql', import.meta.url), 'utf8');
@@ -152,4 +152,21 @@ test('missing or nonnumeric score stays unknown instead of becoming zero', () =>
     const result = normalizeSearchPage({ total: 1, page: 1, page_size: 20, items: [{ id: 'x', title: 'Note', score }] }, 'Note');
     assert.equal(result.items[0].score, null);
   }
+});
+
+test('stale zero-count pages retain their recovery controls', () => {
+  const sources = ['Note', 'Project'];
+  const zero = normalizeSearchPage({ total: 0, page: 3, page_size: 20, items: [] }, 'Note');
+  const first = normalizeSearchPage({ total: 0, page: 1, page_size: 20, items: [] }, 'Project');
+  assert.equal(hasSearchResultPages({ Note: zero, Project: first }, sources), true);
+  assert.equal(hasSearchResultPages({ Note: zero }, ['Project']), false);
+  assert.equal(hasSearchResultPages({ Project: first }, sources), false);
+  assert.equal(hasSearchResultPages({}, sources), false);
+  const populated = normalizeSearchPage({ total: 1, page: 1, page_size: 20, items: [{ id: 'p1', title: 'Result' }] }, 'Project');
+  assert.equal(hasSearchResultPages({ Project: populated }, sources), true);
+  const page = readFileSync(new URL('../src/pages/UniversalSearch.jsx', import.meta.url), 'utf8');
+  assert.match(page, /hasSearchResultPages\(sourcePages, eligibleSources\)/);
+  assert.match(page, /showResultPages \? <div/);
+  assert.match(page, /Return to first page/);
+  assert.match(page, /No matches in the sources that responded/);
 });

@@ -104,3 +104,28 @@ export function verifyNoteSaveReceipt(saved, intended, targetId = null) {
   }
   return saved;
 }
+
+/** Verify private history rows before displaying or restoring any snapshot.
+ * Missing optional legacy fields are allowed; malformed fields are not coerced.
+ */
+export function verifyNoteVersionHistory(rows, noteId, ownerId) {
+  const fail = () => { throw new Error('Note version history could not be verified.'); };
+  if (typeof noteId !== 'string' || !noteId.trim() || typeof ownerId !== 'string' || !ownerId.trim()
+    || !Array.isArray(rows) || rows.length > 50) fail();
+  const ids = new Set(), versions = new Set();
+  for (const row of rows) {
+    const snapshot = row?.snapshot;
+    if (!row || typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id)
+      || row.note_id !== noteId || row.user_id !== ownerId
+      || !Number.isSafeInteger(row.version) || row.version < 1 || row.version > 2147483647 || versions.has(row.version)
+      || typeof row.created_date !== 'string' || !Number.isFinite(Date.parse(row.created_date))
+      || !snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)
+      || typeof snapshot.title !== 'string' || !snapshot.title.trim() || snapshot.title.length > NOTE_LIMITS.title
+      || (Object.hasOwn(snapshot, 'content') && (typeof snapshot.content !== 'string' || snapshot.content.length > NOTE_LIMITS.content))
+      || (Object.hasOwn(snapshot, 'tags') && (!Array.isArray(snapshot.tags) || snapshot.tags.length > NOTE_LIMITS.tags
+        || Array.from(snapshot.tags).some(tag => typeof tag !== 'string' || !tag.trim() || tag.length > NOTE_LIMITS.tag)))
+      || (snapshot.project_id != null && (typeof snapshot.project_id !== 'string' || snapshot.project_id.length > 100))) fail();
+    ids.add(row.id); versions.add(row.version);
+  }
+  return rows;
+}
