@@ -8,7 +8,7 @@ const build = workflow.split('  build:\n')[1];
 
 test('imports uses credential-free checkout and explicit Node version before validation', () => {
   assert.match(imports, /uses: actions\/checkout@v4\n        with:\n          persist-credentials: false/);
-  assert.match(imports, /uses: actions\/setup-node@v4\n        with:\n          node-version: 24/);
+  assert.match(imports, /uses: actions\/setup-node@v7\n        with:\n          node-version: 24/);
   assert.ok(imports.indexOf('uses: actions/checkout') < imports.indexOf('uses: actions/setup-node'));
   assert.ok(imports.indexOf('uses: actions/setup-node') < imports.indexOf('run: node scripts/check-local-imports.mjs'));
   assert.doesNotMatch(imports, /GH_TOKEN|tarball\/|continue-on-error/);
