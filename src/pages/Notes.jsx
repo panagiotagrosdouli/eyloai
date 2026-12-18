@@ -230,7 +230,7 @@ function OwnedNotes({ user }) {
     setNotice('Loading the requested private note…'); setError(''); setVersionError('');
     void base44.entities.Note.get(focusId, ownerId).then(note => {
       if (cancelled || ownerId !== ownerRef.current || epoch !== selectionEpochRef.current) return;
-      if (note?.id !== focusId || (note.user_id != null && note.user_id !== ownerId) || !Number.isFinite(Date.parse(note.updated_date))) throw new Error('Requested note unavailable.');
+      if (note?.id !== focusId || note.user_id !== ownerId || !Number.isFinite(Date.parse(note.updated_date))) throw new Error('Requested note unavailable.');
       focusedNoteRef.current = focusId;
       const next = editorValue(note);
       const recovered = readSessionDraft(ownerId, note.id);
@@ -348,7 +348,7 @@ function OwnedNotes({ user }) {
         ? await base44.entities.Note.updateIfUnchanged(targetId, savePayload, selected.updated_date, ownerId)
         : await base44.entities.Note.create(savePayload, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation) return;
-      verifyNoteSaveReceipt(saved, savePayload, targetId);
+      verifyNoteSaveReceipt(saved, savePayload, targetId, ownerId);
       setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)].sort((a, b) => String(b.updated_date).localeCompare(String(a.updated_date))));
       const sameTarget = sameNoteSelection(selectedRef.current, targetId, selectionEpochRef.current, targetEpoch);
       if (sameTarget) {
@@ -437,7 +437,7 @@ function OwnedNotes({ user }) {
     try {
       const latest = await base44.entities.Note.get(targetId, ownerId);
       if (ownerId !== ownerRef.current || savingRef.current !== operation || epoch !== selectionEpochRef.current) return;
-      if (latest?.id !== targetId || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Latest note could not be verified.');
+      if (latest?.id !== targetId || latest.user_id !== ownerId || !Number.isFinite(Date.parse(latest.updated_date))) throw new Error('Latest note could not be verified.');
       setSelected(latest);
       setBaseline(editorValue(latest));
       setNotes(current => [latest, ...current.filter(note => note.id !== targetId)]);
