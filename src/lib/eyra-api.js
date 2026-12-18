@@ -657,15 +657,17 @@ export function rankPaperRecords(records, query, options = {}) {
     .sort((a, b) => b.discovery_score - a.discovery_score);
 
   const selected = diversifyPapers(ranked, profile.limit);
-  const startCandidates = selected
+  const isRetracted = paper => paper.is_retracted === true || paper.publication_status === 'retracted';
+  const recommendable = selected.filter(paper => !isRetracted(paper));
+  const startCandidates = recommendable
     .filter(paper => paper.discovery_category === 'start_here')
-    .concat(selected.filter(paper => paper.discovery_category !== 'start_here'))
+    .concat(recommendable.filter(paper => paper.discovery_category !== 'start_here'))
     .slice(0, 3);
   const startIds = new Set(startCandidates.map(paper => paper._dedupeKey));
 
   return markPossiblePublicationVersions(selected).map(paper => ({
     ...paper,
-    discovery_category: startIds.has(paper._dedupeKey) ? 'start_here' : paper.discovery_category,
+    discovery_category: isRetracted(paper) ? 'retracted' : startIds.has(paper._dedupeKey) ? 'start_here' : paper.discovery_category,
   }));
 }
 
