@@ -444,6 +444,8 @@ export default function Library() {
                         {p.doi && <p className="mt-1 break-all text-xs text-muted-foreground">DOI: {p.doi}</p>}
                         {p.identity_warning && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. Check the original source before treating this as a verified publication.</p>}
                         <CitationVerification key={citationVerificationScopeKey(user?.id, p)} paper={p} />
+                        {(p.is_retracted === true || p.publication_status === 'retracted') && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">Retracted publication — do not rely on its findings as valid evidence. Consult the original source for the retraction notice.</p>}
+                        {(p.year_conflict === true || p.publication_date_conflict === true) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Publication dates differ across scholarly sources. Verify the original records before citing.</p>}
                         {p.summary && <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{p.summary}</p>}
                         <EyraResearchCompanion paper={p} />
                         <PaperSummary paper={p} projectId={p.project_id || ''} />
