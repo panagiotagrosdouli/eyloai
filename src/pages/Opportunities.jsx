@@ -269,9 +269,9 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
   ];
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-opportunities-page max-w-6xl">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-10">
         <h1 className="eylo-page-heading">Funding</h1>
       </div>
       {searchParams.get('project_id') && (
@@ -281,7 +281,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       )}
 
       {/* Source contract */}
-      <div className="flex items-start gap-2 p-3 rounded-xl border border-green-500/20 bg-green-500/5 mb-4 max-w-2xl">
+      <div className="mb-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-green-500/20 bg-card/70 p-4 shadow-sm">
         <ShieldCheck size={13} className="text-green-400 flex-shrink-0 mt-0.5" />
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           Opportunity details come from the official source. EYRA relevance scores and difficulty labels are estimates, not eligibility decisions or probabilities of success. Always open the source record before applying.
@@ -289,7 +289,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       </div>
 
       {/* Search */}
-      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-4 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" aria-busy={loading}>
+      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-4 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end rounded-2xl border border-border/70 bg-card/60 p-3 shadow-sm" aria-busy={loading}>
         <div className="min-w-0 flex-1">
           <label htmlFor="funding-query" className="mb-2 block text-sm font-medium text-foreground">Research topic or project goal</label>
           <input
@@ -298,7 +298,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="e.g. Renewable energy research"
-            className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 text-base text-foreground placeholder:text-muted-foreground"
+            className="min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground placeholder:text-muted-foreground"
           />
         </div>
         <button type="submit" disabled={!query.trim() || loading}
@@ -310,7 +310,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
       {/* Quick search chips */}
       {!hasSearched && (
-        <div className="flex flex-wrap gap-2 mb-8">
+        <div className="mb-10 flex flex-wrap gap-2">
           {QUICK_SEARCHES.map(qs => (
             <button
               key={qs}
@@ -336,7 +336,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       )}
 
       {sourceMeta && !loading && (
-        <div className="mb-5 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="mb-6 flex max-w-4xl flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-background/40 p-3 text-[10px] text-muted-foreground">
           <span className="rounded-full border border-green-500/20 bg-green-500/5 px-2 py-1 text-green-300">
             {results.length} verified records
           </span>
@@ -347,7 +347,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
         </div>
       )}
 
-      {hasSearched && !loading && results.length > 0 && <div className="mb-4 grid gap-2 sm:grid-cols-3">
+      {hasSearched && !loading && results.length > 0 && <div className="mb-6 grid gap-3 rounded-2xl border border-border/70 bg-card/50 p-3 sm:grid-cols-3">
         <select value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} aria-label="Filter calls by deadline" className="min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm text-foreground">
           <option value="all">All deadlines</option><option value="active">Date today or later (UTC)</option><option value="expired">Date passed (UTC)</option><option value="unknown">Unknown / ambiguous date</option>
         </select>
@@ -357,7 +357,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
       {ambiguousComparisonIds.size > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Some retrieved opportunities have ambiguous source identifiers and cannot be compared. Refine the query or consult the official notice.</p>}
       {comparisonRecords.length > 0 && (
-        <section aria-labelledby="funding-comparison-heading" className="mb-6 overflow-hidden rounded-xl border border-primary/25 bg-card">
+        <section aria-labelledby="funding-comparison-heading" className="mb-8 overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div>
               <h2 id="funding-comparison-heading" className="text-sm font-semibold text-foreground">Compare official opportunities</h2>
@@ -415,7 +415,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       {!loading && hasSearched && results.length > 0 && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           {/* Category filter */}
-          <div className="flex items-center gap-2 mb-5 overflow-x-auto pb-1">
+          <div className="mb-6 flex items-center gap-2 overflow-x-auto rounded-xl border border-border/70 bg-background/40 p-2 pb-3">
             {CATEGORIES.map(c => (
               <button
                 key={c.key}
@@ -439,7 +439,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
               const config = TYPE_CONFIG[opp.type] || TYPE_CONFIG.call;
               const Icon = config.icon;
               return (
-                <div key={opp.id || i} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all">
+                <div key={opp.id || i} className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/30 card-glow">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2 flex-wrap">
