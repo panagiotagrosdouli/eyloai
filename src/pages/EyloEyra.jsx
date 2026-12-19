@@ -16,7 +16,7 @@ export default function EyloEyra() {
         <section aria-labelledby="research-question-heading" className="mt-10 max-w-3xl">
           <p id="research-question-heading" className="mb-3 text-sm font-medium text-slate-300">Start with the question behind your research.</p>
           <ResearchQuestion />
-        </div>
+        </section>
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           <SeeEylo />
           <SeeEyra />
