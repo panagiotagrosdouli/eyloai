@@ -622,9 +622,7 @@ Rules:
             <button
               key={tab.key}
               type="button"
-              role="tab"
-              aria-selected={activeTab === tab.key}
-              tabIndex={activeTab === tab.key ? 0 : -1}
+              aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px whitespace-nowrap ${
                 activeTab === tab.key
