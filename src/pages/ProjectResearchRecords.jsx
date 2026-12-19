@@ -4,8 +4,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory, researchRecordSourceLink } from '@/lib/research-records.mjs';
 
-const input = 'w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
-const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50';
+const input = 'min-h-11 w-full min-w-0 rounded-lg border border-border bg-background p-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
+const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50';
 export default function ProjectResearchRecords() {
   const { id, workspace } = useParams();
   const { user } = useAuth();
@@ -68,13 +68,13 @@ function Workspace({ id, kind, ownerId }) {
   return <main className="eylo-page mx-auto max-w-5xl space-y-5">
     <Link to={`/projects/${id}`} onClick={event => { if (!discard()) event.preventDefault(); }} className="inline-flex min-h-11 items-center text-sm text-primary">Back to {project?.title || 'project'}</Link>
     <header><p className="text-xs uppercase tracking-wider text-primary">EYLO project workspace</p><h1 className="mt-2 text-2xl font-bold">{config.title}</h1><p className="mt-2 text-sm text-muted-foreground">{config.description}</p><p className="mt-2 text-xs text-muted-foreground">Private project records. Source links are supplied by you and are not independently verified. Do not store participant identifiers or sensitive participant data here.</p></header>
-    {loading && <p role="status">Loading project records…</p>}
+    {loading && <p role="status" aria-live="polite">Loading project records…</p>}
     {error && <div role="alert" className="rounded-xl border border-destructive p-4 text-sm">{error}</div>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" aria-live="polite">{notice}</p>}
     <div className="flex flex-wrap gap-2">
-      <button className={button} disabled={!project || busy || loading || rows.length >= 100} onClick={() => open(createResearchRecord(kind))}>New {config.singular}</button>
-      <button className={button} disabled={!project || busy || loading} onClick={download}>Export saved records</button>
-      <button className={button} disabled={busy || loading} onClick={load}>Reload latest project</button>
+      <button type="button" className={button} disabled={!project || busy || loading || rows.length >= 100} onClick={() => open(createResearchRecord(kind))}>New {config.singular}</button>
+      <button type="button" className={button} disabled={!project || busy || loading} onClick={download}>Export saved records</button>
+      <button type="button" className={button} disabled={busy || loading} onClick={load}>Reload latest project</button>
     </div>
     {deadlines && <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-labelledby="research-deadlines">
       <h2 id="research-deadlines" className="font-semibold">Recorded deadline overview</h2>
@@ -85,7 +85,7 @@ function Workspace({ id, kind, ownerId }) {
         {items.length ? <ul className="max-h-48 overflow-auto space-y-1 text-sm">{items.map(item => <li key={item.id} className="break-words">{item.title} — {item.dueDate} ({item.days === 0 ? 'today' : item.days < 0 ? Math.abs(item.days) + ' days overdue' : item.days + ' days ahead'})</li>)}</ul> : <p className="text-xs text-muted-foreground">None recorded.</p>}
       </div>)}
     </section>}
-    {draft && <form aria-label={`Edit ${config.singular}`} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" onSubmit={event => { event.preventDefault(); void write(draft); }}>
+    {draft && <form aria-label={`Edit ${config.singular}`} aria-busy={busy} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6" onSubmit={event => { event.preventDefault(); void write(draft); }}>
       {stale && <div role="alert" className="space-y-2">
         <p>This record changed or was deleted. Review the saved records below. Keep your draft as a separate record or cancel it.</p>
         <button type="button" className={button} disabled={busy || loading || rows.length >= 100} onClick={() => {
@@ -118,7 +118,7 @@ function Workspace({ id, kind, ownerId }) {
         <h2 className="font-semibold">{row.title}</h2><p className="text-xs text-muted-foreground">{row.date} · {row.status.replaceAll('_', ' ')}{row.due_date ? ` · Next deadline: ${row.due_date}` : ''}</p>
         <dl className="space-y-3">{config.fields.filter(([key]) => row[key]).map(([key, label]) => <div key={key}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap text-sm">{row[key]}</dd></div>)}</dl>
         {sourceLink ? <a href={sourceLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-primary">Open user-supplied source</a> : row.source_url ? <p className="text-xs text-muted-foreground">Saved source link is ambiguous. Edit the record to correct or clear it.</p> : null}
-        <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || loading} onClick={() => open(row)}>Edit {config.singular}</button><button className={button} disabled={busy || loading || Boolean(draft)} onClick={() => { if (window.confirm(`Permanently delete “${row.title}” from this project?`)) void write(row, true); }}>Delete {config.singular}</button></div>
+        <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy || loading} onClick={() => open(row)}>Edit {config.singular}</button><button type="button" className={button} disabled={busy || loading || Boolean(draft)} onClick={() => { if (window.confirm(`Permanently delete “${row.title}” from this project?`)) void write(row, true); }}>Delete {config.singular}</button></div>
       </article>;
       })}
     </section>}
