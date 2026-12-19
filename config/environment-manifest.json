@@ -153,6 +153,45 @@
       "description": "Server-side model selection; never a browser secret."
     },
     {
+      "name": "EYRA_AI_PROVIDER",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Explicit EYRA provider selection: ollama or openai. Defaults to none; never silently falls back to a paid provider."
+    },
+    {
+      "name": "OLLAMA_BASE_URL",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Owner-controlled Ollama origin for local inference. Publicly hosted deployments must not assume owner-local availability."
+    },
+    {
+      "name": "OLLAMA_MODEL",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Local Ollama model name."
+    },
+    {
       "name": "OPENALEX_API_KEY",
       "class": "Server-only secret",
       "kind": "optional integration",

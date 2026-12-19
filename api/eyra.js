@@ -21,6 +21,7 @@ import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../se
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
 import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
 import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
+import { resolveEyraAiProvider, requestEyraAiProvider } from '../server/eyra-ai-provider.mjs';
 
 const MAX_PROMPT_LENGTH = 24_000;
 // Bound provider spending and prevent unexpectedly large responses on every model turn.
@@ -73,8 +74,20 @@ export default async function handler(request, response) {
       return response.status(401).json({ error: 'Authentication required.' });
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return response.status(503).json({ error: 'EYRA AI is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
+    const aiProvider = resolveEyraAiProvider(process.env);
+    if (aiProvider.provider === 'none') {
+      return response.status(503).json({ error: 'EYRA AI is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
+    }
+    if (aiProvider.provider === 'invalid') {
+      return response.status(503).json({ error: 'EYRA AI provider configuration is invalid.', code: 'AI_PROVIDER_INVALID' });
+    }
+    if (aiProvider.provider === 'openai' && !aiProvider.apiKey) {
+      return response.status(503).json({ error: 'The selected OpenAI provider is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
+    }
+    const apiKey = aiProvider.provider === 'openai' ? aiProvider.apiKey : '';
+    if (aiProvider.provider === 'ollama' && request.body?.stream === true) {
+      return response.status(501).json({ error: 'Local Ollama streaming is not supported; use a non-streaming request.', code: 'OLLAMA_STREAMING_UNSUPPORTED' });
+    }
 
     // Reject malformed input rather than silently coercing objects and arrays
     // into unusable prompts (which could otherwise consume an EYRA action).
@@ -304,7 +317,7 @@ export default async function handler(request, response) {
       body: JSON.stringify(requestBody),
       signal: stream ? streamController.signal : AbortSignal.timeout(60_000),
     };
-    let openAiResponse = await fetch('https://api.openai.com/v1/responses', providerRequest);
+    let openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env });
     let limitDetails = null;
     if (openAiResponse.status === 429) {
       limitDetails = await inspectOpenAiLimit(openAiResponse);
@@ -312,7 +325,7 @@ export default async function handler(request, response) {
       // short transient delay. Never retry exhausted quota or an unknown 429.
       if (!limitDetails.quotaExhausted && limitDetails.retryAfter !== null && limitDetails.retryAfter <= 2) {
         await new Promise(resolve => setTimeout(resolve, limitDetails.retryAfter * 1000));
-        openAiResponse = await fetch('https://api.openai.com/v1/responses', providerRequest);
+        openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env });
         limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse) : null;
       }
     }
@@ -557,7 +570,8 @@ export default async function handler(request, response) {
         }),
         signal: AbortSignal.timeout(60_000),
       };
-      let followup = await fetch('https://api.openai.com/v1/responses', followupRequest);
+      const followupBody = JSON.parse(followupRequest.body);
+      let followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env });
       let followupLimitDetails = null;
       if (followup.status === 429) {
         followupLimitDetails = await inspectOpenAiLimit(followup);
@@ -568,10 +582,11 @@ export default async function handler(request, response) {
           && followupLimitDetails.retryAfter !== null
           && followupLimitDetails.retryAfter <= 2) {
           await new Promise(resolve => setTimeout(resolve, followupLimitDetails.retryAfter * 1000));
-          followup = await fetch('https://api.openai.com/v1/responses', {
+          const retriedFollowupRequest = {
             ...followupRequest,
             signal: AbortSignal.timeout(60_000),
-          });
+          };
+          followup = await requestEyraAiProvider({ providerRequest: retriedFollowupRequest, requestBody: followupBody, env: process.env });
           followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup) : null;
         }
       }
