@@ -297,13 +297,13 @@ export default function Library() {
   return (
     <div className="eylo-page premium-library-page">
       {/* Header */}
-      <div className="premium-page-banner mb-6">
+      <header className="premium-library-header mb-10">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Your saved scientific literature, researchers and opportunities — organized for future reference.</p>
-      </div>
+      </header>
 
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <section aria-label="Library context" className="premium-library-context mb-6 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex sm:items-end sm:justify-between sm:gap-4">
         <label className="min-w-0 flex-1 text-sm font-medium">Filter Library by project
           <select aria-label="Filter Library by project" value={projectId} disabled={!projectsLoaded}
             onChange={event => setSearchParams(current => {
@@ -314,14 +314,14 @@ export default function Library() {
               if (focusedPaperId) next.set('tab', 'papers');
               return next;
             })}
-            className="mt-2 block min-h-11 w-full max-w-xl rounded-lg border border-border bg-card px-3 text-sm">
+            className="mt-2 block min-h-11 w-full max-w-xl rounded-xl border border-border bg-background/70 px-3 text-sm">
             <option value="">All projects</option>
             {projectId && !projects.some(project => project.id === projectId) && <option value={projectId}>Selected project</option>}
             {projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}
           </select>
         </label>
-        {(projectId || focusedPaperId) && <Link to={allLibraryHref} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Show entire Library</Link>}
-      </div>
+        {(projectId || focusedPaperId) && <Link to={allLibraryHref} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline sm:mt-0">Show entire Library</Link>}
+      </section>
       {scopeProject && <p role="status" className="mb-4 text-sm text-muted-foreground">Showing saved records linked to {scopeProject.title || 'this project'}. <Link to={'/literature-review?project_id=' + encodeURIComponent(scopeProject.id)} className="text-primary underline">Open review protocol</Link></p>}
       {focusedPaperId && <p role="status" className="mb-4 text-sm text-muted-foreground">Focused publication view. Cards and citation exports use this publication only. Open the entire Library to search or browse other saved records.</p>}
 
@@ -360,7 +360,7 @@ export default function Library() {
 
       {/* Search */}
       {!focusedPaperId && <>
-      <div className="relative mb-5 max-w-md">
+      <div className="premium-library-controls mb-6 rounded-2xl border border-border/70 bg-card/60 p-2.5 sm:p-3"><div className="relative max-w-xl">
         <label htmlFor="library-search" className="sr-only">Search saved library items</label>
         <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-[1.375rem] -translate-y-1/2 text-muted-foreground" />
         <input
@@ -369,13 +369,13 @@ export default function Library() {
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
           placeholder="Search your library..."
-          className="min-h-11 w-full pl-10 pr-4 rounded-xl border border-border bg-secondary text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/40 transition-all"
+          className="min-h-11 w-full pl-10 pr-4 rounded-xl border border-border bg-background/70 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/40 transition-all"
         />
         {!loading && hasMore[tab] && <p role="status" className="mt-2 text-xs text-muted-foreground">Search covers the loaded {tab}. Load older records to include them in search results.</p>}
       </div>
 
       {/* Tabs */}
-      <div role="group" aria-label="Library collections" className="premium-tabstrip mb-6 flex max-w-full items-center gap-1 overflow-x-auto border-b border-border/60">
+      <div role="group" aria-label="Library collections" className="premium-tabstrip mt-2 flex max-w-full items-center gap-1 overflow-x-auto border-t border-border/60 pt-2">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
@@ -396,6 +396,7 @@ export default function Library() {
             </button>
           );
         })}
+      </div>
       </div></>}
 
       {loading ? (
