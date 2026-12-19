@@ -186,6 +186,12 @@ export default function Landing() {
           <Link to="/register?from=%2Fhome%3Feyra%3Dopen" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
         </nav>
       </header>
+      <aside aria-label="Public beta status" className="border-b border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-3 text-sm text-[var(--company-muted)] sm:px-9 lg:px-16">
+        <div className="mx-auto flex max-w-[1480px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <p><strong className="text-[var(--company-ink)]">EYLO Public Beta.</strong> Features and provider availability vary; some workflows remain under review.</p>
+          <Link to="/company/vision" className="font-semibold underline underline-offset-4">Read scope and limitations</Link>
+        </div>
+      </aside>
       <main id="main-content" tabIndex={-1}>
         <section id="about" className="premium-landing-hero overflow-hidden">
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
