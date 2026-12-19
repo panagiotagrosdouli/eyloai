@@ -80,7 +80,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="regression-title">
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="regression-title">
       <h2 id="regression-title" className="text-lg font-semibold">Linear regression</h2>
       <p className="mt-1 max-w-4xl text-sm text-muted-foreground">Ordinary least squares with an intercept; choose one outcome and one or more predictors for simple or multiple regression. The model uses complete cases and reports unadjusted coefficient p-values.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_2fr]">
@@ -731,11 +731,11 @@ function OwnedResearchDataLab({ user }) {
   );
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-24 sm:px-8 sm:py-8" aria-labelledby="data-lab-title">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <main className="premium-data-lab mx-auto max-w-7xl space-y-8 px-4 py-6 pb-24 sm:px-8 sm:py-8" aria-labelledby="data-lab-title">
+      <header className="mb-2 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-primary"><BarChart3 size={16} aria-hidden="true" /> Research tools</div>
-          <h1 id="data-lab-title" className="text-3xl font-bold tracking-tight">Research Data Lab</h1>
+          <div className="eylo-eyebrow mb-3 inline-flex items-center gap-2"><BarChart3 size={16} aria-hidden="true" /> Research tools · local analysis</div>
+          <h1 id="data-lab-title" className="text-4xl font-semibold tracking-tight">Research Data Lab</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Explore a CSV with transparent, reproducible summaries. EYLO calculates only from the values in the file; it does not infer study conclusions.</p>
         </div>
         {dataset && (
@@ -745,7 +745,7 @@ function OwnedResearchDataLab({ user }) {
         )}
       </header>
 
-      <section className="rounded-2xl border border-primary/15 bg-primary/5 p-4 sm:p-5" aria-label="Private file handling">
+      <section className="rounded-2xl border border-primary/15 bg-primary/5 p-5 shadow-sm sm:p-6" aria-label="Private file handling">
         <div className="flex items-start gap-3">
           <LockKeyhole size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
           <div>
