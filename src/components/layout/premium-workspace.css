@@ -104,7 +104,7 @@
 }
 @container (min-width:850px) {
   .eylo-app-canvas.eylo-premium-shell .eylo-home .premium-home-hero { grid-template-columns:minmax(0,1.85fr) minmax(0,1fr); gap:2rem; }
-  .eylo-premium-shell .premium-quick-actions { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .eylo-premium-shell .premium-quick-actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .eylo-premium-shell .premium-recent-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .eylo-premium-shell .premium-recent-projects { grid-column:span 2; }
 }
