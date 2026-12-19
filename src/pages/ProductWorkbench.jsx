@@ -306,8 +306,8 @@ function Editor({
     (extras?.projects || []).map((p) => [p.id, p.title]),
   );
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">
+    <div className="premium-workbench-editor space-y-8">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card/60 p-3">
         <button
           className={button}
           disabled={busy || acting || draft.records.length >= 100}
@@ -349,7 +349,7 @@ function Editor({
           onSubmit={apply}
           aria-label={config.title + " record editor"}
           aria-busy={acting}
-          className="space-y-4 rounded-xl border border-border bg-card p-4"
+          className="space-y-5 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6"
         >
           <fieldset disabled={busy || acting} className="min-w-0 space-y-4">
             <legend className="mb-3 font-semibold">Record draft</legend>
@@ -497,7 +497,7 @@ function Editor({
               </div>
             )}
             {ai && !analysisId && (
-              <section className="rounded-lg border border-border p-3 text-sm" aria-label="Optional EYRA feedback">
+              <section className="rounded-xl border border-primary/15 bg-primary/[0.04] p-4 text-sm" aria-label="Optional EYRA feedback">
                 <p className="mb-2 text-xs text-muted-foreground">AI feedback is a suggestion, not a hiring assessment or verified competence score. Not saved automatically.</p>
                 <p className="whitespace-pre-wrap">{ai}</p>
               </section>
@@ -534,14 +534,14 @@ function Editor({
         </form>
       )}
       {!draft.records.length && (
-        <p className="rounded-xl border border-dashed border-border p-6">
+        <p className="rounded-2xl border border-dashed border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
           No saved or draft records yet.
         </p>
       )}
       {draft.records.map((record) => (
         <article
           key={record.id}
-          className="space-y-3 rounded-xl border border-border bg-card p-4 [overflow-wrap:anywhere]"
+          className="space-y-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm [overflow-wrap:anywhere]"
         >
           <h2 className="font-semibold">{record.title}</h2>
           <p className="whitespace-pre-wrap text-sm">
@@ -594,7 +594,7 @@ function Editor({
               </button>
             )}
             {analysisId === record.id && ai && (
-              <section className="space-y-3 rounded-lg border border-border p-3" aria-label="EYRA draft analysis">
+              <section className="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-4" aria-label="EYRA draft analysis">
                 <p className="text-xs text-muted-foreground">
                   AI-generated proposal based only on this record; no external facts or research sources were verified. Not saved automatically.
                 </p>
