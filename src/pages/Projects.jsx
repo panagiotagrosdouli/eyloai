@@ -226,11 +226,11 @@ function OwnedProjects({ user }) {
     <div className="eylo-page premium-projects-page max-w-5xl">
 
       {/* Header */}
-      <div className="premium-page-banner mb-8 flex flex-wrap items-start justify-between gap-4">
+      <header className="premium-projects-header mb-10 flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
-          <p className="mt-2 max-w-lg text-sm text-muted-foreground">Every research idea, paper and next step in one calm workspace.</p>
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">Every research idea, paper and next step in one calm workspace.</p>
         </div>
         <button
           onClick={() => setShowNew(true)}
@@ -238,19 +238,39 @@ function OwnedProjects({ user }) {
         >
           <Plus size={14} aria-hidden="true" /> Create project
         </button>
-      </div>
+      </header>
 
-      {!loading && projects.length > 0 && (
-        <p role="status" className="mb-4 text-xs text-muted-foreground">
-          Showing {projects.length} most recently updated projects{hasMoreProjects ? ' so far. Load older projects to browse further back.' : '.'}
-          {hasMoreProjects && searchTerm.trim() ? ' Search and filters apply to the projects currently loaded.' : ''}
-        </p>
-      )}
-
-      <div className="relative mb-5 max-w-md">
-        <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search loaded projects..." aria-label="Search loaded projects" className="w-full min-h-11 pl-10 pr-4 rounded-xl border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-      </div>
+      <section aria-label="Project controls" className="premium-projects-controls mb-8 rounded-2xl border border-border/70 bg-card/60 p-2.5 sm:p-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search loaded projects..." aria-label="Search loaded projects" className="w-full min-h-11 pl-10 pr-4 rounded-xl border border-border bg-background/70 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+          </div>
+          {!loading && projects.length > 0 && (
+            <p role="status" className="px-2 text-xs text-muted-foreground sm:max-w-xs sm:text-right">
+              {projects.length} recent {projects.length === 1 ? 'project' : 'projects'}{hasMoreProjects ? ' loaded' : ''}
+            </p>
+          )}
+        </div>
+        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto border-t border-border/60 pt-2 pb-1">
+          {FILTERS.map(f => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilterStatus(f.key)}
+              aria-pressed={filterStatus === f.key}
+              className={`flex min-h-10 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                filterStatus === f.key
+                  ? 'bg-primary/15 text-primary border border-primary/25'
+                  : 'text-muted-foreground hover:text-foreground border border-transparent hover:border-border/50'
+              }`}
+            >
+              {f.label}
+              <span className="opacity-50 tabular-nums">{loading || (loadError && projects.length === 0) ? '—' : `${counts[f.key] || 0}${hasMoreProjects ? '+' : ''}`}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {(error || loadError) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
@@ -362,26 +382,6 @@ function OwnedProjects({ user }) {
         )}
       </AnimatePresence>
 
-      {/* Filter bar */}
-      <div className="flex items-center gap-1.5 mb-6 overflow-x-auto pb-1">
-        {FILTERS.map(f => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => setFilterStatus(f.key)}
-            aria-pressed={filterStatus === f.key}
-            className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
-              filterStatus === f.key
-                ? 'bg-primary/15 text-primary border border-primary/25'
-                : 'text-muted-foreground hover:text-foreground border border-transparent hover:border-border/50'
-            }`}
-          >
-            {f.label}
-            <span className="opacity-50 tabular-nums">{loading || (loadError && projects.length === 0) ? '—' : `${counts[f.key] || 0}${hasMoreProjects ? '+' : ''}`}</span>
-          </button>
-        ))}
-      </div>
-
       {/* Content */}
       {loading ? (
         <div role="status" aria-live="polite" className="grid gap-4 sm:grid-cols-2">
@@ -419,13 +419,13 @@ function OwnedProjects({ user }) {
           )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           {filtered.map(p => {
             const sc = STATUS_CONFIG[p.status || 'planning'] || STATUS_CONFIG.planning;
             const hasAnalysis = !!p.eyra_analysis;
             return (
               <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="premium-project-card group relative">
-                <Link to={`/projects/${p.id}`} className="premium-project-card-main block p-5 rounded-xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
+                <Link to={`/projects/${p.id}`} className="premium-project-card-main block p-6 rounded-2xl border border-border bg-card hover:border-primary/25 card-glow transition-all">
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${sc.color}`}>{sc.label}</span>
                     <div className="flex items-center gap-2">
@@ -455,14 +455,14 @@ function OwnedProjects({ user }) {
                     </span>
                   </div>
                 </Link>
-                <div className="premium-project-card-actions">
+                <div className="premium-project-card-actions flex items-center gap-2 border-t border-border/60 px-5 pb-4 pt-3">
                 <Link to={'/research-journey?project_id=' + encodeURIComponent(p.id)}
-                  className="mx-5 mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
                   Research journey
                 </Link>
                 <Link
                   to={'/projects/' + p.id + '/decisions'}
-                  className="mx-5 mb-4 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
                 >
                   <Scale size={13} /> Decision workspace
                 </Link>
@@ -470,7 +470,7 @@ function OwnedProjects({ user }) {
                   onClick={(e) => deleteProject(p.id, e)}
                   disabled={working}
                   aria-label={`Delete ${p.title}`}
-                  className="premium-project-remove grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
+                  className="premium-project-remove grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
                 >
                   <Trash2 size={16} className="text-destructive" />
                 </button>
