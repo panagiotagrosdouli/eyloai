@@ -30,7 +30,7 @@ function downloadBlob(blob, name) {
 
 export default function EyloFiles() {
   const { user } = useAuth();
-  if (!user?.id) return <div className="eylo-page">Sign in to open your private files.</div>;
+  if (!user?.id) return <div className="eylo-page premium-eylo-files max-w-6xl">Sign in to open your private files.</div>;
   return <OwnedEyloFiles key={user.id} ownerId={user.id} />;
 }
 
@@ -206,7 +206,7 @@ function OwnedEyloFiles({ ownerId }) {
 
   return (
     <div className="eylo-page">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">Workspace storage</p>
           <h1 className="eylo-page-heading">EYLO Files</h1>
@@ -227,10 +227,10 @@ function OwnedEyloFiles({ ownerId }) {
         }} />
       </header>
 
-      <p role="note" className="mb-5 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Private files are available only to your signed-in account. Supported files up to {formatBytes(EYLO_FILE_MAX_BYTES)}. Uploading a replacement creates a new version; it does not overwrite the previous file.</p>
+      <p role="note" className="mb-6 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 text-xs leading-5 text-muted-foreground">Private files are available only to your signed-in account. Supported files up to {formatBytes(EYLO_FILE_MAX_BYTES)}. Uploading a replacement creates a new version; it does not overwrite the previous file.</p>
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><span>{error}</span><button type="button" onClick={() => { if (!operationRef.current) void load(); }} disabled={loading || Boolean(busyId)} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3"><RefreshCw size={14} aria-hidden="true" />Retry</button></div>}
 
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+      <div className="mb-8 flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/60 p-2 sm:flex-row">
         <label className="relative min-w-0 flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">Search files</span>
@@ -240,14 +240,14 @@ function OwnedEyloFiles({ ownerId }) {
       </div>
 
       {loading ? <div role="status" aria-live="polite" className="grid min-h-40 place-items-center text-sm text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Loading your private files…</span></div>
-        : visibleFiles.length === 0 ? <section className="rounded-2xl border border-dashed border-border px-5 py-12 text-center">
+        : visibleFiles.length === 0 ? <section className="rounded-2xl border border-dashed border-border bg-card/40 px-5 py-14 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-muted-foreground"><FolderOpen size={22} aria-hidden="true" /></div>
           <h2 className="mt-4 text-lg font-semibold">{search ? 'No matching files' : 'Your file workspace is ready'}</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{search ? 'Try another name or note.' : 'Add a proposal, dataset, paper, or working document. Files remain private and can be linked to a project.'}</p>
           {!search && <div className="mt-5 flex flex-wrap justify-center gap-2"><Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold"><Plus size={16} aria-hidden="true" />Create a document</Link><button type="button" onClick={() => chooseUpload()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Upload size={16} aria-hidden="true" />Add your first file</button></div>}
         </section>
         : <section aria-label="Your files" className="grid gap-4 xl:grid-cols-2">
-          {visibleFiles.map(file => <article key={file.id} id={`eylo-file-${file.id}`} className={`min-w-0 rounded-2xl border bg-card p-4 sm:p-5 ${focusId === file.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}`}>
+          {visibleFiles.map(file => <article key={file.id} id={`eylo-file-${file.id}`} className={`min-w-0 rounded-2xl border bg-card p-5 shadow-sm sm:p-6 ${focusId === file.id ? 'border-primary ring-2 ring-primary/20' : 'border-border'}`}>
             <div className="flex min-w-0 items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} aria-hidden="true" /></div>
               <div className="min-w-0 flex-1"><h2 className="break-words text-sm font-semibold">{file.name}</h2><p className="mt-1 text-xs text-muted-foreground">{formatBytes(file.size_bytes)} · {file.versions.length} version{file.versions.length === 1 ? '' : 's'} · Updated {new Date(file.updated_at).toLocaleDateString()}</p></div>
