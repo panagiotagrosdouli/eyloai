@@ -35,7 +35,7 @@ function clearDraft(key) {
 export default function DocumentEditor() {
   const { user } = useAuth();
   const { id } = useParams();
-  if (!user?.id) return <div className="eylo-page">Sign in to open your private document editor.</div>;
+  if (!user?.id) return <div className="eylo-page premium-document-editor max-w-6xl">Sign in to open your private document editor.</div>;
   return <OwnedDocumentEditor key={JSON.stringify([user.id, id || 'new'])} user={user} />;
 }
 
@@ -273,20 +273,20 @@ function OwnedDocumentEditor({ user }) {
 
   return (
     <div className="eylo-page">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link to="/files" aria-label="Back to EYLO Files" className="grid h-10 w-10 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft size={17} aria-hidden="true" /></Link>
           <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="text-xl font-semibold">Document Editor</h1></div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card/60 p-2">
           <button type="button" onClick={exportDocument} disabled={!documentReady || saving || restoring} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
           <button type="button" onClick={() => void save()} disabled={!documentReady || saving || restoring || !dirty || requiresReview || uncertainSave} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:opacity-90 disabled:opacity-50">{saving ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}{saving ? 'Saving…' : isNew ? 'Create document' : 'Save version'}</button>
         </div>
       </header>
-      <p role="note" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
+      <p role="note" className="mb-5 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
       {restoring && <p role="status" className="mb-4 text-sm text-muted-foreground">Opening the selected version. Your current editor is temporarily locked.</p>}
-      {(recoveredDraft || requiresReview) && documentReady && <section aria-label="Recovered document draft" className="mb-4 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+      {(recoveredDraft || requiresReview) && documentReady && <section aria-label="Recovered document draft" className="mb-5 space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.08] p-4 text-sm">
         <p role="status">{uncertainSave ? 'A previous save may already exist. Check EYLO Files and its version history before retrying.' : requiresReview ? 'The recovered draft may be based on an older or unknown saved version. Review the current saved content before creating a new version.' : 'Unsaved changes were recovered for this account and document.'}</p>
         {requiresReview && !isNew && savedSnapshot && <details><summary className="cursor-pointer">Review the currently loaded saved document</summary><p className="mt-2 break-words font-medium">{savedSnapshot.name}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">{savedSnapshot.body}</pre></details>}
         <div className="flex flex-wrap gap-2">
@@ -302,12 +302,12 @@ function OwnedDocumentEditor({ user }) {
         </div>
       </section>}
       {isNew && reviewOutline && !loading && !recoveredDraft && dirty && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Your source-linked review outline is ready to edit. It has not been saved to EYLO Files. Select Save version when you choose to keep it.</p>}
-      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-label="Document editing surface">
+      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6" aria-label="Document editing surface">
           <label htmlFor="document-title" className="block text-xs font-semibold text-muted-foreground">Document title
             <input id="document-title" disabled={saving || restoring} value={name} onChange={event => setName(event.target.value)} maxLength={240} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
           </label>
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Markdown formatting">
+          <div className="mt-4 flex flex-wrap gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2" role="group" aria-label="Markdown formatting">
             {['bold', 'italic', 'code'].map(kind => <button key={kind} type="button" disabled={saving || restoring} onMouseDown={event => event.preventDefault()} onClick={() => formatSelection(kind)} className="min-h-11 rounded-lg border border-border px-3 text-sm capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50">{kind}</button>)}
           </div>
           <label htmlFor="document-body" className="mt-3 block text-xs font-semibold text-muted-foreground">Document text (Markdown)
@@ -315,7 +315,7 @@ function OwnedDocumentEditor({ user }) {
           </label>
           <p id="editor-status" role="status" aria-live="polite" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{dirty ? 'Unsaved changes' : 'All changes saved'}</span><span>{body.length.toLocaleString()} / {MAX_DOCUMENT_CHARACTERS.toLocaleString()} characters</span></p>
         </section>
-        <aside className="h-fit rounded-2xl border border-border bg-card p-4">
+        <aside className="h-fit rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
           <h2 className="font-semibold">Version history</h2>
           {!file ? <p className="mt-2 text-sm text-muted-foreground">Your first save creates the document in EYLO Files.</p> : file.versions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No saved versions are available.</p> : <>
             <label htmlFor="saved-document-version" className="mt-3 block text-xs text-muted-foreground">Saved version
