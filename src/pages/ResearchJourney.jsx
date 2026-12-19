@@ -13,13 +13,13 @@ function StepCard({ item, index }) {
     : item.status === 'unknown' ? 'Coverage unavailable'
       : item.status === 'review' ? 'Human review' : 'Next step';
   return (
-    <li className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <li className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-primary/20 sm:p-6">
       <div className="flex items-start gap-3 sm:gap-4">
-        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-sm font-semibold text-primary">{index + 1}</span>
+        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">{index + 1}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-foreground sm:text-lg">{item.title}</h2>
-            <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{badge}</span>
+            <span className="rounded-full border border-border/70 bg-background/60 px-3 py-1 text-xs text-muted-foreground">{badge}</span>
           </div>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.description}</p>
           <p className="mt-3 text-sm font-medium text-foreground">{item.statusText}</p>
@@ -105,13 +105,13 @@ function OwnedJourney({ ownerId }) {
   const eyraHref = researchJourneyEyraHref(project?.id);
   const graphHref = graphProjectHref(project?.id);
   return (
-    <main className="eylo-page mx-auto max-w-5xl pb-20">
-      <header className="mb-7">
+    <main className="eylo-page premium-research-journey mx-auto max-w-5xl pb-20">
+      <header className="mb-10">
         <p className="eylo-eyebrow">Research workspace · Your evidence, your decisions</p>
         <h1 className="eylo-page-heading mt-2">Research Journey</h1>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">Follow one connected route from an initial research question to a written thesis. Your Library, project, review protocol and saved Notes remain canonical; this page does not generate findings, edit records or mark studies as verified.</p>
       </header>
-      <div className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <section aria-label="Research journey context" className="mb-8 rounded-2xl border border-border/70 bg-card/60 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label htmlFor="journey-project" className="min-w-0 flex-1 text-sm font-medium text-foreground">
             Research project
@@ -129,7 +129,7 @@ function OwnedJourney({ ownerId }) {
         </div>
         {project && <p className="mt-3 text-sm text-muted-foreground">Current goal: {project.goal || 'No research goal recorded yet.'}</p>}
         <p className="mt-2 text-xs leading-5 text-muted-foreground">Step labels reflect recorded workspace fields only, not quality, completion or academic approval. Refresh after saving in another tool.</p>
-      </div>
+      </section>
       {loading && <p role="status" aria-live="polite" className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading your private research journey…</p>}
       {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-foreground"><p>{error}</p><button type="button" onClick={() => setAttempt(n => n + 1)} className="mt-3 min-h-11 rounded-lg border border-border px-4 font-semibold">Retry loading</button><Link to="/projects" className="ml-3 inline-flex min-h-11 items-center text-primary underline">Your projects</Link></div>}
       {!loading && !error && !project && <section className="rounded-2xl border border-dashed border-border p-7">
@@ -140,22 +140,22 @@ function OwnedJourney({ ownerId }) {
       </section>}
       {!loading && !error && project && <>
         {coverageError && <p role="status" className="mb-5 rounded-xl border border-border bg-secondary/50 p-4 text-sm text-foreground">{coverageError}</p>}
-        {nextAction && <section aria-labelledby="journey-next-action" className="mb-6 rounded-2xl border border-primary/30 bg-card p-5 sm:p-6">
+        {nextAction && <section aria-labelledby="journey-next-action" className="mb-8 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/[0.08] to-card p-5 shadow-sm sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">Suggested next step · based on saved fields</p>
           <h2 id="journey-next-action" className="mt-2 text-lg font-semibold text-foreground">{nextAction.label}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{nextAction.description}</p>
           {nextAction.href ? <Link to={nextAction.href} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">Continue research <ArrowRight size={16} aria-hidden="true" /></Link>
             : <button type="button" onClick={() => setAttempt(value => value + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><RefreshCw size={16} aria-hidden="true" /> Retry evidence load</button>}
         </section>}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Your five research stages</h2>
           <div className="flex flex-wrap gap-3">
             {graphHref && <Link to={graphHref} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-primary">Explore project knowledge graph</Link>}
             <Link to={links.project} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><FolderOpen size={16} aria-hidden="true" /> Open project</Link>
           </div>
         </div>
-        <ol className="space-y-4">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
-        <section aria-labelledby="journey-records" className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <ol className="space-y-5">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
+        <section aria-labelledby="journey-records" className="mt-8 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 id="journey-records" className="text-lg font-semibold">Project records and reporting</h2>
           <p className="mt-2 text-sm text-muted-foreground">These counts reflect your saved entries. They cannot establish reproducibility or confirm a publication decision.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
