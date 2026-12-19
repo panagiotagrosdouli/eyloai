@@ -12,7 +12,7 @@ import {
   Map, Bookmark, ExternalLink, ChevronRight,
   Award, Target, BookOpen, Sparkles,
   AlertTriangle, CheckCircle2, Plus, ArrowRight,
-  ShieldCheck, Info, Lock, Compass, Clock3, Layers3
+  ShieldCheck, Info, Lock, Compass, Clock3, Layers3, ClipboardCopy
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -62,6 +62,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const [paperPage, setPaperPage] = useState(2);
   const [europePmcCursor, setEuropePmcCursor] = useState(results.europe_pmc_cursor || null);
   const [pageNotice, setPageNotice] = useState('');
+  const [briefStatus, setBriefStatus] = useState('idle');
   const [paging, setPaging] = useState(false);
   const pageController = useRef(null);
   useEffect(() => () => pageController.current?.abort(), []);
@@ -86,6 +87,48 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
       if (!controller.signal.aborted) setPageNotice(error instanceof Error ? error.message : 'Unable to load more papers.');
     } finally {
       if (pageController.current === controller) { pageController.current = null; if (!controller.signal.aborted) setPaging(false); }
+    }
+  };
+  const copyEvidenceBrief = async () => {
+    const profile = results.discovery_profile || { level: 'researcher', goal: 'review', recency: 'balanced' };
+    const papers = (results.papers || []).slice(0, 5);
+    const findings = (results.key_findings || []).slice(0, 5);
+    const brief = [
+      `EYLO evidence brief: ${results.query || 'Untitled research topic'}`,
+      `Profile: ${profile.level} · ${profile.goal} · ${String(profile.recency).replace('_', ' ')}`,
+      `Evidence coverage: ${evidenceCoverage} · Retrieval status: ${results.retrieval_status || 'unknown'}`,
+      `Sources: ${sourceIndexes.join(', ') || 'No source index reported'}`,
+      '',
+      'Interpretation boundary:',
+      'Retrieved records and EYRA interpretation are distinct. Verify claims against the original sources before citing or acting on them.',
+      '',
+      'Key findings:',
+      ...(findings.length ? findings.map((item, index) => `${index + 1}. ${item.finding}${item.evidence ? ` — ${item.evidence}` : ''}`) : ['No reviewed key findings were available.']),
+      '',
+      'Start here:',
+      ...(papers.length ? papers.map((paper, index) => `${index + 1}. ${paper.title}${paper.year ? ` (${paper.year})` : ''}${paper.url ? ` — ${paper.url}` : ''}`) : ['No paper records were available.']),
+    ].join('\n');
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(brief);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = brief;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        if (!copied) throw new Error('Clipboard unavailable');
+      }
+      setBriefStatus('copied');
+    } catch {
+      setBriefStatus('failed');
+    } finally {
+      window.setTimeout(() => setBriefStatus('idle'), 2500);
     }
   };
   const [creatingProject, setCreatingProject] = useState(false);
@@ -418,6 +461,15 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <button
+              type="button"
+              onClick={copyEvidenceBrief}
+              className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5"
+              aria-label="Copy evidence brief"
+            >
+              <ClipboardCopy size={15} />
+              {briefStatus === 'copied' ? 'Brief copied' : briefStatus === 'failed' ? 'Copy unavailable' : 'Copy brief'}
+            </button>
             <button
               type="button"
               onClick={saveSearch}
