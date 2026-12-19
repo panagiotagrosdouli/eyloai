@@ -352,14 +352,14 @@ Kind regards,
             <label htmlFor="supervisor-cv-text" className="mb-2 block text-xs font-semibold text-foreground">Or paste selected CV text</label>
             <textarea id="supervisor-cv-text" value={cvText} onChange={event => { setCvText(event.target.value.slice(0, 120_000)); setCvName('Pasted CV'); setCvError(''); }} rows={7}
               placeholder="Research experience, degrees, projects, publications and technical skills…" className="min-h-32 w-full resize-y rounded-2xl border border-border bg-background p-4 text-sm leading-6 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30" />
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Scanned PDFs without a text layer may require OCR. Avoid unnecessary personal identifiers.</p>
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">PDF and DOCX are read in your browser; scanned PDFs without a text layer may require OCR. The full CV is not uploaded or saved. Avoid unnecessary personal identifiers.</p>
           </div>
         </div>
 
         {cvError && <p role="alert" className="mt-3 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">{cvError}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
           <p className="max-w-xl text-xs leading-5 text-muted-foreground">EYLO ranks real OpenAlex authors by topic overlap. Academic rank, availability and supervision status are never assumed.</p>
-          <button type="button" disabled={profileMatching || loading} onClick={findForProfile} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" disabled={profileMatching || loading} onClick={findForProfile} aria-label="Find candidates for my profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
             {profileMatching ? 'Matching your profile…' : 'Find matching researchers'} <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
