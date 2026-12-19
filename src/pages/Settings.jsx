@@ -665,7 +665,7 @@ function OwnedSettings({ ownerId }) {
   };
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-settings-page max-w-6xl">
       <header className="mb-10">
         <p className="eylo-eyebrow">Personal workspace</p>
         <h1 className="eylo-page-heading mt-2">Settings</h1>
