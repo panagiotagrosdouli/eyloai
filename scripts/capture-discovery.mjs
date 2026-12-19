@@ -1,4 +1,5 @@
-import { readFile, open } from 'node:fs/promises';
+﻿import { readFile, open, stat } from 'node:fs/promises';
+import pathModule from 'node:path';
 import { searchAllPapersWithStatus } from '../src/lib/eyra-api.js';
 
 const [path, ...ids] = process.argv.slice(2);
@@ -25,6 +26,24 @@ const snapshot = {
 };
 // Reserve the immutable destination before any provider request. A collision
 // or invalid output path must not consume research quota.
+let parent = pathModule.dirname(path);
+while (parent !== pathModule.dirname(parent)) {
+  try {
+    const parentStat = await stat(parent);
+    if (!parentStat.isDirectory()) {
+      const error = new Error(`ENOTDIR: parent component is not a directory: ${parent}`);
+      error.code = 'ENOTDIR';
+      throw error;
+    }
+    break;
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      parent = pathModule.dirname(parent);
+      continue;
+    }
+    throw error;
+  }
+}
 const output = await open(path, 'wx');
 snapshot.requested_ids = ids;
 let activeQueryId = null;

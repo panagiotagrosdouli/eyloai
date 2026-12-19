@@ -6,7 +6,13 @@ async function main() {
 const project = process.env.LOCAL_SUPABASE_PROJECT_DIR;
 const githubEnv = process.env.GITHUB_ENV;
 if (!project || !githubEnv) throw new Error('Missing ephemeral CI environment paths.');
-const output = execFileSync('supabase', ['status', '--output', 'env'], { cwd: project, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const supabaseCommand = process.platform === 'win32' ? 'supabase.cmd' : 'supabase';
+const output = execFileSync(supabaseCommand, ['status', '--output', 'env'], {
+  cwd: project,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'pipe'],
+  ...(process.platform === 'win32' ? { shell: true } : {}),
+});
 const values = new Map();
 for (const line of output.split(/\r?\n/)) {
   const match = line.match(/^([A-Z0-9_]+)=(.*)$/);

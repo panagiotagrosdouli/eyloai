@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { stampReleaseManifest } from '../scripts/stamp-release.mjs';
 
 test('release stamping records the build SHA and preserves existing manifest fields', () => {
@@ -40,7 +41,8 @@ test('Vercel builds require Vercel Git metadata and do not borrow GITHUB_SHA', (
   fs.mkdirSync(path.dirname(manifestPath));
   fs.writeFileSync(manifestPath, JSON.stringify({ release: 'release-1' }));
   const before = fs.readFileSync(manifestPath, 'utf8');
-  const result = spawnSync(process.execPath, [new URL('../scripts/stamp-release.mjs', import.meta.url).pathname], {
+  const stampScript = fileURLToPath(new URL('../scripts/stamp-release.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [stampScript], {
     cwd: directory,
     env: { ...process.env, VERCEL: '1', VERCEL_GIT_COMMIT_SHA: '', GITHUB_SHA: 'a'.repeat(40) },
     encoding: 'utf8',
@@ -64,7 +66,8 @@ test('Vercel builds stamp the actual Vercel deployment SHA over unrelated workfl
   const unrelatedGithubSha = 'b'.repeat(40);
 
   try {
-    const result = spawnSync(process.execPath, [new URL('../scripts/stamp-release.mjs', import.meta.url).pathname], {
+    const stampScript = fileURLToPath(new URL('../scripts/stamp-release.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [stampScript], {
       cwd: directory,
       env: { ...process.env, VERCEL: '1', VERCEL_GIT_COMMIT_SHA: vercelSha, GITHUB_SHA: unrelatedGithubSha },
       encoding: 'utf8',

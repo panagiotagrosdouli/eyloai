@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function tokens(selector) {
   const block = css.split(selector + ' {').at(-1)?.split('}')[0] || '';
   assert.ok(css.includes(selector + ' {'), 'Missing selector: ' + selector);
