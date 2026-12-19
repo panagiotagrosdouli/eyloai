@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "sections": [
+    {
+      "id": "D01",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D02",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D03",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D04",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D05",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D06",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D07",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D08",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D09",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D10",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D11",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D12",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D13",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D14",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D15",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D16",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D17",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D18",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D19",
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": "D20",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D21",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D22",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D23",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D24",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D25",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D26",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D27",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D28",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D29",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D30",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D31",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D32",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D33",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D34",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D35",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D36",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D37",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D38",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D39",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D40",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D41",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D42",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D43",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "D44",
+      "status": "NOT STARTED"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P01",
+      "status": "LOCALLY VERIFIED"
+    },
+    {
+      "id": "P02",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P03",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P04",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P05",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P06",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P07",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P08",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P09",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P10",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P11",
+      "status": "NOT STARTED"
+    },
+    {
+      "id": "P12",
+      "status": "NOT STARTED"
+    }
+  ]
+}

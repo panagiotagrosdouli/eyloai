@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 test('database CI output boundary captures both streams and retains failure status', t => {
   if (process.platform === 'win32') {
-    t.skip('POSIX bash output-boundary acceptance is covered in CI');
+    t.skip('POSIX bash output-boundary acceptance is covered in CI; the local Git Bash runtime cannot resolve the Windows Node executable');
     return;
   }
   const result = spawnSync('bash', ['-c', 'set -o pipefail; ( set -euo pipefail; printf "private stdout\\n"; printf "ERROR: 23503: private stderr\\n" >&2; exit 17 ) 2>&1 | node scripts/integration/print-local-auth-failure.mjs'], { cwd: root, encoding: 'utf8' });

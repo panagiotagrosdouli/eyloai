@@ -23,3 +23,16 @@ test('claim inspector save receipt verifies project, owner and report identity',
   assert.equal(verifyScientificClaimSave({ id: 'p1', user_id: 'u1', claim_inspector: report }, 'p1', 'u1', report), true);
   assert.equal(verifyScientificClaimSave({ id: 'p1', user_id: 'u2', claim_inspector: report }, 'p1', 'u1', report), false);
 });
+
+test('claim inspector reports evidence quality, provenance, contradictions and quantitative limits', () => {
+  const report = inspectScientificClaim('The intervention increases outcomes by 20 percent', [
+    { id: 'p1', title: 'Intervention outcomes', abstract: 'The intervention increases outcomes by 20 percent.', doi: '10.1000/example', year: 2025, peer_reviewed: true },
+    { id: 'p2', title: 'Contrary intervention outcomes', abstract: 'The intervention decreases outcomes.', url: 'https://example.org/paper' },
+  ]);
+  assert.ok(report.checks.some(check => check.id === 'citation_provenance'));
+  assert.ok(report.checks.some(check => check.id === 'contradictions'));
+  assert.ok(report.checks.some(check => check.id === 'quantitative'));
+  assert.ok(report.reproducibility.method.includes('Deterministic'));
+  assert.equal(report.evidence[0].quality.score >= 0, true);
+  assert.equal(report.uncertainty, 'high');
+});
