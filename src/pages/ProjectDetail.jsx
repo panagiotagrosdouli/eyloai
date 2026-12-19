@@ -529,7 +529,7 @@ Rules:
   return (
     <div className="eylo-page premium-project-detail">
       <Link to="/projects" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors mb-6 group">
-        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" />
+        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" />
         Back to projects
       </Link>
 
@@ -537,50 +537,56 @@ Rules:
       <div className="premium-page-banner mb-6 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="min-w-0 w-full">
           <input
+            id="project-title"
             type="text"
             aria-label="Project title"
             value={editing.title}
             onChange={e => setEditing(prev => ({ ...prev, title: e.target.value }))}
-            className="w-full text-2xl sm:text-3xl font-heading font-bold bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground"
+            className="min-h-11 w-full text-base sm:text-3xl font-heading font-bold bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
             placeholder="Project title"
           />
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <select
+              id="project-status"
               aria-label="Project status"
               value={editing.status}
               onChange={e => setEditing(prev => ({ ...prev, status: e.target.value }))}
-              className={`text-xs font-semibold px-3 py-1 rounded-full border-0 focus:outline-none focus:ring-1 focus:ring-primary/40 ${statusColor}`}
+              className={`min-h-11 text-base sm:text-xs font-semibold px-3 py-1 rounded-full border-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${statusColor}`}
             >
               {STATUS_OPTIONS.map(s => (
                 <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
               ))}
             </select>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Clock size={10} /> Updated {moment(project.updated_date).fromNow()}
+              <Clock size={10} aria-hidden="true" /> Updated {moment(project.updated_date).fromNow()}
             </span>
           </div>
         </div>
         <div className="flex min-w-0 w-full flex-wrap items-center gap-2">
-          <label className="w-full text-xs font-medium">Optional public research query<input maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Public keywords only" /><span className="block mt-1 text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
+          <label htmlFor="project-public-query" className="w-full text-xs font-medium">Optional public research query<input id="project-public-query" type="search" maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" placeholder="Public keywords only" /><span className="block mt-1 text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
           {analysisPaused && <p role="alert" className="text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
           <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
             className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-semibold text-primary">
             Research journey
           </Link>
           <button
+            type="button"
             onClick={runEyraAnalysis}
             disabled={analyzing || analysisPaused}
+            aria-busy={analyzing}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
           >
-            {analyzing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {analyzing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
             {analyzing ? 'Analyzing...' : 'Run EYRA'}
           </button>
           <button
+            type="button"
             onClick={saveProject}
             disabled={saving || !!projectConflict}
+            aria-busy={saving}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors"
           >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+            {saving ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={13} aria-hidden="true" />}
             Save
           </button>
         </div>
@@ -606,16 +612,19 @@ Rules:
         />
       )}
 
-      {loadError && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} /> Retry loading</button></div>}
+      {loadError && <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} aria-hidden="true" /> Retry loading</button></div>}
 
       {/* Tabs */}
-      <div className="premium-tabstrip flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
+      <div role="tablist" aria-label="Project sections" className="premium-tabstrip flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
         {TABS.map(tab => {
           const Icon = tab.icon;
           return (
             <button
               key={tab.key}
-              aria-pressed={activeTab === tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              tabIndex={activeTab === tab.key ? 0 : -1}
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px whitespace-nowrap ${
                 activeTab === tab.key
@@ -623,7 +632,7 @@ Rules:
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon size={13} />
+              <Icon size={13} aria-hidden="true" />
               {tab.label}
               {tab.key === 'intelligence' && project.eyra_analysis && (
                 <span className="w-1.5 h-1.5 rounded-full bg-primary ml-1" />
@@ -672,17 +681,19 @@ Rules:
 
           {/* Goal */}
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Goal</label>
+            <label htmlFor="project-goal" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Goal</label>
             <textarea
+              id="project-goal"
               value={editing.goal}
               onChange={e => setEditing(prev => ({ ...prev, goal: e.target.value }))}
               rows={2}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 resize-none"
+              className="min-h-11 w-full px-4 py-3 rounded-xl border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 resize-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Description</label>
+            <label htmlFor="project-description" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Description</label>
             <textarea
+              id="project-description"
               value={editing.description}
               onChange={e => setEditing(prev => ({ ...prev, description: e.target.value }))}
               rows={4}
@@ -691,8 +702,9 @@ Rules:
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Milestones</label>
+            <label htmlFor="project-milestones" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Milestones</label>
             <textarea
+              id="project-milestones"
               value={editing.milestones}
               onChange={e => setEditing(prev => ({ ...prev, milestones: e.target.value }))}
               rows={4}
@@ -889,7 +901,7 @@ Rules:
               <div className="mt-4 space-y-2">
                 <label htmlFor="project-plan-draft" className="block text-xs font-semibold">Draft tasks — edit before accepting</label>
                 <textarea id="project-plan-draft" value={plannerDraft} onChange={event => setPlannerDraft(event.target.value)}
-                  rows={8} className="w-full rounded-lg border border-border bg-background p-3 text-sm" />
+                  rows={8} className="min-h-11 w-full rounded-lg border border-border bg-background p-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving} onClick={() => {
                     const accepted = acceptProjectPlanDraft(editing.tasks, plannerDraft);
@@ -928,7 +940,7 @@ Rules:
               <div className="sm:col-span-2">
                 <label htmlFor="workplan-new-title" className="mb-1 block text-xs font-medium">Task</label>
                 <input id="workplan-new-title" disabled={savingWorkplan} value={workplanTitle} onChange={event => setWorkplanTitle(event.target.value)} maxLength={500}
-                  placeholder="Describe a project task" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+                  placeholder="Describe a project task" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
               </div>
               <div>
                 <label htmlFor="workplan-new-deliverable" className="mb-1 block text-xs font-medium">Deliverable (optional)</label>
@@ -1003,7 +1015,7 @@ Rules:
                     <div>
                       <label htmlFor={`workplan-risk-${item.id}`} className="mb-1 block text-[11px] font-medium text-muted-foreground">Risk</label>
                       <textarea id={`workplan-risk-${item.id}`} disabled={savingWorkplan} value={item.risk || ''} maxLength={1500} rows={2} onChange={event => updateWorkplanItem(item.id, { risk: event.target.value })}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+                        className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
                     </div>
                     <div className="sm:col-span-2">
                       <label htmlFor={`workplan-notes-${item.id}`} className="mb-1 block text-[11px] font-medium text-muted-foreground">Researcher notes</label>
