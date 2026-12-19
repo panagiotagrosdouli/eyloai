@@ -37,8 +37,6 @@ const SIDEBAR_WORKSPACE_NAV = [
   { label: 'Notes', path: '/notes', icon: NotebookPen },
   { label: 'Files', path: '/files', icon: File },
   { label: 'Tasks', path: '/life', icon: ListTodo },
-  { label: 'Calendar', path: '/calendar', icon: CalendarDays },
-  { label: 'Funding', path: '/opportunities', icon: Award },
 ];
 
 const TOOL_GROUPS = [
