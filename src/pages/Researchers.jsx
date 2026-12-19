@@ -294,9 +294,9 @@ Kind regards,
   };
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page premium-researchers-page max-w-6xl">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-10">
         <h1 className="eylo-page-heading">Find researchers</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Describe the expertise, research problem or collaboration you need in your own words. EYRA interprets your request and discovers real OpenAlex researchers. Academic rank and availability are not verified.</p>
       </div>
@@ -306,7 +306,7 @@ Kind regards,
         </div>
       )}
 
-      <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+      <div className="mb-8 rounded-2xl border border-primary/20 bg-card/70 p-5 shadow-sm">
         <p className="text-sm font-semibold">PhD supervisor candidates matched to your profile</p>
         <p className="mt-1 text-xs text-muted-foreground">Uses your saved research interests, CV, bio, skills and country to rank real OpenAlex researchers. A topic match does not verify academic rank, PhD supervision availability, or willingness to meet.</p>
         <label className="mt-3 block text-xs font-medium">Upload your CV (PDF, DOCX, TXT or Markdown)</label>
@@ -324,14 +324,14 @@ Kind regards,
       </div>
 
       {/* Search */}
-      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="relative max-w-2xl mb-4">
+      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="relative mb-8 flex max-w-3xl rounded-2xl border border-border/70 bg-card/60 p-2 shadow-sm">
         <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-primary" />
         <input
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Describe the researcher you need — no keywords required..."
-          className="w-full h-12 pl-11 pr-44 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
+          className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-44 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
         />
         <span className="absolute right-24 top-1/2 -translate-y-1/2"><VoiceSearchButton onTranscript={text => setQuery(text)} disabled={loading} /></span>
         <button
@@ -344,7 +344,7 @@ Kind regards,
         </button>
       </form>
 
-      <div className="mb-4 flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="mb-8 flex max-w-3xl flex-col gap-3 rounded-xl border border-border/70 bg-background/40 p-3 sm:flex-row sm:items-center">
         <label htmlFor="researcher-country" className="text-xs font-semibold">Researcher country</label>
         <select id="researcher-country" value={countryFilter}
           onChange={event => { setCountryFilter(event.target.value); setHasSearched(false); setResults([]); setHasMore(false); }}
@@ -364,7 +364,7 @@ Kind regards,
 
       {/* Quick search chips */}
       {!hasSearched && (
-        <div className="flex flex-wrap gap-2 mb-8">
+        <div className="mb-10 flex flex-wrap gap-2">
           {QUICK_SEARCHES.map(qs => (
             <button
               key={qs}
@@ -425,9 +425,9 @@ Kind regards,
       {!loading && results.length > 0 && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <p className="text-xs text-muted-foreground mb-4">{results.length} named academic researchers found via OpenAlex. Professor rank and PhD supervision require university verification.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
             {rankedResults.map(({ researcher: r, match }, i) => (
-              <div key={r.id || i} className="p-5 rounded-2xl border border-border/80 bg-card shadow-sm hover:border-primary/30 transition-colors">
+              <div key={r.id || i} className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-colors hover:border-primary/30">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-foreground" aria-hidden="true">{initials(r.name)}</div>
                   <div className="flex-1 min-w-0">
