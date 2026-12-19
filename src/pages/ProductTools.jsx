@@ -92,8 +92,8 @@ function ToolDirectory() {
   const showPersonalSections = !query.trim() && category === 'All';
 
   return (
-    <div className="eylo-page eylo-tools-page mx-auto max-w-[1440px]">
-      <div className="eylo-tools-hero relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-5 shadow-sm sm:px-7 sm:py-6">
+    <div className="eylo-page eylo-tools-page premium-tool-directory-page mx-auto max-w-[1440px]">
+      <div className="eylo-tools-hero mb-2 relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-5 shadow-sm sm:px-7 sm:py-6">
         <p className="eylo-tools-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-primary"><Shapes size={13} aria-hidden="true" /> Tool directory</p>
         <h1 className="eylo-page-heading">What would you like to do?</h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Search or choose a workflow across {DIRECTORY.length} tools.</p>
@@ -112,10 +112,10 @@ function ToolDirectory() {
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
           className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-4 ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}<span className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">{categoryCounts.get(name) || 0}</span></button>)}
       </div>
-      {showPersonalSections && <div className="mt-5 space-y-5">
+      {showPersonalSections && <div className="mt-8 space-y-8">
         {recentItems.length > 0 && <section aria-labelledby="recent-tools-heading">
           <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="recent-tools-heading" className="text-lg font-semibold">Recently opened</h2><p className="text-xs text-muted-foreground">Saved on this device for your account</p></div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{recentItems.slice(0, 4).map(item => <ToolCard key={`recent:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{recentItems.slice(0, 4).map(item => <ToolCard key={`recent:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
         </section>}
         {favoriteItems.length > 0 && <section aria-labelledby="favorite-tools-heading">
           <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="favorite-tools-heading" className="text-lg font-semibold">Favorites</h2><p className="text-xs text-muted-foreground">Private to your account on this device</p></div>
@@ -126,18 +126,18 @@ function ToolDirectory() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{relatedItems.map(item => <ToolCard key={`related:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
         </section>}
       </div>}
-      <div className="eylo-tools-results-heading mt-5 flex flex-wrap items-end justify-between gap-2 border-b border-border/70 pb-3">
+      <div className="eylo-tools-results-heading mt-8 flex flex-wrap items-end justify-between gap-2 border-b border-border/70 pb-3">
         <div><h2 className="text-lg font-semibold tracking-tight text-foreground">Explore the EYLO ecosystem</h2></div>
         <p role="status" className="text-sm font-medium text-muted-foreground">{matches.length} {matches.length === 1 ? 'tool' : 'tools'} available</p>
       </div>
-      {matches.length ? <div className="mt-3 space-y-5">
+      {matches.length ? <div className="mt-5 space-y-8">
         {groupedMatches.map(({ name, Icon, tone, description, items }) => <section key={name} className="eylo-tool-group" aria-labelledby={`tool-group-${tone}`}>
           <div className="mb-3 flex items-center gap-3">
             <span className="eylo-tool-group-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl" data-tool-category={tone} aria-hidden="true"><Icon size={17} /></span>
             <div className="min-w-0"><h3 id={`tool-group-${tone}`} className="text-[15px] font-bold text-foreground">{name}</h3><p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p></div>
             <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{items.length}</span>
           </div>
-          <div className="eylo-tools-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="eylo-tools-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {items.map(item => <ToolCard key={item.slug + ':' + item.category} item={item} tone={tone} Icon={Icon} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}
           </div>
         </section>)}
@@ -156,7 +156,7 @@ function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, 
   const CardIcon = Icon || visual?.Icon || Shapes;
   const cardTone = tone || visual?.tone || 'specialized';
   return (
-    <article data-tool-category={cardTone} className="eylo-tool-card group flex min-h-[148px] flex-col rounded-xl border border-border/80 bg-card p-4 shadow-sm transition-all">
+    <article data-tool-category={cardTone} className="eylo-tool-card group flex min-h-[164px] flex-col rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all">
       <div className="eylo-tool-card-top flex items-center justify-between gap-3">
         <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><CardIcon size={20} strokeWidth={1.8} /></span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
