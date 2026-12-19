@@ -35,7 +35,7 @@ const FIELD_LABELS = [
 
 export default function LiteratureReview() {
   const { user } = useAuth();
-  if (!user?.id) return <main className="eylo-page">Sign in to open your private review protocols.</main>;
+  if (!user?.id) return <main className="eylo-page premium-literature-review max-w-6xl">Sign in to open your private review protocols.</main>;
   return <OwnedLiteratureReview key={user.id} user={user} />;
 }
 
@@ -354,7 +354,7 @@ function OwnedLiteratureReview({ user }) {
 
   return (
     <main className="eylo-page">
-      <header className="mb-6">
+      <header className="mb-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">Research methods · Human-reviewed</p>
         <h1 className="mt-2 eylo-page-heading">Literature Review Protocol</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
@@ -386,7 +386,7 @@ function OwnedLiteratureReview({ user }) {
                 setProjectId(nextProjectId); setError(''); setMessage('');
                 setSearchParams(current => { const next = new URLSearchParams(current); next.set('project_id', nextProjectId); return next; }, { replace: true });
               }}
-              className="mt-2 block min-h-11 w-full max-w-xl rounded-lg border border-border bg-card px-3">
+              className="mt-2 block min-h-11 w-full max-w-xl rounded-xl border border-border bg-background/70 px-3">
               {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
             </select>
           </label>
@@ -397,7 +397,7 @@ function OwnedLiteratureReview({ user }) {
             </button>
           </div>}
 
-          <section className="mb-6 grid gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-2">
+          <section aria-label="Review protocol setup" className="mb-8 grid gap-4 rounded-2xl border border-border/70 bg-card/60 p-5 shadow-sm sm:grid-cols-2">
             <label className="text-sm font-medium">Review type
               <select value={protocol.review_type} onChange={event => updateField('review_type', event.target.value)}
                 className="mt-2 block min-h-11 w-full rounded-lg border border-border bg-background px-3">
@@ -428,7 +428,7 @@ function OwnedLiteratureReview({ user }) {
           <ReviewResultMatrix key={selectedProject?.id} protocol={protocol} papers={papers} onExport={exportResultMatrix} />
           {!hasUnsavedChanges && !savePaused && loadedForUserId === user.id && selectedProject?.review_protocol && <ReviewSynthesisReadiness key={selectedProject.id} protocol={savedProtocol} papers={papers} userId={user.id} />}
 
-          <section className="mb-6 rounded-xl border border-border bg-card p-5" aria-labelledby="review-methods-audit">
+          <section className="mb-8 rounded-2xl border border-border/80 bg-card p-5 shadow-sm" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {methodsAudit.recorded} of {methodsAudit.requiredDocumentation} documentation fields recorded.
@@ -442,7 +442,7 @@ function OwnedLiteratureReview({ user }) {
                 </li>
               ))}
             </ul>
-            <div className="mt-4 rounded-lg border border-border p-3">
+            <div className="mt-4 rounded-xl border border-border/70 bg-background/40 p-4">
               <h3 className="text-sm font-semibold">Recorded title/abstract exclusion reasons</h3>
               <p className="mt-1 text-xs text-muted-foreground">Counts group exact researcher-entered reasons after trimming whitespace. They are not full-text exclusion counts or a PRISMA flow.</p>
               {!methodsAudit.exclusionReasonsAvailable ? <p className="mt-2 text-xs">Correct the screening log to view totals.</p> : <>
