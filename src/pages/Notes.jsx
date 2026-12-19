@@ -564,7 +564,7 @@ function OwnedNotes({ user }) {
               <div className="flex flex-wrap gap-2">
                 {selected && <button type="button" onClick={exportNote} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs hover:bg-secondary"><Download size={14} aria-hidden="true" /> Export Markdown</button>}
                 {selected && <button type="button" onClick={() => void deleteNote()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/5"><Trash2 size={14} aria-hidden="true" /> Delete</button>}
-                <button type="submit" disabled={focusLoading || saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : 'Save note'}</button>
+                <button type="submit" disabled={focusLoading || saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 scroll-mt-24 scroll-mb-24 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : 'Save note'}</button>
               </div>
             </div>
             <label htmlFor="note-title" className="sr-only">Note title</label>
