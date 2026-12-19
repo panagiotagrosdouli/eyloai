@@ -593,9 +593,14 @@ function OwnedSettings({ ownerId }) {
                   className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary">
                   <Download size={14} aria-hidden="true" /> Export device preferences
                 </button>
-                <label className="mt-4 block text-sm font-medium">Import device preferences
-                  <input type="file" accept=".json,application/json" onChange={readPreferenceFile} className="mt-2 block w-full text-sm" />
-                </label>
+                <div className="mt-4">
+                  <p className="text-sm font-medium">Import device preferences</p>
+                  <input id="device-preferences-file" type="file" accept=".json,application/json" onChange={readPreferenceFile} className="sr-only" aria-label="Choose a JSON preferences file" />
+                  <label htmlFor="device-preferences-file" className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-primary/35 bg-primary/5 px-4 py-3 text-sm transition-colors hover:border-primary/60 hover:bg-primary/10 focus-within:ring-2 focus-within:ring-primary/30">
+                    <span><span className="block font-semibold text-foreground">Choose a JSON file</span><span className="mt-0.5 block text-xs text-muted-foreground">Review selected settings before anything is applied</span></span>
+                    <span className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Choose file</span>
+                  </label>
+                </div>
                 <p className="mt-2 text-xs text-muted-foreground">Applies only to this browser. Does not change account data, memory consent, personalization consent or notification permissions.</p>
                 {importError && <p role="alert" className="mt-2 text-sm text-destructive">{importError}</p>}
                 {importPreview && <fieldset className="mt-3 space-y-2 rounded-lg border border-border p-3">
