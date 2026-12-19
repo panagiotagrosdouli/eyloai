@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { searchResearchPeopleByPublications } from '@/lib/eyra-api';
 import { searchResearcherCandidates } from '@/lib/researcher-discovery.mjs';
-import { Bookmark, ExternalLink, BookOpen, Search, Users, Loader2, CalendarDays, Mail, Copy, X } from 'lucide-react';
+import { Bookmark, ExternalLink, BookOpen, Search, Users, Loader2, CalendarDays, Mail, Copy, X, Upload, FileText, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import { scoreSupervisorCandidate, normalizeCountry } from '@/lib/supervisor-matching';
@@ -56,7 +56,10 @@ export default function Researchers() {
     searchController.current?.abort();
   }, []);
 
+  const cvInputRef = useRef(null);
+
   const loadCvFile = async (file) => {
+    if (!file) return;
     setCvError('');
     setCvText('');
     setCvName('');
@@ -67,6 +70,13 @@ export default function Researchers() {
     } catch (readError) {
       setCvError(readError?.message || 'Could not read the CV.');
     }
+  };
+
+  const clearCv = () => {
+    setCvText('');
+    setCvName('');
+    setCvError('');
+    if (cvInputRef.current) cvInputRef.current.value = '';
   };
 
   const findForProfile = async () => {
@@ -306,41 +316,72 @@ Kind regards,
         </div>
       )}
 
-      <div className="mb-8 rounded-2xl border border-primary/20 bg-card/70 p-5 shadow-sm">
-        <p className="text-sm font-semibold">PhD supervisor candidates matched to your profile</p>
-        <p className="mt-1 text-xs text-muted-foreground">Uses your saved research interests, CV, bio, skills and country to rank real OpenAlex researchers. A topic match does not verify academic rank, PhD supervision availability, or willingness to meet.</p>
-        <label className="mt-3 block text-xs font-medium">Upload your CV (PDF, DOCX, TXT or Markdown)</label>
-        <input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" onChange={event => loadCvFile(event.target.files?.[0])} className="mt-2 block w-full text-xs text-muted-foreground" />
-        {cvName && <p role="status" className="mt-2 text-xs text-primary">CV loaded locally: {cvName}. Only research search terms are sent to OpenAlex; the full CV is not uploaded or saved.</p>}
-        <label htmlFor="supervisor-cv-text" className="mt-3 block text-xs font-medium">Or paste CV content (including text copied from a PDF or Word document)</label>
-        <textarea id="supervisor-cv-text" value={cvText} onChange={event => { setCvText(event.target.value.slice(0, 120_000)); setCvName('Pasted CV'); setCvError(''); }} rows={4}
-          placeholder="Research experience, degrees, projects, publications and technical skills…" className="mt-2 w-full resize-y rounded-lg border border-border bg-background p-3 text-xs text-foreground" />
-        <p className="mt-1 text-[11px] text-muted-foreground">PDF and DOCX are read in your browser using document parsers loaded from jsDelivr. Your CV is not automatically saved or sent to a research service. Scanned PDFs without a text layer may require OCR. Avoid unnecessary personal identifiers.</p>
-        {cvError && <p role="alert" className="mt-2 text-xs text-destructive">{cvError}</p>}
-        <button type="button" disabled={profileMatching || loading} onClick={findForProfile} className="mt-3 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">
-          {profileMatching ? 'Loading profile…' : 'Find candidates for my profile'}
-        </button>
-        {profile && <p className="mt-2 text-xs text-muted-foreground">Ranking based on your Profile. Location matches require the same country code; missing or differently formatted countries are not treated as matches.</p>}
-      </div>
+      <section className="mb-8 rounded-2xl border border-primary/20 bg-card/70 p-5 shadow-sm sm:p-6" aria-labelledby="profile-match-heading">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="eylo-eyebrow">Optional matching</p>
+            <h2 id="profile-match-heading" className="mt-1 text-lg font-semibold">Find researchers from your profile</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Add a CV or paste selected experience to improve topic matching. Your file stays in this browser; EYLO sends only your saved research interests to OpenAlex.</p>
+          </div>
+          <span className="rounded-full border border-border/70 bg-background/50 px-3 py-1 text-[11px] font-medium text-muted-foreground">Private by default</span>
+        </div>
+
+        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-foreground">Upload a CV</p>
+            <input
+              ref={cvInputRef}
+              id="supervisor-cv-file"
+              type="file"
+              accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+              onChange={event => loadCvFile(event.target.files?.[0])}
+              className="sr-only"
+            />
+            <label htmlFor="supervisor-cv-file" className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-primary/5 px-5 py-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/10 focus-within:ring-2 focus-within:ring-primary/30">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary"><Upload size={18} aria-hidden="true" /></span>
+              <span className="mt-3 text-sm font-semibold text-foreground">Choose a CV file</span>
+              <span className="mt-1 text-xs text-muted-foreground">PDF, DOCX, TXT or Markdown · read in your browser</span>
+            </label>
+            {cvName && <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/50 px-3 py-2 text-xs">
+              <span className="flex min-w-0 items-center gap-2"><FileText size={14} className="shrink-0 text-primary" aria-hidden="true" /><span className="truncate">{cvName}</span></span>
+              <button type="button" onClick={clearCv} className="shrink-0 font-semibold text-primary underline">Remove</button>
+            </div>}
+          </div>
+
+          <div>
+            <label htmlFor="supervisor-cv-text" className="mb-2 block text-xs font-semibold text-foreground">Or paste selected CV text</label>
+            <textarea id="supervisor-cv-text" value={cvText} onChange={event => { setCvText(event.target.value.slice(0, 120_000)); setCvName('Pasted CV'); setCvError(''); }} rows={7}
+              placeholder="Research experience, degrees, projects, publications and technical skills…" className="min-h-32 w-full resize-y rounded-2xl border border-border bg-background p-4 text-sm leading-6 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">PDF and DOCX are read in your browser; scanned PDFs without a text layer may require OCR. The full CV is not uploaded or saved. Avoid unnecessary personal identifiers.</p>
+          </div>
+        </div>
+
+        {cvError && <p role="alert" className="mt-3 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">{cvError}</p>}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+          <p className="max-w-xl text-xs leading-5 text-muted-foreground">EYLO ranks real OpenAlex authors by topic overlap. It does not verify academic rank, PhD supervision availability or willingness to meet.</p>
+          <button type="button" disabled={profileMatching || loading} onClick={findForProfile} aria-label="Find candidates for my profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+            {profileMatching ? 'Matching your profile…' : 'Find matching researchers'} <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </div>
+        {profile && <p className="mt-3 text-xs text-muted-foreground">Profile matching is active. Location matches use the same country code; missing or differently formatted countries are not treated as matches.</p>}
+      </section>
 
       {/* Search */}
-      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="relative mb-8 flex max-w-3xl rounded-2xl border border-border/70 bg-card/60 p-2 shadow-sm">
-        <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-primary" />
-        <input
-          type="text"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Describe the researcher you need — no keywords required..."
-          className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-44 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 transition-all"
-        />
-        <span className="absolute right-24 top-1/2 -translate-y-1/2"><VoiceSearchButton onTranscript={text => setQuery(text)} disabled={loading} /></span>
-        <button
-          type="submit"
-          disabled={!query.trim() || loading}
-          className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-40 transition-opacity flex items-center gap-2"
-        >
-          {loading && <Loader2 size={13} className="animate-spin" />}
-          Search
+      <form id="researcher-search" onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-6 flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-card/60 p-2 shadow-sm sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-primary" />
+          <input
+            type="text"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Describe the researcher you need — no keywords required…"
+            className="min-h-12 w-full rounded-xl border border-border bg-background pl-11 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40"
+          />
+          <span className="absolute right-2 top-1/2 -translate-y-1/2"><VoiceSearchButton onTranscript={text => setQuery(text)} disabled={loading} /></span>
+        </div>
+        <button type="submit" disabled={!query.trim() || loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:shrink-0">
+          {loading && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
+          {loading ? 'Searching…' : 'Search researchers'}
         </button>
       </form>
 
@@ -423,7 +464,7 @@ Kind regards,
       )}
 
       {!loading && results.length > 0 && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <motion.div id="researcher-results" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <p className="text-xs text-muted-foreground mb-4">{results.length} named academic researchers found via OpenAlex. Professor rank and PhD supervision require university verification.</p>
           <div className="grid gap-5 lg:grid-cols-2">
             {rankedResults.map(({ researcher: r, match }, i) => (
@@ -482,7 +523,7 @@ Kind regards,
                     </div>
                   </div>
                   <div className="flex flex-col gap-1 flex-shrink-0">
-                    <button onClick={() => saveResearcher(r)} className="p-2 rounded-lg hover:bg-secondary transition-colors" title="Save">
+                    <button type="button" onClick={() => saveResearcher(r)} className="rounded-lg p-2 transition-colors hover:bg-secondary" title="Save researcher" aria-label={`Save ${r.name || "researcher"} to Library`}>
                       <Bookmark size={13} className="text-muted-foreground" />
                     </button>
                     {r.profile_url && (
