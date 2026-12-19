@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEyraAiProvider } from '../server/eyra-ai-provider.mjs';
 
-test('EYRA AI provider defaults to none and never implicitly enables OpenAI', () => {
-  assert.deepEqual(resolveEyraAiProvider({ OPENAI_API_KEY: 'secret' }), { provider: 'none' });
+test('EYRA AI provider defaults to none; legacy configured OpenAI key remains opt-in', () => {
+  assert.deepEqual(resolveEyraAiProvider({}), { provider: 'none' });
+  assert.equal(resolveEyraAiProvider({ OPENAI_API_KEY: 'secret' }).provider, 'openai');
 });
 
 test('explicit OpenAI selection requires a key and remains public/metered', () => {

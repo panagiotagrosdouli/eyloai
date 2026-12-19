@@ -76,7 +76,7 @@ export default async function handler(request, response) {
 
     const aiProvider = resolveEyraAiProvider(process.env);
     if (aiProvider.provider === 'none') {
-      return response.status(503).json({ error: 'EYRA AI provider is not explicitly configured.', code: 'AI_PROVIDER_NOT_CONFIGURED' });
+      return response.status(503).json({ error: 'EYRA AI is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
     }
     if (aiProvider.provider === 'invalid') {
       return response.status(503).json({ error: 'EYRA AI provider configuration is invalid.', code: 'AI_PROVIDER_INVALID' });

@@ -5,7 +5,14 @@ export function resolveEyraAiProvider(env = process.env) {
     ? env.EYRA_AI_PROVIDER.trim().toLowerCase()
     : '';
 
-  if (!provider) return { provider: 'none' };
+  // Preserve existing deployments that already configure OPENAI_API_KEY.
+  // A configured key is explicit legacy opt-in; new deployments should set
+  // EYRA_AI_PROVIDER explicitly. Never fall back from an explicit provider.
+  if (!provider) {
+    return env.OPENAI_API_KEY
+      ? { provider: 'openai', apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
+      : { provider: 'none' };
+  }
   if (provider === 'openai') {
     return env.OPENAI_API_KEY
       ? { provider: 'openai', apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
