@@ -358,7 +358,7 @@ Kind regards,
 
         {cvError && <p role="alert" className="mt-3 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">{cvError}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-          <p className="max-w-xl text-xs leading-5 text-muted-foreground">EYLO ranks real OpenAlex authors by topic overlap. Academic rank, availability and supervision status are never assumed.</p>
+          <p className="max-w-xl text-xs leading-5 text-muted-foreground">EYLO ranks real OpenAlex authors by topic overlap. It does not verify academic rank, PhD supervision availability or willingness to meet.</p>
           <button type="button" disabled={profileMatching || loading} onClick={findForProfile} aria-label="Find candidates for my profile" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
             {profileMatching ? 'Matching your profile…' : 'Find matching researchers'} <ArrowRight size={15} aria-hidden="true" />
           </button>
