@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "candidates": [
+    {
+      "number": 528,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 490,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 331,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 400,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 627,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 660,
+      "disposition": "open/conflicting/outdated; selective audit required"
+    },
+    {
+      "number": 1433,
+      "disposition": "implemented and verified locally; CI pending"
+    }
+  ]
+}

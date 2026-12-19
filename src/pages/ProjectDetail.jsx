@@ -22,6 +22,8 @@ import StartupBuilder from '@/components/projects/StartupBuilder';
 import EyraProjectTwin from '@/components/eyra/EyraProjectTwin';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import EvidenceMatrixStudio from '@/components/projects/EvidenceMatrixStudio';
+import ScientificClaimInspector from '@/components/projects/ScientificClaimInspector';
+import ResearchQuestionBuilder from '@/components/projects/ResearchQuestionBuilder';
 import LiteratureReviewBuilder from '@/components/projects/LiteratureReviewBuilder';
 import ResearchProposalBuilder from '@/components/projects/ResearchProposalBuilder';
 import GrantProposalBuilder from '@/components/projects/GrantProposalBuilder';
@@ -759,6 +761,17 @@ Rules:
             savedPapers={savedPapers}
             onProjectSaved={acceptProjectSave}
             onPapersChanged={setSavedPapers}
+          />
+          <ScientificClaimInspector
+            project={project}
+            ownerId={ownerId}
+            papers={savedPapers}
+            onSaved={acceptProjectSave}
+          />
+          <ResearchQuestionBuilder
+            project={project}
+            ownerId={ownerId}
+            onSaved={acceptProjectSave}
           />
           <LiteratureReviewBuilder
             ownerId={ownerId}

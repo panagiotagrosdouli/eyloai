@@ -121,7 +121,7 @@ test('CLI rejects oversized and malformed UTF-8 input without printing raw data'
 });
 
 test('the published protocol example is executable and remains marked synthetic', async () => {
-  const protocol = await readFile(new URL('../docs/release/closed-beta-evaluation-protocol.md', import.meta.url), 'utf8');
+  const protocol = (await readFile(new URL('../docs/release/closed-beta-evaluation-protocol.md', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
   const example = protocol.match(/<<'JSON'\n([\s\S]+?)\nJSON\n/);
   assert.ok(example, 'protocol contains a runnable stdin fixture');
   const executed = run(example[1]);

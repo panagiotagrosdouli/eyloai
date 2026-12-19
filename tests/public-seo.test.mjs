@@ -6,7 +6,7 @@ import path from 'node:path';
 import { PUBLIC_SEO_ROUTES, publicSitemap, canonicalPublicUrl, PAGES_SITE, VERCEL_SITE } from '../src/lib/public-seo.mjs';
 import { writePublicDiscoveryAssets, publicPageHtml } from '../scripts/public-discovery-assets.mjs';
 
-const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 test('only explicit public destinations are indexed; aliases and private/auth paths are excluded', () => {
   assert.equal(PUBLIC_SEO_ROUTES.length, 11);
