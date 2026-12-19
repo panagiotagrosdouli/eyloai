@@ -534,7 +534,7 @@ Rules:
       </Link>
 
       {/* Header */}
-      <div className="premium-page-banner mb-6 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <header className="premium-page-banner premium-project-detail-header mb-8 grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0 w-full">
           <input
             id="project-title"
@@ -545,7 +545,7 @@ Rules:
             className="min-h-11 w-full text-base sm:text-3xl font-heading font-bold bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
             placeholder="Project title"
           />
-          <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <select
               id="project-status"
               aria-label="Project status"
@@ -562,35 +562,37 @@ Rules:
             </span>
           </div>
         </div>
-        <div className="flex min-w-0 w-full flex-wrap items-center gap-2">
-          <label htmlFor="project-public-query" className="w-full text-xs font-medium">Optional public research query<input id="project-public-query" type="search" maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" placeholder="Public keywords only" /><span className="block mt-1 text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
-          {analysisPaused && <p role="alert" className="text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
-          <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
-            className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-semibold text-primary">
-            Research journey
-          </Link>
-          <button
-            type="button"
-            onClick={runEyraAnalysis}
-            disabled={analyzing || analysisPaused}
-            aria-busy={analyzing}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
-          >
-            {analyzing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
-            {analyzing ? 'Analyzing...' : 'Run EYRA'}
-          </button>
-          <button
-            type="button"
-            onClick={saveProject}
-            disabled={saving || !!projectConflict}
-            aria-busy={saving}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors"
-          >
-            {saving ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={13} aria-hidden="true" />}
-            Save
-          </button>
+        <div className="flex min-w-0 w-full flex-col items-stretch gap-3">
+          <label htmlFor="project-public-query" className="w-full text-xs font-medium">Optional public research query<input id="project-public-query" type="search" maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" placeholder="Public keywords only" /><span className="mt-1 block leading-relaxed text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
+          <div className="flex flex-wrap items-center gap-2">
+            {analysisPaused && <p role="alert" className="w-full text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
+            <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
+              className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-semibold text-primary">
+              Research journey
+            </Link>
+            <button
+              type="button"
+              onClick={runEyraAnalysis}
+              disabled={analyzing || analysisPaused}
+              aria-busy={analyzing}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
+            >
+              {analyzing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
+              {analyzing ? 'Analyzing...' : 'Run EYRA'}
+            </button>
+            <button
+              type="button"
+              onClick={saveProject}
+              disabled={saving || !!projectConflict}
+              aria-busy={saving}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors"
+            >
+              {saving ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={13} aria-hidden="true" />}
+              Save
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
       {projectConflict && (
         <ProjectConflictRecovery
@@ -615,7 +617,7 @@ Rules:
       {loadError && <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} aria-hidden="true" /> Retry loading</button></div>}
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Project sections" className="premium-tabstrip flex items-center gap-1 border-b border-border/60 mb-6 overflow-x-auto">
+      <div role="tablist" aria-label="Project sections" className="premium-tabstrip premium-project-detail-tabs flex items-center gap-1 rounded-2xl border border-border/70 bg-card/50 p-1 mb-8 overflow-x-auto">
         {TABS.map(tab => {
           const Icon = tab.icon;
           return (
@@ -656,7 +658,7 @@ Rules:
           </div>
 
           {/* Project Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="premium-project-stats grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { label: 'Papers', value: savedPapers.length, icon: FileText, color: 'text-primary bg-primary/10' },
               { label: 'Researchers', value: savedResearchers.length, icon: Users, color: 'text-accent bg-accent/10' },
@@ -666,7 +668,7 @@ Rules:
             ].map(s => {
               const Icon = s.icon;
               return (
-                <div key={s.label} className="p-3.5 rounded-xl border border-border bg-card">
+                <div key={s.label} className="rounded-2xl border border-border bg-card p-4">
                   <div className={`w-7 h-7 rounded-lg ${s.color} flex items-center justify-center mb-2`}>
                     <Icon size={13} />
                   </div>
