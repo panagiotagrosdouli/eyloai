@@ -249,8 +249,8 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const finishPan = () => { dragRef.current = null; };
 
   return (
-    <div className="eylo-page">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="eylo-page premium-knowledge-graph max-w-7xl">
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading mt-2">Knowledge Graph</h1>
@@ -261,7 +261,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
         </button>
       </header>
 
-      <label className="mb-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={citationsOnly} onChange={event => { setCitationsOnly(event.target.checked); setSelectedNode(null); }} /> Citation Network only (recorded citation links)</label>
+      <label className="mb-8 flex min-h-11 max-w-3xl items-center gap-2 rounded-xl border border-border/70 bg-background/40 px-3 text-sm"><input type="checkbox" checked={citationsOnly} onChange={event => { setCitationsOnly(event.target.checked); setSelectedNode(null); }} /> Citation Network only (recorded citation links)</label>
       {graph.coverage.ambiguousSavedIdentities > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Withheld {graph.coverage.ambiguousSavedIdentities} ambiguous saved record identities in the loaded collections. Their links are not shown; refresh and review duplicate records.</p>}
       {graph.coverage.ambiguousCitationIdentities > 0 && <p role="status" className="mb-3 text-xs text-muted-foreground">Citation links involving {graph.coverage.ambiguousCitationIdentities} duplicate OpenAlex work identities were withheld. Review duplicate Library records.</p>}
       {partialNotice && <p role="status" className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">{partialNotice}</p>}
@@ -283,7 +283,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
       {!loading && graph.nodes.length > 0 && (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-3" aria-label="All loaded graph source coverage">
+          <div className="mb-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="All loaded graph source coverage">
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Saved publications</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.papers}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Saved researchers</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.researchers}</p></div>
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Projects</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.projects}</p></div>
@@ -293,7 +293,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             <div className="rounded-xl border border-border bg-card px-4 py-3"><p className="text-xs text-muted-foreground">Saved funding opportunities</p><p className="mt-1 text-xl font-semibold tabular-nums">{graph.coverage.opportunities || 0}</p></div>
           </div>
 
-          <section className="eylo-surface mb-4 p-4 sm:p-5" aria-label="Knowledge graph filters">
+          <section className="eylo-surface mb-6 rounded-2xl p-5 shadow-sm sm:p-6" aria-label="Knowledge graph filters">
             <label className="mb-4 block max-w-lg text-xs font-semibold">Project scope
               <select value={projectScope} onChange={event => { setProjectScope(event.target.value); setSelectedNode(null); setShowCrossProject(false); }} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
                 <option value="">All saved research</option>
@@ -340,13 +340,13 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             </section>
           )}
 
-          <section className="mb-4 space-y-2 rounded-xl border border-border bg-card p-4" aria-label="Export displayed graph structure">
+          <section className="mb-6 space-y-2 rounded-2xl border border-border/80 bg-card p-4 shadow-sm" aria-label="Export displayed graph structure">
             <h2 className="text-sm font-semibold">Portable graph structure</h2>
             <p className="text-xs text-muted-foreground">Export only the {drawnNodes.length} drawn nodes and {drawnEdges.length} drawn links. Original identifiers, labels, URLs, notes and file contents are excluded. Partial retrieval and canvas limits still apply. Relationships are sensitive; this is not guaranteed anonymous.</p>
             <button type="button" onClick={exportTopology} disabled={loading || Boolean(loadError) || !drawnNodes.length} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Export displayed topology JSON</button>
             {exportError && <p role="alert" className="text-xs">{exportError}</p>}
           </section>
-          <section className="eylo-surface overflow-hidden" aria-labelledby="graph-view-title">
+          <section className="eylo-surface overflow-hidden rounded-2xl shadow-sm" aria-labelledby="graph-view-title">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
               <div><h2 id="graph-view-title" className="text-sm font-semibold">Interactive source map</h2><p className="mt-1 text-xs text-muted-foreground">Select a node to inspect provenance. Drag the canvas to pan; use the controls to zoom.</p></div>
               <div className="flex gap-1">
@@ -381,8 +381,8 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             </div>
           </section>
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
-            <section className="eylo-surface p-4 sm:p-5" aria-labelledby="relationship-list-title">
+          <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
+            <section className="eylo-surface rounded-2xl p-5 shadow-sm sm:p-6" aria-labelledby="relationship-list-title">
               <div className="mb-3 flex items-center justify-between gap-3"><h2 id="relationship-list-title" className="text-sm font-semibold">Accessible relationship list</h2><span className="text-xs text-muted-foreground">{filtered.edges.length} links</span></div>
               {filtered.edges.length ? <ul className="max-h-80 space-y-1 overflow-y-auto">{filtered.edges.slice(0, 100).map(edge => {
                 const from = graph.nodes.find(node => node.id === edge.from);
@@ -392,7 +392,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
               {filtered.edges.length > 100 && <p className="mt-2 text-xs text-muted-foreground">Showing 100 relationship rows; use search or node filters to narrow the list.</p>}
             </section>
 
-            <aside className="eylo-surface p-4 sm:p-5" aria-labelledby="selected-node-title" aria-live="polite">
+            <aside className="eylo-surface rounded-2xl p-5 shadow-sm sm:p-6" aria-labelledby="selected-node-title" aria-live="polite">
               {selected ? <>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">{TYPE_LABELS[selected.type] || selected.type}</p>
                 <h2 id="selected-node-title" className="mt-2 break-words text-base font-semibold">{selected.label}</h2>
