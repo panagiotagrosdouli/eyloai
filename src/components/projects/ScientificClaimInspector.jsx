@@ -16,6 +16,13 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
     title: paper.title,
     abstract: paper.abstract,
     summary: paper.summary,
+    doi: paper.doi,
+    url: paper.url || paper.source_url,
+    year: paper.year,
+    text: paper.text,
+    findings: paper.findings,
+    peer_reviewed: paper.peer_reviewed,
+    full_text_available: paper.full_text_available,
   })), [papers]);
 
   const analyze = () => {
@@ -73,7 +80,9 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
       {report && (
         <div className="mt-4 space-y-3 rounded-lg border border-border p-3">
           <p className="text-sm"><strong>Status:</strong> {report.status}</p>
+          <p className="text-sm"><strong>Uncertainty:</strong> {report.uncertainty}</p>
           <ul className="space-y-2">{(report.checks || []).map(check => <li key={check.id} className="text-sm"><strong>{check.id}:</strong> {check.detail}</li>)}</ul>
+          {report.reproducibility && <p className="text-xs text-muted-foreground">{report.reproducibility.method} {report.reproducibility.limitations}</p>}
         </div>
       )}
     </section>
