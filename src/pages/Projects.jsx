@@ -248,8 +248,8 @@ function OwnedProjects({ user }) {
       )}
 
       <div className="relative mb-5 max-w-md">
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search loaded projects..." aria-label="Search loaded projects" className="w-full h-10 pl-10 pr-4 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
+        <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search loaded projects..." aria-label="Search loaded projects" className="w-full min-h-11 pl-10 pr-4 rounded-xl border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
       </div>
 
       {(error || loadError) && (
@@ -307,7 +307,7 @@ function OwnedProjects({ user }) {
                 onChange={e => setNewTitle(e.target.value)}
                 placeholder="Project title"
                 autoFocus
-                className="w-full h-11 px-4 rounded-xl border border-border bg-secondary/60 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40"
+                className="w-full h-11 px-4 rounded-xl border border-border bg-secondary/60 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/40"
               />
               <label htmlFor="new-project-goal" className="block text-sm font-medium text-foreground">Research goal <span aria-hidden="true">*</span></label>
               <textarea
@@ -318,7 +318,7 @@ function OwnedProjects({ user }) {
                 onChange={e => setNewGoal(e.target.value)}
                 placeholder="What is the goal of this project? EYRA will use this to generate intelligence, find funding, and suggest next steps."
                 rows={3}
-                className="w-full px-4 py-3 rounded-xl border border-border bg-secondary/60 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/40 resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-secondary/60 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/40 resize-none"
               />
               {(newMilestones || newTasks) && (
                 <>
