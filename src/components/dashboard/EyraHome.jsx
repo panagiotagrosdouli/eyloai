@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Bookmark, ChevronRight, FilePlus, Calendar, ListChecks, FolderOpen, Lightbulb, Loader2, Plus, Search, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Bookmark, ChevronRight, FolderOpen, Lightbulb, Loader2, Plus, Search, Zap } from 'lucide-react';
 import { buildUserProfile } from '@/lib/second-brain';
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
@@ -113,13 +113,10 @@ export default function EyraHome({ onSearch }) {
           {!eyraReady && !capabilitiesLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
           </aside>
         </section>
-        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {[
             {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
-            {title:'New document',href:'/documents/new',Icon:FilePlus},
             {title:'Saved research',href:'/library',Icon:Bookmark},
-            {title:'Tasks',href:'/life',Icon:ListChecks},
-            {title:'Calendar',href:'/calendar',Icon:Calendar},
             {title:'All tools',href:'/tools',Icon:Zap},
           ].map(({title,href,Icon}) => (
             <Link key={href} to={href} className="premium-quick-action flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
