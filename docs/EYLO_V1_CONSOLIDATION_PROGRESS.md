@@ -20,8 +20,15 @@ Branch: `integration/eylo-v1-consolidation`
 
 - Worktree baseline: clean on `integration/eylo-v1-consolidation` at `c2893cdd9a3ec45d90e49ba7bcd8e60d6559bde1`.
 - Locked npm dependencies restored with `npm ci`.
+- Latest `origin/main` fetched; it has the same merge-base and no branch-only divergence from the integration branch besides the two local consolidation commits.
 - The 14-object backend contract maps uniquely to 10 reviewed migration sources, and canonical local migration pins for those sources were refreshed and validated by focused tests.
 - Isolated local Supabase replay cannot start because Docker and the Supabase CLI are unavailable in this environment.
+- Zero-cost policy and free-tier architecture documents added.
+- EYRA provider resolver and local Ollama routing module added; OpenAI requires explicit `EYRA_AI_PROVIDER=openai`, and provider defaults to none.
+- Targeted provider, migration-contract and 77-product tests passed (37 tests).
+- Import check, typecheck, lint and production build passed locally.
+- Full Node test run: 3249 tests, 3160 passed, 89 failed. Failures include repository migration/fixture pin drift, Windows/Python/Docker assumptions, current workflow-text drift and accessibility/theme selectors; they are recorded as unresolved baseline evidence, not production authorization.
+- No production deployment or database migration performed.
 - Initial full unit run remains failing and is not treated as completion evidence; failures include environment/platform assumptions and pinned repository artifacts that require targeted investigation.
 - Production/deployment changes and live Supabase/Stripe operations require explicit authorization and isolated credentials.
 
