@@ -362,13 +362,15 @@ function OwnedSettings({ ownerId }) {
             <div className="grid sm:grid-cols-2 gap-2">
               {LANGUAGES.map(lang => (
                 <button
+                  type="button"
                   key={lang.code}
+                  aria-pressed={prefs.language === lang.code}
                   onClick={() => savePrefs({ language: lang.code })}
                   className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all ${prefs.language === lang.code ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}
                 >
                   <span className="text-lg">{lang.flag}</span>
                   <span className="text-sm font-medium text-foreground">{lang.label}</span>
-                  {prefs.language === lang.code && <Check size={13} className="text-primary ml-auto" />}
+                  {prefs.language === lang.code && <Check size={13} aria-hidden="true" className="text-primary ml-auto" />}
                 </button>
               ))}
             </div>
@@ -385,12 +387,12 @@ function OwnedSettings({ ownerId }) {
                   const Icon = t.icon;
                   const selected = prefs.theme === t.id;
                   return (
-                    <button key={t.id} onClick={() => savePrefs({ theme: t.id })}
+                    <button type="button" key={t.id} aria-pressed={selected} onClick={() => savePrefs({ theme: t.id })}
                       className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${selected ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}>
-                      <Icon size={20} className={selected ? 'text-primary' : 'text-muted-foreground'} />
+                      <Icon size={20} aria-hidden="true" className={selected ? 'text-primary' : 'text-muted-foreground'} />
                       <p className="text-xs font-semibold text-foreground">{t.label}</p>
                       <p className="text-[10px] text-muted-foreground text-center">{t.desc}</p>
-                      {selected && <Check size={11} className="text-primary" />}
+                      {selected && <Check size={11} aria-hidden="true" className="text-primary" />}
                     </button>
                   );
                 })}
@@ -400,7 +402,7 @@ function OwnedSettings({ ownerId }) {
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Accent Color</p>
               <div className="flex gap-3 flex-wrap">
                 {ACCENT_COLORS.map(c => (
-                  <button key={c.id} onClick={() => savePrefs({ accent: c.id })}
+                  <button type="button" key={c.id} aria-pressed={prefs.accent === c.id} onClick={() => savePrefs({ accent: c.id })}
                     className={`flex flex-col items-center gap-1.5 transition-all`}>
                     <div className={`w-9 h-9 rounded-xl ${c.class} ${prefs.accent === c.id ? 'ring-2 ring-offset-2 ring-offset-background ring-white/40 scale-110' : 'opacity-60 hover:opacity-100'} transition-all`} />
                     <span className="text-[10px] text-muted-foreground">{c.label}</span>
@@ -422,7 +424,7 @@ function OwnedSettings({ ownerId }) {
                 { id: 'balanced', label: 'Balanced', desc: 'Detailed with clear structure (default)' },
                 { id: 'detailed', label: 'Detailed', desc: 'In-depth analysis with full reasoning' },
               ].map(s => (
-                <button key={s.id} onClick={() => savePrefs({ ai_response_style: s.id })}
+                <button type="button" key={s.id} aria-pressed={prefs.ai_response_style === s.id} onClick={() => savePrefs({ ai_response_style: s.id })}
                   className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${prefs.ai_response_style === s.id ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}>
                   <div>
                     <p className="text-sm font-semibold text-foreground">{s.label}</p>
@@ -460,9 +462,9 @@ function OwnedSettings({ ownerId }) {
             <SectionHeader title="Voice Settings" desc="Choose how EYRA speaks to you." />
             <div className="space-y-2">
               {VOICE_STYLES.map(v => (
-                <button key={v.id} onClick={() => savePrefs({ voice_style: v.id })}
+                <button type="button" key={v.id} aria-pressed={prefs.voice_style === v.id} onClick={() => savePrefs({ voice_style: v.id })}
                   className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${prefs.voice_style === v.id ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}>
-                  <Volume2 size={15} className={prefs.voice_style === v.id ? 'text-primary' : 'text-muted-foreground'} />
+                  <Volume2 size={15} aria-hidden="true" className={prefs.voice_style === v.id ? 'text-primary' : 'text-muted-foreground'} />
                   <div>
                     <p className="text-sm font-semibold text-foreground">{v.label}</p>
                     <p className="text-xs text-muted-foreground">{v.desc}</p>
@@ -472,7 +474,7 @@ function OwnedSettings({ ownerId }) {
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground mt-4 flex items-center gap-1.5">
-              <Mic size={11} /> Hold the mic button in any EYRA input to speak. Voice is processed locally.
+              <Mic size={11} aria-hidden="true" /> Hold the mic button in any EYRA input to speak. Voice is processed locally.
             </p>
           </div>
         );
@@ -540,7 +542,7 @@ function OwnedSettings({ ownerId }) {
               {ACCESSIBILITY_MODES.map(m => {
                 const on = prefs.accessibility?.includes(m.id);
                 return (
-                  <button key={m.id} onClick={() => toggleAccessibility(m.id)}
+                  <button type="button" key={m.id} aria-pressed={on} onClick={() => toggleAccessibility(m.id)}
                     className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${on ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/30'}`}>
                     <Eye size={14} className={on ? 'text-primary' : 'text-muted-foreground'} />
                     <div>
@@ -674,7 +676,7 @@ function OwnedSettings({ ownerId }) {
           aria-label="Settings section"
           value={active}
           onChange={e => setActive(e.target.value)}
-          className="w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground focus:outline-none"
+          className="min-h-11 w-full px-3 py-2.5 rounded-xl border border-border bg-card text-base sm:text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
         >
           {SECTIONS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
@@ -687,9 +689,9 @@ function OwnedSettings({ ownerId }) {
             {SECTIONS.map(s => {
               const Icon = s.icon;
               return (
-                <button key={s.id} onClick={() => setActive(s.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-all ${active === s.id ? 'bg-primary/10 text-primary font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}>
-                  <Icon size={14} />
+                <button type="button" key={s.id} aria-pressed={active === s.id} onClick={() => setActive(s.id)}
+                  className={`min-h-11 w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${active === s.id ? 'bg-primary/10 text-primary font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}>
+                  <Icon size={14} aria-hidden="true" />
                   {s.label}
                 </button>
               );
