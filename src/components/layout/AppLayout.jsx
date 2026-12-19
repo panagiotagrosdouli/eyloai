@@ -172,7 +172,7 @@ export default function AppLayout() {
   const [eyraEntryUnavailable, setEyraEntryUnavailable] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
   const toolsRef = useRef(null);
