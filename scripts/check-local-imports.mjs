@@ -66,7 +66,9 @@ for (const file of await walk(sourceRoot)) {
 
 if (missing.length) {
   console.error(`Missing local imports (${missing.length}):`);
-  for (const item of missing) console.error(`- ${item.importer} -> ${item.specifier}`);
+  for (const item of missing) {
+    console.error(`- ${item.importer.split(path.sep).join('/')} -> ${item.specifier}`);
+  }
   process.exit(1);
 }
 

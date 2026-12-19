@@ -15,9 +15,13 @@ function run(t, { evidence = true, output = valid, exit = 0, remote = false } = 
   const envFile = join(dir, 'env');
   writeFileSync(envFile, 'EXISTING=unchanged\n');
   if (evidence) writeFileSync(join(dir, 'reviewed-migration-replay.json'), '{}');
-  writeFileSync(join(dir, 'supabase'), '#!/bin/sh\ncat "$MOCK_OUTPUT"\nprintf "private stderr sentinel" >&2\nexit '+exit+'\n', { mode: 0o700 });
+  if (process.platform === 'win32') {
+    writeFileSync(join(dir, 'supabase.cmd'), '@echo off\r\nset MOCK_OUTPUT=' + join(dir, 'output') + '\r\ntype \"%MOCK_OUTPUT%\"\r\necho private stderr sentinel 1>&2\r\nexit /b ' + exit + '\r\n');
+  } else {
+    writeFileSync(join(dir, 'supabase'), '#!/bin/sh\ncat "$MOCK_OUTPUT"\nprintf "private stderr sentinel" >&2\nexit '+exit+'\n', { mode: 0o700 });
+  }
   writeFileSync(join(dir, 'output'), output);
-  const env = { ...process.env, PATH: dir + delimiter + process.env.PATH, MOCK_OUTPUT: join(dir, 'output'), LOCAL_SUPABASE_PROJECT_DIR: dir, GITHUB_ENV: envFile };
+  const env = { ...process.env, NODE_NO_WARNINGS: '1', PATH: dir + delimiter + process.env.PATH, MOCK_OUTPUT: join(dir, 'output'), LOCAL_SUPABASE_PROJECT_DIR: dir, GITHUB_ENV: envFile };
   for (const key of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_PROJECT_REF', 'SUPABASE_DB_PASSWORD']) delete env[key];
   if (remote) env.SUPABASE_ACCESS_TOKEN = 'synthetic-remote';
   const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const workflow = readFileSync(new URL('../.github/workflows/build.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../.github/workflows/build.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const imports = workflow.split('  imports:\n')[1].split('  build:\n')[0];
 const build = workflow.split('  build:\n')[1];
 

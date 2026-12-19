@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 // Execute the actual exported capability client with only its React hook and
 // Vite alias imports replaced by inert test adapters. No network or credentials.
-const source = readFileSync(new URL('../src/lib/capabilities.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/lib/capabilities.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
   .replace(/^import \{ apiUrl \} from .*;\n/m, '')
   .replace(/^import \{ useEffect, useState \} from .*;\n/m, '');
 const runtime = await import('data:text/javascript,' + encodeURIComponent(
