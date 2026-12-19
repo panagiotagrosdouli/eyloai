@@ -347,6 +347,8 @@ function Editor({
       {row && (
         <form
           onSubmit={apply}
+          aria-label={config.title + " record editor"}
+          aria-busy={acting}
           className="space-y-4 rounded-xl border border-border bg-card p-4"
         >
           <fieldset disabled={busy || acting} className="min-w-0 space-y-4">
@@ -354,6 +356,7 @@ function Editor({
             <label className="block text-sm">
               Record title
               <input
+                id={"workbench-" + tool + "-title"}
                 required
                 className={input}
                 maxLength={160}
@@ -390,6 +393,7 @@ function Editor({
                   </span>
                 ) : type === "select" ? (
                   <select
+                    id={"workbench-" + tool + "-" + key}
                     className={input}
                     value={row[key]}
                     onChange={(e) => changeField(key, e.target.value)}
@@ -400,6 +404,7 @@ function Editor({
                   </select>
                 ) : type === "textarea" ? (
                   <textarea
+                    id={"workbench-" + tool + "-" + key}
                     rows={4}
                     className={input}
                     maxLength={key === "content" ? 20000 : 6000}
@@ -413,6 +418,7 @@ function Editor({
                   />
                 ) : (
                   <input
+                    id={"workbench-" + tool + "-" + key}
                     className={input}
                     type={
                       type === "date"
@@ -702,6 +708,7 @@ function Editor({
                 </label>
               ))}
               <button
+                type="button"
                 className={button}
                 disabled={busy || acting || Boolean(row) || formTarget.definition !== record.definition}
                 onClick={submitResponse}
@@ -714,9 +721,9 @@ function Editor({
         </article>
       ))}
       {acting && canAnalyseWorkbenchTool(tool) && (
-        <div className="flex items-center gap-3" role="status">
+        <div className="flex items-center gap-3" role="status" aria-live="polite">
           <span>Generating evidence-conscious EYRA analysis…</span>
-          <button className={button} onClick={() => controller.current?.abort()}>
+          <button type="button" className={button} onClick={() => controller.current?.abort()}>
             Cancel analysis
           </button>
         </div>
