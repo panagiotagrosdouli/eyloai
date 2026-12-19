@@ -455,7 +455,7 @@ function OwnedProjects({ user }) {
                     </span>
                   </div>
                 </Link>
-                <div className="premium-project-card-actions border-t border-border/60 px-5 pb-4 pt-3">
+                <div className="premium-project-card-actions flex items-center gap-2 border-t border-border/60 px-5 pb-4 pt-3">
                 <Link to={'/research-journey?project_id=' + encodeURIComponent(p.id)}
                   className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
                   Research journey
