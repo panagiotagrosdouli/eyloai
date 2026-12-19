@@ -289,7 +289,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
       </div>
 
       {/* Search */}
-      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-8 flex max-w-3xl flex-col gap-3 rounded-2xl border border-border/70 bg-card/60 p-3 shadow-sm sm:flex-row sm:items-end" aria-busy={loading}>
+      <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="mb-4 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end rounded-2xl border border-border/70 bg-card/60 p-3 shadow-sm" aria-busy={loading}>
         <div className="min-w-0 flex-1">
           <label htmlFor="funding-query" className="mb-2 block text-sm font-medium text-foreground">Research topic or project goal</label>
           <input
