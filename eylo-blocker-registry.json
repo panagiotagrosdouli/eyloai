@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "blockers": [
+    {
+      "id": "BLK-1",
+      "description": "hosted staging credentials/evidence",
+      "status": "EXTERNALLY BLOCKED"
+    },
+    {
+      "id": "BLK-2",
+      "description": "real external provider access",
+      "status": "EXTERNALLY BLOCKED"
+    },
+    {
+      "id": "BLK-3",
+      "description": "deployment authorization",
+      "status": "EXTERNALLY BLOCKED"
+    }
+  ]
+}

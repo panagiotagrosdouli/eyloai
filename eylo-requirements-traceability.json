@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "accepted_requirements": 0,
+  "total_requirements": 0,
+  "weighting": "accepted requirements / total requirements; inventory expansion pending",
+  "note": "No completion percentage is asserted until the canonical traceability inventory is complete."
+}

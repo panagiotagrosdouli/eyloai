@@ -1,0 +1,625 @@
+{
+  "schema_version": 1,
+  "scope": "canonical 77-product inventory",
+  "source": "src/lib/full-platform-readiness.mjs",
+  "product_count": 77,
+  "overall_readiness": "NO-GO",
+  "products": [
+    {
+      "id": "PDT-001",
+      "name": "EYLO Life",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-002",
+      "name": "EYLO Calendar",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-003",
+      "name": "EYLO Notes",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-004",
+      "name": "EYLO Spaces",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-005",
+      "name": "EYLO Memory",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-006",
+      "name": "EYLO Notifications",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-007",
+      "name": "EYLO Personal Dashboard",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-008",
+      "name": "EYLO Learn",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-009",
+      "name": "EYLO Study Planner",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-010",
+      "name": "EYLO Flashcards",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-011",
+      "name": "EYLO Quiz Generator",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-012",
+      "name": "EYLO Skills",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-013",
+      "name": "EYLO Career",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-014",
+      "name": "EYLO CV Builder",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-015",
+      "name": "EYLO Interview Simulator",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-016",
+      "name": "EYLO Files",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-017",
+      "name": "EYLO Create",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-018",
+      "name": "EYLO Document Editor",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-019",
+      "name": "EYLO Presentations",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-020",
+      "name": "EYLO Spreadsheets",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-021",
+      "name": "EYLO Universal Search",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-022",
+      "name": "EYLO Translate",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-023",
+      "name": "EYLO Knowledge Graph",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-024",
+      "name": "EYLO Agent",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-025",
+      "name": "EYLO Workflow Builder",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-026",
+      "name": "EYLO Automations",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-027",
+      "name": "EYLO Research Radar",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-028",
+      "name": "EYLO Voice",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-029",
+      "name": "EYLO Smart Import",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-030",
+      "name": "EYLO AI Verification",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-031",
+      "name": "EYLO Export Center",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-032",
+      "name": "EYLO Teams",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-033",
+      "name": "EYLO Meetings AI",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-034",
+      "name": "EYLO Connect",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-035",
+      "name": "EYLO Community",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-036",
+      "name": "EYLO Discover",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-037",
+      "name": "EYLO Studio",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-038",
+      "name": "EYLO Activity History",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-039",
+      "name": "EYLO Admin Operations",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-040",
+      "name": "EYLO Feature Health",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-041",
+      "name": "EYLO Auto-Save",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-042",
+      "name": "EYLO Self-Healing",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-043",
+      "name": "EYLO Offline",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-044",
+      "name": "EYLO Accessibility",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-045",
+      "name": "EYLO Onboarding",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-046",
+      "name": "EYLO Feedback",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-047",
+      "name": "EYLO AI Workspace Command Center",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-048",
+      "name": "Evidence Ledger",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-049",
+      "name": "Research Reproducibility Studio",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-050",
+      "name": "Research Collaboration Matcher",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-051",
+      "name": "Academic Writing Assistant",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-052",
+      "name": "Methodology Coach",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-053",
+      "name": "Peer Review Workspace",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-054",
+      "name": "Project Intelligence",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-055",
+      "name": "Knowledge Timeline",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-056",
+      "name": "Decision Workspace",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-057",
+      "name": "Research-to-Product Studio",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-058",
+      "name": "Research Intelligence",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-059",
+      "name": "Thesis Studio",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-060",
+      "name": "Experiment Lab",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-061",
+      "name": "Business Intelligence",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-062",
+      "name": "Literature Review Studio",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-063",
+      "name": "Citation Network",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-064",
+      "name": "Research Ethics",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-065",
+      "name": "Scientific Figures",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-066",
+      "name": "Research Journal",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-067",
+      "name": "Academic Supervisor",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-068",
+      "name": "Conference Hub",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-069",
+      "name": "Publication Tracker",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-070",
+      "name": "Research Budget",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-071",
+      "name": "Smart Forms",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-072",
+      "name": "Survey Analytics",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-073",
+      "name": "Data Catalog",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-074",
+      "name": "Project Templates",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-075",
+      "name": "Time Tracker",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-076",
+      "name": "API & Developer Hub",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    },
+    {
+      "id": "PDT-077",
+      "name": "Institutional Portal",
+      "implementation": "NOT STARTED",
+      "verification": "NOT STARTED",
+      "acceptance": "NOT STARTED",
+      "canonical_product_name": true
+    }
+  ]
+}

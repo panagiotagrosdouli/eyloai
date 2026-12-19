@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "innovations": [
+    {
+      "name": "Scientific Claim Inspector",
+      "status": "LOCALLY VERIFIED",
+      "commit": "ea7efe5a"
+    }
+  ]
+}
