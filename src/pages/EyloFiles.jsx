@@ -215,7 +215,7 @@ function OwnedEyloFiles({ ownerId }) {
         <div className="flex flex-wrap gap-2">
           <Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary"><Plus size={16} aria-hidden="true" />Create a document</Link>
           <button type="button" onClick={() => chooseUpload()} disabled={loading || Boolean(busyId)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
-            {busyId === 'new' ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+            {busyId === 'new' ? <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
             Add a file
           </button>
         </div>
@@ -234,12 +234,12 @@ function OwnedEyloFiles({ ownerId }) {
         <label className="relative min-w-0 flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">Search files</span>
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search file names and notes" className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search file names and notes" className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
         </label>
-        <button type="button" onClick={() => { if (!operationRef.current) void load(); }} disabled={loading || Boolean(busyId)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" />Refresh</button>
+        <button type="button" onClick={() => { if (!operationRef.current) void load(); }} disabled={loading || Boolean(busyId)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary disabled:opacity-50"><RefreshCw size={15} className={loading ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button>
       </div>
 
-      {loading ? <div role="status" className="grid min-h-40 place-items-center text-sm text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Loading your private files…</span></div>
+      {loading ? <div role="status" aria-live="polite" className="grid min-h-40 place-items-center text-sm text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Loading your private files…</span></div>
         : visibleFiles.length === 0 ? <section className="rounded-2xl border border-dashed border-border px-5 py-12 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-muted-foreground"><FolderOpen size={22} aria-hidden="true" /></div>
           <h2 className="mt-4 text-lg font-semibold">{search ? 'No matching files' : 'Your file workspace is ready'}</h2>
@@ -254,12 +254,12 @@ function OwnedEyloFiles({ ownerId }) {
               <button type="button" onClick={() => void removeFile(file)} disabled={loading || Boolean(busyId)} aria-label={`Delete ${file.name} and all versions`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button>
             </div>
 
-            <label className="mt-4 block text-xs font-medium text-muted-foreground">File note
-              <textarea rows={2} maxLength={2000} value={descriptionDrafts[file.id] ?? file.description ?? ''} onChange={event => setDescriptionDrafts(current => ({ ...current, [file.id]: event.target.value }))} className="mt-1 w-full resize-y rounded-lg border border-border bg-background p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            <label htmlFor={"file-note-" + file.id} className="mt-4 block text-xs font-medium text-muted-foreground">File note
+              <textarea id={"file-note-" + file.id} rows={2} maxLength={2000} value={descriptionDrafts[file.id] ?? file.description ?? ''} onChange={event => setDescriptionDrafts(current => ({ ...current, [file.id]: event.target.value }))} className="mt-1 min-h-11 w-full resize-y rounded-lg border border-border bg-background p-3 text-base sm:text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
             </label>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <label className="flex min-h-10 items-center gap-2 text-xs text-muted-foreground">Project
-                <select value={file.project_id || ''} onChange={event => void updateFile(file, { project_id: event.target.value || null })} disabled={loading || Boolean(busyId) || !projects.length} aria-label={`Link ${file.name} to a project`} className="min-h-10 max-w-52 rounded-lg border border-border bg-background px-2 text-sm text-foreground">
+                <select value={file.project_id || ''} onChange={event => void updateFile(file, { project_id: event.target.value || null })} disabled={loading || Boolean(busyId) || !projects.length} aria-label={`Link ${file.name} to a project`} className="min-h-11 max-w-52 rounded-lg border border-border bg-background px-2 text-base sm:text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
                   <option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}
                 </select>
               </label>
