@@ -5,7 +5,8 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 
 test('EYLO has a recognisable research trail rather than an AI-only promise', () => {
   const landing = read('pages/Landing.jsx');
-  assert.match(landing,/RESEARCH · AI · PROJECTS/);
+  assert.match(landing,/Evidence to action/);
+  assert.match(landing,/EvidenceJourneyNav/);
   assert.match(landing,/Your research,/);
   assert.match(landing,/all in one place/);
   assert.match(landing,/Find papers\. Connect ideas\. Move research forward\./);
@@ -41,7 +42,7 @@ test('getting started keeps the same public brand palette in both themes',()=>{
 test('research Home does not call unverified indexed records verified',()=>{
   const home=read('components/dashboard/EyraHome.jsx');
   assert.doesNotMatch(home,/Search verified research sources/);
-  assert.match(home,/Explore source-linked academic records/);
-  assert.match(home,/Always check the original papers/);
-  assert.match(home,/EYRA can help with follow-up questions when available/);
+  assert.match(home,/Start with a question/);
+  assert.match(home,/Check the original papers before drawing conclusions/);
+  assert.match(home,/EYRA.*may be unavailable/);
 });

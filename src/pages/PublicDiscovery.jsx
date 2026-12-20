@@ -19,6 +19,7 @@ import { publicationTypeLabel } from '@/lib/publication-type-label';
 import GuidedSearch, { normalizeDiscoveryRequest } from '@/components/discovery/GuidedSearch';
 import BrandLogo from '@/components/brand/BrandLogo';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
+import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
 
 function EmptyState({ children }) {
@@ -392,7 +393,9 @@ export default function PublicDiscovery() {
         {!initialQuery && (
           <section className="premium-public-search mx-auto max-w-5xl py-8 text-center sm:py-12">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evidence discovery</p>
-            <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-.055em] text-[var(--company-muted)] sm:text-6xl">Explore science with confidence.</h1>
+            <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-.055em] text-[var(--company-muted)] sm:text-6xl">Find evidence for a question.</h1>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search source-linked publications, then open the original record and decide what to use.</p>
+            <EvidenceJourneyNav current="Find evidence" className="mt-6 text-left" />
             <div className="mx-auto mt-8 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
               <Link to="/search" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition hover:border-primary/40">
                 <BookOpen className="mb-3 text-primary" size={22} /><span className="block text-base font-bold">Papers</span>
