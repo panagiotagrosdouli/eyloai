@@ -2,9 +2,31 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-19T10:45:44.143Z",
+  "retrieved_at": "2026-12-20T10:48:58.331Z",
   "provider_delay_hours": 24,
   "items": [
+    {
+      "id": "remotive-2091138",
+      "title": "Senior React Full-stack Developer",
+      "organization": "Lemon.io",
+      "country": "USA, Canada, South Africa, Morocco, Europe, APAC, Latin America (LATAM), Western Asia (Middle East)",
+      "description": "Lemon.io helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest. We’ve been doing this since 2015, and more than 1,500 companies have hired engineers through us. What you get Competitive rate, based on your seniority and skills We find the projects. No client hunting or rate negotiations. We match you manually based on your skills and preferences. Flexible schedule. Work async or with a small overlap with the team’s hours. No micromanagement, no screen trackers Direct work with clients, most of them with technical backgrounds Ongoing support from your application through every project, plus a community of engineers from 75+ countries Who we’re looking for Senior Node & React Developers with: 5+ years of software development experience Relevant commercial experience, meeting one of these combinations: React.js: 3+ years, Node.js: 5+ years React.js: 5+ years, Node.js: 3+ years 2+ years of commercial experience with Next.js Expertise in TypeScript, AWS and AI-assisted coding is a must. Other requirements: You own problems end-to-end: you identify the issue, design and build the solution, and ship it to producti",
+      "salary": "",
+      "category": "Software Development",
+      "job_type": "full_time",
+      "published_at": "2026-12-18T17:17:18",
+      "deadline": "",
+      "source": "Remotive",
+      "source_url": "https://remotive.com/remote-jobs/software-development/senior-react-full-stack-developer-2091138",
+      "work_arrangement": "Remote",
+      "review_flags": [],
+      "location_scope": "restricted",
+      "eligible_regions": [
+        "europe",
+        "usa",
+        "other"
+      ]
+    },
     {
       "id": "remotive-2091220",
       "title": "Relentlessly Curious Payments Operations Specialist",
