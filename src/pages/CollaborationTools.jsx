@@ -8,7 +8,7 @@ import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs"
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions, prepareSupervisionAttempt } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
 import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
-import { requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
+import { directoryProfilePatch, requireDirectoryReceipt, requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -118,6 +118,14 @@ function Workspace({ tool, ownerId }) {
         }),
       );
       const next = Object.fromEntries(results);
+      // The visible member list can be capped before it reaches our own profile.
+      if (tool === "connect" && !next.eylo_directory.some(row => row.user_id === ownerId)) {
+        const { data: own, error } = await requireSupabase().from("eylo_directory")
+          .select("*").eq("user_id", ownerId).maybeSingle();
+        if (error) throw error;
+        if (own && own.user_id !== ownerId) throw new Error("Directory profile could not be verified.");
+        if (own) next.eylo_directory = [...next.eylo_directory, own];
+      }
       if (tool === "peer-review")
         next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
@@ -132,10 +140,8 @@ function Workspace({ tool, ownerId }) {
         const profile = next.eylo_directory?.find(
           (r) => r.user_id === session.user.id,
         );
-        if (profile) {
-          setName(profile.display_name);
-          setAbout(profile.about);
-        }
+        setName(profile?.display_name ?? "");
+        setAbout(profile?.about ?? "");
       }
     } catch (f) {
       if (alive.current && epoch === loadEpoch.current) {
@@ -196,6 +202,7 @@ function Workspace({ tool, ownerId }) {
   const perform = async (action, message) => {
     if (mutationRef.current || loadingRef.current || pagingRef.current) return;
     mutationRef.current = true;
+    setNotice("");
     setBusy(true);
     setError("");
     try {
@@ -270,6 +277,7 @@ function Workspace({ tool, ownerId }) {
       if (rows?.length !== 1 || rows[0].id !== row.id) throw new Error("Delete was not confirmed.");
     }, "Record deleted.");
   };
+  const ownProfile = data.eylo_directory?.find(row => row.user_id === ownerId);
   const directory = (data.eylo_directory || []).filter(
       (p) => p.user_id !== user?.id && p.visible,
     ),
@@ -379,6 +387,7 @@ function Workspace({ tool, ownerId }) {
         <button className={button} disabled={busy || loadingOlderPosts} onClick={() => {
           if (tool === "peer-review" && review && !window.confirm("Reload saved records and close the review editor? Copy unsaved feedback first.")) return;
           if (tool === "peer-review") { setReview(null); setReviewPaused(false); }
+          setNotice("");
           void load();
         }}>
           Reload workspace
@@ -401,7 +410,7 @@ function Workspace({ tool, ownerId }) {
                     ]),
                   ),
                   coverage:
-                    "Up to1000 visible recent rows per collection; only your authored records exported.",
+                    "Only your authored records from loaded pages are included. Older records may be missing.",
                 },
                 null,
                 2,
@@ -423,6 +432,9 @@ function Workspace({ tool, ownerId }) {
                   Publishing makes this name and bio visible to signed-in EYLO
                   users. Your private projects and Notes are not shared.
                 </p>
+                <p className="text-sm">{ownProfile?.visible
+                  ? "Your profile is published. Hiding it discards unsaved edits."
+                  : "Your profile is hidden."}</p>
                 <label className="block text-sm">
                   Display name
                   <input
@@ -446,7 +458,7 @@ function Workspace({ tool, ownerId }) {
                     <button
                       key={String(visible)}
                       className={button}
-                      disabled={!name.trim()}
+                      disabled={visible ? !name.trim() : !ownProfile?.visible}
                       onClick={() => {
                         if (
                           visible &&
@@ -457,31 +469,14 @@ function Workspace({ tool, ownerId }) {
                           return;
                         void perform(
                           async () => {
-                            const old = (data.eylo_directory || []).find(
-                              (r) => r.user_id === user.id,
-                            );
-                            const query = old
-                              ? requireSupabase()
-                                  .from("eylo_directory")
-                                  .update({
-                                    display_name: name,
-                                    about,
-                                    visible,
-                                  })
-                                  .eq("user_id", user.id)
-                              : requireSupabase()
-                                  .from("eylo_directory")
-                                  .insert({
-                                    user_id: user.id,
-                                    display_name: name,
-                                    about,
-                                    visible,
-                                  });
-                            const { data: confirmed, error } = await query.select("user_id,visible").maybeSingle();
+                            const patch = directoryProfilePatch(visible, name, about, ownProfile);
+                            const table = requireSupabase().from("eylo_directory");
+                            const query = ownProfile
+                              ? table.update(patch).eq("user_id", ownerId).eq("updated_date", ownProfile.updated_date)
+                              : table.insert({ user_id: ownerId, ...patch });
+                            const { data: confirmed, error } = await query.select("user_id,visible,display_name,about").maybeSingle();
                             if (error) throw error;
-                            if (confirmed?.user_id !== ownerId || confirmed.visible !== visible) {
-                              throw new Error("The database did not confirm the directory profile change.");
-                            }
+                            requireDirectoryReceipt(confirmed, ownerId, patch);
                           },
                           visible
                             ? "Directory profile published."

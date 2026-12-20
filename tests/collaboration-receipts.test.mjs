@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from '../src/lib/collaboration-receipts.mjs';
+import { directoryProfilePatch, requireDirectoryReceipt, requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from '../src/lib/collaboration-receipts.mjs';
 
 const member = {id:'membership-a',team_id:'team-a',user_id:'member-a',role:'member'};
 test('team role changes require the exact membership, team, user and requested role',()=>{
@@ -53,4 +53,24 @@ test('inherited or accessor-backed receipt identity and payload fields never con
  assert.throws(()=>requireTeamRoleReceipt(Object.create({...member,role:'admin'}),member,'admin'),/could not be verified/);
  assert.throws(()=>requireTeamRemovalReceipt({removed:true,team_id:member.team_id,user_id:member.user_id},Object.create(member)),/could not be verified/);
  assert.equal(touched,0);
+});
+
+test('directory publication confirms the exact owner, consent, name and bio', () => {
+  const patch = directoryProfilePatch(true, ' Ana ', 'Researcher', null);
+  const row = { user_id: 'a', display_name: 'Ana', about: 'Researcher', visible: true };
+  assert.equal(requireDirectoryReceipt(row, 'a', patch), row);
+  for (const mismatch of [{user_id:'b'}, {visible:false}, {display_name:'Other'}, {about:'Old'}]) {
+    assert.throws(() => requireDirectoryReceipt({...row,...mismatch}, 'a', patch));
+  }
+  assert.throws(() => directoryProfilePatch(true, ' ', '', null));
+});
+
+test('hiding never saves draft fields and requires a versioned published profile', () => {
+  const profile = {visible:true, updated_date:'2026-12-01T00:00:00Z'};
+  const patch = directoryProfilePatch(false, '', 'unsaved text', profile);
+  assert.deepEqual(patch, {visible:false});
+  assert.throws(() => directoryProfilePatch(false, '', '', null));
+  assert.throws(() => directoryProfilePatch(false, '', '', {visible:true}));
+  assert.throws(() => requireDirectoryReceipt({user_id:'a', visible:true}, 'a', patch));
+  assert.ok(requireDirectoryReceipt({user_id:'a', visible:false}, 'a', patch));
 });

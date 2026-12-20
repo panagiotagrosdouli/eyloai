@@ -38,8 +38,8 @@ test('peer review note selection verifies the authenticated account at the entit
   const perform = source.slice(source.indexOf("const perform ="), source.indexOf("const insert ="));
   assert.ok(perform.indexOf("session.user.id !== ownerId") < perform.indexOf("await action()"));
   assert.match(perform, /!alive\.current \|\| session\.user\.id !== ownerId \|\| user\?\.id !== ownerId/);
-  assert.match(source, /query\.select\("user_id,visible"\)\.maybeSingle\(\)/);
-  assert.match(source, /confirmed\?\.user_id !== ownerId \|\| confirmed\.visible !== visible/);
+  assert.match(source, /query\.select\("user_id,visible,display_name,about"\)\.maybeSingle\(\)/);
+  assert.match(source, /requireDirectoryReceipt\(confirmed, ownerId, patch\)/);
 });
 
 
