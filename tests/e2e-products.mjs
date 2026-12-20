@@ -1,3 +1,4 @@
+import { viteCli } from './fixtures/vite-cli.mjs';
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -124,7 +125,7 @@ async function capture(name) {
 }
 const build = spawn(
   process.execPath,
-  ["node_modules/vite/bin/vite.js", "build", "--outDir", out],
+  [viteCli, "build", "--outDir", out],
   {
     env: {
       ...process.env,
@@ -146,7 +147,7 @@ if (exit !== 0)
 server = spawn(
   process.execPath,
   [
-    "node_modules/vite/bin/vite.js",
+    viteCli,
     "preview",
     "--outDir",
     out,

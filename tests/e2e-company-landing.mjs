@@ -1,3 +1,4 @@
+import { viteCli } from './fixtures/vite-cli.mjs';
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -43,7 +44,7 @@ try {
   const build = spawn(
     process.execPath,
     [
-      "node_modules/vite/bin/vite.js",
+      viteCli,
       "build",
       "--outDir",
       out,
@@ -59,7 +60,7 @@ try {
   server = spawn(
     process.execPath,
     [
-      "node_modules/vite/bin/vite.js",
+      viteCli,
       "preview",
       "--outDir",
       out,
