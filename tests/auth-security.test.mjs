@@ -207,3 +207,10 @@ test('all authored protected routes support a safe login return, including roadm
     assert.equal(getSafeRedirect(destination), '/home');
   }
 });
+
+test('login returns preserve encoded search terms and reject normalized landing paths', () => {
+  const path = '/search?q=soil%26water%23field%2Btest#results';
+  assert.equal(getSafeRedirect(path), path);
+  assert.equal(getSafeRedirect('/projects/..'), '/home');
+  assert.equal(getSafeRedirect('/notes/%2e%2e?source=other'), '/home');
+});

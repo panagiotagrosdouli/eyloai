@@ -4,6 +4,7 @@ import { removeDirectoryState } from "../product-directory-state.mjs";
 import { masterRoadmapStorageKey } from "../master-development-roadmap.mjs";
 const OWNER = "eylo:legacy-private-cache-owner:v1";
 const LEGACY_PREFIXES = [
+  "eyra_briefing_",
   "eyra_future_me_",
   "eyra_twin_v2_",
   "eyra_daily_missions_",
@@ -34,6 +35,17 @@ export function clearDeletedOwnerBrowserData(local, session, userId) {
   local.removeItem(catalogKey);
   local.removeItem(masterRoadmapStorageKey(userId));
   local.removeItem("eylo:offline:v1:" + userId);
+  local.removeItem("eylo:onboarding-skipped:" + userId);
+  const owner = encodeURIComponent(userId);
+  const missionPrefixes = [
+    "eylo_mission_completed_v2_" + owner + "_",
+    "eyra_missions_done_" + owner + "_",
+    "eyra_daily_missions_" + owner + "_",
+  ];
+  for (let index = local.length - 1; index >= 0; index--) {
+    const key = local.key(index);
+    if (missionPrefixes.some(prefix => key?.startsWith(prefix))) local.removeItem(key);
+  }
   removeDirectoryState(userId, local);
   clearDeletedDiscoveryBrowserData(local, userId);
   const conversationKey = `eyra:conversation:v3:${encodeURIComponent(userId)}`;

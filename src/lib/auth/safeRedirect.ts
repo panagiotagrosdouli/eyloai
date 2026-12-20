@@ -1,7 +1,6 @@
 const FALLBACK_PATH = '/home';
 
 const ALLOWED_PREFIXES = [
-  '/',
   '/home',
   '/workspace/careers',
   '/workspace/search',
@@ -75,7 +74,10 @@ export function getSafeRedirect(
 ): string {
   if (!candidate) return fallback;
 
-  const decoded = decodeCandidate(candidate.trim());
+  // Preserve encoded search delimiters after decoding the outer login URL.
+  const raw = candidate.trim();
+  const boundary = raw.search(/[?#]/);
+  const decoded = decodeCandidate(boundary < 0 ? raw : raw.slice(0, boundary));
   if (!decoded) return fallback;
   if (!decoded.startsWith('/') || decoded.startsWith('//')) return fallback;
   // Authentication must return to a known application workflow, not the public landing.
@@ -85,12 +87,12 @@ export function getSafeRedirect(
   if (decoded.includes('\\')) return fallback;
 
   try {
-    const parsed = new URL(decoded, 'https://eylo.local');
+    const parsed = new URL(decoded + (boundary < 0 ? '' : raw.slice(boundary)), 'https://eylo.local');
     if (parsed.origin !== 'https://eylo.local') return fallback;
 
     const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
     const allowed = ALLOWED_PREFIXES.some((prefix) =>
-      prefix === '/' ? parsed.pathname === '/' : parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`),
+      parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`),
     );
 
     return allowed ? path : fallback;
