@@ -22,6 +22,41 @@ export function normalizeManualTimeEntry(input = {}) {
   };
 }
 
+export function verifyNewTimeEntry(row, expected) {
+  const sameInstant = (actual, wanted) => wanted === null
+    ? actual === null
+    : Date.parse(actual) === Date.parse(wanted);
+  if (!row?.id || !expected.user_id || row.user_id !== expected.user_id
+    || row.description !== expected.description || row.project_id !== expected.project_id
+    || row.life_task_id !== expected.life_task_id
+    || !sameInstant(row.started_at, expected.started_at) || !sameInstant(row.ended_at, expected.ended_at)
+    || (row.timer_revision !== undefined && row.timer_revision !== 0)
+    || (row.pause_intervals !== undefined && (!Array.isArray(row.pause_intervals) || row.pause_intervals.length))) {
+    throw new Error('Time entry save could not be verified. Reload before retrying.');
+  }
+}
+
+// A civil day can begin after midnight. Resolve report boundaries separately
+// from manual times, where a nonexistent local instant must remain an error.
+function reportDayStart(day, timezone) {
+  const utc = Date.parse(fromDatetimeLocal(day + 'T00:00', 'UTC'));
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const dateAt = instant => {
+    const parts = Object.fromEntries(format.formatToParts(instant).map(p => [p.type, p.value]));
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  };
+  let lo = utc - 86400000;
+  let hi = utc + 86400000;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (dateAt(mid) < day) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
 export function isTimeEntryPaused(entry) {
   return entry?.ended_at == null && entry?.pause_intervals?.at(-1)?.ended_at === null;
 }
@@ -68,8 +103,8 @@ export function summarizeTimeEntries(entries, { now = new Date(), timezone = 'UT
   const mondayOffset = (day + 6) % 7;
   const weekWall = new Date(todayWall - mondayOffset * 86_400_000);
   const weekKey = `${String(weekWall.getUTCFullYear()).padStart(4, '0')}-${String(weekWall.getUTCMonth() + 1).padStart(2, '0')}-${String(weekWall.getUTCDate()).padStart(2, '0')}`;
-  const weekStart = Date.parse(fromDatetimeLocal(`${weekKey}T00:00`, timezone));
-  const todayStart = Date.parse(fromDatetimeLocal(`${todayKey}T00:00`, timezone));
+  const weekStart = reportDayStart(weekKey, timezone);
+  const todayStart = reportDayStart(todayKey, timezone);
   const groups = new Map();
   let todaySeconds = 0;
   let weekSeconds = 0;
@@ -176,13 +211,13 @@ export function createTimeReport(entries, { fromDate = '', toDate = '', timezone
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate || '') || !/^\d{4}-\d{2}-\d{2}$/.test(toDate || '')) {
     throw new Error('Choose valid report dates.');
   }
-  const start = Date.parse(fromDatetimeLocal(`${fromDate}T00:00`, timezone));
+  const start = reportDayStart(fromDate, timezone);
   // Validate the final date before advancing it; Date normalizes impossible dates.
-  fromDatetimeLocal(`${toDate}T00:00`, timezone);
+  fromDatetimeLocal(toDate + 'T00:00', 'UTC');
   if (fromDate > toDate) throw new Error('Report end date must be on or after its start date.');
   const nextDay = new Date(`${toDate}T00:00:00Z`);
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-  const end = Date.parse(fromDatetimeLocal(`${nextDay.toISOString().slice(0, 10)}T00:00`, timezone));
+  const end = reportDayStart(nextDay.toISOString().slice(0, 10), timezone);
   const rows = (entries || []).map(entry => ({ entry, seconds: trackedSecondsWithin(entry, start, Math.min(end, now), now) })).filter(row => row.seconds > 0);
   const groups = new Map();
   for (const row of rows) {

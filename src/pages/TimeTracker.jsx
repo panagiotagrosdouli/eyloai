@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { durationSeconds, createTimeReport, exportTimeReportCsv, isTimeEntryPaused, transitionTimeEntry, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries } from '@/lib/time-tracker-data.mjs';
+import { verifyNewTimeEntry, durationSeconds, createTimeReport, exportTimeReportCsv, isTimeEntryPaused, transitionTimeEntry, exportTimeEntriesCsv, loadAllTimeEntries, normalizeManualTimeEntry, summarizeTimeEntries } from '@/lib/time-tracker-data.mjs';
 import { Download, LoaderCircle, Play, Pause, Plus, Square, Timer, Trash2 } from 'lucide-react';
 
 const timezoneNow = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -106,11 +106,13 @@ export default function TimeTracker() {
       if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
       const description = form.description.trim();
       if (!description || description.length > 500) throw new Error('Describe what you are working on (1–500 characters).');
-      const { data, error: insertError } = await requireSupabase().from('time_entries').insert({
+      const payload = {
         user_id: session.user.id, description, project_id: form.project_id || null,
         life_task_id: form.life_task_id || null, started_at: new Date().toISOString(), ended_at: null,
-      }).select('*').single();
+      };
+      const { data, error: insertError } = await requireSupabase().from('time_entries').insert(payload).select('*').single();
       if (insertError) throw insertError;
+      verifyNewTimeEntry(data, payload);
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Timer start canceled because your account changed.');
       setEntries(previous => [data, ...previous]); setForm(emptyForm()); setSuccess('Timer started.');
@@ -141,9 +143,10 @@ export default function TimeTracker() {
     try {
       const session = await getUsableSession({ required: true, validate: true });
       if (session.user.id !== ownerId || currentOwnerRef.current !== ownerId) throw new Error('The signed-in account changed.');
-      const payload = normalizeManualTimeEntry({ ...manual, timezone });
-      const { data, error: insertError } = await requireSupabase().from('time_entries').insert({ ...payload, user_id: session.user.id }).select('*').single();
+      const payload = { ...normalizeManualTimeEntry({ ...manual, timezone }), user_id: session.user.id };
+      const { data, error: insertError } = await requireSupabase().from('time_entries').insert(payload).select('*').single();
       if (insertError) throw insertError;
+      verifyNewTimeEntry(data, payload);
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Manual entry save canceled because your account changed.');
       setEntries(previous => [data, ...previous].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)));
@@ -162,7 +165,7 @@ export default function TimeTracker() {
       const { data, error: deleteError } = await requireSupabase().from('time_entries').delete()
         .eq('id', entry.id).eq('user_id', session.user.id).select('id');
       if (deleteError) throw deleteError;
-      if (!data?.length) throw new Error('Time entry not found or access denied.');
+      if (data?.length !== 1 || data[0]?.id !== entry.id) throw new Error('Time entry deletion could not be verified. Reload before retrying.');
       const current = await getUsableSession({ required: true, validate: true });
       if (current.user.id !== session.user.id || currentOwnerRef.current !== ownerId) throw new Error('Delete canceled because your account changed.');
       setEntries(previous => previous.filter(item => item.id !== entry.id)); setSuccess('Time entry deleted.');
