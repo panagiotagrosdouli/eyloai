@@ -19,7 +19,7 @@ import { trackActivatedReturn } from '@/lib/product-analytics';
 import { useAuth } from '@/lib/AuthContext';
 import { contextualToolPath } from '@/lib/product-destinations.mjs';
 import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
-import { filterToolGroups } from '@/lib/tool-directory-search.mjs';
+import { RESEARCH_STEPS, filterToolGroups } from '@/lib/tool-directory-search.mjs';
 
 // Keep primary destinations stable and human-readable; secondary workflows live in All tools.
 const PRIMARY_NAV = [
@@ -130,6 +130,34 @@ const FEATURED_TOOL_PATHS = new Set([
 const FEATURED_TOOL_GROUPS = TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
+
+function FinderGuide({ groups, query, onNavigate }) {
+  const { pathname } = useLocation();
+  const count = groups.reduce((sum, group) => sum + group.items.length, 0);
+  return (
+    <>
+      <p role="status" aria-atomic="true" className="mt-2 text-sm text-muted-foreground">
+        {query.trim() && (count ? count + (count === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try a shorter search or choose a step below.')}
+      </p>
+      {(!query.trim() || !count) && (
+        <details className="text-sm">
+          <summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold text-primary focus-visible:outline focus-visible:outline-2">Research steps</summary>
+          <ol>
+            {RESEARCH_STEPS.map(([step, action, path]) => (
+              <li key={step}>
+                <Link to={contextualToolPath(path, pathname)} onClick={onNavigate}
+                  className="flex min-h-11 flex-col justify-center rounded-lg px-2 py-1 hover:bg-secondary focus-visible:outline focus-visible:outline-2">
+                  <strong>{step}</strong>
+                  <span className="text-xs text-muted-foreground">{action}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
+  );
+}
 
 function ToolLink({ item, active, onNavigate = undefined }) {
   const Icon = item.icon;
@@ -338,11 +366,12 @@ export default function AppLayout() {
                   <label className="relative block">
                     <span className="sr-only">Search EYLO tools</span>
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="What do you want to do?…"
+                    <input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="What do you want to do?…"
                       className="min-h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10" />
                   </label>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
                    <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto pr-1">
+                    <FinderGuide groups={menuGroups} query={toolQuery} onNavigate={closeMobileNavigation} />
                     {menuGroups.map(group => (
                       <section key={group.section}>
                         <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
@@ -350,7 +379,6 @@ export default function AppLayout() {
                       </section>
                     ))}
                   </div>
-                  {!menuGroups.length && <p className="py-8 text-center text-sm text-muted-foreground">No tool matches “{toolQuery}”.</p>}
                   <p className="mt-4 border-t border-border/70 pt-3 text-xs text-muted-foreground">Find the full list of research, learning and workspace features in the <Link to="/tools" className="font-semibold text-primary hover:underline">tool directory</Link>.</p>
                 </div>
               )}
@@ -395,7 +423,7 @@ export default function AppLayout() {
         </div>
 
         {mobileOpen && (
-          <nav aria-label="Expanded mobile workspace navigation" ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) { event.preventDefault(); setToolsOpen(false); setMobileOpen(false); mobileToggleRef.current?.focus(); } }} className="max-h-[max(0px,calc(100dvh-4.75rem-6rem-env(safe-area-inset-bottom,0px)))] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 py-4 lg:hidden">
+          <nav aria-label="Expanded mobile workspace navigation" ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) { event.preventDefault(); closeMobileNavigation(); mobileToggleRef.current?.focus(); } }} className="max-h-[max(0px,calc(100dvh-4.75rem-6rem-env(safe-area-inset-bottom,0px)))] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 py-4 lg:hidden">
             <div className="mx-auto max-w-xl">
               <div className="grid grid-cols-2 gap-2">
                 {PRIMARY_NAV.map(item => {
@@ -413,13 +441,13 @@ export default function AppLayout() {
               <button type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "mobile-tool-directory" : undefined} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border px-3 text-sm font-semibold"><span>All tools</span><ChevronDown size={16} className={toolsOpen ? 'rotate-180' : ''} /></button>
               {toolsOpen && <div id="mobile-tool-directory" className="mt-3 space-y-4 rounded-2xl border border-border/70 bg-card p-3">
                 <label className="block"><span className="sr-only">Find a tool</span><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} placeholder="What do you want to do?…" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base" /></label>
+                <FinderGuide groups={menuGroups} query={toolQuery} onNavigate={closeMobileNavigation} />
                 {menuGroups.map(group => (
                   <section key={group.section}>
                     <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{group.section}</p>
                     <div className="grid gap-1 sm:grid-cols-2">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div>
                   </section>
                 ))}
-                {!menuGroups.length && <p className="text-sm text-muted-foreground">No matching tools.</p>}
               </div>}
               <div className="mt-4">
                 <button type="button" onClick={handleSignOut} disabled={signingOut}
