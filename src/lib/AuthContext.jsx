@@ -86,6 +86,20 @@ export const AuthProvider = ({ children }) => {
     }, ownerId);
   }, [state.status, state.user?.id]);
 
+  // SDK operations can resolve without delivering a separate auth event.
+  const applySession = useCallback((session, event) => {
+    const nextUserId = session?.user?.id ?? null;
+    if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, event)) {
+      clearPrivateSessionData();
+    }
+    activeUserIdRef.current = nextUserId;
+    setPrivateRadarCacheOwner(nextUserId);
+
+    setState(session
+      ? { status: 'authenticated', user: session.user, session, error: null }
+      : { status: 'anonymous', user: null, session: null, error: null });
+  }, []);
+
   const loadAuthRuntime = useCallback(async () => {
     if (!runtimeRef.current) {
       if (!runtimePromiseRef.current) {
@@ -121,16 +135,7 @@ export const AuthProvider = ({ children }) => {
         if (!mountedRef.current || event === 'INITIAL_SESSION') return;
         authEventVersionRef.current += 1;
 
-        const nextUserId = session?.user?.id ?? null;
-        if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, event)) {
-          clearPrivateSessionData();
-        }
-        activeUserIdRef.current = nextUserId;
-        setPrivateRadarCacheOwner(nextUserId);
-
-        setState(session
-          ? { status: 'authenticated', user: session.user, session, error: null }
-          : { status: 'anonymous', user: null, session: null, error: null });
+        applySession(session, event);
       });
 
       cleanupAuthRef.current = () => {
@@ -140,7 +145,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     return runtime;
-  }, []);
+  }, [applySession]);
 
   const initializeAuth = useCallback(async () => {
     if (state.status === 'authenticated' || state.status === 'anonymous') {
@@ -171,15 +176,7 @@ export const AuthProvider = ({ children }) => {
         }
 
         const session = result.data;
-        const nextUserId = session?.user?.id ?? null;
-        if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, 'SESSION_RESTORED')) {
-          clearPrivateSessionData();
-        }
-        activeUserIdRef.current = nextUserId;
-        setPrivateRadarCacheOwner(nextUserId);
-        setState(session
-          ? { status: 'authenticated', user: session.user, session, error: null }
-          : { status: 'anonymous', user: null, session: null, error: null });
+        applySession(session, 'SESSION_RESTORED');
         return result;
       } catch (error) {
         const appError = createAppError(AppErrorCode.NETWORK, error);
@@ -195,7 +192,7 @@ export const AuthProvider = ({ children }) => {
 
     initializePromiseRef.current = initialization;
     return initialization;
-  }, [loadAuthRuntime, state.session, state.status]);
+  }, [applySession, loadAuthRuntime, state.session, state.status]);
 
   const signIn = async (email, password) => {
     const operationVersion = authEventVersionRef.current;
@@ -204,8 +201,7 @@ export const AuthProvider = ({ children }) => {
     if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
     if (result.ok && result.data?.session) {
       const session = result.data.session;
-      setPrivateRadarCacheOwner(session.user.id);
-      setState({ status: 'authenticated', user: session.user, session, error: null });
+      applySession(session, 'SIGNED_IN');
     }
     return result;
   };
@@ -217,8 +213,7 @@ export const AuthProvider = ({ children }) => {
     if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
     if (result.ok && result.data?.session) {
       const session = result.data.session;
-      setPrivateRadarCacheOwner(session.user.id);
-      setState({ status: 'authenticated', user: session.user, session, error: null });
+      applySession(session, 'SIGNED_IN');
     }
     return result;
   };
@@ -259,10 +254,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       const session = result.data;
-      setPrivateRadarCacheOwner(session?.user?.id ?? null);
-      setState(session
-        ? { status: 'authenticated', user: session.user, session, error: null }
-        : { status: 'anonymous', user: null, session: null, error: null });
+      applySession(session, 'TOKEN_REFRESHED');
       return result;
     } catch (error) {
       const appError = createAppError(AppErrorCode.NETWORK, error);
