@@ -373,6 +373,8 @@ try {
   assert.equal(await mobileToolSearch.isVisible(), true, "Mobile search remains open while typing");
   await mobileToolSearch.press("Escape");
   await page.getByRole("button", { name: "Open navigation menu" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Open navigation menu" })
+    .evaluate(button => document.activeElement === button), true, "Escape restores mobile menu focus");
   // The authenticated directory uses an outcome-first heading; match the
   // current accessible UI contract instead of a removed historical title.
   await page

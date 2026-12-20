@@ -19,7 +19,7 @@ export default function ProductTools() {
   if (!resolved) return <main className="eylo-page"><h1>Unknown tool.</h1><Link to="/tools">Browse all tools</Link></main>;
   if (resolved.redirect) return <Navigate replace to={resolved.redirect} />;
   const config = resolved.item;
-  return config.kind === "project" || config.kind === "personal-project" ? (
+  return "kind" in config && (config.kind === "project" || config.kind === "personal-project") ? (
     <ProjectChooser key={tool} config={config} />
   ) : (
     <PersonalTools key={JSON.stringify([user?.id, tool])} tool={tool} />
