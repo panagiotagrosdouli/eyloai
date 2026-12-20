@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRECTORY, directoryKeywordsByPath, matchesIntent, normalizeNavigationText, rankDirectoryTools, scoreNavigationSearch, toolHref } from '../src/lib/product-directory.mjs';
+import { DIRECTORY, directoryGroupOrder, resolveDirectoryTool, directoryKeywordsByPath, matchesIntent, normalizeNavigationText, rankDirectoryTools, scoreNavigationSearch, toolHref } from '../src/lib/product-directory.mjs';
 
 test('Greek accents, final sigma, capitalization and punctuation normalize consistently', () => {
   assert.equal(normalizeNavigationText('  ΒΙΒΛΙΟΓΡΑΦΊΑ / Πηγές  '), normalizeNavigationText('βιβλιογραφια πηγεσ'));
@@ -65,4 +65,20 @@ test('project context is restricted to known destinations and valid project rout
     assert.equal(contextualToolPath(path, base), path);
   }
   assert.equal(rankDirectoryTools(DIRECTORY, 'αναπαραγωγιμοτητα')[0].slug, 'reproducibility');
+});
+
+test('directory deep links and visible result order agree for all product names', () => {
+  for (const [, name, slug] of PRODUCT_DESTINATIONS) {
+    const matches = rankDirectoryTools(DIRECTORY, name);
+    const [category] = directoryGroupOrder(matches, name);
+    const first = matches.find(item => item.category === category);
+    assert.equal(first.slug, slug, name);
+    const resolved = resolveDirectoryTool(slug);
+    assert.equal(resolved.redirect ?? '/tools/' + slug, toolHref(first), name);
+    if (!resolved.redirect) assert.ok(['personal', 'project', 'personal-project'].includes(first.kind));
+  }
+  assert.equal(resolveDirectoryTool('teams').redirect, '/collaboration/teams');
+  assert.equal(resolveDirectoryTool('eyra').redirect, '/home?eyra=open');
+  assert.equal(resolveDirectoryTool('../profile'), null);
+  assert.equal(resolveDirectoryTool('__proto__'), null);
 });
