@@ -1,3 +1,4 @@
+import { discoveryHistoryFields, matchesDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
@@ -270,15 +271,8 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
     if (!ownerId || !alive.current || searchSaveOperation.current || savingSearch || searchSaved || manualHistoryUnconfirmed || historyStatus === 'pending' || historyStatus === 'unconfirmed') return;
     const operation = {}; searchSaveOperation.current = operation;
     setSavingSearch(true);
-    const profile = results.discovery_profile || {};
     const payload = {
-      query: results.query,
-      level: profile.level || 'researcher',
-      goal: profile.goal || 'review',
-      recency: profile.recency || 'balanced',
-      source_indexes: results.source_indexes || [],
-      retrieval_status: results.retrieval_status || 'complete',
-      results_summary: `${results.papers?.length || 0} papers, ${results.researchers?.length || 0} researchers`,
+      ...discoveryHistoryFields(results.query, results),
       saved: true,
       saved_at: new Date().toISOString(),
     };
@@ -289,7 +283,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         ? await base44.entities.SearchHistory.update(results.search_history_id, payload, ownerId)
         : await base44.entities.SearchHistory.create(payload, ownerId);
       confirmRecord(record, ownerId, results.search_history_id || null);
-      if (record.query !== payload.query || record.saved !== true) throw new Error('Saved search receipt did not match.');
+      if (!matchesDiscoveryHistory(record, payload) || record.saved !== true) throw new Error('Saved search receipt did not match.');
       await ownerSession();
       if (searchSaveOperation.current !== operation) return;
       setSearchSaved(true);
