@@ -36,5 +36,5 @@ test('public landing does not obscure first-time research discovery with an appe
   assert.doesNotMatch(landing, /AppearanceChoice/);
   assert.match(landing, /<ThemeToggle\s*\/>/);
   assert.match(landing, /<form[^>]*role="search"/);
-  assert.match(landing, /Discover research with original sources, think with EYRA/);
+  assert.match(landing, /Find source-linked research, compare what it says/);
 });
