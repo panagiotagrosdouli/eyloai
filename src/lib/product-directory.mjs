@@ -153,3 +153,15 @@ export function directoryKeywordsByPath(items) {
 export const DIRECTORY = [...DIRECT_TOOLS, ...PRODUCT_TOOLS.map(item => ({ ...item, category: toolCategory(item) }))];
 export const CATEGORIES = ['All', 'Research', 'Workspace', 'Learning', 'Funding', 'Collaboration', 'Specialized tools'];
 
+// Resolve only registered slugs. Embedded tools keep their project chooser.
+export function resolveDirectoryTool(slug) {
+  const item = DIRECTORY.find(entry => entry.slug === slug);
+  if (!item) return null;
+  const href = toolHref(item);
+  return { item, redirect: href === '/tools/' + slug ? null : href };
+}
+
+// Keep the highest ranked search result first, even across categories.
+export function directoryGroupOrder(matches, query) {
+  return query.trim() ? [...new Set(matches.map(item => item.category))] : CATEGORIES.slice(1);
+}
