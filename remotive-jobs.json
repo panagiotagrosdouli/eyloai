@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-20T10:48:58.331Z",
+  "retrieved_at": "2026-12-21T12:56:54.137Z",
   "provider_delay_hours": 24,
   "items": [
     {
@@ -283,26 +283,6 @@
       "eligible_regions": [
         "usa",
         "other"
-      ]
-    },
-    {
-      "id": "remotive-2091177",
-      "title": "Content Reviewer - United States",
-      "organization": "TELUS Digital",
-      "country": "USA",
-      "description": "Every search represents someone seeking reliable information. They depend on search results being accurate, trustworthy, and relevant to their local context. But search engines only learn to return trustworthy information if human evaluators with deep research expertise and cultural knowledge verify and correct them. Your linguistic precision, fact-checking rigor, and understanding of how your culture communicates and values information is irreplaceable in building search systems that people can actually trust. In this role, you will evaluate search queries, results, and AI-generated content for factual accuracy, authority, relevance, and user intent alignment. Your judgment determines whether search systems return trustworthy, contextually appropriate information. Analyze multi-turn search queries and web results for factual accuracy, source authority, and user intent alignment Conduct cross-referencing and fact-checking using regional sources, specialized databases, academic resources, and web directories Assess localized content relevancy across diverse domains—news, sports, local culture, technical queries considering regional context and cultural nuance Evaluate AI-generated c",
-      "salary": "$14/hour",
-      "category": "All Others",
-      "job_type": "part_time",
-      "published_at": "2026-11-19T14:58:42",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/all-others/content-reviewer-united-states-2091177",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "usa"
       ]
     }
   ]
