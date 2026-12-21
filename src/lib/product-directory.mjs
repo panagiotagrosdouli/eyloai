@@ -124,6 +124,22 @@ export function matchesIntent(item, rawQuery) {
   return scoreNavigationSearch(directorySearchText(item), rawQuery) > 0;
 }
 
+function productNameMatches(name, query) {
+  const full = normalizeNavigationText(name);
+  return full === query || full.replace(/^eylo /, '') === query;
+}
+
+// A product can live inside a differently named workspace. Tell searchers
+// which registered product matched without inventing a separate destination.
+export function matchingProductNames(slug, rawQuery) {
+  const query = normalizeNavigationText(rawQuery);
+  if (!query) return [];
+  const names = productNames(slug);
+  const exact = names.filter(name => productNameMatches(name, query));
+  if (exact.length) return exact;
+  return names.filter(name => scoreNavigationSearch(name, query) > 0);
+}
+
 /** Prefer actual titles/slugs, then phrase matches, then all-term matches. */
 export function rankDirectoryTools(items, rawQuery) {
   const query = normalizeNavigationText(rawQuery);
@@ -132,7 +148,7 @@ export function rankDirectoryTools(items, rawQuery) {
     const score = scoreNavigationSearch(directorySearchText(item), query);
     const title = normalizeNavigationText(item.title);
     const slug = normalizeNavigationText(item.slug);
-    const exactName = productNames(item.slug).some(name => normalizeNavigationText(name) === query);
+    const exactName = productNames(item.slug).some(name => productNameMatches(name, query));
     const bonus = exactName ? 4 : title === query || slug === query ? 3 : title.includes(query) ? 2 : 0;
     return { item, index, score: score ? score + bonus : 0 };
   }).filter(entry => entry.score > 0)
