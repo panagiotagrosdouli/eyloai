@@ -7,8 +7,8 @@ import { acceptTeamInvitation } from "@/lib/atomic-workflow-receipts.mjs";
 import { requireAcceptedTeamInviteReceipt } from "@/lib/atomic-rpc-receipts.mjs";
 import { formatSupervisionRevisionTitle, parseSupervisionRevisionTitle, nextSupervisionRevision, ownSupervisionSubmissions, prepareSupervisionAttempt } from "@/lib/supervision-revisions.mjs";
 import { submitSupervisionSnapshot } from "@/services/supervision-submissions";
-import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt } from "@/lib/peer-review-boundary.mjs";
-import { directoryProfilePatch, requireDirectoryReceipt, requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
+import { canReviewSnapshot, preparePeerReview, verifyPeerReviewReceipt, visiblePeerRecords } from "@/lib/peer-review-boundary.mjs";
+import { invitationBlocker, directoryProfilePatch, requireDirectoryReceipt, requireCollaborationInsert, requireCollaborationUpdate, requireTeamRoleReceipt, requireTeamRemovalReceipt } from "@/lib/collaboration-receipts.mjs";
 import {
   downloadWorkspace,
   workspaceButton as button,
@@ -126,8 +126,12 @@ function Workspace({ tool, ownerId }) {
         if (own && own.user_id !== ownerId) throw new Error("Directory profile could not be verified.");
         if (own) next.eylo_directory = [...next.eylo_directory, own];
       }
-      if (tool === "peer-review")
+      if (tool === "peer-review") {
+        Object.assign(next, visiblePeerRecords(
+          next.eylo_peer_submissions, next.eylo_peer_reviews, next.eylo_connections, ownerId,
+        ));
         next.notes = await base44.entities.Note.list("-updated_date", 1000, ownerId);
+      }
       const current = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
       if (current.user.id !== ownerId) throw new Error("Your account changed. Reload the workspace.");
       if (alive.current && epoch === loadEpoch.current) {
@@ -234,7 +238,7 @@ function Workspace({ tool, ownerId }) {
       .insert({ ...payload, user_id: user.id })
       .select("*");
     if (error) throw error;
-    return requireCollaborationInsert(rows, ownerId, payload);
+    return requireCollaborationInsert(rows, ownerId, table === "eylo_team_invites" ? { ...payload, status: "pending" } : payload);
   };
   const update = async (table, row, patch) => {
     const { data: changed, error } = await requireSupabase()
@@ -328,6 +332,7 @@ function Workspace({ tool, ownerId }) {
       (m) =>
         m.team_id === teamId && m.user_id === user?.id && m.role === "admin",
     );
+  const inviteIssue = tool === "teams" ? invitationBlocker(data, team, target, ownerId) : "";
   const people =
     tool === "peer-review"
       ? accepted.map(
@@ -602,7 +607,7 @@ function Workspace({ tool, ownerId }) {
               {personSelect}
               <button
                 className={button}
-                disabled={!team || !target || !canManage(team)}
+                disabled={busy || Boolean(inviteIssue)}
                 onClick={() =>
                   perform(
                     () =>
@@ -616,6 +621,7 @@ function Workspace({ tool, ownerId }) {
               >
                 Invite member
               </button>
+              {team && target && inviteIssue && <p role="status" className="text-sm">{inviteIssue}</p>}
               {(data.eylo_team_invites || []).map((row) => (
                 <article
                   key={row.id}
@@ -982,7 +988,7 @@ function Workspace({ tool, ownerId }) {
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <h2 className="font-semibold">{row.title}</h2>
-                  {row.user_id === ownerId && !accepted.includes(row.reviewer_id) && <p className="text-sm text-muted-foreground">Connection inactive. Reviewer authorization is revoked by the database after the authorization migration is deployed. Your snapshot and submitted feedback are retained.</p>}
+                  {row.user_id === ownerId && !canReviewSnapshot(row, connections, row.reviewer_id) && <p className="text-sm text-muted-foreground">The original reviewer access could not be confirmed. Reconnecting does not restore access to this snapshot. Your copy and submitted feedback are retained.</p>}
                   {row.user_id === ownerId && accepted.includes(row.reviewer_id) && parseSupervisionRevisionTitle(row.title) && (data.eylo_peer_reviews || []).some(item => item.submission_id === row.id && item.status === "submitted") && <button className={button} disabled={busy || Boolean(pendingSubmission)} onClick={() => {
                     if (submissionAttempt.current) return;
                     if ((submissionTitle.trim() || submissionContent.trim()) && !window.confirm("Replace your current unshared manuscript draft?")) return;

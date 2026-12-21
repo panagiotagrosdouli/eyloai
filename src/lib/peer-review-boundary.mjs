@@ -16,6 +16,30 @@ export function canReviewSnapshot(submission, connections, ownerId) {
     && ((connection.user_id === ownerId && connection.recipient_id === submission.user_id)
       || (connection.recipient_id === ownerId && connection.user_id === submission.user_id));
 }
+// Apply before setting workspace state, so exports and revision helpers use
+// the same access rules as the editor, including after a reconnection.
+export function visiblePeerRecords(submissions, reviews, connections, ownerId) {
+  const snapshots = new Map();
+  for (const row of Array.isArray(submissions) ? submissions : []) {
+    if (!record(row) || !identity(row.id)) continue;
+    if (snapshots.has(row.id)) {
+      snapshots.set(row.id, null);
+      continue;
+    }
+    const author = identity(ownerId) && row.user_id === ownerId;
+    snapshots.set(row.id, author || canReviewSnapshot(row, connections, ownerId) ? row : null);
+  }
+  const feedback = (Array.isArray(reviews) ? reviews : []).filter(row => {
+    if (!record(row) || !identity(row.id) || !identity(row.user_id)) return false;
+    const snapshot = snapshots.get(row.submission_id);
+    if (!snapshot || snapshot.reviewer_id !== row.user_id || row.user_id === snapshot.user_id) return false;
+    return row.status === 'submitted' || (row.status === 'draft' && row.user_id === ownerId);
+  });
+  return {
+    eylo_peer_submissions: [...snapshots.values()].filter(Boolean),
+    eylo_peer_reviews: feedback,
+  };
+}
 export function preparePeerReview(review, submission, connections, ownerId, status) {
   if (!canReviewSnapshot(submission, connections, ownerId) || !record(review) || review.submission_id !== submission.id)
     throw new Error('Review authorization could not be verified. Reload the workspace.');
