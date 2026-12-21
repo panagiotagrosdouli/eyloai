@@ -132,6 +132,37 @@ try {
   await recoveryError.waitFor();
   assert.equal(recoveryCalls, 1, 'one recovery request should produce one visible outage error');
 
+  const reset = await browser.newPage();
+  const recoveryUser = { id: randomUUID(), email: 'reset@example.org', aud: 'authenticated', app_metadata: {}, user_metadata: {} };
+  const resetWrites = [];
+  await reset.route('**/auth/v1/**', async route => {
+    const request = route.request();
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,PUT,OPTIONS',
+      'access-control-allow-headers': 'authorization,apikey,content-type,x-client-info,x-supabase-api-version' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (!request.url().includes('/auth/v1/user') || request.headers().authorization !== 'Bearer recovery-fixture') {
+      return route.fulfill({ status: 401, headers, json: { message: 'Unexpected recovery session' } });
+    }
+    if (request.method() === 'PUT') resetWrites.push(request.postDataJSON().password);
+    return route.fulfill({ status: 200, headers, json: recoveryUser });
+  });
+  await reset.goto(baseUrl + '/reset-password');
+  await reset.getByText('This recovery link is missing, invalid or expired.').waitFor();
+  assert.equal(await reset.locator('input[type=password]').count(), 0);
+  await reset.goto(baseUrl + '/login');
+  await reset.goto(baseUrl + '/reset-password#type=recovery&access_token=recovery-fixture&refresh_token=refresh-fixture&expires_in=3600&token_type=bearer');
+  await reset.locator('#password').fill('Recovery-fixture-123!');
+  await reset.locator('#confirmPassword').fill('Recovery-fixture-123!');
+  await reset.getByRole('button', { name: 'Update password' }).click();
+  await reset.getByText('Workspace access restored').waitFor();
+  assert.deepEqual(resetWrites, ['Recovery-fixture-123!']);
+  assert.equal(new URL(reset.url()).hash, '');
+  assert.equal(await reset.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes('recovery-fixture')), false);
+  await reset.reload();
+  await reset.getByText('This recovery link is missing, invalid or expired.').waitFor();
+  await reset.close();
+  console.log('PASS isolated recovery link, confirmed update and no session after reload.');
+
   const callback = await browser.newPage();
   await callback.goto(`${baseUrl}/auth/callback?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`);
   await callback.getByRole('heading', { name: 'Sign-in was not completed' }).waitFor();
