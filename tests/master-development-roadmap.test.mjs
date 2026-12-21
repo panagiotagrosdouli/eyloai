@@ -33,6 +33,13 @@ test('engineering status snapshot uses explicit inventory evidence, not source-f
   const matrix = JSON.parse(readFileSync(new URL('../docs/integration/product-matrix.json', import.meta.url), 'utf8'));
   const snapshot = buildProductEngineeringStatusSnapshot(matrix);
   assert.equal(snapshot.productCount, 77);
+  const projected = buildProductEngineeringStatusSnapshot({
+    internal: 'private build metadata',
+    products: [{ id: 1, name: 'One', internal: 'private build metadata',
+      frontend_routes: [{ path: '/life', source: 'Life.jsx', internal: 'private build metadata' }] }],
+  });
+  assert.deepEqual(projected.products[0].frontendRoutes, [{ path: '/life', source: 'Life.jsx' }]);
+  assert.ok(!JSON.stringify(projected).includes('private build metadata'));
   assert.deepEqual(ENGINEERING_STATUS_LEVELS, [
     'NOT STARTED', 'IN DEVELOPMENT', 'IMPLEMENTED', 'LOCALLY VERIFIED', 'CI VERIFIED', 'MERGED', 'STAGING VERIFIED', 'PRODUCTION VERIFIED', 'BLOCKED',
   ]);

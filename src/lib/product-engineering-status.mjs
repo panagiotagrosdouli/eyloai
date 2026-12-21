@@ -43,7 +43,8 @@ export function buildProductEngineeringStatusSnapshot(matrix) {
         implementationStage,
         verifiedScope: text(product.tracker_statement),
         remainingGaps: text(product.user_workflow_and_remaining_acceptance),
-        frontendRoutes: list(product.frontend_routes).filter(route => typeof route?.path === 'string'),
+        frontendRoutes: list(product.frontend_routes).filter(route => typeof route?.path === 'string')
+          .map(({ path, source }) => ({ path, source: text(source) })),
         backendServices: list(product.backend_apis).filter(item => typeof item === 'string'),
         databaseEntities: list(product.supabase_entities).filter(item => typeof item === 'string'),
         migrationFiles: list(product.migration_files).filter(item => typeof item === 'string'),
