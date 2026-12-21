@@ -69,3 +69,18 @@ test('missing owner never issues an insert', async () => {
   assert.deepEqual(await persistDiscoveryHistory({ ...input, ownerId: '', create: () => { calls++; } }), { status: 'unconfirmed' });
   assert.equal(calls, 0);
 });
+test('a same-query receipt with contradictory provenance is never confirmed', async () => {
+  for (const mismatch of [{id: ' '}, {id: {}}, {level: 'researcher'}, {goal: 'review'},
+    {retrieval_status:'complete'}, {source_indexes: ['Crossref']}, {source_indexes: null}, {saved:true}]) {
+    const result = await persistDiscoveryHistory({ ...input, create: async () => ({ ...receipt, ...mismatch }) });
+    assert.equal(result.status, 'unconfirmed');
+  }
+});
+
+test('missing retrieval status is not recorded as successful retrieval', async () => {
+  const result = await persistDiscoveryHistory({ ...input, finalResults: {}, create: async payload => {
+    assert.equal(payload.retrieval_status, 'unknown');
+    return { ...receipt, ...payload };
+  } });
+  assert.equal(result.status, 'confirmed');
+});

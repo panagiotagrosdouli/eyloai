@@ -227,3 +227,28 @@ test('migrated timers never bypass a missing or denied transition RPC', async ()
   client.rpc = async () => ({ error: { code: '42501', message: 'access denied' } });
   await assert.rejects(transitionTimeEntry(client, entry, 'u1', 'stop'), error => error.code === '42501' && error.message === 'access denied');
 });
+test('timer and manual entry receipts must match the submitted owner, links and instants', async () => {
+  const { verifyNewTimeEntry } = await import('../src/lib/time-tracker-data.mjs');
+  const input = { user_id: 'owner', description: 'Study', started_at: '2026-01-01T10:00:00Z', ended_at: null, project_id: null, life_task_id: 'task' };
+  const row = { ...input, id: 'entry', started_at: '2026-01-01T12:00:00+02:00' };
+  verifyNewTimeEntry(row, input);
+  const completed = { ...input, ended_at: '2026-01-01T11:00:00Z' };
+  verifyNewTimeEntry({ ...completed, id: 'entry', pause_intervals: [], timer_revision: 0 }, completed);
+  assert.throws(() => verifyNewTimeEntry(row, completed), /could not be verified/);
+  for (const change of [{ id: '' }, { user_id: 'other' }, { project_id: 'other' }, { life_task_id: null },
+    { description: 'Other' }, { started_at: 'invalid' }, { ended_at: completed.ended_at }, { pause_intervals: [{}] }, { timer_revision: 2 }]) {
+    assert.throws(() => verifyNewTimeEntry({ ...row, ...change }, input), /could not be verified/);
+  }
+});
+
+test('reports include the whole day when local midnight is skipped or repeated', async () => {
+  const { createTimeReport } = await import('../src/lib/time-tracker-data.mjs');
+  const timezone = 'America/Havana';
+  for (const [day, hours] of [['2024-03-10', 23], ['2024-11-03', 25]]) {
+    const row = { started_at: day + 'T00:00:00Z', ended_at: new Date(Date.parse(day) + 32 * 3600000).toISOString() };
+    const report = createTimeReport([row], { fromDate: day, toDate: day, timezone, now: Date.parse(row.ended_at) });
+    assert.equal(report.totalSeconds, hours * 3600);
+    const now = new Date(Date.parse(report.ended_at) - 1000);
+    assert.equal(summarizeTimeEntries([row], { now, timezone }).todaySeconds, hours * 3600 - 1);
+  }
+});

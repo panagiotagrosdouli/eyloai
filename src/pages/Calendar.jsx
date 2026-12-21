@@ -5,18 +5,12 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'luc
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
-import { eventsForMonth, nextCalendarOccurrence, normalizeCalendarEvent, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '@/lib/calendar-domain.mjs';
+import { toLocalInput, changeCalendarMode, calendarDraftPayload, eventsForMonth, nextCalendarOccurrence, eventOccursOnDay, calendarEventLabel, loadExactCalendarEvent, calendarEventViewDate, CALENDAR_TARGET_ERROR } from '@/lib/calendar-domain.mjs';
 
 const EMPTY = { title: '', description: '', start_at: '', end_at: '', reminder_at: '', recurrence: 'none', project_id: '', all_day: false };
-const toLocalInput = value => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-};
 const copy = item => ({ ...EMPTY, ...(item || {}), start_at: item?.all_day ? item.start_at?.slice(0, 10) || '' : toLocalInput(item?.start_at), end_at: item?.all_day ? item.end_at?.slice(0, 10) || '' : toLocalInput(item?.end_at), reminder_at: toLocalInput(item?.reminder_at) });
-const equal = (a, b) => JSON.stringify(copy(a)) === JSON.stringify(copy(b));
-const asLocalInput = value => value ? new Date(value).toISOString() : null;
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 
 function defaultEditor() {
   const start = new Date();
@@ -163,13 +157,16 @@ function OwnedCalendar({ user }) {
     operationRef.current = operation;
     setSaving(true); setError(''); setNotice('');
     try {
-      const payload = normalizeCalendarEvent({ ...editor, start_at: editor.all_day ? `${editor.start_at}T00:00:00Z` : asLocalInput(editor.start_at), end_at: editor.all_day ? `${editor.end_at}T00:00:00Z` : asLocalInput(editor.end_at), reminder_at: editor.reminder_at ? asLocalInput(editor.reminder_at) : null });
+      const payload = calendarDraftPayload(editor, selected);
       const project = projectMap.get(payload.project_id);
-      const data = { ...payload, project_title: project?.title || '' };
+      const data = { ...payload, project_title: project?.title || (selected?.project_id === payload.project_id ? selected?.project_title || '' : '') };
       const saved = selected ? await base44.entities.CalendarEvent.updateIfUnchanged(selected.id, data, selected.updated_date, userId) : await base44.entities.CalendarEvent.create(data, userId);
       if (userId !== owner.current || operationRef.current !== operation) return;
-      if (typeof saved?.id !== 'string' || !saved.id || (selected && saved.id !== selected.id)) throw new Error('Event save could not be confirmed. Your edits are still here.');
+      if (typeof saved?.id !== 'string' || !saved.id || (selected && saved.id !== selected.id)
+        || saved.user_id !== userId || !Number.isFinite(Date.parse(saved.updated_date))
+        || Object.keys(data).some(key => data[key] !== saved[key])) throw new Error('Event save could not be confirmed. Your edits are still here.');
       setEvents(current => [...current.filter(item => item.id !== saved.id), saved].sort((a, b) => a.start_at.localeCompare(b.start_at)));
+      setViewDate(calendarEventViewDate(saved));
       const value = copy(saved); setSelected(saved); setEditor(value); setBaseline(value); setNotice('Event saved.');
     } catch (saveError) {
       if (userId === owner.current) setError(saveError?.code === 'ENTITY_CONFLICT' ? 'This event changed in another tab. Reload before saving.' : saveError?.message || 'Event could not be saved. Your edits are still here.');
@@ -225,11 +222,11 @@ function OwnedCalendar({ user }) {
         <fieldset disabled={saving || loading || loadingTarget} className="min-w-0 space-y-4">
         <label className="block text-xs font-medium">Title<input required maxLength={160} value={editor.title} onChange={e => setEditor(v => ({ ...v, title: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"/></label>
         <label className="block text-xs font-medium">Description<textarea maxLength={4000} rows={3} value={editor.description} onChange={e => setEditor(v => ({ ...v, description: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"/></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.all_day} onChange={e => setEditor(v => ({ ...v, all_day: e.target.checked, start_at: e.target.checked ? v.start_at.slice(0, 10) : `${v.start_at}T00:00`, end_at: e.target.checked ? v.end_at.slice(0, 10) : `${v.end_at}T00:00` }))}/>All-day event</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editor.all_day} onChange={e => { const checked = e.target.checked; setEditor(v => changeCalendarMode(v, checked)); }}/>All-day event</label>
         {editor.all_day && <p className="text-xs text-muted-foreground">Dates stay the same in every timezone. The end date is exclusive: for a one-day event, choose the following day as the end.</p>}
         <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Starts<input type={editor.all_day ? "date" : "datetime-local"} required value={editor.start_at} onChange={e => setEditor(v => ({ ...v, start_at: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-2 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"/></label><label className="text-xs font-medium">Ends<input type={editor.all_day ? "date" : "datetime-local"} required value={editor.end_at} onChange={e => setEditor(v => ({ ...v, end_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"/></label></div>
         <label className="block text-xs font-medium">Reminder time<input type="datetime-local" value={editor.reminder_at} onChange={e => setEditor(v => ({ ...v, reminder_at: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"/><span className="mt-1 block font-normal text-muted-foreground">Stored on the event; delivery is not configured.</span></label>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Repeat<select value={editor.recurrence} onChange={e => setEditor(v => ({ ...v, recurrence: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><label className="text-xs font-medium">Project<select value={editor.project_id} onChange={e => setEditor(v => ({ ...v, project_id: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}</select></label></div>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Repeat<select value={editor.recurrence} onChange={e => setEditor(v => ({ ...v, recurrence: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><label className="text-xs font-medium">Project<select value={editor.project_id || ''} onChange={e => setEditor(v => ({ ...v, project_id: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">No project</option>{editor.project_id && !projectMap.has(editor.project_id) && <option value={editor.project_id}>{selected?.project_title || "Linked project"} (unavailable)</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title || 'Untitled project'}</option>)}</select></label></div>
         <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || !dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Save size={15} aria-hidden="true"/>{saving ? 'Saving…' : 'Save event'}</button>{selected && <><button type="button" onClick={() => void scheduleNext()} disabled={saving || dirty || selected.recurrence === 'none'} className="min-h-10 rounded-lg border border-border px-3 text-sm disabled:opacity-50">Add next occurrence</button><button type="button" onClick={() => void remove()} disabled={saving || dirty} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-destructive/30 px-3 text-sm text-destructive"><Trash2 size={15} aria-hidden="true"/>Delete</button></>}</div>
         {selected && selected.recurrence !== 'none' && <p className="text-xs text-muted-foreground">Add the next occurrence manually at the same local start time (or floating all-day date), with the original duration. Reminders are not copied.</p>}
         {selected && dirty && <p className="text-xs text-muted-foreground">Save or discard your edits before deleting or adding the next occurrence.</p>}

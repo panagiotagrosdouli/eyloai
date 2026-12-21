@@ -165,9 +165,9 @@ test('private discovery history and standalone evidence retain the initiating ac
   assert.match(home, /expectedUserId: ownerId/);
   const history = readFileSync(new URL('../src/lib/discovery-history.mjs', import.meta.url), 'utf8');
   assert.match(home, /SearchHistory\.create\(record, expectedOwnerId\)/);
-  assert.match(history, /saved: false,\s*\}, ownerId\)/);
-  assert.match(history, /entry.user_id !== ownerId/);
-  assert.match(history, /entry.query !== topic/);
+  assert.match(history, /discoveryHistoryFields\(topic, finalResults\), saved: false \};\s*const entry = await create\(payload, ownerId\)/);
+  assert.match(history, /entry\?\.user_id !== ownerId \|\| !matchesDiscoveryHistory\(entry, payload\)/);
+  assert.match(history, /entry\.query !== expected\.query/);
   assert.equal((page.match(/\}, activeProject, ownerId\)/g) || []).length, 2);
   assert.match(page, /SearchHistory.update\(results.search_history_id, payload, ownerId\)/);
   assert.match(page, /SearchHistory.create\(payload, ownerId\)/);

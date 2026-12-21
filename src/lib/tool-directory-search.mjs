@@ -11,6 +11,15 @@ const TOOL_ALIASES = {
   '/study-planner': ['study schedule', 'διαβασμα'],
 };
 
+export const RESEARCH_STEPS = [
+  ['Discover', 'Find papers and researchers', '/search'],
+  ['Understand', 'Review saved papers', '/library'],
+  ['Organize', 'Group work into projects', '/projects'],
+  ['Decide', 'Compare options and evidence', '/tools/decisions'],
+  ['Plan', 'Schedule work on the calendar', '/calendar'],
+];
+const stepsByPath = new Map(RESEARCH_STEPS.map(([step, action, path]) => [path, step + ' ' + action]));
+
 const keywordsByPath = directoryKeywordsByPath(DIRECTORY);
 
 export function filterToolGroups(groups, rawQuery) {
@@ -21,7 +30,7 @@ export function filterToolGroups(groups, rawQuery) {
       const searchable = [
         group.section, group.description, item.label, item.desc,
         item.badge, ...(Object.hasOwn(TOOL_ALIASES, item.path) ? TOOL_ALIASES[item.path] : []),
-        keywordsByPath.get(item.path),
+        keywordsByPath.get(item.path), stepsByPath.get(item.path),
       ].join(' ');
       return scoreNavigationSearch(searchable, rawQuery) > 0;
     }),

@@ -188,3 +188,32 @@ test('provider final text must not be coerced from malformed content', async () 
   assert.equal((await relayEyraResponse(stream([{ type: 'response.output_text.delta', delta: 'Draft' },
     { type: 'response.completed', response: { status: 'completed', output } }]), () => {})).text, 'Valid text');
 });
+test('SSE handles mixed CR, LF and split CRLF without inventing blank lines', async () => {
+  const data = ': heartbeat\rdata: {"type":"delta",\r\ndata: "delta":"draft"}\r\n\rdata: {"type":"done","text":"confirmed"}\r\r';
+  const received = [];
+  const body = new ReadableStream({ start(c) {
+    for (const byte of new TextEncoder().encode(data)) c.enqueue(Uint8Array.of(byte));
+  } });
+  assert.equal(await readEyraReply(body, { onDelta: value => received.push(value) }), 'confirmed');
+  assert.deepEqual(received, ['draft']);
+  assert.equal(body.locked, false);
+});
+
+test('invalid UTF-8 cannot become a completed answer with replacement characters', async () => {
+  const body = new ReadableStream({ start(c) {
+    c.enqueue(new TextEncoder().encode('data: {"type":"done","text":"'));
+    c.enqueue(Uint8Array.of(0xff));
+    c.enqueue(new TextEncoder().encode('"}\n\n'));
+    c.close();
+  } });
+  await assert.rejects(readEyraReply(body), /invalid response event/);
+  assert.equal(body.locked, false);
+});
+
+test('cancellation stops buffered events before the next yield', async () => {
+  const abort = new AbortController();
+  const events = readEyraEvents(stream([{type:'delta'}, {type:'done'}]), undefined, abort.signal);
+  assert.equal((await events.next()).value.type, 'delta');
+  abort.abort();
+  await assert.rejects(events.next(), { name: 'AbortError' });
+});

@@ -65,7 +65,7 @@ export function eventsForMonth(events, year, month) {
   const days = new Date(year, month + 1, 0).getDate();
   return [...events].filter(event => Array.from({length: days}, (_, index) => index + 1)
     .some(day => eventOccursOnDay(event, year, month, day)))
-    .sort((a, b) => a.start_at.localeCompare(b.start_at));
+    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
 }
 export function calendarEventLabel(event, locale) {
   if (event.all_day !== true) return new Date(event.start_at).toLocaleString(locale);
@@ -146,4 +146,44 @@ export function calendarEventViewDate(event) {
   return event.all_day === true
     ? new Date(date.getUTCFullYear(), date.getUTCMonth(), 1)
     : new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+export const toLocalInput = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+};
+
+export function changeCalendarMode(editor, allDay) {
+  if (editor.all_day === allDay) return editor;
+  if (!allDay) {
+    const midnight = value => value ? value + 'T00:00' : '';
+    return { ...editor, all_day: false, start_at: midnight(editor.start_at), end_at: midnight(editor.end_at) };
+  }
+  const start = editor.start_at.slice(0, 10);
+  let end = editor.end_at.slice(0, 10);
+  // A timed event ending exactly at midnight already has an exclusive end.
+  if (end && (end === start || editor.end_at.slice(11) !== '00:00')) {
+    const boundary = new Date(end + 'T00:00:00Z');
+    boundary.setUTCDate(boundary.getUTCDate() + 1);
+    end = boundary.toISOString().slice(0, 10);
+  }
+  return { ...editor, all_day: true, start_at: start, end_at: end };
+}
+
+export function calendarDraftPayload(editor, selected) {
+  const instant = field => {
+    const value = editor[field];
+    if (!value) return null;
+    if (editor.all_day && field !== 'reminder_at') return value + 'T00:00:00Z';
+    // Minute inputs hide seconds and cannot distinguish repeated fall-back times.
+    if (selected && (field === 'reminder_at' || !selected.all_day)
+      && value === toLocalInput(selected[field])) return selected[field];
+    if (toLocalInput(value) !== value) throw invalid('Choose a valid local time. This time may be skipped by daylight saving.');
+    return new Date(value).toISOString();
+  };
+  return normalizeCalendarEvent({
+    ...editor, start_at: instant('start_at'), end_at: instant('end_at'), reminder_at: instant('reminder_at'),
+  });
 }
