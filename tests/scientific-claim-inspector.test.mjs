@@ -36,3 +36,41 @@ test('claim inspector reports evidence quality, provenance, contradictions and q
   assert.equal(report.evidence[0].quality.score >= 0, true);
   assert.equal(report.uncertainty, 'high');
 });
+
+test('quantities preserve sign and units, report source IDs and omit original private text', () => {
+  const sources = ['20', '20mg', '-20%', '20 percent'].map((value, i) => ({
+    id: 's' + i, title: 'Seasonal rainfall', abstract: 'Private snippet ' + value, updated_date: '2026-03-04',
+  }));
+  const report = inspectScientificClaim('Seasonal rainfall changed by 20%', sources);
+  assert.deepEqual(report.quantitative.source_values, [{ source_id: 's3', value: 20, unit: 'percent' }]);
+  assert.equal(report.evidence[0].revision, '2026-03-04');
+  assert.deepEqual(report.evidence[0].text_fields, ['title', 'abstract']);
+  assert.ok(!JSON.stringify(report).includes('Private snippet'));
+  assert.equal(inspectScientificClaim('Seasonal rainfall changed by 20%', sources.slice(0, 3)).quantitative.status, 'numbers_differ');
+});
+
+test('unrelated papers cannot supply quantities, directional evidence or citation quality', () => {
+  const report = inspectScientificClaim('Seasonal rainfall increases by 100 percent', [
+    { id: 'p', title: 'Farm employment decreases by 100 percent', url: 'javascript:alert(1)', doi: 'unverified' },
+  ]);
+  assert.equal(report.quantitative.status, 'not_verifiable');
+  assert.equal(report.evidence[0].contradiction, 'unclear');
+  assert.equal(report.evidence[0].quality.score, 0);
+  assert.equal(report.checks.find(c => c.id === 'citation_provenance').status, 'incomplete');
+  assert.equal(inspectScientificClaim('Seasonal rainfall increases').checks.find(c => c.id === 'citation_provenance').status, 'incomplete');
+});
+
+test('non-Latin overlap works and excessive source selection never silently truncates', () => {
+  const claim = '\u03b1\u03c3\u03c4\u03b9\u03ba\u03cc \u03c0\u03c1\u03ac\u03c3\u03b9\u03bd\u03bf';
+  const source = { id: 'a', title: claim };
+  assert.equal(inspectScientificClaim(claim, [source]).evidence[0].overlap, 1);
+  assert.equal(inspectScientificClaim(claim, Array(13).fill(source)).ok, false);
+});
+
+test('claim receipt rejects swapped evidence and altered provenance under the same claim and status', () => {
+  const report = inspectScientificClaim('Seasonal rainfall increases', [{ id: 'x', title: 'Seasonal rainfall', doi: '10.1000/example' }]);
+  const verify = claim_inspector => verifyScientificClaimSave({ id: 'p', user_id: 'u', claim_inspector }, 'p', 'u', report);
+  assert.equal(verify(Object.fromEntries(Object.entries(report).reverse())), true);
+  assert.equal(verify({ ...report, evidence_ids: ['y'] }), false);
+  assert.equal(verify({ ...report, evidence: [{ ...report.evidence[0], doi: '10.1000/other' }] }), false);
+});
