@@ -1,5 +1,6 @@
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { hasAuthenticatedSignIn } from '@/lib/auth/sessionContract';
+import { isRecoveryDestination } from '@/lib/auth/sessionVerification.mjs';
 import { withAuthRequestDeadline } from '@/lib/auth/authRequestDeadline.mjs';
 import { createAppError, AppErrorCode, mapSupabaseError } from './errors';
 
@@ -113,6 +114,9 @@ export async function refreshSession() {
 
 export async function resetPassword(email, redirectTo) {
   try {
+    if (!isRecoveryDestination(redirectTo, window.location.origin, import.meta.env.BASE_URL)) {
+      return fail(createAppError(AppErrorCode.EXPIRED_RECOVERY_LINK));
+    }
     const client = requireSupabase();
     const { data, error } = await withAuthRequestDeadline(() => client.auth.resetPasswordForEmail(
       email.trim().toLowerCase(),
