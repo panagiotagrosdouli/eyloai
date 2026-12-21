@@ -1041,6 +1041,206 @@
       ],
       "required": false,
       "description": "Synthetic run identifier used by the local EYRA API acceptance process."
+    },
+    {
+      "name": "EYLO_TEST_BASH",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Git Bash executable for workflow boundary tests on Windows."
+    },
+    {
+      "name": "PLAYWRIGHT_BROWSERS_PATH",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Local Playwright browser cache directory."
+    },
+    {
+      "name": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Optional Chromium executable for test runs."
+    },
+    {
+      "name": "EYLO_COLLAB_ONLY",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Select the collaboration scenario in the local browser runner."
+    },
+    {
+      "name": "EYLO_DIRECTORY_ROUTES",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Exercise directory destinations in the product browser suite."
+    },
+    {
+      "name": "EYLO_LIBRARY_REPRO",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Select the library reproduction scenario."
+    },
+    {
+      "name": "EYLO_E2E_ALLOW_SCREENSHOTS",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Explicit consent to capture test screenshots."
+    },
+    {
+      "name": "EYLO_E2E_ALLOWED_HOST",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Approved test host for the browser runner."
+    },
+    {
+      "name": "EYLO_E2E_ARTIFACT_DIR",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private browser test output folder."
+    },
+    {
+      "name": "EYLO_E2E_BASE_URL",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Nonproduction application URL for browser tests."
+    },
+    {
+      "name": "EYLO_E2E_CONFIRM_DATA_MUTATION",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Separate approval flag for disposable fixture changes."
+    },
+    {
+      "name": "EYLO_E2E_HEADLESS",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Browser headless mode."
+    },
+    {
+      "name": "EYLO_E2E_RECONNECT",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Enable reconnect testing."
+    },
+    {
+      "name": "EYLO_E2E_SCREEN_SHARE",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Enable screen sharing tests."
+    },
+    {
+      "name": "EYLO_E2E_STORAGE_STATE",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private path to authenticated browser state."
+    },
+    {
+      "name": "EYLO_E2E_TIMEOUT_MS",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Browser test timeout in milliseconds."
+    },
+    {
+      "name": "EYLO_E2E_GUEST_EMAIL",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private guest test account email."
+    },
+    {
+      "name": "EYLO_E2E_GUEST_PASSWORD",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private guest test account password."
+    },
+    {
+      "name": "EYLO_E2E_HOST_EMAIL",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private host test account email."
+    },
+    {
+      "name": "EYLO_E2E_HOST_PASSWORD",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test"
+      ],
+      "required": false,
+      "description": "Private host test account password."
     }
   ],
   "rules": [

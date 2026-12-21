@@ -4,12 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
-test('database CI output boundary captures both streams and retains failure status', t => {
-  if (process.platform === 'win32') {
-    t.skip('POSIX bash output-boundary acceptance is covered in CI; the local Git Bash runtime cannot resolve the Windows Node executable');
-    return;
-  }
-  const result = spawnSync('bash', ['-c', 'set -o pipefail; ( set -euo pipefail; printf "private stdout\\n"; printf "ERROR: 23503: private stderr\\n" >&2; exit 17 ) 2>&1 | node scripts/integration/print-local-auth-failure.mjs'], { cwd: root, encoding: 'utf8' });
+test('database CI output boundary captures both streams and retains failure status', () => {
+  const windows = process.platform === 'win32';
+  const bash = windows ? (process.env.EYLO_TEST_BASH || 'C:/Program Files/Git/bin/bash.exe') : 'bash';
+  const node = windows ? process.execPath.replaceAll('\\', '/') : process.execPath;
+  const result = spawnSync(bash, ['-c', 'set -o pipefail; ( set -euo pipefail; printf "private stdout\\n"; printf "ERROR: 23503: private stderr\\n" >&2; exit 17 ) 2>&1 | "$1" scripts/integration/print-local-auth-failure.mjs', 'eylo', node], { cwd: root, encoding: 'utf8' });
+  assert.ifError(result.error);
   assert.equal(result.status, 17);
   assert.equal(result.stderr, '');
   assert.equal(result.stdout, 'Disposable Auth/PostgreSQL diagnostics (metadata only):\nSQLSTATE 23503: 1\n');
