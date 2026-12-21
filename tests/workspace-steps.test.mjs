@@ -4,6 +4,21 @@ import { readFileSync } from 'node:fs';
 import { RESEARCH_STEPS, filterToolGroups } from '../src/lib/tool-directory-search.mjs';
 import { contextualToolPath } from '../src/lib/product-destinations.mjs';
 import { DIRECTORY, toolHref } from '../src/lib/product-directory.mjs';
+import { RESEARCH_STEPS as journeySteps } from '../src/lib/research-steps.mjs';
+
+test('public and workspace journeys use the same five distinct destinations as the tool finder', () => {
+  assert.equal(journeySteps, RESEARCH_STEPS);
+  const paths = journeySteps.map(([, , path]) => path);
+  assert.equal(new Set(paths).size, 5);
+  assert.deepEqual(paths, ['/search', '/library', '/projects', '/tools/decisions', '/calendar']);
+  const nav = readFileSync(new URL('../src/components/journey/EvidenceJourneyNav.jsx', import.meta.url), 'utf8');
+  assert.match(nav, /RESEARCH_STEPS\.map\(\(\[label, detail, path\]/);
+  assert.match(nav, /<Link\s+to=\{path\}/);
+  assert.match(nav, /aria-current=\{active \? 'step' : undefined\}/);
+  assert.match(nav, /focus-visible:outline-offset-2/);
+  const discovery = readFileSync(new URL('../src/pages/PublicDiscovery.jsx', import.meta.url), 'utf8');
+  assert.ok(discovery.includes('<EvidenceJourneyNav current="' + journeySteps[0][0] + '"'));
+});
 
 test('each research step leads to a registered tool and can be found by intent', () => {
   assert.deepEqual(RESEARCH_STEPS.map(([step]) => step), ['Discover', 'Understand', 'Organize', 'Decide', 'Plan']);

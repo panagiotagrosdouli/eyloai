@@ -1,4 +1,6 @@
 import { DIRECTORY, directoryKeywordsByPath, normalizeNavigationText, scoreNavigationSearch } from './product-directory.mjs';
+import { RESEARCH_STEPS } from './research-steps.mjs';
+export { RESEARCH_STEPS };
 
 // Search the tool directory by user intent, group, and common research terms.
 // Keep this pure so the same behavior can be checked without a browser.
@@ -11,13 +13,6 @@ const TOOL_ALIASES = {
   '/study-planner': ['study schedule', 'διαβασμα'],
 };
 
-export const RESEARCH_STEPS = [
-  ['Discover', 'Find papers and researchers', '/search'],
-  ['Understand', 'Review saved papers', '/library'],
-  ['Organize', 'Group work into projects', '/projects'],
-  ['Decide', 'Compare options and evidence', '/tools/decisions'],
-  ['Plan', 'Schedule work on the calendar', '/calendar'],
-];
 const stepsByPath = new Map(RESEARCH_STEPS.map(([step, action, path]) => [path, step + ' ' + action]));
 
 const keywordsByPath = directoryKeywordsByPath(DIRECTORY);
