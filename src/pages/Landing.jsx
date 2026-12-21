@@ -16,6 +16,7 @@ import {
 import LandingPreview from "@/components/marketing/LandingPreview";
 import ProductEcosystem from "@/components/marketing/ProductEcosystem";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
+import EvidenceJourneyNav from "@/components/journey/EvidenceJourneyNav";
 import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 import "./landing.css";
@@ -197,7 +198,7 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
-                RESEARCH · AI · PROJECTS
+                Evidence to action
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 Your research,
@@ -209,7 +210,7 @@ export default function Landing() {
                 Find papers. Connect ideas. Move research forward.
               </p>
               <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
-                Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
+                Find source-linked research, compare what it says, organize it in a project and decide what to do next.
               </p>
               <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
@@ -235,6 +236,15 @@ export default function Landing() {
               </div>
             </div>
             <div className="premium-landing-preview"><LandingPreview /><p className="premium-preview-caption">Interactive product walkthrough · illustrative, not your saved workspace</p></div>
+          </div>
+        </section>
+        <section className="px-5 py-8 sm:px-9 lg:px-16" aria-labelledby="journey-heading">
+          <div className="mx-auto max-w-[1480px]">
+            <div className="mb-4">
+              <p className={tag}>One continuous workflow</p>
+              <h2 id="journey-heading" className="mt-2 text-xl font-semibold tracking-tight">Move from evidence to a next step</h2>
+            </div>
+            <EvidenceJourneyNav />
           </div>
         </section>
         <ProductEcosystem />

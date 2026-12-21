@@ -57,7 +57,7 @@ try {
         const viewportWidth = await page.evaluate(() => window.innerWidth);
         assert.ok(documentWidth <= viewportWidth + 2, `Horizontal page overflow at ${route}, ${width}px: ${documentWidth}px`);
         if (route === '/home') {
-          await page.getByRole('heading', { name: 'What would you like to work on?' }).waitFor();
+          await page.getByRole('heading', { name: 'Where should your research go next?' }).waitFor();
           await page.getByRole('button', { name: 'Start researching' }).waitFor();
         }
         if (route === '/research-journey') {

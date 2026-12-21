@@ -7,6 +7,7 @@ import { promiseWithTimeout } from '@/lib/promise-timeout';
 import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
+import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
 
@@ -85,10 +86,10 @@ export default function EyraHome({ onSearch }) {
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
         <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-5 shadow-sm sm:p-6 lg:p-7">
           <div className="premium-hero-main">
-          <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research workspace</p>
+          <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
           <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
-          <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">What would you like to work on?</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Explore source-linked academic records. EYRA can help with follow-up questions when available.</p>
+          <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">Where should your research go next?</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Start with a question. Find sources, understand the evidence and turn it into a project or next action.</p>
           <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-background p-2 sm:flex-row sm:items-center">
             <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
             <input id="home-research-query" type="search" value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
@@ -97,13 +98,13 @@ export default function EyraHome({ onSearch }) {
               <Search size={17} aria-hidden="true" /> Start researching
             </button>
           </form>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">Academic search is separate from EYRA. Always check the original papers.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Search results show source-linked records. Check the original papers before drawing conclusions.</p>
           </div>
           <aside className="premium-hero-assistant" aria-label="EYRA research assistant">
             <div className="premium-eyra-emblem"><Lightbulb size={24} aria-hidden="true" /></div>
             <p className="premium-assistant-kicker">EYRA</p>
-            <h2 className="premium-assistant-title">Think beyond the search.</h2>
-            <p className="premium-assistant-copy">Discuss a research question, explore methods and plan your next step with your AI research assistant.</p>
+            <h2 className="premium-assistant-title">Ask about a research question.</h2>
+            <p className="premium-assistant-copy">EYRA can help compare ideas or plan follow-up work. It may be unavailable, and its suggestions need researcher review.</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new Event('eylo:open-eyra'))}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
@@ -112,6 +113,16 @@ export default function EyraHome({ onSearch }) {
           </div>
           {!eyraReady && !capabilitiesLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
           </aside>
+        </section>
+        <section className="mt-5" aria-labelledby="research-journey-heading">
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">One clear workflow</p>
+              <h2 id="research-journey-heading" className="mt-1 text-lg font-semibold">From evidence to action</h2>
+            </div>
+            <p className="hidden max-w-md text-right text-xs text-muted-foreground sm:block">Use the steps that fit your work; you do not need to complete them in order.</p>
+          </div>
+          <EvidenceJourneyNav privateWorkspace className="mt-2" />
         </section>
         <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {[
