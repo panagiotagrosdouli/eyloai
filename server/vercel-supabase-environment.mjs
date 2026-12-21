@@ -1,3 +1,4 @@
+import { validStagingPublicKey } from '../scripts/verify-staging-config.mjs';
 import { privateCredentialFindings } from './public-env.mjs';
 
 const PRODUCTION_SUPABASE_URL = 'https://kbzjngpzxpniaumlupaa.supabase.co';
@@ -51,6 +52,8 @@ export function inspectVercelSupabaseEnvironment(env = process.env) {
     const expectedUrl = REF_PATTERN.test(stagingRef) && !FORBIDDEN_STAGING_REFS.has(stagingRef)
       ? `https://${stagingRef}.supabase.co`
       : '';
+    if (env.VITE_SUPABASE_USE_PROXY === 'true') invalid.push('VITE_SUPABASE_USE_PROXY');
+    if (browserKey && !validStagingPublicKey(browserKey, stagingRef)) invalid.push('VITE_SUPABASE_ANON_KEY');
     if (env.EYLO_ENVIRONMENT !== 'staging') invalid.push('EYLO_ENVIRONMENT');
     if (!expectedUrl) invalid.push('EYLO_STAGING_SUPABASE_REF');
     if (!confirmedRef || confirmedRef !== stagingRef) invalid.push('EYLO_STAGING_CONFIRMED_REF');

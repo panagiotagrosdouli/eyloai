@@ -7,7 +7,7 @@ const isPlain = value => value !== null && typeof value === 'object' && !Array.i
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const shaOrNull = value => typeof value === 'string' && SHA.test(value) ? value : null;
 
-async function readJson(fetchImpl, url, path, timeoutMs) {
+export async function readJson(fetchImpl, url, path, timeoutMs) {
   const response = await fetchImpl(new URL(path, url), {
     method: 'GET', redirect: 'error', cache: 'no-store',
     headers: { Accept: 'application/json' },

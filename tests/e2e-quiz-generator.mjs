@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
 
@@ -11,6 +12,7 @@ const account = { email: process.env.EYLO_E2E_HOST_EMAIL, password: process.env.
 const timeout = Number(process.env.EYLO_E2E_TIMEOUT_MS || 90_000);
 const marker = `EYLO quiz e2e ${Date.now()}`;
 const source = `The scientific method begins with a research question and a review of relevant evidence. Researchers state a hypothesis before collecting observations. An experimental design specifies independent and dependent variables, a comparison condition, and a measurement plan. Researchers document exclusions, missing data, and analysis decisions so that other investigators can evaluate and reproduce the work. Random assignment can reduce confounding, while blinding can reduce measurement bias. Results should be interpreted with uncertainty and limitations.`;
+await requirePreview(target);
 const browser = await chromium.launch({ headless: process.env.EYLO_E2E_HEADLESS !== 'false' });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await context.newPage(); page.setDefaultTimeout(timeout);

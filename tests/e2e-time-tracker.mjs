@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
 
@@ -10,6 +11,7 @@ const target = validateMeetingsStagingTarget(process.env.EYLO_E2E_BASE_URL, proc
 const account = { email: process.env.EYLO_E2E_HOST_EMAIL, password: process.env.EYLO_E2E_HOST_PASSWORD };
 const timeout = Number(process.env.EYLO_E2E_TIMEOUT_MS || 45_000);
 const marker = `EYLO time e2e ${Date.now()}`;
+await requirePreview(target);
 const browser = await chromium.launch({ headless: process.env.EYLO_E2E_HEADLESS !== 'false' });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
 const page = await context.newPage(); page.setDefaultTimeout(timeout);

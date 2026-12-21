@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
 
@@ -14,6 +15,7 @@ const target = validateMeetingsStagingTarget(
 if (process.env.EYLO_E2E_CONFIRM_DATA_MUTATION !== 'YES') {
   throw new Error('Set EYLO_E2E_CONFIRM_DATA_MUTATION=YES to allow creation of a test meeting in this staging workspace.');
 }
+await requirePreview(target);
 const baseUrl = target.origin;
 const timeout = Number(process.env.EYLO_E2E_TIMEOUT_MS || 45_000);
 const hostAccount = { email: process.env.EYLO_E2E_HOST_EMAIL, password: process.env.EYLO_E2E_HOST_PASSWORD };
