@@ -357,9 +357,13 @@ try {
           tables[table].push(row); rows = [row];
         }
       } else {
-        assert.equal(url.searchParams.get('user_id'), `eq.${user.id}`, 'writes must be owner filtered');
+        assert.equal(url.searchParams.get('user_id'), `eq.${fixtureUser.id}`, 'writes must match the signed-in fixture owner');
+        if (table === 'study_flashcard_decks') {
+          assert.equal(request.headers().authorization, fixtureUser.id === user.id
+            ? 'Bearer learning-fixture-access-token' : 'Bearer learning-fixture-access-token-b');
+        }
         if (request.method() === 'PATCH') rows.forEach(row => {
-          Object.assign(row, request.postDataJSON(), { updated_at: now(), ...(['projects', 'life_tasks'].includes(table) ? { updated_date: now() } : {}) });
+          Object.assign(row, request.postDataJSON(), { updated_at: now(), ...(['projects', 'life_tasks', 'study_flashcard_decks'].includes(table) ? { updated_date: now() } : {}) });
           // Reproduce the canonical conversation's optimistic version trigger.
           if (table === 'eyra_conversations') {
             row.version = (row.version || 1) + 1;
