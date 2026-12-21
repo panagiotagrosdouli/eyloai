@@ -25,9 +25,23 @@ export async function readEditableDocumentVersion(version, download, maxLength =
   if (!version || !['text/markdown', 'text/plain'].includes(version.mime_type)) {
     throw new Error('Only Markdown and plain-text versions can be edited. Download other versions from EYLO Files.');
   }
+  // A UTF-8 code unit costs at most three bytes, plus a possible BOM.
+  const maxBytes = maxLength * 3 + 3;
+  if (version.size_bytes > maxBytes) throw new Error('This document version is larger than the editor limit.');
   const blob = await download(version);
-  if (!blob || typeof blob.text !== 'function') throw new Error('Document version could not be read.');
-  const body = await blob.text();
+  if (!blob || typeof blob.arrayBuffer !== 'function') throw new Error('Document version could not be read.');
+  if (blob.size > maxBytes) throw new Error('This document version is larger than the editor limit.');
+  if (version.size_bytes != null && version.size_bytes !== blob.size) {
+    throw new Error('The downloaded size differs from the saved version. Retry or download the original from EYLO Files.');
+  }
+  const bytes = await blob.arrayBuffer();
+  let body;
+  try {
+    body = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('This version is not valid UTF-8. Download the original from EYLO Files to preserve its contents.');
+  }
+  if (body.includes('\u0000')) throw new Error('This version contains binary data. Download it from EYLO Files.');
   if (typeof body !== 'string' || body.length > maxLength) throw new Error('This document version is larger than the editor limit.');
   return body;
 }

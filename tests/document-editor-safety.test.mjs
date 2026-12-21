@@ -30,6 +30,25 @@ test('editor opens exact supported versions and rejects oversized or invalid con
   await assert.rejects(readEditableDocumentVersion(version, async () => null), /could not be read/);
 });
 
+test('historical text preserves Unicode and rejects truncated, invalid or binary bytes', async () => {
+  const blob = new Blob(['研究 🧠']);
+  const v = { mime_type: 'text/markdown', size_bytes: blob.size };
+  assert.equal(await readEditableDocumentVersion(v, async () => blob), '研究 🧠');
+  await assert.rejects(readEditableDocumentVersion(v, async () => new Blob(['x'])), /downloaded size/);
+  for (const [bytes, reason] of [[[0xc3], /UTF-8/], [[0], /binary/]]) {
+    await assert.rejects(readEditableDocumentVersion({ ...v, size_bytes: 1 }, async () => new Blob([new Uint8Array(bytes)])), reason);
+  }
+  await assert.rejects(readEditableDocumentVersion(v, () => assert.fail('avoid oversized download'), 1), /editor limit/);
+});
+
+test('version preview uses the verified reader and returns before replacing any draft', () => {
+  const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
+  const restore = page.slice(page.indexOf('async function loadSelectedVersion'), page.indexOf('function exportDocument'));
+  assert.match(restore, /await readEditableDocumentVersion[\s\S]*?generation !== loadGeneration.current[\s\S]*?if \(previewOnly\) \{\s*setPreview\([^)]+\);\s*return;[\s\S]*?setBody\(text\)/);
+  assert.match(page, /preview.id === selectedVersion/);
+  assert.match(page, /draftUnavailable && documentReady/);
+});
+
 test('document editor operations are bound to owner and serialize save versus version restore', () => {
   const page = readFileSync(new URL('../src/pages/DocumentEditor.jsx', import.meta.url), 'utf8');
   assert.match(page, /key=\{JSON\.stringify\(\[user.id, id \|\| 'new'\]\)\}/);

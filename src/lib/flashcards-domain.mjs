@@ -144,3 +144,23 @@ export async function loadExactFlashcardDeck({ repository, id, ownerId }) {
     throw invalid(FLASHCARD_TARGET_ERROR);
   }
 }
+
+// Only reorder cards already due. A missed answer resets repetitions, but
+// last_reviewed_date distinguishes that lapse from an unseen card.
+export function prioritizeDueCards(due, quick = false) {
+  const group = card => !card.last_reviewed_date ? 2 : card.repetitions === 0 ? 0 : 1;
+  const ranked = [...due].sort((a, b) => group(a) - group(b)
+    || String(a.due_date || '').localeCompare(String(b.due_date || ''))
+    || (a.ease_factor ?? 2.5) - (b.ease_factor ?? 2.5));
+  return quick ? ranked.slice(0, 10) : ranked;
+}
+
+export function verifyFlashcardReview(saved, ownerId, deckId, cards) {
+  const fields = ['id', 'front', 'back', 'due_date', 'last_reviewed_date', 'interval', 'repetitions', 'ease_factor'];
+  if (!ownerId || saved?.user_id !== ownerId || !deckId || saved.id !== deckId
+    || !Number.isFinite(Date.parse(saved.updated_date)) || !Array.isArray(saved.cards)
+    || saved.cards.length !== cards.length
+    || cards.some((card, index) => fields.some(key => saved.cards[index]?.[key] !== card[key]))) {
+    throw invalid('Review could not be confirmed. Reload the saved deck before trying again.');
+  }
+}

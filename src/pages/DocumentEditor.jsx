@@ -51,6 +51,8 @@ function OwnedDocumentEditor({ user }) {
   const [body, setBody] = useState(EMPTY_BODY);
   const [savedSnapshot, setSavedSnapshot] = useState(null);
   const [selectedVersion, setSelectedVersion] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [draftUnavailable, setDraftUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -81,6 +83,9 @@ function OwnedDocumentEditor({ user }) {
     setError('');
     setFile(null);
     setLoadedKey('');
+    setPreview(null);
+    setSelectedVersion('');
+    setDraftUnavailable(false);
     setRecoveredDraft(false);
     setRequiresReview(false);
     setUncertainSave(false);
@@ -153,8 +158,9 @@ function OwnedDocumentEditor({ user }) {
         name, body, baseVersionId: requiresReview ? undefined : (file?.latest_version_id ?? null), uncertain: uncertainSave,
       }));
       else sessionStorage.removeItem(key);
+      setDraftUnavailable(false);
     } catch {
-      // The editor continues to work when browser storage is disabled.
+      setDraftUnavailable(true);
     }
   }, [body, dirty, key, loading, loadedKey, name, file, requiresReview, uncertainSave]);
 
@@ -227,11 +233,13 @@ function OwnedDocumentEditor({ user }) {
     clearDraft(key); setError('');
   }
 
-  async function loadSelectedVersion() {
+  async function loadSelectedVersion(previewOnly = false) {
     const generation = loadGeneration.current;
     const version = file?.versions.find(item => item.id === selectedVersion);
     if (!documentReady || saving || restoring || operationRef.current || !version) return;
-    if (dirty && !window.confirm('Replace your unsaved edits with the selected saved version?')) return;
+    if (!previewOnly) {
+      if (dirty && !window.confirm('Replace your unsaved edits with the selected saved version?')) return;
+    }
     const operation = {};
     operationRef.current = operation;
     setRestoring(true);
@@ -239,6 +247,11 @@ function OwnedDocumentEditor({ user }) {
     try {
       const text = await readEditableDocumentVersion(version, item => files.download(item, ownerId), MAX_DOCUMENT_CHARACTERS);
       if (generation !== loadGeneration.current) return;
+      if (previewOnly) {
+        setPreview({ id: version.id, number: version.version_number, text });
+        return;
+      }
+      setPreview(null);
       setBody(text);
       setRecoveredDraft(false);
       toast({ title: `Version ${version.version_number} loaded`, description: 'Save to create a new version; history will be preserved.' });
@@ -285,6 +298,7 @@ function OwnedDocumentEditor({ user }) {
       </header>
       <p role="note" className="mb-5 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 text-xs leading-5 text-muted-foreground">Documents are saved as Markdown in your private EYLO Files workspace. Each save creates a recoverable version; Markdown export is a valid plain-text `.md` file.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
+      {draftUnavailable && documentReady && <p role="alert" className="mb-4 rounded-xl border p-3 text-sm">This browser could not update draft recovery. Save or export your edits before leaving. A previous local copy may still exist.</p>}
       {restoring && <p role="status" className="mb-4 text-sm text-muted-foreground">Opening the selected version. Your current editor is temporarily locked.</p>}
       {(recoveredDraft || requiresReview) && documentReady && <section aria-label="Recovered document draft" className="mb-5 space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.08] p-4 text-sm">
         <p role="status">{uncertainSave ? 'A previous save may already exist. Check EYLO Files and its version history before retrying.' : requiresReview ? 'The recovered draft may be based on an older or unknown saved version. Review the current saved content before creating a new version.' : 'Unsaved changes were recovered for this account and document.'}</p>
@@ -319,13 +333,19 @@ function OwnedDocumentEditor({ user }) {
           <h2 className="font-semibold">Version history</h2>
           {!file ? <p className="mt-2 text-sm text-muted-foreground">Your first save creates the document in EYLO Files.</p> : file.versions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No saved versions are available.</p> : <>
             <label htmlFor="saved-document-version" className="mt-3 block text-xs text-muted-foreground">Saved version
-              <select id="saved-document-version" disabled={saving || restoring} value={selectedVersion} onChange={event => setSelectedVersion(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-2 text-base sm:text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" aria-label="Choose a saved document version">
+              <select id="saved-document-version" disabled={saving || restoring} value={selectedVersion} onChange={event => { setSelectedVersion(event.target.value); setPreview(null); }} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-2 text-base sm:text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" aria-label="Choose a saved document version">
                 <option value="">Choose a version</option>
                 {file.versions.map(version => <option key={version.id} value={version.id}>Version {version.version_number} · {new Date(version.created_at).toLocaleString()}</option>)}
               </select>
             </label>
             <button type="button" onClick={() => void loadSelectedVersion()} disabled={!documentReady || saving || restoring || !selectedVersion} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50"><RotateCcw size={14} aria-hidden="true" />{restoring ? 'Opening version…' : 'Load selected version'}</button>
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">Loading an older version changes the editor draft only. Save it to create a new version; existing history is not overwritten.</p>
+            <button type="button" onClick={() => void loadSelectedVersion(true)} disabled={!documentReady || saving || restoring || !selectedVersion} className="mt-2 min-h-11 w-full rounded-lg border px-3 text-xs font-semibold disabled:opacity-50">Preview without replacing edits</button>
+            {preview && preview.id === selectedVersion && <section aria-label="Saved version preview" className="mt-3 min-w-0 text-sm">
+              <p role="status">Version {preview.number} {preview.text === body ? 'matches the editor text.' : 'differs from the editor text.'}</p>
+              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{preview.text}</pre>
+              <button type="button" className="min-h-11 underline" onClick={() => setPreview(null)}>Close preview</button>
+            </section>}
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">Loading an older version changes the editor draft only. Save it to create a new version. Existing history is preserved.</p>
           </>}
           <Link to="/files" className="mt-4 inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-primary hover:underline"><FilePlus2 size={14} aria-hidden="true" />Open EYLO Files</Link>
         </aside>

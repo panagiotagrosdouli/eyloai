@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, Gr
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { projectDestination } from "@/lib/product-destinations.mjs";
-import { CATEGORIES, DIRECTORY, directoryGroupOrder, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
+import { CATEGORIES, DIRECTORY, directoryGroupOrder, matchingProductNames, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import {
@@ -142,20 +142,24 @@ function ToolDirectory() {
             <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{items.length}</span>
           </div>
           <div className="eylo-tools-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map(item => <ToolCard key={item.slug + ':' + item.category} item={item} tone={tone} Icon={Icon} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}
+            {items.map(item => <ToolCard key={item.slug + ':' + item.category} item={item} query={query} tone={tone} Icon={Icon} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}
           </div>
         </section>)}
       </div> : <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
         <h2 className="text-base font-semibold">No tools found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Try another term or clear the category filter.</p>
-        <button type="button" onClick={() => { setQuery(''); setCategory('All'); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show all tools</button>
+        <p className="mt-2 text-sm text-muted-foreground">{searchMatches.length
+          ? 'Other categories have results for this search.'
+          : 'Try a shorter search or a different product name.'}</p>
+        <button type="button" onClick={() => { if (!searchMatches.length) setQuery(''); setCategory('All'); searchInput.current?.focus(); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">{searchMatches.length ? 'Search all categories' : 'Show all tools'}</button>
       </div>}
       </section>
     </div>
   );
 }
 
-function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, onFavorite }) {
+function ToolCard({ item, query = '', tone = undefined, Icon = undefined, onOpen, favorite, onFavorite }) {
+  const aliases = matchingProductNames(item.slug, query).filter(name => name !== item.title);
+  const matchLabel = aliases.length ? 'Product match: ' + aliases.join(', ') : '';
   const visual = CATEGORY_VISUALS[item.category];
   const CardIcon = Icon || visual?.Icon || Shapes;
   const cardTone = tone || visual?.tone || 'specialized';
@@ -170,8 +174,9 @@ function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, 
           </button>
         </div>
       </div>
-      <Link to={toolHref(item)} onClick={() => onOpen(item)} aria-label={`${item.title}: ${item.description}`} className="mt-3 flex flex-1 flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+      <Link to={toolHref(item)} onClick={() => onOpen(item)} aria-label={[`${item.title}: ${item.description}`, matchLabel].filter(Boolean).join(' ')} className="mt-3 flex flex-1 flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
         <h3 className="text-[15px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h3>
+        {matchLabel && <p className="mt-1 break-words text-xs font-medium leading-5 text-primary">{matchLabel}</p>}
         <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
         <span className="eylo-tool-open mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary">Open tool <ArrowRight size={14} aria-hidden="true" /></span>
       </Link>

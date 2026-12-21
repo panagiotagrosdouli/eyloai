@@ -14,6 +14,24 @@ const matches = (row, fields) => {
 };
 const unconfirmed = () => new Error('The saved collaboration change could not be verified. Reload before retrying.');
 
+export function invitationBlocker(data, teamId, recipientId, ownerId) {
+  if (!identifier(teamId) || !identifier(recipientId) || !identifier(ownerId)) return 'Choose a team and member.';
+  const team = data.eylo_teams?.find(row => row.id === teamId);
+  const members = data.eylo_team_members;
+  const invites = data.eylo_team_invites;
+  if (!team || !Array.isArray(members) || !Array.isArray(invites)
+    || (team.user_id !== ownerId && !members.some(row => row.team_id === teamId && row.user_id === ownerId && row.role === 'admin')))
+    return 'Only the team owner or an administrator can invite members.';
+  if (recipientId === ownerId || recipientId === team.user_id
+    || members.some(row => row.team_id === teamId && row.user_id === recipientId))
+    return 'This person already belongs to the team.';
+  if (!data.eylo_directory?.some(row => row.user_id === recipientId && row.visible === true))
+    return 'Choose a visible directory member.';
+  if (invites.some(row => row.team_id === teamId && row.recipient_id === recipientId && row.status === 'pending'))
+    return 'This person already has a pending invitation.';
+  return '';
+}
+
 export function requireCollaborationInsert(rows, ownerId, payload) {
   const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
   if (!identifier(ownerId) || !hasFields(row, ['id', 'user_id']) || !identifier(row.id) || row.user_id !== ownerId || !matches(row, payload)) throw unconfirmed();

@@ -1,7 +1,9 @@
+import { safeResearchSourceUrl } from './research-source-url.mjs';
+
 const STOP_WORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'has', 'have',
   'in', 'is', 'it', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'were',
-  'with',
+  'with', 'increase', 'increases', 'decrease', 'decreases', 'reduce', 'reduces', 'percent', 'percentage', 'not',
 ]);
 
 export function normalizeClaimText(value) {
@@ -9,8 +11,8 @@ export function normalizeClaimText(value) {
 }
 
 function tokens(value) {
-  const words = String(value || '').toLowerCase().match(/[a-z0-9][a-z0-9-]{2,}/g) || [];
-  return new Set(words.filter(word => !STOP_WORDS.has(word)));
+  const words = String(value || '').normalize('NFC').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}-]{2,}/gu) || [];
+  return new Set(words.filter(word => /\p{L}/u.test(word) && !STOP_WORDS.has(word)));
 }
 
 function overlap(claimTokens, sourceTokens) {
@@ -25,25 +27,25 @@ function sourceText(source) {
 }
 
 function provenance(source) {
-  const doi = typeof source.doi === 'string' ? source.doi.trim() : '';
-  const url = typeof source.url === 'string' ? source.url.trim() : '';
+  const doi = safeResearchSourceUrl({ doi: source.doi }).replace('https://doi.org/', '');
+  const url = safeResearchSourceUrl({ url: source.url });
   const title = typeof source.title === 'string' ? source.title.trim() : '';
   return {
     id: String(source.id || ''),
     doi,
     url,
     title: title || 'Untitled source',
-    year: source.year ?? null,
+    year: /^\d{4}$/.test(String(source.year)) ? Number(source.year) : null,
+    revision: typeof source.updated_date === 'string' ? source.updated_date : null,
   };
 }
 
-function evidenceQuality(source) {
-  const text = sourceText(source);
+function evidenceQuality(source, text, metadata) {
   let score = 0;
   const indicators = [];
-  if (String(source.doi || '').trim()) { score += 3; indicators.push('doi'); }
-  if (String(source.url || '').trim()) { score += 2; indicators.push('url'); }
-  if (String(source.year || '').trim()) { score += 1; indicators.push('year'); }
+  if (metadata.doi) { score += 3; indicators.push('doi'); }
+  if (metadata.url) { score += 2; indicators.push('url'); }
+  if (metadata.year) { score += 1; indicators.push('year'); }
   if (text.length >= 120) { score += 2; indicators.push('substantive_text'); }
   if (source.peer_reviewed === true) { score += 2; indicators.push('peer_reviewed'); }
   if (source.full_text_available === true) { score += 1; indicators.push('full_text'); }
@@ -65,18 +67,20 @@ function contradictionStatus(claim, sourceTextValue) {
 }
 
 function quantitativeExpressions(text) {
-  return [...String(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(%|percent|percentage|fold|times|mg|g|kg|ms|seconds?|minutes?|hours?|days?)?\b/gi)]
-    .map(match => ({ value: Number(match[1]), unit: (match[2] || '').toLowerCase() }));
+  const units = { '%': 'percent', percentage: 'percent', seconds: 'second', minutes: 'minute', hours: 'hour', days: 'day' };
+  return [...String(text).matchAll(/(?<![\w.])([+\-\u2212]?\d+(?:\.\d+)?)(?:\s*(%|(?:percent|percentage|fold|times|mg|g|kg|ms|seconds?|minutes?|hours?|days?)\b)|\b)/gi)]
+    .map(match => {
+      const unit = (match[2] || '').toLowerCase();
+      return { value: Number(match[1].replace('\u2212', '-')), unit: units[unit] || unit };
+    }).filter(item => Number.isFinite(item.value));
 }
 
-function quantitativeStatus(claim, sourceTextValue) {
-  const claimValues = quantitativeExpressions(claim);
-  const sourceValues = quantitativeExpressions(sourceTextValue);
+function quantitativeStatus(claimValues, sourceValues, sawNumbers) {
   if (!claimValues.length) return { status: 'not_applicable', detail: 'No explicit quantitative expression detected.', claim_values: [], source_values: [] };
-  if (!sourceValues.length) return { status: 'not_verifiable', detail: 'The claim contains numbers, but selected source text contains no extracted numbers.', claim_values: claimValues, source_values: [] };
+  if (!sawNumbers) return { status: 'not_verifiable', detail: 'The claim contains numbers, but no numbers were found in topically related text.', claim_values: claimValues, source_values: [] };
   const matching = claimValues.filter(claimValue =>
     sourceValues.some(sourceValue => sourceValue.value === claimValue.value
-      && (!claimValue.unit || !sourceValue.unit || claimValue.unit === sourceValue.unit)));
+      && claimValue.unit === sourceValue.unit));
   return matching.length
     ? { status: 'numbers_found', detail: 'Some claimed and source numbers match; units, denominators and source claims still require manual verification.', claim_values: claimValues, source_values: sourceValues }
     : { status: 'numbers_differ', detail: 'Extracted claim and source numbers differ or lack comparable units; do not interpret this as source support.', claim_values: claimValues, source_values: sourceValues };
@@ -88,24 +92,41 @@ export function inspectScientificClaim(claim, sources = []) {
     return { ok: false, status: 'invalid', claim: text, evidence: [], checks: [{ id: 'claim', status: 'needs_review', detail: 'Enter a claim of at least 8 characters.' }], uncertainty: 'high' };
   }
 
+  if (sources.length > 12) {
+    return { ok: false, status: 'invalid', claim: text, evidence: [], checks: [{ id: 'selection', status: 'needs_review', detail: 'Select at most 12 sources.' }], uncertainty: 'high' };
+  }
   const claimTokens = tokens(text);
-  const evidence = sources.filter(source => source && typeof source === 'object').slice(0, 12).map(source => {
+  const claimValues = quantitativeExpressions(text);
+  const comparedValues = [];
+  let sawNumbers = false;
+  const evidence = sources.filter(source => source && typeof source === 'object').map(source => {
     const fullText = sourceText(source);
     const score = overlap(claimTokens, tokens(fullText));
-    const quality = evidenceQuality(source);
+    const metadata = provenance(source);
+    const quality = evidenceQuality(source, fullText, metadata);
+    // Compare the entire text, but persist only matching quantities and their source IDs.
+    const values = claimValues.length ? quantitativeExpressions(fullText) : [];
+    const matches = claimValues.filter(c => values.some(v => v.value === c.value && v.unit === c.unit));
+    if (values.length && score >= 0.08) {
+      sawNumbers = true;
+      for (const match of matches) {
+        comparedValues.push({ ...match, source_id: metadata.id });
+      }
+    }
     return {
-      ...source,
-      ...provenance(source),
+      ...metadata,
+      matched_values: score >= 0.08 ? matches : [],
+      text_fields: ['title', 'abstract', 'summary', 'text', 'findings'].filter(field => typeof source[field] === 'string' && source[field].trim()),
       overlap: Number(score.toFixed(3)),
       quality,
-      contradiction: contradictionStatus(text, fullText),
+      contradiction: score >= 0.08 ? contradictionStatus(text, fullText) : 'unclear',
       text_available: Boolean(fullText.trim()),
     };
   });
-  const ranked = evidence.slice().sort((left, right) => (right.overlap + right.quality.score / 20) - (left.overlap + left.quality.score / 20));
-  const best = ranked[0]?.overlap || 0;
+  const ranked = evidence.slice().sort((left, right) => right.overlap - left.overlap || right.quality.score - left.quality.score);
+  const best = Math.max(0, ...ranked.map(item => item.overlap));
   const contradictions = ranked.filter(item => item.contradiction === 'potential_contradiction');
-  const quantitative = quantitativeStatus(text, ranked.map(item => [item.title, item.abstract, item.summary, item.text, item.findings].filter(Boolean).join(' ')).join('\n'));
+  const quantitative = quantitativeStatus(claimValues, comparedValues, sawNumbers);
   const causal = /\b(cause|causes|caused|because|results in|leads to|reduces|increases)\b/i.test(text);
   const checks = [];
 
@@ -121,9 +142,9 @@ export function inspectScientificClaim(claim, sources = []) {
   checks.push(contradictions.length
     ? { id: 'contradictions', status: 'potential_contradictions', detail: `${contradictions.length} source(s) may contradict or differ directionally; inspect original text.` }
     : { id: 'contradictions', status: 'not_detected', detail: 'No directional contradiction detected automatically; absence is not evidence.' });
-  checks.push({ id: 'citation_provenance', status: evidence.every(item => item.doi || item.url) ? 'identified' : 'incomplete', detail: 'A DOI or URL should be independently verified; a saved title or identifier is not sufficient citation provenance.' });
+  checks.push({ id: 'citation_provenance', status: evidence.length && evidence.every(item => item.doi || item.url) ? 'identified' : 'incomplete', detail: 'A DOI or URL should be independently verified; a saved title or identifier is not sufficient citation provenance.' });
 
-  const lowQuality = evidence.length && evidence.every(item => item.quality.level === 'low');
+  const lowQuality = !evidence.some(item => item.overlap >= 0.22 && item.quality.level !== 'low');
   let status = 'insufficient';
   if (evidence.length && best >= 0.22 && !lowQuality) status = contradictions.length ? 'conflicting_evidence' : 'limited_source_alignment';
   else if (evidence.length && best >= 0.08) status = contradictions.length ? 'conflicting_evidence' : 'partial';
@@ -134,6 +155,7 @@ export function inspectScientificClaim(claim, sources = []) {
     status,
     claim: text,
     evidence: ranked,
+    evidence_ids: evidence.map(item => item.id),
     checks,
     quantitative,
     uncertainty,
@@ -145,9 +167,18 @@ export function inspectScientificClaim(claim, sources = []) {
   };
 }
 
+// Postgres JSONB may reorder object keys, but source ordering and values must survive.
+function sameReport(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object'
+    || Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(right);
+  return Object.keys(left).length === keys.length
+    && keys.every(key => Object.hasOwn(left, key) && sameReport(left[key], right[key]));
+}
+
 export function verifyScientificClaimSave(saved, projectId, ownerId, report) {
-  return Boolean(saved?.id && String(saved.id) === String(projectId)
-    && saved.user_id === ownerId
-    && saved.claim_inspector?.claim === report.claim
-    && saved.claim_inspector?.status === report.status);
+  return Boolean(ownerId && projectId && report?.claim && report?.status
+    && saved?.id === projectId && saved.user_id === ownerId
+    && sameReport(saved.claim_inspector, report));
 }
