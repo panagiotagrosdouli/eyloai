@@ -35,6 +35,24 @@ test('shared scoring stays within cmdk bounds and rejects unrelated multi-term s
 
 import { readFileSync } from 'node:fs';
 import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS, contextualToolPath, projectDestination } from '../src/lib/product-destinations.mjs';
+import { matchingProductNames } from '../src/lib/product-directory.mjs';
+
+test('all 77 names with or without EYLO identify their actual host and exact matched product', () => {
+  for (const [, name, slug] of PRODUCT_DESTINATIONS) {
+    for (const query of [name, name.replace(/^EYLO /, '').toLowerCase()]) {
+      const [host] = rankDirectoryTools(DIRECTORY, query);
+      assert.equal(host.slug, slug, query);
+      assert.deepEqual(matchingProductNames(host.slug, query), [name]);
+    }
+  }
+});
+
+test('shared hosts only show relevant registered aliases and never echo arbitrary input', () => {
+  assert.deepEqual(matchingProductNames('data-lab', 'survey'), ['Survey Analytics']);
+  assert.deepEqual(matchingProductNames('data-lab', '   '), []);
+  assert.deepEqual(matchingProductNames('home', 'unknown task'), []);
+  assert.deepEqual(matchingProductNames('__proto__', 'EYLO'), []);
+});
 
 test('all 77 matrix names resolve first to their mapped workspace in both search indexes', () => {
   const { products } = JSON.parse(readFileSync(new URL('../docs/integration/product-matrix.json', import.meta.url), 'utf8'));
