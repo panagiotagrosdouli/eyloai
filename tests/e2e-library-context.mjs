@@ -47,6 +47,8 @@ try {
     page.setDefaultTimeout(20000);
     const errors = [], reads = [];
     let failFocused = false, injectForeign = false;
+    let claimWrites = 0;
+    delete tables.projects.find(item => item.id === projectB).data.claim_inspector;
     let releaseDelayed, delayedStarted;
     let holdProjectB = false;
     page.on('pageerror', error => errors.push(error.message));
@@ -87,7 +89,10 @@ try {
       if (table === 'saved_papers' && failFocused && url.searchParams.get('id') === `eq.${paperB}`) return json(route, { message: 'Temporary failure' }, 503);
       let rows = tables[table].filter(row => filters.every(([key, value]) => String(row[key]) === value.slice(3))
         && (!expectedData || Object.entries(expectedData).every(([key, value]) => row.data[key] === value)));
-      if (request.method() === 'PATCH') rows.forEach(row => Object.assign(row, { ...request.postDataJSON(), updated_date: new Date().toISOString() }));
+      if (request.method() === 'PATCH') {
+        if (table === 'projects' && request.postDataJSON()?.data?.claim_inspector) claimWrites++;
+        rows.forEach(row => Object.assign(row, { ...request.postDataJSON(), updated_date: new Date().toISOString() }));
+      }
       else assert.equal(request.method(), 'GET', 'Fixture permits only the explicit project-link write');
       if (table === 'saved_papers' && expectedData?.project_id === projectB && holdProjectB) {
         delayedStarted();
@@ -110,6 +115,43 @@ try {
     await page.getByLabel('Password').fill('Synthetic-fixture-password');
     await page.getByRole('button', { name: 'Continue with password' }).click();
     await page.waitForURL(url => !url.pathname.includes('/login'));
+
+    await page.goto(`${host}/projects/${projectB}?tab=evidence`);
+    const inspector = page.getByRole('region', { name: 'Scientific Claim Inspector', exact: true });
+    const draft = inspector.getByLabel('Draft claim');
+    const inspect = inspector.getByRole('button', { name: 'Inspect claim' });
+    const saveClaim = inspector.getByRole('button', { name: 'Save in project' });
+    const firstPaper = inspector.getByRole('checkbox', { name: 'Older focused publication' });
+    const secondPaper = inspector.getByRole('checkbox', { name: 'Second selected publication' });
+    await draft.fill('An older focused publication offers useful context');
+    await firstPaper.check();
+    await inspect.click();
+    assert.equal(await saveClaim.isEnabled(), true);
+    await firstPaper.uncheck();
+    await secondPaper.check();
+    assert.equal(await saveClaim.isDisabled(), true, 'Changing the selected sources invalidates the inspected report');
+    assert.equal(claimWrites, 0);
+    await inspector.getByRole('status').filter({ hasText: 'Inspect again' }).waitFor();
+    await inspect.click();
+    await draft.fill('A second selected publication offers useful context');
+    assert.equal(await saveClaim.isDisabled(), true, 'Editing the claim invalidates the inspected report');
+    assert.equal(claimWrites, 0);
+    await inspect.click();
+    assert.equal(await saveClaim.isEnabled(), true);
+    await saveClaim.click();
+    await page.waitForFunction(() => !document.querySelector('[aria-labelledby="claim-inspector-title"] button.bg-primary')?.disabled);
+    const persisted = tables.projects.find(item => item.id === projectB).data.claim_inspector;
+    assert.equal(claimWrites, 1);
+    assert.deepEqual(persisted.evidence_ids, [paperB2]);
+    assert.deepEqual(persisted.evidence.map(item => item.id), [paperB2]);
+    assert.equal(persisted.claim, 'A second selected publication offers useful context');
+    await page.reload();
+    await draft.waitFor();
+    assert.equal(await draft.inputValue(), persisted.claim);
+    await secondPaper.waitFor();
+    assert.equal(await secondPaper.isChecked(), true);
+    assert.equal(await saveClaim.isEnabled(), true);
+    console.log(`PASS claim inspector evidence and receipt at ${width}px`);
 
     await page.goto(`${host}/library?focus=${paperB}`);
     const sidebar = page.locator('#desktop-workspace-sidebar');

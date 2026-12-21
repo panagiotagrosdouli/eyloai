@@ -4,6 +4,8 @@ const STOP_WORDS = new Set([
   'with',
 ]);
 
+export const MAX_CLAIM_SOURCES = 12;
+
 export function normalizeClaimText(value) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 2000) : '';
 }
@@ -89,7 +91,7 @@ export function inspectScientificClaim(claim, sources = []) {
   }
 
   const claimTokens = tokens(text);
-  const evidence = sources.filter(source => source && typeof source === 'object').slice(0, 12).map(source => {
+  const evidence = sources.filter(source => source && typeof source === 'object').slice(0, MAX_CLAIM_SOURCES).map(source => {
     const fullText = sourceText(source);
     const score = overlap(claimTokens, tokens(fullText));
     const quality = evidenceQuality(source);
@@ -134,6 +136,7 @@ export function inspectScientificClaim(claim, sources = []) {
     status,
     claim: text,
     evidence: ranked,
+    evidence_ids: evidence.map(item => item.id),
     checks,
     quantitative,
     uncertainty,
@@ -145,9 +148,37 @@ export function inspectScientificClaim(claim, sources = []) {
   };
 }
 
+// Compare JSON rather than object identity: database JSON omits undefined fields
+// and may return object keys in a different order.
+function canonicalJson(value) {
+  return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+    : item);
+}
+
+function hasConsistentEvidence(report) {
+  const ids = report?.evidence_ids;
+  const evidence = report?.evidence;
+  return report?.ok === true && Array.isArray(ids) && Array.isArray(evidence)
+    && ids.length <= MAX_CLAIM_SOURCES && ids.length === evidence.length
+    && ids.every(id => typeof id === 'string' && id.length > 0)
+    && new Set(ids).size === ids.length
+    && new Set(evidence.map(item => item?.id)).size === ids.length
+    && evidence.every(item => ids.includes(item?.id))
+    && report.reproducibility?.source_count === ids.length;
+}
+
+export function claimReportMatchesInputs(report, claim, sources) {
+  if (!hasConsistentEvidence(report) || normalizeClaimText(claim) !== report.claim
+    || sources.length > MAX_CLAIM_SOURCES
+    || canonicalJson(sources.map(source => source.id)) !== canonicalJson(report.evidence_ids)) return false;
+  const analysis = { ...report };
+  delete analysis.generated_at;
+  return canonicalJson(analysis) === canonicalJson(inspectScientificClaim(claim, sources));
+}
+
 export function verifyScientificClaimSave(saved, projectId, ownerId, report) {
   return Boolean(saved?.id && String(saved.id) === String(projectId)
-    && saved.user_id === ownerId
-    && saved.claim_inspector?.claim === report.claim
-    && saved.claim_inspector?.status === report.status);
+    && saved.user_id === ownerId && hasConsistentEvidence(report)
+    && canonicalJson(saved.claim_inspector) === canonicalJson(report));
 }

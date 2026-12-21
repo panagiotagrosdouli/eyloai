@@ -763,6 +763,7 @@ Rules:
             onPapersChanged={setSavedPapers}
           />
           <ScientificClaimInspector
+            key={id}
             project={project}
             ownerId={ownerId}
             papers={savedPapers}
