@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import RouteErrorBoundary from '@/components/system/RouteErrorBoundary';
 import { Analytics } from '@vercel/analytics/react';
 import { Toaster } from "@/components/ui/toaster"
@@ -95,14 +95,25 @@ const AiTool = ({ minimum, children }) => (
   </CapabilityGate>
 );
 
-const PageLoader = () => (
-  <div className="grid min-h-[50vh] place-items-center" role="status" aria-live="polite">
-    <div className="text-center">
-      <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-border border-t-primary" />
-      <p className="mt-3 text-sm text-muted-foreground">Loading your workspace…</p>
+function PageLoader() {
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDelayed(true), 10000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="grid min-h-[50vh] place-items-center px-5 text-center">
+      <div className="max-w-sm">
+        <div aria-hidden="true" className="mx-auto h-7 w-7 motion-safe:animate-spin rounded-full border-2 border-border border-t-primary" />
+        <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground">
+          {delayed ? 'This page is taking longer than usual. Check your connection. Reloading may discard unsaved edits.' : 'Loading your workspace…'}
+        </p>
+        {delayed && <button type="button" className="mt-3 min-h-11 rounded-lg border px-4 focus-visible:outline"
+          onClick={() => window.location.reload()}>Reload page</button>}
+      </div>
     </div>
-  </div>
-);
+  );
+}
 
 // Public pages remain available to visitors; authenticated visitors stay in EYLO's
 // workspace instead of being sent back to the public marketing experience.
