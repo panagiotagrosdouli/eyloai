@@ -33,3 +33,7 @@ Focused 37-test provider/migration/product gate, import/type/lint/build gates pa
 ## Hosted test boundary
 
 Before authenticated browser launch, the runner verifies the approved origin, Preview server identity and release manifest on both sides of capability inspection. The concurrency runner validates database identity separately and requires cleanup before success. See the [staging setup, rollback and 77-product matrix](docs/release/hosted-acceptance-20261221.md).
+
+## Authentication boundaries
+
+The OAuth callback clears provider fields from history and ignores obsolete async results. Staging browser suites check Preview identity before launch and the login origin before entering credentials. Keep runner credentials separate from Preview configuration.

@@ -63,3 +63,10 @@ test('all 77 product records resolve to directory hosts and nonempty source, mig
     }
   }
 });
+
+test('product quality exercises the full directory in addition to workflow fixtures', () => {
+  const block = read('.github/workflows/quality.yml').split('      - name:').find(step => step.includes('run: npm run test:e2e:products'));
+  assert.ok(block);
+  assert.match(block, /EYLO_DIRECTORY_ROUTES: '1'/);
+  assert.doesNotMatch(block, /continue-on-error/);
+});

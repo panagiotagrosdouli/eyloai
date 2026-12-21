@@ -200,3 +200,7 @@ For security vulnerabilities, use the private reporting process in [SECURITY.md]
 ## Hosted acceptance
 
 The release decision remains NO-GO. A green GitHub status alone cannot establish Preview availability. See the [staging setup, rollback and 77-product matrix](docs/release/hosted-acceptance-20261221.md).
+
+## Acceptance status
+
+Production remains blocked. Review the current [product matrix and prerequisites](docs/release/continuation-20261221.md) before testing.

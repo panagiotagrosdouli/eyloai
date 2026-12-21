@@ -136,6 +136,7 @@ try {
   await callback.goto(`${baseUrl}/auth/callback?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`);
   await callback.getByRole('heading', { name: 'Sign-in was not completed' }).waitFor();
   await callback.getByRole('button', { name: 'Return to sign in' }).waitFor();
+  assert.equal(callback.url(), baseUrl + '/auth/callback', 'Provider diagnostics must be removed from history');
 
   const mobile = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   await mobile.goto(`${baseUrl}/register`);

@@ -1,3 +1,4 @@
+import SkipToContent from '@/components/SkipToContent';
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { Link } from "react-router-dom";
@@ -171,8 +172,9 @@ function OwnedOfflineWorkspace({ auth }) {
     });
   return (
     <main className="eylo-page mx-auto max-w-4xl space-y-5 p-5">
+      <SkipToContent />
       <Link to="/tools">All tools</Link>
-      <h1 className="text-2xl font-bold">Offline</h1>
+      <h1 id="main-content" tabIndex={-1} className="text-2xl font-bold">Offline</h1>
       <p className="text-sm text-muted-foreground">
         Encrypted, opt-in, read-only snapshots. The separate passphrase is never
         stored. This cache is not a complete backup.

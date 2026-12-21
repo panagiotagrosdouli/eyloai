@@ -425,8 +425,8 @@ function OwnedLiteratureReview({ user }) {
           </section>
 
           <ReviewScreeningFlow protocol={protocol} authorizedPaperIds={papers.map(paper => String(paper.id))} />
-          <ReviewResultMatrix key={selectedProject?.id} protocol={protocol} papers={papers} onExport={exportResultMatrix} />
-          {!hasUnsavedChanges && !savePaused && loadedForUserId === user.id && selectedProject?.review_protocol && <ReviewSynthesisReadiness key={selectedProject.id} protocol={savedProtocol} papers={papers} userId={user.id} />}
+          <ReviewResultMatrix key={'matrix-' + selectedProject?.id} protocol={protocol} papers={papers} onExport={exportResultMatrix} />
+          {!hasUnsavedChanges && !savePaused && loadedForUserId === user.id && selectedProject?.review_protocol && <ReviewSynthesisReadiness key={'synthesis-' + selectedProject.id} protocol={savedProtocol} papers={papers} userId={user.id} />}
 
           <section className="mb-8 rounded-2xl border border-border/80 bg-card p-5 shadow-sm" aria-labelledby="review-methods-audit">
             <h2 id="review-methods-audit" className="text-base font-semibold">Methods documentation checklist</h2>

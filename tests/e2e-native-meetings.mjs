@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { loginOnPreview } from '../scripts/preview-login.mjs';
 import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
@@ -33,10 +34,7 @@ let guest;
 let hostRoom;
 
 async function login(page, account) {
-  await page.goto(new URL('/login?from=%2Fmeetings', baseUrl).href);
-  await page.getByLabel('Email address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Continue with password' }).click();
+  await loginOnPreview(page, baseUrl, '/meetings', account);
   await page.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached', timeout });
   await page.goto(new URL('/meetings', baseUrl).href);
   await page.getByRole('button', { name: 'Start video meeting' }).waitFor({ timeout });

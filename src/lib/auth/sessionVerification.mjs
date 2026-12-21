@@ -15,6 +15,9 @@ export function isRecoveryDestination(destination, origin, base) {
   try {
     const url = new URL(destination);
     const target = new URL(base + 'reset-password', origin);
+    const from = url.searchParams.get('from');
+    if (from !== null && (!from.startsWith('/') || from.startsWith('//') || from.includes('\\')
+      || new URL(from, origin).origin !== origin)) return false;
     return url.origin === origin && url.pathname === target.pathname
       && !url.username && !url.password && !url.hash
       && url.searchParams.getAll('from').length <= 1

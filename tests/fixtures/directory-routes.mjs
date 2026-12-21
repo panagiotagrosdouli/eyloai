@@ -5,7 +5,12 @@ import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS } from '../../src/lib/produc
 export async function verifyDirectoryRoutes(page, host, projectId) {
   const errors = [];
   const failures = [];
-  const capture = error => errors.push(error.message);
+  const capture = () => errors.push('Uncaught page exception during directory navigation');
+  const consoleFailures = [];
+  const onConsole = message => {
+    if (message.type() === 'error') consoleFailures.push('Browser console error during directory navigation');
+  };
+  page.on('console', onConsole);
   page.on('pageerror', capture);
   const routes = new Set(DIRECTORY.map(toolHref));
   const checked = new Set();
@@ -24,12 +29,21 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
   };
   try {
     for (const path of routes) {
-      await page.goto(host + path, { waitUntil: 'domcontentloaded' });
+      const response = await page.goto(host + path, { waitUntil: 'domcontentloaded' });
+      assert.ok(response?.ok(), 'Directory document failed for ' + path);
+      assert.equal(new URL(response.url()).origin, host, path);
       await page.getByRole('heading').first().waitFor();
       if (path === '/radar') await page.getByLabel('Focus on', { exact: true }).waitFor();
       if (path === '/home?eyra=open') await page.getByRole('dialog').first().waitFor();
       assert.equal(new URL(page.url()).pathname, path.split('?')[0], path);
       assert.equal(await page.getByText(/^(Unknown tool\.|Page not found)$/i).count(), 0, path);
+      assert.equal(await page.getByText('This page could not load.', { exact: true }).count(), 0, path);
+      if (path !== '/home?eyra=open') {
+        const skip = page.getByRole('link', { name: 'Skip to content' });
+        await skip.focus();
+        await skip.press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content', path);
+      }
       await checkWidth(path);
       const target = PROJECT_DESTINATIONS.find(item => item.href === path);
       if (target) {
@@ -57,7 +71,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
     await page.getByRole('heading', { name: 'Research Journal', exact: true }).waitFor();
     await page.goBack();
     await page.locator('#project-evidence-title').waitFor();
-    assert.deepEqual([...errors, ...failures], []);
+    assert.deepEqual([...errors, ...failures, ...consoleFailures], []);
     assert.deepEqual(PRODUCT_DESTINATIONS.map(([id]) => id), Array.from({ length: 77 }, (_, i) => i + 1));
     for (const [id, name, slug] of PRODUCT_DESTINATIONS) {
       const item = DIRECTORY.find(tool => tool.slug === slug);
@@ -68,6 +82,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
     }
     console.log('PASS directory routes', routes.size, 'project destinations', PROJECT_DESTINATIONS.length);
   } finally {
+    page.off('console', onConsole);
     page.off('pageerror', capture);
   }
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { loginOnPreview, closePreviewBrowser } from '../scripts/preview-login.mjs';
 import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
@@ -19,10 +20,7 @@ const page = await context.newPage(); page.setDefaultTimeout(timeout);
 let quizTitle = '';
 let correctAnswers = [];
 try {
-  await page.goto(new URL('/login?from=%2Fquiz-generator', target.origin).href);
-  await page.getByLabel('Email address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Continue with password' }).click();
+  await loginOnPreview(page, target.origin, '/quiz-generator', account);
   await page.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached', timeout });
 
   quizTitle = `${marker} assessment`;
@@ -88,8 +86,9 @@ try {
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: `Delete quiz ${quizTitle}` }).click();
   await page.getByRole('status').getByText('Quiz and its attempts deleted.').waitFor();
-  console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, courseLessonsPersisted: true, quizAssessmentLinked: true, gradedAttemptSyncedToLessonProgress: true, deletion: true }));
+} catch {
+  throw new Error('Staging learn failed. Inspect disposable records and verify cleanup privately.');
 } finally {
-  await context.close();
-  await browser.close();
+  await closePreviewBrowser(context, browser);
 }
+console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, courseLessonsPersisted: true, quizAssessmentLinked: true, gradedAttemptSyncedToLessonProgress: true, deletion: true }));
