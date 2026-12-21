@@ -36,3 +36,7 @@ Check all five PR workflows at the candidate SHA. Reconcile hosted migration his
 ## Preview cancellation
 
 If Vercel cancels the build, verify the Preview-scoped staging variables and deployment metadata before retrying. Keep the ignored-build guard enabled. See the [staging setup, rollback and 77-product matrix](docs/release/hosted-acceptance-20261221.md).
+
+## Staging configuration templates
+
+Use the [branch Preview template](config/preview.env.example) separately from the [private runner template](config/acceptance.env.example). Neither contains credentials or grants consent. Follow the [provisioning, verification and rollback checklist](docs/release/continuation-20261221.md).
