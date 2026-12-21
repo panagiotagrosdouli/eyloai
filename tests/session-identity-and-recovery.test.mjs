@@ -19,7 +19,8 @@ test('recovery targets only this installation and never accepts credentials or d
     const url = origin + base + 'reset-password';
     assert.ok(isRecoveryDestination(url + '?from=%2Fprojects', origin, base));
     for (const invalid of ['broken', url + '/extra', url + '#token', url + '?from=a&from=b',
-      url + '?access_token=secret', url.replace('example', 'foreign'), url.replace('example', 'user@example')]) {
+      url + '?access_token=secret', url + '?from=https%3A%2F%2Fexample.org', url + '?from=%2F%2Fexample.org',
+      url + '?from=%2F%5Cexample.org', url.replace('example', 'foreign'), url.replace('example', 'user@example')]) {
       assert.equal(isRecoveryDestination(invalid, origin, base), false);
     }
   }

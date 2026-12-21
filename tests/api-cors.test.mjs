@@ -63,3 +63,11 @@ test('same-origin preview deployments remain usable without broad Vercel wildcar
   assert.equal(isAllowedBrowserOrigin('https://eyloai-git-feature-panagiotagrosdoulis-projects.vercel.app', 'eyloai-git-feature-panagiotagrosdoulis-projects.vercel.app'), true);
   assert.equal(isAllowedBrowserOrigin('https://other-project.vercel.app', 'eyloai.vercel.app'), false);
 });
+
+test('host matching alone does not grant cleartext CORS on deployed origins', () => {
+  for (const host of ['eyloai.vercel.app', 'preview.example.org']) {
+    assert.equal(isAllowedBrowserOrigin('http://' + host, host), false);
+    assert.equal(isAllowedBrowserOrigin('https://' + host, host), true);
+  }
+  assert.equal(isAllowedBrowserOrigin('http://127.0.0.1:4123', '127.0.0.1:4123'), true);
+});
