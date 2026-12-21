@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: eylo-pages
@@ -17,8 +15,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      pages_enabled: ${{ steps.configure-pages.outcome == 'success' }}
     steps:
       - name: Require main branch for publication
         run: test "$GITHUB_REF" = "refs/heads/main"
@@ -69,21 +65,13 @@ jobs:
             if (html.includes('src=\"/src/main.jsx\"')) throw new Error('Source entrypoint found: not a built bundle');
             if (!html.includes('https://panagiotagrosdouli.github.io/eyloai/')) throw new Error('Canonical URL must refer to the actual host');
           "
-      - name: Configure GitHub Pages when the site is enabled
-        id: configure-pages
-        continue-on-error: true
-        uses: actions/configure-pages@v6
-      - name: Report skipped Pages deployment
-        if: steps.configure-pages.outcome != 'success'
-        run: echo "::warning::GitHub Pages is not enabled or configured for this repository; the frontend checks passed, but the Pages deployment was skipped."
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
-        if: steps.configure-pages.outcome == 'success'
         with:
           path: dist
 
   deploy:
     needs: build
-    if: needs.build.outputs.pages_enabled == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
