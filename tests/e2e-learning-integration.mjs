@@ -1907,6 +1907,28 @@ try {
   tables.study_flashcard_decks = tables.study_flashcard_decks.filter(row => !String(row.data?.title || '').startsWith('Recent deck '));
   console.log('PASS fixture: older exact Flashcards target opens; same-route foreign target is refused without mutation.');
 
+  const practiceId = randomUUID();
+  const missed = { id: randomUUID(), front: 'Previously missed prompt', back: 'Private review answer',
+    due_date: '2020-01-02', last_reviewed_date: '2020-01-01', repetitions: 0, interval: 1, ease_factor: 2.3 };
+  tables.study_flashcard_decks.push({ id: practiceId, user_id: ownerB.id, updated_date: now(), version: 1,
+    data: { title: 'Adaptive practice', cards: [
+      ...Array.from({ length: 10 }, (_, i) => ({ id: randomUUID(), front: 'New prompt ' + i, back: 'Answer ' + i })),
+      missed,
+    ] } });
+  await page.goto(origin + '/flashcards?focus=' + practiceId);
+  await page.getByRole('button', { name: 'Quick review (10 cards)' }).click();
+  const practice = page.getByRole('region', { name: 'Flashcard review session' });
+  await practice.getByText('Previously missed prompt').waitFor();
+  assert.equal(await page.getByLabel('Deck title', { exact: true }).isVisible(), false);
+  assert.equal(await practice.getByText(missed.back).count(), 0);
+  await practice.getByRole('button', { name: 'Show answer' }).click();
+  await practice.getByText(missed.back).waitFor();
+  await practice.getByRole('button', { name: 'Good' }).click();
+  await practice.getByText('Card 2 of 10').waitFor();
+  const savedPractice = tables.study_flashcard_decks.find(row => row.id === practiceId);
+  assert.equal(savedPractice.data.cards.find(card => card.id === missed.id).repetitions, 1);
+  console.log('PASS fixture: missed card first, hidden editor and confirmed review progress.');
+
   const studyTaskA = 'Account A private study item';
   const studyTaskB = 'Account B private study item';
   tables.life_tasks.push(
