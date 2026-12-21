@@ -1,3 +1,4 @@
+import SkipToContent from '@/components/SkipToContent';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import '@/pages/landing.css';
 import { useEffect, useMemo, useState } from 'react';
@@ -159,8 +160,9 @@ Best regards,
 
   return (
     <main className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+      <SkipToContent />
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl"><div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-9"><Link to="/" aria-label="EYLO company homepage"><BrandLogo brand="eylo" size="nav" priority /></Link><Link to="/search" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--company-muted)]"><ArrowLeft size={16}/> EYLO Home</Link></div></header>
-      <div className="mx-auto max-w-7xl px-5 pb-24 pt-12 sm:px-9 sm:pt-16">
+      <div id="main-content" tabIndex={-1} className="scroll-mt-24 mx-auto max-w-7xl px-5 pb-24 pt-12 sm:px-9 sm:pt-16">
         <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">PUBLIC SCHOLARLY PROFILES</p>
         <h1 className="mt-4 text-4xl font-bold tracking-[-.06em] sm:text-6xl">Find researchers.</h1>
         <p className="mt-5 max-w-3xl text-base leading-8 text-[var(--company-muted)]">Discover researchers through published work. Review verified source profiles and prepare a respectful inquiry. EYLO cannot confirm supervision availability or book a meeting on someone's behalf.</p>
