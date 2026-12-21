@@ -8,19 +8,10 @@
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 
+import { approvedConcurrencyOrigin, finishConcurrencyTest } from '../scripts/staging-concurrency-guard.mjs';
+
 const env = process.env;
-const urlText = env.EYLO_STAGING_SUPABASE_URL;
-const ref = env.EYLO_STAGING_SUPABASE_REF;
-const expected = ref ? `https://${ref}.supabase.co` : '';
-if (env.EYLO_STAGING_ALLOW_EPHEMERAL_WRITES !== 'YES'
-  || !urlText || !ref || urlText.replace(/\/$/, '') !== expected
-  || ref === 'kbzjngpzxpniaumlupaa'
-  || !/^[a-z]{20}$/.test(ref)
-  || !env.EYLO_STAGING_SUPABASE_ANON_KEY
-  || !env.EYLO_STAGING_TEST_OWNER_EMAIL || !env.EYLO_STAGING_TEST_OWNER_PASSWORD
-  || !env.EYLO_STAGING_TEST_OUTSIDER_EMAIL || !env.EYLO_STAGING_TEST_OUTSIDER_PASSWORD) {
-  throw new Error('Refusing concurrency writes. Provide a separately authorized Supabase STAGING ref, exact matching URL, anon key, disposable test accounts, and EYLO_STAGING_ALLOW_EPHEMERAL_WRITES=YES.');
-}
+const expected = approvedConcurrencyOrigin(env);
 
 const create = () => createClient(expected, env.EYLO_STAGING_SUPABASE_ANON_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -48,6 +39,7 @@ async function write(client, row, data) {
   return result.data;
 }
 
+const sessions = [ownerA, ownerB, outsider];
 let createdId;
 try {
   const a = await login(ownerA, env.EYLO_STAGING_TEST_OWNER_EMAIL, env.EYLO_STAGING_TEST_OWNER_PASSWORD);
@@ -110,6 +102,7 @@ try {
       return fetch(input, init);
     } },
   });
+  sessions.push(flakyClient);
   await login(flakyClient, env.EYLO_STAGING_TEST_OWNER_EMAIL, env.EYLO_STAGING_TEST_OWNER_PASSWORD);
   const beforeFailure = await get(flakyClient, createdId);
   const failed = await flakyClient.from('projects').update({
@@ -123,14 +116,12 @@ try {
   assert.ok(retried);
   assert.equal((await get(ownerA, createdId)).data.notes, 'Will retry');
 
-  console.log('PASS: staging two-session CAS, updated_date trigger, task/evidence, late EYRA, RLS, network failure and retry.');
 } finally {
-  if (createdId) {
+  await finishConcurrencyTest(sessions, async () => {
+    if (!createdId) return;
     const { data, error } = await ownerA.from('projects').delete()
       .eq('id', createdId).select('id').maybeSingle();
-    if (error || data?.id !== createdId) {
-      console.error('STAGING CLEANUP REQUIRED: disposable project could not be deleted (ID omitted).');
-    }
-  }
-  await Promise.allSettled([ownerA.auth.signOut(), ownerB.auth.signOut(), outsider.auth.signOut()]);
+    if (error || data?.id !== createdId) throw new Error('Deletion not confirmed.');
+  });
 }
+console.log('PASS: staging two-session CAS, updated_date trigger, task/evidence, late EYRA, RLS, network failure, retry and cleanup.');
