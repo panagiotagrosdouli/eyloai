@@ -1,3 +1,4 @@
+import { isRecoveryLink, recoveryOptions } from './auth/recoverySession.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { environment } from '@/lib/config/env';
 import { verifyUserOnce } from '@/lib/auth/sessionVerification.mjs';
@@ -41,6 +42,20 @@ async function fetchWithTimeout(input, init = {}) {
   }
 }
 
+const resetRoute = typeof window !== 'undefined'
+  && /\/reset-password\/?$/.test(window.location.pathname);
+
+// Consume recovery credentials in a separate, memory-only SDK client. The
+// regular client must neither accept them nor supply a different account.
+export let passwordRecoveryClient = isSupabaseConfigured && resetRoute
+  && isRecoveryLink(window.location, import.meta.env.BASE_URL)
+  ? createClient(supabaseUrl, environment.values.VITE_SUPABASE_ANON_KEY, recoveryOptions(fetchWithTimeout))
+  : null;
+
+export function discardPasswordRecovery() {
+  passwordRecoveryClient = null;
+}
+
 export const supabase = isSupabaseConfigured
   ? createClient(
       supabaseUrl,
@@ -50,7 +65,7 @@ export const supabase = isSupabaseConfigured
         auth: {
           persistSession: true,
           autoRefreshToken: true,
-          detectSessionInUrl: true,
+          detectSessionInUrl: !resetRoute,
         },
       },
     )
