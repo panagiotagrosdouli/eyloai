@@ -73,13 +73,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out reviewed branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '24.24.0'
           cache: npm
       - name: Install pinned dependencies
         run: npm ci --no-audit --no-fund
@@ -121,13 +121,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out reviewed branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '24.24.0'
           cache: npm
       - name: Install pinned dependencies
         run: npm ci --no-audit --no-fund
