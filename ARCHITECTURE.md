@@ -2,6 +2,14 @@
 
 EYLO is a Vite/React application with serverless/API handlers, Supabase-backed authentication/database/storage, and optional EYRA AI providers.
 
+## Runtime boundaries
+
+The Vite 8 build exposes a projected roadmap through `virtual:eylo-roadmap`. Keep release evidence in the repository. Review any new projected field for browser disclosure before adding it. The product matrix tracks both routes and embedded features. Resolve a directory slug against its host before testing navigation.
+
+A refreshed session must belong to the initiating account. An expired renewal or conflicting verified identity stops the request. Password recovery targets the installation's own reset route. EYRA validates the raw prompt and tool mode before reserving usage. A short recognized rate limit can delay a provider retry within its original deadline. A completed tool action must never be replayed as a retry.
+
+Treat source metadata and quoted findings as evidence, model output as inference, and missing or disputed support as uncertainty. Synthetic provider fixtures establish interface behavior only.
+
 ## Runtime layers
 
 - Frontend: React/Vite, Tailwind and product/page components under `src/`.
