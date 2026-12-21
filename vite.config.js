@@ -4,6 +4,8 @@ import { localApiPlugin } from './scripts/dev/local-api.mjs'
 import { publicDiscoveryPlugin } from './scripts/public-discovery-assets.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
+import { readFile } from 'node:fs/promises'
+import { buildProductEngineeringStatusSnapshot } from './src/lib/product-engineering-status.mjs'
 import {
   findCredentialExposuresInFrontendBundle,
   unsafePublicEnvironmentVariables,
@@ -56,6 +58,20 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
+      {
+        name: 'eylo-roadmap-snapshot',
+        resolveId(id) {
+          if (id === 'virtual:eylo-roadmap') return '\0' + id
+        },
+        async load(id) {
+          if (id !== '\0virtual:eylo-roadmap') return
+          const file = fileURLToPath(new URL('./docs/integration/product-matrix.json', import.meta.url))
+          this.addWatchFile(file)
+          const snapshot = buildProductEngineeringStatusSnapshot(JSON.parse(await readFile(file, 'utf8')))
+          if (!snapshot || snapshot.missingIds.length) this.error('Incomplete EYLO roadmap inventory')
+          return 'export default ' + JSON.stringify(snapshot)
+        },
+      },
       localApiPlugin(),
       guardGeneratedFrontendBundles(),
       publicDiscoveryPlugin(process.env.EYLO_GITHUB_PAGES === 'true'),
@@ -68,7 +84,7 @@ export default defineConfig(({ mode, command }) => {
       }] : []),
     ],
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           manualChunks(id) {
             if (id.includes('/node_modules/@supabase/')) return 'supabase-vendor';

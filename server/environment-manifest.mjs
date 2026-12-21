@@ -12,7 +12,7 @@ const ALLOWED_KINDS = new Set([
   'optional integration',
   'production-only configuration',
 ]);
-const SECRET_NAME = /(?:SECRET|SERVICE_ROLE|OPENAI_API_KEY|RESEND_API_KEY|LIVEKIT_API_KEY|PRIVATE_KEY)/i;
+const SECRET_NAME = /(?:SECRET|SERVICE_ROLE|OPENAI_API_KEY|RESEND_API_KEY|LIVEKIT_API_KEY|PRIVATE_KEY|PASSWORD|STORAGE_STATE|EYLO_E2E_(?:HOST|GUEST)_EMAIL)/i;
 
 export function validateEnvironmentManifest(manifest, env = {}) {
   const errors = [];

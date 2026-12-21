@@ -33,6 +33,32 @@ function request() {
   };
 }
 
+test('invalid tool flags and padded prompts cannot reserve usage or call a provider', async () => {
+  process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  for (const [extra, code] of [[{ enable_project_tools: 'false' }, 'INVALID_TOOL_MODE'],
+    [{ prompt: ' '.repeat(24000) + 'hello' }, 'PROMPT_TOO_LONG']]) {
+    const events = mockServices(() => { throw Error('unexpected provider call'); });
+    const req = request();
+    Object.assign(req.body, extra);
+    const response = responseMock();
+    await handler(req, response);
+    assert.equal(response.payload.code, code);
+    assert.deepEqual(events, []);
+  }
+});
+
+test('a short retry header alone never authorizes another provider call or exposes the upstream ID', async t => {
+  process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  const log = t.mock.method(console, 'error', () => {});
+  const events = mockServices(() => new Response('{}', { status: 429,
+    headers: { 'retry-after': '0', 'x-request-id': 'private-fixture' } }));
+  const response = responseMock();
+  await handler(request(), response);
+  assert.equal(response.payload.code, 'OPENAI_LIMIT_UNCLASSIFIED');
+  assert.deepEqual(events, ['reserved', 'provider', 'released']);
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(call => call.arguments)), /private-fixture/);
+});
+
 function mockServices(provider) {
   const events = [];
   globalThis.fetch = async (url, options = {}) => {

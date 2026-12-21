@@ -16,7 +16,7 @@ import {
   reserveAgentAction, completeAgentAction, finalizeAgentRun, isAgentRunCancelled,
 } from '../server/eyra-run-ledger.mjs';
 import { requestedEyraWrites } from '../src/lib/eyra-write-intent.mjs';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry } from '../server/eyra-provider-contract.mjs';
 import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../server/eyra-write-preview.mjs';
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
 import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
@@ -96,12 +96,15 @@ export default async function handler(request, response) {
     }
     const prompt = request.body.prompt.trim();
     if (!prompt) return response.status(400).json({ error: 'A prompt is required.' });
-    if (prompt.length > MAX_PROMPT_LENGTH) {
+    if (request.body.prompt.length > MAX_PROMPT_LENGTH) {
       return response.status(413).json({
         error: 'This research request is too long. Shorten the prompt and try again.',
         code: 'PROMPT_TOO_LONG',
         max_length: MAX_PROMPT_LENGTH,
       });
+    }
+    if (request.body.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
+      return response.status(400).json({ error: 'Project tool access must be enabled explicitly.', code: 'INVALID_TOOL_MODE' });
     }
     const toolIntent = request.body?.tool_intent;
     if (request.body?.enable_project_tools === true && toolIntent !== undefined && (typeof toolIntent !== 'string' || toolIntent.length > 1000)) {
@@ -286,12 +289,6 @@ export default async function handler(request, response) {
       ...(routedTools.length ? { tools: toProviderTools(routedTools), tool_choice: 'auto' } : {}),
     };
 
-    if (request.body?.enable_project_tools !== undefined && typeof request.body.enable_project_tools !== 'boolean') {
-      await releaseUsage(reservation);
-      reservation = null;
-      return response.status(400).json({ error: 'Project tool access must be enabled explicitly.', code: 'INVALID_TOOL_MODE' });
-    }
-
     if (responseSchema) {
       requestBody.text = {
         format: {
@@ -323,18 +320,15 @@ export default async function handler(request, response) {
       limitDetails = await inspectOpenAiLimit(openAiResponse);
       // Retry at most once, and only when the provider explicitly indicates a
       // short transient delay. Never retry exhausted quota or an unknown 429.
-      if (!limitDetails.quotaExhausted && limitDetails.retryAfter !== null && limitDetails.retryAfter <= 2) {
-        await new Promise(resolve => setTimeout(resolve, limitDetails.retryAfter * 1000));
+      if (await waitForProviderRetry(limitDetails, providerRequest.signal)) {
         openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env });
         limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse) : null;
       }
     }
 
     if (!openAiResponse.ok) {
-      const requestId = openAiResponse.headers?.get?.('x-request-id') || '';
       console.error('OpenAI request failed', {
         status: openAiResponse.status,
-        requestId,
         failureClass: openAiResponse.status === 429 ? limitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
       });
       await releaseUsage(reservation);
@@ -380,7 +374,6 @@ export default async function handler(request, response) {
         ]);
         console.warn('EYRA provider stream did not complete', {
           reason: safeReasons.has(error?.message) ? error.message : 'stream_transport_or_parse_failure',
-          requestId: openAiResponse.headers?.get?.('x-request-id') || null,
         });
         await releaseUsage(reservation); reservation = null;
         send({ type: 'error', error: 'EYRA did not complete the response. The draft was not saved.', code: 'EYRA_INCOMPLETE' });
@@ -578,22 +571,14 @@ export default async function handler(request, response) {
         // The workspace action above may already have committed. Retry only
         // the read-only model follow-up, once, and only for an explicitly
         // short transient delay. Never replay the tool action on a 429.
-        if (!followupLimitDetails.quotaExhausted
-          && followupLimitDetails.retryAfter !== null
-          && followupLimitDetails.retryAfter <= 2) {
-          await new Promise(resolve => setTimeout(resolve, followupLimitDetails.retryAfter * 1000));
-          const retriedFollowupRequest = {
-            ...followupRequest,
-            signal: AbortSignal.timeout(60_000),
-          };
-          followup = await requestEyraAiProvider({ providerRequest: retriedFollowupRequest, requestBody: followupBody, env: process.env });
+        if (await waitForProviderRetry(followupLimitDetails, followupRequest.signal)) {
+          followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env });
           followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup) : null;
         }
       }
       if (!followup.ok) {
         console.error('OpenAI tool follow-up failed', {
           status: followup.status,
-          requestId: followup.headers?.get?.('x-request-id') || '',
           failureClass: followup.status === 429 ? followupLimitDetails?.failureClass || 'unclassified_429' : 'upstream_error',
         });
         if (followupLimitDetails?.retryAfter !== null && followupLimitDetails?.retryAfter !== undefined) {

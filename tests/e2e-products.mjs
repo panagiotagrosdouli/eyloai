@@ -381,6 +381,12 @@ try {
     .getByRole("heading", { name: "What would you like to do?", exact: true })
     .waitFor();
   await page.getByRole("region", { name: "Browse EYLO tools" }).waitFor();
+  const directoryInput = page.getByRole("searchbox", { name: "Find a tool or task" });
+  await directoryInput.fill("unmatchedfixturetermxyz");
+  await page.getByRole("heading", { name: "No tools found" }).waitFor();
+  await page.getByRole("button", { name: "Show all tools", exact: true }).press("Enter");
+  assert.equal(await directoryInput.inputValue(), "");
+  assert.ok(await directoryInput.evaluate(input => document.activeElement === input));
   // Category pills intentionally scroll inside their own container on mobile.
   // This must not create document-level horizontal overflow.
   assert.equal(await page.evaluate(() =>

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { environment } from '@/lib/config/env';
-import { verifyUserOnce } from '@/lib/auth/sessionVerification.mjs';
+import { matchesVerifiedSession, verifyUserOnce } from '@/lib/auth/sessionVerification.mjs';
 import { SessionChangedError } from '@/lib/auth/sessionRequest.mjs';
 
 export const isSupabaseConfigured = environment.ok;
@@ -69,8 +69,8 @@ export function requireSupabase() {
 
 function expiresSoon(session) {
   return Boolean(
-    session?.expires_at
-    && session.expires_at <= Math.floor(Date.now() / 1000) + 60,
+    session?.expires_at != null
+    && (!Number.isSafeInteger(session.expires_at) || session.expires_at <= Math.floor(Date.now() / 1000) + 60),
   );
 }
 
@@ -152,9 +152,12 @@ export async function getUsableSession({
     if (isTransientAuthError(result.error)) throw result.error;
     return authenticationFailure(client, required, result.error);
   }
-  if (!session?.access_token) {
+  if (typeof session?.access_token !== 'string' || !session.access_token.trim()) {
     return authenticationFailure(client, required);
   }
+  if (expectedUserId && session.user?.id !== expectedUserId) throw new SessionChangedError();
+  if (session.expires_at != null && (!Number.isSafeInteger(session.expires_at)
+    || session.expires_at <= Math.floor(Date.now() / 1000))) throw new AuthenticationRequiredError();
 
   if (validate) {
     const verified = await verifyUserOnce(session.access_token, token => client.auth.getUser(token));
@@ -171,6 +174,7 @@ export async function getUsableSession({
         verified.error || new Error('Supabase did not return a verified user.'),
       );
     }
+    if (!matchesVerifiedSession(session, verified.data.user, expectedUserId)) throw new SessionChangedError();
     session = { ...session, user: verified.data.user };
   }
 

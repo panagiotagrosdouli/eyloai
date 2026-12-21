@@ -54,6 +54,30 @@ try {
     });
     await context.route('**/api/capabilities', route => json(route, { ai: false, billing: false }));
     await page.goto(origin + '/');
+    const invalidRenewals = await page.evaluate(async () => {
+      const { getUsableSession, requireSupabase } = await import('/src/lib/supabaseClient.js');
+      const { auth } = requireSupabase();
+      const original = auth.refreshSession;
+      const results = [];
+      try {
+        for (const expires_at of [0, Math.floor(Date.now() / 1000) - 1, 'invalid']) {
+          auth.refreshSession = async () => ({
+            data: { session: { access_token: 'fixture', user: { id: 'alice' }, expires_at } },
+            error: null,
+          });
+          try {
+            await getUsableSession({ forceRefresh: true });
+            results.push('accepted');
+          } catch (error) {
+            results.push(error.code);
+          }
+        }
+      } finally {
+        auth.refreshSession = original;
+      }
+      return results;
+    });
+    assert.deepEqual(invalidRenewals, Array(3).fill('AUTHENTICATION_REQUIRED'));
     const signIn = email => page.evaluate(async email => {
       const { requireSupabase } = await import('/src/lib/supabaseClient.js');
       const result = await requireSupabase().auth.signInWithPassword({ email, password: 'Synthetic-fixture-only' });

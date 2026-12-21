@@ -74,3 +74,22 @@ test('manifest documents the mandatory hosted server Supabase identity', async (
   assert.match(entry.description, /Vercel production and preview builds/);
   assert.match(entry.description, /Local builds do not require hosted credentials/);
 });
+
+test('browser runner variables stay in the test profile and credentials cannot be public', async () => {
+  const manifest = await loadEnvironmentManifest();
+  const files = (await readdir(resolve(root, 'tests'))).filter(name => /^e2e-.*\.mjs$/.test(name));
+  const names = new Set(['EYLO_TEST_BASH', 'PLAYWRIGHT_BROWSERS_PATH']);
+  for (const file of files) {
+    const source = await readFile(resolve(root, 'tests', file), 'utf8');
+    for (const match of source.matchAll(/process\.env\.((?:EYLO_|PLAYWRIGHT_)[A-Z0-9_]+)/g)) names.add(match[1]);
+  }
+  for (const name of names) {
+    const variable = manifest.variables.find(item => item.name === name);
+    assert.deepEqual(variable?.environments, ['test'], name);
+    if (!/PASSWORD|EMAIL|STORAGE_STATE/.test(name)) continue;
+    assert.equal(variable.class, 'Server-only secret');
+    const errors = validateEnvironmentManifest(manifest, { ['VITE_' + name]: 'private-marker' });
+    assert.ok(errors.some(message => message.includes(name)));
+    assert.doesNotMatch(errors.join('\n'), /private-marker/);
+  }
+});

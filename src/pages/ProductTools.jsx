@@ -148,7 +148,7 @@ function ToolDirectory() {
       </div> : <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
         <h2 className="text-base font-semibold">No tools found</h2>
         <p className="mt-2 text-sm text-muted-foreground">Try another term or clear the category filter.</p>
-        <button type="button" onClick={() => { setQuery(''); setCategory('All'); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show all tools</button>
+          <button type="button" onClick={() => { setQuery(''); setCategory('All'); searchInput.current?.focus(); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show all tools</button>
       </div>}
       </section>
     </div>

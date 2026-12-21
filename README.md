@@ -137,7 +137,7 @@ flowchart LR
 
 ## Getting started for developers
 
-Requirements: Node.js 24, npm and a Supabase project for authenticated functionality.
+Use Node.js 24.24.0 from `.nvmrc` and npm. Authenticated functionality requires Supabase. See the [upgrade and verification report](docs/release/full-update-20261221.md) for local test coverage and outstanding release gates.
 
 ```bash
 git clone https://github.com/panagiotagrosdouli/eyloai.git

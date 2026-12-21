@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, ClipboardCheck, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import productMatrix from '../../docs/integration/product-matrix.json';
-import { buildProductEngineeringStatusSnapshot, summarizeProductEngineering, ENGINEERING_STATUS_LEVELS } from '@/lib/product-engineering-status.mjs';
+import engineeringSnapshot from 'virtual:eylo-roadmap';
+import { summarizeProductEngineering, ENGINEERING_STATUS_LEVELS } from '@/lib/product-engineering-status.mjs';
 import {
   MASTER_DEVELOPMENT_ROADMAP,
   MASTER_ROADMAP_TOTAL,
@@ -40,7 +40,6 @@ export default function MasterDevelopmentRoadmap() {
   const completed = progress.ownerId === userId ? progress.completed : [];
   const completedSet = useMemo(() => new Set(completed), [completed]);
   const percentage = Math.round(completed.length / MASTER_ROADMAP_TOTAL * 100);
-  const engineeringSnapshot = useMemo(() => buildProductEngineeringStatusSnapshot(productMatrix), []);
   const [productQuery, setProductQuery] = useState('');
   const [blockersOnly, setBlockersOnly] = useState(false);
   const inventorySummary = useMemo(() => summarizeProductEngineering(engineeringSnapshot), [engineeringSnapshot]);

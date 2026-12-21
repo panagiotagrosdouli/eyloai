@@ -6,7 +6,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('read-only EYRA schema preflight jobs do not persist checkout credentials', () => {
   const workflow = read('.github/workflows/eyra-schema-preflight.yml');
-  assert.equal((workflow.match(/uses: actions\/checkout@v4/g) || []).length, 2);
+  assert.equal((workflow.match(/uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\.0\.1/g) || []).length, 2);
   assert.equal((workflow.match(/persist-credentials: false/g) || []).length, 2);
 });
 
