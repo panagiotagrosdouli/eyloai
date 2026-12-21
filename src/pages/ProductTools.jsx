@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, GraduationCap, Handshake, Search, Shapes, Star, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { PROJECT_DESTINATIONS, projectDestination } from "@/lib/product-destinations.mjs";
-import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
-import { CATEGORIES, DIRECTORY, rankDirectoryTools, toolHref } from "@/lib/product-directory.mjs";
+import { projectDestination } from "@/lib/product-destinations.mjs";
+import { CATEGORIES, DIRECTORY, directoryGroupOrder, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import {
@@ -14,13 +13,16 @@ import {
 } from "@/components/projects/ProjectDocumentWorkspace";
 export default function ProductTools() {
   const { tool } = useParams();
-  const config = [...PRODUCT_TOOLS, ...PROJECT_DESTINATIONS].find((p) => p.slug === tool);
-  if (!tool) return <ToolDirectory />;
-  if (!config) return <main className="eylo-page">Unknown tool.</main>;
-  return config.kind === "project" || config.kind === "personal-project" ? (
+  const { user } = useAuth();
+  if (!tool) return <ToolDirectory key={user?.id} />;
+  const resolved = resolveDirectoryTool(tool);
+  if (!resolved) return <main className="eylo-page"><h1>Unknown tool.</h1><Link to="/tools">Browse all tools</Link></main>;
+  if (resolved.redirect) return <Navigate replace to={resolved.redirect} />;
+  const config = resolved.item;
+  return "kind" in config && (config.kind === "project" || config.kind === "personal-project") ? (
     <ProjectChooser key={tool} config={config} />
   ) : (
-    <PersonalTools key={tool} tool={tool} />
+    <PersonalTools key={JSON.stringify([user?.id, tool])} tool={tool} />
   );
 }
 
@@ -46,6 +48,7 @@ function ToolDirectory() {
   const [query, setQuery] = useState('');
   const searchInput = useRef(null);
   const [category, setCategory] = useState('All');
+  const [storageFailed, setStorageFailed] = useState(false);
   const [preferences, setPreferences] = useState(EMPTY_DIRECTORY_STATE);
   const [preferenceOwner, setPreferenceOwner] = useState(null);
   useEffect(() => {
@@ -62,7 +65,7 @@ function ToolDirectory() {
     if (!user?.id) return;
     setPreferences(next);
     setPreferenceOwner(user.id);
-    writeDirectoryState(user.id, next, DIRECTORY);
+    setStorageFailed(!writeDirectoryState(user.id, next, DIRECTORY));
   };
   const toggleFavorite = (event, item) => {
     event.preventDefault();
@@ -80,12 +83,12 @@ function ToolDirectory() {
   const matches = useMemo(() => searchMatches.filter(item =>
     category === 'All' || item.category === category
   ), [searchMatches, category]);
-  const groupedMatches = useMemo(() => CATEGORIES.slice(1).map(name => ({
+  const groupedMatches = useMemo(() => directoryGroupOrder(matches, query).map(name => ({
     name,
     ...CATEGORY_VISUALS[name],
     description: CATEGORY_COPY[name],
     items: matches.filter(item => item.category === name),
-  })).filter(group => group.items.length), [matches]);
+  })).filter(group => group.items.length), [matches, query]);
   const favoriteItems = ownPreferences.favorites.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean);
   const recentItems = ownPreferences.recent.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean);
   const relatedItems = recommendRelatedTools(DIRECTORY, ownPreferences, 4);
@@ -112,13 +115,14 @@ function ToolDirectory() {
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
           className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-4 ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}<span className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">{categoryCounts.get(name) || 0}</span></button>)}
       </div>
+      {storageFailed && <p role="status">This device could not save your tool preferences. Changes may be lost when you leave.</p>}
       {showPersonalSections && <div className="mt-8 space-y-8">
         {recentItems.length > 0 && <section aria-labelledby="recent-tools-heading">
-          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="recent-tools-heading" className="text-lg font-semibold">Recently opened</h2><p className="text-xs text-muted-foreground">Saved on this device for your account</p></div>
+          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="recent-tools-heading" className="text-lg font-semibold">Recently opened</h2><p className="text-xs text-muted-foreground">Opened from this directory</p></div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{recentItems.slice(0, 4).map(item => <ToolCard key={`recent:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
         </section>}
         {favoriteItems.length > 0 && <section aria-labelledby="favorite-tools-heading">
-          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="favorite-tools-heading" className="text-lg font-semibold">Favorites</h2><p className="text-xs text-muted-foreground">Private to your account on this device</p></div>
+          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="favorite-tools-heading" className="text-lg font-semibold">Favorites</h2><p className="text-xs text-muted-foreground">Favorites for this account</p></div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{favoriteItems.map(item => <ToolCard key={`favorite:${item.slug}`} item={item} onOpen={openTool} favorite onFavorite={toggleFavorite} />)}</div>
         </section>}
         {relatedItems.length > 0 && <section aria-labelledby="related-tools-heading" className="rounded-2xl border border-primary/15 bg-primary/[0.03] p-4">

@@ -3,7 +3,18 @@
 export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) {
   if (!body?.getReader) throw new Error('EYRA did not provide a response stream.');
   const reader = body.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let previousCR = false;
+  function decodeChunk(value, done) {
+    let chunk;
+    try { chunk = decoder.decode(value, { stream: !done }); }
+    catch { throw new Error('EYRA returned an invalid response event.'); }
+    // SSE permits CR, LF and CRLF, including a CRLF split across reads.
+    if (!chunk) return '';
+    const skipLF = previousCR && chunk.startsWith('\n');
+    previousCR = chunk.endsWith('\r');
+    return (skipLF ? chunk.slice(1) : chunk).replace(/\r\n?/g, '\n');
+  }
   let buffer = ''; let bytes = 0; let ended = false;
   const abortRead = () => { void reader.cancel(signal.reason).catch(() => {}); };
   signal?.addEventListener('abort', abortRead, { once: true });
@@ -12,13 +23,16 @@ export async function* readEyraEvents(body, maxBytes = 4 * 1024 * 1024, signal) 
     while (true) {
       const { value, done } = await reader.read();
       signal?.throwIfAborted();
-      if (done) { ended = true; buffer += decoder.decode(); }
-      else { bytes += value.byteLength; if (bytes > maxBytes) throw new Error('EYRA stream exceeded its response budget.'); buffer += decoder.decode(value, { stream: true }); }
+      let scanFrom = Math.max(0, buffer.length - 1);
+      if (done) { ended = true; buffer += decodeChunk(undefined, true); }
+      else { bytes += value.byteLength; if (bytes > maxBytes) throw new Error('EYRA stream exceeded its response budget.'); buffer += decodeChunk(value, false); }
       let separator;
-      while ((separator = /\r?\n\r?\n/.exec(buffer))) {
-        const frame = buffer.slice(0, separator.index);
-        buffer = buffer.slice(separator.index + separator[0].length);
-        const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
+      while ((separator = buffer.indexOf('\n\n', scanFrom)) >= 0) {
+        signal?.throwIfAborted();
+        const frame = buffer.slice(0, separator);
+        buffer = buffer.slice(separator + 2);
+        scanFrom = 0;
+        const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
         if (!data || data === '[DONE]') continue;
         let event;
         try { event = JSON.parse(data); } catch { throw new Error('EYRA returned an invalid response event.'); }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DIRECTORY, toolHref } from '../../src/lib/product-directory.mjs';
-import { PROJECT_DESTINATIONS } from '../../src/lib/product-destinations.mjs';
+import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS } from '../../src/lib/product-destinations.mjs';
 
 export async function verifyDirectoryRoutes(page, host, projectId) {
   const errors = [];
@@ -8,6 +8,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
   const capture = error => errors.push(error.message);
   page.on('pageerror', capture);
   const routes = new Set(DIRECTORY.map(toolHref));
+  const checked = new Set();
   const project = '/projects/' + projectId;
   const measure = async (path, width) => {
     await page.setViewportSize({ width, height: 844 });
@@ -24,7 +25,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
   try {
     for (const path of routes) {
       await page.goto(host + path, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('heading').first().waitFor({ timeout: 8000 });
+      await page.getByRole('heading').first().waitFor();
       if (path === '/radar') await page.getByLabel('Focus on', { exact: true }).waitFor();
       if (path === '/home?eyra=open') await page.getByRole('dialog').first().waitFor();
       assert.equal(new URL(page.url()).pathname, path.split('?')[0], path);
@@ -44,6 +45,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
         }
         await checkWidth(project + target.suffix);
       }
+      checked.add(path);
       console.log('Directory route checked', path);
     }
     await page.goto(host + project + '?tab=evidence');
@@ -56,6 +58,14 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
     await page.goBack();
     await page.locator('#project-evidence-title').waitFor();
     assert.deepEqual([...errors, ...failures], []);
+    assert.deepEqual(PRODUCT_DESTINATIONS.map(([id]) => id), Array.from({ length: 77 }, (_, i) => i + 1));
+    for (const [id, name, slug] of PRODUCT_DESTINATIONS) {
+      const item = DIRECTORY.find(tool => tool.slug === slug);
+      assert.ok(item, name + ' missing directory entry');
+      const href = toolHref(item);
+      assert.ok(checked.has(href), name + ' missing browser coverage');
+      console.log('Product host checked', id, name, href);
+    }
     console.log('PASS directory routes', routes.size, 'project destinations', PROJECT_DESTINATIONS.length);
   } finally {
     page.off('pageerror', capture);

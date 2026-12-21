@@ -82,3 +82,32 @@ test("deletion cannot clear a foreign legacy-cache owner and requires a concrete
   clearLegacyPrivateCaches(local);
   assert.equal(local.getItem("eyra_future_me_goal"), null);
 });
+
+test("owner changes discard legacy daily briefing content and date", () => {
+  const local = storage();
+  bindLegacyPrivateCacheOwner(local, "a");
+  local.setItem("eyra_briefing_date", "today");
+  local.setItem("eyra_briefing_cache", "private");
+  bindLegacyPrivateCacheOwner(local, "b");
+  assert.equal(local.getItem("eyra_briefing_date"), null);
+  assert.equal(local.getItem("eyra_briefing_cache"), null);
+});
+
+test("deletion clears owner-specific mission records even when another account is active", () => {
+  const local = storage();
+  bindLegacyPrivateCacheOwner(local, "b");
+  const keys = owner => [
+    "eylo:onboarding-skipped:" + owner,
+    "eylo_mission_completed_v2_" + owner + "_today_hash",
+    "eyra_missions_done_" + owner + "_today",
+    "eyra_daily_missions_" + owner + "_project_today_hash",
+  ];
+  for (const owner of ["a", "ab", "b"]) {
+    for (const key of keys(owner)) local.setItem(key, owner);
+  }
+  clearDeletedOwnerBrowserData(local, storage(), "a");
+  for (const key of keys("a")) assert.equal(local.getItem(key), null);
+  for (const owner of ["ab", "b"]) {
+    for (const key of keys(owner)) assert.equal(local.getItem(key), owner);
+  }
+});

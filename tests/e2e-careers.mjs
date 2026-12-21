@@ -1,3 +1,4 @@
+import { viteCli } from './fixtures/vite-cli.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -10,14 +11,16 @@ await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, [viteCli, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
 let browser;
 try {
   for (let attempt = 0; attempt < 150; attempt++) {
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error('Careers fixture server exited during startup');
     try { if ((await fetch(origin)).ok) break; } catch { /* Starting. */ }
+    if (attempt === 149) throw new Error('Careers fixture server did not start');
     await new Promise(resolve => setTimeout(resolve, 200));
   }
-  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium' });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   let remotiveSnapshot = null;
   await page.route('https://raw.githubusercontent.com/**', route => remotiveSnapshot
@@ -92,7 +95,9 @@ try {
   console.log('PASS Careers browser fixtures: outage, retry, partial coverage, pagination, source links, eligibility, applicant-payment flags, salary/type, and responsive widths.');
 } finally {
   await browser?.close();
-  const stopped = once(server, 'exit');
-  server.kill('SIGTERM');
-  await stopped;
+  if (server.exitCode === null && server.signalCode === null) {
+    const stopped = once(server, 'exit');
+    server.kill('SIGTERM');
+    await stopped;
+  }
 }

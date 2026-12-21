@@ -42,3 +42,18 @@ export function requireTeamRemovalReceipt(receipt, member) {
       || !matches(receipt, {removed: true, team_id: member.team_id, user_id: member.user_id})) throw unconfirmed();
   return receipt;
 }
+
+export function directoryProfilePatch(visible, name, about, profile) {
+  if (visible === false && !profile?.visible) throw unconfirmed();
+  if (profile && !identifier(profile.updated_date)) throw unconfirmed();
+  if (visible === false) return { visible: false };
+  if (visible !== true || typeof name !== 'string' || !name.trim() || typeof about !== 'string') throw unconfirmed();
+  return { visible: true, display_name: name.trim(), about };
+}
+
+export function requireDirectoryReceipt(row, ownerId, patch) {
+  if (!identifier(ownerId) || !matches(row, { user_id: ownerId }) || !matches(row, patch)
+      || typeof patch.visible !== 'boolean'
+      || (patch.visible && (!identifier(patch.display_name) || typeof patch.about !== 'string'))) throw unconfirmed();
+  return row;
+}
