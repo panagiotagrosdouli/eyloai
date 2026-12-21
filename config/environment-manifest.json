@@ -1241,6 +1241,83 @@
       ],
       "required": false,
       "description": "Private host test account password."
+    },
+    {
+      "name": "EYLO_STAGING_SUPABASE_URL",
+      "class": "Staging-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test supabase url."
+    },
+    {
+      "name": "EYLO_STAGING_SUPABASE_ANON_KEY",
+      "class": "Staging-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test supabase anon key."
+    },
+    {
+      "name": "EYLO_STAGING_ALLOW_EPHEMERAL_WRITES",
+      "class": "Staging-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test allow ephemeral writes."
+    },
+    {
+      "name": "EYLO_STAGING_TEST_OWNER_EMAIL",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test test owner email."
+    },
+    {
+      "name": "EYLO_STAGING_TEST_OWNER_PASSWORD",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test test owner password."
+    },
+    {
+      "name": "EYLO_STAGING_TEST_OUTSIDER_EMAIL",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test test outsider email."
+    },
+    {
+      "name": "EYLO_STAGING_TEST_OUTSIDER_PASSWORD",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "test",
+        "staging"
+      ],
+      "required": false,
+      "description": "Disposable concurrency test test outsider password."
     }
   ],
   "rules": [

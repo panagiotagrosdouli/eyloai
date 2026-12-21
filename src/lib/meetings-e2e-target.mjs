@@ -18,7 +18,8 @@ export function validateMeetingsStagingTarget(rawUrl, allowedHost) {
     target.protocol !== 'https:' ||
     target.username || target.password ||
     target.port || target.pathname !== '/' || target.search || target.hash ||
-    !host || host.includes('/') || host.includes(':') ||
+    !host || host.endsWith('.') || !host.includes('.') || host.endsWith('.localhost')
+    || host.endsWith('.local') || host.endsWith('.internal') || host.includes('/') || host.includes(':') ||
     target.hostname !== host || prohibited.has(host) ||
     host === '127.0.0.1' || host === '::1' ||
     /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)

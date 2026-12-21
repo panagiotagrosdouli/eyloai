@@ -1,16 +1,20 @@
 // Opt-in authenticated UX smoke checks. Read-only, no account mutations.
 // Run with EYLO_E2E_BASE_URL and EYLO_E2E_STORAGE_STATE (Playwright storage state).
 import assert from 'node:assert/strict';
+import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { summarizeUxObservations } from '../src/lib/ux-observation-summary.mjs';
 
-const base = process.env.EYLO_E2E_BASE_URL?.replace(/\/$/, '');
+import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
+const target = validateMeetingsStagingTarget(process.env.EYLO_E2E_BASE_URL, process.env.EYLO_E2E_ALLOWED_HOST);
+const base = target.origin;
 const storageState = process.env.EYLO_E2E_STORAGE_STATE;
 if (!base || !storageState) {
   throw new Error('Set EYLO_E2E_BASE_URL and EYLO_E2E_STORAGE_STATE for an authorized, already signed-in test account. No credentials are stored in this script.');
 }
+await requirePreview(target);
 const widths = [320, 390, 768, 1024, 1440, 1920];
 const artifactDir = process.env.EYLO_E2E_ARTIFACT_DIR;
 const allowScreenshots = process.env.EYLO_E2E_ALLOW_SCREENSHOTS === '1';
@@ -49,7 +53,8 @@ try {
       page.on('pageerror', () => pageErrors.push('Uncaught browser exception (details omitted for privacy)'));
       for (const route of screens) {
         const begin = Date.now();
-        await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+        const response = await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+        assert.ok(response?.ok() && new URL(page.url()).origin === base, 'Unexpected navigation response');
         await page.locator('#main-content').waitFor({ state: 'visible', timeout: 15000 });
         assert.ok(!page.url().includes('/login'), 'Not authenticated on ' + route);
         assert.equal(await page.locator('main#main-content').count(), 1, 'Missing primary landmark');

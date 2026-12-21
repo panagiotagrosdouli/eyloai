@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
 
@@ -11,6 +12,7 @@ const account = { email: process.env.EYLO_E2E_HOST_EMAIL, password: process.env.
 const timeout = Number(process.env.EYLO_E2E_TIMEOUT_MS || 90_000);
 const marker = `EYLO Learn e2e ${Date.now()}`;
 const material = `Research questions guide a systematic investigation. A hypothesis states a testable prediction. An experimental protocol identifies variables, participants or samples, instruments, and procedures before data collection. Random allocation can balance known and unknown confounders. A preregistered analysis plan distinguishes confirmatory tests from exploratory analyses. Researchers should document exclusions, missing values, data transformations, and uncertainty. An assessment should test understanding and application of methods rather than unsupported trivia.`;
+await requirePreview(target);
 const browser = await chromium.launch({ headless: process.env.EYLO_E2E_HEADLESS !== 'false' });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await context.newPage(); page.setDefaultTimeout(timeout);
