@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { loginOnPreview, closePreviewBrowser } from '../scripts/preview-login.mjs';
 import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
@@ -17,10 +18,7 @@ const browser = await chromium.launch({ headless: process.env.EYLO_E2E_HEADLESS 
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await context.newPage(); page.setDefaultTimeout(timeout);
 try {
-  await page.goto(new URL('/login?from=%2Fquiz-generator', target.origin).href);
-  await page.getByLabel('Email address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Continue with password' }).click();
+  await loginOnPreview(page, target.origin, '/quiz-generator', account);
   await page.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached', timeout });
   await page.goto(new URL('/quiz-generator', target.origin).href);
   await page.getByRole('heading', { name: 'EYLO Quiz Generator' }).waitFor();
@@ -49,8 +47,9 @@ try {
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: `Delete quiz ${marker}` }).click();
   await page.getByRole('status').getByText('Quiz and its attempts deleted.').waitFor();
-  console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, realAiGeneration: true, savedReloaded: true, gradingPersisted: true, deletion: true }));
+} catch {
+  throw new Error('Staging quiz-generator failed. Inspect disposable records and verify cleanup privately.');
 } finally {
-  await context.close();
-  await browser.close();
+  await closePreviewBrowser(context, browser);
 }
+console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, realAiGeneration: true, savedReloaded: true, gradingPersisted: true, deletion: true }));

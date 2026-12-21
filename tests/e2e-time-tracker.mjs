@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { loginOnPreview, closePreviewBrowser } from '../scripts/preview-login.mjs';
 import { requirePreview } from '../scripts/preview-preflight.mjs';
 import { chromium } from 'playwright';
 import { validateMeetingsStagingTarget } from '../src/lib/meetings-e2e-target.mjs';
@@ -17,10 +18,7 @@ const context = await browser.newContext({ viewport: { width: 390, height: 844 }
 const page = await context.newPage(); page.setDefaultTimeout(timeout);
 
 try {
-  await page.goto(new URL('/login?from=%2Ftime-tracker', target.origin).href);
-  await page.getByLabel('Email address').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Continue with password' }).click();
+  await loginOnPreview(page, target.origin, '/time-tracker', account);
   await page.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached', timeout });
   await page.goto(new URL('/time-tracker', target.origin).href);
   await page.getByRole('heading', { name: 'EYLO Time Tracker' }).waitFor();
@@ -52,8 +50,9 @@ try {
     await page.getByRole('button', { name: `Delete time entry ${description}` }).click();
     await page.getByRole('status').getByText('Time entry deleted.').waitFor();
   }
-  console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, timerReload: true, manualEntry: true, export: true, deletion: true }));
+} catch {
+  throw new Error('Staging time-tracker failed. Inspect disposable records and verify cleanup privately.');
 } finally {
-  await context.close();
-  await browser.close();
+  await closePreviewBrowser(context, browser);
 }
+console.log(JSON.stringify({ result: 'PASS', target: target.origin, mobile: true, timerReload: true, manualEntry: true, export: true, deletion: true }));
