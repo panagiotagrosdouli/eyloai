@@ -152,6 +152,10 @@ try {
   const origin = `http://${host}:${vite.httpServer.address().port}`;
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let duplicateKeys = 0;
+  page.on('console', message => {
+    if (/Encountered two children with the same key/i.test(message.text())) duplicateKeys++;
+  });
   page.setDefaultTimeout(20_000);
   await page.route('**/api/capabilities', route => json(route, { ai: false, billing: false, contact: false, scheduled_monitoring: false, institution_analytics: false }));
   await page.route('**/api/eyra', async route => {
@@ -1977,6 +1981,7 @@ try {
   assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), '');
   assert.equal(await page.getByText('Foreign confidential study item', { exact: true }).count(), 0);
   assert.equal(tables.life_tasks.length, beforeStudyLinks, 'Filtering or opening links must not create records.');
+  assert.equal(duplicateKeys, 0, 'React sibling keys must stay unique across saved reviews and project changes');
   console.log('PASS fixture: Study Planner course/status filters and exact-link editor isolation.');
 
 } finally {
