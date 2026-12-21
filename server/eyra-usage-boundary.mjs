@@ -8,7 +8,8 @@ const PLAN_LIMITS = { free: FREE_MONTHLY_AI_ACTIONS, pro: null, founder: null, i
 export function usageState(identity) {
   const month = new Date().toISOString().slice(0, 7);
   const billingEnabled = billingActive();
-  const plan = billingEnabled && PLAN_LIMITS[identity.entitlement.plan] !== undefined
+  const plan = billingEnabled && typeof identity.entitlement?.plan === 'string'
+    && Object.hasOwn(PLAN_LIMITS, identity.entitlement.plan)
     ? identity.entitlement.plan
     : 'free';
   return {
@@ -47,7 +48,8 @@ export async function reserveUsage(identity, usage) {
     : (!Array.isArray(payload) ? payload : null);
   const used = reservation?.used;
   if (typeof reservation?.allowed !== 'boolean' || typeof used !== 'number'
-    || !Number.isSafeInteger(used) || used < 0) {
+    || !Number.isSafeInteger(used) || used < 0
+    || (reservation.allowed && (used === 0 || (usage.limit !== null && used > usage.limit)))) {
     throw Object.assign(new Error('EYRA usage reservation returned invalid data.'), { code: 'USAGE_CONTROLS_UNAVAILABLE' });
   }
   return {

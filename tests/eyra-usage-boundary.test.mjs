@@ -58,6 +58,8 @@ test('malformed, incomplete or failed usage reservations fail closed before any 
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
   const invalidResponses = [
+    Response.json([{ allowed: true, used: 0 }]),
+    Response.json([{ allowed: true, used: usageState(identity).limit + 1 }]),
     new Response('{broken', { status: 200 }),
     new Response(JSON.stringify({ allowed: true, used: 'bad' }), { status: 200 }),
     new Response(JSON.stringify({ allowed: true, used: '1' }), { status: 200 }),

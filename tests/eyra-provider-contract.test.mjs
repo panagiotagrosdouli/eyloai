@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema } from '../server/eyra-provider-contract.mjs';
+import { inspectOpenAiLimit, outputText, outputRefusal, normalizeEyraSchema, waitForProviderRetry } from '../server/eyra-provider-contract.mjs';
+
+test('provider retry delay stops on cancellation and rejects ambiguous or exhausted limits', async () => {
+  const controller = new AbortController();
+  const details = { rateLimited: true, retryAfter: 2 };
+  for (const change of [{ rateLimited: false }, { quotaExhausted: true }, { retryAfter: 3 }, { retryAfter: null }]) {
+    assert.equal(await waitForProviderRetry({ ...details, ...change }, controller.signal), false);
+  }
+  const pending = waitForProviderRetry(details, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
 
 test('provider quota detection uses machine-readable fields, never free text', async () => {
   const quota = await inspectOpenAiLimit(new Response(JSON.stringify({

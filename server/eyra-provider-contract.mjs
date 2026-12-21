@@ -1,3 +1,13 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
+export async function waitForProviderRetry(details, signal) {
+  if (!details?.rateLimited || details.quotaExhausted || !Number.isInteger(details.retryAfter)
+    || details.retryAfter < 0 || details.retryAfter > 2) return false;
+  await delay(details.retryAfter * 1000, undefined, { signal });
+  signal.throwIfAborted();
+  return true;
+}
+
 /**
  * OpenAI Responses boundary helpers. These functions operate on provider data,
  * which is untrusted. Never expose raw upstream error bodies to users or logs.
