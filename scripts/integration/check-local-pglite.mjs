@@ -45,10 +45,43 @@ async function productChecks(sql) {
   return statements.replace(/^\\(?:if :\w+|endif)$/gm, '');
 }
 
-const contract = async () => {
-  const { rows } = await db.query(read('scripts/backend-contract-readiness.sql'));
+const contract = async (database = db) => {
+  const { rows } = await database.query(read('scripts/backend-contract-readiness.sql'));
   return evaluateBackendContract(rows[0].backend_contract_report);
 };
+
+// Only the disposable in-memory database is snapshotted. Never accept a URL,
+// an external dump, or a destination directory for this rehearsal.
+async function rehearseRestore() {
+  const owner = 'f9000000-0000-4000-8000-000000000001';
+  const other = 'f9000000-0000-4000-8000-000000000002';
+  const id = 'f9000000-0000-4000-8000-000000000003';
+  const note = { title: 'Restore fixture', content: 'Δοκιμή ανάκτησης' };
+  await db.exec('reset role');
+  await db.query('insert into auth.users (id) values ($1), ($2)', [owner, other]);
+  await db.exec('set role authenticated');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [owner]);
+  await db.query('insert into public.notes (id, user_id, data) values ($1, auth.uid(), $2)', [id, note]);
+  await db.exec('reset role');
+  const snapshot = await db.dumpDataDir();
+  assert.ok(snapshot.size > 0);
+  const restored = new PGlite({ loadDataDir: snapshot, extensions: { pgcrypto } });
+  try {
+    assert.deepEqual(await contract(restored), { metadata_passed: true, failures: [], production_authorized: false });
+    await restored.exec('set role authenticated');
+    const readNote = async account => {
+      await restored.query("select set_config('request.jwt.claim.sub', $1, false)", [account]);
+      return (await restored.query('select user_id, data from public.notes where id = $1', [id])).rows;
+    };
+    assert.deepEqual(await readNote(owner), [{ user_id: owner, data: note }]);
+    assert.deepEqual(await readNote(other), []);
+    assert.equal((await restored.query('delete from public.notes where id = $1 returning id', [id])).rows.length, 0);
+    assert.deepEqual(await readNote(owner), [{ user_id: owner, data: note }]);
+    console.log('PASS disposable snapshot restore, backend contract, note integrity and cross-owner denial');
+  } finally {
+    await restored.close();
+  }
+}
 
 // Rehearse from the local pre-contract schema, never from hosted user data.
 async function rehearseUpgrade(pending) {
@@ -118,6 +151,7 @@ try {
     }
     console.log('PASS', suite);
   }
+  await rehearseRestore();
 } finally {
   await db.close();
 }
