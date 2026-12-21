@@ -32,3 +32,7 @@ The existing Vercel configuration must not be changed or deployed from this dire
 Run `npm run check`, `npm run config:manifest`, `npm run db:review-plan` and `npm run db:reconcile-manifest` locally. Install the matching Playwright Chromium with `npx playwright install chromium`. Set `EYLO_DIRECTORY_ROUTES=1` for `npm run test:e2e:products`. Keep browser state, private screenshots and credentials outside the checkout. Never prefix test secrets with VITE_.
 
 Check all five PR workflows at the candidate SHA. Reconcile hosted migration history separately before any approved staging test. Require reviewed rollback evidence and verify effective response headers on the deployed SHA. Keep promotion blocked while either release gate fails. See the [December review](docs/release/full-update-20261221.md).
+
+## Preview cancellation
+
+If Vercel cancels the build, verify the Preview-scoped staging variables and deployment metadata before retrying. Keep the ignored-build guard enabled. See the [staging setup, rollback and 77-product matrix](docs/release/hosted-acceptance-20261221.md).

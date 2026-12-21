@@ -29,3 +29,7 @@ Treat source metadata and quoted findings as evidence, model output as inference
 ## Evidence
 
 Focused 37-test provider/migration/product gate, import/type/lint/build gates pass. Full-suite baseline remains partially failing and is recorded in `TEST_REPORT.md`/handoff.
+
+## Hosted test boundary
+
+Before authenticated browser launch, the runner verifies the approved origin, Preview server identity and release manifest on both sides of capability inspection. The concurrency runner validates database identity separately and requires cleanup before success. See the [staging setup, rollback and 77-product matrix](docs/release/hosted-acceptance-20261221.md).
