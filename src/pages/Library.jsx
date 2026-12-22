@@ -300,7 +300,7 @@ export default function Library() {
       <header className="premium-library-header mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
-        <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Your saved scientific literature, researchers and opportunities — organized for future reference.</p>
+        <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Saved literature, researchers and opportunities.</p>
       </header>
 
       <section aria-label="Library context" className="premium-library-context mb-6 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex sm:items-end sm:justify-between sm:gap-4">
