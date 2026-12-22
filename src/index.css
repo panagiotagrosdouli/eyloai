@@ -729,3 +729,41 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   --border: 207 24% 62%;
   --input: 207 24% 62%;
 }
+
+/* Shared visual rhythm across public, authentication and private workspaces.
+   Preserve existing brand and theme color tokens. */
+:root {
+  --eylo-design-radius: 1.125rem;
+  --eylo-design-control: .75rem;
+  --eylo-design-gutter: clamp(1rem, 3vw, 2rem);
+}
+.eylo-company-auth .eylo-auth-card {
+  border-radius: var(--eylo-design-radius);
+  background: var(--company-surface);
+  padding: clamp(1rem, 4vw, 2rem);
+}
+.eylo-company-auth :where(input, select, textarea) {
+  scroll-margin-block: 5rem;
+}
+.eylo-company :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--company-action, var(--eylo-blue));
+  outline-offset: 3px;
+}
+.premium-landing .premium-landing-hero h1 {
+  text-wrap: balance;
+  line-height: 1.12;
+}
+.premium-public-search-form,
+.eylo-app-canvas .eylo-surface {
+  border-radius: var(--eylo-design-radius);
+}
+.eylo-app-canvas .eylo-page {
+  padding-inline: var(--eylo-design-gutter);
+}
+.eylo-app-canvas .eylo-action {
+  border-radius: var(--eylo-design-control);
+}
+@media (max-width: 639px) {
+  .eylo-company-auth .eylo-auth-header { flex-wrap: wrap; gap: .75rem; }
+  .eylo-company-auth .eylo-auth-card { min-width: 0; }
+}

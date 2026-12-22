@@ -20,7 +20,7 @@ export default function AuthLayout({
       />
 
       <section className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6 sm:px-8 sm:py-8">
-        <div className="flex items-center justify-between">
+        <div className="eylo-auth-header flex items-center justify-between">
           <Link to="/" className="flex items-center" aria-label="EYLO home">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
@@ -28,7 +28,7 @@ export default function AuthLayout({
             <ThemeToggle />
             <Link
               to="/discover"
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--company-muted)] transition-colors hover:text-slate-950"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--company-muted)] transition-colors hover:text-[var(--company-ink)]"
             >
               <ArrowLeft size={13} aria-hidden="true" /> Explore evidence
             </Link>
@@ -54,7 +54,7 @@ export default function AuthLayout({
               )}
             </div>
 
-            <div className="rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.30)] sm:p-8">
+            <div className="eylo-auth-card rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.30)] sm:p-8">
               {children}
             </div>
 
