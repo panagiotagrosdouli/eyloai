@@ -7,15 +7,15 @@ import { PublicCareerSearch } from './Careers';
 export default function PublicCareers() {
   return (
     <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
-      <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-9">
+      <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] shadow-sm backdrop-blur-xl">
+        <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-9">
           <Link to="/" aria-label="EYLO company homepage">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
-          <nav aria-label="Public navigation" className="flex items-center gap-3 text-sm font-semibold">
+          <nav aria-label="Public navigation" className="flex flex-wrap items-center justify-end gap-3 text-sm font-medium">
             <Link to="/discover" className="hidden text-[var(--company-muted)] hover:underline sm:inline">Research discovery</Link>
             <Link to="/find-researchers" className="hidden text-[var(--company-muted)] hover:underline sm:inline">Researchers</Link>
-            <Link to="/login?from=%2Fcareers" className="rounded-lg company-primary px-4 py-2.5 text-white">Log in</Link>
+            <Link to="/login?from=%2Fcareers" className="inline-flex min-h-11 items-center rounded-xl company-primary px-4 py-2.5 font-semibold text-white">Log in</Link>
           </nav>
         </div>
       </header>
