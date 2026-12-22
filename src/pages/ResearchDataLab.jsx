@@ -92,7 +92,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
         <fieldset className="grid gap-2">
           <legend className="text-xs font-medium text-muted-foreground">Predictors</legend>
           <div className="flex flex-wrap gap-2">
-            {availablePredictors.map(column => <label key={column} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+            {availablePredictors.map(column => <label key={column} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm">
               <input type="checkbox" checked={predictors.includes(column)} onChange={event => setPredictors(current => event.target.checked ? [...new Set([...current, column])] : current.filter(item => item !== column))} />
               {column}
             </label>)}
@@ -108,7 +108,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
             ['Overall p-value', result.fPValue < 0.001 ? '<0.001' : displayNumber(result.fPValue)],
           ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
         </dl>
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
           <table className="w-full min-w-[42rem] text-left text-sm"><caption className="sr-only">Regression coefficient estimates and confidence intervals</caption>
             <thead className="bg-secondary/60"><tr>{['Term', 'Estimate', 'SE', 't', 'Unadjusted p', `${Math.round(confidenceLevel * 100)}% CI`].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
             <tbody>{result.coefficients.map(item => <tr key={item.term} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.term}</th><td className="p-3 tabular-nums">{displayNumber(item.estimate)}</td><td className="p-3 tabular-nums">{displayNumber(item.standardError)}</td><td className="p-3 tabular-nums">{displayNumber(item.statistic)}</td><td className="p-3 tabular-nums">{item.pValue < 0.001 ? '<0.001' : displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.confidenceInterval.lower)} to {displayNumber(item.confidenceInterval.upper)}</td></tr>)}</tbody>
@@ -129,7 +129,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
         </section>
         <section className="rounded-lg border border-border p-4" aria-labelledby="regression-collinearity-title">
           <h3 id="regression-collinearity-title" className="font-semibold">Predictor collinearity (VIF)</h3>
-          {result.diagnostics.multicollinearity.available ? <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+          {result.diagnostics.multicollinearity.available ? <div className="mt-3 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
             <table className="w-full text-left text-sm"><caption className="sr-only">Variance inflation factors for regression predictors</caption>
               <thead className="bg-secondary/60"><tr><th scope="col" className="p-3 font-semibold">Predictor</th><th scope="col" className="p-3 font-semibold">VIF</th></tr></thead>
               <tbody>{result.diagnostics.multicollinearity.predictors.map(item => <tr key={item.predictor} className="border-t border-border"><th scope="row" className="p-3 font-medium">{item.predictor}</th><td className="p-3 tabular-nums">{displayNumber(item.value)}</td></tr>)}</tbody>
@@ -137,7 +137,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
           </div> : <p className="mt-2 text-sm text-muted-foreground">{result.diagnostics.multicollinearity.reason}</p>}
           <p className="mt-3 text-xs leading-5 text-muted-foreground">VIF describes how linear dependence among included predictors inflates coefficient variance. It is not a hypothesis test, does not identify a causal remedy, and has no universal cutoff; interpret it with the design and predictor definitions.</p>
         </section>
-        <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
+        <button type="button" onClick={() => downloadCsv(exportResearchRegressionCsv(result), 'research-linear-regression.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary"><Download size={15} aria-hidden="true" /> Export regression CSV</button>
         <div className="space-y-1 text-xs leading-5 text-muted-foreground"><p>{result.assumptions.join(' ')}</p><p>Regression estimates associations conditional on the included predictors; they do not establish causation. Aggregate-only output is not guaranteed to be anonymous.</p></div>
       </div> : <p role="status" className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{result.reason}</p>}
     </section>
@@ -166,7 +166,7 @@ function PairedTest({ dataset, numericColumns, minimumCellSize, confidenceLevel 
             {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportPairedResearchTTestCsv(result), 'research-paired-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportPairedResearchTTestCsv(result), 'research-paired-t-test.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
           <Download size={15} aria-hidden="true" /> Export paired test CSV
         </button>
       </div>
@@ -210,7 +210,7 @@ function WilcoxonTest({ dataset, numericColumns, minimumCellSize }) {
             {numericColumns.filter(column => column !== a).map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchWilcoxonCsv(result), 'research-wilcoxon.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchWilcoxonCsv(result), 'research-wilcoxon.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50">
           <Download size={15} aria-hidden="true" /> Export Wilcoxon CSV
         </button>
       </div>
@@ -262,7 +262,7 @@ function IndependentTest({ dataset, numericColumns, minimumCellSize, confidenceL
             <option value="welch">Welch (unequal variances)</option><option value="student">Student (equal variances)</option>
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportIndependentResearchTTestCsv(result), 'research-independent-t-test.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export independent test CSV</button>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportIndependentResearchTTestCsv(result), 'research-independent-t-test.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export independent test CSV</button>
       </div>
       {result.available ? (
         <div className="mt-4 space-y-3" role="status" aria-live="polite">
@@ -305,7 +305,7 @@ function MannWhitneyTest({ dataset, numericColumns, minimumCellSize }) {
             {groups.map(column => <option key={column} value={column}>{column}</option>)}
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchMannWhitneyCsv(result), 'research-mann-whitney.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export Mann–Whitney CSV</button>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(exportResearchMannWhitneyCsv(result), 'research-mann-whitney.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export Mann–Whitney CSV</button>
       </div>
       {result.available ? (
         <div className="mt-4 space-y-3" role="status" aria-live="polite">
@@ -364,7 +364,7 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
             <option value="kruskal">Kruskal–Wallis (rank-based)</option>
           </select>
         </label>
-        <button type="button" disabled={!result.available} onClick={() => downloadCsv(kruskal ? exportResearchKruskalWallisCsv(csvResult) : exportResearchAnovaCsv(result), kruskal ? 'research-kruskal-wallis.csv' : 'research-anova.csv')} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export results CSV</button>
+        <button type="button" disabled={!result.available} onClick={() => downloadCsv(kruskal ? exportResearchKruskalWallisCsv(csvResult) : exportResearchAnovaCsv(result), kruskal ? 'research-kruskal-wallis.csv' : 'research-anova.csv')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" /> Export results CSV</button>
       </div>
       {result.available ? (
         <div className="mt-4 space-y-3" role="status" aria-live="polite">
@@ -374,9 +374,9 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
               ...(kruskal ? [['Degrees of freedom', displayNumber(result.degreesOfFreedom)], ['Tie correction', displayNumber(result.tieCorrection)]] : result.kind === 'one-way-anova' ? [['Eta squared (η²)', displayNumber(result.etaSquared)], ['Omega squared (ω²)', displayNumber(result.omegaSquared)]] : [['Numerator df', displayNumber(result.dfBetween)], ['Denominator df', displayNumber(result.dfWithin)]]),
             ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}
           </dl>
-          {kruskal ? <><div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Group medians</caption><thead><tr>{['Group', 'n', 'Median'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{result.groups.map(item => <tr key={item.label} className="border-t border-border"><th scope="row" className="p-3">{item.label}</th><td className="p-3 tabular-nums">{item.count}</td><td className="p-3 tabular-nums">{displayNumber(item.median)}</td></tr>)}</tbody></table></div>
-            {postHoc.available ? <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Dunn pairwise comparisons (Holm adjusted)</caption><thead><tr>{['Groups', 'Mean rank difference', 'z', 'Raw p', 'Holm-adjusted p'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{postHoc.comparisons.map(item => <tr key={`${item.firstLabel}:${item.secondLabel}`} className="border-t border-border"><th scope="row" className="p-3">{item.firstLabel} vs {item.secondLabel}</th><td className="p-3 tabular-nums">{displayNumber(item.meanRankDifference)}</td><td className="p-3 tabular-nums">{displayNumber(item.z)}</td><td className="p-3 tabular-nums">{displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.adjustedPValue)}{item.significant ? ' *' : ''}</td></tr>)}</tbody></table><p className="p-3 text-xs text-muted-foreground">Two-sided pooled-rank z approximations; Holm controls family-wise error across all pairs. * Adjusted p &lt; α={postHoc.alpha}.</p></div> : result.pValue < 0.05 ? <p role="status" className="text-sm text-muted-foreground">{postHoc.reason}</p> : null}
-          </> : result.kind === 'one-way-anova' ? <div className="overflow-x-auto rounded-lg border border-border">
+          {kruskal ? <><div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Group medians</caption><thead><tr>{['Group', 'n', 'Median'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{result.groups.map(item => <tr key={item.label} className="border-t border-border"><th scope="row" className="p-3">{item.label}</th><td className="p-3 tabular-nums">{item.count}</td><td className="p-3 tabular-nums">{displayNumber(item.median)}</td></tr>)}</tbody></table></div>
+            {postHoc.available ? <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Dunn pairwise comparisons (Holm adjusted)</caption><thead><tr>{['Groups', 'Mean rank difference', 'z', 'Raw p', 'Holm-adjusted p'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead><tbody>{postHoc.comparisons.map(item => <tr key={`${item.firstLabel}:${item.secondLabel}`} className="border-t border-border"><th scope="row" className="p-3">{item.firstLabel} vs {item.secondLabel}</th><td className="p-3 tabular-nums">{displayNumber(item.meanRankDifference)}</td><td className="p-3 tabular-nums">{displayNumber(item.z)}</td><td className="p-3 tabular-nums">{displayNumber(item.pValue)}</td><td className="p-3 tabular-nums">{displayNumber(item.adjustedPValue)}{item.significant ? ' *' : ''}</td></tr>)}</tbody></table><p className="p-3 text-xs text-muted-foreground">Two-sided pooled-rank z approximations; Holm controls family-wise error across all pairs. * Adjusted p &lt; α={postHoc.alpha}.</p></div> : result.pValue < 0.05 ? <p role="status" className="text-sm text-muted-foreground">{postHoc.reason}</p> : null}
+          </> : result.kind === 'one-way-anova' ? <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
             <table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">ANOVA table</caption>
               <thead><tr>{['Source', 'SS', 'df', 'MS', 'F'].map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
               <tbody>{[
@@ -385,7 +385,7 @@ function AnovaTest({ dataset, numericColumns, minimumCellSize }) {
                 ['Total', result.ssTotal, result.n - 1, null, null],
               ].map(([label, ...values]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th>{values.map((value, index) => <td key={index} className="p-3 tabular-nums">{displayNumber(value)}</td>)}</tr>)}</tbody>
             </table>
-          </div> : <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Welch ANOVA results</caption><thead><tr><th scope="col" className="p-3">Statistic</th><th scope="col" className="p-3">Value</th></tr></thead><tbody>{[['F', result.statistic], ['Numerator degrees of freedom', result.dfBetween], ['Denominator degrees of freedom', result.dfWithin], ['p-value', result.pValue]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th><td className="p-3 tabular-nums">{displayNumber(value)}</td></tr>)}</tbody></table></div>}
+          </div> : <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="p-3 text-left font-semibold">Welch ANOVA results</caption><thead><tr><th scope="col" className="p-3">Statistic</th><th scope="col" className="p-3">Value</th></tr></thead><tbody>{[['F', result.statistic], ['Numerator degrees of freedom', result.dfBetween], ['Denominator degrees of freedom', result.dfWithin], ['p-value', result.pValue]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="p-3">{label}</th><td className="p-3 tabular-nums">{displayNumber(value)}</td></tr>)}</tbody></table></div>}
           <p className="text-xs text-muted-foreground">Complete observations: {result.n}. Excluded rows: {result.skipped}. Groups: {result.groups.length}. {kruskal ? <>H₀: group distributions are equal. A median/location interpretation also requires similarly shaped distributions. {postHoc.available ? 'Dunn follow-up compares pooled mean ranks; its normal-tail p-values are approximate.' : 'The omnibus result alone does not identify which groups differ.'} </> : <>H₀: all population means are equal. H₁: at least one differs. </>}Assumptions are not tested: {result.assumptions.join(' ')} {result.kind === 'one-way-anova' && <>Negative omega-squared estimates are retained. Unrepresentable sums of squares appear as dashes. </>}Aggregate exports do not guarantee anonymity.</p>
         </div>
       ) : <p role="status" className="mt-4 text-sm text-muted-foreground">{result.reason}</p>}
@@ -723,7 +723,7 @@ function OwnedResearchDataLab({ user }) {
 
   const comparisonExportControl = (
     <div>
-      <button type="button" onClick={exportComparison} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+      <button type="button" onClick={exportComparison} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
         <Download size={15} aria-hidden="true" /> Export comparison CSV
       </button>
       <p className="mt-2 text-xs text-muted-foreground">Small cells are suppressed using k={minimumCellSize}. Aggregate-only exports do not guarantee anonymity; assess the data and sharing context before distributing.</p>
@@ -732,14 +732,14 @@ function OwnedResearchDataLab({ user }) {
 
   return (
     <main className="premium-data-lab mx-auto max-w-7xl space-y-8 px-4 py-6 pb-24 sm:px-8 sm:py-8" aria-labelledby="data-lab-title">
-      <header className="mb-2 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-2 flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
           <div className="eylo-eyebrow mb-3 inline-flex items-center gap-2"><BarChart3 size={16} aria-hidden="true" /> Research tools · local analysis</div>
-          <h1 id="data-lab-title" className="text-4xl font-semibold tracking-tight">Research Data Lab</h1>
+          <h1 id="data-lab-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Research Data Lab</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Explore a CSV with transparent, reproducible summaries. EYLO calculates only from the values in the file; it does not infer study conclusions.</p>
         </div>
         {dataset && (
-          <button type="button" onClick={clearData} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+          <button type="button" onClick={clearData} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
             <RotateCcw size={15} aria-hidden="true" /> Clear data
           </button>
         )}
@@ -770,7 +770,7 @@ function OwnedResearchDataLab({ user }) {
         <p className="mt-3 text-xs text-muted-foreground">Limits: 5 MB, {numberFormat.format(DATA_LAB_LIMITS.rows)} rows, {DATA_LAB_LIMITS.columns} columns. No formulas are executed.</p>
         {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}{dataset ? ' The previous dataset and its analysis settings remain loaded.' : ''}</p>}
         {loading && dataset && <p role="status" className="mt-3 text-sm text-muted-foreground">Reading a replacement file. The analysis below still belongs to the currently loaded CSV.</p>}
-        {dataset && <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-foreground"><FileSpreadsheet size={16} className="text-primary" aria-hidden="true" />{filename} · {numberFormat.format(dataset.rows.length)} rows · {dataset.headers.length} columns</p>}
+        {dataset && <p role="status" className="mt-4 flex min-w-0 flex-wrap items-center gap-2 break-all rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground"><FileSpreadsheet size={16} className="text-primary" aria-hidden="true" />{filename} · {numberFormat.format(dataset.rows.length)} rows · {dataset.headers.length} columns</p>}
         {dataset && (
           <div className="mt-3 rounded-lg border border-border p-3 text-xs">
             <p className="font-semibold">Local file identity (SHA-256)</p>
@@ -781,7 +781,7 @@ function OwnedResearchDataLab({ user }) {
               It is not a scientific validation or a digital signature. Private, predictable datasets may be identifiable from their hash. Aggregate exports are not guaranteed to be anonymous.
               The optional fingerprint is included in the aggregate JSON report.
             </p>
-            <button type="button" onClick={saveToCatalog} disabled={loading || catalogLoading || !catalogReady} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+            <button type="button" onClick={saveToCatalog} disabled={loading || catalogLoading || !catalogReady} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
               <Database size={15} aria-hidden="true" /> Save metadata to Data Catalog
             </button>
           </div>
@@ -801,10 +801,10 @@ function OwnedResearchDataLab({ user }) {
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Opt in to save a dataset name, dimensions, file size, saved date and optional SHA-256 fingerprint to your private EYLO workspace. Metadata syncs across devices. CSV contents and column values remain in this browser session only; reselect the original file to analyze it again after leaving this page. Names and hashes can still be sensitive; catalog exports do not guarantee anonymity.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportCatalog} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={exportCatalog} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
               <Download size={15} aria-hidden="true" /> Export catalog metadata
             </button>
-            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" onClick={() => setConfirmCatalogClear(true)} disabled={catalogLoading || !catalogReady || !catalogEntries.length} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">
               <Trash2 size={15} aria-hidden="true" /> Remove loaded entries
             </button>
           </div>
@@ -825,7 +825,7 @@ function OwnedResearchDataLab({ user }) {
         {catalogLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your cloud catalog…</p> : !catalogReady ? <p className="mt-3 text-sm">Reload the catalog before making changes or exporting metadata.</p> : catalogEntries.length ? (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {catalogEntries.map((entry) => (
-              <li key={entry.id} className="min-w-0 rounded-xl border border-border p-3">
+              <li key={entry.id} className="min-w-0 rounded-xl border border-border bg-background/40 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="break-words text-sm font-semibold">{entry.fileName}</h3>
@@ -866,14 +866,14 @@ function OwnedResearchDataLab({ user }) {
                     {DATA_LAB_CONFIDENCE_LEVELS.map((level) => <option key={level} value={level}>{Math.round(level * 100)}%</option>)}
                   </select>
                 </label>
-                <button type="button" onClick={handleExport} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                <button type="button" onClick={handleExport} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
                   <Download size={15} aria-hidden="true" /> Export summary CSV
                 </button>
               </div>
             </div>
             <p role="note" className="mt-3 text-xs leading-5 text-muted-foreground">Numeric summaries below k={minimumCellSize} are masked in this table and export. The Student’s t interval estimates a population mean under independent, representative sampling and a roughly normal sampling distribution; these assumptions are not tested here. An interval is not a significance or causal claim. An aggregate-only export is not guaranteed to be anonymous.</p>
-            <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[1680px] border-collapse text-left text-sm">
+            <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
+              <table className="w-full min-w-[1680px] border-collapse text-left text-sm tabular-nums">
                 <thead className="bg-secondary/60 text-xs text-muted-foreground">
                   <tr>{['Column', 'Type', 'Rows', 'Missing', 'Distinct', 'Mean', 'Median', 'Mode(s)', 'Min', 'Max', 'Range', 'Sample variance', 'Sample SD', 'Standard error', 'Q1', 'Q3', 'IQR', 'Raw median absolute deviation', 'Adjusted skewness', 'Unbiased excess kurtosis', `${Math.round(confidenceLevel * 100)}% mean CI`].map((heading) => <th key={heading} scope="col" className="p-3 font-semibold">{heading}</th>)}</tr>
                 </thead>
@@ -920,7 +920,7 @@ function OwnedResearchDataLab({ user }) {
                   <p className="mt-1 text-sm text-muted-foreground">Descriptive, local-only review. No missing values are imputed and identical rows are not automatically deleted. This on-device table shows exact counts.</p>
                 </div>
                 <button type="button" onClick={exportQualityReport}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
                   <Download size={15} aria-hidden="true" /> Export quality JSON
                 </button>
               </div>
@@ -937,7 +937,7 @@ function OwnedResearchDataLab({ user }) {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+              <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
                 <table className="w-full min-w-[600px] text-left text-sm">
                   <thead className="bg-secondary/60 text-xs text-muted-foreground">
                     <tr><th className="p-3">Column</th><th className="p-3">Present</th><th className="p-3">Missing</th><th className="p-3">Missing %</th><th className="p-3">Observation</th></tr>
@@ -983,7 +983,7 @@ function OwnedResearchDataLab({ user }) {
                   Null mean (H₀)
                   <input aria-label="Null mean" type="number" step="any" value={testNullMean} onChange={(event) => setTestNullMean(event.target.value)} className="min-h-10 w-36 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary" />
                 </label>
-                <button type="button" disabled={!oneSampleTest.available} onClick={exportOneSampleTest} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
+                <button type="button" disabled={!oneSampleTest.available} onClick={exportOneSampleTest} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">
                   <Download size={15} aria-hidden="true" /> Export test CSV
                 </button>
               </div>
@@ -1131,7 +1131,7 @@ function OwnedResearchDataLab({ user }) {
                   <div className="rounded-lg border border-border p-4"><p className="text-xs text-muted-foreground">Observed categories</p><p className="mt-1 text-2xl font-semibold tabular-nums">{comparison.totalGroups == null ? 'Some suppressed' : numberFormat.format(comparison.totalGroups)}</p></div>
                   <p className="text-xs leading-5 text-muted-foreground sm:col-span-3">Group summaries are descriptive. Missing/non-numeric rows are excluded; no imputation, population inference, significance test, or causal conclusion is performed.</p>
                 </div>
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-border">
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <thead className="bg-secondary/60 text-xs text-muted-foreground"><tr>{['Category', 'n', 'Mean', 'Median', 'Sample SD', 'Minimum', 'Maximum'].map(label => <th key={label} scope="col" className="p-3 font-semibold">{label}</th>)}</tr></thead>
                     <tbody>{comparison.groups.map(group => (
