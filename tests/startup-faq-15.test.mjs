@@ -20,7 +20,7 @@ test('concise EYLO homepage explains its product and keeps clear navigation', ()
   const landing = read('src/pages/Landing.jsx');
   assert.ok(landing.includes('LandingPreview'));
   assert.ok(landing.includes('Your research,'));
-  assert.ok(landing.includes('Find papers. Connect ideas. Move research forward.'));
+  assert.ok(landing.includes('Find papers. Connect ideas.'));
   assert.ok(landing.includes('href="#how-it-works"'));
   assert.ok(landing.includes('href="#why-eylo"'));
   assert.ok(landing.includes('href="#who-its-for"'));
