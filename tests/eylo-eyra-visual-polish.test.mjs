@@ -55,7 +55,7 @@ test('EYRA composer and secondary history tools remain functional and accessible
   assert.match(ui, /<EyraAgentRunHistory/);
   assert.match(ui, /<EyraWriteIntentReview/);
   assert.match(ui, /onChange=\{event => \{ setAllowWorkspaceActions\(event\.target\.checked\)/);
-  assert.match(composer, /aria-label="Message EYRA"/);
+  assert.match(composer, /htmlFor="eyra-message-input"[^>]*>Message EYRA/);
   assert.match(composer, /aria-label="Send message"/);
   assert.match(composer, /onStartListening/);
   assert.match(composer, /disabled=\{!value\.trim\(\) \|\| loading\}/);
