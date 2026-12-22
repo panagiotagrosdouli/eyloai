@@ -273,10 +273,10 @@ function OwnedDocumentEditor({ user }) {
 
   return (
     <div className="eylo-page">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-3">
-          <Link to="/files" aria-label="Back to EYLO Files" className="grid h-10 w-10 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft size={17} aria-hidden="true" /></Link>
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="text-xl font-semibold">Document Editor</h1></div>
+          <Link to="/files" aria-label="Back to EYLO Files" className="grid h-11 w-11 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft size={17} aria-hidden="true" /></Link>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">EYLO Create</p><h1 className="eylo-page-heading">Document Editor</h1></div>
         </div>
         <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card/60 p-2">
           <button type="button" onClick={exportDocument} disabled={!documentReady || saving || restoring} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50"><Download size={15} aria-hidden="true" />Export Markdown</button>
@@ -302,7 +302,7 @@ function OwnedDocumentEditor({ user }) {
         </div>
       </section>}
       {isNew && reviewOutline && !loading && !recoveredDraft && dirty && <p role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Your source-linked review outline is ready to edit. It has not been saved to EYLO Files. Select Save version when you choose to keep it.</p>}
-      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      {loading ? <div role="status" className="grid min-h-48 place-items-center text-sm text-muted-foreground"><Loader2 className="motion-safe:animate-spin" size={18} aria-hidden="true" />Opening document…</div> : !documentReady ? <div className="rounded-xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">The document is not ready to edit or export.</p><button type="button" onClick={() => void loadDocument()} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Retry opening document</button></div> : <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6" aria-label="Document editing surface">
           <label htmlFor="document-title" className="block text-xs font-semibold text-muted-foreground">Document title
             <input id="document-title" disabled={saving || restoring} value={name} onChange={event => setName(event.target.value)} maxLength={240} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" />
@@ -311,11 +311,11 @@ function OwnedDocumentEditor({ user }) {
             {['bold', 'italic', 'code'].map(kind => <button key={kind} type="button" disabled={saving || restoring} onMouseDown={event => event.preventDefault()} onClick={() => formatSelection(kind)} className="min-h-11 rounded-lg border border-border px-3 text-sm capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50">{kind}</button>)}
           </div>
           <label htmlFor="document-body" className="mt-3 block text-xs font-semibold text-muted-foreground">Document text (Markdown)
-            <textarea id="document-body" ref={editorRef} disabled={saving || restoring} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[60vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-base sm:text-sm leading-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
+            <textarea id="document-body" ref={editorRef} disabled={saving || restoring} value={body} onChange={event => setBody(event.target.value)} maxLength={MAX_DOCUMENT_CHARACTERS} spellCheck className="mt-1 min-h-[65vh] w-full resize-y rounded-xl border border-border bg-background p-4 font-mono text-base leading-7 sm:p-6 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" aria-describedby="editor-status" />
           </label>
           <p id="editor-status" role="status" aria-live="polite" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{dirty ? 'Unsaved changes' : 'All changes saved'}</span><span>{body.length.toLocaleString()} / {MAX_DOCUMENT_CHARACTERS.toLocaleString()} characters</span></p>
         </section>
-        <aside className="h-fit rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+        <aside className="h-fit min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
           <h2 className="font-semibold">Version history</h2>
           {!file ? <p className="mt-2 text-sm text-muted-foreground">Your first save creates the document in EYLO Files.</p> : file.versions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No saved versions are available.</p> : <>
             <label htmlFor="saved-document-version" className="mt-3 block text-xs text-muted-foreground">Saved version
