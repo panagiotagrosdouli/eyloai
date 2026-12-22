@@ -266,7 +266,7 @@ Rules:
   return (
     <div className="eylo-page mx-auto max-w-6xl">
       <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
-        <p className="eylo-eyebrow">EYLO Studio</p><h1 className="eylo-page-heading">Pitch Deck</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Draft, edit and export a presentation with traceable source records.</p>
+        <p className="eylo-eyebrow">EYLO Studio</p><h1 className="eylo-page-heading">Pitch Deck</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Create presentations with traceable sources.</p>
       </header>
 
       <form onSubmit={generate} className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
