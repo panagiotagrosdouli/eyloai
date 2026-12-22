@@ -457,16 +457,19 @@ function OwnedLiteratureReview({ user }) {
             )}
           </section>
 
-          <section className="mb-6 rounded-xl border border-border bg-card p-5">
+          <section className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5" aria-labelledby="review-screening-heading">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold"><BookOpen size={16} className="mr-2 inline text-primary" />Title and abstract screening</h2>
+                <h2 id="review-screening-heading" className="text-base font-semibold"><BookOpen size={16} className="mr-2 inline text-primary" />Title and abstract screening</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {methodsAudit.screeningTotalsAvailable ? <>{counts.considered} of {REVIEW_SCREENING_LIMIT} screening records · {counts.included} included · {counts.excluded} excluded · {counts.undecided} undecided. These are workspace counts, not a completed PRISMA flow.</> : 'Screening totals unavailable: the saved log needs correction.'}
                 </p>
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
+            {methodsAudit.screeningTotalsAvailable && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Title and abstract screening counts">
+              {[{ label: "Screened log", value: counts.considered }, { label: "Included", value: counts.included }, { label: "Excluded", value: counts.excluded }, { label: "Undecided", value: counts.undecided }].map(item => <div key={item.label} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{item.value}</dd></div>)}
+            </dl>}
             <div className="mt-4 min-w-0 rounded-xl border border-border bg-background/40 p-4" aria-label="Full-text assessment totals">
               <h3 className="text-sm font-semibold">Full-text assessment</h3>
               <p className="mt-1 text-xs text-muted-foreground">{methodsAudit.screeningTotalsAvailable ? <>Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</> : 'Full-text totals unavailable until the screening log is corrected.'}</p>
@@ -523,8 +526,8 @@ function OwnedLiteratureReview({ user }) {
                 const record = screening.find(item => item.paper_id === String(paper.id));
                 return (
                   <div key={paper.id} className="min-w-0 rounded-xl border border-border bg-background/40 p-4">
-                    <p className="text-sm font-medium">{paper.title || 'Untitled saved publication'}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</p>
+                    <p className="break-words text-sm font-medium">{paper.title || 'Untitled saved publication'}</p>
+                    <p className="mt-1 break-words text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</p>
                     {isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline">View recorded source</a>}
                     {!record ? (
                       <button type="button" disabled={screening.length >= REVIEW_SCREENING_LIMIT} onClick={() => updateScreening(String(paper.id), {})} className="mt-2 block min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">
@@ -591,7 +594,7 @@ function OwnedLiteratureReview({ user }) {
             </> : <p role="alert" className="mt-4 text-sm text-muted-foreground">Screening editing is paused because this log is invalid. No stored decisions have been removed. Reload the saved project or contact support to recover a valid log before saving or exporting.</p>}
           </section>
 
-          <div className="mb-8 flex flex-wrap gap-3">
+          <div className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
             <button type="button" disabled={saving || savePaused || !selectedProject} onClick={save}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
               <Save size={16} aria-hidden="true" />{saving ? 'Saving…' : 'Save protocol to project'}
