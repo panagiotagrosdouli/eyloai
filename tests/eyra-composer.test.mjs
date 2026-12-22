@@ -12,6 +12,6 @@ test('research composer delegates side effects to Command Center', () => {
   assert.match(composer, /maxLength=\{allowWorkspaceActions \? 1000 : 2000\}/);
   assert.match(composer, /disabled=\{!value\.trim\(\) \|\| loading\}/);
   assert.match(composer, /aria-label="Stop EYRA generation"/);
-  assert.match(composer, /aria-label="Message EYRA"/);
+  assert.match(composer, /htmlFor="eyra-message-input"[^>]*>Message EYRA/);
   assert.match(composer, /aria-label=\{listening \? 'Stop voice input' : 'Start voice input'\}/);
 });
