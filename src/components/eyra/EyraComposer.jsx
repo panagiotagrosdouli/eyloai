@@ -9,7 +9,7 @@ import { EYRA_MODE_ICONS } from './EyraResearchControls';
 export default function EyraComposer({
   activeMode, modeLabel, inputRef, value, onChange, onKeyDown,
   onSend, onStop, onStartListening, onStopListening,
-  listening, loading, allowWorkspaceActions,
+  listening, loading, allowWorkspaceActions, onToggleWorkspaceActions,
 }) {
   const ModeIcon = EYRA_MODE_ICONS[activeMode] || Send;
   return (
@@ -31,8 +31,11 @@ export default function EyraComposer({
         <div className="inline-flex min-w-0 items-center gap-2 rounded-full bg-secondary/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
           <ModeIcon size={13} aria-hidden="true" />
           <span className="truncate">{modeLabel || 'Research'}</span>
-          {allowWorkspaceActions && <span className="font-semibold text-primary">· Tools enabled</span>}
+
         </div>
+        <button type="button" aria-pressed={allowWorkspaceActions} disabled={loading} onClick={() => onToggleWorkspaceActions(!allowWorkspaceActions)} title="Private workspace actions require authorization and review" className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${allowWorkspaceActions ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-secondary'}`}>
+          <span aria-hidden="true">{allowWorkspaceActions ? '✓' : '+'}</span> Tools {allowWorkspaceActions ? 'on' : 'off'}
+        </button>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
           <span id="eyra-input-count" className="mr-1 text-[11px] tabular-nums text-muted-foreground">{value.length}/{allowWorkspaceActions ? 1000 : 2000}</span>
           <button
