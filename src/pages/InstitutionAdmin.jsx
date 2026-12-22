@@ -34,23 +34,23 @@ function OwnedAnalytics({ ownerId }) {
     return () => controller.abort();
   }, [ownerId, attempt]);
 
-  return <div className="eylo-page">
-    <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="eylo-page-heading">Workspace Analytics</h1>
-      <button type="button" disabled={loading} onClick={() => { setData(null); setLoading(true); setAttempt(value => value + 1); }} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50">Refresh analytics</button>
+  return <div className="eylo-page mx-auto max-w-6xl">
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
+      <div className="min-w-0"><p className="eylo-eyebrow">Workspace administration</p><h1 className="eylo-page-heading mt-2">Workspace Analytics</h1></div>
+      <button type="button" disabled={loading} onClick={() => { setData(null); setLoading(true); setAttempt(value => value + 1); }} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:opacity-50">Refresh analytics</button>
     </header>
-    {loading ? <div role="status" className="grid min-h-[30vh] place-items-center"><Loader2 className="animate-spin text-primary" /><span className="sr-only">Checking analytics</span></div>
+    {loading ? <div role="status" className="grid min-h-[30vh] place-items-center"><Loader2 className="animate-spin motion-reduce:animate-none text-primary" /><span className="sr-only">Checking analytics</span></div>
       : error ? <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-sm leading-6 text-muted-foreground">{error}</div>
       : data && <>
         <div className="mb-5 rounded-2xl border border-border bg-card p-5">
-          <div className="flex items-center gap-3"><ShieldCheck size={19} className="text-primary" aria-hidden="true" /><div><h2 className="font-heading font-bold">{data.institution_name}</h2><p className="text-xs text-muted-foreground">{data.scope === 'institution' ? 'Active-member aggregates' : 'Private workspace totals'} · updated {new Date(data.generated_at).toLocaleString()}</p></div></div>
+          <div className="flex items-center gap-3"><ShieldCheck size={19} className="shrink-0 text-primary" aria-hidden="true" /><div className="min-w-0"><h2 className="break-words font-heading font-bold">{data.institution_name}</h2><p className="text-xs text-muted-foreground">{data.scope === 'institution' ? 'Active-member aggregates' : 'Private workspace totals'} · updated {new Date(data.generated_at).toLocaleString()}</p></div></div>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">{describeAnalyticsScope(data.scope)}</p>
           <p className="mt-2 text-xs text-muted-foreground">Counts are records, not unique publications or research impact. AI usage refers to the current UTC month.</p>
         </div>
-        <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-border bg-card p-5"><Users size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 text-3xl font-black">{data.members}</p><p className="text-xs text-muted-foreground">{data.scope === 'institution' ? 'Active members' : 'Workspace owner'}</p></div>
-          <div className="rounded-2xl border border-border bg-card p-5"><Activity size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 text-3xl font-black">{data.ai_actions_this_month}</p><p className="text-xs text-muted-foreground">Recorded AI actions this month</p></div>
-          {Object.entries(data.counts).map(([key, value]) => <div key={key} className="rounded-2xl border border-border bg-card p-5"><BarChart3 size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 text-3xl font-black">{value}</p><p className="text-xs text-muted-foreground">{ANALYTICS_COUNT_LABELS[key]}</p></div>)}
+        <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5"><Users size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 break-words text-3xl font-semibold tabular-nums">{data.members}</p><p className="text-xs text-muted-foreground">{data.scope === 'institution' ? 'Active members' : 'Workspace owner'}</p></div>
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5"><Activity size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 break-words text-3xl font-semibold tabular-nums">{data.ai_actions_this_month}</p><p className="text-xs text-muted-foreground">Recorded AI actions this month</p></div>
+          {Object.entries(data.counts).map(([key, value]) => <div key={key} className="min-w-0 rounded-2xl border border-border bg-card p-5"><BarChart3 size={16} className="text-primary" aria-hidden="true" /><p className="mt-3 break-words text-3xl font-semibold tabular-nums">{value}</p><p className="text-xs text-muted-foreground">{ANALYTICS_COUNT_LABELS[key]}</p></div>)}
         </section>
       </>}
   </div>;
