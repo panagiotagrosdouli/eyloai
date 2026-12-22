@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
@@ -10,10 +10,16 @@ import {
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 
 export default function EyraProjectTwin({ project }) {
+  return <ProjectTwinScan key={project?.id ?? 'no-project'} project={project} />;
+}
+
+function ProjectTwinScan({ project }) {
   const [twinReport, setTwinReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [scanError, setScanError] = useState('');
+  const activeScan = useRef(null);
+  useEffect(() => () => { activeScan.current?.abort(); }, []);
 
   useEffect(() => {
     try {
@@ -45,18 +51,21 @@ export default function EyraProjectTwin({ project }) {
   };
 
   const runTwinScan = async () => {
-    if (loading || !project?.id) return;
+    if (activeScan.current || !project?.id) return;
+    const controller = new AbortController();
+    activeScan.current = controller;
     setLoading(true);
     setScanError('');
 
     try {
       const searchQuery = [project.title, project.goal, project.description].filter(Boolean).join(' ');
       const [paperResult, researcherResult, fundingResult] = await Promise.allSettled([
-        searchAllPapersWithStatus(searchQuery),
-        searchOpenAlexAuthors(searchQuery, 6, { throwOnError: true }),
+        searchAllPapersWithStatus(searchQuery, { signal: controller.signal }),
+        searchOpenAlexAuthors(searchQuery, 6, { throwOnError: true, signal: controller.signal }),
         searchFundingOpportunities(searchQuery, 6),
       ]);
 
+      if (controller.signal.aborted) return;
       const discovery = paperResult.status === 'fulfilled' ? paperResult.value : null;
       const papers = Array.isArray(discovery?.papers) ? discovery.papers : [];
       const paperUnavailable = !discovery || discovery.available_source_count === 0;
@@ -128,6 +137,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         },
       });
 
+      if (controller.signal.aborted) return;
       const result = {
         ...analysis,
         scan_date: new Date().toISOString(),
@@ -161,11 +171,12 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
       };
 
       await base44.entities.Project.update(project.id, { twin_report: JSON.stringify(result) });
-      setTwinReport(result);
+      if (!controller.signal.aborted) setTwinReport(result);
     } catch (error) {
-      setScanError(error instanceof Error ? error.message : 'Twin scan did not complete.');
+      if (!controller.signal.aborted) setScanError(error instanceof Error ? error.message : 'Twin scan did not complete.');
     } finally {
-      setLoading(false);
+      if (activeScan.current === controller) activeScan.current = null;
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -202,7 +213,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         </div>
         <button
           onClick={runTwinScan}
-          disabled={loading}
+          disabled={loading || !project?.id}
           className="flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl eyra-gradient text-white text-sm font-semibold disabled:opacity-60"
         >
           {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
