@@ -297,7 +297,7 @@ export default function Library() {
   return (
     <div className="eylo-page premium-library-page">
       {/* Header */}
-      <header className="premium-library-header mb-10">
+      <header className="premium-library-header mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Your saved scientific literature, researchers and opportunities — organized for future reference.</p>
@@ -339,7 +339,7 @@ export default function Library() {
 
       {/* Counts describe loaded records, not an unmeasured library total. */}
       {!focusedPaperId && <><p className="mb-2 text-xs text-muted-foreground">Loaded records in this view</p>
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { key: 'papers', label: 'Saved Papers', value: counts.papers, icon: FileText, color: 'text-primary bg-primary/10' },
           { key: 'researchers', label: 'Researchers', value: counts.researchers, icon: Users, color: 'text-accent bg-accent/10' },
