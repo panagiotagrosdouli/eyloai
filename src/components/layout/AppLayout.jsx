@@ -377,7 +377,7 @@ export default function AppLayout() {
                       className="min-h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10" />
                   </label>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
-                   <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto pr-1">
+                   <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto overscroll-contain pr-1">
                     <FinderGuide groups={menuGroups} query={toolQuery} onNavigate={closeMobileNavigation} />
                     {menuGroups.map(group => (
                       <section key={group.section}>
@@ -425,7 +425,7 @@ export default function AppLayout() {
           </button>
           <button ref={mobileToggleRef} type="button" onClick={() => { if (mobileOpen) closeMobileNavigation(); else setMobileOpen(true); }} aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileOpen} aria-controls={mobileOpen ? "mobile-navigation-panel" : undefined}
             className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:hidden">
-            {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+            {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
           </button>
         </div>
 
@@ -436,7 +436,7 @@ export default function AppLayout() {
                 {PRIMARY_NAV.map(item => {
                   const Icon = item.icon;
                   const active = primaryActive(item);
-                  return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} />{item.label}</Link>;
+                  return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{item.label}</span></Link>;
                 })}
               </div>
               <Link to="/tools" onClick={closeMobileNavigation} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
@@ -456,6 +456,10 @@ export default function AppLayout() {
                   </section>
                 ))}
               </div>}
+              <div className="mt-4 grid grid-cols-2 gap-2" aria-label="Account navigation">
+                <Link to="/settings" onClick={closeMobileNavigation} aria-current={isActive('/settings') ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium"><Settings size={16} aria-hidden="true" />Settings</Link>
+                <Link to="/profile" onClick={closeMobileNavigation} aria-current={isActive('/profile') ? 'page' : undefined} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium"><User size={16} aria-hidden="true" />Profile</Link>
+              </div>
               <div className="mt-4">
                 <button type="button" onClick={handleSignOut} disabled={signingOut}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium text-foreground disabled:opacity-50">
@@ -468,7 +472,7 @@ export default function AppLayout() {
       </header>
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
-      {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA is unavailable right now. You can still search research and use your workspace.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-9 rounded-lg border border-border px-3">Dismiss</button></div>}
+      {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA is unavailable right now. You can still search research and use your workspace.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-11 rounded-lg border border-border px-3">Dismiss</button></div>}
       <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
