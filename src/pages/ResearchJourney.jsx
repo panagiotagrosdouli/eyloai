@@ -13,7 +13,7 @@ function StepCard({ item, index }) {
     : item.status === 'unknown' ? 'Coverage unavailable'
       : item.status === 'review' ? 'Human review' : 'Next step';
   return (
-    <li className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors hover:border-primary/20 sm:p-6">
+    <li className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-colors motion-reduce:transition-none hover:border-primary/20 sm:p-6">
       <div className="flex items-start gap-3 sm:gap-4">
         <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">{index + 1}</span>
         <div className="min-w-0 flex-1">
@@ -106,7 +106,7 @@ function OwnedJourney({ ownerId }) {
   const graphHref = graphProjectHref(project?.id);
   return (
     <main className="eylo-page premium-research-journey mx-auto max-w-5xl pb-20">
-      <header className="mb-10">
+      <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="eylo-eyebrow">Research workspace · Your evidence, your decisions</p>
         <h1 className="eylo-page-heading mt-2">Research Journey</h1>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">Follow one connected route from an initial research question to a written thesis. Your Library, project, review protocol and saved Notes remain canonical; this page does not generate findings, edit records or mark studies as verified.</p>
@@ -154,14 +154,14 @@ function OwnedJourney({ ownerId }) {
             <Link to={links.project} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><FolderOpen size={16} aria-hidden="true" /> Open project</Link>
           </div>
         </div>
-        <ol className="space-y-5">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
+        <ol className="space-y-4">{steps.map((item, index) => <StepCard key={item.id} item={item} index={index} />)}</ol>
         <section aria-labelledby="journey-records" className="mt-8 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <h2 id="journey-records" className="text-lg font-semibold">Project records and reporting</h2>
           <p className="mt-2 text-sm text-muted-foreground">These counts reflect your saved entries. They cannot establish reproducibility or confirm a publication decision.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {projectResearchInventory(project).map(item => (
               <Link key={item.href} to={item.href} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary">
-                <span><span className="block font-semibold">{item.title}</span><span className="mt-1 block text-sm text-muted-foreground">{item.summary}</span></span>
+                <span className="min-w-0 break-words"><span className="block font-semibold">{item.title}</span><span className="mt-1 block text-sm text-muted-foreground">{item.summary}</span></span>
                 <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-primary" />
               </Link>
             ))}
