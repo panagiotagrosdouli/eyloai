@@ -1,7 +1,7 @@
 const STOP_WORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'has', 'have',
   'in', 'is', 'it', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'were',
-  'with',
+  'with', 'και', 'των', 'την', 'της', 'τον', 'του', 'στο', 'στη', 'στις', 'στα', 'απο', 'για', 'ειναι', 'που',
 ]);
 
 export function normalizeClaimText(value) {
@@ -9,7 +9,7 @@ export function normalizeClaimText(value) {
 }
 
 function tokens(value) {
-  const words = String(value || '').toLowerCase().match(/[a-z0-9][a-z0-9-]{2,}/g) || [];
+  const words = String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]{2,}/gu) || [];
   return new Set(words.filter(word => !STOP_WORDS.has(word)));
 }
 
@@ -103,7 +103,7 @@ export function inspectScientificClaim(claim, sources = []) {
     };
   });
   const ranked = evidence.slice().sort((left, right) => (right.overlap + right.quality.score / 20) - (left.overlap + left.quality.score / 20));
-  const best = ranked[0]?.overlap || 0;
+  const best = Math.max(0, ...ranked.map(item => item.overlap));
   const contradictions = ranked.filter(item => item.contradiction === 'potential_contradiction');
   const quantitative = quantitativeStatus(text, ranked.map(item => [item.title, item.abstract, item.summary, item.text, item.findings].filter(Boolean).join(' ')).join('\n'));
   const causal = /\b(cause|causes|caused|because|results in|leads to|reduces|increases)\b/i.test(text);
@@ -121,7 +121,7 @@ export function inspectScientificClaim(claim, sources = []) {
   checks.push(contradictions.length
     ? { id: 'contradictions', status: 'potential_contradictions', detail: `${contradictions.length} source(s) may contradict or differ directionally; inspect original text.` }
     : { id: 'contradictions', status: 'not_detected', detail: 'No directional contradiction detected automatically; absence is not evidence.' });
-  checks.push({ id: 'citation_provenance', status: evidence.every(item => item.doi || item.url) ? 'identified' : 'incomplete', detail: 'A DOI or URL should be independently verified; a saved title or identifier is not sufficient citation provenance.' });
+  checks.push({ id: 'citation_provenance', status: evidence.length > 0 && evidence.every(item => item.doi || item.url) ? 'identified' : 'incomplete', detail: 'A DOI or URL should be independently verified; a saved title or identifier is not sufficient citation provenance.' });
 
   const lowQuality = evidence.length && evidence.every(item => item.quality.level === 'low');
   let status = 'insufficient';

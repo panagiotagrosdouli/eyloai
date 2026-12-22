@@ -36,3 +36,25 @@ test('claim inspector reports evidence quality, provenance, contradictions and q
   assert.equal(report.evidence[0].quality.score >= 0, true);
   assert.equal(report.uncertainty, 'high');
 });
+
+test('Greek claims recognize accent-insensitive topical overlap', () => {
+  const report = inspectScientificClaim('Η ατμοσφαιρική ρύπανση επηρεάζει την υγεία', [
+    { id: 'gr', title: 'ΑΤΜΟΣΦΑΙΡΙΚΗ ΡΥΠΑΝΣΗ ΚΑΙ ΥΓΕΙΑ' },
+  ]);
+  assert.equal(report.evidence[0].overlap, 0.75);
+  assert.equal(report.checks.find(check => check.id === 'source_coverage').status, 'limited_alignment');
+});
+
+test('coverage uses maximum overlap independently of metadata ranking', () => {
+  const report = inspectScientificClaim('alpha bravo charlie delta echo foxtrot golf hotel india juliet', [
+    { id: 'relevant', title: 'alpha bravo charlie' },
+    { id: 'metadata', title: 'Unrelated research', doi: '10.1000/example', url: 'https://example.org', year: 2025, peer_reviewed: true, full_text_available: true, abstract: 'Unrelated material '.repeat(12) },
+  ]);
+  assert.equal(report.evidence[0].id, 'metadata');
+  assert.equal(report.checks.find(check => check.id === 'source_coverage').status, 'limited_alignment');
+});
+
+test('empty evidence cannot have identified citation provenance', () => {
+  const report = inspectScientificClaim('A sufficiently long scientific claim', []);
+  assert.equal(report.checks.find(check => check.id === 'citation_provenance').status, 'incomplete');
+});
