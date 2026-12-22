@@ -51,11 +51,11 @@ function OwnedPricing({ ownerId }) {
     }
   };
 
-  if (loading) return <div role="status" className="grid min-h-[50vh] place-items-center"><Loader2 className="animate-spin text-primary" /><span className="sr-only">Checking billing status</span></div>;
+  if (loading) return <div role="status" className="grid min-h-[50vh] place-items-center"><Loader2 className="animate-spin motion-reduce:animate-none text-primary" /><span className="sr-only">Checking billing status</span></div>;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
-      <header className="mx-auto max-w-3xl text-center">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+      <header className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-center sm:p-8">
         <h1 className="eylo-page-heading">Plans</h1>
         <p className="mx-auto mt-4 text-sm text-muted-foreground">{billing ? billing.billing_configured ? 'Stripe test mode — no real charges.' : 'Early access. No checkout.' : 'Billing status unavailable.'}</p>
         {billing && <p className="mt-3 text-xs text-muted-foreground">Current plan: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · status {billing.subscription_status}</p>}
@@ -71,7 +71,7 @@ function OwnedPricing({ ownerId }) {
 
       <div className="mt-5 text-center"><button type="button" disabled={!!workingPlan} onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium disabled:opacity-40">Refresh billing status</button></div>
       {billing?.billing_configured && billing.checkout_blocked && <p role="status" className="mx-auto mt-4 max-w-3xl text-sm text-muted-foreground">An existing subscription is linked to your account. Manage it rather than starting another checkout.</p>}
-      <section className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan, index) => {
           const Icon = plan.icon;
           const current = billing?.plan === plan.key;
@@ -82,12 +82,12 @@ function OwnedPricing({ ownerId }) {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
-              className={`relative flex flex-col rounded-2xl border bg-card p-6 ${plan.featured ? 'border-primary/50 ring-1 ring-primary/30' : 'border-border'}`}
+              className={`relative flex min-w-0 flex-col rounded-2xl border bg-card p-5 sm:p-6 ${plan.featured ? 'border-primary/50 ring-1 ring-primary/30' : 'border-border'}`}
             >
               {plan.featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full eyra-gradient px-3 py-1 text-[9px] font-bold uppercase tracking-wider text-white">Pro</span>}
               <div className={`grid h-10 w-10 place-items-center rounded-xl ${plan.featured ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}><Icon size={17} /></div>
               <h2 className="mt-4 font-heading text-lg font-bold">{plan.name}</h2>
-              <div className="mt-2"><span className="text-3xl font-black">{plan.price}</span><span className="ml-2 text-[10px] text-muted-foreground">{plan.period}</span></div>
+              <div className="mt-2"><span className="break-words text-3xl font-bold tabular-nums">{plan.price}</span><span className="ml-2 text-[10px] text-muted-foreground">{plan.period}</span></div>
               <ul className="my-6 flex-1 space-y-2.5">{plan.features.map(feature => <li key={feature} className="flex items-start gap-2 text-xs leading-5 text-foreground/80"><Check size={13} className="mt-0.5 shrink-0 text-emerald-400" />{feature}</li>)}</ul>
 
               {current ? (
@@ -96,9 +96,9 @@ function OwnedPricing({ ownerId }) {
                 <button
                   onClick={() => billingAction(plan.key)}
                   disabled={!billing?.billing_configured || billing.checkout_blocked || !!workingPlan}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl eyra-gradient py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex w-full items-center justify-center gap-2 min-h-11 rounded-xl eyra-gradient px-3 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {workingPlan === plan.key ? <Loader2 size={13} className="animate-spin" /> : <Crown size={13} />}
+                  {workingPlan === plan.key ? <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> : <Crown size={13} />}
                   {billing?.billing_configured ? billing.checkout_blocked ? 'Manage existing subscription' : `Test ${plan.name}` : 'Not available yet'}
                 </button>
               ) : plan.key === 'institution' ? (

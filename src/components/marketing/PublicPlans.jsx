@@ -36,11 +36,11 @@ export default function PublicPlans({ standalone = false }) {
           Early access: the paid plans and prices below are planned. Paid
           subscriptions are not available yet. No payment is collected here.
         </p>
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {PLAN_CATALOG.map((plan) => (
             <article
               key={plan.key}
-              className={`flex flex-col rounded-2xl border bg-[var(--company-surface)] p-6 ${plan.featured ? "border-[#24AAF3] ring-1 ring-[#24AAF3]" : "border-[var(--company-border)]"}`}
+              className={`flex min-w-0 flex-col rounded-2xl border bg-[var(--company-surface)] p-5 sm:p-6 ${plan.featured ? "border-[#24AAF3] ring-1 ring-[#24AAF3]" : "border-[var(--company-border)]"}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xl font-semibold">{plan.name}</h3>
@@ -51,7 +51,7 @@ export default function PublicPlans({ standalone = false }) {
                   </span>
                 )}
               </div>
-              <p className="mt-5 text-4xl font-bold tracking-tight">
+              <p className="mt-5 break-words text-4xl font-bold tracking-tight tabular-nums">
                 {plan.price}
               </p>
               <p className="mt-2 text-xs text-[var(--company-muted)]">
@@ -75,7 +75,7 @@ export default function PublicPlans({ standalone = false }) {
               </ul>
               <Link
                 to={plan.key === "free" ? "/register" : "/contact"}
-                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${plan.key === "free" ? "company-primary" : "border border-[var(--company-border)] hover:bg-[var(--company-soft)]"}`}
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${plan.key === "free" ? "company-primary" : "border border-[var(--company-border)] hover:bg-[var(--company-soft)]"}`}
               >
                 {plan.key === "free"
                   ? "Start with Free"
