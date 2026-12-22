@@ -122,7 +122,7 @@ function OwnedProfile({ ownerId }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin motion-reduce:animate-none" />
       </div>
     );
   }
@@ -130,14 +130,14 @@ function OwnedProfile({ ownerId }) {
   if (!user) return <div className="eylo-page"><h1 className="eylo-page-heading">Profile</h1><p role="alert">{loadError || 'Profile is unavailable.'}</p><button type="button" onClick={loadData} className="mt-3 underline">Retry profile</button></div>;
 
   return (
-    <div className="eylo-page max-w-4xl">
-      <div className="mb-8">
+    <div className="eylo-page max-w-6xl">
+      <div className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <h1 className="eylo-page-heading">Profile</h1>
       </div>
 
-      {loadError && <div role="status" className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-100">{loadError}</div>}
+      {loadError && <div role="status" className="mb-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-sm text-foreground">{loadError}</div>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
 
         {/* Left — identity card */}
         <div className="space-y-4">
@@ -151,7 +151,7 @@ function OwnedProfile({ ownerId }) {
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="font-semibold text-base text-foreground">{user?.full_name || 'Researcher'}</h2>
-                <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+                <p className="break-all text-xs text-muted-foreground">{user?.email}</p>
               </div>
               <button
                 disabled={saving} aria-label={editing ? 'Save profile changes' : 'Edit profile'} onClick={() => editing ? saveProfile() : setEditing(true)}
@@ -187,7 +187,7 @@ function OwnedProfile({ ownerId }) {
                       key={opt.value}
                       type="button"
                       disabled={saving} onClick={() => setForm(f => ({ ...f, user_type: opt.value }))}
-                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left text-xs transition-all ${
+                      className={`flex min-h-11 items-center gap-2 px-2.5 py-2 rounded-lg border text-left text-xs transition-colors motion-reduce:transition-none ${
                         form.user_type === opt.value
                           ? 'border-primary bg-primary/10 text-primary'
                           : 'border-border bg-secondary/20 text-muted-foreground hover:border-primary/30'
@@ -219,14 +219,14 @@ function OwnedProfile({ ownerId }) {
                         onChange={e => setForm(f => ({ ...f, [field.key]: e.target.value }))}
                         placeholder={field.placeholder}
                         rows={2}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 resize-none"
+                        className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 resize-none"
                       />
                     ) : (
                       <input
                         value={form[field.key]} disabled={saving} aria-label={field.label}
                         onChange={e => setForm(f => ({ ...f, [field.key]: e.target.value }))}
                         placeholder={field.placeholder}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                        className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
                       />
                     )
                   ) : (
