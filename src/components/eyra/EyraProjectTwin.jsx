@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { searchAllPapers, searchOpenAlexAuthors } from '@/lib/eyra-api';
+import { searchAllPapersWithStatus, searchOpenAlexAuthors } from '@/lib/eyra-api';
 import { searchFundingOpportunities } from '@/lib/funding-api';
 import { motion } from 'framer-motion';
 import {
@@ -52,17 +52,21 @@ export default function EyraProjectTwin({ project }) {
     try {
       const searchQuery = [project.title, project.goal, project.description].filter(Boolean).join(' ');
       const [paperResult, researcherResult, fundingResult] = await Promise.allSettled([
-        searchAllPapers(searchQuery),
-        searchOpenAlexAuthors(searchQuery, 6),
+        searchAllPapersWithStatus(searchQuery),
+        searchOpenAlexAuthors(searchQuery, 6, { throwOnError: true }),
         searchFundingOpportunities(searchQuery, 6),
       ]);
 
-      const papers = paperResult.status === 'fulfilled' && Array.isArray(paperResult.value) ? paperResult.value : [];
+      const discovery = paperResult.status === 'fulfilled' ? paperResult.value : null;
+      const papers = Array.isArray(discovery?.papers) ? discovery.papers : [];
+      const paperUnavailable = !discovery || discovery.available_source_count === 0;
+      const unavailablePaperSources = (discovery?.source_status || []).filter(source => source.status === 'unavailable').map(source => source.label);
       const researchers = researcherResult.status === 'fulfilled' && Array.isArray(researcherResult.value) ? researcherResult.value : [];
       const funding = fundingResult.status === 'fulfilled' ? fundingResult.value : null;
       const fundingItems = Array.isArray(funding?.items) ? funding.items : [];
-      const sourceErrors = [paperResult.status === 'rejected' && 'Paper search unavailable', researcherResult.status === 'rejected' && 'Researcher search unavailable', (fundingResult.status === 'rejected' || funding?.error) && 'Funding search unavailable'].filter(Boolean);
+      const sourceErrors = [paperUnavailable && 'Paper search unavailable', researcherResult.status === 'rejected' && 'Researcher search unavailable', (fundingResult.status === 'rejected' || funding?.error) && 'Funding search unavailable'].filter(Boolean);
       if (sourceErrors.length === 3) throw new Error('All source searches failed. Try again later.');
+      if (!paperUnavailable && unavailablePaperSources.length) sourceErrors.push(`Paper providers unavailable: ${unavailablePaperSources.join(', ')}`);
 
       const paperContext = papers.slice(0, 8).map((paper, index) =>
         `[P${index + 1}] "${paper.title}" — ${paper.authors || 'Unknown'} (${paper.year || 'n/a'}) — ${paper.cited_by_count || 0} citations — ${paper.url}`
@@ -148,6 +152,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         },
         funding_error: funding?.error || (fundingResult.status === 'rejected' ? 'Funding search unavailable' : ''),
         source_errors: sourceErrors,
+        paper_source_status: discovery?.source_status || [],
       };
 
       await base44.entities.Project.update(project.id, { twin_report: JSON.stringify(result) });
