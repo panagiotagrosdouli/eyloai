@@ -189,7 +189,7 @@ export default function Landing() {
       </header>
       <aside aria-label="Public beta status" className="border-b border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-3 text-sm text-[var(--company-muted)] sm:px-9 lg:px-16">
         <div className="mx-auto flex max-w-[1480px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <p><strong className="text-[var(--company-ink)]">EYLO Public Beta.</strong> Features and provider availability vary; some workflows remain under review.</p>
+          <p><strong className="text-[var(--company-ink)]">EYLO Public Beta.</strong> Features and provider availability vary; some workflows are under review.</p>
           <Link to="/company/vision" className="font-semibold underline underline-offset-4">Read scope and limitations</Link>
         </div>
       </aside>
@@ -207,10 +207,10 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
-                Find papers. Connect ideas. Move research forward.
+                Find papers. Connect ideas.
               </p>
               <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
-                Find source-linked research, compare what it says, organize it in a project and decide what to do next.
+                Explore evidence and organize your research.
               </p>
               <form className="eylo-landing-search mt-7" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
