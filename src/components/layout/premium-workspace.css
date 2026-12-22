@@ -173,3 +173,13 @@
 @media (prefers-reduced-motion:reduce) {
   .eylo-premium-shell .premium-sidebar-link { transition:none; }
 }
+
+/* Narrow workspace and short viewport refinements. */
+.eylo-premium-shell .eylo-page { min-width: 0; }
+.eylo-premium-shell .eylo-page-heading { overflow-wrap: anywhere; }
+.premium-eyra-history, .premium-eyra-compose-dock { overscroll-behavior: contain; }
+@media (max-width: 380px) {
+  .eylo-premium-shell .premium-mobile-nav a { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+  .eylo-premium-shell .premium-quick-actions { grid-template-columns: minmax(0, 1fr); }
+  .premium-eyra-history { max-height: 24dvh; }
+}
