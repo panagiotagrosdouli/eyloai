@@ -353,8 +353,8 @@ function OwnedLiteratureReview({ user }) {
   });
 
   return (
-    <main className="eylo-page">
-      <header className="mb-10">
+    <main className="eylo-page premium-literature-review mx-auto max-w-6xl">
+      <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">Research methods · Human-reviewed</p>
         <h1 className="mt-2 eylo-page-heading">Literature Review Protocol</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
@@ -467,7 +467,7 @@ function OwnedLiteratureReview({ user }) {
               </div>
               <Link to="/library" onClick={event => { if (!confirmDiscard()) event.preventDefault(); }} className="text-sm text-primary underline">Open Library</Link>
             </div>
-            <div className="mt-4 rounded-lg border border-border p-3" aria-label="Full-text assessment totals">
+            <div className="mt-4 min-w-0 rounded-xl border border-border bg-background/40 p-4" aria-label="Full-text assessment totals">
               <h3 className="text-sm font-semibold">Full-text assessment</h3>
               <p className="mt-1 text-xs text-muted-foreground">{methodsAudit.screeningTotalsAvailable ? <>Separate researcher-authored decisions for title/abstract included records. {fullTextCounts.eligible} eligible records · {fullTextCounts.included} included · {fullTextCounts.excluded} excluded · {fullTextCounts.not_retrieved} not retrieved · {fullTextCounts.not_assessed} not assessed or incomplete. These are publication records, not unique studies or a PRISMA flow.</> : 'Full-text totals unavailable until the screening log is corrected.'}</p>
               <p className="mt-1 text-xs text-muted-foreground">Read the original full text before recording eligibility. EYLO does not retrieve or verify the full text here.</p>
@@ -518,11 +518,11 @@ function OwnedLiteratureReview({ user }) {
               <p className="text-muted-foreground">No saved papers match these filters. Your recorded decisions have not changed.</p>
               <button type="button" onClick={() => { setScreeningQuery(''); setScreeningFilter('all'); }} className="mt-3 min-h-11 rounded-lg border border-border px-4 font-semibold">Clear filters</button>
             </div>}
-            <div className="mt-4 max-h-[34rem] space-y-3 overflow-y-auto" aria-label="Saved publications for screening">
+            <div className="mt-4 max-h-[min(48rem,65dvh)] space-y-3 overflow-y-auto overscroll-contain" aria-label="Saved publications for screening">
               {visiblePapers.map(paper => {
                 const record = screening.find(item => item.paper_id === String(paper.id));
                 return (
-                  <div key={paper.id} className="rounded-lg border border-border p-3">
+                  <div key={paper.id} className="min-w-0 rounded-xl border border-border bg-background/40 p-4">
                     <p className="text-sm font-medium">{paper.title || 'Untitled saved publication'}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{[paper.authors, paper.year, paper.doi].filter(Boolean).join(' · ')}</p>
                     {isSafeLiteratureSourceUrl(paper.url) && <a href={paper.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline">View recorded source</a>}
@@ -531,7 +531,7 @@ function OwnedLiteratureReview({ user }) {
                         Add to screening log
                       </button>
                     ) : (
-                      <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-start">
+                      <div className="mt-3 grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start">
                         <label className="text-xs font-medium">Decision
                           <select aria-label={`Screening decision for ${paper.title}`} value={record.decision} disabled={Boolean(record.full_text_decision && record.full_text_decision !== 'not_assessed')} onChange={event => updateScreening(String(paper.id), { decision: event.target.value })}
                             className="mt-1 block min-h-11 rounded-lg border border-border bg-background px-2 text-sm">
@@ -546,7 +546,7 @@ function OwnedLiteratureReview({ user }) {
                             className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm" />
                         </label>
                         <button type="button" onClick={() => removeScreening(String(paper.id))} aria-label={`Remove ${paper.title || 'publication'} from screening log`} className="min-h-11 rounded-lg border border-border px-3 text-sm">Remove</button>
-                        {(record.decision === 'include' || record.full_text_decision) && <div className="space-y-2 rounded-lg border border-border p-3 sm:col-span-3">
+                        {(record.decision === 'include' || record.full_text_decision) && <div className="space-y-2 min-w-0 rounded-xl border border-border bg-background/40 p-4 lg:col-span-3">
                           <label className="block text-xs font-medium">Full-text decision
                             <select aria-label={`Full-text decision for ${paper.title}`} value={record.full_text_decision || 'not_assessed'} disabled={Boolean(record.bias_appraisal || record.data_extraction)} onChange={event => {
                               const next = event.target.value;
