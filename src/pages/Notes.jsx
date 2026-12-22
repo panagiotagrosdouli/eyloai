@@ -506,7 +506,7 @@ function OwnedNotes({ user }) {
 
   return (
     <div className="eylo-page premium-notes-page max-w-6xl">
-      <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-8 flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
           <p className="eylo-eyebrow">Personal workspace</p>
           <h1 className="eylo-page-heading">Notes</h1>
@@ -530,7 +530,7 @@ function OwnedNotes({ user }) {
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => { focusedNoteRef.current = ''; void loadWorkspace(); }} disabled={focusLoading} className="font-semibold underline">Retry</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="min-w-0 rounded-2xl border border-border/80 bg-card p-4 shadow-sm" aria-label="Your notes">
           <div className="flex items-center justify-between px-2 pb-3">
             <h2 className="text-sm font-semibold">Your notes</h2>
