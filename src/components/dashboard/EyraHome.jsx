@@ -89,7 +89,7 @@ export default function EyraHome({ onSearch }) {
           <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
           <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
           <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">Where should your research go next?</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Start with a question. Find sources, understand the evidence and turn it into a project or next action.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Find evidence. Build your research.</p>
           <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-background p-2 sm:flex-row sm:items-center">
             <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
             <input id="home-research-query" type="search" value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
@@ -98,7 +98,7 @@ export default function EyraHome({ onSearch }) {
               <Search size={17} aria-hidden="true" /> Start researching
             </button>
           </form>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">Search results show source-linked records. Check the original papers before drawing conclusions.</p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">Check original papers before drawing conclusions.</p>
           </div>
           <aside className="premium-hero-assistant" aria-label="EYRA research assistant">
             <div className="premium-eyra-emblem"><Lightbulb size={24} aria-hidden="true" /></div>
@@ -120,7 +120,7 @@ export default function EyraHome({ onSearch }) {
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">One clear workflow</p>
               <h2 id="research-journey-heading" className="mt-1 text-lg font-semibold">From evidence to action</h2>
             </div>
-            <p className="hidden max-w-md text-right text-xs text-muted-foreground sm:block">Use the steps that fit your work; you do not need to complete them in order.</p>
+            <p className="hidden max-w-md text-right text-xs text-muted-foreground sm:block">Choose any step.</p>
           </div>
           <EvidenceJourneyNav privateWorkspace className="mt-2" />
         </section>
@@ -193,7 +193,7 @@ export default function EyraHome({ onSearch }) {
                       {upcoming.map(task => <li key={task.id} className="flex min-h-12 items-center justify-between gap-4 py-3 text-sm">
                         <span className="min-w-0 truncate text-foreground">{task.title}</span><time dateTime={task.due_date} className="shrink-0 text-xs text-muted-foreground">{task.due_date}</time>
                       </li>)}
-                    </ul> : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">No upcoming deadlines in your saved tasks.</p>}
+                    </ul> : <p className="rounded-xl border border-border/70 bg-card p-4 text-sm text-muted-foreground">No upcoming deadlines.</p>}
                 </div>
 
                 <div>
