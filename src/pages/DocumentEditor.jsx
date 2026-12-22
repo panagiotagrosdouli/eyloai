@@ -316,6 +316,14 @@ function OwnedDocumentEditor({ user }) {
           <p id="editor-status" role="status" aria-live="polite" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{dirty ? 'Unsaved changes' : 'All changes saved'}</span><span>{body.length.toLocaleString()} / {MAX_DOCUMENT_CHARACTERS.toLocaleString()} characters</span></p>
         </section>
         <aside className="h-fit min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+          <section aria-label="Document outline" className="mb-5 border-b border-border pb-4">
+            <h2 className="font-semibold">Outline</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{body.trim() ? body.trim().split(/\s+/).length.toLocaleString() : 0} words (approx.)</p>
+            <ol className="mt-3 max-h-60 space-y-1 overflow-y-auto overscroll-contain">
+              {body.split('\n').map((line, index) => ({ line, index })).filter(item => /^#{1,6}\s+\S/.test(item.line)).map(item => <li key={item.index}><button type="button" disabled={saving || restoring} onClick={() => { const editor = editorRef.current; if (!editor) return; const offset = body.split('\n').slice(0, item.index).join('\n').length + (item.index ? 1 : 0); editor.focus(); editor.setSelectionRange(offset, offset + item.line.length); }} className="min-h-11 w-full break-words rounded-lg px-2 text-left text-xs hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{item.line.replace(/^#+\s+/, '')}</button></li>)}
+            </ol>
+            {!/^#{1,6}\s+\S/m.test(body) && <p className="mt-2 text-xs text-muted-foreground">Add Markdown headings to navigate your draft.</p>}
+          </section>
           <h2 className="font-semibold">Version history</h2>
           {!file ? <p className="mt-2 text-sm text-muted-foreground">Your first save creates the document in EYLO Files.</p> : file.versions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No saved versions are available.</p> : <>
             <label htmlFor="saved-document-version" className="mt-3 block text-xs text-muted-foreground">Saved version
