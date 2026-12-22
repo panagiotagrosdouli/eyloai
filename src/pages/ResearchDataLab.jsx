@@ -538,6 +538,17 @@ function OwnedResearchDataLab({ user }) {
     setFigureError('');
   };
 
+  const [entryRows, setEntryRows] = useState(() => Array.from({ length: 5 }, () => ['', '', '']));
+  const [entryHeaders, setEntryHeaders] = useState(['Variable 1', 'Variable 2', 'Variable 3']);
+  const analyzeEntry = () => {
+    const quote = value => '"' + value.replaceAll('"', '""') + '"';
+    const rows = entryRows.filter(row => row.some(value => value.trim()));
+    if (!rows.length) { setError('Enter at least one observation.'); return; }
+    const csv = [entryHeaders, ...rows].map(row => row.map(quote).join(',')).join('\n');
+    const file = new File([csv], 'manual-entry.csv', { type: 'text/csv' });
+    void loadFile({ target: { files: [file], value: '' } });
+  };
+
   const loadFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -583,6 +594,8 @@ function OwnedResearchDataLab({ user }) {
     loadGenerationRef.current += 1;
     setLoading(false);
     setDataset(null);
+    setEntryRows(Array.from({ length: 5 }, () => ['', '', '']));
+    setEntryHeaders(['Variable 1', 'Variable 2', 'Variable 3']);
     setFilename('');
     setFileDigest(null);
     setFileBytes(0);
@@ -767,6 +780,22 @@ function OwnedResearchDataLab({ user }) {
             <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={loadFile} disabled={loading} className="sr-only" aria-label="Choose CSV file" />
           </label>
         </div>
+        <details className="mt-4 rounded-xl border border-border p-4">
+          <summary className="cursor-pointer font-semibold">Enter data directly</summary>
+          <p className="my-3 text-sm text-muted-foreground">Enter variable names and observations. Empty cells remain missing. Completely empty rows are ignored. Data stays in this browser.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead><tr>{entryHeaders.map((header, col) => <th key={col} className="border border-border p-1"><input aria-label={`Variable ${col + 1} name`} className="w-full min-w-28 bg-background p-2" value={header} onChange={event => setEntryHeaders(old => old.map((value, i) => i === col ? event.target.value : value))} /></th>)}</tr></thead>
+              <tbody>{entryRows.map((row, index) => <tr key={index}>{row.map((cell, col) => <td key={col} className="border border-border p-1"><input aria-label={`Row ${index + 1}, variable ${col + 1}`} className="w-full min-w-28 bg-background p-2" value={cell} onChange={event => setEntryRows(old => old.map((values, i) => i === index ? values.map((value, j) => j === col ? event.target.value : value) : values))} /></td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={entryRows.length >= Math.min(500, DATA_LAB_LIMITS.rows)} onClick={() => setEntryRows(old => [...old, entryHeaders.map(() => '')])} className="rounded-lg border border-border px-3 py-2">Add row</button>
+            <button type="button" disabled={entryHeaders.length >= Math.min(20, DATA_LAB_LIMITS.columns)} onClick={() => { setEntryHeaders(old => [...old, 'Variable ' + (old.length + 1)]); setEntryRows(old => old.map(row => [...row, ''])); }} className="rounded-lg border border-border px-3 py-2">Add variable</button>
+            <button type="button" disabled={loading} onClick={analyzeEntry} className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">Analyze entered data</button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Analysis uses a local CSV representation of the table; no file upload is required.</p>
+        </details>
         <p className="mt-3 text-xs text-muted-foreground">Limits: 5 MB, {numberFormat.format(DATA_LAB_LIMITS.rows)} rows, {DATA_LAB_LIMITS.columns} columns. No formulas are executed.</p>
         {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}{dataset ? ' The previous dataset and its analysis settings remain loaded.' : ''}</p>}
         {loading && dataset && <p role="status" className="mt-3 text-sm text-muted-foreground">Reading a replacement file. The analysis below still belongs to the currently loaded CSV.</p>}
