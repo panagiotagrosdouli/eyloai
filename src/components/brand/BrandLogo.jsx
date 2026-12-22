@@ -42,6 +42,7 @@ export default function BrandLogo({
         aria-hidden={decorative ? 'true' : undefined}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
+        decoding={priority ? 'auto' : 'async'}
         className={`${normalizedBrand === 'eylo' ? 'company-brand' : ''} absolute inset-0 h-full w-full object-center object-contain`}
       />
     </span>

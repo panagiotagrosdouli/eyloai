@@ -118,7 +118,7 @@ export default function Landing() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-50 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-[var(--company-border)] bg-[var(--company-surface)]">
         <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-3 px-5 sm:px-9 lg:px-16">
           <Link to="/" aria-label="EYLO home" className="inline-flex shrink-0">
             <img
@@ -386,6 +386,7 @@ export default function Landing() {
                   width="130"
                   height="38"
                   loading="lazy"
+                  decoding="async"
                   className="company-brand h-[38px] w-auto"
                 />
               </Link>
