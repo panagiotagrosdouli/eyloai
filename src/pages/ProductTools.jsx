@@ -99,7 +99,7 @@ function ToolDirectory() {
       <div className="eylo-tools-hero mb-2 relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-6 shadow-sm sm:px-8 sm:py-8">
         <p className="eylo-tools-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-primary"><Shapes size={13} aria-hidden="true" /> Tool directory</p>
         <h1 className="eylo-page-heading">What would you like to do?</h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Search or choose a workflow across {DIRECTORY.length} tools.</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Explore {DIRECTORY.length} tools.</p>
       </div>
       <section aria-label="Browse EYLO tools" className="eylo-tools-browser mt-6">
       <div className="eylo-tools-search-wrap">
@@ -126,7 +126,7 @@ function ToolDirectory() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{favoriteItems.map(item => <ToolCard key={`favorite:${item.slug}`} item={item} onOpen={openTool} favorite onFavorite={toggleFavorite} />)}</div>
         </section>}
         {relatedItems.length > 0 && <section aria-labelledby="related-tools-heading" className="rounded-2xl border border-primary/15 bg-primary/[0.03] p-4">
-          <div className="mb-3"><h2 id="related-tools-heading" className="text-lg font-semibold">More in {recentItems[0]?.category || favoriteItems[0]?.category}</h2><p className="mt-1 text-xs text-muted-foreground">Suggested from the category of your most recent or favorite tool.</p></div>
+          <div className="mb-3"><h2 id="related-tools-heading" className="text-lg font-semibold">More in {recentItems[0]?.category || favoriteItems[0]?.category}</h2><p className="mt-1 text-xs text-muted-foreground">Based on your recent or favorite tools.</p></div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{relatedItems.map(item => <ToolCard key={`related:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
         </section>}
       </div>}
