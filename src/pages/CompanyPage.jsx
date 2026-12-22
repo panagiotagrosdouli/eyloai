@@ -94,23 +94,23 @@ export default function CompanyPage() {
               key={item.slug}
               aria-current={item.slug === slug ? "page" : undefined}
               to={item.slug ? "/company/" + item.slug : "/company"}
-              className={`rounded-xl border border-transparent px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${item.slug === slug ? "bg-[var(--company-tint)] text-[var(--company-ink)]" : "text-[var(--company-muted)] hover:bg-[var(--company-soft)]"}`}
+              className={`rounded-xl border border-transparent px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${item.slug === slug ? "!border-[var(--company-border)] bg-[var(--company-tint)] text-[var(--company-ink)]" : "text-[var(--company-muted)] hover:bg-[var(--company-soft)]"}`}
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <section className="mt-6 grid items-center gap-6 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-10 lg:grid-cols-[1.25fr_.75fr] lg:gap-10 lg:p-14">
+        <section className="mt-8 grid items-center gap-8 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-10 lg:grid-cols-[1.25fr_.75fr] lg:gap-10 lg:p-14">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--company-muted)]">
               {page.eyebrow}
             </p>
-            <h1 className="mt-6 max-w-[860px] break-words text-[clamp(2.4rem,5vw,4.8rem)] font-bold leading-[1.03] tracking-[-.075em]">
+            <h1 className="mt-6 max-w-[860px] break-words text-[clamp(2.4rem,5vw,4.8rem)] font-semibold leading-[1.1] tracking-[-.05em] [text-wrap:balance]">
               {page.title}
             </h1>
           </div>
-          <p className="max-w-lg text-lg leading-8 text-[var(--company-muted)]">
+          <p className="max-w-lg text-base leading-8 sm:text-lg text-[var(--company-muted)]">
             {page.intro}
           </p>
         </section>
@@ -124,7 +124,7 @@ export default function CompanyPage() {
             ].map(({ label, icon: Icon }) => (
               <div
                 key={label}
-                className="flex items-center gap-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6"
+                className="flex items-center gap-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6"
               >
                 <Icon size={25} className="text-[var(--company-muted)]" />
                 <span className="font-semibold">{label}</span>
@@ -137,7 +137,7 @@ export default function CompanyPage() {
             {valueItems.map(({ icon: Icon, title, body }) => (
               <article
                 key={title}
-                className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-7"
+                className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-7"
               >
                 <Icon className="text-[var(--company-muted)]" size={26} />
                 <h2 className="mt-7 text-2xl font-bold tracking-tight">
@@ -164,7 +164,7 @@ export default function CompanyPage() {
           </section>
         )}
         {slug === "careers" && (
-          <section className="grid gap-8 border-t border-[var(--company-border)] pt-12 md:grid-cols-[1fr_auto] md:items-center">
+          <section className="mt-8 grid gap-8 border-t border-[var(--company-border)] pt-12 md:grid-cols-[1fr_auto] md:items-center">
             <div>
               <h2 className="text-3xl font-bold tracking-tight">
                 Interested in EYLO?
@@ -177,14 +177,14 @@ export default function CompanyPage() {
             </div>
             <Link
               to="/contact"
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl company-primary px-6 text-sm font-semibold text-white hover:bg-[var(--company-soft)]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl company-primary px-6 text-sm font-semibold text-white"
             >
               Contact EYLO <ArrowRight size={17} />
             </Link>
           </section>
         )}
 
-        <section className="mt-20 rounded-[28px] bg-[var(--company-soft)] px-7 py-12 sm:px-12 sm:py-16">
+        <section className="mt-16 rounded-[28px] border border-[var(--company-border)] bg-[var(--company-soft)] px-7 py-12 sm:px-12 sm:py-16">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">
             THE EYLO AI PLATFORM
           </p>
