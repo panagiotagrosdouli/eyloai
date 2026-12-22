@@ -226,7 +226,7 @@ function OwnedProjects({ user }) {
     <div className="eylo-page premium-projects-page max-w-5xl">
 
       {/* Header */}
-      <header className="premium-projects-header mb-10 flex flex-wrap items-end justify-between gap-5">
+      <header className="premium-projects-header mb-8 flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
@@ -419,7 +419,7 @@ function OwnedProjects({ user }) {
           )}
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           {filtered.map(p => {
             const sc = STATUS_CONFIG[p.status || 'planning'] || STATUS_CONFIG.planning;
             const hasAnalysis = !!p.eyra_analysis;
@@ -470,7 +470,7 @@ function OwnedProjects({ user }) {
                   onClick={(e) => deleteProject(p.id, e)}
                   disabled={working}
                   aria-label={`Delete ${p.title}`}
-                  className="premium-project-remove grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
+                  className="premium-project-remove grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-destructive/10 transition-all"
                 >
                   <Trash2 size={16} className="text-destructive" />
                 </button>
