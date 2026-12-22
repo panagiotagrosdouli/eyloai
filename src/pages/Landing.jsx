@@ -197,7 +197,7 @@ export default function Landing() {
         <section id="about" className="premium-landing-hero overflow-hidden">
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10 min-w-0">
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
+              <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
                 Evidence to action
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.2rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
@@ -209,21 +209,21 @@ export default function Landing() {
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
                 Find papers. Connect ideas.
               </p>
-              <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
+              <p className="sr-only">
                 Explore evidence and organize your research.
               </p>
-              <form className="eylo-landing-search mt-7" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
-                <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
-                <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
-                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers, topics, questions…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
+              <form className="eylo-landing-search mt-5" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
+                <label htmlFor="landing-research-query" className="sr-only">What are you researching?</label>
+                <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-3">
+                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers or ask a research question…" className="min-h-14 min-w-0 flex-1 bg-transparent px-3 text-base text-[var(--company-ink)]" />
                   <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
-              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
-                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
-                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
-                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
-                <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Create a workspace</Link>
+              <div className="eylo-landing-actions mt-3 flex flex-wrap items-center gap-2">
+                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold hover:bg-[var(--company-soft)] focus-visible:underline">Find researchers</Link>
+                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold hover:bg-[var(--company-soft)] focus-visible:underline">Find opportunities</Link>
+                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold hover:bg-[var(--company-soft)] focus-visible:underline">Explore products</a>
+                <Link to="/register" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold hover:bg-[var(--company-soft)] focus-visible:underline">Create a workspace</Link>
                 <Link to="/register?from=%2Fhome%3Feyra%3Dopen" className={primary}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
