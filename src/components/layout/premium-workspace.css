@@ -183,3 +183,36 @@
   .eylo-premium-shell .premium-quick-actions { grid-template-columns: minmax(0, 1fr); }
   .premium-eyra-history { max-height: 24dvh; }
 }
+
+
+/* Site-wide visual refinement: shared workspace shell and existing EYRA surfaces. */
+.eylo-premium-shell {
+  --premium-panel-radius: 1rem;
+  --premium-elevation: 0 1px 3px hsl(var(--foreground) / .04), 0 12px 32px -28px hsl(var(--foreground) / .24);
+}
+.eylo-premium-shell .eylo-workspace-header {
+  box-shadow: 0 6px 20px -20px hsl(var(--foreground) / .35);
+}
+.eylo-premium-shell .premium-topbar-heading { font-weight: 600; }
+.eylo-premium-shell .eylo-page-heading { line-height: 1.18; text-wrap: balance; }
+.eylo-premium-shell .premium-main :where(h2,h3) { text-wrap: balance; }
+.eylo-premium-shell .premium-quick-action {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.eylo-premium-shell .premium-quick-action:is(:hover,:focus-visible) {
+  border-color: hsl(var(--primary) / .6);
+  box-shadow: 0 8px 24px -18px hsl(var(--primary) / .45);
+}
+.eylo-premium-shell .premium-recent-grid > div { padding: clamp(1rem, 2vw, 1.5rem); }
+.premium-eyra-dialog .premium-eyra-composer:focus-within {
+  border-color: hsl(var(--primary) / .65);
+}
+.premium-eyra-dialog .premium-eyra-welcome { text-wrap: pretty; }
+@media (min-width:1024px) {
+  .eylo-premium-shell .premium-sidebar { padding: .875rem; }
+  .eylo-premium-shell .premium-sidebar-link { border-radius: .75rem; }
+  .eylo-premium-shell .premium-sidebar-caption { letter-spacing: .09em; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .eylo-premium-shell .premium-quick-action { transition: none; }
+}
