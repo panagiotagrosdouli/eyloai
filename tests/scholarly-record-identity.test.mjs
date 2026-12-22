@@ -105,3 +105,10 @@ test('arXiv identity requires a canonical identifier and an exact trusted record
     { url: 'https://arxiv.org/abs/hep-th/9901001v2', title: 'A historical article' },
   ]).length, 1);
 });
+
+ test('DOI identity rejects encoded controls and invisible format characters', () => {
+  for (const suffix of ['abc%00def', 'abc%0Adef', 'abc%E2%80%8Bdef', 'abc\u0007def']) {
+    assert.equal(scholarlyDoi('10.1234/' + suffix), '');
+  }
+  assert.equal(scholarlyDoi('10.1234/abc.v2'), '10.1234/abc.v2');
+});

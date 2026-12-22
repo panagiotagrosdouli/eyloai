@@ -25,17 +25,21 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
     full_text_available: paper.full_text_available,
   })), [papers]);
 
+  const selected = sources.filter(source => selectedIds.has(source.id));
+  const reportCurrent = Boolean(report?.ok && report.claim === claim.replace(/\s+/g, ' ').trim().slice(0, 2000)
+    && JSON.stringify(report.evidence_ids || []) === JSON.stringify(selected.map(source => source.id)));
+
   const analyze = () => {
-    const selected = sources.filter(source => selectedIds.has(source.id));
+    setError('');
     setReport({ ...inspectScientificClaim(claim, selected), evidence_ids: selected.map(source => source.id), generated_at: new Date().toISOString() });
   };
 
   const save = async () => {
-    if (!report || !ownerId || saving) return;
+    if (!reportCurrent || !ownerId || !project?.id || saving) return;
     setSaving(true);
     setError('');
     try {
-      const next = { ...report, evidence_ids: sources.filter(source => selectedIds.has(source.id)).map(source => source.id) };
+      const next = report;
       const saved = await base44.entities.Project.updateIfUnchanged(project.id, { claim_inspector: next }, project.updated_date, ownerId);
       if (!verifyScientificClaimSave(saved, project.id, ownerId, next)) throw new Error('The claim-inspector save could not be verified.');
       setReport(next);
@@ -59,13 +63,13 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
       <h3 id="claim-inspector-title" className="text-lg font-semibold">Scientific Claim Inspector</h3>
       <p className="mt-1 text-sm text-muted-foreground">Deterministic, source-overlap checks for a draft claim. This does not verify causation or establish scientific support.</p>
       <label className="mt-4 block text-sm font-medium" htmlFor="claim-inspector-text">Draft claim</label>
-      <textarea id="claim-inspector-text" value={claim} onChange={event => setClaim(event.target.value)} maxLength={2000} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm" />
+      <textarea id="claim-inspector-text" value={claim} disabled={saving} onChange={event => { setClaim(event.target.value); setReport(null); }} maxLength={2000} rows={3} className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm" />
       <fieldset className="mt-4">
         <legend className="text-sm font-medium">Selected sources</legend>
         <div className="mt-2 max-h-44 space-y-2 overflow-auto">
           {sources.map(source => (
             <label key={source.id} className="flex min-h-10 items-start gap-2 rounded-lg border border-border p-2 text-sm">
-              <input type="checkbox" checked={selectedIds.has(source.id)} onChange={() => toggle(source.id)} className="mt-1 size-4" />
+              <input type="checkbox" disabled={saving} checked={selectedIds.has(source.id)} onChange={() => { toggle(source.id); setReport(null); }} className="mt-1 size-4" />
               <span>{source.title || 'Untitled source'}</span>
             </label>
           ))}
@@ -73,9 +77,10 @@ export default function ScientificClaimInspector({ project, ownerId, papers = []
         </div>
       </fieldset>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={analyze} className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium">Inspect claim</button>
-        <button type="button" onClick={save} disabled={!report || saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Save className="size-4" />Save in project</button>
+        <button type="button" onClick={analyze} disabled={saving} className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium">Inspect claim</button>
+        <button type="button" onClick={save} disabled={!reportCurrent || !ownerId || !project?.id || saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"><Save className="size-4" />Save in project</button>
       </div>
+      {report && !reportCurrent && report.ok && <p role="status" className="mt-3 text-sm text-muted-foreground">The selected sources have changed. Inspect the claim again before saving.</p>}
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       {report && (
         <div className="mt-4 space-y-3 rounded-lg border border-border p-3">

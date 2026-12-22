@@ -3,7 +3,9 @@ let unmatchedRecordSequence = 0;
 export function scholarlyDoi(value) {
   let doi = String(value || '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
   try { doi = decodeURIComponent(doi); } catch { /* Opaque malformed encodings are not repaired by guessing. */ }
-  return /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi.toLowerCase() : '';
+  // Reject invisible control characters, including percent-decoded controls.
+  // Syntax validation does not establish registration or resolvability.
+  return !/[\p{Cc}\p{Cf}]/u.test(doi) && /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi.toLowerCase() : '';
 }
 const ARXIV_DOI_PREFIX = '10.48550/arxiv.';
 const ARXIV_RECORD_HOSTS = new Set(['arxiv.org', 'www.arxiv.org', 'export.arxiv.org']);
