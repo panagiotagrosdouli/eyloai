@@ -14,7 +14,7 @@ export function TypingIndicator({ stage }) {
       </div>
       <div className="flex gap-1 ml-1">
         {[0, 1, 2].map(i => (
-          <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
+          <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce motion-reduce:animate-none" style={{ animationDelay: `${i * 0.15}s` }} />
         ))}
       </div>
       <span className="text-sm text-muted-foreground">{stage === 'retrieving' ? 'Retrieving live evidence…' : 'Synthesizing a cited answer…'}</span>
@@ -58,7 +58,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
               <ReactMarkdown>{msg.content}</ReactMarkdown>
             </div>
           ) : (
-            <p>{msg.content}</p>
+            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
           )}
         </div>
         {isEyra && msg.retrievalAttempted && citedEvidence?.items.length === 0 && (
@@ -66,11 +66,12 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
         )}
         {isEyra && citedEvidence?.items.length > 0 && (
           <section className="premium-source-panel mt-3 max-w-full rounded-2xl border border-border/60 bg-card/60 p-3 sm:p-4" aria-label="EYRA retrieved source records">
+            <h3 className="mb-2 text-sm font-semibold text-foreground">Retrieved source records</h3>
             <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
               {citedEvidence.summary}
               {' '}Retrieved records are not independently verified; inspect the original evidence before relying on a scientific claim.
             </p>
-            <div className="flex max-w-full flex-wrap gap-1.5">
+            <div className="grid min-w-0 gap-2">
               {citedEvidence.items.slice(0, 8).map(source => (
                 <a
                   key={source.id}
@@ -79,12 +80,12 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
                   rel="noopener noreferrer"
                   title={`${source.kind}: ${source.title}. ${source.scope}`}
                   aria-label={`${source.id} ${source.kind}: ${source.title}. ${source.scope}`}
-                  className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  className="flex min-h-11 min-w-0 max-w-full items-start gap-2 rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  <BookOpen size={13} aria-hidden="true" />
+                  <BookOpen size={13} className="mt-1 shrink-0" aria-hidden="true" />
                   <span>{source.id}</span>
-                  <span className="max-w-44 truncate text-muted-foreground">{source.title}</span>
-                  <ExternalLink size={11} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 break-words text-muted-foreground">{source.title}</span>
+                  <ExternalLink size={11} className="mt-1 shrink-0" aria-hidden="true" />
                 </a>
               ))}
               {citedEvidence.items.length > 8 && (
@@ -105,7 +106,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
               <button
                 type="button"
                 onClick={() => onCopy(msg)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label="Copy EYRA response"
               >
                 {copied ? <Check size={10} /> : <Copy size={10} />}
@@ -115,7 +116,7 @@ export function Message({ msg, onSave, onCopy, saved, copied, saving }) {
                 type="button"
                 onClick={() => onSave(msg)}
                 disabled={saved || saving}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-70"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-70"
                 aria-label="Save EYRA response to Idea Vault"
               >
                 {saved ? <Check size={10} /> : <BookmarkPlus size={10} />}
