@@ -254,7 +254,7 @@ function OwnedProfile({ ownerId }) {
         {/* Right — exact activity and achievements */}
         <div className="lg:col-span-2 space-y-5">
           {/* Activity stats */}
-          <div><h2 className="text-sm font-semibold text-foreground">Workspace activity</h2><p className="mt-1 text-xs text-muted-foreground">Counts from up to 999 recent records per collection; unavailable counts are not treated as zero.</p></div>
+          <div><h2 className="text-sm font-semibold text-foreground">Workspace activity</h2><p className="mt-1 text-xs text-muted-foreground">Up to 999 recent records per collection. Unavailable counts are not zero.</p></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: 'Papers', value: stats.papers, icon: FileText, color: 'text-primary' },
