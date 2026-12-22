@@ -24,7 +24,7 @@ export function EyraModeSelector({ activeMode, onChange, disabled = false }) {
               key={mode.id} type="button" disabled={disabled} data-eyra-mode={mode.id}
               onClick={() => onChange(mode.id)} aria-pressed={active}
               title={mode.prompt}
-              className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${active
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-[13px] font-medium transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${active
                 ? 'border-primary/15 bg-card font-semibold text-primary shadow-sm'
                 : 'border-transparent text-muted-foreground hover:border-border/60 hover:bg-card/70 hover:text-foreground'}`}
             >
@@ -57,7 +57,7 @@ export function EyraQuickCommands({ onSelect, activeMode = 'research', disabled 
         <h3 id="eyra-start-outcome" className="text-sm font-bold tracking-tight text-foreground">Try a starting point</h3>
         <p className="text-xs text-muted-foreground">Or ask your own question</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         {suggestions.map(command => {
           const Icon = COMMAND_ICONS[command.id] || BookOpen;
           return (

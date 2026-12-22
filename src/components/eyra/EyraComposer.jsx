@@ -21,10 +21,10 @@ export default function EyraComposer({
         value={value}
         onChange={event => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        aria-label="Message EYRA"
+        aria-label="Message EYRA" aria-describedby="eyra-input-count"
         maxLength={allowWorkspaceActions ? 1000 : 2000}
         placeholder={`Ask EYRA anything about your research…`}
-        rows={2}
+        rows={3}
         className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-base leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
       />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/35 px-1 pt-2.5">
@@ -33,11 +33,12 @@ export default function EyraComposer({
           <span className="truncate">{modeLabel || 'Research'}</span>
           {allowWorkspaceActions && <span className="font-semibold text-primary">· Tools enabled</span>}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <span id="eyra-input-count" className="mr-1 text-[11px] tabular-nums text-muted-foreground">{value.length}/{allowWorkspaceActions ? 1000 : 2000}</span>
           <button
             type="button"
             onClick={listening ? onStopListening : onStartListening}
-            aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+            aria-pressed={listening} aria-label={listening ? 'Stop voice input' : 'Start voice input'}
             className={`grid min-h-11 min-w-11 place-items-center rounded-xl transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${listening
               ? 'bg-destructive/10 text-destructive'
               : 'text-muted-foreground hover:bg-secondary'}`}
@@ -53,7 +54,7 @@ export default function EyraComposer({
           <button
             type="button" aria-label="Send message" onClick={onSend}
             disabled={!value.trim() || loading}
-            className="grid min-h-11 min-w-11 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-all hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid min-h-11 min-w-11 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-colors motion-reduce:transition-none hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Send size={17} aria-hidden="true" />}
           </button>
