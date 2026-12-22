@@ -486,8 +486,8 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   --eylo-space-6: 1.5rem;
   --eylo-space-8: 2rem;
   --eylo-space-12: 3rem;
-  --eylo-radius-control: 0.75rem;
-  --eylo-radius-panel: 1rem;
+  --eylo-radius-control: var(--eylo-design-control);
+  --eylo-radius-panel: var(--eylo-design-radius);
   --eylo-shadow-panel: 0 8px 30px -24px hsl(var(--foreground) / 0.22);
   --eylo-content-width: 80rem;
 }
@@ -753,8 +753,7 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   text-wrap: balance;
   line-height: 1.12;
 }
-.premium-public-search-form,
-.eylo-app-canvas .eylo-surface {
+.premium-public-search-form {
   border-radius: var(--eylo-design-radius);
 }
 .eylo-app-canvas .eylo-page {
@@ -766,4 +765,16 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 @media (max-width: 639px) {
   .eylo-company-auth .eylo-auth-header { flex-wrap: wrap; gap: .75rem; }
   .eylo-company-auth .eylo-auth-card { min-width: 0; }
+}
+
+/* Shared accessibility corrections: retain the existing semantic palette. */
+:root.dark .eyra-command-dialog [aria-label='EYRA research lens'] button[data-eyra-mode][aria-pressed='true'] {
+  color: hsl(var(--primary));
+}
+.eylo-app-canvas .eyra-composer:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eylo-tool-card:hover .eylo-tool-open svg { transform: none; }
 }
