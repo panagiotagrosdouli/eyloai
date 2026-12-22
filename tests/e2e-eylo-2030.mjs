@@ -20,7 +20,7 @@ const artifactDir = process.env.EYLO_E2E_ARTIFACT_DIR;
 const allowScreenshots = process.env.EYLO_E2E_ALLOW_SCREENSHOTS === '1';
 const browser = await chromium.launch({ headless: true });
 const observations = [];
-const screens = ['/home', '/search', '/projects', '/library', '/study-planner', '/opportunities', '/tools', '/research-journey'];
+const screens = ['/home', '/search', '/projects', '/library', '/study-planner', '/opportunities', '/tools', '/research-journey', '/learn', '/flashcards', '/research-gaps', '/literature-review', '/documents/new', '/labs/data', '/settings', '/profile', '/notifications'];
 try {
   for (const width of widths) {
     for (const colorScheme of ['light', 'dark']) {
