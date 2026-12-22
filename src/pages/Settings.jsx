@@ -339,7 +339,7 @@ function OwnedSettings({ ownerId }) {
       case 'profile':
         return (
           <div>
-            <SectionHeader title="Profile" desc="Your identity on EYLO. A complete profile helps EYRA personalize everything." />
+            <SectionHeader title="Profile" desc="Manage your profile." />
             <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm flex flex-wrap items-center gap-4">
               <div className="w-14 h-14 rounded-2xl eyra-gradient flex items-center justify-center flex-shrink-0">
                 <span className="text-white text-2xl font-bold">{(user?.full_name || user?.email || 'U')[0].toUpperCase()}</span>
@@ -381,7 +381,7 @@ function OwnedSettings({ ownerId }) {
         return (
           <div className="space-y-6">
             <div>
-              <SectionHeader title="Theme & Display" desc="Customize your visual experience." />
+              <SectionHeader title="Theme & Display" desc="Choose your appearance." />
               <div className="mb-8 grid grid-cols-3 gap-4">
                 {THEMES.map(t => {
                   const Icon = t.icon;
@@ -416,7 +416,7 @@ function OwnedSettings({ ownerId }) {
       case 'ai':
         return (
           <div>
-            <SectionHeader title="AI Preferences" desc="Customize how EYRA thinks, responds, and prioritizes for you." />
+            <SectionHeader title="AI Preferences" desc="Choose EYRA’s response style." />
             <div className="space-y-3">
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">Response Style</p>
               {[
