@@ -1062,6 +1062,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
               onStartListening={startListening} onStopListening={stopListening}
               listening={listening} loading={loading}
               allowWorkspaceActions={allowWorkspaceActions}
+              onToggleWorkspaceActions={enabled => { setAllowWorkspaceActions(enabled); setPendingWriteReview(null); setWritePreview(null); }}
             />
             {actionError && (
               <p role="alert" className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p>
