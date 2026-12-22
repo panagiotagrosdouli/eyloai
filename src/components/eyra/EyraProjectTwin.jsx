@@ -138,8 +138,22 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
       });
 
       if (controller.signal.aborted) return;
+      if (!analysis || !['Strong', 'Good', 'Needs Attention', 'At Risk'].includes(analysis.overall_health)
+        || typeof analysis.health_score !== 'number' || !Number.isFinite(analysis.health_score)
+        || analysis.health_score < 0 || analysis.health_score > 100
+        || !['health_reasoning', 'strategic_insight', 'next_action'].every(key => typeof analysis[key] === 'string' && analysis[key].trim())
+        || !Array.isArray(analysis.risk_alerts)
+        || !analysis.risk_alerts.every(item => item && typeof item.risk === 'string' && typeof item.mitigation === 'string'
+          && ['High', 'Medium', 'Low'].includes(item.severity))) {
+        throw new Error('EYRA returned an incomplete or invalid analysis. Please retry.');
+      }
       const result = {
-        ...analysis,
+        overall_health: analysis.overall_health,
+        health_score: analysis.health_score,
+        health_reasoning: analysis.health_reasoning,
+        risk_alerts: analysis.risk_alerts.map(({ risk, severity, mitigation }) => ({ risk, severity, mitigation })),
+        strategic_insight: analysis.strategic_insight,
+        next_action: analysis.next_action,
         scan_date: new Date().toISOString(),
         new_paper_directions: eligiblePapers.slice(0, 5).map((paper) => ({
           title: paper.title,
