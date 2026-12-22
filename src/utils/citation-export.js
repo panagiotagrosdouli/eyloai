@@ -98,13 +98,14 @@ export function publicBibliographyUrl(value) {
     const url = new URL(value);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password
       || !url.hostname || privateHostname(url.hostname)) return '';
-    if (url.hostname.toLowerCase() === 'eyloai.vercel.app'
-      || /^kbzjngpzxpniaumlupaa\.supabase\.co$/i.test(url.hostname)
-      || /\.supabase\.co$/i.test(url.hostname) && url.pathname.startsWith('/storage/')) return '';
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (hostname === 'eyloai.vercel.app'
+      || hostname === 'kbzjngpzxpniaumlupaa.supabase.co'
+      || (hostname.endsWith('.supabase.co') && /^\/storage(?:\/|$)/i.test(url.pathname))) return '';
     if (/^\/(?:api|workspace|login|projects|library)(?:\/|$)/i.test(url.pathname)) return '';
     let sensitiveQuery = false;
     url.searchParams.forEach((_, key) => {
-      if (/^(token|access_token|refresh_token|jwt|signature|sig|api_key|key|x-amz-signature|x-amz-credential|se)$/i.test(key)) sensitiveQuery = true;
+      if (/^(token|access_token|refresh_token|jwt|signature|sig|api_key|key|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential|authorization|client_secret|password|se)$/i.test(key)) sensitiveQuery = true;
     });
     if (sensitiveQuery) return '';
     if (url.hash) url.hash = '';
