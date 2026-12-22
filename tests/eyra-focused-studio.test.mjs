@@ -22,7 +22,7 @@ test('lens modes are accessible and starters adapt to the selected research task
   assert.match(modes, /aria-label="EYRA research lens"/);
   assert.match(modes, /aria-pressed=\{active\}/);
   assert.match(modes, /suggestions\.map\(command =>/);
-  assert.match(modes, /sm:grid-cols-3/);
+  assert.match(modes, /md:grid-cols-3/);
   assert.match(modes, /onSelect\(command\.prompt\)/);
   assert.match(modes, /disabled=\{disabled\}/);
 });
