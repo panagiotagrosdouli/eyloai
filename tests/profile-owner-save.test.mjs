@@ -8,5 +8,5 @@ test('Profile binds writes to initiating owner, preserves edits on failure and c
   assert.match(source, /setForm\(profileForm\(user\)\); setEditing\(false\)/);
   assert.match(source, /saved\?\.id !== ownerId/);
   assert.match(source, /value !== baseline\[key\]/);
-  assert.match(source, /unavailable counts are not treated as zero/);
+  assert.match(source, /Unavailable counts are not zero/);
 });
