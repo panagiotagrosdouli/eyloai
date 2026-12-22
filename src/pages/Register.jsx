@@ -59,7 +59,7 @@ export default function Register() {
         icon={Mail}
         title="Confirm your email"
         subtitle={`Check ${sentEmail} for an EYLO confirmation link.`}
-        footer={<Link to={loginHref} className="font-medium text-[#25578d] hover:underline">Back to sign in</Link>}
+        footer={<Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Back to sign in</Link>}
       >
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
           The account service accepted your request, but it cannot confirm email delivery. Check your inbox and spam folder. If no link arrives, try again later or contact EYLO support.
@@ -76,12 +76,12 @@ export default function Register() {
       footer={
         <>
           Already have a workspace?{" "}
-          <Link to={loginHref} className="font-medium text-[#25578d] hover:underline">Sign in</Link>
+          <Link to={loginHref} className="font-medium text-[var(--company-action)] hover:underline">Sign in</Link>
         </>
       }
     >
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#356ba0]" aria-hidden="true" />
+      <div className="mb-6 flex items-start gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 text-sm leading-6 text-[var(--company-ink)]">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--company-action)]" aria-hidden="true" />
         <p>Your email confirms access to saved evidence and projects. Public discovery remains available without an account.</p>
       </div>
 
@@ -93,51 +93,51 @@ export default function Register() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="fullName" className="text-slate-700">Preferred name</Label>
+          <Label htmlFor="fullName" className="text-[var(--company-ink)]">Preferred name</Label>
           <div className="relative">
             <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="fullName" type="text" autoComplete="name" autoFocus placeholder="Alex Morgan"
-              className="h-12 border-slate-200 bg-white pl-10 text-slate-900"
+              className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.fullName)} disabled={isSubmitting} {...register("fullName")} />
           </div>
           {errors.fullName && <p role="alert" className="text-xs text-red-700">{errors.fullName.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-slate-700">Email address</Label>
+          <Label htmlFor="email" className="text-[var(--company-ink)]">Email address</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="email" type="email" autoComplete="email" placeholder="you@example.com"
-              className="h-12 border-slate-200 bg-white pl-10 text-slate-900"
+              className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.email)} disabled={isSubmitting} {...register("email")} />
           </div>
           {errors.email && <p role="alert" className="text-xs text-red-700">{errors.email.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-slate-700">Password</Label>
+          <Label htmlFor="password" className="text-[var(--company-ink)]">Password</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="password" type="password" autoComplete="new-password" placeholder="••••••••"
-              className="h-12 border-slate-200 bg-white pl-10 text-slate-900"
+              className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.password)} disabled={isSubmitting} {...register("password")} />
           </div>
           {errors.password && <p role="alert" className="text-xs text-red-700">{errors.password.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword" className="text-slate-700">Confirm password</Label>
+          <Label htmlFor="confirmPassword" className="text-[var(--company-ink)]">Confirm password</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <Input id="confirmPassword" type="password" autoComplete="new-password" placeholder="••••••••"
-              className="h-12 border-slate-200 bg-white pl-10 text-slate-900"
+              className="h-12 border-[var(--company-border)] bg-[var(--company-surface)] pl-10 text-[var(--company-ink)]"
               aria-invalid={Boolean(errors.confirmPassword)} disabled={isSubmitting} {...register("confirmPassword")} />
           </div>
           {errors.confirmPassword && <p role="alert" className="text-xs text-red-700">{errors.confirmPassword.message}</p>}
         </div>
 
         <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-sm" disabled={isSubmitting}>
-          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating workspace…</> : "Create private workspace"}
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Creating workspace…</> : "Create private workspace"}
         </Button>
       </form>
     </AuthLayout>
