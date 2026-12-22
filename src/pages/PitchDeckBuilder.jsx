@@ -39,7 +39,7 @@ const SLIDE_SCHEMA = {
 
 export default function PitchDeckBuilder() {
   const { user } = useAuth();
-  if (!user?.id) return <div className="eylo-page">Sign in to open your private presentation workspace.</div>;
+  if (!user?.id) return <div className="eylo-page mx-auto max-w-6xl">Sign in to open your private presentation workspace.</div>;
   return <OwnedPitchDeckBuilder key={user.id} ownerId={user.id} />;
 }
 
@@ -264,9 +264,9 @@ Rules:
   };
 
   return (
-    <div className="eylo-page">
-      <header className="mb-7">
-        <h1 className="eylo-page-heading">Pitch Deck</h1>
+    <div className="eylo-page mx-auto max-w-6xl">
+      <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
+        <p className="eylo-eyebrow">EYLO Studio</p><h1 className="eylo-page-heading">Pitch Deck</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Draft, edit and export a presentation with traceable source records.</p>
       </header>
 
       <form onSubmit={generate} className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
@@ -288,7 +288,7 @@ Rules:
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">Generating sends your concept, audience, ask and any retrieved metadata to EYRA AI. Do not include confidential information unless you intend to share it with the AI service.</p>
         <button disabled={loading || importing || Boolean(editing) || !idea.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:col-span-2">
-          {loading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+          {loading ? <Loader2 size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}
           {loading ? 'Retrieving evidence and drafting…' : 'Generate deck with EYRA'}
         </button>
       </form>
@@ -300,7 +300,7 @@ Rules:
         </label>
         <p className="mt-2 text-xs text-muted-foreground">Local import only. Source records are supplied by the file, not independently verified. Existing PowerPoint files are not supported.</p>
       </div>
-      {error && <div role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">{error}</div>}
+      {error && <div role="alert" className="mt-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
 
       {deck && (
         <section className="mt-7">
@@ -318,17 +318,17 @@ Rules:
           </section>}
           <div className="grid gap-4 lg:grid-cols-2">
             {deck.slides.map((slide, index) => (
-              <article key={index} className="min-h-64 rounded-2xl border border-border bg-slate-950 p-6 text-white">
-                <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Slide {index + 1}</p><button type="button" disabled={loading || importing || Boolean(editing)} onClick={() => setEditing({ index, title: slide.title || '', headline: slide.headline || '', speaker_notes: slide.speaker_notes || '', bulletText: slide.bullets.join('\n') })} className="min-h-10 rounded-lg border border-slate-600 px-3 text-xs disabled:opacity-50">Edit slide {index + 1}</button></div>
+              <article key={index} className="min-h-64 min-w-0 break-words rounded-2xl border border-border bg-slate-950 p-4 text-white sm:p-6">
+                <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Slide {index + 1}</p><button type="button" disabled={loading || importing || Boolean(editing)} onClick={() => setEditing({ index, title: slide.title || '', headline: slide.headline || '', speaker_notes: slide.speaker_notes || '', bulletText: slide.bullets.join('\n') })} className="min-h-11 rounded-lg border border-slate-600 px-3 text-xs disabled:opacity-50">Edit slide {index + 1}</button></div>
                 <h3 className="mt-3 font-heading text-xl font-bold">{slide.title}</h3>
                 <p className="mt-2 text-sm text-slate-300">{slide.headline}</p>
                 <ul className="mt-5 space-y-2">{slide.bullets.map((bullet, bulletIndex) => <li key={bulletIndex} className="text-xs leading-5 text-slate-300">• {bullet}</li>)}</ul>
                 {!!slide.evidence_ids?.length && <div className="mt-5 flex flex-wrap gap-2">{slide.evidence_ids.map(id => { const source = sourceMap.get(id); return source && typeof source.url === 'string' && /^https:\/\//i.test(source.url) ? <a key={id} href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border border-cyan-300/20 px-2 py-1 text-[9px] text-cyan-200">{id} · {source.source}<ExternalLink size={8} /></a> : null; })}</div>}
-                <details className="mt-5 text-[10px] text-slate-500"><summary className="cursor-pointer">Speaker notes</summary><p className="mt-2 leading-5">{slide.speaker_notes}</p></details>
+                <details className="mt-5 text-xs text-slate-300"><summary className="cursor-pointer">Speaker notes</summary><p className="mt-2 leading-5">{slide.speaker_notes}</p></details>
               </article>
             ))}
           </div>
-          <div className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs text-amber-200"><FileText size={13} className="mr-2 inline" />Validate commercial claims, eligibility and all source interpretations before presenting externally.</div>
+          <div className="mt-5 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><FileText size={13} className="mr-2 inline" />Validate commercial claims, eligibility and all source interpretations before presenting externally.</div>
         </section>
       )}
     </div>
