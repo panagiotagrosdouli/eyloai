@@ -9,7 +9,7 @@ test('EYLO has a recognisable research trail rather than an AI-only promise', ()
   assert.match(landing,/EvidenceJourneyNav/);
   assert.match(landing,/Your research,/);
   assert.match(landing,/all in one place/);
-  assert.match(landing,/Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing,/Find papers\. Connect ideas\./);
   assert.match(landing,/Find researchers/);
   assert.match(landing,/Find opportunities/);
   assert.match(landing,/Open EYRA/);
@@ -42,7 +42,7 @@ test('getting started keeps the same public brand palette in both themes',()=>{
 test('research Home does not call unverified indexed records verified',()=>{
   const home=read('components/dashboard/EyraHome.jsx');
   assert.doesNotMatch(home,/Search verified research sources/);
-  assert.match(home,/Start with a question/);
-  assert.match(home,/Check the original papers before drawing conclusions/);
+  assert.match(home,/Find evidence\. Build your research\./);
+  assert.match(home,/Check original papers before drawing conclusions/);
   assert.match(home,/EYRA.*may be unavailable/);
 });
