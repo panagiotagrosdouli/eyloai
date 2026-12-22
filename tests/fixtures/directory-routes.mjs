@@ -5,7 +5,12 @@ import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS } from '../../src/lib/produc
 export async function verifyDirectoryRoutes(page, host, projectId) {
   const errors = [];
   const failures = [];
-  const capture = error => errors.push(error.message);
+  const capture = error => {
+    // Keep diagnostics scoped to the synthetic fixture; omit query strings and raw error payloads.
+    const route = new URL(page.url()).pathname;
+    const kind = ['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(error.name) ? error.name : 'UnknownError';
+    errors.push(`Browser page error (${kind}) at ${route}`);
+  };
   page.on('pageerror', capture);
   const routes = new Set(DIRECTORY.map(toolHref));
   const checked = new Set();
