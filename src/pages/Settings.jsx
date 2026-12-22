@@ -671,14 +671,14 @@ function OwnedSettings({ ownerId }) {
 
   return (
     <div className="eylo-page premium-settings-page max-w-6xl">
-      <header className="mb-10">
+      <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="eylo-eyebrow">Personal workspace</p>
         <h1 className="eylo-page-heading mt-2">Settings</h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">Shape how EYLO, EYRA and your private workspace feel and respond to you.</p>
       </header>
 
       {/* Mobile section picker */}
-      <div className="sm:hidden mb-6">
+      <div className="lg:hidden mb-6">
         <select
           aria-label="Settings section"
           value={active}
@@ -689,15 +689,15 @@ function OwnedSettings({ ownerId }) {
         </select>
       </div>
 
-      <div className="flex gap-10">
+      <div className="flex gap-6 xl:gap-10">
         {/* Sidebar — desktop only */}
-        <aside className="w-52 flex-shrink-0 hidden sm:block rounded-2xl border border-border/70 bg-card/50 p-2">
+        <aside className="w-52 flex-shrink-0 hidden lg:block rounded-2xl border border-border/70 bg-card/50 p-2">
           <nav className="space-y-1">
             {SECTIONS.map(s => {
               const Icon = s.icon;
               return (
                 <button type="button" key={s.id} aria-pressed={active === s.id} onClick={() => setActive(s.id)}
-                  className={`min-h-11 w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${active === s.id ? 'bg-primary/10 text-primary font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}>
+                  className={`min-h-11 w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-left transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${active === s.id ? 'bg-primary/10 text-primary font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}>
                   <Icon size={14} aria-hidden="true" />
                   {s.label}
                 </button>
