@@ -206,7 +206,7 @@ function OwnedEyloFiles({ ownerId }) {
 
   return (
     <div className="eylo-page">
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">Workspace storage</p>
           <h1 className="eylo-page-heading">EYLO Files</h1>
@@ -239,7 +239,7 @@ function OwnedEyloFiles({ ownerId }) {
         <button type="button" onClick={() => { if (!operationRef.current) void load(); }} disabled={loading || Boolean(busyId)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-secondary disabled:opacity-50"><RefreshCw size={15} className={loading ? 'motion-safe:animate-spin' : ''} aria-hidden="true" />Refresh</button>
       </div>
 
-      {loading ? <div role="status" aria-live="polite" className="grid min-h-40 place-items-center text-sm text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Loading your private files…</span></div>
+      {loading ? <div role="status" aria-live="polite" className="grid min-h-40 place-items-center text-sm text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your private files…</span></div>
         : visibleFiles.length === 0 ? <section className="rounded-2xl border border-dashed border-border bg-card/40 px-5 py-14 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-secondary text-muted-foreground"><FolderOpen size={22} aria-hidden="true" /></div>
           <h2 className="mt-4 text-lg font-semibold">{search ? 'No matching files' : 'Your file workspace is ready'}</h2>
@@ -251,7 +251,7 @@ function OwnedEyloFiles({ ownerId }) {
             <div className="flex min-w-0 items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} aria-hidden="true" /></div>
               <div className="min-w-0 flex-1"><h2 className="break-words text-sm font-semibold">{file.name}</h2><p className="mt-1 text-xs text-muted-foreground">{formatBytes(file.size_bytes)} · {file.versions.length} version{file.versions.length === 1 ? '' : 's'} · Updated {new Date(file.updated_at).toLocaleDateString()}</p></div>
-              <button type="button" onClick={() => void removeFile(file)} disabled={loading || Boolean(busyId)} aria-label={`Delete ${file.name} and all versions`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button>
+              <button type="button" onClick={() => void removeFile(file)} disabled={loading || Boolean(busyId)} aria-label={`Delete ${file.name} and all versions`} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button>
             </div>
 
             <label htmlFor={"file-note-" + file.id} className="mt-4 block text-xs font-medium text-muted-foreground">File note

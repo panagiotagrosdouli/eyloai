@@ -536,7 +536,7 @@ Rules:
       </Link>
 
       {/* Header */}
-      <header className="premium-page-banner premium-project-detail-header mb-8 grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+      <header className="premium-page-banner premium-project-detail-header mb-8 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="min-w-0 w-full">
           <input
             id="project-title"
@@ -660,7 +660,7 @@ Rules:
           </div>
 
           {/* Project Stats */}
-          <div className="premium-project-stats grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="premium-project-stats grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
             {[
               { label: 'Papers', value: savedPapers.length, icon: FileText, color: 'text-primary bg-primary/10' },
               { label: 'Researchers', value: savedResearchers.length, icon: Users, color: 'text-accent bg-accent/10' },
@@ -889,7 +889,7 @@ Rules:
       <section aria-label="Planning workspaces" className="grid gap-3 sm:grid-cols-2">
         {[['budget', 'Research Budget', 'Plan costs and compare actual spending by category'], ['thesis', 'Thesis Studio', 'Order chapters, link canonical Notes and compile a draft']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
       </section>
-      <section aria-label="Research workspaces" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="Research workspaces" className="grid gap-3 md:grid-cols-3">
         {[['journal', 'Research Journal', 'Dated observations and next steps'], ['experiments', 'Experiment Lab', 'Hypotheses, methods and observed results'], ['publications', 'Publication Tracker', 'Manuscripts, decisions and deadlines']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/research/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
       </section>
 
