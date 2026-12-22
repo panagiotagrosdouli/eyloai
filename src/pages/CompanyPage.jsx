@@ -87,26 +87,26 @@ export default function CompanyPage() {
       <div className="mx-auto max-w-[1340px] px-5 pb-24 pt-10 sm:px-9 sm:pt-16">
         <nav
           aria-label="Company sections"
-          className="flex flex-wrap gap-2 border-b border-[var(--company-border)] pb-6"
+          className="flex flex-wrap gap-2 border-b border-[var(--company-border)] pb-5"
         >
           {pages.map((item) => (
             <Link
               key={item.slug}
               aria-current={item.slug === slug ? "page" : undefined}
               to={item.slug ? "/company/" + item.slug : "/company"}
-              className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${item.slug === slug ? "bg-[var(--company-tint)] text-[var(--company-muted)]" : "text-[var(--company-muted)] hover:bg-[var(--company-soft)]"}`}
+              className={`rounded-xl border border-transparent px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${item.slug === slug ? "bg-[var(--company-tint)] text-[var(--company-ink)]" : "text-[var(--company-muted)] hover:bg-[var(--company-soft)]"}`}
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <section className="grid items-end gap-10 py-16 lg:grid-cols-[1.25fr_.75fr] lg:py-24">
+        <section className="mt-6 grid items-center gap-6 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-10 lg:grid-cols-[1.25fr_.75fr] lg:gap-10 lg:p-14">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--company-muted)]">
               {page.eyebrow}
             </p>
-            <h1 className="mt-6 max-w-[860px] text-[clamp(3.3rem,7vw,6.9rem)] font-bold leading-[1.03] tracking-[-.075em]">
+            <h1 className="mt-6 max-w-[860px] break-words text-[clamp(2.4rem,5vw,4.8rem)] font-bold leading-[1.03] tracking-[-.075em]">
               {page.title}
             </h1>
           </div>
@@ -116,7 +116,7 @@ export default function CompanyPage() {
         </section>
 
         {slug === "" && (
-          <section className="grid gap-4 border-t border-[var(--company-border)] pt-12 sm:grid-cols-3">
+          <section className="mt-8 grid gap-4 border-t border-[var(--company-border)] pt-8 sm:grid-cols-3">
             {[
               { label: "For students", icon: GraduationCap },
               { label: "For academics", icon: BookOpen },
@@ -133,7 +133,7 @@ export default function CompanyPage() {
           </section>
         )}
         {slug === "what-we-do" && (
-          <section className="grid gap-4 border-t border-[var(--company-border)] pt-12 md:grid-cols-3">
+          <section className="mt-8 grid gap-4 border-t border-[var(--company-border)] pt-8 md:grid-cols-3">
             {valueItems.map(({ icon: Icon, title, body }) => (
               <article
                 key={title}
@@ -151,7 +151,7 @@ export default function CompanyPage() {
           </section>
         )}
         {slug === "vision" && (
-          <section className="max-w-3xl border-t border-[var(--company-border)] pt-12">
+          <section className="mt-8 max-w-3xl border-t border-[var(--company-border)] pt-8">
             <h2 className="text-3xl font-bold tracking-tight">
               Built around evidence and transparency.
             </h2>
