@@ -96,12 +96,12 @@ function ToolDirectory() {
 
   return (
     <div className="eylo-page eylo-tools-page premium-tool-directory-page mx-auto max-w-[1440px]">
-      <div className="eylo-tools-hero mb-2 relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-5 shadow-sm sm:px-7 sm:py-6">
+      <div className="eylo-tools-hero mb-2 relative overflow-hidden rounded-[28px] border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 px-5 py-6 shadow-sm sm:px-8 sm:py-8">
         <p className="eylo-tools-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-primary"><Shapes size={13} aria-hidden="true" /> Tool directory</p>
         <h1 className="eylo-page-heading">What would you like to do?</h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted-foreground">Search or choose a workflow across {DIRECTORY.length} tools.</p>
       </div>
-      <section aria-label="Browse EYLO tools" className="eylo-tools-browser mt-5">
+      <section aria-label="Browse EYLO tools" className="eylo-tools-browser mt-6">
       <div className="eylo-tools-search-wrap">
         <label htmlFor="tool-directory-search" className="mb-3 block text-sm font-semibold text-foreground">Find a tool or task</label>
         <div className="eylo-tools-search relative">
@@ -113,7 +113,7 @@ function ToolDirectory() {
       </div>
       <div role="group" aria-label="Tool category" className="eylo-tools-categories mt-3 flex flex-wrap gap-2">
         {CATEGORIES.map(name => <button key={name} type="button" onClick={() => setCategory(name)} aria-pressed={category === name}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-4 ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}<span className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">{categoryCounts.get(name) || 0}</span></button>)}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-4 ${category === name ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-secondary'}`}>{name}<span className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">{categoryCounts.get(name) || 0}</span></button>)}
       </div>
       {storageFailed && <p role="status">This device could not save your tool preferences. Changes may be lost when you leave.</p>}
       {showPersonalSections && <div className="mt-8 space-y-8">
@@ -160,7 +160,7 @@ function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, 
   const CardIcon = Icon || visual?.Icon || Shapes;
   const cardTone = tone || visual?.tone || 'specialized';
   return (
-    <article data-tool-category={cardTone} className="eylo-tool-card group flex min-h-[164px] flex-col rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all">
+    <article data-tool-category={cardTone} className="eylo-tool-card group flex min-h-[164px] min-w-0 flex-col rounded-2xl border border-border/80 bg-card p-4 shadow-sm transition-colors motion-reduce:transition-none focus-within:border-primary/40 sm:p-5">
       <div className="eylo-tool-card-top flex items-center justify-between gap-3">
         <span className="eylo-tool-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><CardIcon size={20} strokeWidth={1.8} /></span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -171,8 +171,8 @@ function ToolCard({ item, tone = undefined, Icon = undefined, onOpen, favorite, 
         </div>
       </div>
       <Link to={toolHref(item)} onClick={() => onOpen(item)} aria-label={`${item.title}: ${item.description}`} className="mt-3 flex flex-1 flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        <h3 className="text-[15px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h3>
-        <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
+        <h3 className="break-words text-[15px] font-bold leading-6 tracking-[-0.02em] text-foreground group-hover:text-primary">{item.title}</h3>
+        <p className="mt-1 flex-1 break-words text-sm leading-6 text-muted-foreground">{item.description}</p>
         <span className="eylo-tool-open mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary">Open tool <ArrowRight size={14} aria-hidden="true" /></span>
       </Link>
     </article>
@@ -257,8 +257,7 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
   return (
     <main className="eylo-page mx-auto max-w-3xl space-y-5">
       <Link to="/tools">All tools</Link>
-      <h1 className="text-2xl font-bold">{config.title}</h1>
-      <p>{config.description}</p>
+      <header className="rounded-2xl border border-border bg-card p-5 sm:p-8"><h1 className="eylo-page-heading break-words">{config.title}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{config.description}</p></header>
       {error && <div role="alert" className="space-y-2"><p>{error}</p><button type="button" className={button} disabled={loading || loadingMore} onClick={() => setRetry(value => value + 1)}>Retry project list</button></div>}
       {loading && <p role="status">Loading private projects…</p>}
       {(projects.length > 10 || hasMore) && (
