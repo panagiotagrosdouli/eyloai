@@ -174,6 +174,15 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     ? cloudHistoryState.status : 'checking';
   const cloudHistoryReady = cloudHistoryStatus === 'available';
   const [input, setInput] = useState('');
+  useEffect(() => {
+    const receiveHomeDraft = event => {
+      const draft = event.detail?.draft;
+      if (typeof draft !== 'string' || !draft.trim() || draft.length > 1000) return;
+      setInput(previous => previous.trim() ? previous : draft.trim());
+    };
+    window.addEventListener('eylo:open-eyra', receiveHomeDraft);
+    return () => window.removeEventListener('eylo:open-eyra', receiveHomeDraft);
+  }, []);
   const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState('retrieving');
   const [voiceEnabled, setVoiceEnabled] = useState(false);
