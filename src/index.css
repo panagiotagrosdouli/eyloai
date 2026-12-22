@@ -778,3 +778,36 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 @media (prefers-reduced-motion: reduce) {
   .eylo-tool-card:hover .eylo-tool-open svg { transform: none; }
 }
+
+/* Design system 3.0: shared geometry, not a new brand palette.
+   Logo assets, category accents and semantic theme colors remain untouched. */
+:root {
+  --eylo-design-composer: 1.25rem;
+  --eylo-design-focus-offset: 3px;
+}
+.eylo-company .eylo-landing-search > div,
+.eylo-app-canvas .eylo-home-search,
+.eylo-app-canvas .eyra-composer {
+  border-radius: var(--eylo-design-composer);
+  min-width: 0;
+}
+.eylo-company .eylo-landing-search :where(button, input),
+.eylo-app-canvas .eylo-home-search :where(button, input) {
+  border-radius: var(--eylo-design-control);
+}
+.eylo-company .eylo-landing-search:focus-within {
+  outline: 2px solid var(--company-action);
+  outline-offset: var(--eylo-design-focus-offset);
+}
+.eylo-app-canvas .eylo-home-search:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: var(--eylo-design-focus-offset);
+}
+.eylo-app-canvas :where(.premium-quick-action, .eylo-tool-card) {
+  border-radius: var(--eylo-design-radius);
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .eylo-company .eylo-landing-search input,
+  .eylo-app-canvas .eylo-home-search input { font-size: 1rem; }
+}
