@@ -108,3 +108,35 @@
   .premium-landing .premium-landing-hero h1 { font-size: clamp(2rem, 8vw, 3rem); }
   .premium-landing-preview { padding: .75rem; }
 }
+
+
+/* Public discovery: consistent hierarchy, readable results and keyboard states. */
+.premium-public-discovery .premium-public-search h1 {
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.premium-public-discovery .premium-public-search-form:focus-within {
+  border-color: var(--company-action);
+}
+.premium-public-discovery .premium-public-results-banner {
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+.premium-public-discovery .premium-public-paper {
+  transition: box-shadow 160ms ease, border-color 160ms ease;
+}
+.premium-public-discovery .premium-public-paper:focus-within {
+  box-shadow: 0 8px 24px -16px var(--company-ink);
+}
+.premium-public-discovery .premium-public-paper p { line-height: 1.65; }
+.premium-public-discovery :is(a,button,input,select):focus-visible {
+  outline: 2px solid var(--company-action);
+  outline-offset: 3px;
+}
+@media (max-width:639px) {
+  .premium-public-discovery .premium-public-search { border-radius: 1rem; }
+  .premium-public-discovery .premium-public-paper { padding: 1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .premium-public-discovery .premium-public-paper { transition: none; }
+}
