@@ -237,3 +237,11 @@ test('bibliography exports reject internal hostname variants and cloud credentia
   }
   assert.equal(publicBibliographyUrl('https://publisher.example/paper?article=123'), 'https://publisher.example/paper?article=123');
 });
+
+
+test('structured author metadata preserves given and family names and ignores malformed values', () => {
+  const paper = { title: 'Paper', authors: [{ given: 'Ada', family: 'Lovelace' }, { name: {} }, null, { display_name: 'Grace Hopper' }] };
+  assert.match(toBibTeX([paper]), /author = \{Ada Lovelace and Grace Hopper\}/);
+  assert.match(toRIS([paper]), /AU  - Ada Lovelace\r\nAU  - Grace Hopper/);
+  assert.doesNotMatch(toBibTeX([{ title: 'Paper', authors: {} }]), /author = /);
+});

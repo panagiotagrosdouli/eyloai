@@ -15,9 +15,19 @@ export const escapeBibTeXText = value =>
   Array.from(plain(value), character => bibTeXSpecial[character] ?? character).join('');
 
 const escapeRis = value => plain(value).replace(/\s+-\s+/g, ' - ');
+const authorName = person => {
+  if (typeof person === 'string') return plain(person);
+  if (!person || typeof person !== 'object') return '';
+  for (const name of [person.name, person.display_name]) {
+    if (typeof name === 'string' && plain(name)) return plain(name);
+  }
+  const given = typeof person.given === 'string' ? plain(person.given) : '';
+  const family = typeof person.family === 'string' ? plain(person.family) : '';
+  return [given, family].filter(Boolean).join(' ');
+};
 const authorList = value => Array.isArray(value)
-  ? value.map(person => typeof person === 'string' ? person : (person?.name || person?.display_name || '')).map(plain).filter(Boolean)
-  : plain(value).split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean);
+  ? value.map(authorName).filter(Boolean)
+  : typeof value === 'string' ? plain(value).split(/\s+and\s+|\s*;\s*/i).map(plain).filter(Boolean) : [];
 const firstNonempty = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim()) || '';
 const doiValue = paper => normalizeDoi(firstNonempty(paper.doi, paper.DOI));
 const INDEX_NAMES = new Set(['arxiv', 'crossref', 'europe pmc', 'openalex', 'pubmed', 'semantic scholar', 'web of science']);
