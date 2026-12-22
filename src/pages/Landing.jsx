@@ -212,14 +212,14 @@ export default function Landing() {
               <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
                 Find source-linked research, compare what it says, organize it in a project and decide what to do next.
               </p>
-              <form className="mt-6" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
+              <form className="eylo-landing-search mt-7" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
                 <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
                   <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers, topics, questions…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
                   <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
                 <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
                 <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
                 <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
@@ -267,7 +267,7 @@ export default function Landing() {
               {capabilities.map(({ number, title, subtitle, body, icon: Icon, link: destination, workspace, cta }) => (
                 <article
                   key={title}
-                  className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-7"
+                  className="eylo-landing-feature flex flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-7"
                 >
                   <div className="flex items-center justify-between">
                     <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--company-tint)] text-[var(--company-ink)]">
@@ -284,7 +284,7 @@ export default function Landing() {
                   <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
                     {body}
                   </p>
-                  <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
+                  <p className="mt-auto pt-4 text-sm leading-6 text-[var(--company-muted)]">
                     <Link to={workspace ? publicWorkspaceHref(destination, signedIn) : destination} className="inline-flex min-h-11 items-center gap-2 font-semibold">{cta} <ArrowRight size={15} aria-hidden="true" /></Link>
                   </p>
                 </article>
@@ -321,7 +321,7 @@ export default function Landing() {
           </div>
           <div className="mx-auto mt-8 grid max-w-[1350px] gap-3 md:grid-cols-3" aria-label="Choose a research workflow">
             {audiences.map(({label, icon: Icon, title, body, outcome, destination, action}) => (
-              <article key={label} className="flex flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6">
+              <article key={label} className="eylo-landing-feature flex flex-col rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--company-muted)]"><Icon size={18} aria-hidden="true" />{label}</p>
                 <h3 className="mt-4 text-xl font-semibold tracking-tight">{title}</h3>
                 <p className="mt-3 flex-1 text-sm leading-6 text-[var(--company-muted)]">{body}</p>
