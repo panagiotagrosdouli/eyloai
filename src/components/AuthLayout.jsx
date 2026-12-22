@@ -2,7 +2,7 @@ import ThemeToggle from "@/components/marketing/ThemeToggle";
 import "@/pages/landing.css";
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BookOpen, FolderOpen, Search } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 
 export default function AuthLayout({
@@ -35,8 +35,21 @@ export default function AuthLayout({
           </div>
         </div>
 
-        <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-[27rem]">
+        <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-[1fr_1fr] lg:gap-16 lg:py-12">
+          <aside className="hidden rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-10 lg:block" aria-label="About EYLO">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[var(--company-muted)]">EYLO workspace</p>
+            <h2 className="mt-4 font-heading text-4xl font-semibold tracking-tight">Your research keeps its thread.</h2>
+            <p className="mt-4 text-sm leading-7 text-[var(--company-muted)]">Explore evidence, organize your work and return to your research context.</p>
+            <div className="mt-8 space-y-5">
+              {[[Search, "Discover scholarly evidence"], [BookOpen, "Keep your reading organized"], [FolderOpen, "Connect evidence to projects"]].map(([FeatureIcon, label]) => (
+                <div key={label} className="flex items-center gap-3 text-sm font-medium">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)]"><FeatureIcon size={18} aria-hidden="true" /></span>
+                  {label}
+                </div>
+              ))}
+            </div>
+          </aside>
+          <div className="mx-auto w-full min-w-0 max-w-[29rem]">
             <div className="mb-7">
               {Icon && (
                 <div className="mb-5 grid h-11 w-11 place-items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] text-[var(--company-ink)]">
@@ -48,7 +61,7 @@ export default function AuthLayout({
                 {title}
               </h1>
               {subtitle && (
-                <p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">
+                <p className="mt-3 break-words text-sm leading-6 text-[var(--company-muted)]">
                   {subtitle}
                 </p>
               )}
@@ -59,7 +72,7 @@ export default function AuthLayout({
             </div>
 
             {footer && (
-              <div className="mt-6 text-center text-sm text-[var(--company-muted)]">
+              <div className="mt-6 break-words text-center text-sm leading-6 text-[var(--company-muted)]">
                 {footer}
               </div>
             )}

@@ -86,8 +86,8 @@ export default function ResetPassword() {
           {errors.confirmPassword && <p role="alert" className="text-xs text-[var(--company-error)]">{errors.confirmPassword.message}</p>}
         </div>
 
-        <Button type="submit" className="h-12 w-full font-semibold" disabled={isSubmitting}>
-          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Updating password…</> : "Update password"}
+        <Button type="submit" className="h-12 w-full rounded-xl font-semibold" disabled={isSubmitting}>
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Updating password…</> : "Update password"}
         </Button>
       </form>
       <p className="mt-5 text-center text-sm text-[var(--company-muted)]">
