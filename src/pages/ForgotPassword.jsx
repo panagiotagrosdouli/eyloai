@@ -76,8 +76,8 @@ export default function ForgotPassword() {
             {errors.email && <p role="alert" className="text-xs text-[var(--company-error)]">{errors.email.message}</p>}
           </div>
 
-          <Button type="submit" className="h-12 w-full font-semibold" disabled={isSubmitting}>
-            {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending secure link…</> : "Send password-reset link"}
+          <Button type="submit" className="h-12 w-full rounded-xl font-semibold" disabled={isSubmitting}>
+            {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Sending secure link…</> : "Send password-reset link"}
           </Button>
         </form>
       )}
