@@ -23,10 +23,10 @@ test('EYRA is a full-height mobile-safe conversation-first dialog', () => {
 test('outcomes are in the empty conversation rather than permanent navigation', () => {
   assert.match(center, /msg\.welcome \? \(messages\.length === 1/);
   assert.match(center, /<EyraQuickCommands activeMode=\{activeMode\} onSelect=\{prompt => void sendMessage\(prompt\)\}/);
-  assert.match(mode, /Try a starting point/);
+  assert.match(mode, /Suggested prompts/);
   assert.match(mode, /suggestions\.map/);
   assert.match(mode, /aria-pressed=\{active\}/);
-  assert.match(mode, /role="group" aria-label="EYRA research lens"/);
+  assert.match(mode, /role="group" aria-label="Research modes"/);
 });
 
 test('nonessential cloud history and sensitive tools are secondary and fail closed', () => {
