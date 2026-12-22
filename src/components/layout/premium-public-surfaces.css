@@ -24,3 +24,41 @@
   .premium-public-search-form { min-width:0; }
 }
 @media (prefers-reduced-motion:reduce) { .premium-public-paper { transition:none; } }
+
+/* Landing refinement: existing company palette, no new brand colors. */
+.premium-landing .premium-landing-hero {
+  background: radial-gradient(ellipse at 85% 15%, var(--company-tint), transparent 62%), var(--company-soft);
+}
+.premium-landing .premium-landing-hero > div {
+  padding-block: clamp(2.5rem, 6vw, 6rem);
+}
+.eylo-landing-search > div {
+  box-shadow: 0 12px 30px -24px var(--company-ink);
+}
+.eylo-landing-search > div:focus-within {
+  border-color: var(--company-action);
+}
+.eylo-landing-actions > a {
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.eylo-landing-actions > a:not(.company-primary):hover {
+  background: var(--company-tint);
+  border-color: var(--company-action);
+}
+.eylo-landing-feature {
+  min-width: 0;
+  box-shadow: 0 14px 32px -30px var(--company-ink);
+}
+.eylo-landing-feature h3 { text-wrap: balance; }
+.premium-landing :is(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--company-action);
+  outline-offset: 3px;
+}
+@media (max-width: 639px) {
+  .eylo-landing-search > div { flex-direction: column; }
+  .eylo-landing-search button { width: 100%; }
+  .eylo-landing-actions > a { flex: 1 1 9rem; justify-content: center; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eylo-landing-actions > a { transition: none; }
+}
