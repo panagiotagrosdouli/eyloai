@@ -15,7 +15,7 @@ const COMMAND_ICONS = {
 export function EyraModeSelector({ activeMode, onChange, disabled = false }) {
   return (
     <nav aria-label="EYRA research lens" className="shrink-0 border-b border-border/40 bg-card/40 px-3 py-2.5 sm:px-8">
-      <div role="group" aria-label="EYRA research lens" className="mx-auto flex max-w-3xl items-center gap-1.5 overflow-x-auto rounded-2xl bg-secondary/30 p-1.5 [scrollbar-width:thin]">
+      <div role="group" aria-label="Research modes" className="mx-auto flex max-w-3xl items-center gap-1.5 overflow-x-auto rounded-2xl bg-secondary/30 p-1.5 [scrollbar-width:thin]">
         {EYRA_MODES.map(mode => {
           const Icon = EYRA_MODE_ICONS[mode.id] || BookOpen;
           const active = activeMode === mode.id;
@@ -54,8 +54,7 @@ export function EyraQuickCommands({ onSelect, activeMode = 'research', disabled 
   return (
     <section aria-labelledby="eyra-start-outcome" className="mt-6">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h3 id="eyra-start-outcome" className="text-sm font-bold tracking-tight text-foreground">Try a starting point</h3>
-        <p className="text-xs text-muted-foreground">Or ask your own question</p>
+        <h3 id="eyra-start-outcome" className="text-sm font-bold tracking-tight text-foreground">Suggested prompts</h3>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {suggestions.map(command => {
@@ -64,7 +63,7 @@ export function EyraQuickCommands({ onSelect, activeMode = 'research', disabled 
             <button
               key={command.id} type="button" disabled={disabled}
               onClick={() => onSelect(command.prompt)}
-              className="group flex min-h-14 items-center gap-2.5 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-[13px] font-medium leading-5 text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              className="group flex min-h-14 items-center gap-2.5 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-[13px] font-medium leading-5 text-foreground transition-colors motion-reduce:transition-none hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={18} aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">{command.label}</span>

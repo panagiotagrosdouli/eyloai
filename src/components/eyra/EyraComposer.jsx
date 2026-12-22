@@ -21,9 +21,9 @@ export default function EyraComposer({
         value={value}
         onChange={event => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        aria-label="Message EYRA" aria-describedby="eyra-input-count"
+        aria-describedby="eyra-input-count"
         maxLength={allowWorkspaceActions ? 1000 : 2000}
-        placeholder={`Ask EYRA anything about your research…`}
+        placeholder="Ask EYRA…"
         rows={3}
         className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-base leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
       />
@@ -33,7 +33,7 @@ export default function EyraComposer({
           <span className="truncate">{modeLabel || 'Research'}</span>
           {allowWorkspaceActions && <span className="font-semibold text-primary">· Tools enabled</span>}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
           <span id="eyra-input-count" className="mr-1 text-[11px] tabular-nums text-muted-foreground">{value.length}/{allowWorkspaceActions ? 1000 : 2000}</span>
           <button
             type="button"
