@@ -393,10 +393,11 @@ export default function PublicDiscovery() {
         {!initialQuery && (
           <section className="premium-public-search mx-auto max-w-5xl py-8 text-center sm:py-12">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evidence discovery</p>
-            <h1 className="mx-auto mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-.055em] text-[var(--company-muted)] sm:text-6xl">Find evidence for a question.</h1>
+            <h1 className="mx-auto mt-3 max-w-4xl text-3xl font-bold leading-tight tracking-[-.055em] text-[var(--company-ink)] sm:text-5xl">Find evidence for a question.</h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search source-linked publications, then open the original record and decide what to use.</p>
+            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left focus-within:border-primary/50"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <EvidenceJourneyNav current="Find evidence" className="mt-6 text-left" />
-            <div className="mx-auto mt-8 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
+            <div className="mx-auto mt-5 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
               <Link to="/search" className="min-w-0 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition-colors hover:border-primary/40 hover:bg-[var(--company-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
                 <BookOpen className="mb-3 text-primary" size={22} /><span className="block text-base font-bold">Papers</span>
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Find source-linked publications and export citations.</span>
@@ -410,7 +411,6 @@ export default function PublicDiscovery() {
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Discover doctoral roles and check original listings.</span>
               </Link>
             </div>
-            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left focus-within:border-primary/50"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2" aria-label="Example research searches">
               <span className="text-xs text-muted-foreground">Try an example:</span>
               {[
@@ -419,7 +419,7 @@ export default function PublicDiscovery() {
                 'Machine learning interpretability',
               ].map(example => (
                 <button key={example} type="button" onClick={() => setParams({ q: example })}
-                  className="rounded-full border border-border bg-card px-3 py-2 text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
+                  className="min-h-11 rounded-full border border-border bg-card px-3 py-2 text-xs text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none">
                   {example}
                 </button>
               ))}
@@ -488,13 +488,13 @@ export default function PublicDiscovery() {
 
         {!loading && !error && refined && (
           <div className="space-y-8 sm:space-y-12">
-            <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
+            <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-4 sm:p-6">
               <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--company-soft)]/50 blur-3xl" />
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--company-muted)]"><ShieldCheck size={12} /> Source-linked discovery results</div>
-                <h1 className="mt-3 text-3xl font-bold tracking-[-.055em] sm:text-5xl">{initialQuery}</h1>
+                <h1 className="mt-2 break-words text-2xl font-bold tracking-tight sm:text-4xl">{initialQuery}</h1>
                 <p className="mt-4 text-xs text-[var(--company-muted)]">{level} · {goal} · {recency.replace('_', ' ')}</p>
-                <div className="mt-5 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
+                <div className="mt-3 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
                 <p className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-xs leading-6 text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   <Link
