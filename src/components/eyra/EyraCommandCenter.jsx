@@ -898,7 +898,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
           {/* Calm conversation header: history and tools live below, not above the transcript. */}
           <div className="eyra-command-header premium-eyra-header relative z-10 flex shrink-0 items-center gap-3 border-b border-border/50 bg-card/70 px-4 py-3.5 backdrop-blur-xl sm:px-8 sm:py-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
-              <span className="hidden rounded-2xl bg-gradient-to-br from-indigo-500/10 via-card to-cyan-400/10 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
+              <span className="hidden rounded-2xl bg-primary/5 px-2 py-1 ring-1 ring-primary/10 sm:block"><BrandLogo brand="eyra" size="compact" /></span>
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
               <div className="min-w-0">
                 <h2 id="eyra-dialog-title" className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-lg">Your research copilot</h2>
@@ -908,7 +908,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
               </div>
             </div>
             <button onClick={() => setVoiceEnabled(!voiceEnabled)}
-              type="button" aria-label={voiceEnabled ? 'Disable EYRA voice' : 'Enable EYRA voice'}
+              type="button" aria-pressed={voiceEnabled} aria-label={voiceEnabled ? 'Disable EYRA voice' : 'Enable EYRA voice'}
               className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
               {voiceEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
@@ -950,9 +950,9 @@ The server confirmed the approved action and returned a record ID. Check the wor
                         )}
                       </section>
                     )}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid gap-2">
                       <button type="button" onClick={() => void saveConversation()} disabled={!cloudHistoryReady || loading || savingConversation || historyBusy} className="min-h-11 rounded-xl border border-border px-3 disabled:cursor-not-allowed disabled:opacity-40">{savingConversation ? 'Saving…' : 'Save conversation snapshot'}</button>
-                      <select aria-label="Saved EYRA conversation" value={remoteConversation?.id || ''} disabled={!cloudHistoryReady || loading || savingConversation || historyBusy} onChange={event => void restoreConversation(event.target.value)} className="min-h-11 min-w-0 max-w-full rounded-xl border border-border bg-background px-3 disabled:opacity-40"><option value="">Open a saved conversation</option>{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+                      <select aria-label="Saved EYRA conversation" value={remoteConversation?.id || ''} disabled={!cloudHistoryReady || loading || savingConversation || historyBusy} onChange={event => void restoreConversation(event.target.value)} className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-background px-3 disabled:opacity-40"><option value="">Open a saved conversation</option>{savedConversations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
                       <button type="button" onClick={() => { if (showAgentRuns) { setShowAgentRuns(false); setSelectedAgentRun(null); } else void refreshAgentRuns(); }}
                         disabled={agentRunsBusy} aria-expanded={showAgentRuns} className="min-h-11 rounded-xl border border-border px-3">
                         {agentRunsBusy ? 'Loading runs…' : showAgentRuns ? 'Hide agent runs' : 'Agent runs'}
@@ -1022,7 +1022,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
               ))}
             <div role="status" aria-live="polite" className="sr-only">{loading ? "EYRA is preparing a response." : ""}</div>
             {loading && <TypingIndicator stage={loadingStage} />}
-            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap">{liveDraft}</p></section>}
+            {loading && liveDraft && <section aria-label="EYRA draft response" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">Draft — sources are checked when the response finishes.</p><p className="whitespace-pre-wrap break-words leading-7">{liveDraft}</p></section>}
               <div ref={messagesEndRef} />
             </div>
           </div>
@@ -1055,7 +1055,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
               allowWorkspaceActions={allowWorkspaceActions}
             />
             {actionError && (
-              <p role="alert" className="mt-2 text-center text-[10px] text-amber-300">{actionError}</p>
+              <p role="alert" className="mt-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p>
             )}
             {providerNotice && (
               <section role="status" aria-label="EYRA provider recovery" className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4">
