@@ -41,7 +41,7 @@ export default function AuthLayout({
             <h2 className="mt-4 font-heading text-4xl font-semibold tracking-tight">Your research keeps its thread.</h2>
             <p className="mt-4 text-sm leading-7 text-[var(--company-muted)]">Explore evidence, organize your work and return to your research context.</p>
             <div className="mt-8 space-y-5">
-              {[[Search, "Discover scholarly evidence"], [BookOpen, "Keep your reading organized"], [FolderOpen, "Connect evidence to projects"]].map(([FeatureIcon, label]) => (
+              {[{ icon: Search, label: "Discover scholarly evidence" }, { icon: BookOpen, label: "Keep your reading organized" }, { icon: FolderOpen, label: "Connect evidence to projects" }].map(({ icon: FeatureIcon, label }) => (
                 <div key={label} className="flex items-center gap-3 text-sm font-medium">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)]"><FeatureIcon size={18} aria-hidden="true" /></span>
                   {label}
