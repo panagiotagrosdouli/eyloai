@@ -9,6 +9,16 @@ import {
 } from 'lucide-react';
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 
+function safeSourceUrl(value) {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function EyraProjectTwin({ project }) {
   return <ProjectTwinScan key={project?.id ?? 'no-project'} project={project} />;
 }
@@ -158,19 +168,19 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         new_paper_directions: eligiblePapers.slice(0, 5).map((paper) => ({
           title: paper.title,
           relevance: `${paper.source} · ${paper.year || 'year unavailable'} · ${paper.cited_by_count || 0} citations`,
-          url: paper.url,
+          url: safeSourceUrl(paper.url),
           publication_status: paper.publication_status || paper.type || 'unknown',
         })),
         emerging_researchers: researchers.slice(0, 5).map((researcher) => ({
           profile: researcher.name,
           why: `${researcher.institution} · ${researcher.works_count} works · ${researcher.citation_count} citations`,
-          url: researcher.profile_url,
+          url: safeSourceUrl(researcher.profile_url),
         })),
         new_opportunities: fundingItems.slice(0, 5).map((item) => ({
           name: item.title,
           type: item.type,
           urgency: item.is_expiring ? 'Apply now' : item.status === 'forecasted' ? 'Forecasted' : 'Open',
-          url: item.source_url,
+          url: safeSourceUrl(item.source_url),
           deadline: item.deadline,
         })),
         excluded_retracted_count: retractedPapers.length,
@@ -326,7 +336,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                       <p className="text-[10px] text-muted-foreground mt-0.5">{p.relevance}</p>
                       {p.publication_status && <p className="text-[10px] text-muted-foreground">Publication status/type: {p.publication_status}</p>}
                     </div>
-                    {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                    {safeSourceUrl(p.url) && <a href={safeSourceUrl(p.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                   </div>
                 ))}
               </div>
@@ -349,7 +359,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                       <p className="text-xs font-semibold text-foreground">{r.profile}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{r.why}</p>
                     </div>
-                    {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                    {safeSourceUrl(r.url) && <a href={safeSourceUrl(r.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                   </div>
                 ))}
               </div>
@@ -376,7 +386,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`text-[10px] font-semibold ${urgencyColor[o.urgency] || 'text-muted-foreground'}`}>{o.urgency}</span>
-                      {o.url && <a href={o.url} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
+                      {safeSourceUrl(o.url) && <a href={safeSourceUrl(o.url)} target="_blank" rel="noopener noreferrer" className="text-primary"><ExternalLink size={10} /></a>}
                     </div>
                   </div>
                 ))}
