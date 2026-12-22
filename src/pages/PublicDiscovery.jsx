@@ -373,7 +373,7 @@ export default function PublicDiscovery() {
             </div>
           </div>
         </aside>
-        <div id="papers" className="min-w-0 px-4 py-10 sm:px-8 lg:px-10">
+        <div id="papers" className="min-w-0 px-4 py-6 sm:px-8 sm:py-10 lg:px-10">
         <div className="mb-4 sm:hidden"><Link to={workspaceHref} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-semibold text-primary">{workspaceLabel}<ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="mb-5 flex flex-wrap gap-2 text-xs lg:hidden" aria-label="Research sections">
           {['discover', 'papers', 'saved', 'history'].map(panel => <button key={panel} type="button" onClick={() => navigatePanel(panel)} aria-pressed={activePanel === panel} className={`rounded-full border px-4 py-2.5 capitalize ${activePanel === panel ? 'border-[var(--company-border)] bg-[var(--company-soft)] font-semibold text-[var(--company-muted)]' : 'border-[var(--company-border)] bg-[var(--company-surface)] text-[var(--company-muted)]'}`}>{panel}</button>)}
@@ -397,20 +397,20 @@ export default function PublicDiscovery() {
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search source-linked publications, then open the original record and decide what to use.</p>
             <EvidenceJourneyNav current="Find evidence" className="mt-6 text-left" />
             <div className="mx-auto mt-8 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">
-              <Link to="/search" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition hover:border-primary/40">
+              <Link to="/search" className="min-w-0 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition-colors hover:border-primary/40 hover:bg-[var(--company-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
                 <BookOpen className="mb-3 text-primary" size={22} /><span className="block text-base font-bold">Papers</span>
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Find source-linked publications and export citations.</span>
               </Link>
-              <Link to="/academics" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition hover:border-primary/40">
+              <Link to="/academics" className="min-w-0 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition-colors hover:border-primary/40 hover:bg-[var(--company-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
                 <Users className="mb-3 text-primary" size={22} /><span className="block text-base font-bold">Academics</span>
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Explore researchers and verified scholarly profiles.</span>
               </Link>
-              <Link to="/find-phd" className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition hover:border-primary/40">
+              <Link to="/find-phd" className="min-w-0 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 transition-colors hover:border-primary/40 hover:bg-[var(--company-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
                 <GraduationCap className="mb-3 text-primary" size={22} /><span className="block text-base font-bold">Find a PhD</span>
                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">Discover doctoral roles and check original listings.</span>
               </Link>
             </div>
-            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left"><GuidedSearch onSearch={runGuidedSearch} /></div>
+            <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left focus-within:border-primary/50"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2" aria-label="Example research searches">
               <span className="text-xs text-muted-foreground">Try an example:</span>
               {[
@@ -487,7 +487,7 @@ export default function PublicDiscovery() {
         )}
 
         {!loading && !error && refined && (
-          <div className="space-y-14">
+          <div className="space-y-8 sm:space-y-12">
             <section className="premium-public-results-banner relative overflow-hidden rounded-[1.5rem] border border-[var(--company-border)] bg-[var(--company-soft)] p-6 sm:p-9">
               <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--company-soft)]/50 blur-3xl" />
               <div className="relative">
@@ -495,7 +495,7 @@ export default function PublicDiscovery() {
                 <h1 className="mt-3 text-3xl font-bold tracking-[-.055em] sm:text-5xl">{initialQuery}</h1>
                 <p className="mt-4 text-xs text-[var(--company-muted)]">{level} · {goal} · {recency.replace('_', ' ')}</p>
                 <div className="mt-5 flex flex-wrap gap-2">{sourceIndexes.map(source => <span key={source} className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-1.5 text-[10px] text-[var(--company-muted)]">{source}</span>)}</div>
-                <p className="mt-4 text-[10px] text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
+                <p className="mt-4 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-xs leading-6 text-[var(--company-muted)]">{data.papers.length} deduplicated papers · {data.researchers.length} researchers · {data.institutions.length} institutions</p>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   <Link
                     to={`/workspace/literature-search?${new URLSearchParams({ q: initialQuery, level, goal, recency }).toString()}`}
@@ -505,12 +505,12 @@ export default function PublicDiscovery() {
                   </Link>
                   <span className="max-w-md text-xs leading-5 text-[var(--company-muted)]">EYRA reruns retrieval for this topic and adds optional AI analysis. EYLO evidence remains accessible even if AI is unavailable.</span>
                 </div>
-                <p className="mt-3 max-w-3xl text-xs leading-5 text-slate-400">Bibliographic records come from external indexes. EYLO does not independently verify peer review, claims, findings, or publication quality. Open the original source before relying on a result.</p>
+                <p className="mt-3 max-w-3xl text-xs leading-5 text-[var(--company-muted)]">Bibliographic records come from external indexes. EYLO does not independently verify peer review, claims, findings, or publication quality. Open the original source before relying on a result.</p>
                 {data.papers.length > 0 && (
                   <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={() => exportCitations('bib')} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]"><Download size={14} /> Export BibTeX</button>
-                    <button type="button" onClick={() => exportCitations('ris')} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-[var(--company-surface)]/10 px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--company-surface)]/20"><Download size={14} /> Export RIS</button>
-                    <span className="text-[11px] text-slate-400">Metadata only. Check author names, publication details and DOI against the source before citing.</span>
+                    <button type="button" onClick={() => exportCitations('bib')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]"><Download size={14} /> Export BibTeX</button>
+                    <button type="button" onClick={() => exportCitations('ris')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-3 py-2 text-xs font-semibold text-[var(--company-muted)] hover:bg-[var(--company-soft)]"><Download size={14} /> Export RIS</button>
+                    <span className="text-xs leading-5 text-[var(--company-muted)]">Metadata only. Check author names, publication details and DOI against the source before citing.</span>
                   </div>
                 )}
               </div>
@@ -527,7 +527,7 @@ export default function PublicDiscovery() {
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
               {data.researchers.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.researchers.map(researcher => (
-                <article key={researcher.id} className="rounded-3xl border border-border bg-card p-5">
+                <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
                   <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Users size={18} /></div>
                   <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
                   <p className="mt-4 text-xs leading-5 text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
@@ -539,7 +539,7 @@ export default function PublicDiscovery() {
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
               {data.institutions.length ? <div className="grid gap-4 md:grid-cols-3">{data.institutions.map(institution => (
-                <article key={institution.id} className="rounded-3xl border border-border bg-card p-6">
+                <article key={institution.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-6">
                   <Building2 className="mb-4 text-primary" size={20} /><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {institution.works_count} works</p><SourceRecordDetails record={institution} label="View institution details" />
                 </article>
               ))}</div> : <EmptyState>No institutions found for this phrase.</EmptyState>}
