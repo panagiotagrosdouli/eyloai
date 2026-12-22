@@ -175,7 +175,7 @@ export default function Landing() {
           id="company-mobile-nav"
           aria-label="Mobile navigation"
           hidden={!menuOpen}
-          className={`${menuOpen ? "grid" : "hidden"} gap-1 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-5 py-4 text-sm font-medium xl:hidden`}
+          className={`${menuOpen ? "grid" : "hidden"} eylo-public-mobile-nav max-h-[65dvh] overflow-y-auto overscroll-contain gap-1 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-5 py-4 text-sm font-medium xl:hidden`}
         >
           <a href="#ecosystem" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Products</a>
           <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Research</Link>
@@ -196,11 +196,11 @@ export default function Landing() {
       <main id="main-content" tabIndex={-1}>
         <section id="about" className="premium-landing-hero overflow-hidden">
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
-            <div className="relative z-10">
+            <div className="relative z-10 min-w-0">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
                 Evidence to action
               </p>
-              <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
+              <h1 className="max-w-[660px] text-[clamp(2.2rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 Your research,
                 <br />
                 all in one place
@@ -375,9 +375,9 @@ export default function Landing() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-[var(--company-border)] px-5 pb-8 pt-12 sm:px-9 lg:px-16">
+      <footer className="eylo-public-footer border-t border-[var(--company-border)] px-5 pb-8 pt-12 sm:px-9 lg:px-16">
         <div className="mx-auto max-w-[1350px]">
-          <div className="grid gap-10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div className="grid gap-8 pb-10 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <Link to="/" aria-label="EYLO home" className="inline-flex">
                 <img
@@ -428,7 +428,7 @@ function FooterGroup({ title, children }) {
   return (
     <nav
       aria-label={title}
-      className="flex flex-col items-start gap-3 text-sm text-[var(--company-muted)]"
+      className="flex min-w-0 flex-col items-start gap-2 text-sm text-[var(--company-muted)]"
     >
       <h2 className="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-[var(--company-muted)]">
         {title}

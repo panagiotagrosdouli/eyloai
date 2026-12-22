@@ -62,3 +62,13 @@
 @media (prefers-reduced-motion: reduce) {
   .eylo-landing-actions > a { transition: none; }
 }
+
+/* Public audit: keep the original company palette and improve narrow layouts. */
+.eylo-public-mobile-nav a { min-height: 2.75rem; overflow-wrap: anywhere; }
+.eylo-public-mobile-nav a:hover, .eylo-public-mobile-nav a:focus-visible { background: var(--company-tint); }
+.eylo-public-footer nav a { display: inline-flex; align-items: center; min-height: 2.75rem; overflow-wrap: anywhere; }
+.eylo-public-footer nav a:hover { color: var(--company-ink); text-decoration: underline; text-underline-offset: .2em; }
+.premium-public-paper-footer { flex-wrap: wrap; gap: .75rem; }
+.premium-public-paper-footer > * { min-width: 0; max-width: 100%; }
+.premium-public-results-banner { overflow-wrap: anywhere; }
+.premium-landing :is(h1,h2,h3) { overflow-wrap: break-word; }
