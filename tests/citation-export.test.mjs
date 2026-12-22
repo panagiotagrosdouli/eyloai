@@ -221,3 +221,19 @@ test('conflicting explicit publication classifications remain generic; aliases a
   assert.match(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/^@article\{/);
   assert.doesNotMatch(toBibTeX([{title:'Study',booktitle:'Collected works',type:'journal-article'}]),/journal = /);
 });
+
+
+test('bibliography exports reject internal hostname variants and cloud credentials', () => {
+  const urls = [
+    'https://eyloai.vercel.app./paper',
+    'https://example.supabase.co./storage/v1/object/public/paper.pdf',
+    'https://example.supabase.co/Storage/v1/object/public/paper.pdf',
+    ...['X-Amz-Security-Token', 'X-Goog-Signature', 'X-Goog-Credential', 'authorization', 'client_secret', 'password'].map(key => 'https://publisher.example/paper?' + key + '=test-secret'),
+  ];
+  for (const url of urls) {
+    assert.equal(publicBibliographyUrl(url), '');
+    assert.doesNotMatch(toBibTeX([{ title: 'Paper', url }]), /url = /);
+    assert.doesNotMatch(toRIS([{ title: 'Paper', url }]), /UR  - /);
+  }
+  assert.equal(publicBibliographyUrl('https://publisher.example/paper?article=123'), 'https://publisher.example/paper?article=123');
+});
