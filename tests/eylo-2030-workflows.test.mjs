@@ -13,7 +13,7 @@ const app = read('../src/App.jsx');
 test('home uses real research and EYRA entry points without simulated completion', () => {
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
-  assert.match(home, /Start researching/);
+  assert.match(home, /<Search size=\{17\} aria-hidden="true" \/> Search/);
   assert.match(home, /Find research funding/);
   assert.match(home, /View all tools/);
   assert.match(home, /profile\?\.tasks/);
@@ -59,7 +59,7 @@ test('review and gap filters preserve explicit evidence records', () => {
   for (const term of ['visiblePapers', 'screeningQuery', 'screeningFilter', 'Filter publication list by status', 'filters change only this list']) {
     assert.ok(review.toLowerCase().includes(term.toLowerCase()), 'review filtering contract: ' + term);
   }
-  for (const term of ['visibleSourcePapers', 'savedPaperQuery', 'savedPaperFilter', 'Search does not discard hidden selections', 'Your selected evidence is preserved']) {
+  for (const term of ['visibleSourcePapers', 'savedPaperQuery', 'savedPaperFilter', 'Search does not discard hidden selections', 'Your selection is preserved']) {
     assert.ok(gaps.includes(term), 'gap evidence filtering contract: ' + term);
   }
 });
