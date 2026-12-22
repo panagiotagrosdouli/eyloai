@@ -1008,7 +1008,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                     Where should we begin?
                   </h3>
                   <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Work through a question, review your sources, or decide what to do next.
+                    Ask a question or review your sources.
                   </p>
                   {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
                 </section>
@@ -1066,7 +1066,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                 </Link>
               </section>
             )}
-            <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground/80">
+            <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground">
               Check original sources before relying on research claims · Enter to send · Shift+Enter for a new line
             </p>
             </div>

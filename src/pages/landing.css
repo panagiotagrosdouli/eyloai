@@ -83,7 +83,7 @@
 .eylo-company-auth svg {
   color: inherit;
 }
-:root.dark .eylo-company-auth a {
+:root.dark .eylo-company-auth a:not(.company-primary) {
   color: var(--company-ink);
 }
 .eylo-company a,
@@ -95,7 +95,7 @@
 .eylo-company button:focus-visible,
 .eylo-company summary:focus-visible,
 .eylo-company [role="tabpanel"]:focus-visible {
-  outline: 2px solid #237eb5;
+  outline: 2px solid var(--company-action);
   outline-offset: 4px;
 }
 .eylo-company nav a:hover {
@@ -117,3 +117,6 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+.eylo-company :is(input, textarea, select):focus-visible { outline: 2px solid var(--company-action); outline-offset: 2px; }
+.eylo-company :is(input, textarea)::placeholder { color: var(--company-muted); opacity: 1; }
