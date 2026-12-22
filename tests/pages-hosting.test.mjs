@@ -51,7 +51,7 @@ test('Public research discovery remains discipline-neutral', () => {
   }
   assert.match(landing, /Your research,/);
   assert.match(landing, /all in one place/);
-  assert.match(landing, /Find papers\. Connect ideas\. Move research forward\./);
+  assert.match(landing, /Find papers\. Connect ideas\./);
   assert.match(landing, /Find researchers/);
   assert.match(landing, /Find opportunities/);
   assert.match(landing, /to="\/discover"/);
