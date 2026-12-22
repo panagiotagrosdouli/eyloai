@@ -56,13 +56,13 @@ function OwnedNotifications({ ownerId }) {
 
   return (
     <div className="eylo-page max-w-4xl">
-      <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <header className="mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-8">
         <div><h1 className="eylo-page-heading">Notifications</h1><p className="text-xs text-muted-foreground">{unreadCount} unread</p></div>
         <button
           type="button"
           onClick={() => monitoringStore.markAllRead(ownerId)}
           disabled={!cacheReady || unreadCount === 0}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-40"
         >
           <CheckCheck size={13} /> Mark all as read
         </button>
@@ -81,7 +81,7 @@ function OwnedNotifications({ ownerId }) {
             type="button"
             aria-pressed={filter === option.id}
             onClick={() => setFilter(option.id)}
-            className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium ${filter === option.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
+            className={`min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${filter === option.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
           >
             {option.label}
           </button>
@@ -99,8 +99,8 @@ function OwnedNotifications({ ownerId }) {
                 aria-label={`Mark ${item.title} as read`}
               >
                 <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{item.priority} · {item.type}</p>
-                <h2 className="mt-1 font-heading font-semibold text-foreground">{item.title}</h2>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">{item.description}</p>
+                <h2 className="mt-1 break-words font-heading font-semibold text-foreground">{item.title}</h2>
+                <p className="mt-2 break-words text-sm leading-6 text-muted-foreground">{item.description}</p>
               </button>
               <div className="flex shrink-0 items-start gap-1">
                 {safeMonitoringSourceUrl(item.sourceUrl) && (
@@ -112,7 +112,7 @@ function OwnedNotifications({ ownerId }) {
                       try { if (!isRadarCacheOwner(localStorage, ownerId)) { event.preventDefault(); return; } } catch { event.preventDefault(); return; }
                       monitoringStore.markNotification(item.id, { read: true }, ownerId);
                     }}
-                    className="rounded-lg p-2 text-primary hover:bg-primary/10"
+                    className="grid min-h-11 min-w-11 place-items-center rounded-lg p-2 text-primary hover:bg-primary/10"
                     aria-label={`Open source for ${item.title}`}
                   >
                     <ExternalLink size={14} />
@@ -121,7 +121,7 @@ function OwnedNotifications({ ownerId }) {
                 <button
                   type="button"
                   onClick={() => monitoringStore.markNotification(item.id, { dismissed: true, read: true }, ownerId)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
                   aria-label={`Dismiss ${item.title}`}
                 >
                   <Trash2 size={14} />
