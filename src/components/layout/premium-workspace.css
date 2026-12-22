@@ -148,3 +148,28 @@
   .premium-eyra-history-disclosure summary { padding-inline:.5rem; }
 }
 @media (prefers-reduced-motion:reduce) { .premium-message { transition:none; } }
+
+/* Navigation refinement using the existing workspace palette. */
+.eylo-premium-shell .premium-sidebar-link:focus-visible,
+.eylo-premium-shell .premium-sidebar-toggle:focus-visible,
+.eylo-premium-shell .premium-mobile-nav a:focus-visible {
+  outline:2px solid hsl(var(--primary)); outline-offset:-2px;
+}
+.eylo-premium-shell .premium-sidebar-eyra {
+  background:hsl(var(--primary)); color:hsl(var(--primary-foreground));
+  margin-bottom:.375rem;
+}
+.eylo-premium-shell .premium-sidebar-eyra:not(:disabled):hover {
+  background:hsl(var(--primary) / .9); color:hsl(var(--primary-foreground));
+}
+.eylo-premium-shell .premium-sidebar-eyra:disabled { opacity:.45; cursor:not-allowed; }
+.eylo-premium-shell .premium-mobile-nav a[aria-current="page"] {
+  background:hsl(var(--primary) / .08); font-weight:650;
+}
+@media (min-width:1024px) {
+  .eylo-premium-shell .premium-sidebar-link { transition:background-color .15s ease,color .15s ease; }
+  .eylo-premium-shell .premium-sidebar-footer { flex-shrink:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .eylo-premium-shell .premium-sidebar-link { transition:none; }
+}
