@@ -55,7 +55,7 @@ test('Funding search does not depend on a fixed-width overlaid submit button', (
 });
 test('Research gap workflow documents the evidence threshold and preserves saving behavior', () => {
   const gaps = readFileSync(new URL('../src/pages/ResearchGaps.jsx', import.meta.url), 'utf8');
-  assert.ok(gaps.includes('Select at least two saved publications'));
+  assert.ok(gaps.includes('Select at least two saved papers'));
   assert.ok(gaps.includes('Find publications'));
   assert.ok(gaps.includes('onClick={() => saveDiscoveredPaper(paper)}'));
   assert.ok(gaps.includes('Create project from this gap'));
