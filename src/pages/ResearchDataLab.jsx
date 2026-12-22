@@ -540,6 +540,21 @@ function OwnedResearchDataLab({ user }) {
 
   const [entryRows, setEntryRows] = useState(() => Array.from({ length: 5 }, () => ['', '', '']));
   const [entryHeaders, setEntryHeaders] = useState(['Variable 1', 'Variable 2', 'Variable 3']);
+  const pasteEntry = event => {
+    const raw = event.clipboardData.getData('text/plain');
+    if (!raw.includes('\t')) return;
+    event.preventDefault();
+    const lines = raw.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'));
+    const width = Math.max(...lines.map(row => row.length));
+    if (lines.length < 2 || lines.length - 1 > Math.min(500, DATA_LAB_LIMITS.rows) || width > Math.min(20, DATA_LAB_LIMITS.columns)) {
+      setError('Paste a header row and up to 500 observations and 20 variables.');
+      return;
+    }
+    if (!window.confirm('Replace the entry table with pasted data? The loaded analysis will remain unchanged until you analyze the new table.')) return;
+    setEntryHeaders(Array.from({ length: width }, (_, i) => lines[0][i] || 'Variable ' + (i + 1)));
+    setEntryRows(lines.slice(1).map(row => Array.from({ length: width }, (_, i) => row[i] || '')));
+    setError('');
+  };
   const analyzeEntry = () => {
     const quote = value => '"' + value.replaceAll('"', '""') + '"';
     const rows = entryRows.filter(row => row.some(value => value.trim()));
@@ -783,6 +798,9 @@ function OwnedResearchDataLab({ user }) {
         <details className="mt-4 rounded-xl border border-border p-4">
           <summary className="cursor-pointer font-semibold">Enter data directly</summary>
           <p className="my-3 text-sm text-muted-foreground">Enter variable names and observations. Empty cells remain missing. Completely empty rows are ignored. Data stays in this browser.</p>
+          <label className="mb-3 block text-sm font-medium">Paste a table from Excel or Sheets (include headers)
+            <textarea rows={2} onPaste={pasteEntry} value="" onChange={() => {}} placeholder="Paste copied cells here" className="mt-1 w-full rounded-lg border border-border bg-background p-2" />
+          </label>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead><tr>{entryHeaders.map((header, col) => <th key={col} className="border border-border p-1"><input aria-label={`Variable ${col + 1} name`} className="w-full min-w-28 bg-background p-2" value={header} onChange={event => setEntryHeaders(old => old.map((value, i) => i === col ? event.target.value : value))} /></th>)}</tr></thead>
