@@ -230,7 +230,7 @@ function OwnedProjects({ user }) {
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">Every research idea, paper and next step in one calm workspace.</p>
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">Organize your research projects.</p>
         </div>
         <button
           onClick={() => setShowNew(true)}

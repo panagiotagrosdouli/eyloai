@@ -82,7 +82,7 @@ function LinearRegression({ dataset, numericColumns, minimumCellSize, confidence
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" aria-labelledby="regression-title">
       <h2 id="regression-title" className="text-lg font-semibold">Linear regression</h2>
-      <p className="mt-1 max-w-4xl text-sm text-muted-foreground">Ordinary least squares with an intercept; choose one outcome and one or more predictors for simple or multiple regression. The model uses complete cases and reports unadjusted coefficient p-values.</p>
+      <p className="mt-1 max-w-4xl text-sm text-muted-foreground">OLS with intercept. Select one outcome and one or more predictors. Complete cases only; coefficient p-values are unadjusted.</p>
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_2fr]">
         <label className="grid content-start gap-1 text-xs font-medium text-muted-foreground">Outcome
           <select aria-label="Regression outcome" value={outcome} onChange={event => chooseOutcome(event.target.value)} disabled={!numericColumns.length} className="min-h-10 rounded-lg border border-border bg-background px-3 text-base sm:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
