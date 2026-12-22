@@ -62,7 +62,7 @@ export default function Contact() {
   return (
     <main className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <PublicHeader />
-      <section className="mx-auto max-w-3xl px-5 py-14 sm:px-8 sm:py-20">
+      <section className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-16">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--company-muted)]">
           EYLO / CONTACT
         </p>
@@ -73,10 +73,10 @@ export default function Contact() {
           Questions about EYLO, your research workflow or a possible
           collaboration? Tell us what you have in mind.
         </p>
-        <div className="mt-10 max-w-2xl rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-5 sm:p-7">
-          <h3 className="text-xl font-semibold text-[var(--company-ink)]">
+        <div className="mt-8 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-5 sm:p-7">
+          <h2 className="text-xl font-semibold text-[var(--company-ink)]">
             Start a conversation
-          </h3>
+          </h2>
           <p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">
             Share your question, tell us about your work or explore how we might
             collaborate.
@@ -197,7 +197,7 @@ export default function Contact() {
             <button
               type="submit"
               disabled={careerStatus.submitting || !contactAvailable}
-              className="inline-flex w-fit items-center gap-2 rounded-xl company-primary px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--company-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl company-primary sm:w-fit px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--company-soft)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {careerStatus.submitting ? "Sending…" : "Send your message"}{" "}
               <ArrowRight size={16} />
