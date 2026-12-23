@@ -1,5 +1,6 @@
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { base44 } from '@/api/base44Client';
@@ -253,6 +254,20 @@ function OwnedProfile({ ownerId }) {
 
         {/* Right — exact activity and achievements */}
         <div className="lg:col-span-2 space-y-5">
+          <section aria-labelledby="academic-identity-heading" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+            <p className="text-xs font-medium text-muted-foreground">Private academic identity</p>
+            <h2 id="academic-identity-heading" className="mt-2 text-2xl font-semibold tracking-tight">{user.full_name || 'Researcher'}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">{[user.organization, user.country].filter(Boolean).join(' · ') || 'Add your academic affiliation and country.'}</p>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <div><h3 className="text-sm font-semibold">Research focus</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{user.bio || 'Add your research focus in Edit profile.'}</p></div>
+              <div><h3 className="text-sm font-semibold">Research interests</h3><div className="mt-2 flex flex-wrap gap-2">{String(user.research_interests || '').split(/[,;\n]/).map(value => value.trim()).filter(Boolean).slice(0, 20).map((value, index) => <span key={index} className="rounded-md border border-border bg-secondary/30 px-2.5 py-1 text-xs break-all">{value}</span>)}</div>{!user.research_interests && <p className="text-sm text-muted-foreground">Add your research interests in Edit profile.</p>}</div>
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-border pt-5">
+              <Link to="/cv-builder" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"><FileText size={16} aria-hidden="true" /> Academic CV</Link>
+              <Link to="/researchers" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium"><Users size={16} aria-hidden="true" /> Find collaborators</Link>
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">This summary uses your saved profile information. It is not a public or institution-verified profile.</p>
+          </section>
           {/* Activity stats */}
           <div><h2 className="text-sm font-semibold text-foreground">Workspace activity</h2><p className="mt-1 text-xs text-muted-foreground">Up to 999 recent records per collection. Unavailable counts are not zero.</p></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
