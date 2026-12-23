@@ -15,25 +15,30 @@ export default function AuthCallback() {
   useEffect(() => {
     let active = true;
 
+    const clearCallbackUrl = () => {
+      if (active && (window.location.search || window.location.hash)) {
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+      }
+    };
+
     const completeAuth = async () => {
       const providerError = searchParams.get('error_description') || searchParams.get('error');
       if (providerError) {
+        clearCallbackUrl();
         if (active) setError('Authentication could not be completed. Please return to sign in and try again.');
         return;
       }
 
       try {
         const result = await getSession();
+        if (!active) return;
+        clearCallbackUrl();
         if (!result.ok) throw result.error;
         if (!result.data) {
           if (active) setError('No active session was found. Please sign in again.');
           return;
         }
 
-        // Remove URL-fragment credentials after the Supabase client has established the session.
-        if (window.location.hash && /(?:access_token|refresh_token)=/.test(window.location.hash)) {
-          window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-        }
         const destination = getSafeRedirect(searchParams.get('from'));
         if (window.opener && !window.opener.closed) {
           window.opener.postMessage({ type: OAUTH_COMPLETE_MESSAGE }, window.location.origin);
@@ -44,6 +49,7 @@ export default function AuthCallback() {
         }
         if (active) navigate(destination, { replace: true });
       } catch {
+        clearCallbackUrl();
         if (active) setError('Authentication could not be completed. Please sign in again.');
       }
     };
