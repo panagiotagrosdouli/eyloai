@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, BriefcaseBusiness, FolderKanban, GraduationCap, Search, UsersRound } from "lucide-react";
+import { ArrowRight, BarChart3, FileText, BookOpen, BriefcaseBusiness, FolderKanban, GraduationCap, Search, UsersRound } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
 
@@ -9,6 +9,9 @@ const entries = [
   { title: "Opportunities", description: "Explore research careers and PhD positions.", path: "/careers", Icon: BriefcaseBusiness, public: true },
   { title: "Workspace", description: "Manage projects, documents and tasks.", path: "/projects", Icon: FolderKanban },
   { title: "Library", description: "Organize your saved research.", path: "/library", Icon: BookOpen },
+  { title: "Writing", description: "Draft and organize academic documents.", path: "/documents/new", Icon: FileText },
+  { title: "Data & Statistics", description: "Enter data, analyze results and explore statistical methods.", path: "/labs/data", Icon: BarChart3 },
+  { title: "Career", description: "Build and review your CV with EYRA.", path: "/cv-builder", Icon: BriefcaseBusiness },
   { title: "Learning", description: "Plan study sessions and practice.", path: "/learn", Icon: GraduationCap },
 ];
 
@@ -20,7 +23,7 @@ export default function ProductEcosystem() {
     <section id="ecosystem" aria-labelledby="ecosystem-heading" className="scroll-mt-24 px-5 py-9 sm:px-9 sm:py-12 lg:px-16">
       <div className="mx-auto max-w-[1350px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="ecosystem-heading" className="text-[clamp(1.7rem,3vw,2.6rem)] font-bold leading-tight tracking-[-.045em]">Explore the EYLO ecosystem.</h2>
+          <h2 id="ecosystem-heading" className="text-[clamp(1.7rem,3vw,2.6rem)] font-bold leading-tight tracking-[-.045em]">Explore the workspace</h2>
           <Link to={signedIn ? "/tools" : "/start"} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold"> {signedIn ? "All tools" : "Find your workflow"} <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -32,7 +35,7 @@ export default function ProductEcosystem() {
             </Link>
           ))}
         </div>
-        {!signedIn && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--company-muted)]"><p>Public search is open. Your workspace needs an account.</p><Link to="/register" className="company-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold">Create a workspace <ArrowRight size={15} aria-hidden="true" /></Link></div>}
+        {!signedIn && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--company-muted)]"><p>Explore public research freely. Sign in to use workspace tools.</p><Link to="/register" className="company-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold">Create a workspace <ArrowRight size={15} aria-hidden="true" /></Link></div>}
       </div>
     </section>
   );
