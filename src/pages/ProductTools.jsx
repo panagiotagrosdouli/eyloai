@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, Gr
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { projectDestination } from "@/lib/product-destinations.mjs";
-import { CATEGORIES, DIRECTORY, directoryGroupOrder, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
+import { CATEGORIES, DIRECTORY, directoryGroupOrder, normalizeNavigationText, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import {
@@ -46,6 +46,29 @@ const CATEGORY_COPY = {
 function ToolDirectory() {
   const { user } = useAuth();
   const [query, setQuery] = useState('');
+  const [interestProfile, setInterestProfile] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setInterestProfile(null);
+    if (!user?.id) return;
+    const owner = user.id;
+    base44.auth.me().then(profile => {
+      if (active && profile?.id === owner) setInterestProfile({ owner, interests: profile.research_interests });
+    }).catch(() => { /* Keep the complete directory available. */ });
+    return () => { active = false; };
+  }, [user?.id]);
+  const interestTools = useMemo(() => {
+    if (interestProfile?.owner !== user?.id || typeof interestProfile?.interests !== 'string') return [];
+    const words = normalizeNavigationText(interestProfile.interests).split(' ');
+    const groups = [
+      { pattern: /^(robot|engineer|mechanic|physics|math|comput|software|ρομποτ|μηχαν|φυσικ|μαθηματ|πληροφορ)/, slugs: ['data-lab','scenario-planner','research-landscape','projects'] },
+      { pattern: /^(medic|clinic|biolog|neuro|health|chem|ιατρ|βιολογ|νευρο|χημ)/, slugs: ['literature-review','data-lab','research-gaps','research-discovery'] },
+      { pattern: /^(law|legal|histor|philosoph|literatur|humanit|νομικ|ιστορ|φιλοσοφ|φιλολογ)/, slugs: ['research-discovery','literature-review','document-editor','knowledge-graph'] },
+      { pattern: /^(econom|business|financ|management|οικονομ|διοικη)/, slugs: ['scenario-planner','data-lab','impact-review','projects'] },
+    ];
+    const slugs = [...new Set(groups.filter(group => words.some(word => group.pattern.test(word))).flatMap(group => group.slugs))];
+    return slugs.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean).slice(0, 8);
+  }, [interestProfile, user?.id]);
   const searchInput = useRef(null);
   const [category, setCategory] = useState('All');
   const [storageFailed, setStorageFailed] = useState(false);
@@ -117,6 +140,10 @@ function ToolDirectory() {
       </div>
       {storageFailed && <p role="status">This device could not save your tool preferences. Changes may be lost when you leave.</p>}
       {showPersonalSections && <div className="mt-8 space-y-8">
+        {interestTools.length > 0 && <section aria-labelledby="interest-tools-heading">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3"><div><h2 id="interest-tools-heading" className="text-lg font-semibold">Suggested for your interests</h2><p className="mt-1 text-xs text-muted-foreground">Based on your profile fields. These are existing general-purpose tools, not discipline-specific simulation engines.</p></div><Link to="/profile" className="text-sm font-medium text-primary">Edit interests</Link></div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{interestTools.map(item => <ToolCard key={`interest:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
+        </section>}
         {recentItems.length > 0 && <section aria-labelledby="recent-tools-heading">
           <div className="mb-3 flex items-baseline justify-between gap-3"><h2 id="recent-tools-heading" className="text-lg font-semibold">Recently opened</h2><p className="text-xs text-muted-foreground">Opened from this directory</p></div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{recentItems.slice(0, 4).map(item => <ToolCard key={`recent:${item.slug}`} item={item} onOpen={openTool} favorite={ownPreferences.favorites.includes(item.slug)} onFavorite={toggleFavorite} />)}</div>
