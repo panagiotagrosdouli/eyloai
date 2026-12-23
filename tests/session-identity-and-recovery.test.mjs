@@ -25,3 +25,14 @@ test('recovery targets only this installation and never accepts credentials or d
   }
   assert.equal(isRecoveryDestination(origin + '/reset-password', origin, '/eyloai/'), false);
 });
+
+test('recovery return paths reject external, ambiguous and control-character redirects', () => {
+  const origin = 'https://example.test';
+  for (const base of ['/', '/eyloai/']) {
+    const target = origin + base + 'reset-password';
+    for (const from of ['https://foreign.test', '//foreign.test', '/\\foreign.test', '/\t/foreign.test', 'projects', '']) {
+      assert.equal(isRecoveryDestination(target + '?from=' + encodeURIComponent(from), origin, base), false);
+    }
+    assert.ok(isRecoveryDestination(target + '?from=' + encodeURIComponent('/projects?tab=notes'), origin, base));
+  }
+});
