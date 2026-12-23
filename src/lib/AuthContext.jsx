@@ -63,6 +63,7 @@ export const AuthProvider = ({ children }) => {
   const initializePromiseRef = useRef(null);
   const authEventVersionRef = useRef(0);
   const activeUserIdRef = useRef(null);
+  const recoveryOwnerRef = useRef(null);
   const cleanupAuthRef = useRef(null);
   const mountedRef = useRef(true);
 
@@ -89,6 +90,16 @@ export const AuthProvider = ({ children }) => {
   // SDK operations can resolve without delivering a separate auth event.
   const applySession = useCallback((session, event) => {
     const nextUserId = session?.user?.id ?? null;
+    if (!nextUserId || recoveryOwnerRef.current !== nextUserId) recoveryOwnerRef.current = null;
+    if (event === 'PASSWORD_RECOVERY' && nextUserId) {
+      recoveryOwnerRef.current = nextUserId;
+      clearPrivateSessionData();
+    }
+    if (recoveryOwnerRef.current) {
+      activeUserIdRef.current = null;
+      setState({ status: 'recovery', user: null, session: null, error: null });
+      return;
+    }
     if (shouldClearPrivateCache(activeUserIdRef.current, nextUserId, event)) {
       clearPrivateSessionData();
     }
@@ -126,6 +137,7 @@ export const AuthProvider = ({ children }) => {
         if (!mountedRef.current) return;
         authEventVersionRef.current += 1;
         activeUserIdRef.current = null;
+        recoveryOwnerRef.current = null;
         clearPrivateSessionData();
         setState({ status: 'anonymous', user: null, session: null, error: null });
       };
@@ -148,7 +160,7 @@ export const AuthProvider = ({ children }) => {
   }, [applySession]);
 
   const initializeAuth = useCallback(async () => {
-    if (state.status === 'authenticated' || state.status === 'anonymous') {
+    if (state.status === 'authenticated' || state.status === 'anonymous' || state.status === 'recovery') {
       return { ok: true, data: state.session };
     }
     if (initializePromiseRef.current) return initializePromiseRef.current;
