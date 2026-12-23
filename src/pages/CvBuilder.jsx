@@ -42,6 +42,44 @@ function OwnedCvBuilder({ owner }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [review, setReview] = useState("");
+  const [sourceText, setSourceText] = useState("");
+  const [sourceBusy, setSourceBusy] = useState(false);
+  const [sourceError, setSourceError] = useState("");
+  const readSource = async (file) => {
+    if (!file || sourceBusy) return;
+    setSourceBusy(true); setSourceError(""); setSourceText("");
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Choose a file smaller than 5 MB.");
+      let extracted = "";
+      if (/\.pdf$/i.test(file.name)) {
+        const pdfjs = await import("pdfjs-dist");
+        const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+        try {
+          const pdf = await task.promise;
+          if (pdf.numPages > 30) throw new Error("Choose a CV with at most 30 pages.");
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            extracted += content.items.map(item => "str" in item ? item.str : "").join(" ") + "\n";
+          }
+        } finally { await task.destroy(); }
+      } else if (/\.docx$/i.test(file.name)) {
+        const { unzipSync, strFromU8 } = await import("fflate");
+        const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: entry => entry.name === "word/document.xml" && entry.originalSize <= 2000000 });
+        if (!entries["word/document.xml"]) throw new Error("Word document text is missing or too large.");
+        const xml = new DOMParser().parseFromString(strFromU8(entries["word/document.xml"]), "application/xml");
+        if (xml.getElementsByTagName("parsererror").length) throw new Error("Invalid Word document.");
+        extracted = Array.from(xml.getElementsByTagNameNS("*", "p")).map(p => Array.from(p.getElementsByTagNameNS("*", "t")).map(t => t.textContent).join("")).join("\n");
+      } else throw new Error("Choose PDF or DOCX.");
+      if (!extracted.trim()) throw new Error("No readable text found. Scanned PDFs require OCR.");
+      if (extracted.length > 24000) throw new Error("CV text exceeds 24,000 characters.");
+      if (ownerRef.current === owner) setSourceText(extracted.trim());
+    } catch (failure) { if (ownerRef.current === owner) setSourceError(failure?.message || "Could not read CV."); }
+    finally { if (ownerRef.current === owner) setSourceBusy(false); }
+  };
+
   const [reviewGoal, setReviewGoal] = useState("general");
   const [targetRole, setTargetRole] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -200,6 +238,14 @@ function OwnedCvBuilder({ owner }) {
       </form>
       <section aria-label="EYRA CV review" className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <h2 className="text-lg font-semibold">Review with EYRA</h2>
+        <label className="block text-sm font-medium">Read an existing CV (PDF or DOCX)
+          <input type="file" accept=".pdf,.docx" className={control} disabled={sourceBusy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readSource(file); }} />
+        </label>
+        {sourceBusy && <p role="status">Reading document locally…</p>}
+        {sourceError && <p role="alert" className="text-sm text-destructive">{sourceError}</p>}
+        {sourceText && <label className="block text-sm font-medium">Extracted text — review and copy relevant details into your CV
+          <textarea className={control} rows={10} value={sourceText} onChange={event => setSourceText(event.target.value)} />
+        </label>}
         <p className="text-sm text-muted-foreground">Send your professional and academic fields to EYRA for feedback. Name, email, location and website fields are excluded; remove sensitive details from free text first. Suggestions do not change your CV automatically.</p>
         <label className="block text-sm font-medium">Review objective
           <select className={control} value={reviewGoal} disabled={reviewBusy} onChange={event => { setReviewGoal(event.target.value); setReview(""); }}>
