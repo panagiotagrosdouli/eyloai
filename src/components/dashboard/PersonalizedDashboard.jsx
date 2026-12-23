@@ -8,6 +8,8 @@ import {
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { describeWorkspaceSourceFailures, loadWorkspaceDashboardSources, workspaceRecordHref, selectDashboardEvents, selectDashboardTasks, buildDashboardFocus } from '@/lib/workspace-dashboard.mjs';
+import { suggestInterestTools } from '@/lib/adaptive-workspace.mjs';
+import { toolHref } from '@/lib/product-directory.mjs';
 import { calendarEventLabel } from '@/lib/calendar-domain.mjs';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 
@@ -83,6 +85,15 @@ export default function PersonalizedDashboard() {
 
 function OwnedDashboard({ ownerId }) {
   const [attempt, setAttempt] = useState(0);
+  const [interestTools, setInterestTools] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setInterestTools([]);
+    base44.auth.me().then(profile => {
+      if (active && profile?.id === ownerId) setInterestTools(suggestInterestTools(profile.research_interests).slice(0, 4));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [ownerId, attempt]);
   /** @type {[Record<string, any[]>, React.Dispatch<React.SetStateAction<Record<string, any[]>>>]} */
   const [data, setData] = useState({});
   const [failed, setFailed] = useState([]);
@@ -152,6 +163,12 @@ function OwnedDashboard({ ownerId }) {
         <button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-9 rounded-lg border border-destructive/30 px-3 text-xs font-semibold">Retry</button>
       </div>}
 
+      {interestTools.length > 0 && <section aria-labelledby="workspace-interests-heading" className="mb-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="workspace-interests-heading" className="text-lg font-semibold">Tools for your interests</h2><Link to="/profile" className="text-sm text-primary">Edit interests</Link></div>
+        <p className="mt-1 text-xs text-muted-foreground">Suggestions based on your profile, not a restriction on available tools.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">{interestTools.map(item => <ItemLink key={item.slug} href={toolHref(item)} title={item.title} detail={item.description} />)}</div>
+        <Link to="/tools" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary">Explore all tools <ArrowRight size={14} /></Link>
+      </section>}
       <section aria-labelledby="workspace-focus-heading" className="mb-5 rounded-2xl border border-primary/20 bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div>
