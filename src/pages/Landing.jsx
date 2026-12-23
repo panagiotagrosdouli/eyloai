@@ -209,6 +209,17 @@ export default function Landing() {
           </div>
         </section>
         <ProductEcosystem />
+        <section aria-labelledby="research-integrity-heading" className="px-5 py-10 sm:px-9 lg:px-16">
+          <div className="mx-auto max-w-[1350px] border-y border-[var(--company-border)] py-8">
+            <p className={tag}>Research integrity</p>
+            <h2 id="research-integrity-heading" className="mt-2 text-2xl font-semibold tracking-tight">Evidence first. Researcher in control.</h2>
+            <div className="mt-6 grid gap-6 md:grid-cols-3">
+              <div><h3 className="font-semibold">Traceable discovery</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Explore publication records and follow available links to original sources.</p><Link to="/discover" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Explore literature <ArrowRight size={15} aria-hidden="true" /></Link></div>
+              <div><h3 className="font-semibold">Transparent analysis</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Inspect your data, choose statistical methods and retain analysis outputs for review.</p><Link to={publicWorkspaceHref("/labs/data", signedIn)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Open Data Lab <ArrowRight size={15} aria-hidden="true" /></Link></div>
+              <div><h3 className="font-semibold">AI with human judgment</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Use EYRA to support your work, not replace source verification or scientific judgment.</p><Link to="/company/vision" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Scope and limitations <ArrowRight size={15} aria-hidden="true" /></Link></div>
+            </div>
+          </div>
+        </section>
         <section id="how-it-works" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-8 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-7 sm:p-12 md:grid-cols-[1.2fr_.8fr] md:items-center">
             <div><p className={tag}>EYRA · AI assistant</p><h2 className="mt-3 text-[clamp(2rem,4vw,3.5rem)] font-semibold leading-tight tracking-tight">Think further with EYRA.</h2><p className="mt-4 max-w-xl text-base leading-7 text-[var(--company-muted)]">Explore research questions, study with a lesson tutor and review your academic or professional CV. You stay in control of your work.</p><Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary + " mt-6"}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link></div>
