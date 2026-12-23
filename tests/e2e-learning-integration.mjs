@@ -567,7 +567,7 @@ try {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ type: 'delta', delta: answer })}\n\ndata: ${JSON.stringify({ type: 'done', text: answer, response_id: 'fixture-response' })}\n\n` });
   });
   await page.reload();
-  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.waitForFunction(() => {
     const viewport = document.querySelector('[aria-label="EYRA conversation"]');
     const heading = viewport?.querySelector('h3');
