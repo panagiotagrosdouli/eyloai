@@ -22,7 +22,7 @@ const audiences = [
   {
     label: "For students",
     icon: GraduationCap,
-    title: "Start with a stronger foundation.",
+    title: "Build your academic foundation.",
     body: "Explore a topic, build a reading list and turn scattered notes into a clearer plan for your next assignment or project.",
     outcome: "From a new subject to a focused starting point.",
     destination: "/learn",
@@ -31,7 +31,7 @@ const audiences = [
   {
     label: "For academics",
     icon: UsersRound,
-    title: "Keep ideas and evidence connected.",
+    title: "Connect teaching, scholarship and research.",
     body: "Bring literature, teaching preparation and project planning into a more coherent research workflow.",
     outcome: "From a collection of sources to a useful body of work.",
     destination: "/library",
@@ -40,7 +40,7 @@ const audiences = [
   {
     label: "For researchers",
     icon: FlaskConical,
-    title: "Move the question forward.",
+    title: "Advance your next research question.",
     body: "Find relevant work, explore the people behind it and organize the evidence and tasks around your research question.",
     outcome: "From discovery to a considered next step.",
     destination: "/projects",
@@ -164,7 +164,7 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10 min-w-0">
               <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
-                Research · Learning · AI
+                Research · Learning · Collaboration
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.2rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 A workspace for
@@ -173,7 +173,7 @@ export default function Landing() {
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
-                Discover research, develop your ideas and work with EYRA — in one connected workspace.
+                Discover scientific literature, connect with researchers and advance your work with EYRA — across disciplines, institutions and borders.
               </p>
               <p className="sr-only">
                 Explore evidence and organize your research.
@@ -201,6 +201,13 @@ export default function Landing() {
             <div className="premium-landing-preview"><LandingPreview /><p className="premium-preview-caption">Interactive product walkthrough · illustrative, not your saved workspace</p></div>
           </div>
         </section>
+        <section aria-label="Global research discovery" className="border-b border-[var(--company-border)] px-5 py-7 sm:px-9 lg:px-16">
+          <div className="mx-auto grid max-w-[1350px] gap-4 md:grid-cols-[1.2fr_1fr_1fr] md:items-center">
+            <div><p className={tag}>Across disciplines and borders</p><h2 className="mt-2 text-xl font-semibold tracking-tight">Find your next research connection.</h2></div>
+            <Link to="/academics" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><UsersRound size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">Discover researchers</strong><span className="text-xs text-[var(--company-muted)]">Explore authors and their research.</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to="/careers" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><GraduationCap size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">Explore opportunities</strong><span className="text-xs text-[var(--company-muted)]">Find academic and research positions.</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
+        </section>
         <ProductEcosystem />
         <section id="how-it-works" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-8 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-7 sm:p-12 md:grid-cols-[1.2fr_.8fr] md:items-center">
@@ -210,7 +217,7 @@ export default function Landing() {
         </section>
         <section id="why-eylo" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div id="who-its-for" className="mx-auto max-w-[1350px]">
-            <h2 className="text-2xl font-semibold tracking-tight">Built for every stage of research.</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">For the global academic community.</h2>
             <div className="mt-5 grid gap-3 md:grid-cols-3">{audiences.map(({label, icon: Icon, title, destination, action}) => <Link key={label} to={publicWorkspaceHref(destination, signedIn)} className="eylo-landing-feature rounded-2xl border border-[var(--company-border)] p-6"><Icon size={24} aria-hidden="true" /><p className="mt-4 text-sm font-semibold">{label}</p><h3 className="mt-2 text-xl font-semibold">{title}</h3><span className="mt-4 inline-flex items-center gap-2 text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
           </div>
         </section>
@@ -248,7 +255,7 @@ export default function Landing() {
                 Make room for your next idea.
               </h2>
               <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--company-muted)]">
-                Explore without an account.
+                Explore research and discover potential collaborators without an account.
               </p>
             </div>
             <Link to="/discover" className={primary}>
@@ -300,7 +307,7 @@ export default function Landing() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] pt-6 text-xs text-[var(--company-muted)]">
             <p>© {new Date().getFullYear()} EYLO</p>
-            <p>For curious minds. Across disciplines.</p>
+            <p>Where knowledge moves forward.</p>
           </div>
         </div>
       </footer>
