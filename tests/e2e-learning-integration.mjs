@@ -567,7 +567,7 @@ try {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ type: 'delta', delta: answer })}\n\ndata: ${JSON.stringify({ type: 'done', text: answer, response_id: 'fixture-response' })}\n\n` });
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Ask EYRA', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.waitForFunction(() => {
     const viewport = document.querySelector('[aria-label="EYRA conversation"]');
     const heading = viewport?.querySelector('h3');
@@ -678,7 +678,7 @@ try {
   assert.equal(tables.eyra_conversations.length, 0);
   assert.equal(tables.eyra_messages.length, 0);
   await page.reload();
-  await page.getByRole('button', { name: 'Ask EYRA', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.getByText('History & tools', { exact: true }).click();
   await page.getByText(answer, { exact: true }).waitFor({ state: 'detached' });
   console.log('PASS fixture: ambiguous snapshot save retries the same UUID, private export and confirmed cascade deletion; cancelled deletion leaves records unchanged.');
@@ -690,7 +690,7 @@ try {
   });
   await page.route(`${supabaseUrl}/rest/v1/eyra_conversations**`, cloudSchemaMissing);
   await page.goto(`${origin}/home`);
-  await page.locator('button[title="Ask EYRA"]').click();
+  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.getByText('History & tools', { exact: true }).click();
   const cloudNotice = page.getByRole('status', { name: 'Cloud conversation history' });
   await cloudNotice.getByText(/Cloud conversation saving is not activated here/).waitFor();
