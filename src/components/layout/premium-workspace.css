@@ -216,3 +216,36 @@
 @media (prefers-reduced-motion:reduce) {
   .eylo-premium-shell .premium-quick-action { transition: none; }
 }
+
+
+/* Unified workspace foundation: shared across authenticated tool routes. */
+.eylo-app-canvas.eylo-premium-shell {
+  --premium-sidebar-surface: #f8fafc;
+  --premium-sidebar-active: #e7eff7;
+  --premium-panel-radius: .875rem;
+  --premium-elevation: 0 1px 2px hsl(var(--foreground) / .04);
+}
+:root.dark .eylo-app-canvas.eylo-premium-shell {
+  --premium-sidebar-surface: #101b2b;
+  --premium-sidebar-active: #233d59;
+}
+.eylo-premium-shell .eylo-page-heading { letter-spacing: -.035em; }
+.eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) {
+  max-width: 100%;
+}
+.eylo-premium-shell .eylo-page :where(input,textarea,select,button,a):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.eylo-premium-shell .eylo-page :where(textarea) { line-height: 1.65; }
+.eylo-premium-shell .eylo-page :where(p,li) { overflow-wrap: anywhere; }
+.eylo-premium-shell .eylo-page :where(thead th) { background: hsl(var(--muted) / .45); }
+.eylo-premium-shell .eylo-page :where(tbody tr:hover) { background: hsl(var(--muted) / .22); }
+.eylo-premium-shell .premium-main { isolation: isolate; }
+@media (min-width:1024px) {
+  .eylo-premium-shell .premium-sidebar-link { font-weight: 500; }
+  .eylo-premium-shell .premium-sidebar-caption { font-size: .6875rem; }
+}
+@media (max-width:639px) {
+  .eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { font-size: 1rem; }
+}
