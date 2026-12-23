@@ -5,7 +5,7 @@ import { stripAppBase } from './routePaths.js';
 export function isRecoveryLink(location, base) {
   if (!location || stripAppBase(location.pathname, base).replace(/\/$/, '') !== '/reset-password') return false;
   const query = new URLSearchParams(location.search);
-  const fragment = new URLSearchParams(location.hash.slice(1));
+  const fragment = new URLSearchParams((location.hash || '').slice(1));
   return ['type', 'access_token', 'refresh_token'].every(key =>
     !query.has(key) && fragment.getAll(key).length === 1 && fragment.get(key).trim())
     && fragment.get('type') === 'recovery';
@@ -28,6 +28,9 @@ export async function recoveryOwner(client) {
   const { data, error } = await client.auth.getSession();
   const session = data?.session;
   const id = session?.user?.id;
-  return !error && typeof id === 'string' && id.trim() && session.access_token
-    ? id : null;
+  const token = session?.access_token;
+  if (error || typeof id !== 'string' || !id.trim() || id.trim() !== id
+    || typeof token !== 'string' || !token.trim()) return null;
+  const verified = await client.auth.getUser(token);
+  return !verified.error && verified.data?.user?.id === id ? id : null;
 }
