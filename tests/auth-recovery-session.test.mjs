@@ -37,7 +37,18 @@ test('memory-only recovery client cannot adopt an existing browser login', async
   assert.equal(await recoveryOwner(client), null);
   assert.equal(await recoveryOwner(null), null);
   const data = { session: { user: { id: 'alice' }, access_token: 'fixture' } };
-  const mock = error => ({ auth: { getSession: async () => ({ data, error }) } });
+  const mock = error => ({ auth: { getSession: async () => ({ data, error }), getUser: async () => ({ data: { user: { id: 'alice' } }, error: null }) } });
   assert.equal(await recoveryOwner(mock(null)), 'alice');
   assert.equal(await recoveryOwner(mock(Error('rejected'))), null);
+});
+
+test('recovery owner must match the server-verified token identity', async () => {
+  const session = { user: { id: 'alice' }, access_token: 'fixture' };
+  const client = (user, error = null) => ({ auth: {
+    getSession: async () => ({ data: { session }, error: null }),
+    getUser: async token => { assert.equal(token, 'fixture'); return { data: { user }, error }; },
+  } });
+  assert.equal(await recoveryOwner(client({ id: 'alice' })), 'alice');
+  assert.equal(await recoveryOwner(client({ id: 'bob' })), null);
+  assert.equal(await recoveryOwner(client(null, Error('rejected'))), null);
 });
