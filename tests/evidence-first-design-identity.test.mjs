@@ -10,7 +10,7 @@ test('EYLO has a recognisable research trail rather than an AI-only promise', ()
   assert.match(landing,/A workspace for/);
   assert.match(landing,/curious minds/);
   assert.match(landing,/Discover research, develop your ideas/);
-  assert.match(landing,/\/academics/);
+  assert.match(read('components/marketing/ProductEcosystem.jsx'), /title: "Researchers"[^\n]*path: "\/academics"/);
   assert.match(landing,/to="\/careers"/);
   assert.match(landing,/Open EYRA/);
   assert.match(landing,/Open workspace/);
