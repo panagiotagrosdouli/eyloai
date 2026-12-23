@@ -170,7 +170,7 @@ try {
   }
   for (const heading of [
     "Find your next research connection.",
-    "Find your workflow",
+    "Explore the workspace",
     "Evidence first. Researcher in control.",
     "Think further with EYRA.",
     "For the global academic community.",
@@ -187,6 +187,9 @@ try {
     ["Opportunities", "/careers"],
     ["Workspace", "/register?from=%2Fprojects"],
     ["Library", "/register?from=%2Flibrary"],
+    ["Writing", "/register?from=%2Fdocuments%2Fnew"],
+    ["Data & Statistics", "/register?from=%2Flabs%2Fdata"],
+    ["Career", "/register?from=%2Fcv-builder"],
     ["Learning", "/register?from=%2Flearn"],
   ];
   for (const [title, destination] of productLinks) {
@@ -194,7 +197,7 @@ try {
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
   }
-  assert.equal(await ecosystem.getByRole("link").count(), 8);
+  assert.equal(await ecosystem.getByRole("link").count(), 11);
   assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
   assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
   assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);
