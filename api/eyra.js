@@ -389,7 +389,6 @@ export default async function handler(request, response) {
       console.warn('EYRA generation did not complete', {
         status: result.status,
         reason: result.incomplete_details?.reason || result.error?.code || 'unknown',
-        responseId: result.id,
       });
       await releaseUsage(reservation);
       reservation = null;
@@ -649,7 +648,7 @@ export default async function handler(request, response) {
       try {
         data = JSON.parse(text);
       } catch {
-        console.error('EYRA structured response was not valid JSON', { responseId: result.id });
+        console.error('EYRA structured response was not valid JSON');
         if (actionResults.length) return response.status(502).json({
           error: 'A project or Library action ran, but EYRA returned invalid final JSON.',
           code: 'TOOL_FOLLOWUP_INVALID', actions: actionResults,
@@ -659,7 +658,7 @@ export default async function handler(request, response) {
         return response.status(502).json({ error: 'EYRA returned an invalid structured response.', code: 'EYRA_SCHEMA_MISMATCH' });
       }
       if (!matchesEyraResponseSchema(data, responseSchema)) {
-        console.error('EYRA structured response failed the requested schema', { responseId: result.id });
+        console.error('EYRA structured response failed the requested schema');
         if (actionResults.length) return response.status(502).json({
           error: 'A project or Library action ran, but EYRA returned an inconsistent final response.',
           code: 'TOOL_FOLLOWUP_INVALID', actions: actionResults,
