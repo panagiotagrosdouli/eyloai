@@ -5,15 +5,15 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 
 test('EYLO has a recognisable research trail rather than an AI-only promise', () => {
   const landing = read('pages/Landing.jsx');
-  assert.match(landing,/Evidence to action/);
-  assert.match(landing,/EvidenceJourneyNav/);
-  assert.match(landing,/Your research,/);
-  assert.match(landing,/all in one place/);
-  assert.match(landing,/Find papers\. Connect ideas\./);
-  assert.match(landing,/Find researchers/);
-  assert.match(landing,/Find opportunities/);
+  assert.match(landing,/Research · Learning · AI/);
+  assert.match(landing,/ProductEcosystem/);
+  assert.match(landing,/A workspace for/);
+  assert.match(landing,/curious minds/);
+  assert.match(landing,/Discover research, develop your ideas/);
+  assert.match(landing,/\/academics/);
+  assert.match(landing,/to="\/careers"/);
   assert.match(landing,/Open EYRA/);
-  assert.match(landing,/Create a workspace/);
+  assert.match(landing,/Open workspace/);
   assert.doesNotMatch(landing,/A better way to\s*\n\s*<br \/>/);
 });
 
