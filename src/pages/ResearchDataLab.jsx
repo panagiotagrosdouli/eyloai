@@ -817,6 +817,21 @@ function OwnedResearchDataLab({ user }) {
         )}
       </section>
 
+      {dataset && !loading && <details className="mb-5 rounded-2xl border border-border bg-card p-5">
+        <summary className="cursor-pointer text-sm font-semibold">Study design &amp; statistical method guide</summary>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">Choose a method from the research design, outcome scale and assumptions, not from the smallest p-value. These are starting points, not automated recommendations.</p>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          {[
+            ['Two independent groups', 'Independent t-test for means under appropriate assumptions; Mann–Whitney for rank-based distribution comparisons.'],
+            ['Paired measurements', 'Paired t-test for mean differences; Wilcoxon signed-rank when its assumptions are appropriate.'],
+            ['Three or more independent groups', 'ANOVA or Welch ANOVA for means; Kruskal–Wallis for rank-based comparisons. Plan multiplicity-adjusted follow-ups.'],
+            ['Continuous outcome and predictors', 'Linear regression; assess functional form, residuals, independence and influential observations.'],
+            ['Binary outcome', 'Logistic regression; assess sample adequacy, separation and model specification.'],
+            ['Planning a study', 'Define the primary outcome, meaningful effect, sampling design, power and missing-data strategy before analysis.'],
+          ].map(([label, guidance]) => <div key={label} className="rounded-xl border border-border p-3"><dt className="text-sm font-semibold">{label}</dt><dd className="mt-1 text-xs leading-5 text-muted-foreground">{guidance}</dd></div>)}
+        </dl>
+        <p className="mt-4 text-xs text-muted-foreground">Clustered, repeated-measures, censored and complex survey data may require specialized models beyond these simple tests. Report effect estimates, uncertainty, exclusions and assumptions.</p>
+      </details>}
       {dataset && !loading && fileDigest && <ResearchNotebookExport key={datasetRevision} sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
       <ResearchPowerPlanner />
       <ResearchAllocationPlanner />
