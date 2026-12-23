@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { withAuthRequestDeadline } from "@/lib/auth/authRequestDeadline.mjs";
+import { recoveryOwner } from "@/lib/auth/recoverySession.mjs";
+import { passwordRecoveryClient, discardPasswordRecovery } from "@/lib/supabaseClient";
 import { Link, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,6 +18,20 @@ export default function ResetPassword() {
   const { updatePassword } = useAuth();
   const [searchParams] = useSearchParams();
   const [formError, setFormError] = useState("");
+  const [linkStatus, setLinkStatus] = useState("checking");
+  useEffect(() => {
+    let active = true;
+    const client = passwordRecoveryClient;
+    void withAuthRequestDeadline(() => recoveryOwner(client)).then(owner => {
+      if (active) setLinkStatus(owner ? "valid" : "expired");
+    }).catch(() => {
+      if (active) setLinkStatus("expired");
+    });
+    return () => {
+      active = false;
+      if (!/\/reset-password\/?$/.test(window.location.pathname)) discardPasswordRecovery();
+    };
+  }, []);
   const [done, setDone] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(resetPasswordSchema),
@@ -39,6 +56,21 @@ export default function ResetPassword() {
       setFormError("The account service could not be reached. Check your connection and retry.");
     }
   };
+
+  if (linkStatus !== "valid") {
+    return (
+      <AuthLayout icon={Lock} title="Recover workspace access" subtitle="Use the link sent to your email.">
+        {linkStatus === "checking" ? <p role="status">Verifying recovery link...</p> : (
+          <div role="alert">
+            <p>This recovery link is missing, invalid or expired.</p>
+            <Link to={`/forgot-password${destination === "/home" ? "" : `?from=${encodeURIComponent(destination)}`}`} className="font-medium text-[var(--company-action)] underline">
+              Request a new link
+            </Link>
+          </div>
+        )}
+      </AuthLayout>
+    );
+  }
 
   if (done) {
     return (

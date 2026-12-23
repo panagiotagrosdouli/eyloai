@@ -1,4 +1,5 @@
-import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
+import { recoveryOwner } from '@/lib/auth/recoverySession.mjs';
+import { getUsableSession, requireSupabase, passwordRecoveryClient, discardPasswordRecovery } from '@/lib/supabaseClient';
 import { hasAuthenticatedSignIn, hasRegistrationReceipt } from '@/lib/auth/sessionContract';
 import { isRecoveryDestination } from '@/lib/auth/sessionVerification.mjs';
 import { withAuthRequestDeadline } from '@/lib/auth/authRequestDeadline.mjs';
@@ -132,9 +133,13 @@ export async function resetPassword(email, redirectTo) {
 
 export async function updatePassword(password) {
   try {
-    const client = requireSupabase();
+    const client = passwordRecoveryClient;
+    const owner = await withAuthRequestDeadline(() => recoveryOwner(client));
+    if (!owner || client !== passwordRecoveryClient) return fail(createAppError(AppErrorCode.EXPIRED_RECOVERY_LINK));
     const { data, error } = await withAuthRequestDeadline(() => client.auth.updateUser({ password }));
     if (error) return fail(mapSupabaseError(error));
+    discardPasswordRecovery();
+    if (data?.user?.id !== owner) return fail(createAppError(AppErrorCode.SERVICE_UNAVAILABLE));
     return ok(data);
   } catch (error) {
     return fail(serviceException(error));
