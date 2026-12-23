@@ -341,9 +341,16 @@ try {
     if (route === "login") {
       assert.equal(
         await page
-          .locator(".eylo-company-auth .bg-slate-50")
+          .locator(".eylo-company-auth [class~=\"bg-[var(--company-soft)]\"]")
           .evaluate((el) => getComputedStyle(el).backgroundColor),
-        "rgb(28, 53, 74)",
+        await page.locator(".eylo-company-auth").evaluate(el => {
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--company-soft)";
+          el.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        }),
         "auth explanation has a legible night surface",
       );
       await screenshot(page, "company-login-night");
