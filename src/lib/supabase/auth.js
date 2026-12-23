@@ -1,5 +1,5 @@
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
-import { hasAuthenticatedSignIn } from '@/lib/auth/sessionContract';
+import { hasAuthenticatedSignIn, hasRegistrationReceipt } from '@/lib/auth/sessionContract';
 import { isRecoveryDestination } from '@/lib/auth/sessionVerification.mjs';
 import { withAuthRequestDeadline } from '@/lib/auth/authRequestDeadline.mjs';
 import { createAppError, AppErrorCode, mapSupabaseError } from './errors';
@@ -48,6 +48,7 @@ export async function signUp(email, password, options = {}) {
       },
     }));
     if (error) return fail(mapSupabaseError(error));
+    if (!hasRegistrationReceipt(data)) return fail(createAppError(AppErrorCode.SERVICE_UNAVAILABLE));
     return ok(data);
   } catch (error) {
     return fail(serviceException(error));
