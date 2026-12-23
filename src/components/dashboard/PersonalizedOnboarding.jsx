@@ -22,6 +22,7 @@ export default function PersonalizedOnboarding() {
   const [loading, setLoading] = useState(true);
   const [userType, setUserType] = useState('');
   const [goalTitle, setGoalTitle] = useState('');
+  const [interests, setInterests] = useState('');
   const [goalArea, setGoalArea] = useState('research');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,7 +35,7 @@ export default function PersonalizedOnboarding() {
     const request = ++generation.current;
     ownerRef.current = ownerId;
     busyRef.current = false;
-    setVisible(false); setLoading(Boolean(ownerId)); setUserType(''); setGoalTitle(''); setGoalArea('research'); setBusy(false); setError(''); setNotice(''); setGoalConfirmed(false); setProfileReady(false);
+    setVisible(false); setLoading(Boolean(ownerId)); setUserType(''); setInterests(''); setGoalTitle(''); setGoalArea('research'); setBusy(false); setError(''); setNotice(''); setGoalConfirmed(false); setProfileReady(false);
     if (!ownerId) return undefined;
     let active = true;
     const cancelled = () => !active || request !== generation.current;
@@ -48,6 +49,7 @@ export default function PersonalizedOnboarding() {
       const completed = Boolean(profile?.onboarding_completed_at || profile?.user_type);
       setVisible(!completed);
       setUserType(profile?.user_type || '');
+      setInterests(typeof profile?.research_interests === 'string' ? profile.research_interests : '');
     }).catch(() => {
       if (!cancelled()) { setVisible(true); setError('Your profile could not be checked. Retry or skip onboarding.'); }
     }).finally(() => { if (!cancelled()) setLoading(false); });
@@ -98,7 +100,7 @@ export default function PersonalizedOnboarding() {
         ownerId: requestOwner, userType, completedAt, isCurrent,
         saveGoal: title && !confirmedGoal ? () => saveOnboardingGoal({ title, area: goalArea }, requestOwner) : null,
         onGoalConfirmed: () => { confirmedGoal = true; setGoalConfirmed(true); },
-        saveProfile: options => base44.auth.updateMe({ user_type: userType, onboarding_completed_at: completedAt }, options),
+        saveProfile: options => base44.auth.updateMe({ user_type: userType, ...(interests.trim() ? { research_interests: interests.trim() } : {}), onboarding_completed_at: completedAt }, options),
       });
       if (!isCurrent()) return;
       setVisible(false);
@@ -129,6 +131,10 @@ export default function PersonalizedOnboarding() {
             <option value="">Choose a role</option>
             {USER_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+        </label>
+        <label className="block text-sm font-medium md:col-span-2">What do you study or work on? <span className="font-normal text-muted-foreground">(optional)</span>
+          <input value={interests} maxLength={500} onChange={event => setInterests(event.target.value)} disabled={busy} placeholder="For example, robotics, neuroscience, architecture" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">Add multiple fields or interests, separated by commas. You can edit them in Profile.</span>
         </label>
         <label className="block text-sm font-medium md:col-span-2">First goal <span className="font-normal text-muted-foreground">(optional)</span>
           <input value={goalTitle} maxLength={160} onChange={event => setGoalTitle(event.target.value)} disabled={busy || goalConfirmed} placeholder="For example, finish my literature review" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
