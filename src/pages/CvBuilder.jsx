@@ -55,7 +55,7 @@ function OwnedCvBuilder({ owner }) {
         const pdfjs = await import("pdfjs-dist");
         const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-        const task = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+        const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
         try {
           const pdf = await task.promise;
           if (pdf.numPages > 30) throw new Error("Choose a CV with at most 30 pages.");
