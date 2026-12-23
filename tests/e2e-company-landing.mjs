@@ -341,7 +341,7 @@ try {
     if (route === "login") {
       assert.equal(
         await page
-          .locator(".eylo-company-auth [class~=\"bg-[var(--company-soft)]\"]")
+          .locator(".eylo-company-auth .eylo-auth-card div").filter({ hasText: /^Use your password or request/ }).and(page.locator('[class~="bg-[var(--company-soft)]"]'))
           .evaluate((el) => getComputedStyle(el).backgroundColor),
         await page.locator(".eylo-company-auth").evaluate(el => {
           const probe = document.createElement("span");
