@@ -184,3 +184,24 @@ test('EYRA labels a provider 429 as rate limited only for its explicit machine c
   assert.equal(response.payload.code, 'OPENAI_RATE_LIMITED');
   assert.deepEqual(events, ['reserved', 'provider', 'released']);
 });
+
+
+test('invalid structured replies refund exactly once without logging upstream identifiers or content', async t => {
+  process.env.OPENAI_API_KEY = 'sk-test-placeholder-only';
+  const logs = t.mock.method(console, 'error', () => {});
+  for (const text of ['private-body', '{"wrong":"private-body"}']) {
+    const events = mockServices(() => Response.json({
+      id: 'private-provider-id', status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
+    }));
+    const req = request();
+    req.body.response_json_schema = { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] };
+    const response = responseMock();
+    await handler(req, response);
+    assert.equal(response.statusCode, 502);
+    assert.equal(response.payload.code, 'EYRA_SCHEMA_MISMATCH');
+    assert.deepEqual(events, ['reserved', 'provider', 'released']);
+    assert.doesNotMatch(JSON.stringify(response.payload), /private-/);
+  }
+  assert.doesNotMatch(JSON.stringify(logs.mock.calls.map(call => call.arguments)), /private-/);
+});
