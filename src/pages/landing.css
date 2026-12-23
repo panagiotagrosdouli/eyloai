@@ -120,3 +120,37 @@
 
 .eylo-company :is(input, textarea, select):focus-visible { outline: 2px solid var(--company-action); outline-offset: 2px; }
 .eylo-company :is(input, textarea)::placeholder { color: var(--company-muted); opacity: 1; }
+
+/* Editorial homepage: a quiet research canvas, with the existing EYLO palette. */
+.premium-landing .premium-landing-hero {
+  background: radial-gradient(ellipse at 86% 30%, var(--company-tint), transparent 58%), var(--company-surface);
+  border-bottom: 1px solid var(--company-border);
+}
+.premium-landing .premium-landing-hero > div { padding-block: clamp(2.5rem, 6vw, 6rem); }
+.premium-landing .premium-landing-hero h1 { font-size: clamp(2.75rem, 5.2vw, 5.35rem); letter-spacing: -.065em; line-height: 1.02; }
+.premium-landing .premium-landing-hero h1 + p { max-width: 32rem; line-height: 1.65; }
+.premium-landing .premium-landing-preview { min-width: 0; border-radius: 1.5rem; box-shadow: 0 24px 64px -32px #102b4950; }
+.premium-landing .eylo-landing-search > div { box-shadow: 0 8px 24px -16px #102b4950; }
+.premium-landing #ecosystem { padding-block: clamp(3rem, 6vw, 6rem); }
+.premium-landing #ecosystem a.group { min-height: 8rem; padding: 1.25rem; align-items: flex-start; transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
+.premium-landing #ecosystem a.group:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -22px #102b4970; }
+.premium-landing #ecosystem a.group > span:first-child { width: 3rem; height: 3rem; border-radius: .85rem; }
+.premium-landing #ecosystem a.group > svg { align-self: center; }
+.premium-landing #how-it-works > div { position: relative; overflow: hidden; background: linear-gradient(125deg, var(--company-soft), var(--company-tint)); }
+.premium-landing #how-it-works h2 { text-wrap: balance; }
+.premium-landing #why-eylo { padding-block: clamp(3rem, 5vw, 5rem); }
+.premium-landing #why-eylo .eylo-landing-feature { background: var(--company-surface); transition: background .18s ease, border-color .18s ease; }
+.premium-landing #why-eylo .eylo-landing-feature:hover { background: var(--company-soft); border-color: var(--company-muted); }
+.premium-landing #why-eylo .eylo-landing-feature > svg { color: var(--company-action); }
+.premium-landing #getting-started details { transition: border-color .18s ease; }
+.premium-landing #getting-started details[open] { border-color: var(--company-muted); }
+.premium-landing .eylo-public-footer { background: var(--company-soft); }
+@media (max-width: 639px) {
+  .premium-landing .premium-landing-hero h1 { font-size: clamp(2.5rem, 10vw, 3.5rem); }
+  .premium-landing .premium-landing-hero > div { padding-block: 2rem; }
+  .premium-landing #ecosystem a.group { min-height: 6rem; padding: 1rem; }
+  .premium-landing .premium-landing-preview { border-radius: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-landing #ecosystem a.group:hover { transform: none; }
+}
