@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "source": "Remotive",
   "source_url": "https://remotive.com/remote-jobs/api",
-  "retrieved_at": "2026-12-22T12:40:30.510Z",
+  "retrieved_at": "2026-12-23T12:17:23.134Z",
   "provider_delay_hours": 24,
   "items": [
     {
@@ -242,26 +242,6 @@
         "europe",
         "usa",
         "other"
-      ]
-    },
-    {
-      "id": "remotive-2091212",
-      "title": "Produktspezialist:in (German-speaking)",
-      "organization": "Creative Force",
-      "country": "Europe, EMEA, Germany, European timezones",
-      "description": "You know SaaS. You like helping people get it right. And you'd rather have a real conversation than a hard sell. Do you speak German natively and want to help organisations get the most from a world-class SaaS platform? Then this might be the role you're looking for. Join a lean-by-design, globally recognised B2B SaaS company as the German-speaking specialist for our DACH+ markets. No cold calling, no quotas — just meaningful conversations that help interested people discover how our software makes their work easier, then supporting them brilliantly once they're on board. You won't be opening the market alone. Our marketing team already brings in German-speaking interest, and our experienced English-speaking sales colleagues handle these leads well. Your edge is simple and valuable: when a German-speaking prospect wants a demo auf Deutsch , or a new client wants onboarding and support in their own language, you're the person who makes that feel effortless — gründlich, verlässlich und auf den Punkt. Join our Rebel Alliance We're a diverse, remote crew that takes the work seriously without taking ourselves too seriously. You'll be a valued member of our global Client Success team, we",
-      "salary": "",
-      "category": "Customer Service",
-      "job_type": "full_time",
-      "published_at": "2026-11-25T11:26:35",
-      "deadline": "",
-      "source": "Remotive",
-      "source_url": "https://remotive.com/remote-jobs/customer-service/produktspezialist-in-german-speaking-2091212",
-      "work_arrangement": "Remote",
-      "review_flags": [],
-      "location_scope": "restricted",
-      "eligible_regions": [
-        "europe"
       ]
     },
     {
