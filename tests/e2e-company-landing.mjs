@@ -169,11 +169,12 @@ try {
     }
   }
   for (const heading of [
-    "Find it. Think it through. Move it forward.",
-    "Explore the EYLO ecosystem.",
-    "Your research keeps its thread.",
-    "Students. Academics. Researchers.",
-    "Start exploring. Keep moving.",
+    "Find your next research connection.",
+    "Find your workflow",
+    "Evidence first. Researcher in control.",
+    "Think further with EYRA.",
+    "For the global academic community.",
+    "Make room for your next idea.",
   ])
     assert.ok(
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
