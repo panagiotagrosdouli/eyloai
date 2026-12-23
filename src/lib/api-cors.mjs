@@ -19,7 +19,8 @@ export function isAllowedBrowserOrigin(origin, requestHost = '') {
   const parsed = parseOrigin(origin);
   if (!parsed) return false;
   if (PUBLIC_ORIGINS.has(parsed.origin)) return true;
-  return Boolean(requestHost && parsed.host.toLowerCase() === String(requestHost).toLowerCase());
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+  return Boolean((parsed.protocol === 'https:' || local) && requestHost && parsed.host.toLowerCase() === String(requestHost).toLowerCase());
 }
 
 export function applyCors(request, response, methods = ['GET']) {
