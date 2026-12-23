@@ -18,7 +18,7 @@ test('every visitor can find public discovery and key routes from the homepage a
  const landing=source('pages/Landing.jsx'),notFound=source('lib/PageNotFound.jsx');
  assert.match(landing,/aria-label="Company navigation"/);
  for(const label of ['Products','Research','Opportunities','Company','Pricing','Log in','Get started']) assert.ok(landing.includes(label),label);
- assert.match(landing,/Start here — simple guide/);
+ assert.match(landing,/Getting started/);
  assert.match(landing,/aria-label="Mobile navigation"/);
  assert.match(landing,/to="\/discover"/);
  assert.match(landing,/role="search"/);
