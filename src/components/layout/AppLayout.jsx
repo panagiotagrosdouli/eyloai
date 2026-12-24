@@ -39,6 +39,24 @@ const SIDEBAR_WORKSPACE_NAV = [
   { label: 'Tasks', path: '/life', icon: ListTodo },
 ];
 
+const SIDEBAR_WORKFLOW_GROUPS = [
+  { section: 'Research & analysis', items: [
+    { label: 'Knowledge graph', path: '/knowledge-graph', icon: GitBranch },
+    { label: 'Literature review', path: '/literature-review', icon: BookOpen },
+    { label: 'Data Lab', path: '/labs/data', icon: BarChart3 },
+  ] },
+  { section: 'Create & learn', items: [
+    { label: 'Writing', path: '/documents/new', icon: FileEdit },
+    { label: 'Study planner', path: '/study-planner', icon: GraduationCap },
+    { label: 'Flashcards', path: '/flashcards', icon: Layers3 },
+  ] },
+  { section: 'Connections & career', items: [
+    { label: 'Researchers', path: '/researchers', icon: Users },
+    { label: 'Careers', path: '/workspace/careers', icon: Briefcase },
+    { label: 'Funding', path: '/opportunities', icon: Award },
+  ] },
+];
+
 const TOOL_GROUPS = [
   {
     section: 'Research calls',
@@ -362,6 +380,15 @@ export default function AppLayout() {
               const Icon = item.icon;
               return <Link key={item.path} to={item.path} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
             })}
+            {SIDEBAR_WORKFLOW_GROUPS.map(group => (
+              <React.Fragment key={group.section}>
+                <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{group.section}</span></div>
+                {group.items.map(item => {
+                  const Icon = item.icon;
+                  return <Link key={item.path} to={contextualToolPath(item.path, location.pathname)} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
+                })}
+              </React.Fragment>
+            ))}
             <div ref={toolsRef} className="premium-sidebar-tools">
               <button ref={desktopToolsToggleRef} type="button" onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setToolsOpen(true); } else setToolsOpen(value => !value); }} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "desktop-tool-directory" : undefined} aria-label="All tools" title="All tools"
                 className={`premium-sidebar-link ${toolsActive ? 'premium-sidebar-active' : ''}`}>
@@ -439,6 +466,12 @@ export default function AppLayout() {
                   return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{item.label}</span></Link>;
                 })}
               </div>
+              {SIDEBAR_WORKFLOW_GROUPS.map(group => (
+                <details key={group.section} className="mt-3 rounded-xl border border-border p-3">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{group.section}</summary>
+                  <div className="grid gap-1">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div>
+                </details>
+              ))}
               <Link to="/tools" onClick={closeMobileNavigation} className="mt-3 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-3 text-sm font-semibold text-foreground">
                 <LayoutGrid size={17} aria-hidden="true" />
                 <span className="flex-1">Browse all tools<span className="mt-0.5 block text-xs font-normal text-muted-foreground">See every feature and what it does</span></span>
