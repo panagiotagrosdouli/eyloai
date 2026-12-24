@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORIES, DIRECTORY, rankDirectoryTools, toolHref } from '@/lib/product-directory.mjs';
 
-import { readDirectoryState, writeDirectoryState, toggleFavoriteTool, recordRecentTool } from '@/lib/product-directory-state.mjs';
+import { readDirectoryState, writeDirectoryState, toggleFavoriteTool, recordRecentTool, recommendRelatedTools } from '@/lib/product-directory-state.mjs';
 export default function WorkspaceProductHub({ ownerId }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -20,6 +20,7 @@ export default function WorkspaceProductHub({ ownerId }) {
   const recordRecent = slug => updateDirectory(recordRecentTool, slug);
   // Privileged operations remain in their existing role-controlled destinations.
   const entries = DIRECTORY.filter(item => item.slug !== 'admin');
+  const recommended = recommendRelatedTools(entries, directoryState);
   const matches = rankDirectoryTools(entries.filter(item => (category === 'All' || item.category === category) && (!favoritesOnly || favorites.includes(item.slug))), query);
   return (
     <section aria-labelledby="workspace-products-title" className="eylo-page mx-auto max-w-7xl pb-8">
@@ -38,6 +39,21 @@ export default function WorkspaceProductHub({ ownerId }) {
             })}
           </div>
         </div>
+      )}
+      {recommended.length > 0 && (
+        <section aria-labelledby="related-tools-title" className="mb-5">
+          <h3 id="related-tools-title" className="text-sm font-semibold">Suggested for you</h3>
+          <p className="mb-3 mt-1 text-xs text-muted-foreground">Related to your recently opened or favorite tools. Suggestions use tool categories, not AI analysis of your research.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {recommended.map(item => (
+              <Link key={item.slug} to={toolHref(item)} onClick={() => recordRecent(item.slug)} className="rounded-xl border border-border bg-card p-4 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <span className="text-xs text-muted-foreground">{item.category}</span>
+                <h4 className="mt-1 text-sm font-semibold">{item.title}</h4>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">{item.description}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
       <label htmlFor="workspace-product-search" className="text-sm font-medium">Find a tool</label>
       <input id="workspace-product-search" type="search" value={query} onChange={event => setQuery(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" placeholder="Search tools or research tasks" />
