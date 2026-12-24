@@ -161,7 +161,7 @@ export default function Landing() {
       </aside>
       <main id="main-content" tabIndex={-1}>
         <section id="about" className="premium-landing-hero overflow-hidden">
-          <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
+          <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[1.05fr_.95fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10 min-w-0">
               <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
                 Research · Learning · Collaboration
@@ -175,15 +175,14 @@ export default function Landing() {
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
                 Discover scientific literature, connect with researchers and advance your work with EYRA — across disciplines, institutions and borders.
               </p>
-              <p className="mt-3 text-sm font-medium text-[var(--company-muted)]">For students, professors, educators and researchers across disciplines.</p>
               <p className="sr-only">
                 Explore evidence and organize your research.
               </p>
               <form className="eylo-landing-search mt-5" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="sr-only">What are you researching?</label>
                 <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-3">
-                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search research papers…" className="min-h-20 w-full min-w-0 bg-transparent px-3 text-lg text-[var(--company-ink)]" />
-                  <button type="submit" className={primary + " ml-auto"}>Search <Search size={16} aria-hidden="true" /></button>
+                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search research papers…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-base text-[var(--company-ink)]" />
+                  <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
               <div className="eylo-landing-actions mt-3 flex flex-wrap items-center gap-2">
