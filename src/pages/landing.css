@@ -177,3 +177,17 @@
   .premium-landing .eylo-landing-search > div { flex-direction: row; }
   .premium-landing .eylo-landing-search button { width: auto; flex-shrink: 0; }
 }
+
+/* Restore the original public hero reference without changing private workspace styles. */
+.premium-landing .premium-landing-hero { background:var(--company-surface); }
+.premium-landing .premium-landing-hero > div { padding-block:clamp(2rem,5vw,5rem); }
+.premium-landing .premium-landing-hero h1 { font-size:clamp(2.2rem,4.5vw,4.6rem); font-weight:700; line-height:1.04; letter-spacing:-.068em; text-wrap:initial; }
+.premium-landing .premium-landing-hero h1 span { color:#24AAF3; }
+.premium-landing .premium-landing-preview { background:transparent; border:0; padding:0; max-width:none; box-shadow:none; }
+.premium-landing .premium-landing-preview figure > div[aria-hidden="true"] { display:block; }
+.premium-landing .premium-preview-caption { color:var(--company-muted); }
+.premium-landing .eylo-landing-search > div { padding:.5rem; border-radius:.75rem; box-shadow:none; }
+@media(max-width:639px) {
+ .premium-landing .premium-landing-hero h1 { font-size:clamp(2rem,8vw,3rem); }
+ .premium-landing .premium-landing-preview { padding:0; }
+}
