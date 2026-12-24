@@ -103,7 +103,7 @@ export default function EyraHome({ onSearch }) {
           </form>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Check original papers before drawing conclusions.</p>
           </div>
-          <p className="mx-auto mt-3 max-w-5xl text-xs text-muted-foreground">EYRA suggestions need researcher review.</p>
+          <p className="mx-auto mt-3 max-w-5xl text-xs text-muted-foreground">EYRA may be unavailable, and its suggestions need researcher review.</p>
           {!eyraReady && !capabilitiesLoading && <p className="mx-auto mt-2 max-w-5xl text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
         </section>
         <section className="mt-5" aria-labelledby="research-journey-heading">
