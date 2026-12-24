@@ -150,6 +150,7 @@ export default function Landing() {
           <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Pricing</Link>
           <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Log in</Link>
           <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Get started</Link>
+          <Link to={signedIn ? "/home?eyra=open" : "/register?from=%2Fhome%3Feyra%3Dopen"} onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
         </nav>
       </header>
       <aside aria-label="Public beta status" className="border-b border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-3 text-sm text-[var(--company-muted)] sm:px-9 lg:px-16">
@@ -163,7 +164,7 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10 min-w-0">
               <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
-                Research · Education · Collaboration
+                Research · Learning · Collaboration
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.2rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 A workspace for
@@ -311,6 +312,8 @@ export default function Landing() {
             <FooterGroup title="Let’s connect">
               <Link to="/contact">Contact EYLO</Link>
               <a href="#why-eylo">Why EYLO</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#who-its-for">Who it’s for</a>
             </FooterGroup>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] pt-6 text-xs text-[var(--company-muted)]">
