@@ -5,6 +5,7 @@ import { CATEGORIES, DIRECTORY, rankDirectoryTools, toolHref } from '@/lib/produ
 import { readDirectoryState, writeDirectoryState, toggleFavoriteTool, recordRecentTool } from '@/lib/product-directory-state.mjs';
 export default function WorkspaceProductHub({ ownerId }) {
   const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState('All');
   const [directoryState, setDirectoryState] = useState(() => readDirectoryState(ownerId, DIRECTORY));
   const [storageFailed, setStorageFailed] = useState(false);
@@ -39,6 +40,8 @@ export default function WorkspaceProductHub({ ownerId }) {
           </div>
         </div>
       )}
+      <button type="button" aria-expanded={expanded} aria-controls="home-tool-browser" onClick={() => setExpanded(value => !value)} className="mb-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">{expanded ? 'Hide tool browser' : 'Browse tools and favorites'}</button>
+      {expanded && <div id="home-tool-browser">
       <label htmlFor="workspace-product-search" className="text-sm font-medium">Find a tool</label>
       <input id="workspace-product-search" type="search" value={query} onChange={event => setQuery(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" placeholder="Search tools or research tasks" />
       <div role="group" aria-label="Tool categories" className="my-4 flex flex-wrap gap-2">
@@ -58,6 +61,7 @@ export default function WorkspaceProductHub({ ownerId }) {
         </article>)}
       </div>
       {!matches.length && <p className="py-5 text-sm text-muted-foreground">No matching tools. Try another search or category.</p>}
+      </div>}
       <Link to="/tools" className="mt-5 inline-block text-sm font-semibold text-primary">Open full tool directory</Link>
     </section>
   );
