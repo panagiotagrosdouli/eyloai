@@ -164,3 +164,16 @@
 .premium-landing #how-it-works > div { --company-muted: #c1d5e7; --company-border: #49627c; --company-surface: #1c334b; --company-action: #dcefff; --company-on-action: #14283e; --company-action-hover: #ffffff; }
 .premium-landing .eylo-public-footer { padding-block: 2rem; }
 .premium-landing .eylo-public-footer > div > div:first-child { padding-bottom: 1.5rem; gap: 1.5rem; }
+
+/* Compact public hero; keep the larger composer inside the private workspace. */
+.premium-landing .premium-landing-hero > div { padding-block: clamp(2rem, 4vw, 4rem); }
+.premium-landing .premium-landing-hero h1 { font-size: clamp(2.5rem, 4.5vw, 4.6rem); line-height: 1.06; letter-spacing: -.055em; }
+.premium-landing .eylo-landing-search > div { padding: .5rem; border-radius: 1rem; align-items: center; flex-wrap: nowrap; }
+.premium-landing .eylo-landing-search input { width: auto; min-width: 0; }
+.premium-landing .premium-landing-preview { width: 100%; max-width: 560px; justify-self: center; padding: .625rem; border-radius: 1.25rem; box-shadow: 0 24px 48px -32px var(--company-ink); }
+.premium-landing .premium-preview-caption { padding: .625rem .25rem .125rem; }
+@media (max-width: 639px) {
+  .premium-landing .premium-landing-hero h1 { font-size: clamp(2.25rem, 8vw, 3.25rem); }
+  .premium-landing .eylo-landing-search > div { flex-direction: row; }
+  .premium-landing .eylo-landing-search button { width: auto; flex-shrink: 0; }
+}
