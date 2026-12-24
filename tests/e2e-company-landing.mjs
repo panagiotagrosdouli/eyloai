@@ -133,7 +133,7 @@ try {
   assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   assert.match(
     await page.getByRole("heading", { level: 1 }).innerText(),
-    /^A workspace for\s+curious minds\.$/,
+    /^Your research,\s*all in one place\.$/,
   );
   assert.equal(
     await page.locator('link[rel="canonical"]').getAttribute("href"),
@@ -541,7 +541,7 @@ try {
   assert.equal(new URL(page.url()).searchParams.get("from"), "/projects");
   await page.goto(base);
   await page
-    .getByRole("navigation", { name: "The platform", exact: true })
+    .locator("#about")
     .getByRole("link", { name: "Create a workspace", exact: true })
     .click();
   await page
@@ -558,7 +558,7 @@ try {
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
   await page.goto(base);
-  const eyraEntry = page.getByRole("link", { name: "Open EYRA", exact: true }).filter({ visible: true });
+  const eyraEntry = page.locator("#about").getByRole("link", { name: "Open EYRA", exact: true });
   await eyraEntry.waitFor({ state: "visible" });
   assert.equal(await eyraEntry.count(), 1);
   await eyraEntry.click();
