@@ -154,3 +154,13 @@
 @media (prefers-reduced-motion: reduce) {
   .premium-landing #ecosystem a.group:hover { transform: none; }
 }
+
+/* Signature landing refinements, scoped to the public homepage. */
+.premium-landing .eylo-landing-search > div { padding: 1rem; border-radius: 1.25rem; box-shadow: 0 16px 40px -28px #102b4970; }
+.premium-landing .eylo-landing-search > div:focus-within { border-color: var(--company-action); }
+.premium-landing #ecosystem, .premium-landing #why-eylo { padding-block: clamp(2rem, 3.5vw, 3.5rem); }
+.premium-landing #ecosystem a.group { min-height: 6rem; }
+.premium-landing #how-it-works > div { background: linear-gradient(125deg, #101d32, #203b56); color: #f4f8fc; }
+.premium-landing #how-it-works > div { --company-muted: #c1d5e7; --company-border: #49627c; --company-surface: #1c334b; --company-action: #dcefff; --company-on-action: #14283e; --company-action-hover: #ffffff; }
+.premium-landing .eylo-public-footer { padding-block: 2rem; }
+.premium-landing .eylo-public-footer > div > div:first-child { padding-bottom: 1.5rem; gap: 1.5rem; }

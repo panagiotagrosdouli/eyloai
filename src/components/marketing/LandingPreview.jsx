@@ -147,7 +147,7 @@ export default function LandingPreview() {
                       question or a topic
                     </div>
                     <div className="mb-5 flex flex-wrap gap-1.5">
-                      {["Health", "Climate", "Education"].map((topic) => (
+                      {["Health", "Engineering", "Education", "Humanities"].map((topic) => (
                         <span
                           key={topic}
                           className="rounded-full bg-[var(--company-soft)] px-2.5 py-1.5 text-[10px] text-[var(--company-muted)]"
@@ -277,8 +277,7 @@ export default function LandingPreview() {
                       “Help me turn my research question into a reading plan.”
                     </blockquote>
                     <p className="mt-3 text-[11px] leading-5 text-[var(--company-muted)]">
-                      Work with context. Review the sources. Choose your next
-                      step.
+                      Explore research, prepare teaching materials or study a topic. Review the sources and choose your next step.
                     </p>
                   </>
                 )}
