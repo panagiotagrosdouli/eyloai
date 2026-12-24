@@ -93,7 +93,7 @@ export default function EyraHome({ onSearch }) {
           <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-7 flex flex-col gap-3 rounded-2xl border border-border bg-background p-3">
             <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
             <textarea id="home-research-query" rows={3} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
-              maxLength={1000} placeholder="What are you researching?" className="min-h-28 w-full resize-y rounded-lg border border-transparent bg-transparent px-4 py-3 text-lg text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />
+              maxLength={1000} placeholder="Explore a research question, subject or idea…" className="min-h-28 w-full resize-y rounded-lg border border-transparent bg-transparent px-4 py-3 text-lg text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />
             <div className="flex flex-wrap justify-end gap-2">
               <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
               <Search size={17} aria-hidden="true" /> Search
@@ -116,10 +116,11 @@ export default function EyraHome({ onSearch }) {
           </div>
           <EvidenceJourneyNav privateWorkspace className="mt-2" />
         </section>
-        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
             {title:'Saved research',href:'/library',Icon:Bookmark},
+            {title:'Learn & teach',href:'/learn',Icon:BookOpen},
             {title:'All tools',href:'/tools',Icon:Zap},
           ].map(({title,href,Icon}) => (
             <Link key={href} to={href} className="premium-quick-action flex min-h-14 items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
