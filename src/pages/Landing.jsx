@@ -23,7 +23,7 @@ const audiences = [
     label: "For students",
     icon: GraduationCap,
     title: "Build your academic foundation.",
-    body: "Explore a topic, build a reading list and turn scattered notes into a clearer plan for your next assignment or project.",
+    body: "For students and lifelong learners: explore a topic, build a reading list and plan your next assignment.",
     outcome: "From a new subject to a focused starting point.",
     destination: "/learn",
     action: "Explore learning tools",
@@ -32,7 +32,7 @@ const audiences = [
     label: "For academics",
     icon: UsersRound,
     title: "Connect teaching, scholarship and research.",
-    body: "Bring literature, teaching preparation and project planning into a more coherent research workflow.",
+    body: "For professors and educators: organize literature, prepare teaching materials and plan scholarly projects.",
     outcome: "From a collection of sources to a useful body of work.",
     destination: "/library",
     action: "Build your research library",
@@ -41,7 +41,7 @@ const audiences = [
     label: "For researchers",
     icon: FlaskConical,
     title: "Advance your next research question.",
-    body: "Find relevant work, explore the people behind it and organize the evidence and tasks around your research question.",
+    body: "For researchers across disciplines: discover relevant work, organize evidence and plan your next investigation.",
     outcome: "From discovery to a considered next step.",
     destination: "/projects",
     action: "Create a research project",
@@ -230,7 +230,7 @@ export default function Landing() {
         <section id="why-eylo" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div id="who-its-for" className="mx-auto max-w-[1350px]">
             <h2 className="text-2xl font-semibold tracking-tight">For the global academic community.</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-3">{audiences.map(({label, icon: Icon, title, destination, action}) => <Link key={label} to={publicWorkspaceHref(destination, signedIn)} className="eylo-landing-feature rounded-2xl border border-[var(--company-border)] p-6"><Icon size={24} aria-hidden="true" /><p className="mt-4 text-sm font-semibold">{label}</p><h3 className="mt-2 text-xl font-semibold">{title}</h3><span className="mt-4 inline-flex items-center gap-2 text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
+            <div className="mt-5 grid gap-3 md:grid-cols-3">{audiences.map(({label, icon: Icon, title, body, destination, action}) => <Link key={label} to={publicWorkspaceHref(destination, signedIn)} className="eylo-landing-feature rounded-2xl border border-[var(--company-border)] p-6"><Icon size={24} aria-hidden="true" /><p className="mt-4 text-sm font-semibold">{label}</p><h3 className="mt-2 text-xl font-semibold">{title}</h3><p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">{body}</p><span className="mt-4 inline-flex items-center gap-2 text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
           </div>
         </section>
         <section
