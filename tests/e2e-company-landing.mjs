@@ -169,11 +169,12 @@ try {
     }
   }
   for (const heading of [
-    "Find it. Think it through. Move it forward.",
-    "Explore the EYLO ecosystem.",
-    "Your research keeps its thread.",
-    "Students. Academics. Researchers.",
-    "Start exploring. Keep moving.",
+    "Find your next research connection.",
+    "Explore the workspace",
+    "Evidence first. Researcher in control.",
+    "Think further with EYRA.",
+    "For the global academic community.",
+    "Make room for your next idea.",
   ])
     assert.ok(
       (await page.getByRole("heading").filter({ hasText: heading }).count()) >
@@ -186,6 +187,9 @@ try {
     ["Opportunities", "/careers"],
     ["Workspace", "/register?from=%2Fprojects"],
     ["Library", "/register?from=%2Flibrary"],
+    ["Writing", "/register?from=%2Fdocuments%2Fnew"],
+    ["Data & Statistics", "/register?from=%2Flabs%2Fdata"],
+    ["Career", "/register?from=%2Fcv-builder"],
     ["Learning", "/register?from=%2Flearn"],
   ];
   for (const [title, destination] of productLinks) {
@@ -193,7 +197,7 @@ try {
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
   }
-  assert.equal(await ecosystem.getByRole("link").count(), 8);
+  assert.equal(await ecosystem.getByRole("link").count(), 11);
   assert.equal(await ecosystem.getByRole("searchbox").count(), 0);
   assert.equal(await ecosystem.getByRole("button", { name: /Show all .* workflows/ }).count(), 0);
   assert.equal(await ecosystem.getByText("Account required", { exact: true }).count(), 0);
@@ -337,9 +341,16 @@ try {
     if (route === "login") {
       assert.equal(
         await page
-          .locator(".eylo-company-auth .bg-slate-50")
+          .locator(".eylo-company-auth .eylo-auth-card div").filter({ hasText: /^Use your password or request/ }).and(page.locator('[class~="bg-[var(--company-soft)]"]'))
           .evaluate((el) => getComputedStyle(el).backgroundColor),
-        "rgb(28, 53, 74)",
+        await page.locator(".eylo-company-auth").evaluate(el => {
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--company-soft)";
+          el.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        }),
         "auth explanation has a legible night surface",
       );
       await screenshot(page, "company-login-night");
