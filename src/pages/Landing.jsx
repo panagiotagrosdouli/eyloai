@@ -150,7 +150,6 @@ export default function Landing() {
           <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Pricing</Link>
           <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Log in</Link>
           <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Get started</Link>
-          <Link to="/register?from=%2Fhome%3Feyra%3Dopen" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
         </nav>
       </header>
       <aside aria-label="Public beta status" className="border-b border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-3 text-sm text-[var(--company-muted)] sm:px-9 lg:px-16">
@@ -164,7 +163,7 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10 min-w-0">
               <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
-                Research · Learning · Collaboration
+                Research · Education · Collaboration
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.2rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
                 A workspace for
@@ -175,14 +174,15 @@ export default function Landing() {
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
                 Discover scientific literature, connect with researchers and advance your work with EYRA — across disciplines, institutions and borders.
               </p>
+              <p className="mt-3 text-sm font-medium text-[var(--company-muted)]">For students, professors, educators and researchers across disciplines.</p>
               <p className="sr-only">
                 Explore evidence and organize your research.
               </p>
               <form className="eylo-landing-search mt-5" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
                 <label htmlFor="landing-research-query" className="sr-only">What are you researching?</label>
                 <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-3">
-                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search research papers…" className="min-h-14 min-w-0 flex-1 bg-transparent px-3 text-base text-[var(--company-ink)]" />
-                  <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
+                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search research papers…" className="min-h-20 w-full min-w-0 bg-transparent px-3 text-lg text-[var(--company-ink)]" />
+                  <button type="submit" className={primary + " ml-auto"}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
               <div className="eylo-landing-actions mt-3 flex flex-wrap items-center gap-2">
@@ -298,8 +298,6 @@ export default function Landing() {
               <Link to="/start">Getting started</Link>
               <Link to="/discover">Discover research</Link>
               <a href="#ecosystem">Explore products</a>
-              <a href="#how-it-works">How it works</a>
-              <Link to="/register">Create a workspace</Link>
               <Link to="/plans">Plans & Premium</Link>
               <Link to="/login">Log in</Link>
             </FooterGroup>
@@ -313,7 +311,6 @@ export default function Landing() {
             <FooterGroup title="Let’s connect">
               <Link to="/contact">Contact EYLO</Link>
               <a href="#why-eylo">Why EYLO</a>
-              <a href="#who-its-for">Who it’s for</a>
             </FooterGroup>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] pt-6 text-xs text-[var(--company-muted)]">
