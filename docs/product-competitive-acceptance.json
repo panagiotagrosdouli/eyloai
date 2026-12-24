@@ -1,0 +1,1235 @@
+{
+  "schema_version": 1,
+  "scope": "Competitive acceptance backlog; not evidence of implementation or superiority",
+  "source_blob": "ef166b4bf28af893a73eaddef880a955c3fcbcb4",
+  "products": [
+    {
+      "id": "PDT-001",
+      "name": "EYLO Life",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-002",
+      "name": "EYLO Calendar",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-003",
+      "name": "EYLO Notes",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-004",
+      "name": "EYLO Spaces",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-005",
+      "name": "EYLO Memory",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-006",
+      "name": "EYLO Notifications",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-007",
+      "name": "EYLO Personal Dashboard",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-008",
+      "name": "EYLO Learn",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-009",
+      "name": "EYLO Study Planner",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-010",
+      "name": "EYLO Flashcards",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-011",
+      "name": "EYLO Quiz Generator",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-012",
+      "name": "EYLO Skills",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-013",
+      "name": "EYLO Career",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-014",
+      "name": "EYLO CV Builder",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-015",
+      "name": "EYLO Interview Simulator",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-016",
+      "name": "EYLO Files",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-017",
+      "name": "EYLO Create",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-018",
+      "name": "EYLO Document Editor",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-019",
+      "name": "EYLO Presentations",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-020",
+      "name": "EYLO Spreadsheets",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-021",
+      "name": "EYLO Universal Search",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-022",
+      "name": "EYLO Translate",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-023",
+      "name": "EYLO Knowledge Graph",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-024",
+      "name": "EYLO Agent",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-025",
+      "name": "EYLO Workflow Builder",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-026",
+      "name": "EYLO Automations",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-027",
+      "name": "EYLO Research Radar",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-028",
+      "name": "EYLO Voice",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-029",
+      "name": "EYLO Smart Import",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-030",
+      "name": "EYLO AI Verification",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-031",
+      "name": "EYLO Export Center",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-032",
+      "name": "EYLO Teams",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-033",
+      "name": "EYLO Meetings AI",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-034",
+      "name": "EYLO Connect",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-035",
+      "name": "EYLO Community",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-036",
+      "name": "EYLO Discover",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-037",
+      "name": "EYLO Studio",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-038",
+      "name": "EYLO Activity History",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-039",
+      "name": "EYLO Admin Operations",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-040",
+      "name": "EYLO Feature Health",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-041",
+      "name": "EYLO Auto-Save",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-042",
+      "name": "EYLO Self-Healing",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-043",
+      "name": "EYLO Offline",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-044",
+      "name": "EYLO Accessibility",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-045",
+      "name": "EYLO Onboarding",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-046",
+      "name": "EYLO Feedback",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-047",
+      "name": "EYLO AI Workspace Command Center",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-048",
+      "name": "Evidence Ledger",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-049",
+      "name": "Research Reproducibility Studio",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-050",
+      "name": "Research Collaboration Matcher",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-051",
+      "name": "Academic Writing Assistant",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-052",
+      "name": "Methodology Coach",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-053",
+      "name": "Peer Review Workspace",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-054",
+      "name": "Project Intelligence",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-055",
+      "name": "Knowledge Timeline",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-056",
+      "name": "Decision Workspace",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-057",
+      "name": "Research-to-Product Studio",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-058",
+      "name": "Research Intelligence",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-059",
+      "name": "Thesis Studio",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-060",
+      "name": "Experiment Lab",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-061",
+      "name": "Business Intelligence",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-062",
+      "name": "Literature Review Studio",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-063",
+      "name": "Citation Network",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-064",
+      "name": "Research Ethics",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-065",
+      "name": "Scientific Figures",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-066",
+      "name": "Research Journal",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-067",
+      "name": "Academic Supervisor",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-068",
+      "name": "Conference Hub",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-069",
+      "name": "Publication Tracker",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-070",
+      "name": "Research Budget",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-071",
+      "name": "Smart Forms",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-072",
+      "name": "Survey Analytics",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-073",
+      "name": "Data Catalog",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-074",
+      "name": "Project Templates",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-075",
+      "name": "Time Tracker",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-076",
+      "name": "API & Developer Hub",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    },
+    {
+      "id": "PDT-077",
+      "name": "Institutional Portal",
+      "benchmark_status": "NOT_RUN",
+      "required_evidence": [
+        "route and primary workflow",
+        "input validation and failure recovery",
+        "persistence and owner isolation where applicable",
+        "keyboard and mobile usability",
+        "localization for supported locales",
+        "domain-specific reference results where applicable",
+        "exact-commit regression and end-to-end evidence"
+      ],
+      "competitor_comparison": null
+    }
+  ],
+  "reference_targets": [
+    {
+      "area": "systematic review",
+      "competitor": "Elicit",
+      "url": "https://elicit.com/solutions/systematic-review",
+      "criteria": [
+        "search recall on reference corpus",
+        "screening decisions and audit trail",
+        "source-linked extraction"
+      ]
+    },
+    {
+      "area": "citation context",
+      "competitor": "Scite",
+      "url": "https://scite.ai/features",
+      "criteria": [
+        "citation validity",
+        "context classification against labeled examples"
+      ]
+    },
+    {
+      "area": "library",
+      "competitor": "Zotero",
+      "url": "https://www.zotero.org/",
+      "criteria": [
+        "metadata accuracy",
+        "deduplication",
+        "citation export",
+        "sync and annotations"
+      ]
+    },
+    {
+      "area": "statistics",
+      "competitor": "jamovi",
+      "url": "https://www.jamovi.org/features.html",
+      "criteria": [
+        "reference numerical agreement",
+        "assumptions",
+        "reproducible outputs"
+      ]
+    },
+    {
+      "area": "writing",
+      "competitor": "Overleaf",
+      "url": "https://www.overleaf.com/about/features-overview",
+      "criteria": [
+        "document persistence",
+        "version history",
+        "collaboration",
+        "export"
+      ]
+    },
+    {
+      "area": "paper reading",
+      "competitor": "SciSpace",
+      "url": "https://scispace.com/extract-data",
+      "criteria": [
+        "source-grounded extraction",
+        "multilingual fidelity",
+        "lawful full-text access"
+      ]
+    },
+    {
+      "area": "discovery graph",
+      "competitor": "ResearchRabbit",
+      "url": "https://www.researchrabbit.ai/features",
+      "criteria": [
+        "traceable citation edges",
+        "relevance",
+        "navigation"
+      ]
+    }
+  ]
+}
