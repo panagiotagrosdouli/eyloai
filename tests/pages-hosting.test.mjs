@@ -49,9 +49,9 @@ test('Public research discovery remains discipline-neutral', () => {
   for (const content of [landing, discover]) {
     assert.doesNotMatch(content, /Visual[- ]inertial|ORB-SLAM|autonomous vehicles/i);
   }
-  assert.match(landing, /A workspace for/);
-  assert.match(landing, /curious minds/);
-  assert.match(landing, /Discover scientific literature, connect with researchers/);
+  assert.match(landing, /Your research,/);
+  assert.match(landing, /all in one place/);
+  assert.match(landing, /Find papers\. Connect ideas\. Move research forward\./);
   assert.match(read('src/components/marketing/ProductEcosystem.jsx'), /title: "Researchers"[^\n]*path: "\/academics"/);
   assert.match(landing, /to="\/careers"/);
   assert.match(landing, /to="\/discover"/);

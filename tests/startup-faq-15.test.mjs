@@ -19,8 +19,9 @@ test('startup launch provides exactly 15 distinct, plain-language questions with
 test('concise EYLO homepage explains its product and keeps clear navigation', () => {
   const landing = read('src/pages/Landing.jsx');
   assert.ok(landing.includes('LandingPreview'));
-  assert.ok(landing.includes('A workspace for'));
-  assert.ok(landing.includes('Discover scientific literature, connect with researchers'));
+  assert.ok(landing.includes('Your research,'));
+  assert.ok(landing.includes('all in one place'));
+  assert.ok(landing.includes('Find papers. Connect ideas. Move research forward.'));
   assert.ok(landing.includes('href="#how-it-works"'));
   assert.ok(landing.includes('href="#why-eylo"'));
   assert.ok(landing.includes('href="#who-its-for"'));
