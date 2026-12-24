@@ -121,7 +121,7 @@ export default function PersonalizedOnboarding() {
         <div className="max-w-2xl">
           <p className="eylo-eyebrow">A workspace shaped around you</p>
           <h1 id="personalized-onboarding-title" className="mt-1 text-xl font-semibold text-foreground">What would you like to move forward?</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose a role to personalize EYLO. Add one goal if you want; it will be saved to your private Life Goals and can be edited later.</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose the role closest to your current work, regardless of discipline. Your choice is a profile preference, not an access permission. Add one optional goal to your private Life Goals.</p>
         </div>
         <button type="button" onClick={skip} disabled={busy} className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">Skip for now</button>
       </div>
@@ -129,15 +129,15 @@ export default function PersonalizedOnboarding() {
         <label className="block text-sm font-medium">I use EYLO as
           <select required value={userType} onChange={event => setUserType(event.target.value)} disabled={busy} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal">
             <option value="">Choose a role</option>
-            {USER_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {USER_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label} — {option.desc}</option>)}
           </select>
         </label>
         <label className="block text-sm font-medium md:col-span-2">What do you study or work on? <span className="font-normal text-muted-foreground">(optional)</span>
-          <input value={interests} maxLength={500} onChange={event => setInterests(event.target.value)} disabled={busy} placeholder="For example, robotics, neuroscience, architecture" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
+          <input value={interests} maxLength={500} onChange={event => setInterests(event.target.value)} disabled={busy} placeholder="For example, medicine, law, engineering, history" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
           <span className="mt-1 block text-xs font-normal text-muted-foreground">Add multiple fields or interests, separated by commas. You can edit them in Profile.</span>
         </label>
         <label className="block text-sm font-medium md:col-span-2">First goal <span className="font-normal text-muted-foreground">(optional)</span>
-          <input value={goalTitle} maxLength={160} onChange={event => setGoalTitle(event.target.value)} disabled={busy || goalConfirmed} placeholder="For example, finish my literature review" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
+          <input value={goalTitle} maxLength={160} onChange={event => setGoalTitle(event.target.value)} disabled={busy || goalConfirmed} placeholder="For example, prepare a lecture or finish a literature review" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 font-normal" />
         </label>
       </div>
       {goalTitle.trim() && <label className="mt-4 block max-w-sm text-sm font-medium">Goal area
@@ -153,7 +153,7 @@ export default function PersonalizedOnboarding() {
         <button type="submit" disabled={!profileReady || !userType || busy} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? <><Loader2 size={16} className="animate-spin" aria-hidden="true"/>Saving…</> : <><Sparkles size={16} aria-hidden="true"/>Save and continue<ArrowRight size={15} aria-hidden="true"/></>}
         </button>
-        <span className="text-xs text-muted-foreground">No recommendations or persistent memory are enabled by this choice.</span>
+        <span className="text-xs text-muted-foreground">You can edit your role and interests in Profile. No recommendations or persistent memory are enabled by this choice.</span>
       </div>
     </form>
   </section>;
