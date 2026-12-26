@@ -169,7 +169,7 @@ function ToolDirectory() {
       </div> : <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
         <h2 className="text-base font-semibold">No tools found</h2>
         <p className="mt-2 text-sm text-muted-foreground">Try another term or clear the category filter.</p>
-          <button type="button" onClick={() => { setQuery(''); setCategory('All'); searchInput.current?.focus(); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Show all tools</button>
+          <button type="button" onClick={() => { setQuery(''); setCategory('All'); searchInput.current?.focus(); }} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Show all tools</button>
       </div>}
       </section>
     </div>
@@ -276,7 +276,7 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
   }
   const filteredProjects = projects.filter(project => project.id === selected || String(project.title || "").toLowerCase().includes(projectSearch.toLowerCase()));
   return (
-    <main className="eylo-page mx-auto max-w-3xl space-y-5">
+    <main className="eylo-page mx-auto max-w-3xl space-y-5" aria-label={config.title + ' project chooser'}>
       <ToolPageHeader title={config.title} description={config.description} category={config.category || 'Workspace'} />
       {error && <div role="alert" className="space-y-2"><p>{error}</p><button type="button" className={button} disabled={loading || loadingMore} onClick={() => setRetry(value => value + 1)}>Retry project list</button></div>}
       {loading && <p role="status">Loading private projects…</p>}
@@ -319,7 +319,7 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
           Open {config.title}
         </Link>
       )}
-      <Link className="block text-sm text-primary" to="/projects?new=1">
+      <Link className="block text-sm text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" to="/projects?new=1">
         Create project
       </Link>
     </main>
