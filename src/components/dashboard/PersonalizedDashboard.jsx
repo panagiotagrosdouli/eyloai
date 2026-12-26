@@ -10,6 +10,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { describeWorkspaceSourceFailures, loadWorkspaceDashboardSources, workspaceRecordHref, selectDashboardEvents, selectDashboardTasks, buildDashboardFocus } from '@/lib/workspace-dashboard.mjs';
 import { calendarEventLabel } from '@/lib/calendar-domain.mjs';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
+import { suggestInterestTools } from '@/lib/adaptive-workspace.mjs';
+import { toolHref } from '@/lib/product-directory.mjs';
 
 /** @type {Array<[string, (ownerId: string, today: string) => Promise<any[]>]>} */
 const SOURCES = [
@@ -88,12 +90,24 @@ function OwnedDashboard({ ownerId }) {
   const [failed, setFailed] = useState([]);
   const [loading, setLoading] = useState(true);
   const [today, setToday] = useState(() => localDate());
+  const [interestTools, setInterestTools] = useState([]);
   useWorkspaceSyncRefresh(ownerId, ['projects', 'notes', 'life_tasks', 'life_goals', 'calendar_events', 'study_flashcard_decks', 'saved_papers', 'activity_events'], () => setAttempt(value => value + 1));
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(localDate()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setInterestTools([]);
+    base44.auth.me().then(profile => {
+      if (active && profile?.id === ownerId) {
+        setInterestTools(suggestInterestTools(profile.research_interests).slice(0, 4));
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [ownerId, attempt]);
 
   useEffect(() => {
     let active = true;
@@ -151,6 +165,25 @@ function OwnedDashboard({ ownerId }) {
         <span>Some workspace records could not be loaded ({describeWorkspaceSourceFailures(failed)}). Available sections are shown; retry to refresh.</span>
         <button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-9 rounded-lg border border-destructive/30 px-3 text-xs font-semibold">Retry</button>
       </div>}
+
+      {interestTools.length > 0 && <section aria-labelledby="dashboard-interest-tools-heading" className="mb-5 rounded-2xl border border-primary/15 bg-primary/[0.03] p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+          <div>
+            <p className="eylo-eyebrow">From your profile</p>
+            <h2 id="dashboard-interest-tools-heading" className="mt-1 text-lg font-semibold">Tools for your interests</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Existing EYLO tools suggested from your declared interests.</p>
+          </div>
+          <Link to="/tools" className="text-sm font-semibold text-primary">Browse all tools</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {interestTools.map(item => (
+            <Link key={item.slug} to={toolHref(item)} className="group min-h-24 rounded-xl border border-border bg-background p-3 hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">{item.title}<ArrowRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" /></span>
+              <span className="mt-2 block text-xs leading-5 text-muted-foreground">{item.description}</span>
+            </Link>
+          ))}
+        </div>
+      </section>}
 
       <section aria-labelledby="workspace-focus-heading" className="mb-5 rounded-2xl border border-primary/20 bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">

@@ -57,3 +57,12 @@ test('signed-in Home exposes the main workspace areas with accessible canonical 
   }
   assert.match(home, /focus-visible:outline/);
 });
+
+test('signed-in dashboard keeps interest suggestions owner-scoped and non-blocking', () => {
+  const dashboard = read('components/dashboard/PersonalizedDashboard.jsx');
+  assert.match(dashboard, /suggestInterestTools/);
+  assert.match(dashboard, /profile\?\.id === ownerId/);
+  assert.match(dashboard, /catch\(\(\) => \{\}\)/);
+  assert.match(dashboard, /dashboard-interest-tools-heading/);
+  assert.match(dashboard, /to=\{toolHref\(item\)\}/);
+});
