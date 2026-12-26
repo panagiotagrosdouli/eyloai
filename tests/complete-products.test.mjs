@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PRODUCT_TOOLS } from "../src/lib/product-registry.mjs";
-import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS, projectDestination } from "../src/lib/product-destinations.mjs";
+import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS, productNames, projectDestination } from "../src/lib/product-destinations.mjs";
 import { DIRECTORY, resolveDirectoryTool } from "../src/lib/product-directory.mjs";
 import {
   WORKBENCH_TOOLS,
@@ -82,6 +82,7 @@ test("canonical 77-product inventory has unique discoverable destinations", () =
     const matches = DIRECTORY.filter(item => item.slug === slug);
     assert.ok(matches.length > 0, `PDT-${String(id).padStart(3, "0")} ${name} must be discoverable`);
     assert.ok(resolveDirectoryTool(slug), `${name} must resolve from the directory`);
+    assert.ok(productNames(slug).includes(name), `${name} must be searchable by its canonical name`);
   }
   for (const destination of PROJECT_DESTINATIONS) {
     assert.ok(resolveDirectoryTool(destination.slug), `${destination.title} must resolve from the directory`);
