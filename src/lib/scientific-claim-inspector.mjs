@@ -65,8 +65,8 @@ function contradictionStatus(claim, sourceTextValue) {
 }
 
 function quantitativeExpressions(text) {
-  return [...String(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(%|percent|percentage|fold|times|mg|g|kg|ms|seconds?|minutes?|hours?|days?)?\b/gi)]
-    .map(match => ({ value: Number(match[1]), unit: (match[2] || '').toLowerCase() }));
+  return [...String(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(%|percent(?:age)?\b|fold\b|times\b|mg\b|g\b|kg\b|ms\b|seconds?\b|minutes?\b|hours?\b|days?\b)?/gi)]
+    .map(match => ({ value: Number(match[1]), unit: (match[2] || '').toLowerCase().replace(/^(?:percent|percentage)$/, '%') }));
 }
 
 function quantitativeStatus(claim, sourceTextValue) {
@@ -76,7 +76,7 @@ function quantitativeStatus(claim, sourceTextValue) {
   if (!sourceValues.length) return { status: 'not_verifiable', detail: 'The claim contains numbers, but selected source text contains no extracted numbers.', claim_values: claimValues, source_values: [] };
   const matching = claimValues.filter(claimValue =>
     sourceValues.some(sourceValue => sourceValue.value === claimValue.value
-      && (!claimValue.unit || !sourceValue.unit || claimValue.unit === sourceValue.unit)));
+      && claimValue.unit === sourceValue.unit));
   return matching.length
     ? { status: 'numbers_found', detail: 'Some claimed and source numbers match; units, denominators and source claims still require manual verification.', claim_values: claimValues, source_values: sourceValues }
     : { status: 'numbers_differ', detail: 'Extracted claim and source numbers differ or lack comparable units; do not interpret this as source support.', claim_values: claimValues, source_values: sourceValues };
