@@ -512,7 +512,7 @@ function OwnedNotes({ user }) {
           <h1 className="eylo-page-heading">Notes</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Private notes with project links, tags, full-text search and recoverable versions.</p>
         </div>
-        <button type="button" onClick={createDraft} disabled={focusLoading} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+        <button type="button" onClick={createDraft} disabled={focusLoading} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           <FilePlus2 size={16} aria-hidden="true" /> New note
         </button>
       </header>
@@ -523,11 +523,11 @@ function OwnedNotes({ user }) {
           <Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input id="note-search" disabled={focusLoading} value={searchInput} onChange={event => setSearchInput(event.target.value)} maxLength={200} placeholder="Search note titles and content…" className="min-h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm" />
         </div>
-        <button type="submit" disabled={focusLoading} className="min-h-10 rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary">Search</button>
+        <button type="submit" disabled={focusLoading} className="min-h-10 rounded-lg border border-border px-4 text-sm font-medium hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Search</button>
       </form>
 
-      {activeSearch && <p className="mb-3 text-xs text-muted-foreground">Full-text results for “{activeSearch}” · <button type="button" onClick={clearSearch} disabled={focusLoading} className="underline">Clear search</button></p>}
-      {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => { focusedNoteRef.current = ''; void loadWorkspace(); }} disabled={focusLoading} className="font-semibold underline">Retry</button></div>}
+      {activeSearch && <p className="mb-3 text-xs text-muted-foreground">Full-text results for “{activeSearch}” · <button type="button" onClick={clearSearch} disabled={focusLoading} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Clear search</button></p>}
+      {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => { focusedNoteRef.current = ''; void loadWorkspace(); }} disabled={focusLoading} className="font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Retry</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
       <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
@@ -537,13 +537,13 @@ function OwnedNotes({ user }) {
             <span className="text-xs text-muted-foreground">{visibleNotes.length}</span>
           </div>
           {availableTags.length > 0 && <div className="mb-3 flex flex-wrap gap-1.5 border-b border-border px-2 pb-3">
-            <button type="button" onClick={() => setActiveTag('')} aria-pressed={!activeTag} className={`rounded-full border px-2 py-1 text-[11px] ${!activeTag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>All tags</button>
-            {availableTags.map(tag => <button type="button" key={tag} onClick={() => setActiveTag(activeTag === tag ? '' : tag)} aria-pressed={activeTag === tag} className={`rounded-full border px-2 py-1 text-[11px] ${activeTag === tag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>{tag}</button>)}
+            <button type="button" onClick={() => setActiveTag('')} aria-pressed={!activeTag} className={`rounded-full border px-2 py-1 text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${!activeTag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>All tags</button>
+            {availableTags.map(tag => <button type="button" key={tag} onClick={() => setActiveTag(activeTag === tag ? '' : tag)} aria-pressed={activeTag === tag} className={`rounded-full border px-2 py-1 text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${activeTag === tag ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>{tag}</button>)}
           </div>}
           <PortableNotesExport notes={visibleNotes} owner={user.id} disabled={loading || saving || focusLoading || Boolean(error)} />
           {loading ? <p role="status" className="px-2 py-5 text-sm text-muted-foreground">Loading notes…</p>
             : visibleNotes.length ? <ul className="space-y-1">{visibleNotes.map(note => <li key={note.id}>
-              <button type="button" onClick={() => void chooseNote(note)} disabled={focusLoading} aria-current={selected?.id === note.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left ${selected?.id === note.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}>
+              <button type="button" onClick={() => void chooseNote(note)} disabled={focusLoading} aria-current={selected?.id === note.id ? 'page' : undefined} className={`w-full rounded-lg px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.id === note.id ? 'bg-secondary' : 'hover:bg-secondary/60'}`}>
                 <span className="block truncate text-sm font-medium">{note.title || 'Untitled note'}</span>
                 <span className="mt-1 block truncate text-xs text-muted-foreground">{note.content || 'No content yet'}</span>
                 <span className="mt-1 block text-[10px] text-muted-foreground">{displayDate(note.updated_date)}</span>
@@ -555,23 +555,23 @@ function OwnedNotes({ user }) {
         <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6" aria-label="Note editor">
           {savePaused && <section aria-label="Paused note saving" className="mb-4 space-y-3 rounded-lg border border-border p-3 text-sm">
             <p role="status">Auto-save paused. Review your draft and any previous save before saving manually.</p>
-            {selected && <><button type="button" disabled={saving} onClick={() => void reviewLatest()} className="min-h-11 rounded-lg border border-border px-3 font-semibold">Reload latest saved note for comparison</button>
+            {selected && <><button type="button" disabled={saving} onClick={() => void reviewLatest()} className="min-h-11 rounded-lg border border-border px-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload latest saved note for comparison</button>
               <details><summary className="cursor-pointer">Compare loaded saved note</summary><p className="mt-2 font-semibold break-words">{baseline.title}</p><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">{baseline.content}</pre><p className="mt-2 text-xs">Tags: {baseline.tags.join(', ')} · Project: {projectById.get(baseline.project_id)?.title || baseline.project_id || 'None'}</p></details></>}
           </section>}
           <form onSubmit={saveNote}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{selected ? `Version ${selected.version || 1}` : 'Unsaved note'}{dirty ? ' · Unsaved changes' : ''}</span>
               <div className="flex flex-wrap gap-2">
-                {selected && <button type="button" onClick={exportNote} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs hover:bg-secondary"><Download size={14} aria-hidden="true" /> Export Markdown</button>}
-                {selected && <button type="button" onClick={() => void deleteNote()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/5"><Trash2 size={14} aria-hidden="true" /> Delete</button>}
-                <button type="submit" disabled={focusLoading || saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 scroll-mt-24 scroll-mb-24 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : 'Save note'}</button>
+                {selected && <button type="button" onClick={exportNote} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Download size={14} aria-hidden="true" /> Export Markdown</button>}
+                {selected && <button type="button" onClick={() => void deleteNote()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Trash2 size={14} aria-hidden="true" /> Delete</button>}
+                <button type="submit" disabled={focusLoading || saving || (!dirty && Boolean(selected))} className="inline-flex min-h-9 scroll-mt-24 scroll-mb-24 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : 'Save note'}</button>
               </div>
             </div>
             <label htmlFor="note-title" className="sr-only">Note title</label>
-            <input id="note-title" disabled={focusLoading} required maxLength={200} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Untitled note" className="mb-3 min-h-12 w-full border-0 bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60" />
+            <input id="note-title" disabled={focusLoading} required maxLength={200} value={editor.title} onChange={event => setEditor(current => ({ ...current, title: event.target.value }))} placeholder="Untitled note" className="mb-3 min-h-12 w-full border-0 bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-medium text-muted-foreground"><span className="mb-1.5 flex items-center gap-1.5"><Tag size={13} aria-hidden="true" /> Tags, comma separated</span>
-                <input disabled={focusLoading} value={tagInput} onChange={event => setTagInput(event.target.value)} maxLength={1300} placeholder="methods, grant, reading" className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+                <input disabled={focusLoading} value={tagInput} onChange={event => setTagInput(event.target.value)} maxLength={1300} placeholder="methods, grant, reading" className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
               </label>
               <label className="block text-xs font-medium text-muted-foreground"><span className="mb-1.5 flex items-center gap-1.5"><Link2 size={13} aria-hidden="true" /> Link to a project</span>
                 <select disabled={focusLoading} value={editor.project_id} onChange={event => setEditor(current => ({ ...current, project_id: event.target.value }))} className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground">
@@ -590,7 +590,7 @@ function OwnedNotes({ user }) {
             {versionError && <p role="status" className="mb-3 text-xs text-muted-foreground">{versionError}</p>}
             {!versionError && versions.length === 0 ? <p className="text-xs text-muted-foreground">Older versions appear here after the note changes.</p> : <ul className="space-y-2">{versions.map(version => <li key={version.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-3 py-2">
               <span className="text-xs text-muted-foreground">Version {version.version} · {displayDate(version.created_date)}</span>
-              <button type="button" onClick={() => restoreVersion(version)} disabled={saving || focusLoading} className="text-xs font-medium text-primary underline">Load as draft</button>
+              <button type="button" onClick={() => restoreVersion(version)} disabled={saving || focusLoading} className="text-xs font-medium text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Load as draft</button>
             </li>)}</ul>}
           </section>}
         </section>
