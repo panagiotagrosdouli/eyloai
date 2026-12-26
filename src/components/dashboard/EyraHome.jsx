@@ -161,14 +161,14 @@ export default function EyraHome({ onSearch }) {
           </div>
           <nav aria-label="Workspace areas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              ['Research', 'Find and review scientific evidence.', '/workspace/literature-search', Search],
-              ['Learn', 'Study and build your knowledge.', '/learn', BookOpen],
-              ['Write', 'Start a document or research draft.', '/documents/new', BookOpen],
-              ['Studio', 'Explore creation and productivity tools.', '/tools', Zap],
-              ['Data', 'Explore research data and analysis.', '/labs/data', Zap],
-              ['Workspace', 'Organize your projects and research.', '/projects', FolderOpen],
-              ['Discover', 'Find researchers and collaborators.', '/researchers', Search],
-            ].map(([title, description, href, Icon]) => (
+              { title: 'Research', description: 'Find and review scientific evidence.', href: '/workspace/literature-search', Icon: Search },
+              { title: 'Learn', description: 'Study and build your knowledge.', href: '/learn', Icon: BookOpen },
+              { title: 'Write', description: 'Start a document or research draft.', href: '/documents/new', Icon: BookOpen },
+              { title: 'Studio', description: 'Explore creation and productivity tools.', href: '/tools', Icon: Zap },
+              { title: 'Data', description: 'Explore research data and analysis.', href: '/labs/data', Icon: Zap },
+              { title: 'Workspace', description: 'Organize your projects and research.', href: '/projects', Icon: FolderOpen },
+              { title: 'Discover', description: 'Find researchers and collaborators.', href: '/researchers', Icon: Search },
+            ].map(({ title, description, href, Icon }) => (
               <Link key={title} to={href} className="eylo-surface group flex min-h-24 items-start gap-3 p-4 transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon size={20} aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
