@@ -327,8 +327,8 @@ function OwnedCareers({ user, owner }) {
         </section>
       )}
 
-      <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-label="Career results">
-        <div className="space-y-4">
+      <section className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-label="Career results">
+        <div className="min-w-0 space-y-4">
           {sourceNotice && <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{sourceNotice}</div>}
           {error && <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{error}</div>}
           {!loading && (error || sourceNotice) && <button type="button" onClick={() => runSearch(searchedQuery)} className="min-h-10 rounded-lg border border-border px-4 text-sm">Retry search</button>}
@@ -337,8 +337,8 @@ function OwnedCareers({ user, owner }) {
               EYLO could not verify all doctoral listings. Retry the in-app search or optionally check the original providers.
             </div>
           )}
-          {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
-          <label className="block text-sm">Eligibility region<select aria-label="Eligibility region" value={eligibilityRegion} onChange={event => setEligibilityRegion(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All listings; restrictions shown</option><option value="europe">Europe or worldwide</option><option value="usa">USA or worldwide</option><option value="other">Other specified regions or worldwide</option></select></label>
+          {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+          <label className="block text-sm">Eligibility region<select aria-label="Eligibility region" value={eligibilityRegion} onChange={event => setEligibilityRegion(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All listings; restrictions shown</option><option value="europe">Europe or worldwide</option><option value="usa">USA or worldwide</option><option value="other">Other specified regions or worldwide</option></select></label>
           {loading && <div role="status" className="flex items-center gap-3 rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" />Searching EURAXESS and loading Europe/UK and remote listings…</div>}
           {!loading && !error && items.length > 0 && <p className="text-xs text-muted-foreground">{rankedItems.length} matching research, Europe/UK and remote roles · {retrievedAt ? 'updated ' + new Date(retrievedAt).toLocaleString() : 'current source records'} · sorted by {cvText ? 'CV overlap' : 'search relevance'}</p>}
           {!loading && rankedItems.map(item => (
@@ -379,7 +379,7 @@ function OwnedCareers({ user, owner }) {
           {!loading && !error && items.length === 0 && <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center"><Briefcase size={24} className="mx-auto text-muted-foreground" /><h2 className="mt-3 text-lg font-semibold text-foreground">Find your research role</h2><p className="mt-2 text-sm text-muted-foreground">Search by field, methods, skills, PhD or postdoctoral role.</p></div>}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-border bg-card p-5">
+        <aside className="h-fit min-w-0 rounded-2xl border border-border bg-card p-5">
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><FileText size={18} /></span><div><h2 className="text-sm font-semibold text-foreground">Match to your CV</h2><p className="text-[11px] text-muted-foreground">Private, browser-side matching</p></div></div>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Your CV stays in this browser. EYLO compares its terms with listings downloaded from EURAXESS, Arbeitnow and Remotive. It never decides eligibility or hiring fit.</p>
           <Link to="/cv-builder" className="mt-3 inline-flex min-h-10 items-center text-sm text-primary underline">Build and export a CV</Link>
@@ -398,7 +398,7 @@ function OwnedCareers({ user, owner }) {
           <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Before the search</p><h2 id="cv-match-title" className="mt-2 text-xl font-semibold text-foreground">Use CV keywords to find roles?</h2></div><button type="button" aria-label="Close" onClick={() => setConsentOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted"><X size={16} /></button></div>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">EYLO will send these extracted search terms to EURAXESS. Your CV file and full text stay in this browser. General Europe/UK and Remotive listings are downloaded without your CV terms and matched locally. Remotive listings may be delayed by up to 24 hours by the provider and the snapshot refreshes daily; check each posting’s location restrictions.</p>
           <div className="mt-4 flex flex-wrap gap-2">{consentTerms.map(term => <span key={term} className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">{term}</span>)}</div>
-          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConsentOpen(false)} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-foreground">Cancel</button><button type="button" onClick={confirmCvMatch} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Search EURAXESS + local listings <ArrowRight size={14} /></button></div>
+          <div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setConsentOpen(false)} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold text-foreground">Cancel</button><button type="button" onClick={confirmCvMatch} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Search EURAXESS + local listings <ArrowRight size={14} /></button></div>
         </section>
       </div>}
     </main>
