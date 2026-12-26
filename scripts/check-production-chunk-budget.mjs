@@ -21,6 +21,8 @@ const sizes = await Promise.all(files.map(async name => {
 sizes.sort((a, b) => b.minifiedBytes - a.minifiedBytes);
 const largest = sizes[0];
 const toKiB = n => (n / 1024).toFixed(1) + ' KiB';
+const tiny = sizes.filter(chunk => chunk.minifiedBytes < 1500).length;
+console.log(`JavaScript assets: ${sizes.length} total, ${tiny} smaller than 1,500 bytes.`);
 console.log('Largest production JavaScript chunks (minified / gzip):');
 for (const chunk of sizes.slice(0, 5)) {
   console.log(`  ${chunk.name}: ${toKiB(chunk.minifiedBytes)} / ${toKiB(chunk.gzipBytes)}`);

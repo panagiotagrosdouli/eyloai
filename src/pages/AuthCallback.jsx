@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/components/AuthLayout';
-import { getSession } from '@/lib/supabase/auth';
 import { getSafeRedirect } from '@/lib/auth/safeRedirect';
 import { OAUTH_COMPLETE_MESSAGE } from '@/lib/auth/oauthPopup';
 
@@ -30,6 +29,8 @@ export default function AuthCallback() {
       }
 
       try {
+        const { getSession } = await import('@/lib/supabase/auth');
+        if (!active) return;
         const result = await getSession();
         if (!active) return;
         clearCallbackUrl();

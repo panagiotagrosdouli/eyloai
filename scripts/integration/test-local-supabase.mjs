@@ -449,12 +449,18 @@ try {
   checkResult('Account B owner project delete', await userB.from('projects').delete().eq('id', unlinkProjectB.id));
   assert.equal(checkResult('Ordinary project deletion preserves and unlinks the deck', await userB.from('study_flashcard_decks')
     .select('data').eq('id', flashcardDeckB.id).single()).data.project_id, null);
+  const readOwnerProject = async () => checkResult('Owner project snapshot', await userA.from('projects')
+    .select('id,user_id,data').eq('id', projectA.id).single());
+  const beforeForeignWrites = await readOwnerProject();
+  assert.equal(beforeForeignWrites.user_id, idA);
   const hiddenProject = checkResult('Cross-account project read', await userB.from('projects').select('id').eq('id', projectA.id));
   assert.deepEqual(hiddenProject, []);
   const hiddenUpdate = checkResult('Cross-account project update', await userB.from('projects').update({ data: { title: 'forged' } }).eq('id', projectA.id).select('id'));
   assert.deepEqual(hiddenUpdate, []);
+  assert.deepEqual(await readOwnerProject(), beforeForeignWrites);
   const hiddenDelete = checkResult('Cross-account project delete', await userB.from('projects').delete().eq('id', projectA.id).select('id'));
   assert.deepEqual(hiddenDelete, []);
+  assert.deepEqual(await readOwnerProject(), beforeForeignWrites);
   assert.equal(checkResult('Owner project still persists', await userA.from('projects').select('id').eq('id', projectA.id).single()).id, projectA.id);
   console.log('PASS: PostgREST project persistence and cross-account read/update/delete isolation.');
 

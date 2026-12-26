@@ -52,3 +52,10 @@ export function validateEnvironmentManifest(manifest, env = {}) {
 export async function loadEnvironmentManifest(url = new URL('../config/environment-manifest.json', import.meta.url)) {
   return JSON.parse(await readFile(url, 'utf8'));
 }
+
+export function missingRequiredConfiguration(manifest, env) {
+  return manifest.variables.filter(({ name, required }) => required &&
+    !String(env[name] || '').trim() &&
+    !(name === 'SUPABASE_SECRET_KEY' && String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim())
+  ).map(({ name }) => name);
+}

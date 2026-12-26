@@ -78,6 +78,7 @@ jobs:
 
       - name: Verify the remaining22 product workflows and offline production shell
         env:
+          EYLO_DIRECTORY_ROUTES: '1'
           EYLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/eylo-e2e-screenshots
         run: npm run test:e2e:products
 

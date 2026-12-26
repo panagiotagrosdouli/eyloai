@@ -1,231 +1,238 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "source": "docs/release/current-product-acceptance-matrix.json",
+  "overall_readiness": "NO-GO",
+  "product_count": 77,
+  "source_mapped": 77,
+  "accepted": 0,
+  "not_run": 77,
+  "scope": "Historical planning IDs are preserved. No phase is credited from structural evidence.",
   "sections": [
     {
       "id": "D01",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D02",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D03",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D04",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D05",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D06",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D07",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D08",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D09",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D10",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D11",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D12",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D13",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D14",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D15",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D16",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D17",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D18",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D19",
-      "status": "IN_PROGRESS"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D20",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D21",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D22",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D23",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D24",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D25",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D26",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D27",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D28",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D29",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D30",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D31",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D32",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D33",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D34",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D35",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D36",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D37",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D38",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D39",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D40",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D41",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D42",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D43",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "D44",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     }
   ],
   "phases": [
     {
       "id": "P01",
-      "status": "LOCALLY VERIFIED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P02",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P03",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P04",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P05",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P06",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P07",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P08",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P09",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P10",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P11",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     },
     {
       "id": "P12",
-      "status": "NOT STARTED"
+      "status": "UNVERIFIED"
     }
   ]
 }

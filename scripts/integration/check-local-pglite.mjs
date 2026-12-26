@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { evaluateBackendContract } from '../check-backend-contract-readiness.mjs';
 import assert from 'node:assert/strict';
 
+const json = process.argv.includes('--json');
+const log = (...args) => { if (!json) console.log(...args); };
 const requireLocal = createRequire(import.meta.url);
 const { PGlite } = requireLocal('@electric-sql/pglite');
 const { pgcrypto } = requireLocal('@electric-sql/pglite/contrib/pgcrypto');
@@ -73,7 +75,7 @@ async function rehearseUpgrade(pending) {
     await db.exec('rollback;');
   }
   assert.deepEqual(await contract(), before);
-  console.log('PASS upgrade and rollback with active and detached manuscripts');
+  log('PASS upgrade and rollback with active and detached manuscripts');
 }
 
 try {
@@ -92,7 +94,7 @@ try {
         await db.exec('rollback;');
       }
       await apply(name);
-      console.log('PASS cascade schema drift rejection, retrying valid migration');
+      log('PASS cascade schema drift rejection, retrying valid migration');
     }
     await apply(name);
   }
@@ -100,8 +102,8 @@ try {
   assert.deepEqual(evaluateBackendContract(rows[0].backend_contract_report), {
     metadata_passed: true, failures: [], production_authorized: false,
   });
-  console.log('PASS local backend contract');
-  console.log('Replayed migrations:', migrations.length);
+  log('PASS local backend contract');
+  log('Replayed migrations:', migrations.length);
   for (const suite of suites) {
     if (suite === 'account-deletion-auth-privileges') {
       await db.exec(storage[1]);
@@ -116,8 +118,16 @@ try {
     for (const part of sql.split(/^(?=do \$\$ declare (?:old_version|baseline|entry))/m)) {
       if (part.trim()) await db.exec(part);
     }
-    console.log('PASS', suite);
+    log('PASS', suite);
   }
 } finally {
   await db.close();
 }
+
+if (json) console.log(JSON.stringify({
+  engine: 'PGlite', scope: 'isolated single-session SQL only', migrations,
+  excluded_count: review.excluded_count, passed_suites: suites,
+  backend_metadata: 'PASS', upgrade_and_rollback: 'PASS', schema_drift_rejection: 'PASS',
+  auth_storage_http: 'NOT_RUN', concurrent_sessions: 'NOT_RUN',
+  remote_history_verified: false, production_authorized: false,
+}, null, 2));
