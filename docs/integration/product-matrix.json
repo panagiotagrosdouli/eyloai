@@ -4297,7 +4297,7 @@
       "directory_slug": "journal",
       "name": "Research Journal",
       "status": "Partially implemented",
-      "tracker_statement": "PARTIAL: Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL verified. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
+      "tracker_statement": "PARTIAL: Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL and fail-closed JSON snapshot import/export verified. Snapshot imports require the exact workspace and project identity, validated records, safe source URLs and unique IDs. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
       "source_files": [
         "src/lib/research-records.mjs",
         "src/pages/ProjectResearchRecords.jsx"
