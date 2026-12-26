@@ -11,7 +11,6 @@ import { loadExactLifeTask, TASK_TARGET_ERROR } from '@/lib/life-task-target.mjs
 const EMPTY_TASK = { title: '', description: '', status: 'todo', priority: 'normal', recurrence: 'none', area: 'personal', kind: 'task', course: '', syllabus_item: '', due_date: '', project_id: '' };
 const copyTask = task => ({ ...EMPTY_TASK, ...(task || {}), due_date: task?.due_date || '', project_id: task?.project_id || '' });
 const sameTask = (left, right) => JSON.stringify(copyTask(left)) === JSON.stringify(copyTask(right));
-const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
 function formatDate(value) {
   if (!value) return 'No due date';
