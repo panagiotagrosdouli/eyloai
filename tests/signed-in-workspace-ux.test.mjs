@@ -46,3 +46,14 @@ test('signed-in tool directory has goal search, categories and distinct empty st
   assert.match(tools, /Based on your recent or favorite tools/);
   assert.match(tools, /aria-pressed=\{favorite\}/);
 });
+
+
+test('signed-in Home exposes the main workspace areas with accessible canonical links', () => {
+  const home = read('components/dashboard/EyraHome.jsx');
+  assert.match(home, /aria-labelledby="workspace-hub-heading"/);
+  assert.match(home, /aria-label="Workspace areas"/);
+  for (const target of ['/workspace/literature-search', '/learn', '/documents/new', '/tools', '/labs/data', '/projects', '/researchers']) {
+    assert.ok(home.includes(`href: '${target}'`) || home.includes(`to="${target}"`), 'missing workspace area: ' + target);
+  }
+  assert.match(home, /focus-visible:outline/);
+});
