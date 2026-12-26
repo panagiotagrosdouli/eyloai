@@ -18,6 +18,8 @@ jobs:
       contents: read
       pages: read
     runs-on: ubuntu-latest
+    outputs:
+      pages_enabled: ${{ steps.pages-state.outputs.enabled }}
     steps:
       - name: Require main branch for publication
         run: test "$GITHUB_REF" = "refs/heads/main"
@@ -68,8 +70,26 @@ jobs:
             if (html.includes('src=\"/src/main.jsx\"')) throw new Error('Source entrypoint found: not a built bundle');
             if (!html.includes('https://panagiotagrosdouli.github.io/eyloai/')) throw new Error('Canonical URL must refer to the actual host');
           "
+      # GitHub Pages is an optional secondary host; Vercel remains the canonical
+      # deployment. A disabled Pages site must not turn a verified build red.
+      - name: Detect GitHub Pages availability
+        id: pages-state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::GitHub Pages is not enabled; skipping the optional Pages publication.'
+            echo '### GitHub Pages publication skipped' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Enable Pages with GitHub Actions in repository Settings to publish this artifact.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/configure-pages@v6
+        if: steps.pages-state.outputs.enabled == 'true'
       - uses: actions/upload-pages-artifact@v5
+        if: steps.pages-state.outputs.enabled == 'true'
         with:
           path: dist
 
@@ -79,6 +99,7 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    if: needs.build.outputs.pages_enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
