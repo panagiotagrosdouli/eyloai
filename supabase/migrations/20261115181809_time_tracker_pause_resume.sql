@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115194359_restore_time_tracker_pause_resume.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Additive only: legacy entries have no pauses and revision zero.
 alter table public.time_entries
   add column if not exists pause_intervals jsonb not null default '[]'::jsonb,

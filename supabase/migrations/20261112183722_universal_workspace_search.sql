@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115194215_restore_workspace_search.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Bounded, authenticated full-text search for private workspace records.
 -- Apply after the EYLO Notes, Life, Calendar, Flashcards and Activity migrations.
 do $indexes$

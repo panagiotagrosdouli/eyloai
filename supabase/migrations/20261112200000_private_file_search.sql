@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115194217_restore_private_file_search.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Search private file metadata for the signed-in owner. Stored file bytes are
 -- never downloaded or inspected by this RPC; only the name and user note are indexed.
 create index if not exists eylo_files_private_search_idx

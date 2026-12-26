@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115193737_restore_missing_eylo_files_and_versions.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 create table if not exists public.eylo_files (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115194124_restore_calendar_events.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 create table if not exists public.calendar_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

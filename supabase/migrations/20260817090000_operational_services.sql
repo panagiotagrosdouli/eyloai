@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20260817083217_operational_services.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Align the application repositories with the existing production tables.
 -- Native columns remain queryable while feature-specific fields are retained
 -- in data so no project, search or saved-record detail is silently discarded.

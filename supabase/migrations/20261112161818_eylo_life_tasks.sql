@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261115192654_eylo_life_tasks.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 create table if not exists public.life_tasks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

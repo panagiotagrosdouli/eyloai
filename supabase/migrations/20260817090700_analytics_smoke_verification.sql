@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20260817083904_analytics_smoke_verification.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Fail deployment if the analytics function cannot produce its stable response
 -- shape for an existing authenticated workspace owner.
 

@@ -1,6 +1,3 @@
--- Canonical SQL recorded in Supabase migration history for 20261129142052_scholarly_provider_coordination.sql
--- This file preserves the applied remote version so preview branches can reconcile history safely.
-
 -- Shared provider pacing, leases, cooldown state, and short-lived public-result
 -- cache for independent serverless instances. Research queries are never stored.
 create table public.scholarly_provider_state (
