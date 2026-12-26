@@ -84,16 +84,16 @@ export default function EyraHome({ onSearch }) {
   return (
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
-        <section aria-labelledby="home-title" className="eylo-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-6 shadow-sm sm:p-10 lg:p-14">
+        <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-6 shadow-sm sm:p-10 lg:p-14">
           <div className="mx-auto w-full max-w-6xl">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-end">
-              <div>
+              <div className="premium-hero-main">
                 <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
                 <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
                 <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">Where should your research go next?</h1>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Start with a question. EYLO will help you find source-linked evidence and turn it into a research plan.</p>
               </div>
-              <aside aria-label="Workspace snapshot" className="hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 lg:block">
+              <aside aria-label="Workspace snapshot" className="premium-hero-snapshot hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 lg:block">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Workspace snapshot</p>
                 <div className="mt-4 grid grid-cols-3 gap-3 text-center">
                   {[
@@ -126,7 +126,7 @@ export default function EyraHome({ onSearch }) {
           <p className="mx-auto mt-3 max-w-5xl text-xs text-muted-foreground">EYRA may be unavailable, and its suggestions need researcher review.</p>
           {!eyraReady && !capabilitiesLoading && <p className="mx-auto mt-2 max-w-5xl text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
         </section>
-        <section className="mt-5" aria-labelledby="research-journey-heading">
+        <section className="eylo-home-journey mt-5" aria-labelledby="research-journey-heading">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">One clear workflow</p>
@@ -150,7 +150,7 @@ export default function EyraHome({ onSearch }) {
           ))}
         </nav>
 
-        <section aria-labelledby="workspace-hub-heading" className="mt-7">
+        <section aria-labelledby="workspace-hub-heading" className="eylo-home-hub mt-7">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">The intelligence workspace</p>
@@ -188,7 +188,7 @@ export default function EyraHome({ onSearch }) {
           </div>
         )}
 
-        <div className="mt-6">
+        <div className="eylo-home-continue mt-6">
           <section aria-labelledby="continue-heading">
             <div className="eylo-home-section-heading mb-5 flex items-end justify-between gap-4 border-b border-border pb-4">
               <div>
@@ -318,7 +318,7 @@ export default function EyraHome({ onSearch }) {
 
         </div>
 
-        <section aria-labelledby="start-here-title" className="mt-9 border-t border-border/70 pt-7">
+        <section aria-labelledby="start-here-title" className="eylo-home-start mt-9 border-t border-border/70 pt-7">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="start-here-title" className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">New to EYLO? Start here.</h2>
