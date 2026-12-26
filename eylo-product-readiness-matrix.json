@@ -3999,8 +3999,7 @@
       "automated_test_files": [
         "tests/e2e-learning-integration.mjs",
         "tests/integration/research-records-postgres.sql",
-        "tests/research-records.test.mjs",
-        "tests/complete-products.test.mjs"
+        "tests/research-records.test.mjs"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_core_entities.sql",
