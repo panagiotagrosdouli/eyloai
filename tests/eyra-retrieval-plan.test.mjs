@@ -142,3 +142,12 @@ test('comparison within an experiment plan is distinct from a request for publis
   assert.equal(shouldRetrieve('Plan a laboratory experiment to compare the two assays.', 'strategy').papers, false);
   assert.equal(shouldRetrieve('Find papers on how to design a controlled experiment.', 'strategy').papers, true);
 });
+
+test('Greek educational requests remain educational in research mode', () => {
+  for (const prompt of ['Τι είναι η κλινική δοκιμή;', 'Όρισε την τυχαιοποίηση.', 'Εξήγησε την κλινική δοκιμή για το μάθημα βιολογίας.']) {
+    const result = classifyEyraResearchIntent(prompt, 'research');
+    assert.equal(result.request_kind, 'education', prompt);
+    assert.equal(result.papers, false, prompt);
+  }
+  assert.equal(shouldRetrieve('Βρες κλινικές δοκιμές για την υπέρταση.', 'research').papers, true);
+});
