@@ -1,7 +1,8 @@
 // Derive a bounded UI notice from the retrieval outcome, never the model text.
 // Unknown coverage is not complete coverage. This is not scientific validation.
 export function retrievalCoverageIncomplete(groups, failedCount) {
-  if (Number.isSafeInteger(failedCount) && failedCount > 0) return true;
+  if (!Number.isSafeInteger(failedCount) || failedCount !== 0) return true;
+  if (!groups || typeof groups !== 'object' || Array.isArray(groups) || !Object.keys(groups).length) return true;
   if (groups?.papers) {
     const status = groups.papers.status;
     if (!Array.isArray(status) || !status.length || status.some(row => row?.status !== 'available')) return true;
