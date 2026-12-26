@@ -58,3 +58,11 @@ test('empty evidence cannot have identified citation provenance', () => {
   const report = inspectScientificClaim('A sufficiently long scientific claim', []);
   assert.equal(report.checks.find(check => check.id === 'citation_provenance').status, 'incomplete');
 });
+
+test('quantitative checks distinguish missing units and normalize percent notation', () => {
+  const compare = (claim, abstract) => inspectScientificClaim(claim, [{ abstract }]).quantitative.status;
+  assert.equal(compare('The dose was 20 mg', 'The measured value was 20.'), 'numbers_differ');
+  assert.equal(compare('The dose was 20 mg', 'The dose was 20 g.'), 'numbers_differ');
+  assert.equal(compare('The outcome increased by 20%', 'The outcome increased by 20 percent.'), 'numbers_found');
+  assert.equal(compare('The outcome increased by 20%', 'The sample contained 20 participants.'), 'numbers_differ');
+});
