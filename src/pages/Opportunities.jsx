@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 
 const TYPE_CONFIG = {
   grant: { icon: DollarSign, color: 'bg-primary/15 text-primary', label: 'Grant' },
@@ -51,6 +53,12 @@ const FUNDING_SEARCH_TIMEOUT_MS = 20_000;
 const EYRA_RANKING_TIMEOUT_MS = 15_000;
 
 export default function Opportunities() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private funding workspace.</div>;
+  return <OwnedOpportunities key={user.id} ownerId={user.id} />;
+}
+
+function OwnedOpportunities({ ownerId }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -63,10 +71,16 @@ export default function Opportunities() {
   const [fieldFilter, setFieldFilter] = useState('');
   const [countryFilter, setCountryFilter] = useState('');
   const [comparisonIds, setComparisonIds] = useState([]);
+  const [savingKeys, setSavingKeys] = useState(() => new Set());
   const searchSequence = useRef(0);
   const searchController = useRef(null);
+  const savingKeysRef = useRef(new Set());
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
+
+  const requireOwner = async () => {
+    await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+  };
 
   useEffect(() => {
     const term = searchParams.get('q');
@@ -195,12 +209,17 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
 
   const saveOpportunity = async (opp) => {
     const sourceId = opp.source_id || opp.id || opp.source_url || opp.url || opp.title;
+    const saveKey = String(sourceId || '');
+    if (!saveKey || savingKeysRef.current.has(saveKey)) return;
+    savingKeysRef.current.add(saveKey);
+    setSavingKeys(current => new Set([...current, saveKey]));
     const projectId = searchParams.get('project_id');
     try {
-      const project = projectId ? await base44.entities.Project.get(projectId) : null;
+      await requireOwner();
+      const project = projectId ? await base44.entities.Project.get(projectId, ownerId) : null;
       let existing = null;
       try {
-        const matches = await base44.entities.SavedOpportunity.filter({ source_id: sourceId }, '-created_date', 1);
+        const matches = await base44.entities.SavedOpportunity.filter({ source_id: sourceId }, '-created_date', 1, ownerId);
         existing = Array.isArray(matches) ? matches.find(item => item.source_id === sourceId) || matches[0] : null;
       } catch {
         // Continue with a new library record if the duplicate lookup is unavailable.
@@ -218,7 +237,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
         toast({ title: project ? 'Already in this project' : 'Opportunity already in Library' });
         return;
       }
-      await base44.entities.SavedOpportunity.create({
+      const saved = await base44.entities.SavedOpportunity.create({
         title: opp.title,
         type: opp.type,
         description: opp.description,
@@ -235,13 +254,22 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
         amount: opp.amount,
         status: opp.status,
         ...(project ? { project_id: project.id, project_title: project.title || '' } : {}),
-      });
+      }, ownerId);
+      await requireOwner();
+      if (!saved?.id) throw new Error('Saved opportunity receipt could not be confirmed.');
       toast({ title: project ? `Added to ${project.title || 'project'}` : 'Opportunity saved to library' });
     } catch (error) {
       toast({
         title: 'Could not save this opportunity',
         description: error instanceof Error ? error.message : 'Please try again.',
         variant: 'destructive',
+      });
+    } finally {
+      savingKeysRef.current.delete(saveKey);
+      setSavingKeys(current => {
+        const next = new Set(current);
+        next.delete(saveKey);
+        return next;
       });
     }
   };
@@ -438,6 +466,7 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
             {filteredResults.map((opp, i) => {
               const config = TYPE_CONFIG[opp.type] || TYPE_CONFIG.call;
               const Icon = config.icon;
+              const saveKey = String(opp.source_id || opp.id || opp.source_url || opp.url || opp.title || '');
               return (
                 <div key={opp.id || i} className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/30 card-glow">
                   <div className="flex items-start justify-between gap-3">
@@ -498,11 +527,13 @@ Return one ranking object for every supplied id. Do not add opportunities or cha
                       </button>
                       <button
                         type="button"
-                        onClick={() => saveOpportunity(opp)}
-                        className="p-2.5 rounded-lg hover:bg-secondary transition-colors"
+                        onClick={() => void saveOpportunity(opp)}
+                        disabled={savingKeys.has(saveKey)}
+                        aria-label={savingKeys.has(saveKey) ? 'Saving opportunity' : 'Save opportunity to library'}
+                        className="p-2.5 rounded-lg hover:bg-secondary transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                         title="Save to library"
                       >
-                        <Bookmark size={14} className="text-muted-foreground" />
+                        <Bookmark size={14} className={savingKeys.has(saveKey) ? 'fill-primary text-primary' : 'text-muted-foreground'} />
                       </button>
                       {isSafeFundingSourceUrl(opp.source_url) && (
                         <SourceRecordDetails record={opp} label="View funding details" />

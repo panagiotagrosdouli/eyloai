@@ -8,6 +8,8 @@ import {
 import { motion } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 
 function discoveryHref(search) {
   const params = new URLSearchParams({
@@ -24,6 +26,12 @@ function profileLabel(value) {
 }
 
 export default function History() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private activity history.</div>;
+  return <OwnedHistory key={user.id} ownerId={user.id} />;
+}
+
+function OwnedHistory({ ownerId }) {
   const [searches, setSearches] = useState([]);
   const [papers, setPapers] = useState([]);
   const [researchers, setResearchers] = useState([]);
@@ -36,6 +44,10 @@ export default function History() {
   const { toast } = useToast();
   const navigate = useNavigate();
 
+  const requireOwner = async () => {
+    await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+  };
+
   useEffect(() => { loadAll(); }, []);
   useEffect(() => {
     const term = searchParams.get('q') || '';
@@ -46,12 +58,20 @@ export default function History() {
   const loadAll = async () => {
     setLoading(true);
     setLoadNotice('');
-    const results = await Promise.allSettled([
-      base44.entities.SearchHistory.list('-created_date', 50),
-      base44.entities.SavedPaper.list('-created_date', 20),
-      base44.entities.SavedResearcher.list('-created_date', 20),
-      base44.entities.SavedOpportunity.list('-created_date', 20),
-    ]);
+    let results;
+    try {
+      await requireOwner();
+      results = await Promise.allSettled([
+        base44.entities.SearchHistory.list('-created_date', 50, ownerId),
+        base44.entities.SavedPaper.list('-created_date', 20, ownerId),
+        base44.entities.SavedResearcher.list('-created_date', 20, ownerId),
+        base44.entities.SavedOpportunity.list('-created_date', 20, ownerId),
+      ]);
+    } catch (error) {
+      setLoadNotice(error?.message || 'Your private activity history could not be loaded.');
+      setLoading(false);
+      return;
+    }
     setSearches(results[0].status === 'fulfilled' ? results[0].value : []);
     setPapers(results[1].status === 'fulfilled' ? results[1].value : []);
     setResearchers(results[2].status === 'fulfilled' ? results[2].value : []);
@@ -64,7 +84,8 @@ export default function History() {
 
   const deleteSearch = async (id) => {
     try {
-      await base44.entities.SearchHistory.delete(id);
+      await requireOwner();
+      await base44.entities.SearchHistory.delete(id, ownerId);
       setSearches(prev => prev.filter(s => s.id !== id));
       toast({ title: 'Entry removed' });
     } catch (error) {
@@ -75,10 +96,11 @@ export default function History() {
   const toggleSearchSaved = async (search) => {
     const saved = !search.saved;
     try {
+      await requireOwner();
       await base44.entities.SearchHistory.update(search.id, {
         saved,
         saved_at: saved ? new Date().toISOString() : null,
-      });
+      }, ownerId);
       setSearches(prev => prev.map(item => item.id === search.id ? { ...item, saved } : item));
       toast({ title: saved ? 'Search saved' : 'Removed from saved searches' });
     } catch (error) {

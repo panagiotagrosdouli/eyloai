@@ -380,15 +380,6 @@ export default function AppLayout() {
               const Icon = item.icon;
               return <Link key={item.path} to={item.path} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
             })}
-            {SIDEBAR_WORKFLOW_GROUPS.map(group => (
-              <React.Fragment key={group.section}>
-                <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{group.section}</span></div>
-                {group.items.map(item => {
-                  const Icon = item.icon;
-                  return <Link key={item.path} to={contextualToolPath(item.path, location.pathname)} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
-                })}
-              </React.Fragment>
-            ))}
             <div ref={toolsRef} className="premium-sidebar-tools">
               <button ref={desktopToolsToggleRef} type="button" onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setToolsOpen(true); } else setToolsOpen(value => !value); }} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "desktop-tool-directory" : undefined} aria-label="All tools" title="All tools"
                 className={`premium-sidebar-link ${toolsActive ? 'premium-sidebar-active' : ''}`}>

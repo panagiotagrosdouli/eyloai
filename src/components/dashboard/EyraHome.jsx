@@ -85,23 +85,43 @@ export default function EyraHome({ onSearch }) {
     <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
         <section aria-labelledby="home-title" className="eylo-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-6 shadow-sm sm:p-10 lg:p-14">
-          <div className="mx-auto w-full max-w-5xl">
-          <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
-          <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
-          <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">Where should your research go next?</h1>
-          <p className="sr-only">Find evidence. Build your research.</p>
-          <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-7 flex flex-col gap-3 rounded-2xl border border-border bg-background p-3">
-            <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
-            <textarea id="home-research-query" rows={3} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
-              maxLength={1000} placeholder="What are you researching?" className="min-h-28 w-full resize-y rounded-lg border border-transparent bg-transparent px-4 py-3 text-lg text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
-              <Search size={17} aria-hidden="true" /> Search
-            </button>
-            <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: homeQuery.trim() } }))} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50"><Lightbulb size={17} aria-hidden="true" /> Ask EYRA</button>
+          <div className="mx-auto w-full max-w-6xl">
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-end">
+              <div>
+                <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
+                <p className="premium-greeting text-sm font-medium text-muted-foreground">{greeting.greeting}</p>
+                <h1 id="home-title" className="eylo-home-title mt-1.5 max-w-4xl text-[1.8rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">Where should your research go next?</h1>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Start with a question. EYLO will help you find source-linked evidence and turn it into a research plan.</p>
+              </div>
+              <aside aria-label="Workspace snapshot" className="hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 lg:block">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Workspace snapshot</p>
+                <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                  {[
+                    ['Projects', loaded ? projects.length : '—'],
+                    ['Papers', loaded ? papers.length : '—'],
+                    ['Searches', loaded ? recentSearches.length : '—'],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <p className="text-lg font-semibold text-foreground">{value}</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </aside>
             </div>
-          </form>
-          <p className="mt-3 text-xs leading-5 text-muted-foreground">Check original papers before drawing conclusions.</p>
+            <p className="sr-only">Find evidence. Build your research.</p>
+            <form onSubmit={event => { event.preventDefault(); if (homeQuery.trim()) onSearch(homeQuery.trim()); }} className="eylo-home-search mt-7 flex flex-col gap-3 rounded-2xl border border-border bg-background p-3">
+              <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
+              <textarea id="home-research-query" rows={3} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
+                maxLength={1000} placeholder="What are you researching?" className="min-h-28 w-full resize-y rounded-lg border border-transparent bg-transparent px-4 py-3 text-lg text-foreground placeholder:text-muted-foreground focus:border-primary/30 focus:outline-none" />
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
+                  <Search size={17} aria-hidden="true" /> Search
+                </button>
+                <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: homeQuery.trim() } }))} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50"><Lightbulb size={17} aria-hidden="true" /> Ask EYRA</button>
+              </div>
+            </form>
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">Check original papers before drawing conclusions.</p>
           </div>
           <p className="mx-auto mt-3 max-w-5xl text-xs text-muted-foreground">EYRA may be unavailable, and its suggestions need researcher review.</p>
           {!eyraReady && !capabilitiesLoading && <p className="mx-auto mt-2 max-w-5xl text-xs text-muted-foreground" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}

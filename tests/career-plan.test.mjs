@@ -40,6 +40,7 @@ test('career CV selection discards stale file reads and invalidates prior consen
   const page = readFileSync(new URL('../src/pages/Careers.jsx', import.meta.url), 'utf8');
   assert.match(page, /<OwnedCareers key=\{user.id\}/);
   assert.match(page, /request !== cvReadGeneration.current/);
+  assert.match(page, /event\.target\.value = ''/);
   assert.match(page, /setConsentOpen\(false\); setConsentTerms\(\[\]\)/);
   assert.match(page, /!consentOpen \|\| cvReading \|\| !consentTerms.length/);
 });

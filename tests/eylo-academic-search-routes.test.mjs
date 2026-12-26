@@ -32,3 +32,9 @@ test('PhD provider failures offer original sources without fabricating listings'
   assert.match(careers, /href=\{phdLinks\.findaphd\}/);
   assert.match(careers, /href=\{phdLinks\.euraxess\}/);
 });
+
+test('CV imports can retry the same file after a failed or completed read', () => {
+  assert.match(careers, /event\.target\.value = ''/);
+  const researchers = readFileSync(new URL('../src/pages/Researchers.jsx', import.meta.url), 'utf8');
+  assert.match(researchers, /cvInputRef\.current\) cvInputRef\.current\.value = ''/);
+});

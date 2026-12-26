@@ -7,6 +7,7 @@ import { projectDestination } from "@/lib/product-destinations.mjs";
 import { CATEGORIES, DIRECTORY, directoryGroupOrder, normalizeNavigationText, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
+import ToolPageHeader from "@/components/products/ToolPageHeader";
 import {
   workspaceInput as input,
   workspaceButton as button,
@@ -283,8 +284,7 @@ function OwnedProjectChooser({ config, ownerId, preferredProjectId }) {
   const filteredProjects = projects.filter(project => project.id === selected || String(project.title || "").toLowerCase().includes(projectSearch.toLowerCase()));
   return (
     <main className="eylo-page mx-auto max-w-3xl space-y-5">
-      <Link to="/tools">All tools</Link>
-      <header className="rounded-2xl border border-border bg-card p-5 sm:p-8"><h1 className="eylo-page-heading break-words">{config.title}</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{config.description}</p></header>
+      <ToolPageHeader title={config.title} description={config.description} category={config.category || 'Workspace'} />
       {error && <div role="alert" className="space-y-2"><p>{error}</p><button type="button" className={button} disabled={loading || loadingMore} onClick={() => setRetry(value => value + 1)}>Retry project list</button></div>}
       {loading && <p role="status">Loading private projects…</p>}
       {(projects.length > 10 || hasMore) && (

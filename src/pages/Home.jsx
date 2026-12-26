@@ -11,8 +11,6 @@ import GuidedSearch from '@/components/discovery/GuidedSearch';
 import DiscoveryResults from '@/components/discovery/DiscoveryResults';
 import LoadingState from '@/components/discovery/LoadingState';
 import EyraHome from '@/components/dashboard/EyraHome';
-import PersonalizedDashboard from '@/components/dashboard/PersonalizedDashboard';
-import WorkspaceProductHub from '@/components/dashboard/WorkspaceProductHub';
 import PersonalizedOnboarding from '@/components/dashboard/PersonalizedOnboarding';
 
 export default function Home({ searchOnly = false }) {
@@ -141,5 +139,15 @@ function OwnedHome({ ownerId, searchOnly }) {
     );
   }
 
-  return <><EyraHome onSearch={handleSearch} /><WorkspaceProductHub ownerId={ownerId} /><details className="eylo-page mx-auto max-w-7xl pb-4"><summary className="cursor-pointer rounded-xl border border-border p-4 text-sm font-semibold">Getting started with EYLO</summary><PersonalizedOnboarding /></details><details className="premium-workspace-more eylo-page mx-auto max-w-7xl pb-12"><summary className="min-h-11 cursor-pointer rounded-xl border border-border bg-card px-5 py-4 text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">More from your workspace — tasks, calendar and saved work</summary><div className="pt-6"><PersonalizedDashboard /></div></details></>;
+  return (
+    <>
+      <EyraHome onSearch={handleSearch} />
+      <details className="eylo-page mx-auto max-w-7xl pb-8">
+        <summary className="cursor-pointer rounded-xl border border-border bg-card px-5 py-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          Getting started with EYLO
+        </summary>
+        <div className="pt-5"><PersonalizedOnboarding /></div>
+      </details>
+    </>
+  );
 }
