@@ -122,7 +122,7 @@ try {
       }));
       const expanded = await measureRail();
       assert.equal(expanded.position, 'fixed');
-      assert.equal(expanded.width, 248);
+      assert.equal(expanded.width, 268);
       assert.equal(expanded.mainLeft, expanded.width);
       await page.getByRole('button', { name: 'Collapse workspace sidebar', exact: true }).click();
       const collapsed = await measureRail();

@@ -16,7 +16,7 @@ function ProjectRow({ project }) {
   const date = project.updated_date && !Number.isNaN(new Date(project.updated_date).getTime())
     ? new Date(project.updated_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null;
   return (
-    <Link to={'/projects/' + encodeURIComponent(project.id)} className="group flex min-h-[4.5rem] items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-secondary/40">
+    <Link to={'/projects/' + encodeURIComponent(project.id)} className="group flex min-h-[4.5rem] items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><FolderOpen size={18} aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-foreground">{project.title}</span>
@@ -118,7 +118,7 @@ export default function EyraHome({ onSearch }) {
                 <button type="submit" disabled={!homeQuery.trim()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
                   <Search size={17} aria-hidden="true" /> Search
                 </button>
-                <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: homeQuery.trim() } }))} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50"><Lightbulb size={17} aria-hidden="true" /> Ask EYRA</button>
+                <button type="button" disabled={!eyraReady} onClick={() => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: homeQuery.trim() } }))} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"><Lightbulb size={17} aria-hidden="true" /> Ask EYRA</button>
               </div>
             </form>
             <p className="mt-3 text-xs leading-5 text-muted-foreground">Check original papers before drawing conclusions.</p>
@@ -157,7 +157,7 @@ export default function EyraHome({ onSearch }) {
               <h2 id="workspace-hub-heading" className="mt-1 text-xl font-semibold">Explore your workspace</h2>
               <p className="mt-1 text-sm text-muted-foreground">From curiosity to discovery.</p>
             </div>
-            <Link to="/tools" className="text-sm font-semibold text-primary hover:underline">All tools</Link>
+            <Link to="/tools" className="text-sm font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">All tools</Link>
           </div>
           <nav aria-label="Workspace areas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
@@ -204,7 +204,7 @@ export default function EyraHome({ onSearch }) {
               <div className="rounded-2xl border border-border bg-card p-5">
                 <p className="text-sm font-medium text-foreground">Your workspace could not be loaded.</p>
                 <p className="mt-1 text-xs text-muted-foreground">The data service may be temporarily unavailable.</p>
-                <button type="button" onClick={retryProfile} className="mt-3 text-xs font-semibold text-primary hover:underline">Try again</button>
+                <button type="button" onClick={retryProfile} className="mt-3 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">Try again</button>
               </div>
             ) : (
               <div className="premium-recent-grid grid gap-6 lg:grid-cols-2">
@@ -222,7 +222,7 @@ export default function EyraHome({ onSearch }) {
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-border bg-card/60 p-5">
                       <div><h3 className="text-sm font-semibold text-foreground">No active projects yet.</h3><p className="mt-1 text-xs text-muted-foreground">Start with a research question.</p></div>
-                      <Link to="/projects?new=1" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"><Plus size={14} aria-hidden="true" /> Create project</Link>
+                      <Link to="/projects?new=1" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"><Plus size={14} aria-hidden="true" /> Create project</Link>
                     </div>
                   )}
                 </div>
@@ -250,7 +250,7 @@ export default function EyraHome({ onSearch }) {
                   ) : recentSearches.length ? (
                     <div className="divide-y divide-border rounded-2xl border border-border/70 bg-card px-4">
                       {recentSearches.map((search, index) => (
-                        <Link key={search.id || search.query + index} to={'/home?q=' + encodeURIComponent(search.query)} className="group flex min-h-12 items-center gap-3 py-2 text-sm">
+                        <Link key={search.id || search.query + index} to={'/home?q=' + encodeURIComponent(search.query)} className="group flex min-h-12 items-center gap-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
                           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-muted-foreground"><Search size={13} aria-hidden="true" /></span>
                           <span className="min-w-0 flex-1 truncate font-medium text-foreground group-hover:text-primary">{search.query}</span>
                           <ArrowRight size={14} className="shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
@@ -272,7 +272,7 @@ export default function EyraHome({ onSearch }) {
                   ) : papers.length ? (
                     <div className="divide-y divide-border rounded-2xl border border-border/70 bg-card px-4">
                       {papers.slice(0, 3).map((paper, index) => (
-                        <Link key={paper.id || paper.paper_id || paper.title + index} to="/library" className="flex min-h-12 items-center gap-3 py-2 text-sm">
+                        <Link key={paper.id || paper.paper_id || paper.title + index} to="/library" className="flex min-h-12 items-center gap-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
                           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Bookmark size={13} aria-hidden="true" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-foreground">{paper.title || 'Untitled paper'}</span>
@@ -297,7 +297,7 @@ export default function EyraHome({ onSearch }) {
                   ) : ideas.length ? (
                     <div className="divide-y divide-border rounded-2xl border border-border/70 bg-card px-4">
                       {ideas.slice(0, 3).map((idea, index) => (
-                        <Link key={idea.id || idea.title + index} to="/ideas" className="flex min-h-12 items-center gap-3 py-2 text-sm">
+                        <Link key={idea.id || idea.title + index} to="/ideas" className="flex min-h-12 items-center gap-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
                           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Lightbulb size={13} aria-hidden="true" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-foreground">{idea.title || 'Untitled idea'}</span>
@@ -326,7 +326,7 @@ export default function EyraHome({ onSearch }) {
                 Choose a task to get started.
               </p>
             </div>
-            <Link to="/tools" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary hover:bg-secondary">Browse all tools <ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link to="/tools" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">Browse all tools <ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
           <nav aria-label="Common starting actions" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
@@ -350,7 +350,7 @@ export default function EyraHome({ onSearch }) {
                 {title:'Find research funding', help:'Browse funding calls and eligibility.', href: '/opportunities', Icon:Zap},
                 {title:'View all tools', help:'See every other feature whenever you need it.', href: '/tools', Icon:Search},
               ].map(({title,help,href,Icon}) => (
-                <Link key={href} to={href} className="group flex min-h-20 items-start gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary/40 hover:bg-secondary/30">
+                <Link key={href} to={href} className="group flex min-h-20 items-start gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary/40 hover:bg-secondary/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
                   <Icon size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-foreground">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{help}</span></span>
                   <ArrowRight size={15} className="mt-1 shrink-0 text-muted-foreground" aria-hidden="true" />
