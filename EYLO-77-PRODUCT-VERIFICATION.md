@@ -69,7 +69,7 @@ Source mapping only. No hosted acceptance. See [machine-readable dependencies an
 | PDT-063 | Citation Network | /knowledge-graph | src/pages/ResearchKnowledgeGraph.jsx | Partially implemented | NOT_RUN |
 | PDT-064 | Research Ethics | /tools/ethics | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
 | PDT-065 | Scientific Figures | /labs/data | src/pages/ResearchDataLab.jsx | Partially implemented | NOT_RUN |
-| PDT-066 | Research Journal | /tools/journal | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
+| PDT-066 | Research Journal | /research/journal | src/pages/ProjectResearchRecords.jsx | Partially implemented | NOT_RUN |
 | PDT-067 | Academic Supervisor | /researchers | src/pages/Researchers.jsx | Partially implemented | NOT_RUN |
 | PDT-068 | Conference Hub | /tools/conferences | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
 | PDT-069 | Publication Tracker | /tools/publications | src/pages/ProductTools.jsx | Partially implemented | NOT_RUN |
