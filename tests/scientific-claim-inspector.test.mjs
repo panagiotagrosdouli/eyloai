@@ -66,3 +66,13 @@ test('quantitative checks distinguish missing units and normalize percent notati
   assert.equal(compare('The outcome increased by 20%', 'The outcome increased by 20 percent.'), 'numbers_found');
   assert.equal(compare('The outcome increased by 20%', 'The sample contained 20 participants.'), 'numbers_differ');
 });
+
+test('Greek causal and directional expressions trigger review rather than proof', () => {
+  const report = inspectScientificClaim('Η παρέμβαση αυξάνει την αρτηριακή πίεση', [
+    { abstract: 'Η παρέμβαση ΜΕΙΩΝΕΙ την αρτηριακή πίεση' },
+  ]);
+  assert.equal(report.checks.find(check => check.id === 'causality').status, 'needs_review');
+  assert.equal(report.evidence[0].contradiction, 'potential_contradiction');
+  const association = inspectScientificClaim('Η παρέμβαση συσχετίζεται με την αρτηριακή πίεση', []);
+  assert.equal(association.checks.find(check => check.id === 'causality').status, 'not_applicable');
+});
