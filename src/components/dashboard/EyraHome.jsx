@@ -150,6 +150,37 @@ export default function EyraHome({ onSearch }) {
           ))}
         </nav>
 
+        <section aria-labelledby="workspace-hub-heading" className="mt-7">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">The intelligence workspace</p>
+              <h2 id="workspace-hub-heading" className="mt-1 text-xl font-semibold">Explore your workspace</h2>
+              <p className="mt-1 text-sm text-muted-foreground">From curiosity to discovery.</p>
+            </div>
+            <Link to="/tools" className="text-sm font-semibold text-primary hover:underline">All tools</Link>
+          </div>
+          <nav aria-label="Workspace areas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ['Research', 'Find and review scientific evidence.', '/workspace/literature-search', Search],
+              ['Learn', 'Study and build your knowledge.', '/learn', BookOpen],
+              ['Write', 'Start a document or research draft.', '/documents/new', BookOpen],
+              ['Studio', 'Explore creation and productivity tools.', '/tools', Zap],
+              ['Data', 'Explore research data and analysis.', '/labs/data', Zap],
+              ['Workspace', 'Organize your projects and research.', '/projects', FolderOpen],
+              ['Discover', 'Find researchers and collaborators.', '/researchers', Search],
+            ].map(([title, description, href, Icon]) => (
+              <Link key={title} to={href} className="eylo-surface group flex min-h-24 items-start gap-3 p-4 transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon size={20} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">{title}</span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
+                </span>
+                <ArrowRight size={16} className="mt-1 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
+        </section>
+
         {loaded && workspaceWarnings.length > 0 && (
           <div role="status" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground">
             <span>Some workspace data is temporarily unavailable. Retry to refresh the items that did not load.</span>
