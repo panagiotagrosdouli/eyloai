@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PRODUCT_TOOLS } from "../src/lib/product-registry.mjs";
+import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS, projectDestination } from "../src/lib/product-destinations.mjs";
+import { DIRECTORY, resolveDirectoryTool } from "../src/lib/product-directory.mjs";
 import {
   WORKBENCH_TOOLS,
   createWorkbenchRecord,
@@ -67,6 +69,26 @@ const record = (tool) => {
   };
   return { ...row, ...values[tool] };
 };
+
+test("canonical 77-product inventory has unique discoverable destinations", () => {
+  assert.equal(PRODUCT_DESTINATIONS.length, 77);
+  assert.deepEqual(
+    PRODUCT_DESTINATIONS.map(([id]) => id),
+    Array.from({ length: 77 }, (_, index) => index + 1),
+  );
+  assert.equal(new Set(PRODUCT_DESTINATIONS.map(([, name]) => name)).size, 77);
+  for (const [id, name, slug] of PRODUCT_DESTINATIONS) {
+    assert.match(slug, /^[a-z0-9-]+$/);
+    const matches = DIRECTORY.filter(item => item.slug === slug);
+    assert.ok(matches.length > 0, `PDT-${String(id).padStart(3, "0")} ${name} must be discoverable`);
+    assert.ok(resolveDirectoryTool(slug), `${name} must resolve from the directory`);
+  }
+  for (const destination of PROJECT_DESTINATIONS) {
+    assert.ok(resolveDirectoryTool(destination.slug), `${destination.title} must resolve from the directory`);
+    assert.match(projectDestination(destination.slug, project), new RegExp(`^/projects/${project}`));
+  }
+});
+
 test("all22 requested product identities have a unique reachable work category", () => {
   assert.equal(PRODUCT_TOOLS.length, 22);
   assert.equal(new Set(PRODUCT_TOOLS.map((p) => p.id)).size, 22);
