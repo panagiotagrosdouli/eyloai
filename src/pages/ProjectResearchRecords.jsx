@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
-import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory, researchRecordSourceLink } from '@/lib/research-records.mjs';
+import { researchDraftChanged, verifiedResearchWrite, createResearchRecord, exportResearchRecords, importResearchRecords, readResearchRecords, RESEARCH_WORKSPACES, researchRecordPatch, researchDeadlineInventory, researchRecordSourceLink } from '@/lib/research-records.mjs';
 
 const input = 'min-h-11 w-full min-w-0 rounded-lg border border-border bg-background p-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
 const button = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50';
@@ -57,6 +57,22 @@ function Workspace({ id, kind, ownerId }) {
       if (alive.current) setError(['ENTITY_CONFLICT', 'PROJECT_VERSION_CONFLICT'].includes(failure?.code) ? 'This project changed in another tab. Your draft is retained. Reload latest project, review the saved records and your draft, then save again.' : failure?.message || 'Save failed. Your draft is retained.');
     } finally { if (alive.current) setBusy(false); }
   };
+  const fileInput = useRef(null);
+  const importRecords = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || busy || loading || !project || !discard()) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (file.size > 1024 * 1024) throw new Error('Import files must be smaller than 1 MiB.');
+      const patch = importResearchRecords(kind, project, await file.text());
+      const saved = await base44.entities.Project.updateIfUnchanged(id, patch, project.updated_date, ownerId);
+      const records = verifiedResearchWrite(kind, project, ownerId, patch, saved);
+      if (alive.current) { setProject(saved); setRows(records); setDraft(null); setNotice(`Imported ${records.length} saved records into this project.`); }
+    } catch (failure) {
+      if (alive.current) setError(['ENTITY_CONFLICT', 'PROJECT_VERSION_CONFLICT'].includes(failure?.code) ? 'This project changed in another tab. The import was not applied. Reload latest project and try again.' : failure?.message || 'Import failed. No records were changed.');
+    } finally { if (alive.current) setBusy(false); }
+  };
   const download = () => {
     try {
       const blob = new Blob([JSON.stringify(exportResearchRecords(kind, project), null, 2)], { type: 'application/json' });
@@ -74,6 +90,8 @@ function Workspace({ id, kind, ownerId }) {
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} disabled={!project || busy || loading || rows.length >= 100} onClick={() => open(createResearchRecord(kind))}>New {config.singular}</button>
       <button type="button" className={button} disabled={!project || busy || loading} onClick={download}>Export saved records</button>
+      <button type="button" className={button} disabled={!project || busy || loading} onClick={() => fileInput.current?.click()}>Import snapshot</button>
+      <input ref={fileInput} type="file" accept="application/json,.json" className="sr-only" aria-label="Import research record snapshot" onChange={event => void importRecords(event)} />
       <button type="button" className={button} disabled={busy || loading} onClick={load}>Reload latest project</button>
     </div>
     {deadlines && <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-labelledby="research-deadlines">
