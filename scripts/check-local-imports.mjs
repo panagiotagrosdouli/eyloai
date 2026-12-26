@@ -6,7 +6,7 @@ const sourceRoot = path.join(root, 'src');
 // Match Vite's default extension resolution; explicit imports are checked too.
 const extensions = ['', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
 const indexFiles = extensions.filter(Boolean).map(extension => `index${extension}`);
-const sourceExtensions = new Set(['.js', '.jsx', '.ts', '.tsx']);
+const sourceExtensions = new Set(['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx']);
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
