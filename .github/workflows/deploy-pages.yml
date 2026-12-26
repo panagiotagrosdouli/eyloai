@@ -14,12 +14,12 @@ concurrency:
 
 jobs:
   build:
-    outputs:
-      pages_enabled: ${{ steps.pages-state.outputs.enabled }}
     permissions:
       contents: read
       pages: read
     runs-on: ubuntu-latest
+    outputs:
+      pages_enabled: ${{ steps.pages-state.outputs.enabled }}
     steps:
       - name: Require main branch for publication
         run: test "$GITHUB_REF" = "refs/heads/main"
@@ -94,12 +94,12 @@ jobs:
           path: dist
 
   deploy:
-    if: needs.build.outputs.pages_enabled == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
+    if: needs.build.outputs.pages_enabled == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
