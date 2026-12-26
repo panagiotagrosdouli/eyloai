@@ -70,6 +70,41 @@ export function researchRecordPatch(kind, project, record, remove = false) {
   readResearchRecords(kind, { [RESEARCH_WORKSPACES[kind].key]: next });
   return { [RESEARCH_WORKSPACES[kind].key]: next };
 }
+export function importResearchRecords(kind, project, payload) {
+  const config = Object.hasOwn(RESEARCH_WORKSPACES, kind) ? RESEARCH_WORKSPACES[kind] : null;
+  if (!config || !project?.id) throw new Error('Unsupported research import target.');
+  let snapshot;
+  try {
+    snapshot = typeof payload === 'string' ? JSON.parse(payload) : payload;
+  } catch {
+    throw new Error('The selected file is not valid JSON.');
+  }
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+      snapshot.format !== 'eylo-project-research-records' || snapshot.version !== 1 ||
+      snapshot.workspace !== kind || snapshot.project?.id !== project.id ||
+      !Array.isArray(snapshot.records)) {
+    throw new Error('This snapshot does not match the selected research workspace and project.');
+  }
+  const incoming = snapshot.records.map(record => {
+    validateResearchRecord(kind, record);
+    if (record.source_url && !researchRecordSourceLink(record)) {
+      throw new Error('The import contains an ambiguous source URL.');
+    }
+    return record;
+  });
+  const imported = { [config.key]: incoming };
+  readResearchRecords(kind, imported);
+  const current = readResearchRecords(kind, project);
+  const ids = new Set(current.map(record => record.id.toLowerCase()));
+  if (incoming.some(record => ids.has(record.id.toLowerCase()))) {
+    throw new Error('The import contains a record already saved in this project.');
+  }
+  const next = [...current, ...incoming];
+  if (next.length > 100) throw new Error('This project supports at most 100 records in each research workspace.');
+  readResearchRecords(kind, { [config.key]: next });
+  return { [config.key]: next };
+}
+
 export function exportResearchRecords(kind, project) {
   return { format: 'eylo-project-research-records', version: 1, workspace: kind, project: { id: project.id, title: project.title }, records: readResearchRecords(kind, project), disclosure: 'Private user-entered records. Source links and publication statuses are not independently verified. This is a portable snapshot, not an immutable audit trail or proof of reproducibility.' };
 }

@@ -25,6 +25,11 @@ import {
   createPersonalToken,
 } from "../src/lib/product-utilities.mjs";
 import {
+  createResearchRecord,
+  exportResearchRecords,
+  importResearchRecords,
+} from "../src/lib/research-records.mjs";
+import {
   encryptOfflineSnapshot,
   decryptOfflineSnapshot,
   validateOfflineSnapshot,
@@ -586,4 +591,38 @@ test("Memory paginates all loaded matches without losing original source identit
   assert.deepEqual(searchCanonicalMemoryPage("absent", rows, 9), { items: [], total: 0, page: 1, pageSize: 25, pages: 1 });
   assert.equal(searchCanonicalMemoryPage("  ", rows).total, 0);
   assert.equal(searchCanonicalMemory("field methods", rows).length, 100);
+});
+
+
+test("research record snapshots import only into the matching project and reject unsafe merges", () => {
+  const row = {
+    ...createResearchRecord("journal", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "2026-12-01"),
+    title: "Imported observation",
+    observation: "A supplied observation",
+  };
+  const projectDoc = { id: project, title: "Owned project", research_journal: [row] };
+  const snapshot = exportResearchRecords("journal", projectDoc);
+  const next = {
+    ...createResearchRecord("journal", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "2026-12-02"),
+    title: "Second observation",
+    observation: "Another supplied observation",
+  };
+  const patch = importResearchRecords("journal", { id: project, research_journal: [row] }, { ...snapshot, records: [next] });
+  assert.equal(patch.research_journal.length, 2);
+  assert.throws(
+    () => importResearchRecords("journal", { id: "20000000-0000-4000-8000-000000000001", research_journal: [] }, snapshot),
+    /does not match/,
+  );
+  assert.throws(
+    () => importResearchRecords("experiments", { id: project, experiment_records: [] }, snapshot),
+    /does not match/,
+  );
+  assert.throws(
+    () => importResearchRecords("journal", projectDoc, snapshot),
+    /already saved/,
+  );
+  assert.throws(
+    () => importResearchRecords("journal", { id: project, research_journal: [] }, { ...snapshot, records: [{ ...next, source_url: "https://user:password@example.org/source" }] }),
+    /HTTPS source URL/,
+  );
 });
