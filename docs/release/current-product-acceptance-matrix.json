@@ -1686,7 +1686,8 @@
       "automated_test_files": [
         "tests/e2e-learning-integration.mjs",
         "tests/integration/research-records-postgres.sql",
-        "tests/research-records.test.mjs"
+        "tests/research-records.test.mjs",
+        "tests/complete-products.test.mjs"
       ],
       "acceptance": "NOT_RUN"
     },

@@ -3633,7 +3633,8 @@
       "automated_test_files": [
         "tests/e2e-learning-integration.mjs",
         "tests/integration/research-records-postgres.sql",
-        "tests/research-records.test.mjs"
+        "tests/research-records.test.mjs",
+        "tests/complete-products.test.mjs"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_core_entities.sql",
@@ -3977,7 +3978,7 @@
       "implementation": "Partially implemented",
       "verification": "SOURCE_MAPPED",
       "acceptance": "NOT_RUN",
-      "scope_and_gaps": "Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL verified. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
+      "scope_and_gaps": "Project-owned dated observations, interpretation/uncertainty, next steps and supplied source links; local fixtures/SQL and fail-closed JSON snapshot import/export are verified. Snapshot imports require the exact workspace and project identity, validated records, safe source URLs and unique IDs. Remaining: hosted persistence and user acceptance; records are editable, not an immutable lab notebook.",
       "blockers": [
         "Acceptance criteria and full product workflow still incomplete",
         "Authorized staging access and test accounts missing"
