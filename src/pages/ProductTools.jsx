@@ -4,8 +4,9 @@ import { ArrowRight, BookOpen, BriefcaseBusiness, FlaskConical, FolderKanban, Gr
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { projectDestination } from "@/lib/product-destinations.mjs";
-import { CATEGORIES, DIRECTORY, directoryGroupOrder, normalizeNavigationText, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
+import { CATEGORIES, DIRECTORY, directoryGroupOrder, rankDirectoryTools, resolveDirectoryTool, toolHref } from "@/lib/product-directory.mjs";
 import { EMPTY_DIRECTORY_STATE, readDirectoryState, recordRecentTool, recommendRelatedTools, toggleFavoriteTool, writeDirectoryState } from "@/lib/product-directory-state.mjs";
+import { suggestInterestTools } from "@/lib/adaptive-workspace.mjs";
 import PersonalTools from "@/components/products/PersonalTools";
 import ToolPageHeader from "@/components/products/ToolPageHeader";
 import {
@@ -60,15 +61,7 @@ function ToolDirectory() {
   }, [user?.id]);
   const interestTools = useMemo(() => {
     if (interestProfile?.owner !== user?.id || typeof interestProfile?.interests !== 'string') return [];
-    const words = normalizeNavigationText(interestProfile.interests).split(' ');
-    const groups = [
-      { pattern: /^(robot|engineer|mechanic|physics|math|comput|software|ρομποτ|μηχαν|φυσικ|μαθηματ|πληροφορ)/, slugs: ['data-lab','scenario-planner','research-landscape','projects'] },
-      { pattern: /^(medic|clinic|biolog|neuro|health|chem|ιατρ|βιολογ|νευρο|χημ)/, slugs: ['literature-review','data-lab','research-gaps','research-discovery'] },
-      { pattern: /^(law|legal|histor|philosoph|literatur|humanit|νομικ|ιστορ|φιλοσοφ|φιλολογ)/, slugs: ['research-discovery','literature-review','document-editor','knowledge-graph'] },
-      { pattern: /^(econom|business|financ|management|οικονομ|διοικη)/, slugs: ['scenario-planner','data-lab','impact-review','projects'] },
-    ];
-    const slugs = [...new Set(groups.filter(group => words.some(word => group.pattern.test(word))).flatMap(group => group.slugs))];
-    return slugs.map(slug => DIRECTORY.find(item => item.slug === slug)).filter(Boolean).slice(0, 8);
+    return suggestInterestTools(interestProfile.interests);
   }, [interestProfile, user?.id]);
   const searchInput = useRef(null);
   const [category, setCategory] = useState('All');
