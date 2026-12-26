@@ -7,7 +7,9 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 test('Study Planner preserves owner-bound state and keyboard-accessible actions', () => {
   const page = read('pages/StudyPlanner.jsx');
 
-  assert.match(page, /filter\(\{ area: 'study' \}, '-updated_date', 1000, ownerId\)/);\n  assert.match(page, /updateIfUnchanged\(selected\.id, savePayload, selected\.updated_date, ownerId\)/);\n  assert.match(page, /delete\(item\.id, ownerId\)/);
+  assert.match(page, /filter\(\{ area: 'study' \}, '-updated_date', 1000, ownerId\)/);
+  assert.match(page, /updateIfUnchanged\(selected\.id, savePayload, selected\.updated_date, ownerId\)/);
+  assert.match(page, /delete\(item\.id, ownerId\)/);
   assert.match(page, /aria-label=\{`\$\{item\.status === 'done' \? 'Reopen' : 'Complete'\} \$\{item\.title\}`\}/);
   assert.match(page, /aria-label="Study plan item editor"/);
   assert.match(page, /id="study-filter"/);
