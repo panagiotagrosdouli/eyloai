@@ -794,6 +794,10 @@ function OwnedResearchDataLab({ user }) {
         )}
       </header>
 
+      <nav aria-label="Data Lab tools" className="flex flex-wrap gap-2">
+        {[{ id: 'upload-title', label: 'Open CSV' }, { id: 'planning-tools', label: 'Study planning' }, { id: 'catalog-title', label: 'Data Catalog' }, ...(dataset ? [{ id: 'summary-title', label: 'Summary' }, { id: 'one-sample-test-title', label: 'Statistical tests' }, { id: 'chart-title', label: 'Charts' }, { id: 'preview-title', label: 'Data preview' }] : [])].map(item => <button key={item.id} type="button" onClick={() => document.getElementById(item.id)?.scrollIntoView({ block: 'center' })} className="min-h-11 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{item.label}</button>)}
+      </nav>
+
       <section className="rounded-2xl border border-primary/15 bg-primary/5 p-5 shadow-sm sm:p-6" aria-label="Private file handling">
         <div className="flex items-start gap-3">
           <LockKeyhole size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
@@ -855,11 +859,13 @@ function OwnedResearchDataLab({ user }) {
 
       {dataset && !loading && oneSampleTest.available && <BiostatisticsReview key={JSON.stringify([datasetRevision, selectedTestColumn, testNullMean, minimumCellSize, confidenceLevel])} result={oneSampleTest} ownerId={catalogOwner} confidenceLevel={confidenceLevel} />}
       {dataset && !loading && fileDigest && <ResearchNotebookExport key={datasetRevision} sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
+      <div id="planning-tools" className="space-y-8" role="group" aria-label="Study planning and dataset discovery">
       <ResearchPowerPlanner />
       <ResearchAllocationPlanner />
       <ResearchClusterPlanner />
       <ResearchMultiplicity />
       <DatasetDiscovery />
+      </div>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="catalog-title">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
