@@ -165,6 +165,7 @@ test('Pages manual and automatic publication fail closed before artifact creatio
     assert.ok(build.includes(ordered[i]), ordered[i]);
     if(i>0) assert.ok(build.indexOf(ordered[i-1])<build.indexOf(ordered[i]), ordered[i]);
   }
+  assert.match(build, /^    permissions:\n      contents: read\n      pages: read\n    runs-on:/);
   assert.doesNotMatch(build,/continue-on-error|if: always\(\)|\|\| true/);
   assert.match(workflow,/  deploy:\n    needs: build/);
 });
