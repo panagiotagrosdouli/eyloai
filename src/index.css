@@ -6,25 +6,25 @@
 
 /* ─── Light mode ──────────────────────────────────────────── */
 :root.light {
-  --background: 210 25% 98%;
-  --foreground: 220 35% 12%;
+  --background: 210 32% 97.5%;
+  --foreground: 218 35% 14%;
   --card: 0 0% 100%;
   --card-foreground: 220 35% 12%;
   --popover: 0 0% 100%;
   --popover-foreground: 220 35% 12%;
-  --primary: 213 58% 30%;
+  --primary: 203 86% 39%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 210 22% 96%;
-  --secondary-foreground: 220 25% 28%;
-  --muted: 210 22% 96%;
-  --muted-foreground: 215 14% 50%;
+  --secondary: 208 32% 94%;
+  --secondary-foreground: 218 25% 27%;
+  --muted: 208 28% 94%;
+  --muted-foreground: 215 16% 46%;
   --accent: 205 58% 42%;
   --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 50%;
   --destructive-foreground: 0 0% 98%;
-  --border: 214 22% 90%;
-  --input: 214 22% 90%;
-  --ring: 213 58% 30%;
+  --border: 208 24% 87%;
+  --input: 208 24% 87%;
+  --ring: 203 86% 39%;
   --sidebar-background: 210 25% 98%;
   --sidebar-foreground: 215 14% 50%;
   --sidebar-primary: 213 94% 48%;
@@ -58,26 +58,26 @@
 @layer base {
   :root {
     /* Calm product canvas with one clear blue accent. */
-    --background: 222 30% 7%;
+    --background: 222 32% 8%;
     --foreground: 210 28% 93%;
-    --card: 222 25% 10%;
+    --card: 222 28% 11%;
     --card-foreground: 210 28% 93%;
     --popover: 222 25% 10%;
     --popover-foreground: 210 28% 93%;
     /* Clear confident blue */
     --primary: 213 94% 62%;
     --primary-foreground: 222 35% 6%;
-    --secondary: 222 20% 14%;
+    --secondary: 222 22% 15%;
     --secondary-foreground: 210 18% 72%;
-    --muted: 222 20% 14%;
+    --muted: 222 22% 15%;
     --muted-foreground: 215 14% 58%;
     /* Soft purple accent */
     --accent: 205 58% 53%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 70% 56%;
     --destructive-foreground: 0 0% 98%;
-    --border: 222 17% 18%;
-    --input: 222 17% 18%;
+    --border: 222 18% 21%;
+    --input: 222 18% 21%;
     --ring: 213 94% 62%;
     --chart-1: 210 100% 60%;
     --chart-2: 202 64% 47%;
@@ -107,6 +107,11 @@
   body {
     @apply bg-background text-foreground font-body antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    min-width: 320px;
+  }
+  ::selection {
+    background: hsl(var(--primary) / .2);
+    color: hsl(var(--foreground));
   }
 }
 

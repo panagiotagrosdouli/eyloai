@@ -191,3 +191,46 @@
  .premium-landing .premium-landing-hero h1 { font-size:clamp(2rem,8vw,3rem); }
  .premium-landing .premium-landing-preview { padding:0; }
 }
+
+/* Public product layer: a clearer route into EYLO for students, educators and
+   researchers, with the same restrained surface language as the workspace. */
+.premium-landing {
+  background:
+    radial-gradient(circle at 88% 0%, var(--company-tint), transparent 34rem),
+    var(--company-surface);
+}
+.premium-landing header {
+  box-shadow: 0 12px 30px -28px var(--company-ink);
+}
+.premium-landing .premium-landing-hero {
+  background:
+    radial-gradient(circle at 92% 20%, color-mix(in srgb, var(--company-tint) 75%, transparent), transparent 32rem),
+    var(--company-surface);
+}
+.premium-landing .premium-landing-hero > div {
+  min-height: min(680px, calc(100dvh - 8rem));
+}
+.premium-landing .eylo-landing-search > div,
+.premium-landing .eylo-landing-feature,
+.premium-landing #ecosystem a.group,
+.premium-landing #getting-started details {
+  box-shadow: 0 14px 36px -32px var(--company-ink);
+}
+.premium-landing .eylo-landing-feature,
+.premium-landing #ecosystem a.group {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
+}
+.premium-landing .eylo-landing-feature:hover,
+.premium-landing #ecosystem a.group:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--company-action) 38%, var(--company-border));
+  box-shadow: 0 18px 34px -28px var(--company-ink);
+}
+.premium-landing :where(input, textarea, select):focus {
+  outline: 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--company-action) 16%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-landing .eylo-landing-feature:hover,
+  .premium-landing #ecosystem a.group:hover { transform: none; }
+}
