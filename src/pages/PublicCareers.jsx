@@ -1,3 +1,4 @@
+import SkipToContent from '@/components/SkipToContent';
 import '@/pages/landing.css';
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { PublicCareerSearch } from './Careers';
 export default function PublicCareers() {
   return (
     <div className="eylo-company min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+      <SkipToContent />
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-9">
           <Link to="/" aria-label="EYLO company homepage">
@@ -19,7 +21,7 @@ export default function PublicCareers() {
           </nav>
         </div>
       </header>
-      <PublicCareerSearch />
+      <div id="main-content" tabIndex={-1} className="scroll-mt-24"><PublicCareerSearch /></div>
       <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-[var(--company-border)] px-5 py-6 text-xs text-[var(--company-muted)] sm:px-9">
         <span>© {new Date().getFullYear()} EYLO</span>
         <Link to="/" className="hover:underline">About EYLO</Link>

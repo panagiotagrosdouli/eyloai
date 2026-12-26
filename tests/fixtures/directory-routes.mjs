@@ -12,6 +12,20 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
     errors.push(`Browser page error (${kind}) at ${route}`);
   };
   page.on('pageerror', capture);
+  const onConsole = message => {
+    if (message.type() !== 'error') return;
+    const value = message.text();
+    const kind = value.match(/status of (\d{3})/)?.[1] || value.match(/net::ERR_[A-Z_]+/)?.[0]
+      || ['CORS', 'Content Security Policy', 'Failed to load', 'React', 'WebSocket', 'manifest', 'preload'].find(k => value.includes(k)) || 'other';
+    let resource = 'unknown';
+    try {
+      const url = new URL(message.location().url);
+      resource = url.pathname.match(/^\/(?:api|rest\/v1|auth\/v1)\/[a-zA-Z0-9_-]+/)?.[0] || url.protocol;
+    } catch { /* No resource attached. */ }
+    console.log('Directory diagnostic', kind, resource);
+    failures.push('Browser console failure ' + kind + ' ' + resource);
+  };
+  page.on('console', onConsole);
   const routes = new Set(DIRECTORY.map(toolHref));
   const checked = new Set();
   const project = '/projects/' + projectId;
@@ -29,12 +43,21 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
   };
   try {
     for (const path of routes) {
-      await page.goto(host + path, { waitUntil: 'domcontentloaded' });
+      const response = await page.goto(host + path, { waitUntil: 'domcontentloaded' });
+      assert.ok(response?.ok(), 'Directory document failed for ' + path);
+      assert.equal(new URL(response.url()).origin, host, path);
       await page.getByRole('heading').first().waitFor();
       if (path === '/radar') await page.getByLabel('Focus on', { exact: true }).waitFor();
       if (path === '/home?eyra=open') await page.getByRole('dialog').first().waitFor();
       assert.equal(new URL(page.url()).pathname, path.split('?')[0], path);
       assert.equal(await page.getByText(/^(Unknown tool\.|Page not found)$/i).count(), 0, path);
+      assert.equal(await page.getByText('This page could not load.', { exact: true }).count(), 0, path);
+      if (path !== '/home?eyra=open') {
+        const skip = page.getByRole('link', { name: 'Skip to content' });
+        await skip.focus();
+        await skip.press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content', path);
+      }
       await checkWidth(path);
       const target = PROJECT_DESTINATIONS.find(item => item.href === path);
       if (target) {
@@ -73,6 +96,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
     }
     console.log('PASS directory routes', routes.size, 'project destinations', PROJECT_DESTINATIONS.length);
   } finally {
+    page.off('console', onConsole);
     page.off('pageerror', capture);
   }
 }

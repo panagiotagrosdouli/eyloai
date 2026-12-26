@@ -1,3 +1,4 @@
+import SkipToContent from '@/components/SkipToContent';
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import LibrarySaveAction from '@/components/discovery/LibrarySaveAction';
@@ -343,6 +344,7 @@ export default function PublicDiscovery() {
 
   return (
     <main className="eylo-company eylo-public-discovery premium-public-discovery min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+      <SkipToContent />
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
           <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
@@ -380,6 +382,7 @@ export default function PublicDiscovery() {
           <Link to="/academics" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Academics</Link>
           <Link to="/find-phd" className="rounded-full border border-[var(--company-border)] px-4 py-2.5">Find a PhD</Link>
         </div>
+        <div id="main-content" tabIndex={-1} className="scroll-mt-24">
         {libraryOwnerId && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--company-border)] p-3 text-sm"><span>Save evidence to your account Library, then link it to a project.</span><Link to="/library" className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4">Open Library <ArrowRight size={14} aria-hidden="true" /></Link></div>}
         {activePanel === 'saved' && <section aria-label="Saved papers" className="mx-auto max-w-5xl pb-12">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--company-muted)]">Your browser library</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Saved papers</h1><p className="mt-2 text-sm text-[var(--company-muted)]">{authStatus === 'authenticated' ? 'Older browser bookmarks for this account are separate from your Library. New research results can be saved directly to your Library.' : 'Guest saves last for this browser tab only. Sign in for a separate account library.'}</p></div>{savedPapers.length > 0 && <button type="button" onClick={() => { if (!scope) return; if (writeDiscoveryBrowserList(scope, 'saved', [], browserStores())) setSavedState({ scopeKey, values: [] }); }} className="inline-flex items-center gap-2 rounded-xl border border-[var(--company-border)] px-3 py-2 text-xs font-medium"><Trash2 size={14}/> Clear saved</button>}</div>
@@ -551,6 +554,7 @@ export default function PublicDiscovery() {
           </div>
         )}
         </div>}
+        </div>
         </div>
       </div>
     </main>

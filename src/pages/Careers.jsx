@@ -327,7 +327,7 @@ function OwnedCareers({ user, owner }) {
         </section>
       )}
 
-      <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-label="Career results">
+      <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-label="Career results">
         <div className="space-y-4">
           {sourceNotice && <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{sourceNotice}</div>}
           {error && <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{error}</div>}
@@ -337,7 +337,7 @@ function OwnedCareers({ user, owner }) {
               EYLO could not verify all doctoral listings. Retry the in-app search or optionally check the original providers.
             </div>
           )}
-          {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+          {countries.length > 1 && <label className="block text-sm">Listing location<select aria-label="Listing location" value={country} onChange={event => setCountry(event.target.value)} className="mt-1 block w-full min-w-0 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All retrieved locations</option>{countries.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
           <label className="block text-sm">Eligibility region<select aria-label="Eligibility region" value={eligibilityRegion} onChange={event => setEligibilityRegion(event.target.value)} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2"><option value="">All listings; restrictions shown</option><option value="europe">Europe or worldwide</option><option value="usa">USA or worldwide</option><option value="other">Other specified regions or worldwide</option></select></label>
           {loading && <div role="status" className="flex items-center gap-3 rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" />Searching EURAXESS and loading Europe/UK and remote listings…</div>}
           {!loading && !error && items.length > 0 && <p className="text-xs text-muted-foreground">{rankedItems.length} matching research, Europe/UK and remote roles · {retrievedAt ? 'updated ' + new Date(retrievedAt).toLocaleString() : 'current source records'} · sorted by {cvText ? 'CV overlap' : 'search relevance'}</p>}

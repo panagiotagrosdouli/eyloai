@@ -180,7 +180,7 @@ try {
   page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) =>
-    console.log("FIXTURE PAGE ERROR:", error.message),
+    console.log("FIXTURE PAGE ERROR:", error instanceof Error ? "exception" : "unknown failure"),
   );
   page.on("requestfailed", (req) => {
     if (req.url().startsWith(host + "/assets/"))
@@ -356,6 +356,10 @@ try {
   // Wait for the actual authenticated navigation; click completion does not
   // wait for asynchronous Supabase sign-in/session persistence.
   await page.waitForURL(url => url.pathname !== "/login");
+  // A URL change precedes loading the lazy authenticated layout. Leaving at
+  // that point cancels its asset requests and masks bootstrap failures.
+  await page.locator("main#main-content").waitFor({ state: "visible" });
+  await page.getByRole("heading").first().waitFor();
   if (process.env.EYLO_DIRECTORY_ROUTES === "1") {
     const { verifyDirectoryRoutes, verifyResearchRecords } = await import("./fixtures/directory-routes.mjs");
     await verifyResearchRecords(page, host, tables.projects[0].id);

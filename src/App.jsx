@@ -251,7 +251,7 @@ function App() {
           </RouteErrorBoundary>
           </WorkspaceNavigationProvider>
         </Router>
-        <Analytics beforeSend={redactAnalyticsEvent} />
+        {['preview', 'production'].includes(import.meta.env.VERCEL_ENV) && <Analytics beforeSend={redactAnalyticsEvent} />}
         <Toaster />
       </QueryClientProvider>
     </AuthProvider>

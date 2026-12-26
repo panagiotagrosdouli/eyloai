@@ -87,6 +87,9 @@ export default defineConfig(({ mode, command }) => {
       rolldownOptions: {
         output: {
           manualChunks(id) {
+            // Share the tree-shaken icon set across lazy pages instead of issuing
+            // separate requests for individual icons on every cold navigation.
+            if (id.includes('/node_modules/lucide-react/')) return 'ui-icons';
             if (id.includes('/node_modules/@supabase/')) return 'supabase-vendor';
           },
         },
