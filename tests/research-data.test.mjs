@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   DATA_LAB_LIMITS,
   compareResearchNumericColumns,
@@ -277,4 +278,16 @@ test('numeric analyses do not convert out-of-range decimals to zero or silently 
   assert.equal(summarizeResearchData(zeros, { minimumCellSize: 1 })[0].type, 'numeric');
   assert.equal(getResearchDataChartRows(zeros, 'x').length, 3);
   assert.ok(getResearchDataChartRows(zeros, 'x').every(row => row.value === 0));
+});
+
+
+test('Data Lab study guide gives method boundaries without pretending to automate design', () => {
+  const source = readFileSync(new URL('../src/pages/ResearchDataLab.jsx', import.meta.url), 'utf8');
+  assert.match(source, /Study design &amp; statistical method guide/);
+  for (const label of ['Two independent groups', 'Paired measurements', 'Three or more independent groups', 'Continuous outcome and predictors', 'Binary outcome', 'Planning a study']) {
+    assert.ok(source.includes(label), label);
+  }
+  assert.match(source, /These are starting points, not automated recommendations/);
+  assert.match(source, /Clustered, repeated-measures, censored and complex survey data/);
+  assert.doesNotMatch(source, /automatically recommends the statistically significant method/i);
 });
