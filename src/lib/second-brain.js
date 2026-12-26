@@ -55,7 +55,11 @@ export async function buildUserProfile() {
     100
   );
 
+  const currentSession = await getUsableSession({ required: true, validate: true });
+  if (currentSession?.user?.id !== ownerId) throw new Error('Workspace account changed. Reload your profile.');
+
   const profile = {
+    ownerId,
     user,
     workspaceStatus: workspaceWarnings.length ? 'partial' : 'ready',
     workspaceWarnings,
@@ -151,6 +155,7 @@ export async function getDailyMission(profile) {
     throw new Error('Sign in to access a personalized daily mission.');
   }
   const userId = session.user.id;
+  if (profile?.ownerId !== userId) throw new Error('Workspace account changed. Reload your profile.');
   dailyMissionCacheOwnerId = resetEyraCacheForOwner(dailyMissionCache, dailyMissionCacheOwnerId, userId);
   const cacheKey = makeEyraCacheKey('daily-mission', userId, profile.contextString);
   const cached = dailyMissionCache.get(cacheKey);
@@ -203,6 +208,8 @@ Respond as JSON:
  * Generate personalized For You feed items.
  */
 export async function getPersonalizedFeed(profile) {
+  const session = await getUsableSession({ required: true, validate: true });
+  if (!session?.user?.id || profile?.ownerId !== session.user.id) throw new Error('Workspace account changed. Reload your profile.');
   const result = await base44.integrations.Core.InvokeLLM({
     prompt: `You are EYRA. Based on this user's research profile, generate a personalized intelligence feed.
 
