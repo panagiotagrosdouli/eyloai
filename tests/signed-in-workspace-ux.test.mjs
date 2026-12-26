@@ -66,3 +66,12 @@ test('signed-in dashboard keeps interest suggestions owner-scoped and non-blocki
   assert.match(dashboard, /dashboard-interest-tools-heading/);
   assert.match(dashboard, /to=\{toolHref\(item\)\}/);
 });
+
+test('dashboard product cards resolve routes from the shared directory', () => {
+  const dashboard = read('components/dashboard/PersonalizedDashboard.jsx');
+  assert.match(dashboard, /import \{ DIRECTORY, toolHref \} from '@\/lib\/product-directory\.mjs'/);
+  assert.match(dashboard, /DASHBOARD_PRODUCT_CARDS/);
+  assert.match(dashboard, /DIRECTORY\.find\(entry => entry\.slug === card\.slug\)/);
+  assert.match(dashboard, /return item \? \{ \.\.\.card, href: toolHref\(item\) \} : null/);
+  assert.match(dashboard, /focus-visible:outline/);
+});

@@ -11,7 +11,7 @@ import { describeWorkspaceSourceFailures, loadWorkspaceDashboardSources, workspa
 import { calendarEventLabel } from '@/lib/calendar-domain.mjs';
 import { useWorkspaceSyncRefresh } from '@/lib/use-workspace-sync-refresh';
 import { suggestInterestTools } from '@/lib/adaptive-workspace.mjs';
-import { toolHref } from '@/lib/product-directory.mjs';
+import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
 
 /** @type {Array<[string, (ownerId: string, today: string) => Promise<any[]>]>} */
 const SOURCES = [
@@ -24,6 +24,20 @@ const SOURCES = [
   ['papers', (ownerId) => base44.entities.SavedPaper.list('-updated_date', 4, ownerId)],
   ['activity', (ownerId) => base44.entities.ActivityEvent.list('-created_date', 6, ownerId)],
 ];
+
+const DASHBOARD_PRODUCT_CARDS = [
+  { slug: 'notes', label: 'Notes', Icon: NotebookPen },
+  { slug: 'life-tasks', label: 'Life', Icon: Target },
+  { slug: 'study-planner', label: 'Study Planner', Icon: GraduationCap },
+  { slug: 'calendar', label: 'Calendar', Icon: CalendarDays },
+  { slug: 'flashcards', label: 'Flashcards', Icon: Layers3 },
+  { slug: 'workspace-search', label: 'Universal Search', Icon: Search },
+  { slug: 'activity', label: 'Activity History', Icon: Activity },
+  { slug: 'library', label: 'Research Library', Icon: BookOpen },
+].map(card => {
+  const item = DIRECTORY.find(entry => entry.slug === card.slug);
+  return item ? { ...card, href: toolHref(item) } : null;
+}).filter(Boolean);
 
 /** @param {Date} [date] */
 function localDate(date = new Date()) {
@@ -128,13 +142,6 @@ function OwnedDashboard({ ownerId }) {
   const events = selectDashboardEvents(data.events || []);
   const focus = buildDashboardFocus(data, failed, today);
   const hasFailures = failed.length > 0;
-
-  /** @type {Array<[string, string, typeof NotebookPen]>} */
-  const products = [
-    ['Notes', '/notes', NotebookPen], ['Life', '/life', Target], ['Study Planner', '/study-planner', GraduationCap],
-    ['Calendar', '/calendar', CalendarDays], ['Flashcards', '/flashcards', Layers3], ['Universal Search', '/workspace/search', Search],
-    ['Activity History', '/activity', Activity], ['Research Library', '/library', BookOpen],
-  ];
 
   return (
     <section className="eylo-page mx-auto max-w-7xl pt-0" aria-labelledby="personal-workspace-title">
@@ -254,7 +261,7 @@ function OwnedDashboard({ ownerId }) {
           <div><p className="eylo-eyebrow">Workspace tools</p><h2 id="products-heading" className="mt-1 text-lg font-semibold">EYLO products</h2></div>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {products.map(([label, href, Icon]) => <Link key={label} to={href} className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-medium hover:border-primary/40 hover:bg-secondary/30">
+          {DASHBOARD_PRODUCT_CARDS.map(({ label, href, Icon }) => <Link key={label} to={href} className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 text-sm font-medium hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary hover:bg-secondary/30">
             <Icon size={16} className="text-primary" aria-hidden="true" />{label}<ChevronRight size={14} className="ml-auto text-muted-foreground" aria-hidden="true" />
           </Link>)}
         </div>
