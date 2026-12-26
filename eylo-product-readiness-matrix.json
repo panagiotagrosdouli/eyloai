@@ -3631,10 +3631,10 @@
         "src/pages/ProjectResearchRecords.jsx"
       ],
       "automated_test_files": [
-        "tests/complete-products.test.mjs",
         "tests/e2e-learning-integration.mjs",
         "tests/integration/research-records-postgres.sql",
-        "tests/research-records.test.mjs"
+        "tests/research-records.test.mjs",
+        "tests/complete-products.test.mjs"
       ],
       "migration_files": [
         "supabase/migrations/20260803_eylo_core_entities.sql",
@@ -3965,8 +3965,8 @@
       "id": "PDT-066",
       "name": "Research Journal",
       "canonical_product_name": true,
-      "route": "/research/journal",
-      "ui_entry": "src/pages/ProjectResearchRecords.jsx",
+      "route": "/tools/journal",
+      "ui_entry": "src/pages/ProductTools.jsx",
       "project_suffix": "/research/journal",
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "backend_apis": [],
