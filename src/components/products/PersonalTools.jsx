@@ -237,6 +237,7 @@ function Memory() {
         <article
           key={`${row.kind}/${row.id}`}
           className="space-y-2 rounded-xl border border-border p-4"
+          aria-label={row.kind + ' source result'}
         >
           <h2 className="font-semibold">{row.title}</h2>
           <p className="text-xs text-muted-foreground">
@@ -249,7 +250,7 @@ function Memory() {
             {row.snippet}
           </p>
           <Link
-            className="inline-flex min-h-11 items-center text-primary"
+            className="inline-flex min-h-11 items-center text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             to={row.href}
           >
             {row.kind === "EYRA message" ? "Open EYRA workspace" : "Open source workspace"}
