@@ -185,3 +185,218 @@
   .eylo-premium-shell main :where(button, a).eyra-gradient:hover,
   .eylo-company-auth .eylo-auth-card button:hover { transform: none; }
 }
+
+/* Page families. These selectors give the existing product routes a shared
+   visual grammar without forcing every tool into the same layout. */
+.eylo-premium-shell main :where(
+  .premium-projects-header,
+  .premium-library-header,
+  .premium-product-header,
+  .premium-page-banner,
+  .premium-results-header,
+  .premium-project-detail-header
+) {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(135deg, hsl(var(--card)), hsl(var(--card) / .72)),
+    radial-gradient(circle at 100% 0%, hsl(var(--primary) / .12), transparent 22rem);
+  box-shadow: 0 18px 45px -35px hsl(var(--foreground) / .35);
+}
+.eylo-premium-shell main :where(
+  .premium-projects-header,
+  .premium-library-header,
+  .premium-product-header,
+  .premium-page-banner,
+  .premium-results-header,
+  .premium-project-detail-header
+)::after {
+  position: absolute;
+  inset: auto -4rem -5rem auto;
+  width: 14rem;
+  height: 14rem;
+  border-radius: 999px;
+  content: '';
+  pointer-events: none;
+  background: hsl(var(--primary) / .06);
+  filter: blur(2px);
+}
+.eylo-premium-shell main :where(
+  .premium-projects-controls,
+  .premium-library-controls,
+  .premium-library-context,
+  .premium-universal-search-controls,
+  .premium-project-stats,
+  .premium-project-detail-tabs
+) {
+  border-color: hsl(var(--border) / .84);
+  background: hsl(var(--card) / .72);
+  border-radius: 1rem;
+  box-shadow: 0 10px 24px -24px hsl(var(--foreground) / .5);
+  backdrop-filter: blur(12px);
+}
+.eylo-premium-shell main :where(
+  .premium-project-card,
+  .premium-publication-card,
+  .premium-library-metric,
+  .premium-tool-card,
+  .premium-project-stats > div,
+  .premium-reader-evidence-grid > div
+) {
+  border-color: hsl(var(--border) / .86);
+  box-shadow: 0 14px 32px -28px hsl(var(--foreground) / .42);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.eylo-premium-shell main :where(
+  .premium-project-card,
+  .premium-publication-card,
+  .premium-tool-card
+):is(:hover, :focus-within) {
+  border-color: hsl(var(--primary) / .42);
+  box-shadow: 0 20px 42px -30px hsl(var(--primary) / .36);
+  transform: translateY(-2px);
+}
+.eylo-premium-shell main :where(.premium-project-card-actions) {
+  background: hsl(var(--muted) / .38);
+  border-color: hsl(var(--border) / .78);
+}
+.eylo-premium-shell main :where(.premium-tabstrip) {
+  border-color: hsl(var(--border) / .84);
+  background: hsl(var(--card) / .84);
+  box-shadow: 0 8px 22px -24px hsl(var(--foreground) / .5);
+}
+.eylo-premium-shell main :where(.premium-tabstrip button[aria-pressed="true"], .premium-tabstrip button[aria-selected="true"]) {
+  background: hsl(var(--primary) / .13);
+  color: hsl(var(--primary));
+  box-shadow: inset 0 0 0 1px hsl(var(--primary) / .18);
+}
+.eylo-premium-shell main :where(.premium-paper-reader, .premium-reader-summary, .premium-workbench-editor, .premium-thesis-editor) {
+  border-color: hsl(var(--border) / .82);
+  background: linear-gradient(145deg, hsl(var(--muted) / .42), hsl(var(--card) / .7));
+  border-radius: 1rem;
+}
+.eylo-premium-shell main :where(.premium-library-page, .premium-projects-page, .premium-research-journey, .premium-settings-page, .premium-tool-directory-page) {
+  padding-top: clamp(1.25rem, 3vw, 2.5rem);
+}
+.eylo-premium-shell main :where(.premium-library-page, .premium-projects-page) > header p:first-child,
+.eylo-premium-shell main :where(.premium-research-journey, .premium-settings-page) .eylo-eyebrow {
+  color: hsl(var(--primary));
+}
+.eylo-premium-shell main :where(.premium-projects-page .eylo-action, .premium-library-page .eylo-action) {
+  min-height: 2.875rem;
+  box-shadow: 0 10px 24px -18px hsl(var(--primary) / .72);
+}
+
+@media (max-width: 639px) {
+  .eylo-premium-shell main :where(
+    .premium-projects-header,
+    .premium-library-header,
+    .premium-product-header,
+    .premium-page-banner,
+    .premium-results-header,
+    .premium-project-detail-header
+  ) { border-radius: 1rem; }
+  .eylo-premium-shell main :where(.premium-project-card, .premium-publication-card, .premium-tool-card):is(:hover, :focus-within) {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eylo-premium-shell main :where(.premium-project-card, .premium-publication-card, .premium-tool-card) {
+    transition: none;
+  }
+}
+
+/* Auth is a first-use product surface: make the path feel confident, short
+   and welcoming before the user ever sees the workspace navigation. */
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-frame {
+  width: min(100%, 78rem);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-topbar {
+  min-height: 3.75rem;
+  border-bottom: 1px solid var(--company-border);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-topbar-actions {
+  padding: .25rem;
+  border: 1px solid var(--company-border);
+  border-radius: .875rem;
+  background: color-mix(in srgb, var(--company-surface) 82%, transparent);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-topbar-actions > a {
+  min-height: 2.75rem;
+  border-radius: .625rem;
+  padding-inline: .75rem;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-showcase {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: #3d5d78;
+  background:
+    radial-gradient(circle at 85% 12%, rgba(87, 181, 232, .24), transparent 16rem),
+    linear-gradient(145deg, #102b49, #183d5d 58%, #214d70);
+  color: #f5f9fd;
+  box-shadow: 0 30px 70px -48px #102b49;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-showcase::after {
+  position: absolute;
+  z-index: -1;
+  right: -5rem;
+  bottom: -6rem;
+  width: 18rem;
+  height: 18rem;
+  border: 1px solid rgba(204, 235, 255, .16);
+  border-radius: 999px;
+  content: '';
+  box-shadow: 0 0 0 2rem rgba(204, 235, 255, .025), 0 0 0 4rem rgba(204, 235, 255, .018);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-showcase :where(.eylo-auth-showcase-title, .eylo-auth-showcase-footer) {
+  color: #f5f9fd;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-showcase-badge {
+  border-color: rgba(212, 239, 255, .22);
+  background: rgba(255, 255, 255, .08);
+  color: #c9e8fb;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-showcase-features > div > span {
+  border-color: rgba(212, 239, 255, .2);
+  background: rgba(255, 255, 255, .08);
+  color: #dff3ff;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-panel {
+  padding-block: 1rem;
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-icon {
+  border-color: color-mix(in srgb, var(--company-action) 22%, var(--company-border));
+  background: color-mix(in srgb, var(--company-tint) 72%, var(--company-surface));
+  color: var(--company-action);
+  box-shadow: 0 12px 26px -22px var(--company-ink);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-card {
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  background: color-mix(in srgb, var(--company-surface) 96%, transparent);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-card > :where(div:first-child) {
+  border-radius: .875rem;
+  border-color: var(--company-border);
+  background: var(--company-soft);
+}
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-footer a {
+  font-weight: 700;
+}
+@media (max-width: 639px) {
+  .eylo-company-auth[data-auth-surface="true"] .eylo-auth-frame {
+    padding-top: 1rem;
+  }
+  .eylo-company-auth[data-auth-surface="true"] .eylo-auth-topbar {
+    min-height: 3.25rem;
+  }
+  .eylo-company-auth[data-auth-surface="true"] .eylo-auth-topbar-actions > a {
+    display: none;
+  }
+  .eylo-company-auth[data-auth-surface="true"] .eylo-auth-panel {
+    padding-block: 2rem;
+  }
+}
