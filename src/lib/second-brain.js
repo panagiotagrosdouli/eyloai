@@ -17,17 +17,19 @@ let dailyMissionCacheOwnerId = null;
  * Returns a structured context object + prompt-ready string.
  */
 export async function buildUserProfile() {
+  const session = await getUsableSession({ required: true, validate: true });
+  const ownerId = session.user.id;
   const requests = [
     ['profile', base44.auth.me(), null],
-    ['projects', base44.entities.Project.list('-updated_date', 20), []],
-    ['papers', base44.entities.SavedPaper.list('-created_date', 30), []],
-    ['researchers', base44.entities.SavedResearcher.list('-created_date', 20), []],
-    ['opportunities', base44.entities.SavedOpportunity.list('-created_date', 20), []],
-    ['searches', base44.entities.SearchHistory.list('-created_date', 20), []],
-    ['ideas', base44.entities.Idea.list('-created_date', 10), []],
-    ['notes', base44.entities.Note.list('-updated_date', 10), []],
-    ['tasks', base44.entities.LifeTask.list('-updated_date', 20), []],
-    ['decks', base44.entities.FlashcardDeck.list('-updated_date', 10), []],
+    ['projects', base44.entities.Project.list('-updated_date', 20, ownerId), []],
+    ['papers', base44.entities.SavedPaper.list('-created_date', 30, ownerId), []],
+    ['researchers', base44.entities.SavedResearcher.list('-created_date', 20, ownerId), []],
+    ['opportunities', base44.entities.SavedOpportunity.list('-created_date', 20, ownerId), []],
+    ['searches', base44.entities.SearchHistory.list('-created_date', 20, ownerId), []],
+    ['ideas', base44.entities.Idea.list('-created_date', 10, ownerId), []],
+    ['notes', base44.entities.Note.list('-updated_date', 10, ownerId), []],
+    ['tasks', base44.entities.LifeTask.list('-updated_date', 20, ownerId), []],
+    ['decks', base44.entities.FlashcardDeck.list('-updated_date', 10, ownerId), []],
   ];
   const settled = await Promise.allSettled(requests.map(([, request]) => request));
   const values = settled.map((result, index) => (

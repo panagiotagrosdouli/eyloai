@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { getUsableSession, requireSupabase } from "@/lib/supabaseClient";
@@ -14,18 +14,23 @@ import {
   workspaceButton as button,
   workspaceInput as input,
 } from "@/components/projects/ProjectDocumentWorkspace";
+import ToolPageHeader from "@/components/products/ToolPageHeader";
 const TOOLS = {
   teams: {
     title: "Teams",
+    description: "Invite collaborators, manage roles and keep team access explicit.",
+    category: "Collaboration",
     tables: ["eylo_teams", "eylo_team_members", "eylo_team_invites"],
   },
-  connect: { title: "Connect", tables: ["eylo_directory", "eylo_connections"] },
-  community: { title: "Community", tables: ["eylo_community_posts"] },
+  connect: { title: "Connect", description: "Publish an opt-in profile and manage mutual connection requests.", category: "Collaboration", tables: ["eylo_directory", "eylo_connections"] },
+  community: { title: "Community", description: "Share research updates with signed-in EYLO members.", category: "Collaboration", tables: ["eylo_community_posts"] },
   "peer-review": {
     title: "Peer Review Workspace",
+    description: "Share a deliberate manuscript snapshot and write a review with explicit consent.",
+    category: "Research workflow",
     tables: ["eylo_peer_submissions", "eylo_peer_reviews", "eylo_connections"],
   },
-  feedback: { title: "Feedback", tables: ["eylo_feedback"] },
+  feedback: { title: "Feedback", description: "Send product feedback and track the saved receipt for your submission.", category: "Collaboration", tables: ["eylo_feedback"] },
 };
 export default function CollaborationTools() {
   const { tool } = useParams();
@@ -359,19 +364,12 @@ function Workspace({ tool, ownerId }) {
   );
   return (
     <main className="eylo-page mx-auto max-w-5xl space-y-5">
-      <Link
-        to="/tools"
-        className="inline-flex min-h-11 items-center text-primary"
-      >
-        All tools
-      </Link>
-      <header>
-        <h1 className="text-2xl font-bold">{config.title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Manage what you share. Your personal projects and Notes remain private
-          unless you explicitly share a snapshot.
-        </p>
-      </header>
+      <ToolPageHeader
+        title={config.title}
+        description={config.description}
+        category={config.category}
+        status="Owner-scoped"
+      />
       {error && (
         <p
           role="alert"

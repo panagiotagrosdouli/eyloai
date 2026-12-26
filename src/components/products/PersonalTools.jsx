@@ -29,6 +29,8 @@ import {
 } from "@/lib/project-budget.mjs";
 import { durationSeconds } from "@/lib/time-tracker-data.mjs";
 import { validateWorkplan } from "@/lib/project-workplan.mjs";
+import ToolPageHeader from "@/components/products/ToolPageHeader";
+import { DIRECTORY } from "@/lib/product-directory.mjs";
 const TITLES = {
   memory: "Memory",
   translate: "Translate",
@@ -51,10 +53,14 @@ function OwnedPersonalTools({ tool }) {
     business: Business,
     developer: Developer,
   }[tool];
+  const metadata = DIRECTORY.find(item => item.slug === tool);
   return (
-    <main className="eylo-page mx-auto max-w-5xl space-y-5">
-      <Link to="/tools">All tools</Link>
-      <h1 className="text-2xl font-bold">{TITLES[tool]}</h1>
+    <main className="eylo-page mx-auto w-full max-w-5xl space-y-6">
+      <ToolPageHeader
+        title={TITLES[tool] || metadata?.title || tool}
+        description={metadata?.description}
+        category={metadata?.category || 'Workspace'}
+      />
       {Component ? <Component /> : <p>Tool unavailable.</p>}
     </main>
   );

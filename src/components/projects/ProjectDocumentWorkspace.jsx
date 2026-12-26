@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import ToolPageHeader from '@/components/products/ToolPageHeader';
 
 export const workspaceInput = 'min-h-11 w-full min-w-0 rounded-lg border border-border bg-background p-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
 export const workspaceButton = 'min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 hover:bg-secondary disabled:opacity-50';
@@ -16,7 +16,7 @@ export default function ProjectDocumentWorkspace(props) {
   return <OwnedProjectDocumentWorkspace key={JSON.stringify([user.id, props.id])} {...props} ownerId={user.id} />;
 }
 
-function OwnedProjectDocumentWorkspace({ ownerId, id, title, description, read, patch, compare, loadExtras, beforeSave, children }) {
+function OwnedProjectDocumentWorkspace({ ownerId, id, title, description, category = 'Project workspace', eyebrow = 'EYLO project workspace', status = 'Private workspace', read, patch, compare, loadExtras, beforeSave, children }) {
   const alive = useRef(true);
   const [project, setProject] = useState(null), [draft, setDraft] = useState(null), [baseline, setBaseline] = useState('');
   const [extras, setExtras] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -72,8 +72,15 @@ function OwnedProjectDocumentWorkspace({ ownerId, id, title, description, read, 
     setLatest(null); setConflict(false); setError(''); setNotice(mine ? 'Your draft is ready for review. Save explicitly to replace this workspace in the latest project.' : 'Saved version loaded.');
   };
   return <main className="eylo-page mx-auto w-full min-w-0 max-w-5xl space-y-5">
-    <Link className="inline-flex min-h-11 items-center text-sm text-primary" to={`/projects/${id}`} onClick={event => { if (dirty && !window.confirm('Discard unsaved workspace changes?')) event.preventDefault(); }}>Back to {project?.title || 'project'}</Link>
-    <header className="rounded-2xl border border-border bg-card p-5 sm:p-8"><p className="text-xs font-semibold uppercase tracking-wider text-primary">EYLO project workspace</p><h1 className="eylo-page-heading mt-2 break-words">{title}</h1><p className="mt-2 text-sm text-muted-foreground">{description}</p></header>
+    <ToolPageHeader
+      title={title}
+      description={description}
+      category={category}
+      eyebrow={eyebrow}
+      status={status}
+      backHref={`/projects/${id}`}
+      backLabel={`Back to ${project?.title || 'project'}`}
+    />
     {error && <p role="alert" className="rounded-xl border border-destructive p-4 text-sm">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {busy && <p role="status">Loading or saving workspace…</p>}

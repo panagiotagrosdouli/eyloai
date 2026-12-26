@@ -60,6 +60,7 @@ export default function Researchers() {
 
   const loadCvFile = async (file) => {
     if (!file) return;
+    if (cvInputRef.current) cvInputRef.current.value = '';
     setCvError('');
     setCvText('');
     setCvName('');

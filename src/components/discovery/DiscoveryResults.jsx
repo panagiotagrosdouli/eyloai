@@ -136,6 +136,8 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const [projectCreated, setProjectCreated] = useState(null);
   const [savingSearch, setSavingSearch] = useState(false);
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
+  const [savingOpportunityKeys, setSavingOpportunityKeys] = useState(() => new Set());
+  const [savedOpportunityKeys, setSavedOpportunityKeys] = useState(() => new Set());
   const [manualHistoryUnconfirmed, setManualHistoryUnconfirmed] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -144,9 +146,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const searchSaveOperation = useRef(null);
   const projectOperation = useRef(null);
   const evidenceOperations = useRef(new Set());
+  const opportunityOperations = useRef(new Set());
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; searchSaveOperation.current = null; projectOperation.current = null; evidenceOperations.current.clear(); };
+    return () => { alive.current = false; searchSaveOperation.current = null; projectOperation.current = null; evidenceOperations.current.clear(); opportunityOperations.current.clear(); };
   }, []);
   const ownerSession = async () => {
     if (!ownerId || !alive.current) throw new Error('Sign in before saving research.');
@@ -198,6 +201,51 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
     const record = confirmRecord(await base44.entities[entityName].create(withProject, expectedOwnerId), expectedOwnerId);
     if (record[matchKey] !== matchValue || (project && record.project_id !== project.id)) throw new Error('Saved evidence could not be verified.');
     return { record, linked: Boolean(project), conflict: false };
+  };
+
+  const saveFundingOpportunity = async (opportunity) => {
+    const sourceId = opportunity.source_id || opportunity.id || opportunity.url || opportunity.title;
+    const key = String(sourceId || '');
+    if (!key || !alive.current || opportunityOperations.current.has(key)) return;
+    if (savedOpportunityKeys.has(key)) {
+      toast({ title: 'Opportunity already saved' });
+      return;
+    }
+    opportunityOperations.current.add(key);
+    setSavingOpportunityKeys(current => new Set([...current, key]));
+    try {
+      await ownerSession();
+      const { record } = await saveOrAttach('SavedOpportunity', 'source_id', sourceId, {
+        source: opportunity.source,
+        source_id: sourceId,
+        title: opportunity.title,
+        type: opportunity.type,
+        description: opportunity.description,
+        url: opportunity.url,
+        deadline: opportunity.deadline,
+        amount: opportunity.amount,
+        agency: opportunity.agency,
+        eligibility: opportunity.eligibility,
+        status: opportunity.status,
+      }, null, ownerId);
+      await ownerSession();
+      if (!record?.id) throw new Error('Saved opportunity could not be confirmed.');
+      setSavedOpportunityKeys(current => new Set([...current, key]));
+      toast({ title: 'Opportunity saved' });
+    } catch (error) {
+      if (alive.current) toast({
+        title: 'Could not save opportunity',
+        description: error?.message || 'Please retry.',
+        variant: 'destructive',
+      });
+    } finally {
+      opportunityOperations.current.delete(key);
+      if (alive.current) setSavingOpportunityKeys(current => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
   };
 
   const savePaper = async (paper) => {
@@ -1047,25 +1095,13 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                         </div>
                       </div>
                       <button
-                        onClick={async () => {
-                          await base44.entities.SavedOpportunity.create({
-                            source: f.source,
-                            source_id: f.source_id || f.id,
-                            title: f.title,
-                            type: f.type,
-                            description: f.description,
-                            url: f.url,
-                            deadline: f.deadline,
-                            amount: f.amount,
-                            agency: f.agency,
-                            eligibility: f.eligibility,
-                            status: f.status,
-                          });
-                          toast({ title: 'Opportunity saved' });
-                        }}
-                        className="p-2 rounded-lg hover:bg-secondary transition-colors flex-shrink-0"
+                        type="button"
+                        onClick={() => void saveFundingOpportunity(f)}
+                        disabled={savingOpportunityKeys.has(String(f.source_id || f.id || f.url || f.title)) || savedOpportunityKeys.has(String(f.source_id || f.id || f.url || f.title))}
+                        aria-label={savedOpportunityKeys.has(String(f.source_id || f.id || f.url || f.title)) ? 'Opportunity already saved' : 'Save opportunity'}
+                        className="p-2 rounded-lg hover:bg-secondary transition-colors flex-shrink-0 disabled:cursor-wait disabled:opacity-50"
                       >
-                        <Bookmark size={14} className="text-muted-foreground" />
+                        <Bookmark size={14} className="text-muted-foreground" fill={savedOpportunityKeys.has(String(f.source_id || f.id || f.url || f.title)) ? 'currentColor' : 'none'} />
                       </button>
                     </div>
                   </div>

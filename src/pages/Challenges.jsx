@@ -11,6 +11,8 @@ import { useToast } from '@/components/ui/use-toast';
 import { buildUserProfile } from '@/lib/second-brain';
 import { Link } from 'react-router-dom';
 import { applyVerifiedChallengeRanking, savedChallengeKey } from '@/lib/challenge-records.mjs';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 
 const TYPE_CONFIG = {
   competition: { color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', label: 'Competition' },
@@ -23,6 +25,12 @@ const TYPE_CONFIG = {
 };
 
 export default function Challenges() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private challenges workspace.</div>;
+  return <OwnedChallenges key={user.id} ownerId={user.id} />;
+}
+
+function OwnedChallenges({ ownerId }) {
   const [profile, setProfile] = useState(null);
   const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -36,10 +44,14 @@ export default function Challenges() {
   const pendingSaves = useRef(new Set());
   const { toast } = useToast();
 
+  const requireOwner = async () => {
+    await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+  };
+
   useEffect(() => { loadProfile(); }, []);
   useEffect(() => {
     let active = true;
-    base44.entities.SavedOpportunity.list('-created_date')
+    requireOwner().then(() => base44.entities.SavedOpportunity.list('-created_date', 999, ownerId))
       .then(records => {
         if (active) setSavedKeys(current => new Set([...current, ...records.map(savedChallengeKey).filter(Boolean)]));
       })
@@ -160,7 +172,8 @@ Return one result for every supplied id. Do not add programs or change factual f
     pendingSaves.current.add(key);
     setSavingKeys(current => new Set([...current, key]));
     try {
-      await base44.entities.SavedOpportunity.create({
+      await requireOwner();
+      const saved = await base44.entities.SavedOpportunity.create({
         title: c.title,
         type: c.type || 'competition',
         description: c.description,
@@ -171,7 +184,9 @@ Return one result for every supplied id. Do not add programs or change factual f
         agency: c.organizer,
         source_id: c.source_id,
         eligibility: c.eligibility,
-      });
+      }, ownerId);
+      await requireOwner();
+      if (!saved?.id) throw new Error('Saved opportunity receipt could not be confirmed.');
       setSavedKeys(current => new Set([...current, key]));
       toast({ title: 'Saved to your library' });
     } catch (error) {
@@ -350,7 +365,7 @@ Return one result for every supplied id. Do not add programs or change factual f
                         <Globe size={11} /> Visit <ExternalLink size={9} />
                       </a>
                     )}
-                    <button onClick={() => saveOpportunity(c)}
+                    <button type="button" onClick={() => void saveOpportunity(c)}
                       disabled={savingKeys.has(savedChallengeKey(c) || String(c.id || c.title)) || savedKeys.has(savedChallengeKey(c) || String(c.id || c.title))}
                       aria-label={savedKeys.has(savedChallengeKey(c) || String(c.id || c.title)) ? `Already saved: ${c.title}` : `Save ${c.title} to library`}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors disabled:opacity-55">

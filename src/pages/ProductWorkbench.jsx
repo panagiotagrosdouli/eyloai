@@ -27,6 +27,7 @@ import {
   validateWorkbenchRecord,
   workbenchPatch,
 } from "@/lib/product-workbench.mjs";
+import { PRODUCT_TOOLS } from "@/lib/product-registry.mjs";
 const adapters = Object.fromEntries(
   Object.keys(WORKBENCH_TOOLS).map((tool) => [
     tool,
@@ -86,12 +87,15 @@ export default function ProductWorkbench() {
     ? WORKBENCH_TOOLS[tool]
     : null;
   if (!config) return <main className="eylo-page">Workspace unavailable.</main>;
+  const metadata = PRODUCT_TOOLS.find(item => item.slug === tool);
   return (
     <ProjectDocumentWorkspace
       key={`${id}/${tool}`}
       id={id}
       title={config.title}
-      description="Private project workspace. Review your draft, then save explicitly."
+      description={metadata?.description || "Private project workspace. Review your draft, then save explicitly."}
+      category="Research workflow"
+      eyebrow="EYLO product workspace"
       {...adapters[tool]}
     >
       {(state) => <Editor {...state} tool={tool} />}

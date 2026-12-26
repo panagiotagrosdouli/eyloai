@@ -10,6 +10,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import ReactMarkdown from 'react-markdown';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
+import { useAuth } from '@/lib/AuthContext';
+import { getUsableSession } from '@/lib/supabaseClient';
 
 const CATEGORIES = ['research', 'startup', 'collaboration', 'funding', 'technology', 'other'];
 const IDEAS_LOAD_TIMEOUT_MS = 12_000;
@@ -23,6 +25,12 @@ const CAT_COLORS = {
 };
 
 export default function IdeaVault() {
+  const { user } = useAuth();
+  if (!user?.id) return <div className="eylo-page">Sign in to open your private idea vault.</div>;
+  return <OwnedIdeaVault key={user.id} ownerId={user.id} />;
+}
+
+function OwnedIdeaVault({ ownerId }) {
   const [ideas, setIdeas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -38,12 +46,16 @@ export default function IdeaVault() {
   const focusedIdeaRef = useRef('');
   const { toast } = useToast();
 
+  const requireOwner = async () => {
+    await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+  };
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError('');
     promiseWithTimeout(
-      base44.entities.Idea.list('-created_date'),
+      requireOwner().then(() => base44.entities.Idea.list('-created_date', 1000, ownerId)),
       IDEAS_LOAD_TIMEOUT_MS,
       'Ideas took too long to load. Check your connection and retry.',
     )
@@ -116,10 +128,12 @@ export default function IdeaVault() {
         tags: form.tags.trim(),
       };
       if (editingId) {
-        await base44.entities.Idea.update(editingId, payload);
+        await requireOwner();
+        await base44.entities.Idea.update(editingId, payload, ownerId);
         toast({ title: 'Idea updated' });
       } else {
-        await base44.entities.Idea.create({ ...payload, status: 'active' });
+        await requireOwner();
+        await base44.entities.Idea.create({ ...payload, status: 'active' }, ownerId);
         const watchQuery = [payload.title, payload.description, payload.tags].filter(Boolean).join(' ');
         let watchlistsReady = true;
         try {
@@ -154,7 +168,8 @@ export default function IdeaVault() {
     if (!window.confirm(`Delete “${idea?.title || 'this idea'}”? This cannot be undone.`)) return;
     setDeletingId(id);
     try {
-      await base44.entities.Idea.delete(id);
+      await requireOwner();
+      await base44.entities.Idea.delete(id, ownerId);
       setIdeas(prev => prev.filter(i => i.id !== id));
       toast({ title: 'Idea removed' });
     } catch (error) {
@@ -171,6 +186,7 @@ export default function IdeaVault() {
   const analyzeIdea = async (idea) => {
     setAnalyzing(idea.id);
     try {
+      await requireOwner();
       let user;
       try { user = await base44.auth.me(); } catch { user = {}; }
 
@@ -218,7 +234,7 @@ Main scientific, execution, and evidence gaps.
 Never invent papers, programs, deadlines, statistics, or URLs.`,
       });
 
-      await base44.entities.Idea.update(idea.id, { eyra_notes: result });
+      await base44.entities.Idea.update(idea.id, { eyra_notes: result }, ownerId);
       setIdeas(prev => prev.map(i => i.id === idea.id ? { ...i, eyra_notes: result } : i));
       toast({ title: 'EYRA evidence analysis complete' });
     } catch (error) {
