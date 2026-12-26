@@ -650,7 +650,8 @@ export function rankPaperRecords(records, query, options = {}) {
       return Number.isInteger(year) && year >= 1500 && year <= currentYear;
     })
     .filter(paper => {
-      if (!['latest', 'five_years'].includes(profile.recency) || !paper.year) return true;
+      if (!['latest', 'five_years'].includes(profile.recency)) return true;
+      if (paper.year == null || paper.year === '') return false;
       const earliestYear = currentYear - (profile.recency === 'latest' ? 2 : 5);
       return Number(paper.year) >= earliestYear;
     });
