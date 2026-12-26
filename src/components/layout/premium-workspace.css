@@ -1,13 +1,13 @@
 /* ATHENA / Premium workspace — shared layout and surface vocabulary.
    Keep the canonical HSL theme tokens and original brand assets. */
 .eylo-app-canvas.eylo-premium-shell {
-  --premium-sidebar-width: 15.5rem;
+  --premium-sidebar-width: 16.75rem;
   --premium-rail-width: 4.75rem;
-  --premium-panel-radius: 1.125rem;
+  --premium-panel-radius: 1rem;
   --premium-control-radius: .625rem;
   --premium-spacing: 1.5rem;
-  --premium-elevation: 0 2px 6px hsl(var(--foreground) / .04), 0 16px 40px -30px hsl(var(--foreground) / .24);
-  --premium-sidebar-surface: #f0f4f8;
+  --premium-elevation: 0 1px 2px hsl(var(--foreground) / .04), 0 18px 40px -30px hsl(var(--foreground) / .24);
+  --premium-sidebar-surface: #f7fafc;
   --premium-sidebar-ink: #30465d;
   --premium-sidebar-active: #dce8f4;
   --premium-sidebar-current: #102b49;
@@ -23,6 +23,16 @@
 }
 .eylo-premium-shell[data-sidebar-collapsed="true"] { --premium-sidebar-width: var(--premium-rail-width); }
 .eylo-premium-shell .premium-main { min-width: 0; }
+.eylo-premium-shell .premium-main {
+  background:
+    radial-gradient(circle at 100% 0%, hsl(var(--primary) / .055), transparent 28rem),
+    hsl(var(--background));
+}
+.eylo-premium-shell .premium-main > .eylo-page,
+.eylo-premium-shell .premium-main > main.eylo-page {
+  width: min(100%, 92rem);
+  margin-inline: auto;
+}
 .eylo-premium-shell .premium-topbar-kicker { display:block; font-size:.625rem; letter-spacing:.14em; font-weight:700; color:hsl(var(--muted-foreground)); }
 .eylo-premium-shell .premium-topbar-heading { display:block; font-size:.9375rem; font-weight:650; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .premium-search-label, .premium-search-key { display:none; }
@@ -44,9 +54,10 @@
   .premium-sidebar-logo { display:flex; align-items:center; justify-content:flex-start; min-width:0; }
   .premium-sidebar-toggle { display:grid; place-items:center; flex:none; width:2.75rem; height:2.75rem; border-radius:.625rem; color:inherit; }
   .premium-sidebar-caption { padding:.9rem .65rem .3rem; text-transform:uppercase; font-weight:700; font-size:.625rem; letter-spacing:.12em; }
-  .premium-sidebar-link { width:100%; min-height:2.75rem; display:flex; flex-shrink:0; align-items:center; gap:.75rem; padding:.625rem .75rem; border-radius:.625rem; font-size:.875rem; font-weight:550; color:inherit; text-align:left; }
+  .premium-sidebar-link { width:100%; min-height:2.75rem; display:flex; flex-shrink:0; align-items:center; gap:.75rem; padding:.625rem .75rem; border:1px solid transparent; border-radius:.625rem; font-size:.875rem; font-weight:550; color:inherit; text-align:left; }
   .premium-sidebar-link svg { flex:none; }
   .premium-sidebar-link:hover, .premium-sidebar-toggle:hover { background:var(--premium-sidebar-active); color:var(--premium-sidebar-current); }
+  .premium-sidebar-link:focus-visible { border-color:hsl(var(--primary) / .45); }
   .eylo-premium-shell .premium-sidebar a[aria-current="page"], .premium-sidebar .premium-sidebar-active { background:var(--premium-sidebar-active) !important; color:var(--premium-sidebar-current) !important; font-weight:700; box-shadow:inset 3px 0 0 hsl(var(--primary)); }
   .eylo-premium-shell .premium-sidebar a[aria-current="page"]::after { content:none; }
   .premium-sidebar-footer { margin-top:auto; padding-top:.75rem; border-top:1px solid hsl(var(--border)); }
@@ -230,6 +241,31 @@
   --premium-sidebar-active: #233d59;
 }
 .eylo-premium-shell .eylo-page-heading { letter-spacing: -.035em; }
+.eylo-premium-shell .eylo-page > header:first-child,
+.eylo-premium-shell .eylo-page > section:first-child {
+  box-shadow: var(--premium-elevation);
+}
+.eylo-premium-shell .eylo-page :where(.bg-card) {
+  box-shadow: 0 1px 2px hsl(var(--foreground) / .025);
+}
+.eylo-premium-shell .eylo-page :where(.border-border) {
+  border-color: hsl(var(--border) / .82);
+}
+.eylo-premium-shell .eylo-page :where(button, a).rounded-xl {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.eylo-premium-shell .eylo-page :where(button, a).rounded-xl:hover {
+  box-shadow: 0 8px 20px -18px hsl(var(--foreground) / .55);
+}
+.eylo-premium-shell .eylo-page :where(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
+  border-radius: .75rem;
+  background-color: hsl(var(--background) / .72);
+  box-shadow: inset 0 1px 0 hsl(var(--foreground) / .02);
+}
+.eylo-premium-shell .eylo-page :where(input, textarea, select):focus {
+  border-color: hsl(var(--primary) / .65);
+  box-shadow: 0 0 0 4px hsl(var(--primary) / .10);
+}
 .eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) {
   max-width: 100%;
 }
@@ -248,4 +284,24 @@
 }
 @media (max-width:639px) {
   .eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { font-size: 1rem; }
+}
+
+/* Product-wide finishing layer. Pages keep their own layout, while shared
+   surfaces now feel like one calm academic workspace. */
+.eylo-premium-shell .premium-main :where(.rounded-2xl.border, .rounded-3xl.border) {
+  border-color: hsl(var(--border) / .88);
+}
+.eylo-premium-shell .premium-main :where(.rounded-2xl.bg-card, .rounded-3xl.bg-card) {
+  box-shadow: var(--premium-elevation);
+}
+.eylo-premium-shell .premium-main :where(.text-muted-foreground) {
+  color: hsl(var(--muted-foreground) / .92);
+}
+.eylo-premium-shell .premium-main :where(.shadow-sm, .shadow-md, .shadow-lg) {
+  box-shadow: var(--premium-elevation);
+}
+@media (max-width: 1023px) {
+  .eylo-premium-shell .premium-main {
+    background: hsl(var(--background));
+  }
 }
