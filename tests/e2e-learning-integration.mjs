@@ -1534,9 +1534,9 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: '1. Methods', exact: true }).waitFor();
   const thesisProgressPanel = page.getByRole('region', { name: 'Thesis progress' });
-  assert.match(await thesisProgressPanel.innerText(), /Saved-note words: 8/);
-  assert.match(await thesisProgressPanel.innerText(), /Target words: 150/);
-  assert.match(await thesisProgressPanel.innerText(), /content: 1 of 2/);
+  assert.match(await thesisProgressPanel.innerText(), /Saved-note words\s+8\b/);
+  assert.match(await thesisProgressPanel.innerText(), /Target words\s+150\b/);
+  assert.match(await thesisProgressPanel.innerText(), /Complete chapters with saved content\s+1 of 2\b/);
   const mdEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Compile saved thesis Markdown' }).click();
   const mdStream = await (await mdEvent).createReadStream(); let thesisMd = '';
