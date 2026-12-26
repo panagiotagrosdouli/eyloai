@@ -226,7 +226,13 @@ export default function Landing() {
         <section id="how-it-works" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-8 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-7 sm:p-12 md:grid-cols-[1.2fr_.8fr] md:items-center">
             <div><p className={tag}>EYRA · AI assistant</p><h2 className="mt-3 text-[clamp(2rem,4vw,3.5rem)] font-semibold leading-tight tracking-tight">Think further with EYRA.</h2><p className="mt-4 max-w-xl text-base leading-7 text-[var(--company-muted)]">Explore research questions, study with a lesson tutor and review your academic or professional CV. You stay in control of your work.</p><Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary + " mt-6"}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link></div>
-            <div className="grid gap-3">{["Research and evidence", "Personalized learning", "Academic and career development"].map(label => <div key={label} className="rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-4 text-sm font-semibold">{label}</div>)}</div>
+            <div className="grid gap-4">
+              <div className="overflow-hidden rounded-2xl bg-white p-4">
+                <img src={import.meta.env.BASE_URL + "brand/eyra-identity-light.webp"} alt="EYRA" width="480" height="162" loading="lazy" decoding="async" className="h-auto max-h-32 w-full object-contain" />
+              </div>
+              <div className="grid gap-2">{["Research and evidence", "Personalized learning", "Academic and career development"].map(label => <div key={label} className="flex items-center gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#24AAF3]" />{label}</div>)}</div>
+              <p className="text-xs leading-5 text-[var(--company-muted)]">Availability depends on service configuration. Review original sources and AI suggestions before relying on them.</p>
+            </div>
           </div>
         </section>
         <section id="why-eylo" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
