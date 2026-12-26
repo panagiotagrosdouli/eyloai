@@ -9,7 +9,6 @@ import { dueFlashcards, gradeFlashcard, normalizeFlashcardDeck, reconcileFlashca
 import { parseFlashcardTsv, exportFlashcardTsv } from '@/lib/flashcard-tsv-import.mjs';
 
 const EMPTY_DECK = { title: '', description: '', course: '', project_id: '', cards: [] };
-const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2';
 const copyDeck = deck => ({ ...EMPTY_DECK, ...(deck || {}), project_id: deck?.project_id || '', cards: Array.isArray(deck?.cards) ? deck.cards.map(card => ({ ...card })) : [] });
 const sameDeck = (left, right) => JSON.stringify(copyDeck(left)) === JSON.stringify(copyDeck(right));
 
