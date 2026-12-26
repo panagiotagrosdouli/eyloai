@@ -53,11 +53,17 @@ function evidenceQuality(source) {
 const NEGATIONS = /\b(no|not|none|lack|lack of|opposite|contradict|contrary|fails?|does not|doesn't|cannot|can't|decrease|decreases|reduce|reduces)\b/i;
 const POSITIVE_QUANT = /\b(increase|increases|improve|improves|higher|more|positive|associated with)\b/i;
 
+// Greek word boundaries must use Unicode letters rather than ASCII \b.
+const greekFold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ');
+const GREEK_NEGATIVE = /(?:^|[^\p{L}])(?:δεν|οχι|μειωνει|μειωση|μειωνεται|ελαττωνει)(?!\p{L})/u;
+const GREEK_POSITIVE = /(?:^|[^\p{L}])(?:αυξανει|αυξηση|αυξανεται|βελτιωνει|βελτιωση)(?!\p{L})/u;
+const GREEK_CAUSAL = /(?:^|[^\p{L}])(?:προκαλει|προκαλουν|οδηγει σε|οδηγουν σε|οφειλεται σε|επιφερει|μειωνει|αυξανει)(?!\p{L})/u;
+
 function contradictionStatus(claim, sourceTextValue) {
-  const claimNegative = NEGATIONS.test(claim);
-  const sourceNegative = NEGATIONS.test(sourceTextValue);
-  const claimPositive = POSITIVE_QUANT.test(claim);
-  const sourcePositive = POSITIVE_QUANT.test(sourceTextValue);
+  const claimNegative = NEGATIONS.test(claim) || GREEK_NEGATIVE.test(greekFold(claim));
+  const sourceNegative = NEGATIONS.test(sourceTextValue) || GREEK_NEGATIVE.test(greekFold(sourceTextValue));
+  const claimPositive = POSITIVE_QUANT.test(claim) || GREEK_POSITIVE.test(greekFold(claim));
+  const sourcePositive = POSITIVE_QUANT.test(sourceTextValue) || GREEK_POSITIVE.test(greekFold(sourceTextValue));
   if ((claimNegative && sourcePositive) || (claimPositive && sourceNegative) ||
       ((/\bincrease/i.test(claim) && /\bdecrease/i.test(sourceTextValue)))) return 'potential_contradiction';
   if ((claimNegative && sourceNegative) || (claimPositive && sourcePositive)) return 'potential_agreement';
@@ -106,7 +112,7 @@ export function inspectScientificClaim(claim, sources = []) {
   const best = Math.max(0, ...ranked.map(item => item.overlap));
   const contradictions = ranked.filter(item => item.contradiction === 'potential_contradiction');
   const quantitative = quantitativeStatus(text, ranked.map(item => [item.title, item.abstract, item.summary, item.text, item.findings].filter(Boolean).join(' ')).join('\n'));
-  const causal = /\b(cause|causes|caused|because|results in|leads to|reduces|increases)\b/i.test(text);
+  const causal = /\b(cause|causes|caused|because|results in|leads to|reduces|increases)\b/i.test(text) || GREEK_CAUSAL.test(greekFold(text));
   const checks = [];
 
   if (!evidence.length) checks.push({ id: 'source_coverage', status: 'insufficient', detail: 'No selected sources are available for comparison.' });
