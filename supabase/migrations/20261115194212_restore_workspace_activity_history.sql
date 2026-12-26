@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115194212_restore_workspace_activity_history.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 create table if not exists public.activity_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -80,4 +83,3 @@ for each row execute function private.capture_activity_event();
 drop trigger if exists capture_activity_projects on public.projects;
 create trigger capture_activity_projects after insert or update or delete on public.projects
 for each row execute function private.capture_activity_event();
-

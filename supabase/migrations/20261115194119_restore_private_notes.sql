@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115194119_restore_private_notes.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 create table if not exists public.notes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

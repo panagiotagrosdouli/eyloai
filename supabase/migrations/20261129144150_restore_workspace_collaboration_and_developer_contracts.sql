@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261129144150_restore_workspace_collaboration_and_developer_contracts.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Proposed additive contracts. Apply only to separately verified staging.
 -- Projects/Notes/Life/Calendar remain the canonical private records.
 create schema if not exists private;
@@ -184,3 +187,106 @@ declare permitted boolean;budget integer;subject text;begin
 end$$;
 revoke all on function private.consume_product_action_budget(text) from public,anon;
 grant execute on function private.consume_product_action_budget(text) to authenticated;
+
+
+-- Proposal only: independently verified staging before any remote execution.
+-- Private lifecycle state is not a competing user-data or AI memory store.
+create table private.account_deletion_jobs (
+ id uuid primary key, user_id uuid unique, phase text not null default 'queued' check(phase in('queued','storage','auth','complete')),
+ objects_removed bigint not null default 0 check(objects_removed>=0),
+ lease_token uuid, lease_until timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+alter table private.account_deletion_jobs enable row level security;
+revoke all on private.account_deletion_jobs from public,anon,authenticated,service_role;
+-- user_id intentionally survives Auth deletion until completion verification,
+-- then is cleared. An interrupted job remains resumable; no password/email stored.
+create function private.eylo_account_active() returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(select 1 from auth.users u where u.id=auth.uid() and(u.banned_until is null or u.banned_until<=now()))
+ and not exists(select 1 from private.account_deletion_jobs j where j.user_id=auth.uid())
+$$;
+revoke all on function private.eylo_account_active() from public,anon;
+grant execute on function private.eylo_account_active() to authenticated;
+
+
+-- Deleting a reviewer must not cascade-delete another author's manuscript.
+alter table public.eylo_peer_submissions drop constraint eylo_peer_submissions_reviewer_id_fkey;
+alter table public.eylo_peer_submissions alter column reviewer_id drop not null;
+alter table public.eylo_peer_submissions add constraint eylo_peer_submissions_reviewer_id_fkey foreign key(reviewer_id) references auth.users(id) on delete set null;
+-- Existing INSERT policy still requires an accepted non-null connection.
+
+
+create or replace function public.lookup_developer_token(p_token_hash text)
+returns table(id uuid,user_id uuid,project_ids uuid[],expires_at timestamptz,revoked_at timestamptz)
+language sql stable security definer set search_path='' as $$
+ select t.id,t.user_id,t.project_ids,t.expires_at,t.revoked_at from public.eylo_api_tokens t join auth.users u on u.id=t.user_id
+ where t.token_hash=p_token_hash and t.revoked_at is null and t.expires_at>now() and(u.banned_until is null or u.banned_until<=now())
+ and not exists(select 1 from private.account_deletion_jobs j where j.user_id=t.user_id) limit 1
+$$;
+
+
+
+create policy account_deletion_lock on public.eylo_directory as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_teams as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_team_invites as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_team_members as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_connections as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_community_posts as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_peer_submissions as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_peer_reviews as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_feedback as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+create policy account_deletion_lock on public.eylo_api_tokens as restrictive for all to authenticated using ((select private.eylo_account_active())) with check ((select private.eylo_account_active()));
+
+-- Owner-readable audit trail for personal developer-token creation/revocation.
+-- Secrets and token hashes are deliberately excluded from event rows.
+create table public.eylo_api_token_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token_id uuid not null,
+  token_name text not null check (length(token_name) between 1 and 100),
+  action text not null check (action in ('created', 'revoked')),
+  created_at timestamptz not null default now()
+);
+
+create index eylo_api_token_events_owner_time_idx
+  on public.eylo_api_token_events (user_id, created_at desc, id desc);
+
+alter table public.eylo_api_token_events enable row level security;
+create policy token_events_read on public.eylo_api_token_events
+  for select to authenticated using (user_id = auth.uid());
+create policy token_events_account_deletion_lock on public.eylo_api_token_events
+  as restrictive for all to authenticated
+  using ((select private.eylo_account_active()))
+  with check ((select private.eylo_account_active()));
+
+revoke all on public.eylo_api_token_events from public, anon, authenticated, service_role;
+grant select on public.eylo_api_token_events to authenticated, service_role;
+
+create function private.log_eylo_api_token_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.eylo_api_token_events (user_id, token_id, token_name, action)
+    values (new.user_id, new.id, new.name, 'created');
+  elsif old.revoked_at is null and new.revoked_at is not null then
+    insert into public.eylo_api_token_events (user_id, token_id, token_name, action)
+    values (new.user_id, new.id, new.name, 'revoked');
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.log_eylo_api_token_event() from public, anon, authenticated, service_role;
+
+create trigger eylo_api_token_event_insert
+  after insert on public.eylo_api_tokens
+  for each row execute function private.log_eylo_api_token_event();
+create trigger eylo_api_token_event_revoke
+  after update of revoked_at on public.eylo_api_tokens
+  for each row when (old.revoked_at is null and new.revoked_at is not null)
+  execute function private.log_eylo_api_token_event();
+
+comment on table public.eylo_api_token_events is
+  'Owner-scoped audit events for personal developer tokens; never stores credentials or hashes.';

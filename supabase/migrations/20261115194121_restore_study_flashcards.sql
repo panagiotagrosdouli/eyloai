@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115194121_restore_study_flashcards.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 create table if not exists public.study_flashcard_decks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

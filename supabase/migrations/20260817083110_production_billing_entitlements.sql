@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20260817083110_production_billing_entitlements.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Server-controlled Stripe entitlements. These records are intentionally
 -- separate from public.profile fields that users may update themselves.
 

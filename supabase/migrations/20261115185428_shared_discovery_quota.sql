@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115185428_shared_discovery_quota.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Shared, atomic, privacy-preserving rate limit for public scholarly search.
 -- The application stores only an HMAC of the trusted client IP, never the IP.
 create table if not exists public.discovery_rate_limits (

@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115191303_bridge_legacy_workspace_schema.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Non-destructive bridge for the observed legacy EYLO tables. Never drop/rebuild
 -- a user table, replace ownership policies, or discard unknown JSON fields.
 create or replace function public.sync_legacy_workspace_entity()

@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115194126_restore_research_dataset_catalog.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 create table if not exists public.research_datasets (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

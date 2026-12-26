@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20260817083711_analytics_rpc_boundary.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Keep elevated aggregation logic outside the Data API schema. The exposed RPC
 -- is security-invoker and can only delegate to this fixed, argument-free helper.
 

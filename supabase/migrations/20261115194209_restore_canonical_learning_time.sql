@@ -1,3 +1,6 @@
+-- Canonical SQL recorded in Supabase migration history for 20261115194209_restore_canonical_learning_time.sql
+-- This file preserves the applied remote version so preview branches can reconcile history safely.
+
 -- Canonical integration: reuse notes, life_tasks and projects. No duplicate Notes/Life/Calendar/Flashcards tables.
 
 -- Adapted from PR #391: 20261112130000_eylo_time_tracker.sql
