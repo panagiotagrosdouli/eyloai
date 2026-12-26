@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { BarChart3, Database, Download, FileSpreadsheet, LockKeyhole, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { getUsableSession } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import {
   DATA_LAB_LIMITS,
@@ -60,6 +61,41 @@ function downloadCsv(content, filename) {
 
 function displayNumber(value) {
   return value == null ? '—' : numberFormat.format(value);
+}
+
+function BiostatisticsReview({ result, ownerId, confidenceLevel }) {
+  const request = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
+  async function review() {
+    if (!ownerId || !result.available || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true); setAnswer(''); setError('');
+    const timer = window.setTimeout(() => controller.abort(), 90000);
+    try {
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const aggregate = { method: 'two-sided one-sample t-test', n: result.count, t: result.statistic, df: result.degreesOfFreedom, p: result.pValue, effect: result.cohensD, meanDifference: result.meanDifference, confidenceLevel, lower: result.confidenceInterval.lower, upper: result.confidenceInterval.upper };
+      const response = await base44.integrations.Core.InvokeLLM({ expected_user_id: ownerId, signal: controller.signal, stream: false, enable_project_tools: false, prompt: 'Interpret these precomputed aggregate statistics. Do not recalculate or invent numbers. Explain effect size, uncertainty, assumptions not tested, and why significance does not establish causality or practical importance. No clinical advice. Use only these results: ' + JSON.stringify(aggregate) });
+      await getUsableSession({ required: true, validate: true, expectedUserId: ownerId, signal: controller.signal });
+      if (request.current !== controller || controller.signal.aborted) return;
+      const value = typeof response === 'string' ? response : String(response?.text || '');
+      if (!value.trim()) throw new Error('No interpretation returned.');
+      setAnswer(value);
+    } catch (failure) { if (request.current === controller && !controller.signal.aborted) setError(failure?.message || 'Interpretation unavailable.'); }
+    finally { window.clearTimeout(timer); if (request.current === controller) { request.current = null; setBusy(false); if (controller.signal.aborted) setError('Interpretation cancelled or timed out.'); } }
+  }
+  return <section className="mt-4 rounded-xl border border-border p-4">
+    <h3 className="text-sm font-semibold">EYRA biostatistics interpretation</h3>
+    <p className="mt-2 text-xs text-muted-foreground">Optional AI review sends only the displayed aggregate test statistics, not raw rows or variable names. Aggregates may still be sensitive. Review the results before sharing.</p>
+    <button type="button" disabled={busy || !ownerId} onClick={() => void review()} className="mt-3 min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy ? 'Interpreting…' : 'Interpret with EYRA'}</button>
+    {busy && <button type="button" onClick={() => request.current?.abort()} className="ml-3 text-sm underline">Cancel</button>}
+    {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
+    {answer && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{answer}</p>}
+  </section>;
 }
 
 function LinearRegression({ dataset, numericColumns, minimumCellSize, confidenceLevel }) {
@@ -817,6 +853,7 @@ function OwnedResearchDataLab({ user }) {
         )}
       </section>
 
+      {dataset && !loading && oneSampleTest.available && <BiostatisticsReview key={JSON.stringify([datasetRevision, selectedTestColumn, testNullMean, minimumCellSize, confidenceLevel])} result={oneSampleTest} ownerId={catalogOwner} confidenceLevel={confidenceLevel} />}
       {dataset && !loading && fileDigest && <ResearchNotebookExport key={datasetRevision} sha256={fileDigest} byteLength={fileBytes} rowCount={dataset.rows.length} columnCount={dataset.headers.length} />}
       <ResearchPowerPlanner />
       <ResearchAllocationPlanner />
