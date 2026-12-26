@@ -10,7 +10,7 @@ test('Calendar exposes keyboard-visible focus for navigation and event actions',
   assert.match(calendar, focusRing);
   assert.match(calendar, /aria-label="Previous month"/);
   assert.match(calendar, /aria-label="Next month"/);
-  assert.match(calendar, /aria-label=`\$\{day\}, \$\{count\} events`/);
+  assert.match(calendar, /aria-label=\{`\$\{day\}, \$\{count\} events`\}/);
   assert.match(calendar, /Save event/);
   assert.match(calendar, /Add next occurrence/);
   assert.match(calendar, /Delete/);
