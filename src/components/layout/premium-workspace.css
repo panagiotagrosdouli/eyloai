@@ -22,7 +22,7 @@
   --premium-hero-surface: #142e4c;
 }
 .eylo-premium-shell[data-sidebar-collapsed="true"] { --premium-sidebar-width: var(--premium-rail-width); }
-.eylo-premium-shell .premium-main { min-width: 0; }
+.eylo-premium-shell .premium-main { min-width: 0; overflow-x: hidden; }
 .eylo-premium-shell .premium-topbar-kicker { display:block; font-size:.625rem; letter-spacing:.14em; font-weight:700; color:hsl(var(--muted-foreground)); }
 .eylo-premium-shell .premium-topbar-heading { display:block; font-size:.9375rem; font-weight:650; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .premium-search-label, .premium-search-key { display:none; }
