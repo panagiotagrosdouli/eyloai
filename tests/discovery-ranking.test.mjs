@@ -277,3 +277,15 @@ test('rejects records that negate the lead research concept', () => {
   const ranked = rankPaperRecords(records, 'federated learning privacy', profile);
   assert.deepEqual(ranked.map(record => record.id), ['positive']);
 });
+
+test('explicit recency windows exclude undated records while balanced search retains them', () => {
+  const papers = [
+    { id: 'undated', title: 'Climate adaptation policy methods', source_index: 'OpenAlex' },
+    { id: 'empty-year', year: '', title: 'Climate adaptation policy experiments', source_index: 'Crossref' },
+    { id: 'dated', year: new Date().getFullYear(), title: 'Climate adaptation policy findings', source_index: 'OpenAlex' },
+  ];
+  for (const recency of ['latest', 'five_years']) {
+    assert.deepEqual(rankPaperRecords(papers, 'climate adaptation policy', { ...profile, recency }).map(paper => paper.id), ['dated']);
+  }
+  assert.deepEqual(new Set(rankPaperRecords(papers, 'climate adaptation policy', profile).map(paper => paper.id)), new Set(['undated', 'empty-year', 'dated']));
+});
