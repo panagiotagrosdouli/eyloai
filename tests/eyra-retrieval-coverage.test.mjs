@@ -29,3 +29,14 @@ test('both synthesized and fallback Command Center answers prepend the independe
  assert.ok(ui.includes('const answer = [retrievalCoverageNotice(evidence), baseAnswer,'));
  assert.ok(ui.includes('content: [retrievalCoverageNotice(evidence), fallbackContent,'));
 });
+
+test('unknown failure counts and missing provider outcomes cannot imply complete coverage', () => {
+  const full = { papers: { status: [{ status: 'available' }] } };
+  for (const count of [undefined, null, NaN, -1, 0.5, '0', Infinity]) {
+    assert.equal(retrievalCoverageIncomplete(full, count), true);
+  }
+  for (const groups of [undefined, null, {}, [], 'available']) {
+    assert.equal(retrievalCoverageIncomplete(groups, 0), true);
+  }
+  assert.equal(retrievalCoverageIncomplete(full, 0), false);
+});
