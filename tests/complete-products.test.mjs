@@ -623,6 +623,6 @@ test("research record snapshots import only into the matching project and reject
   );
   assert.throws(
     () => importResearchRecords("journal", { id: project, research_journal: [] }, { ...snapshot, records: [{ ...next, source_url: "https://user:password@example.org/source" }] }),
-    /ambiguous source URL/,
+    /HTTPS source URL/,
   );
 });
