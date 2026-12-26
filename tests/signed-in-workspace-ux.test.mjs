@@ -53,7 +53,7 @@ test('signed-in Home exposes the main workspace areas with accessible canonical 
   assert.match(home, /aria-labelledby="workspace-hub-heading"/);
   assert.match(home, /aria-label="Workspace areas"/);
   for (const target of ['/workspace/literature-search', '/learn', '/documents/new', '/tools', '/labs/data', '/projects', '/researchers']) {
-    assert.ok(home.includes(`href="${target}"`) || home.includes(`to="${target}"`), 'missing workspace area: ' + target);
+    assert.ok(home.includes(`href: '${target}'`) || home.includes(`to="${target}"`), 'missing workspace area: ' + target);
   }
   assert.match(home, /focus-visible:outline/);
 });
