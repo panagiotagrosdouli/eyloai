@@ -1,0 +1,187 @@
+/* EYLO global product language. This file is intentionally route-agnostic so
+   every page inherits the same hierarchy, controls and interaction states. */
+
+:root {
+  --eylo-control-height: 2.875rem;
+  --eylo-radius-sm: .625rem;
+  --eylo-radius-md: .875rem;
+  --eylo-radius-lg: 1.25rem;
+  --eylo-focus-ring: 0 0 0 4px hsl(var(--ring) / .14);
+}
+
+/* Authenticated workspace */
+.eylo-premium-shell {
+  color-scheme: light;
+}
+:root.dark .eylo-premium-shell { color-scheme: dark; }
+.eylo-premium-shell .eylo-workspace-header {
+  border-color: hsl(var(--border) / .78);
+  background: hsl(var(--card) / .86);
+  box-shadow: 0 10px 28px -28px hsl(var(--foreground) / .65);
+}
+.eylo-premium-shell .premium-topbar-title { padding-left: .25rem; }
+.eylo-premium-shell .premium-main {
+  min-height: calc(100dvh - 4.75rem);
+}
+.eylo-premium-shell .eylo-page,
+.eylo-premium-shell .eylo-home-content {
+  text-wrap: pretty;
+}
+.eylo-premium-shell main :where(h1, h2, h3, h4) {
+  color: hsl(var(--foreground));
+  text-wrap: balance;
+}
+.eylo-premium-shell main :where(h1) {
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.eylo-premium-shell main :where(h2) {
+  font-weight: 650;
+  letter-spacing: -.03em;
+}
+.eylo-premium-shell main :where(label) {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+.eylo-premium-shell main :where(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: var(--eylo-focus-ring);
+}
+.eylo-premium-shell main :where(button, a).bg-primary,
+.eylo-premium-shell main :where(button, a).eyra-gradient {
+  box-shadow: 0 10px 24px -18px hsl(var(--primary) / .72);
+}
+.eylo-premium-shell main :where(button, a).bg-primary:hover,
+.eylo-premium-shell main :where(button, a).eyra-gradient:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -18px hsl(var(--primary) / .8);
+}
+.eylo-premium-shell main :where(.eylo-eyebrow, .eylo-home-eyebrow) {
+  color: hsl(var(--primary));
+  font-size: .67rem;
+  font-weight: 750;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.eylo-premium-shell main :where(.divide-y > *) {
+  border-color: hsl(var(--border) / .75);
+}
+.eylo-premium-shell main :where(table) {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border) / .88);
+  border-radius: var(--eylo-radius-md);
+}
+.eylo-premium-shell main :where(th, td) {
+  border-bottom: 1px solid hsl(var(--border) / .72);
+}
+.eylo-premium-shell main :where(tr:last-child td) { border-bottom: 0; }
+.eylo-premium-shell main :where(.rounded-xl, .rounded-2xl, .rounded-3xl) {
+  background-clip: padding-box;
+}
+.eylo-premium-shell main :where(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border) {
+  border-color: hsl(var(--border) / .84);
+}
+.eylo-premium-shell main :where(.rounded-xl.border.bg-card, .rounded-2xl.border.bg-card, .rounded-3xl.border.bg-card) {
+  box-shadow: var(--premium-elevation, 0 1px 2px hsl(var(--foreground) / .04));
+}
+
+/* Shared dialogs, dropdowns and overlays */
+.eylo-premium-shell [role="dialog"] {
+  border-color: hsl(var(--border) / .9);
+  border-radius: 1.25rem;
+  box-shadow: 0 28px 80px -32px hsl(var(--foreground) / .55);
+}
+.eylo-premium-shell [role="dialog"] :where(input, textarea, select) {
+  border-radius: var(--eylo-radius-md);
+}
+.eylo-premium-shell [role="menu"],
+.eylo-premium-shell details > nav {
+  border-color: hsl(var(--border) / .9);
+  border-radius: var(--eylo-radius-md);
+  box-shadow: 0 22px 50px -30px hsl(var(--foreground) / .6);
+}
+
+/* Public product and authentication */
+.eylo-company {
+  color-scheme: light;
+  background:
+    radial-gradient(circle at 90% 0%, var(--company-tint), transparent 34rem),
+    var(--company-surface);
+}
+:root.dark .eylo-company { color-scheme: dark; }
+.eylo-company > header,
+.eylo-company-auth .eylo-auth-header {
+  box-shadow: 0 10px 28px -28px var(--company-ink);
+}
+.eylo-company :where(h1, h2, h3) {
+  color: var(--company-ink);
+  text-wrap: balance;
+}
+.eylo-company :where(input, textarea, select) {
+  border-radius: var(--eylo-radius-md);
+  background: var(--company-surface);
+  color: var(--company-ink);
+}
+.eylo-company :where(input, textarea, select):focus {
+  outline: 0;
+  border-color: var(--company-action);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--company-action) 15%, transparent);
+}
+.eylo-company :where(button, a):focus-visible {
+  outline: 2px solid var(--company-action);
+  outline-offset: 3px;
+}
+.eylo-company-auth {
+  background:
+    radial-gradient(circle at 15% 15%, var(--company-tint), transparent 30rem),
+    var(--company-surface) !important;
+}
+.eylo-company-auth .eylo-auth-card,
+.eylo-company-auth aside {
+  background: color-mix(in srgb, var(--company-soft) 86%, transparent);
+  box-shadow: 0 28px 70px -48px var(--company-ink);
+  backdrop-filter: blur(18px);
+}
+.eylo-company-auth .eylo-auth-card :where(input) {
+  min-height: 3rem;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--company-ink) 4%, transparent);
+}
+.eylo-company-auth .eylo-auth-card button[type="submit"] {
+  background: var(--company-action);
+  color: var(--company-on-action);
+  box-shadow: 0 12px 24px -18px var(--company-ink);
+}
+.eylo-company-auth .eylo-auth-card button[type="submit"]:hover {
+  background: var(--company-action-hover);
+  transform: translateY(-1px);
+}
+.eylo-company-auth .eylo-auth-card button[type="button"] {
+  border-color: var(--company-border);
+  background: var(--company-surface);
+  color: var(--company-ink);
+}
+
+/* Consistent loading and empty states */
+.eylo-premium-shell main [role="status"]:empty,
+.eylo-premium-shell main .border-dashed {
+  background: hsl(var(--muted) / .28);
+}
+.eylo-company [role="status"],
+.eylo-company [role="alert"] {
+  border-radius: var(--eylo-radius-md);
+}
+
+@media (max-width: 639px) {
+  .eylo-premium-shell .premium-main { min-height: calc(100dvh - 4.25rem); }
+  .eylo-premium-shell main :where(.eylo-page) { padding-inline: 1rem; }
+  .eylo-company-auth .eylo-auth-card { padding: 1.125rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eylo-premium-shell main :where(button, a).bg-primary:hover,
+  .eylo-premium-shell main :where(button, a).eyra-gradient:hover,
+  .eylo-company-auth .eylo-auth-card button:hover { transform: none; }
+}
