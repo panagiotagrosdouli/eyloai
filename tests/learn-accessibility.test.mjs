@@ -14,4 +14,4 @@ test('Learn keeps owner-bound flows and keyboard-accessible controls', () => {
   assert.match(page, /aria-label="Course completion"/);
   assert.ok((page.match(/focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/g) || []).length >= 10);
   assert.match(page, /ownerId/);
-}
+});
