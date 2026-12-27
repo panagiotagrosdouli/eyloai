@@ -27,6 +27,23 @@
 .eylo-premium-shell .eylo-home-content {
   text-wrap: pretty;
 }
+
+/* Arabic keeps the workspace geometry usable instead of only changing text direction. */
+[dir="rtl"] .eylo-premium-shell .premium-sidebar {
+  inset: 0 0 0 auto;
+  border-right: 0;
+  border-left: 1px solid hsl(var(--border));
+}
+[dir="rtl"] .eylo-premium-shell > .eylo-workspace-header,
+[dir="rtl"] .eylo-premium-shell > .premium-main,
+[dir="rtl"] .eylo-premium-shell > [role="alert"],
+[dir="rtl"] .eylo-premium-shell > [role="status"] {
+  margin-left: 0;
+  margin-right: var(--premium-sidebar-width);
+}
+[dir="rtl"] .eylo-premium-shell .premium-sidebar-link[aria-current="page"] {
+  box-shadow: inset -3px 0 0 hsl(var(--primary));
+}
 .eylo-premium-shell main :where(h1, h2, h3, h4) {
   color: hsl(var(--foreground));
   text-wrap: balance;
