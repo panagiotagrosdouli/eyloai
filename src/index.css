@@ -840,3 +840,94 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
+
+/* Global EYLO loading shell: keep the brand visible while lazy routes arrive. */
+.eylo-page-loader {
+  display: grid;
+  min-height: min(62dvh, 42rem);
+  place-items: center;
+  padding: clamp(1.25rem, 5vw, 3rem);
+  background:
+    radial-gradient(circle at 50% 20%, hsl(var(--primary) / .12), transparent 34%),
+    hsl(var(--background));
+}
+.eylo-page-loader-card {
+  display: grid;
+  width: min(100%, 30rem);
+  justify-items: center;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border: 1px solid hsl(var(--border) / .8);
+  border-radius: 1.5rem;
+  background: hsl(var(--card) / .92);
+  box-shadow: 0 24px 70px -42px hsl(var(--foreground) / .45);
+  text-align: center;
+}
+.eylo-page-loader-brand-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: .85rem;
+}
+.eylo-page-loader-divider {
+  width: 1px;
+  height: 2.25rem;
+  background: hsl(var(--border));
+}
+.eylo-page-loader-eyra {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  text-align: left;
+}
+.eylo-page-loader-eyra span {
+  display: grid;
+  gap: .1rem;
+}
+.eylo-page-loader-eyra strong {
+  color: hsl(var(--foreground));
+  font-size: .75rem;
+  letter-spacing: .16em;
+}
+.eylo-page-loader-eyra small {
+  color: hsl(var(--muted-foreground));
+  font-size: .65rem;
+  letter-spacing: .02em;
+}
+.eylo-page-loader-orb {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border: 1px solid hsl(var(--primary) / .45);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1rem hsl(var(--primary) / .05), 0 0 3rem hsl(var(--primary) / .18);
+  animation: eylo-loader-pulse 2.4s ease-in-out infinite;
+}
+.eylo-page-loader-orb-core {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid hsl(var(--primary));
+  border-top-color: transparent;
+  border-radius: 999px;
+  animation: spin-slow 1.2s linear infinite;
+}
+.eylo-page-loader-card p {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: .875rem;
+}
+.eylo-page-loader-card .eylo-action {
+  min-width: 8rem;
+}
+@keyframes eylo-loader-pulse {
+  0%, 100% { transform: scale(.96); opacity: .72; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eylo-page-loader-orb,
+  .eylo-page-loader-orb-core {
+    animation: none;
+  }
+}
