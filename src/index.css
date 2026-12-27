@@ -971,3 +971,38 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 .eylo-document-editor-page #document-body:focus-visible {
   box-shadow: 0 0 0 3px hsl(var(--primary) / .12);
 }
+
+
+/* EYLO Pitch Deck: a calm, keyboard-first studio surface. */
+.eylo-pitch-deck-page {
+  isolation: isolate;
+}
+
+.eylo-pitch-deck-page > header {
+  background:
+    radial-gradient(circle at 88% 12%, hsl(var(--primary) / 0.18), transparent 34%),
+    linear-gradient(135deg, hsl(var(--card)), hsl(var(--secondary) / 0.72));
+  box-shadow: 0 18px 48px hsl(222 45% 4% / 0.22);
+}
+
+.eylo-pitch-deck-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.16);
+}
+
+.eylo-pitch-deck-page article {
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.eylo-pitch-deck-page article:focus-within,
+.eylo-pitch-deck-page article:hover {
+  border-color: hsl(var(--primary) / 0.42);
+  box-shadow: 0 16px 38px hsl(222 45% 4% / 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eylo-pitch-deck-page article {
+    transition: none;
+  }
+}

@@ -264,27 +264,27 @@ Rules:
   };
 
   return (
-    <div className="eylo-page mx-auto max-w-6xl">
+    <main className="eylo-page eylo-pitch-deck-page mx-auto max-w-6xl" aria-labelledby="pitch-deck-title" aria-busy={loading || importing}>
       <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
-        <p className="eylo-eyebrow">EYLO Studio</p><h1 className="eylo-page-heading">Pitch Deck</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Create presentations with traceable sources.</p>
+        <p className="eylo-eyebrow">EYLO Studio</p><h1 id="pitch-deck-title" className="eylo-page-heading">Pitch Deck</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Create presentations with traceable sources.</p>
       </header>
 
-      <form onSubmit={generate} className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
+      <form onSubmit={generate} aria-label="Pitch deck generator" className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="mb-2 block text-xs font-semibold">Concept, project or research venture</label>
-          <textarea value={idea} onChange={event => setIdea(event.target.value)} rows={5} className="w-full rounded-xl border border-border bg-secondary/40 p-4 text-sm outline-none focus:border-primary/40" placeholder="Describe the problem, proposed solution, evidence you already have and what must still be validated…" />
+          <textarea id="pitch-deck-concept" aria-label="Concept, project or research venture" value={idea} onChange={event => setIdea(event.target.value)} rows={5} className="w-full rounded-xl border border-border bg-secondary/40 p-4 text-sm outline-none focus:border-primary/40" placeholder="Describe the problem, proposed solution, evidence you already have and what must still be validated…" />
         </div>
         <label className="sm:col-span-2 block text-sm font-medium">Public evidence search keywords (optional)
-          <input value={publicQuery} maxLength={200} onChange={event => setPublicQuery(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm" placeholder="e.g. renewable energy storage" />
+          <input id="pitch-deck-public-query" aria-label="Public evidence search keywords" value={publicQuery} maxLength={200} onChange={event => setPublicQuery(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm" placeholder="e.g. renewable energy storage" />
           <span className="mt-1 block text-xs text-muted-foreground">Only these keywords are sent to external research and funding search services. Leave blank to draft without retrieved sources.</span>
         </label>
         <div>
           <label className="mb-2 block text-xs font-semibold">Audience</label>
-          <input value={audience} onChange={event => setAudience(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" />
+          <input id="pitch-deck-audience" aria-label="Audience" value={audience} onChange={event => setAudience(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" />
         </div>
         <div>
           <label className="mb-2 block text-xs font-semibold">The ask</label>
-          <input value={ask} onChange={event => setAsk(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" placeholder="Pilot partners, €250k grant, research collaboration…" />
+          <input id="pitch-deck-ask" aria-label="The ask" value={ask} onChange={event => setAsk(event.target.value)} className="w-full rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm outline-none focus:border-primary/40" placeholder="Pilot partners, €250k grant, research collaboration…" />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">Generating sends your concept, audience, ask and any retrieved metadata to EYRA AI. Do not include confidential information unless you intend to share it with the AI service.</p>
         <button disabled={loading || importing || Boolean(editing) || !idea.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl eyra-gradient px-5 py-3 text-sm font-semibold text-white disabled:opacity-40 sm:col-span-2">
@@ -296,7 +296,7 @@ Rules:
 
       <div className="mt-4 rounded-xl border border-border p-3">
         <label className="block text-sm font-semibold">Open saved EYLO presentation (JSON)
-          <input type="file" accept=".json,application/json" disabled={loading || importing || Boolean(editing)} onChange={importReport} className="mt-2 block w-full text-sm"/>
+          <input type="file" aria-label="Open saved EYLO presentation JSON" accept=".json,application/json" disabled={loading || importing || Boolean(editing)} onChange={importReport} className="mt-2 block w-full text-sm"/>
         </label>
         <p className="mt-2 text-xs text-muted-foreground">Local import only. Source records are supplied by the file, not independently verified. Existing PowerPoint files are not supported.</p>
       </div>
@@ -331,6 +331,6 @@ Rules:
           <div className="mt-5 rounded-xl border border-border bg-card p-4 text-sm text-foreground"><FileText size={13} className="mr-2 inline" />Validate commercial claims, eligibility and all source interpretations before presenting externally.</div>
         </section>
       )}
-    </div>
+    </main>
   );
 }
