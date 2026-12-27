@@ -15,7 +15,7 @@ test("EYLO Research Data Lab exposes a branded keyboard-first surface", () => {
 
 test("EYLO Research Data Lab keeps local data handling and recovery explicit", () => {
   const page = readFileSync(new URL("../src/pages/ResearchDataLab.jsx", import.meta.url), "utf8");
-  assert.match(page, /ResearchDataset\.list\("-created_date", 100, catalogOwner\)/);
+  assert.match(page, /ResearchDataset\.list\('-created_date', 100, catalogOwner\)/);
   assert.match(page, /The file is parsed locally and is not uploaded to EYLO or sent to an AI service/);
   assert.match(page, /accept=".csv,text\/csv"/);
   assert.match(page, /The CSV exceeds the 5 MB limit/);
