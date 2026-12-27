@@ -14,12 +14,13 @@ const GOAL_TEMPLATES = [
 
 const TIMEFRAMES = ['1 Year', '3 Years', '5 Years', '10 Years'];
 
-export default function FutureMeSetup({ profile, onGoalSet }) {
+export default function FutureMeSetup({ profile, onGoalSet, syncMessage = '' }) {
   const [step, setStep] = useState(1); // 1=pick template or custom, 2=refine, 3=generating
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [customGoal, setCustomGoal] = useState('');
   const [timeframe, setTimeframe] = useState('3 Years');
   const [motivation, setMotivation] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   const handleContinue = () => {
     if (step === 1) {
@@ -30,15 +31,21 @@ export default function FutureMeSetup({ profile, onGoalSet }) {
   };
 
   const generate = async () => {
-    setStep(3);
+    setSaveError('');
     const goalText = customGoal.trim() || selectedTemplate?.label || '';
-    onGoalSet({
-      text: goalText,
-      template: selectedTemplate?.label || null,
-      timeframe,
-      motivation,
-      set_at: new Date().toISOString(),
-    });
+    try {
+      setStep(3);
+      await onGoalSet({
+        text: goalText,
+        template: selectedTemplate?.label || null,
+        timeframe,
+        motivation,
+        set_at: new Date().toISOString(),
+      });
+    } catch (error) {
+      setStep(2);
+      setSaveError(error?.message || 'The goal could not be synced. Retry when connected.');
+    }
   };
 
   const canContinueStep1 = selectedTemplate || customGoal.trim().length > 5;
@@ -48,6 +55,8 @@ export default function FutureMeSetup({ profile, onGoalSet }) {
       {/* Header */}
       <div className="text-center mb-10">
         <h1 className="font-heading font-black text-3xl text-foreground">Future Me</h1>
+        {syncMessage && <p role="status" className="mt-2 text-xs text-muted-foreground">{syncMessage}</p>}
+        {saveError && <p role="alert" className="mt-2 text-xs text-destructive">{saveError}</p>}
       </div>
 
       {/* Step 1 — Goal Selection */}
