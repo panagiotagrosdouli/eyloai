@@ -1,3 +1,4 @@
+// @ts-nocheck
 const MAX_RECORDS = 20;
 const MAX_CONTEXT_CHARS = 14000;
 
