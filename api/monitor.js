@@ -4,6 +4,7 @@ import { monitorWatchlistsQuery } from '../src/lib/monitor-scheduling.mjs';
 import {
   readMonitorProviderRecords, boundedOpenAlexAbstract,
 } from '../supabase/functions/_shared/monitor-provider-response.mjs';
+import { runDailyBriefings } from '../server/daily-briefing.mjs';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
@@ -273,6 +274,17 @@ export default async function handler(request, response) {
     // Return a retryable failure to the scheduler whenever any watchlist
     // failed. Successfully persisted discoveries remain saved and subsequent
     // invocations safely skip them via the database uniqueness constraint.
+    let dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 0, failures: [] };
+    try {
+      // The helper accepts an injectable Supabase transport; keep the API handler's
+      // existing transport shape local to this boundary.
+      // @ts-ignore -- JavaScript declaration inference cannot express the injected transport.
+      dailyBriefings = await runDailyBriefings({ supabase });
+    } catch (error) {
+      console.error('Daily EYRA briefing run failed', { status: error?.status || null });
+      dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 1, failures: [{ status: error?.status || null }] };
+    }
+
     return response.status(failed > 0 ? 503 : 200).json({
       checked,
       skipped: watchlists.length - checked,
@@ -282,6 +294,7 @@ export default async function handler(request, response) {
       failed,
       invalid_queries: invalidQueries,
       partial_failure: failed > 0,
+      daily_briefings: dailyBriefings,
       completed_at: new Date().toISOString(),
     });
   } catch (error) {
