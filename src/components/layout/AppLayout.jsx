@@ -428,6 +428,10 @@ export default function AppLayout() {
           <div className="premium-topbar-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{currentDestination?.label || "Research, learning & work"}</span></div>
           <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
             <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="premium-global-search hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /><span className="premium-search-label">Search anything</span><kbd className="premium-search-key" aria-hidden="true">⌘/Ctrl K</kbd></button>
+            <Link to="/tools" aria-label="Browse all EYLO tools" title="Browse all EYLO tools"
+              className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex">
+              <LayoutGrid size={16} aria-hidden="true" /><span>All tools</span>
+            </Link>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
