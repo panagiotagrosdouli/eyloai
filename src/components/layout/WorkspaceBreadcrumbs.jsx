@@ -12,7 +12,7 @@ export default function WorkspaceBreadcrumbs() {
   const navigation = getWorkspaceNavigation(pathname, search);
   if (!navigation.visible) return null;
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 pt-4 sm:px-8">
+    <div className="eylo-breadcrumb-bar mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 pt-4 sm:px-8">
       <Link to={previousHref || navigation.backPath}
         onClick={() => { if (!previousHref) discardDirectEntry(); }}
         aria-label={previousHref ? 'Back to previous EYLO page' : 'Back to ' + navigation.backLabel}
