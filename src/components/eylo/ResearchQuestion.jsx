@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+/** @param {{ onSubmit?: (draft: string) => void }} [props] */
 export default function ResearchQuestion({ onSubmit } = {}) {
   const [question, setQuestion] = useState('');
   const submitQuestion = () => {
