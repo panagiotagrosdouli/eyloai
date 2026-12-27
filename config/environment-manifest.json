@@ -140,6 +140,32 @@
       "description": "EYRA provider credential. Leave unset when provider execution is not authorized; availability must report unavailable."
     },
     {
+      "name": "AI_GATEWAY_API_KEY",
+      "class": "Server-only secret",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Vercel AI Gateway credential for EYRA. Keep server-side; never expose or commit the value."
+    },
+    {
+      "name": "AI_GATEWAY_MODEL",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Exact provider/model id returned by the AI Gateway model catalog; defaults to vercel/auto."
+    },
+    {
       "name": "OPENAI_MODEL",
       "class": "Server-only configuration",
       "kind": "optional integration",

@@ -4,6 +4,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, BookOpen, FolderOpen, Search } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
+import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 
 export default function AuthLayout({
   icon: Icon,
@@ -80,6 +81,7 @@ export default function AuthLayout({
             )}
           </div>
         </div>
+        <ProductIdentityRail compact />
       </section>
     </main>
   );

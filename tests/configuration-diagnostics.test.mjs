@@ -43,7 +43,7 @@ test('discovery needs a valid project and server key, independently of the publi
 test('rejects whitespace credentials and reports browser-exposed secrets without values', () => {
   const result = diagnoseConfiguration({ ...configured, OPENAI_API_KEY: '  ', VITE_OPENAI_API_KEY: 'must-not-print', VITE_SUPABASE_ANON_KEY: 'sb_secret_must-not-print' });
   assert.equal(result.decision, 'UNSAFE_PUBLIC_CONFIGURATION');
-  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY'));
+  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY or AI_GATEWAY_API_KEY'));
   assert.deepEqual(result.unsafe_public_variables.sort(), ['VITE_OPENAI_API_KEY', 'VITE_SUPABASE_ANON_KEY']);
   assert.ok(!JSON.stringify(result).includes('must-not-print'));
 });

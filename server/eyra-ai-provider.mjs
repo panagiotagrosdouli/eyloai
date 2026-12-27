@@ -9,9 +9,33 @@ export function resolveEyraAiProvider(env = process.env) {
   // A configured key is explicit legacy opt-in; new deployments should set
   // EYRA_AI_PROVIDER explicitly. Never fall back from an explicit provider.
   if (!provider) {
+    if (env.AI_GATEWAY_API_KEY) {
+      return {
+        provider: 'gateway',
+        apiKey: env.AI_GATEWAY_API_KEY,
+        baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
+        model: env.AI_GATEWAY_MODEL || 'vercel/auto',
+        publicOrMetered: true,
+      };
+    }
     return env.OPENAI_API_KEY
       ? { provider: 'openai', apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
       : { provider: 'none' };
+  }
+  if (provider === 'gateway' || provider === 'ai-gateway') {
+    return env.AI_GATEWAY_API_KEY
+      ? {
+        provider: 'gateway',
+        apiKey: env.AI_GATEWAY_API_KEY,
+        baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
+        model: env.AI_GATEWAY_MODEL || 'vercel/auto',
+        publicOrMetered: true,
+      }
+      : {
+        provider: 'gateway',
+        configured: false,
+        publicOrMetered: true,
+      };
   }
   if (provider === 'openai') {
     return env.OPENAI_API_KEY
@@ -73,6 +97,10 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
   if (provider.provider === 'openai') {
     if (!provider.configured && !provider.apiKey) throw new Error('OPENAI_NOT_CONFIGURED');
     return fetch('https://api.openai.com/v1/responses', providerRequest);
+  }
+  if (provider.provider === 'gateway') {
+    if (!provider.configured && !provider.apiKey) throw new Error('AI_GATEWAY_NOT_CONFIGURED');
+    return fetch(`${provider.baseUrl}/responses`, providerRequest);
   }
   if (provider.provider !== 'ollama') throw new Error(provider.provider === 'invalid' ? 'AI_PROVIDER_INVALID' : 'AI_PROVIDER_NOT_CONFIGURED');
 

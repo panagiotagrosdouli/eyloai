@@ -7,6 +7,35 @@ test('EYRA AI provider defaults to none; legacy configured OpenAI key remains op
   assert.equal(resolveEyraAiProvider({ OPENAI_API_KEY: 'secret' }).provider, 'openai');
 });
 
+test('AI Gateway is selected when its server key is configured', () => {
+  assert.deepEqual(resolveEyraAiProvider({ AI_GATEWAY_API_KEY: 'secret' }), {
+    provider: 'gateway',
+    apiKey: 'secret',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    model: 'vercel/auto',
+    publicOrMetered: true,
+  });
+  assert.deepEqual(resolveEyraAiProvider({
+    EYRA_AI_PROVIDER: 'gateway',
+    AI_GATEWAY_API_KEY: 'secret',
+    AI_GATEWAY_MODEL: 'google/gemini-2.5-flash-lite',
+  }), {
+    provider: 'gateway',
+    apiKey: 'secret',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    model: 'google/gemini-2.5-flash-lite',
+    publicOrMetered: true,
+  });
+});
+
+test('Explicit Gateway selection fails closed without a key', () => {
+  assert.deepEqual(resolveEyraAiProvider({ EYRA_AI_PROVIDER: 'gateway' }), {
+    provider: 'gateway',
+    configured: false,
+    publicOrMetered: true,
+  });
+});
+
 test('explicit OpenAI selection requires a key and remains public/metered', () => {
   assert.deepEqual(resolveEyraAiProvider({ EYRA_AI_PROVIDER: 'openai' }), {
     provider: 'openai',
