@@ -55,7 +55,7 @@ function OwnedPersonalTools({ tool }) {
   }[tool];
   const metadata = DIRECTORY.find(item => item.slug === tool);
   return (
-    <main className={`eylo-page mx-auto w-full max-w-5xl space-y-6 ${tool === "spreadsheets" ? "eylo-spreadsheets-page" : ""}`} aria-busy={tool === "spreadsheets" && undefined}>
+    <main className={`eylo-page mx-auto w-full max-w-5xl space-y-6 ${tool === "spreadsheets" ? "eylo-spreadsheets-page" : ""}`}>
       <ToolPageHeader
         title={TITLES[tool] || metadata?.title || tool}
         description={metadata?.description}
