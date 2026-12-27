@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { readSupabaseApiConfig } from "./supabase-config.mjs";
 import { applyCors } from "../src/lib/api-cors.mjs";
+import { resolveEyraAiProvider } from "./eyra-ai-provider.mjs";
 const uuid = (value) =>
   typeof value === "string" &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -73,12 +74,13 @@ export async function adminOperations(req, res) {
       `${config.url}/rest/v1/eylo_feedback?select=id,category,body,status,updated_date&order=created_date.desc&limit=100`,
       headers,
     );
+    const aiProvider = resolveEyraAiProvider(process.env);
     return res
       .status(200)
       .json({
         configured: {
           auth: true,
-          ai: Boolean(process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY),
+          ai: Boolean(['openai', 'gateway'].includes(aiProvider.provider) && aiProvider.apiKey),
           billing: Boolean(process.env.STRIPE_SECRET_KEY),
           meetings: Boolean(process.env.LIVEKIT_API_SECRET),
         },

@@ -1,5 +1,11 @@
 const HTTPS_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+function gatewayCredential(env) {
+  const apiKey = typeof env.AI_GATEWAY_API_KEY === 'string' ? env.AI_GATEWAY_API_KEY.trim() : '';
+  if (apiKey) return apiKey;
+  return typeof env.VERCEL_OIDC_TOKEN === 'string' ? env.VERCEL_OIDC_TOKEN.trim() : '';
+}
+
 export function resolveEyraAiProvider(env = process.env) {
   const provider = typeof env.EYRA_AI_PROVIDER === 'string'
     ? env.EYRA_AI_PROVIDER.trim().toLowerCase()
@@ -9,10 +15,11 @@ export function resolveEyraAiProvider(env = process.env) {
   // A configured key is explicit legacy opt-in; new deployments should set
   // EYRA_AI_PROVIDER explicitly. Never fall back from an explicit provider.
   if (!provider) {
-    if (env.AI_GATEWAY_API_KEY) {
+    const credential = gatewayCredential(env);
+    if (credential) {
       return {
         provider: 'gateway',
-        apiKey: env.AI_GATEWAY_API_KEY,
+        apiKey: credential,
         baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
         model: env.AI_GATEWAY_MODEL || 'vercel/auto',
         publicOrMetered: true,
@@ -23,10 +30,10 @@ export function resolveEyraAiProvider(env = process.env) {
       : { provider: 'none' };
   }
   if (provider === 'gateway' || provider === 'ai-gateway') {
-    return env.AI_GATEWAY_API_KEY
-      ? {
+    const credential = gatewayCredential(env);
+    return credential ? {
         provider: 'gateway',
-        apiKey: env.AI_GATEWAY_API_KEY,
+        apiKey: credential,
         baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
         model: env.AI_GATEWAY_MODEL || 'vercel/auto',
         publicOrMetered: true,

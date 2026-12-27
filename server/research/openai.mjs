@@ -24,14 +24,14 @@ export async function structuredResponse({ name, schema, instructions, input, ma
   if (provider.provider !== 'openai' && provider.provider !== 'gateway') {
     throw new ResearchAiError(
       provider.provider === 'none'
-        ? 'OPENAI_API_KEY or AI_GATEWAY_API_KEY is not configured.'
+        ? 'OPENAI_API_KEY, AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN is not configured.'
         : 'The configured EYRA provider does not support structured research responses.',
       503,
     );
   }
   if (!provider.apiKey) {
     throw new ResearchAiError(
-      provider.provider === 'gateway' ? 'AI_GATEWAY_API_KEY is not configured.' : 'OPENAI_API_KEY is not configured.',
+      provider.provider === 'gateway' ? 'AI Gateway credentials are not configured.' : 'OPENAI_API_KEY is not configured.',
       503,
     );
   }
