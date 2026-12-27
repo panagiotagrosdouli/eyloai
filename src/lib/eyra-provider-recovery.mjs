@@ -16,7 +16,8 @@ export function eyraProviderRecoveryNotice(error) {
     title = 'EYRA plan limit reached';
   } else if (code === 'OPENAI_RATE_LIMITED') {
     title = 'EYRA is temporarily rate-limited';
-  } else if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
+  } else if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED'
+    || code === 'AI_GATEWAY_NOT_CONFIGURED' || code === 'AI_GATEWAY_AUTH_FAILED') {
     title = 'EYRA provider needs attention';
   } else if (code === 'OPENAI_LIMIT_UNCLASSIFIED' || status === 429) {
     title = 'EYRA limit could not be classified';

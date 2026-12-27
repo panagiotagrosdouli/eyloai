@@ -53,5 +53,7 @@ test('unclassified provider limits and upstream authentication failures retain d
   assert.equal(unclassified.title, 'EYRA limit could not be classified');
   assert.match(unclassified.message, /could not classify/);
   assert.equal(eyraProviderRecoveryNotice({ code: 'OPENAI_AUTH_FAILED', status: 401 }).title, 'EYRA provider needs attention');
+  assert.equal(eyraProviderRecoveryNotice({ code: 'AI_GATEWAY_AUTH_FAILED', status: 403 }).title, 'EYRA provider needs attention');
+  assert.match(eyraProviderRecoveryNotice({ code: 'AI_GATEWAY_AUTH_FAILED', status: 403 }).message, /Gateway.*credits/);
   assert.equal(eyraProviderRecoveryNotice({ code: 'SESSION_CHANGED', status: 429 }), null);
 });

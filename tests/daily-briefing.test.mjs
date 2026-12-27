@@ -31,6 +31,34 @@ test('daily briefing falls back without inventing provider records', async () =>
   assert.match(result.summary, /0 active projects/);
 });
 
+test('daily briefing uses the configured AI Gateway instead of requiring OpenAI', async () => {
+  const previousProvider = process.env.EYRA_AI_PROVIDER;
+  const previousGatewayKey = process.env.AI_GATEWAY_API_KEY;
+  const previousOpenAiKey = process.env.OPENAI_API_KEY;
+  process.env.EYRA_AI_PROVIDER = 'gateway';
+  process.env.AI_GATEWAY_API_KEY = 'gateway-test-key';
+  delete process.env.OPENAI_API_KEY;
+  try {
+    let request;
+    const result = await generateDailyBriefing({ profile: { data: { full_name: 'Researcher' } } }, {
+      fetcher: async (url, options) => {
+        request = { url, options };
+        return { ok: true, json: async () => ({ output_text: JSON.stringify({ title: 'Gateway briefing', summary: 'Supplied records only.', confidence: 'HIGH' }) }) };
+      },
+    });
+    assert.equal(request.url, 'https://ai-gateway.vercel.sh/v1/responses');
+    assert.match(request.options.headers.authorization, /^Bearer gateway-test-key$/);
+    assert.equal(result.title, 'Gateway briefing');
+  } finally {
+    if (previousProvider === undefined) delete process.env.EYRA_AI_PROVIDER;
+    else process.env.EYRA_AI_PROVIDER = previousProvider;
+    if (previousGatewayKey === undefined) delete process.env.AI_GATEWAY_API_KEY;
+    else process.env.AI_GATEWAY_API_KEY = previousGatewayKey;
+    if (previousOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousOpenAiKey;
+  }
+});
+
 test('daily briefing creates one idempotent notification per enabled owner', async () => {
   const calls = [];
   const supabase = async (path, options = {}) => {

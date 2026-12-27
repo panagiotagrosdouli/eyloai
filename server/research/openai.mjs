@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { resolveEyraAiProvider } from '../eyra-ai-provider.mjs';
+
 export class ResearchAiError extends Error {
   constructor(message, status = 0) {
     super(message);
@@ -17,13 +19,30 @@ function extractOutputText(payload) {
 }
 
 export async function structuredResponse({ name, schema, instructions, input, maxOutputTokens = 3000, fetcher = globalThis.fetch } = {}) {
-  const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
-  if (!apiKey) throw new ResearchAiError('OPENAI_API_KEY is not configured.', 503);
-  const response = await fetcher('https://api.openai.com/v1/responses', {
+  const provider = resolveEyraAiProvider(process.env);
+  if (provider.provider === 'invalid') throw new ResearchAiError('EYRA AI provider configuration is invalid.', 503);
+  if (provider.provider !== 'openai' && provider.provider !== 'gateway') {
+    throw new ResearchAiError(
+      provider.provider === 'none'
+        ? 'OPENAI_API_KEY or AI_GATEWAY_API_KEY is not configured.'
+        : 'The configured EYRA provider does not support structured research responses.',
+      503,
+    );
+  }
+  if (!provider.apiKey) {
+    throw new ResearchAiError(
+      provider.provider === 'gateway' ? 'AI_GATEWAY_API_KEY is not configured.' : 'OPENAI_API_KEY is not configured.',
+      503,
+    );
+  }
+  const endpoint = provider.provider === 'gateway'
+    ? `${provider.baseUrl}/responses`
+    : 'https://api.openai.com/v1/responses';
+  const response = await fetcher(endpoint, {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer ' + provider.apiKey, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || 'gpt-5.6',
+      model: provider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
       instructions,
       input,
       max_output_tokens: maxOutputTokens,
