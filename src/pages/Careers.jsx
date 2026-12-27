@@ -249,7 +249,7 @@ function OwnedCareers({ user, owner }) {
   };
 
   return (
-    <main className="eylo-page max-w-7xl">
+    <main className="eylo-page max-w-7xl careers-page">
       {user?.id && (
         <section className="mb-6 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="career-plan-title">
           <div className="mb-4">
