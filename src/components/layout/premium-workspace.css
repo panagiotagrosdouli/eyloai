@@ -58,12 +58,12 @@
 .base44-shell .base44-legacy-title,
 .base44-shell [data-base44-legacy-tools] { display:none !important; }
 @media (min-width:1024px) {
-  .eylo-premium-shell.base44-shell .premium-sidebar { display:none; }
-  .eylo-premium-shell.base44-shell > .eylo-workspace-header,
-  .eylo-premium-shell.base44-shell > .premium-main,
-  .eylo-premium-shell.base44-shell > [role="alert"],
-  .eylo-premium-shell.base44-shell > [role="status"] { margin-left:0; }
-  .eylo-premium-shell.base44-shell .eylo-workspace-header > div:first-child { max-width:1440px; padding-inline:1.5rem; }
+  .eylo-premium-shell .premium-sidebar { display:none; }
+  .eylo-premium-shell > .eylo-workspace-header,
+  .eylo-premium-shell > .premium-main,
+  .eylo-premium-shell > [role="alert"],
+  .eylo-premium-shell > [role="status"] { margin-left:0; }
+  .eylo-premium-shell .eylo-workspace-header > div:first-child { max-width:1440px; padding-inline:1.5rem; }
 }
 @media (min-width:1024px) {
   .eylo-premium-shell .premium-sidebar {
