@@ -7,6 +7,7 @@ import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
+import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
 import { WorkspaceNavigationProvider } from '@/components/layout/WorkspaceNavigationProvider';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { redactAnalyticsEvent } from '@/lib/product-analytics';
@@ -102,14 +103,32 @@ function PageLoader() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div className="grid min-h-[50vh] place-items-center px-5 text-center">
-      <div className="max-w-sm">
-        <div aria-hidden="true" className="mx-auto h-7 w-7 motion-safe:animate-spin rounded-full border-2 border-border border-t-primary" />
-        <p role="status" aria-live="polite" className="mt-3 text-sm text-muted-foreground">
-          {delayed ? 'This page is taking longer than usual. Check your connection. Reloading may discard unsaved edits.' : 'Loading your workspace…'}
+    <div className="eylo-page-loader" aria-busy="true">
+      <div className="eylo-page-loader-card">
+        <div className="eylo-page-loader-brand-row">
+          <BrandLogo brand="eylo" size="compact" priority />
+          <span className="eylo-page-loader-divider" aria-hidden="true" />
+          <div className="eylo-page-loader-eyra">
+            <EyraOrb className="h-9 w-9" />
+            <span>
+              <strong>EYRA</strong>
+              <small>intelligence layer</small>
+            </span>
+          </div>
+        </div>
+        <div className="eylo-page-loader-orb" aria-hidden="true">
+          <div className="eylo-page-loader-orb-core" />
+        </div>
+        <p role="status" aria-live="polite">
+          {delayed
+            ? 'This page is taking longer than usual. Check your connection.'
+            : 'Loading your workspace…'}
         </p>
-        {delayed && <button type="button" className="mt-3 min-h-11 rounded-lg border px-4 focus-visible:outline"
-          onClick={() => window.location.reload()}>Reload page</button>}
+        {delayed && (
+          <button type="button" className="eylo-action" onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+        )}
       </div>
     </div>
   );
