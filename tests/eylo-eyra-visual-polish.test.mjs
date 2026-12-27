@@ -51,6 +51,14 @@ test('command-center EYRA handoff preserves the active search question', () => {
   assert.ok(command.includes("new CustomEvent('eylo:open-eyra', { detail: { draft: query.trim() } })"));
 });
 
+test('legacy EYLO research entry submits its question into the shared EYRA entry point', () => {
+  const entry = source('components/eylo/ResearchQuestion.jsx');
+  assert.match(entry, /<form onSubmit=/);
+  assert.match(entry, /type="submit" disabled=\{!question\.trim\(\)\}/);
+  assert.match(entry, /new CustomEvent\('eylo:open-eyra', \{ detail: \{ draft \} \}\)/);
+  assert.match(entry, /onSubmit\(draft\)/);
+});
+
 test('EYRA composer and secondary history tools remain functional and accessible', () => {
   const ui = source('components/eyra/EyraCommandCenter.jsx');
   const composer = source('components/eyra/EyraComposer.jsx');
