@@ -15,16 +15,17 @@ const TABS = [
   { key: 'whatif', label: 'What If?' },
 ];
 
-export default function FutureMeDashboard({ profile, goal, onResetGoal }) {
+export default function FutureMeDashboard({ profile, goal, ownerId, onResetGoal }) {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('overview');
   const [analysisError, setAnalysisError] = useState('');
-  const goalCacheKey = `eyra_future_me_analysis_v3_${encodeURIComponent(goal.text).slice(0, 100)}`;
+  const goalCacheKey = `eyra_future_me_analysis_v4_${encodeURIComponent(ownerId || 'unknown')}_${encodeURIComponent(goal.text).slice(0, 100)}`;
 
   useEffect(() => {
     const cacheKey = goalCacheKey;
-    const cached = localStorage.getItem(cacheKey);
+    let cached = null;
+    try { cached = localStorage.getItem(cacheKey); } catch { /* Restricted browser storage. */ }
     if (cached) {
       try { setAnalysis(JSON.parse(cached)); setLoading(false); return; } catch {}
     }
@@ -135,7 +136,7 @@ Return current_summary, future_summary, overall_progress, scores, score_labels, 
         },
       });
 
-      localStorage.setItem(key, JSON.stringify(result));
+      try { localStorage.setItem(key, JSON.stringify(result)); } catch { /* Cloud-backed goal remains usable. */ }
       setAnalysis(result);
     } catch (error) {
       setAnalysisError(error instanceof Error ? error.message : 'Future Me plan did not complete.');
@@ -145,7 +146,7 @@ Return current_summary, future_summary, overall_progress, scores, score_labels, 
   };
 
   const refresh = () => {
-    localStorage.removeItem(goalCacheKey);
+    try { localStorage.removeItem(goalCacheKey); } catch { /* Restricted browser storage. */ }
     setAnalysis(null);
     generate();
   };
