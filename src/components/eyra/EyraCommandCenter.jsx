@@ -58,9 +58,11 @@ async function retrieveEvidence(content, mode, workspaceContext, signal) {
 
 function createWelcomeMessage(name = '') {
   const localGreeting = getLocalGreeting(name);
+  const firstName = String(name).trim().split(/\s+/)[0] || '';
+  const ownership = firstName ? `${firstName}'s EYLO` : 'your EYLO';
   return {
     role: 'eyra',
-    content: `${localGreeting.greeting} I can review evidence, challenge assumptions, compare options, and turn your workspace into a clear next action. What outcome do you want from this session?`,
+    content: `${localGreeting.greeting} I’m your private EYRA research companion inside ${ownership}. I can review evidence, challenge assumptions, compare options, and turn your workspace into a clear next action. What outcome do you want from this session?`,
     timestamp: Date.now(),
     mode: 'research',
     welcome: true,
@@ -173,6 +175,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const cloudHistoryStatus = cloudHistoryState.ownerId === (user?.id ?? null)
     ? cloudHistoryState.status : 'checking';
   const cloudHistoryReady = cloudHistoryStatus === 'available';
+  const ownerFirstName = String(userName || user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim().split(/\s+/)[0] || '';
   const [input, setInput] = useState('');
   useEffect(() => {
     const receiveHomeDraft = event => {
@@ -914,6 +917,9 @@ The server confirmed the approved action and returned a record ID. Check the wor
                 <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
                   <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${contextStatus === 'ready' ? 'bg-emerald-500' : contextStatus === 'loading' ? 'bg-amber-400' : 'bg-primary'}`} aria-hidden="true" />
                   <span>{contextStatus === 'ready' ? 'Workspace context available' : contextStatus === 'loading' ? 'Preparing workspace context…' : 'Sources are linked when retrieved'}</span>
+                </p>
+                <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-primary/80">
+                  {ownerFirstName ? `${ownerFirstName}'s private EYLO workspace` : 'Your private EYLO workspace'}
                 </p>
               </div>
             </div>
