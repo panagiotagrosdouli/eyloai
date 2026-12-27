@@ -83,7 +83,7 @@ export default function EyraHome({ onSearch }) {
     .slice(0, 3);
 
   return (
-    <div className="eylo-home min-h-[calc(100vh-4.5rem)] bg-background text-foreground">
+    <main className="eylo-home premium-personal-dashboard min-h-[calc(100vh-4.5rem)] bg-background text-foreground" aria-labelledby="home-title">
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
         <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-6 shadow-sm sm:p-10 lg:p-14">
           <div className="mx-auto w-full max-w-6xl">
@@ -362,6 +362,6 @@ export default function EyraHome({ onSearch }) {
           </details>
         </section>
       </div>
-    </div>
+    </main>
   );
 }
