@@ -1006,3 +1006,46 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     transition: none;
   }
 }
+
+
+/* EYLO Spreadsheets: dense data surfaces stay legible, responsive and keyboard-first. */
+.eylo-spreadsheets-page .eylo-workbook-editor {
+  min-width: 0;
+}
+
+.eylo-spreadsheets-page .eylo-workbook-sheet-tabs,
+.eylo-spreadsheets-page [role="group"][aria-label="Workbook actions"] {
+  align-items: center;
+  border-radius: 1rem;
+  background: hsl(var(--secondary) / 0.42);
+  padding: 0.5rem;
+}
+
+.eylo-spreadsheets-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.16);
+}
+
+.eylo-spreadsheets-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.eylo-spreadsheets-page th,
+.eylo-spreadsheets-page td {
+  border-bottom: 1px solid hsl(var(--border) / 0.72);
+  border-right: 1px solid hsl(var(--border) / 0.72);
+}
+
+@media (max-width: 640px) {
+  .eylo-spreadsheets-page .eylo-workbook-sheet-tabs,
+  .eylo-spreadsheets-page [role="group"][aria-label="Workbook actions"] {
+    align-items: stretch;
+    overflow-x: auto;
+  }
+
+  .eylo-spreadsheets-page [role="group"] > button {
+    flex: 0 0 auto;
+  }
+}
