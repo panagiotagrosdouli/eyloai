@@ -130,6 +130,9 @@
     },
     "api/system.js": {
       "maxDuration": 30
+    },
+    "api/research/discover.js": {
+      "maxDuration": 60
     }
   }
 }
