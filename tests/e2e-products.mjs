@@ -586,7 +586,7 @@ try {
       await page.getByLabel("Cell B1", { exact: true }).inputValue(),
       "=SUM(A1:A2)",
     );
-    await page.getByRole("button", { name: "Show evaluated values" }).click();
+    await page.getByRole("button", { name: "Show evaluated cell values", exact: true }).click();
     await page.getByRole("cell", { name: "5", exact: true }).waitFor();
     assert.ok(
       await page.evaluate(
