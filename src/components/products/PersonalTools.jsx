@@ -288,7 +288,7 @@ function WorkbookEditor(state) {
   const [selected, setSelected] = useState(0);
   const sheets = workbookSheets(draft);
   const index = Math.min(selected, sheets.length - 1);
-  return <div className="space-y-4">
+  return <div className="eylo-workbook-editor space-y-4" aria-label="Workbook editor">
     <div role="group" aria-label="Workbook sheet tabs" className="eylo-workbook-sheet-tabs flex flex-wrap gap-2">
       {sheets.map((sheet, i) => <button key={i} type="button" className={button} aria-label={`Open ${sheet.title || "untitled sheet"}`} aria-pressed={i === index} disabled={busy} onClick={() => setSelected(i)}>{sheet.title || 'Untitled sheet'}</button>)}
       <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
@@ -333,7 +333,7 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
         />
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Workbook actions">
         <button
           className={button}
           disabled={busy || draft.rows.length >= 100}
