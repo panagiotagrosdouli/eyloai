@@ -93,5 +93,5 @@ test('historical pending inventory is order-independent without rewriting counts
   const result = verifySupabaseReconciliationManifest(shuffled, root);
   assert.equal(result.valid, true);
   assert.equal(result.pending_local_migrations, 8);
-  assert.equal(result.later_local_migrations, 13);
+  assert.equal(result.later_local_migrations, 14);
 });
