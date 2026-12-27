@@ -55,7 +55,7 @@ function OwnedPersonalTools({ tool }) {
   }[tool];
   const metadata = DIRECTORY.find(item => item.slug === tool);
   return (
-    <main className="eylo-page mx-auto w-full max-w-5xl space-y-6">
+    <main className={`eylo-page mx-auto w-full max-w-5xl space-y-6 ${tool === "spreadsheets" ? "eylo-spreadsheets-page" : ""}`} aria-busy={tool === "spreadsheets" && undefined}>
       <ToolPageHeader
         title={TITLES[tool] || metadata?.title || tool}
         description={metadata?.description}
@@ -289,8 +289,8 @@ function WorkbookEditor(state) {
   const sheets = workbookSheets(draft);
   const index = Math.min(selected, sheets.length - 1);
   return <div className="space-y-4">
-    <div role="group" aria-label="Workbook sheets" className="flex flex-wrap gap-2">
-      {sheets.map((sheet, i) => <button key={i} type="button" className={button} aria-pressed={i === index} disabled={busy} onClick={() => setSelected(i)}>{sheet.title || 'Untitled sheet'}</button>)}
+    <div role="group" aria-label="Workbook sheet tabs" className="eylo-workbook-sheet-tabs flex flex-wrap gap-2">
+      {sheets.map((sheet, i) => <button key={i} type="button" className={button} aria-label={`Open ${sheet.title || "untitled sheet"}`} aria-pressed={i === index} disabled={busy} onClick={() => setSelected(i)}>{sheet.title || 'Untitled sheet'}</button>)}
       <button type="button" className={button} disabled={busy || sheets.length >= MAX_WORKBOOK_SHEETS} onClick={() => { try { setDraft(addWorkbookSheet(draft)); setSelected(sheets.length); } catch (failure) { setError(failure.message); } }}>Add sheet</button>
       <button type="button" className={button} disabled={busy || sheets.length < 2} onClick={() => { if (!window.confirm('Remove this sheet from the workbook draft?')) return; try { setDraft(removeWorkbookSheet(draft, index)); setSelected(Math.max(0, index - 1)); } catch (failure) { setError(failure.message); } }}>Remove selected sheet</button>
     </div>
@@ -359,7 +359,7 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
         >
           Add column
         </button>
-        <button className={button} onClick={() => setShowValues(!showValues)}>
+        <button type="button" className={button} aria-pressed={showValues} aria-label={showValues ? "Show formulas and edit cells" : "Show evaluated cell values"} onClick={() => setShowValues(!showValues)}>
           {showValues ? "Show formulas / edit" : "Show evaluated values"}
         </button>
         <button type="button" className={button} disabled={!exportReady}
@@ -391,13 +391,13 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
       </div>
       <p className="text-xs text-muted-foreground" role="status">{exportReady ? 'Exports use the saved workbook and selected sheet.' : 'Save your workbook changes and resolve any conflicts before exporting.'}</p>
       <label className="block text-sm">CSV delimiter
-        <select className={input} value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
+        <select className={input} aria-label="CSV delimiter" value={csvDelimiter} disabled={busy} onChange={e => { csvGeneration.current++; setCsvPreview(null); setCsvDelimiter(e.target.value); }}>
           <option value="auto">Detect automatically</option><option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
         </select>
       </label>
       <label className="block text-sm">
         Import CSV or Excel workbook into draft
-        <input className="mt-2 block w-full text-sm" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={async e => {
+        <input className="mt-2 block w-full text-sm" aria-label="Import CSV or Excel workbook" type="file" accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={async e => {
           const file = e.target.files?.[0]; const generation = ++csvGeneration.current; setCsvPreview(null); e.target.value = "";
           if (!file) return;
           try {
@@ -414,7 +414,7 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
           } catch (failure) { if (generation === csvGeneration.current) setError(failure.message); }
         }} />
       </label>
-      {csvPreview && <section aria-label="Workbook import preview" className="space-y-3 rounded-xl border border-border p-3">
+      {csvPreview && <section aria-label="Workbook import preview" aria-live="polite" className="space-y-3 rounded-xl border border-border p-3">
         <p>{csvPreview.rows.length} observations, {csvPreview.headers.length} columns. Blank observations are retained. Preview shows up to five rows; all rows are imported.{csvPreview.formulaCells > 0 ? ` ${csvPreview.formulaCells} formula cells use only their last saved value; formulas are never recalculated.` : ''}</p>
         {csvPreview.headers.map((header,i) => <label key={i} className="block text-sm">Column {i+1}: {header}<input className={input} value={csvLabels[i]} maxLength={100} disabled={busy} onChange={e => setCsvLabels(labels => labels.map((label,j) => i===j ? e.target.value : label))}/></label>)}
         <div className="overflow-auto"><table><thead><tr>{csvLabels.map((label,i)=><th key={i}>{label}</th>)}</tr></thead><tbody>{csvPreview.rows.slice(0,5).map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell || "—"}</td>)}</tr>)}</tbody></table></div>
