@@ -1,0 +1,6 @@
+# Hosted Supabase branching is intentionally disabled for this repository.
+# The migrations directory is a reviewed disposable-local replay bundle; its
+# historical versions are not authorized for automatic application to a hosted
+# project until the remote history is independently reconciled.
+[db.migrations]
+enabled = false
