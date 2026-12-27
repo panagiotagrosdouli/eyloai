@@ -17,7 +17,7 @@ import ResetPassword from '@/pages/ResetPassword';
 import AuthCallback from '@/pages/AuthCallback';
 
 // Auth routes are eager so login and recovery render without waiting for a route chunk. Workspace surfaces remain lazy.
-const Landing = lazy(() => import('@/pages/Landing'));
+const Landing = lazy(() => import('@/pages/Landing'));\nconst EyloEyra = lazy(() => import('@/pages/EyloEyra'));
 const GettingStarted = lazy(() => import('@/pages/GettingStarted'));
 const Contact = lazy(() => import('@/pages/Contact'));
 const CompanyPage = lazy(() => import('@/pages/CompanyPage'));
@@ -231,7 +231,7 @@ function App() {
               <Route path="/plans" element={<PublicPlans standalone />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/company" element={<CompanyPage />} />
-              <Route path="/company/:section" element={<CompanyPage />} />
+              <Route path="/company/:section" element={<CompanyPage />} />\n              <Route path="/eyra" element={<PublicEntry><EyloEyra /></PublicEntry>} />
               {/* EYLO's three public academic entry points work without an AI login. */}
               <Route path="/search" element={<PublicDiscovery />} />
               <Route path="/discover" element={<PublicEntry workspacePath="/search"><PublicDiscovery /></PublicEntry>} />
