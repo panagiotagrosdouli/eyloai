@@ -178,6 +178,24 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
   return null;
 }
 
+function buildProviderUrls(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '') {
+  const primary = buildProviderUrl(provider, query, limit, sort, page, country, exactDoi, cursor);
+  if (!primary) return [];
+  // arXiv exposes the same Atom API on two first-party hosts. A transient
+  // network failure at export.arxiv.org should not make a healthy source look
+  // unavailable, but we still preserve the provider identity and never fall
+  // back to a third-party mirror.
+  if (provider === 'arxiv') {
+    const alternate = primary.replace('https://export.arxiv.org', 'https://arxiv.org');
+    return [...new Set([primary, alternate])];
+  }
+  return [primary];
+}
+
+function shouldTryProviderUrlFallback(provider, response) {
+  return provider === 'arxiv' && response && [502, 503, 504].includes(response.status);
+}
+
 export default async function handler(request, response) {
   // CDN and browser caching would otherwise serve hosted hits without
   // executing the shared quota RPC. Retain the server-side result cache.
@@ -218,8 +236,8 @@ export default async function handler(request, response) {
 
   const cursor = request.query?.cursor ?? '';
   if (typeof cursor !== 'string' || cursor.length > 2048 || /[\x00-\x1f\x7f]/.test(cursor) || (cursor && provider !== 'europe_pmc')) return response.status(400).json({ error: 'Invalid provider cursor.' });
-  const url = buildProviderUrl(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
-  if (!url) return response.status(400).json({ error: 'Provider configuration is invalid.' });
+  const urls = buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
+  if (!urls.length) return response.status(400).json({ error: 'Provider configuration is invalid.' });
   const providerGapMs = providerMinimumGap(provider, query);
   const providerGroup = scholarlyProviderGroup(provider);
   const cacheIdentity = [provider, query, limit, sort, page, country, exactDoi, cursor];
@@ -286,14 +304,24 @@ export default async function handler(request, response) {
       }
     }
     try {
-    const upstream = await fetchWithScholarlyBackoff(url, {
-      signal: controller.signal,
-      headers: {
-        accept: provider === 'arxiv' ? 'application/atom+xml, application/xml;q=0.9, */*;q=0.8' : 'application/json, */*;q=0.8',
-        'user-agent': 'EYLO scholarly discovery proxy',
-        ...providerHeaders(provider),
-      },
-    }, { retryWithoutHeader: !distributed, baseDelayMs: providerGapMs, maxAttempts: distributed ? 1 : 3 });
+    let upstream;
+    for (let urlIndex = 0; urlIndex < urls.length; urlIndex += 1) {
+      try {
+        upstream = await fetchWithScholarlyBackoff(urls[urlIndex], {
+          signal: controller.signal,
+          headers: {
+            accept: provider === 'arxiv' ? 'application/atom+xml, application/xml;q=0.9, */*;q=0.8' : 'application/json, */*;q=0.8',
+            'user-agent': 'EYLO scholarly discovery proxy',
+            ...providerHeaders(provider),
+          },
+        }, { retryWithoutHeader: !distributed, baseDelayMs: providerGapMs, maxAttempts: distributed ? 1 : 3 });
+      } catch (error) {
+        if (urlIndex + 1 >= urls.length) throw error;
+        continue;
+      }
+      if (!shouldTryProviderUrlFallback(provider, upstream) || urlIndex + 1 >= urls.length) break;
+      await upstream.body?.cancel?.().catch(() => {});
+    }
 
     const body = await readBoundedScholarlyResponse(upstream);
     // A source outage or bot challenge can answer HTTP 200 with an HTML page.

@@ -34,7 +34,7 @@ export default function FutureMe() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="eylo-page future-me-page flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
           <div className="w-14 h-14 rounded-2xl eyra-gradient flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
             <Sparkles size={22} className="text-white" />
@@ -47,8 +47,8 @@ export default function FutureMe() {
   }
 
   if (!goal) {
-    return <FutureMeSetup profile={profile} onGoalSet={handleGoalSet} />;
+    return <div className="eylo-page future-me-page"><FutureMeSetup profile={profile} onGoalSet={handleGoalSet} /></div>;
   }
 
-  return <FutureMeDashboard profile={profile} goal={goal} onResetGoal={handleResetGoal} />;
+  return <div className="eylo-page future-me-page"><FutureMeDashboard profile={profile} goal={goal} onResetGoal={handleResetGoal} /></div>;
 }
