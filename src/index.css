@@ -1051,82 +1051,11 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 }
 
 
-/* ─── EYLO evidence-first design system refresh ─────────────────────────── */
+/* ─── EYLO evidence-first depth system refresh ─────────────────────────── */
 :root {
-  --eylo-ink: 218 42% 14%;
-  --eylo-navy: 220 48% 11%;
-  --eylo-ivory: 42 43% 97%;
-  --eylo-teal: 174 48% 34%;
-  --eylo-coral: 8 68% 58%;
-  --eylo-evidence: 199 72% 39%;
-  --eylo-success: 154 48% 36%;
-  --eylo-content-max: 76rem;
-}
-
-:root.light {
-  --background: 42 43% 97%;
-  --foreground: 218 42% 14%;
-  --card: 0 0% 100%;
-  --card-foreground: 218 42% 14%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 218 42% 14%;
-  --primary: 199 72% 39%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 42 28% 93%;
-  --secondary-foreground: 218 42% 14%;
-  --muted: 42 22% 93%;
-  --muted-foreground: 215 18% 43%;
-  --accent: 174 48% 34%;
-  --accent-foreground: 0 0% 100%;
-  --border: 210 22% 86%;
-  --input: 210 22% 86%;
-  --ring: 199 72% 39%;
-  --sidebar-background: 218 36% 13%;
-  --sidebar-foreground: 210 24% 86%;
-  --sidebar-primary: 42 43% 97%;
-  --sidebar-primary-foreground: var(--eylo-ink);
-  --sidebar-accent: 218 28% 20%;
-  --sidebar-accent-foreground: 42 43% 97%;
-  --sidebar-border: 218 26% 25%;
-  --sidebar-ring: var(--eylo-evidence);
-}
-
-:root.dark {
-  --background: 220 48% 11%;
-  --foreground: 210 28% 94%;
-  --card: 219 39% 15%;
-  --card-foreground: 210 28% 94%;
-  --popover: 219 39% 15%;
-  --popover-foreground: 210 28% 94%;
-  --primary: 194 70% 66%;
-  --primary-foreground: 220 48% 10%;
-  --secondary: 219 30% 21%;
-  --secondary-foreground: 210 24% 86%;
-  --muted: 219 30% 21%;
-  --muted-foreground: 210 18% 70%;
-  --accent: 174 48% 51%;
-  --accent-foreground: 220 48% 10%;
-  --border: 215 25% 28%;
-  --input: 215 25% 28%;
-  --ring: 194 70% 66%;
-  --sidebar-background: 220 52% 8%;
-  --sidebar-foreground: 210 20% 76%;
-  --sidebar-primary: 194 70% 66%;
-  --sidebar-primary-foreground: 220 52% 8%;
-  --sidebar-accent: 220 34% 15%;
-  --sidebar-accent-foreground: 210 28% 94%;
-  --sidebar-border: 220 30% 20%;
-  --sidebar-ring: 194 70% 66%;
-}
-
-body {
-  background:
-    radial-gradient(circle at 8% 0%, hsl(var(--eylo-teal) / 0.06), transparent 28rem),
-    hsl(var(--background));
-}
-
-.eylo-page {
-  max-width: var(--eylo-content-max);
+  --eylo-depth-shadow: 0 18px 48px -36px hsl(var(--foreground) / 0.58);
+  --eylo-depth-shadow-hover: 0 22px 58px -34px hsl(var(--foreground) / 0.7);
+  --eylo-depth-radius: 1rem;
 }
 
 .eylo-page-heading {
@@ -1136,24 +1065,28 @@ body {
 
 .eylo-surface {
   border-color: hsl(var(--border) / 0.82);
-  box-shadow: 0 16px 42px -34px hsl(var(--eylo-ink) / 0.5);
+  border-radius: var(--eylo-depth-radius);
+  box-shadow: var(--eylo-depth-shadow);
+  transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
-.eylo-evidence-card,
-.eylo-evidence-card[data-state='verified'] {
-  border: 1px solid hsl(var(--eylo-evidence) / 0.24);
-  border-radius: 1rem;
-  background: linear-gradient(145deg, hsl(var(--card)), hsl(var(--eylo-evidence) / 0.045));
-  box-shadow: 0 14px 34px -28px hsl(var(--eylo-evidence) / 0.55);
+.eylo-surface:hover {
+  box-shadow: var(--eylo-depth-shadow-hover);
+}
+
+.eylo-evidence-card {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--eylo-depth-radius);
+  background: hsl(var(--card));
+  box-shadow: var(--eylo-depth-shadow);
 }
 
 .eylo-evidence-card[data-state='partial'] {
-  border-color: hsl(var(--eylo-coral) / 0.38);
+  box-shadow: inset 3px 0 0 hsl(var(--primary)), var(--eylo-depth-shadow);
 }
 
 .eylo-evidence-card[data-state='unavailable'] {
   border-style: dashed;
-  border-color: hsl(var(--muted-foreground) / 0.42);
   box-shadow: none;
 }
 
@@ -1173,18 +1106,6 @@ body {
   text-transform: uppercase;
 }
 
-.eylo-status-badge[data-state='verified'] {
-  color: hsl(var(--eylo-success));
-  border-color: hsl(var(--eylo-success) / 0.3);
-  background: hsl(var(--eylo-success) / 0.09);
-}
-
-.eylo-status-badge[data-state='partial'] {
-  color: hsl(var(--eylo-coral));
-  border-color: hsl(var(--eylo-coral) / 0.3);
-  background: hsl(var(--eylo-coral) / 0.09);
-}
-
 .eylo-command-bar {
   display: flex;
   align-items: center;
@@ -1194,12 +1115,12 @@ body {
   border: 1px solid hsl(var(--border));
   border-radius: 0.875rem;
   background: hsl(var(--card) / 0.86);
-  box-shadow: 0 14px 32px -28px hsl(var(--eylo-ink) / 0.72);
+  box-shadow: var(--eylo-depth-shadow);
 }
 
 .eylo-command-bar:focus-within {
   border-color: hsl(var(--ring) / 0.7);
-  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.14);
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.14), var(--eylo-depth-shadow);
 }
 
 .eylo-provenance {
