@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { USER_TYPE_OPTIONS } from '@/lib/persona';
+import { getPersonaJourney } from '@/lib/persona-journeys.mjs';
 
 const PROFILE_FIELDS = [
   { key: 'bio', label: 'Bio', placeholder: 'Describe your research focus and goals...', multiline: true },
@@ -119,6 +120,7 @@ function OwnedProfile({ ownerId }) {
 
   const profileComplete = PROFILE_FIELDS.filter(f => form[f.key]?.trim()).length;
   const profilePct = Math.round((profileComplete / PROFILE_FIELDS.length) * 100);
+  const personaJourney = getPersonaJourney(form.user_type);
 
   if (loading) {
     return (
@@ -206,6 +208,20 @@ function OwnedProfile({ ownerId }) {
                     : <span className="italic opacity-40 text-[10px]">Not set — click edit to add</span>}
                 </p>
               )}
+            </div>
+
+            <div className="mb-5 rounded-xl border border-primary/20 bg-primary/[0.04] p-3" aria-label={`${personaJourney.label} EYLO path`}>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Your EYLO path</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{personaJourney.audience}</p>
+              <ol className="mt-3 space-y-2">
+                {personaJourney.stages.slice(0, 3).map((stage, index) => (
+                  <li key={stage.label} className="flex items-start gap-2 text-xs text-foreground">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{index + 1}</span>
+                    <span className="pt-0.5">{stage.label}</span>
+                  </li>
+                ))}
+              </ol>
+              <Link to={personaJourney.stages[0].href} className="mt-3 inline-flex min-h-9 items-center text-xs font-semibold text-primary hover:underline">Open your first step</Link>
             </div>
 
             {/* Fields */}
