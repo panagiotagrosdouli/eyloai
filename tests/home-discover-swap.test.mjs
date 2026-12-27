@@ -27,7 +27,7 @@ test('Home links, signed-in entry, logo and breadcrumbs use the original dashboa
       .filter(([, , children]) => /<BrandLogo\b[^>]*\bbrand="eylo"/.test(children));
     assert.equal(links.length, 1, region + ' must contain one EYLO brand link');
     assert.match(links[0][1], /\bto="\/home"/, region + ' logo must navigate to Home');
-    assert.match(links[0][1], new RegExp('\\\\baria-label="' + expectedLabel + '"'), region + ' logo must have an accessible name');
+    assert.ok(links[0][1].includes('aria-label="' + expectedLabel + '"'), region + ' logo must have an accessible name');
   }
   assert.match(breadcrumbs, /<Link to="\/home".*>Home<\/Link>/);
   assert.match(app, /const PublicEntry = \(\{ children, workspacePath = '\/home' \}\)/);
