@@ -28,6 +28,20 @@ test('AI Gateway is selected when its server key is configured', () => {
   });
 });
 
+test('Vercel OIDC authenticates AI Gateway when no manually managed key exists', () => {
+  assert.deepEqual(resolveEyraAiProvider({ VERCEL_OIDC_TOKEN: 'oidc-token' }), {
+    provider: 'gateway',
+    apiKey: 'oidc-token',
+    baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    model: 'vercel/auto',
+    publicOrMetered: true,
+  });
+  assert.equal(resolveEyraAiProvider({
+    AI_GATEWAY_API_KEY: '  ',
+    VERCEL_OIDC_TOKEN: 'oidc-token',
+  }).apiKey, 'oidc-token');
+});
+
 test('Explicit Gateway selection fails closed without a key', () => {
   assert.deepEqual(resolveEyraAiProvider({ EYRA_AI_PROVIDER: 'gateway' }), {
     provider: 'gateway',

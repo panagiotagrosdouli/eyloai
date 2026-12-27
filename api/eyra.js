@@ -84,7 +84,7 @@ export default async function handler(request, response) {
     if ((aiProvider.provider === 'openai' || aiProvider.provider === 'gateway') && !aiProvider.apiKey) {
       return response.status(503).json({
         error: aiProvider.provider === 'gateway'
-          ? 'AI Gateway is not configured on this deployment.'
+          ? 'AI Gateway credentials are not configured on this deployment.'
           : 'The selected OpenAI provider is not configured.',
         code: aiProvider.provider === 'gateway' ? 'AI_GATEWAY_NOT_CONFIGURED' : 'OPENAI_NOT_CONFIGURED',
       });

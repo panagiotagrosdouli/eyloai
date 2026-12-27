@@ -33,6 +33,17 @@ test('configuration presence does not claim provider, migration or production ac
   for (const value of Object.values(configured)) assert.ok(!JSON.stringify(result).includes(value));
 });
 
+test('Vercel OIDC counts as Gateway authentication without exposing its value', () => {
+  const result = diagnoseConfiguration({
+    VITE_SUPABASE_URL: configured.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: configured.VITE_SUPABASE_ANON_KEY,
+    SUPABASE_SECRET_KEY: configured.SUPABASE_SECRET_KEY,
+    VERCEL_OIDC_TOKEN: 'oidc-fixture-private',
+  });
+  assert.equal(result.services.ai.configured, true);
+  assert.ok(!JSON.stringify(result).includes('oidc-fixture-private'));
+});
+
 test('discovery needs a valid project and server key, independently of the public Auth key', () => {
   const result = diagnoseConfiguration({ VITE_SUPABASE_URL: configured.VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'fixture-legacy' });
   assert.equal(result.services.discovery.configured, true);
@@ -43,7 +54,7 @@ test('discovery needs a valid project and server key, independently of the publi
 test('rejects whitespace credentials and reports browser-exposed secrets without values', () => {
   const result = diagnoseConfiguration({ ...configured, OPENAI_API_KEY: '  ', VITE_OPENAI_API_KEY: 'must-not-print', VITE_SUPABASE_ANON_KEY: 'sb_secret_must-not-print' });
   assert.equal(result.decision, 'UNSAFE_PUBLIC_CONFIGURATION');
-  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY or AI_GATEWAY_API_KEY'));
+  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY or AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN'));
   assert.deepEqual(result.unsafe_public_variables.sort(), ['VITE_OPENAI_API_KEY', 'VITE_SUPABASE_ANON_KEY']);
   assert.ok(!JSON.stringify(result).includes('must-not-print'));
 });

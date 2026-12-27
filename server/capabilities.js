@@ -2,6 +2,7 @@ import { applyCors } from '../src/lib/api-cors.mjs';
 import { analyticsEnabled } from '../src/lib/analytics-readiness.mjs';
 import { readSupabaseApiConfig } from './supabase-config.mjs';
 import { isBillingTestEnabled } from './billing-activation.mjs';
+import { resolveEyraAiProvider } from './eyra-ai-provider.mjs';
 
 function supabaseServerConfigured() {
   const config = readSupabaseApiConfig();
@@ -17,8 +18,10 @@ export default function handler(request, response) {
     response.setHeader('Allow', 'GET');
     return response.status(405).json({ error: 'Method not allowed.' });
   }
+  const aiProvider = resolveEyraAiProvider(process.env);
   return response.status(200).json({
-    ai: Boolean((process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY) && supabaseServerConfigured()),
+    ai: Boolean(['openai', 'gateway'].includes(aiProvider.provider)
+      && aiProvider.apiKey && supabaseServerConfigured()),
     // Delivery credentials alone do not establish verified provider/inbox acceptance.
     contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL && readSupabaseApiConfig().hasServerConfig),
     // Never advertise paid checkout from credential presence alone.
