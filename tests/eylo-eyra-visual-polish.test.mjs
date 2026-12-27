@@ -16,17 +16,18 @@ test('selected EYLO and EYRA brand assets are used with responsive sizing and ac
   assert.doesNotMatch(brand, /function ResearchMark\(/);
 });
 
-test('all-tools menu defaults to curated shortcuts but still searches the full directory', () => {
+test('workspace navigation exposes the complete searchable tool directory on desktop and mobile', () => {
   const layout = source('components/layout/AppLayout.jsx');
-  assert.match(layout, /const FEATURED_TOOL_PATHS = new Set\(/);
-  assert.match(layout, /const FEATURED_TOOL_GROUPS = TOOL_GROUPS/);
   assert.match(layout, /const visibleGroups = filterToolGroups\(TOOL_GROUPS, toolQuery\)/);
-  assert.match(layout, /const menuGroups = toolQuery\.trim\(\) \? visibleGroups : FEATURED_TOOL_GROUPS/);
+  assert.match(layout, /const menuGroups = visibleGroups/);
   assert.match(layout, /Browse complete directory/);
   assert.match(layout, /role="region" aria-label="All tools quick finder"/);
   assert.match(layout, /max-h-\[min\(52dvh,370px\)\]/);
   assert.match(layout, /aria-expanded=\{toolsOpen\}/);
   assert.match(layout, /id="mobile-tool-directory"/);
+  assert.match(layout, /const BASE44_TOP_NAV = \[/);
+  assert.match(layout, /BASE44_TOP_NAV\.map\(item =>/);
+  assert.match(layout, /aria-label="Expanded mobile workspace navigation"/);
   assert.match(layout, /<EyraCommandCenter open=\{eyraOpen\}/);
 });
 

@@ -146,16 +146,6 @@ for (const tool of DIRECTORY) {
 }
 TOOL_GROUPS.push({ section: 'More tools', description: '', items: additionalTools });
 const ALL_TOOLS = TOOL_GROUPS.flatMap(group => group.items);
-// Curated first view: the complete, searchable catalog lives at /tools.
-const FEATURED_TOOL_PATHS = new Set([
-  '/search', '/library', '/projects', '/opportunities',
-  '/challenges', '/briefing', '/radar', '/labs/research-landscape',
-  '/researchers', '/study-planner', '/calendar', '/notes',
-]);
-const FEATURED_TOOL_GROUPS = TOOL_GROUPS
-  .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
-  .filter(group => group.items.length > 0);
-
 function FinderGuide({ groups, query, onNavigate }) {
   const { pathname } = useLocation();
   const count = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -270,7 +260,7 @@ export default function AppLayout() {
     .filter(item => isActive(item.path))
     .sort((a, b) => b.path.length - a.path.length)[0];
   const visibleGroups = filterToolGroups(TOOL_GROUPS, toolQuery);
-  const menuGroups = toolQuery.trim() ? visibleGroups : FEATURED_TOOL_GROUPS;
+  const menuGroups = visibleGroups;
 
   useEffect(() => { trackActivatedReturn(); }, []);
 
@@ -491,9 +481,9 @@ export default function AppLayout() {
           <nav aria-label="Expanded mobile workspace navigation" ref={mobilePanelRef} id="mobile-navigation-panel" onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) { event.preventDefault(); closeMobileNavigation(); mobileToggleRef.current?.focus(); } }} className="max-h-[max(0px,calc(100dvh-4.75rem-6rem-env(safe-area-inset-bottom,0px)))] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 py-4 lg:hidden">
             <div className="mx-auto max-w-xl">
               <div className="grid grid-cols-2 gap-2">
-                {PRIMARY_NAV.map(item => {
+                {BASE44_TOP_NAV.map(item => {
                   const Icon = item.icon;
-                  const active = primaryActive(item);
+                  const active = isActive(item.path);
                   return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl border p-3 text-sm font-medium ${active ? 'border-primary/30 bg-primary/5 text-primary' : 'border-border bg-card text-muted-foreground'}`}><Icon size={15} className="shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{item.label}</span></Link>;
                 })}
               </div>
