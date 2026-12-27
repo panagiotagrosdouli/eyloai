@@ -419,6 +419,10 @@ export default function AppLayout() {
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
 
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
+            {currentDestination?.label || 'Research workspace'}
+          </span>
+
 
 
           <div className="premium-topbar-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{currentDestination?.label || "Research, learning & work"}</span></div>
