@@ -273,7 +273,15 @@ export default async function handler(request, response) {
     // Return a retryable failure to the scheduler whenever any watchlist
     // failed. Successfully persisted discoveries remain saved and subsequent
     // invocations safely skip them via the database uniqueness constraint.
-    let dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 0, failures: [] };\n    try {\n      dailyBriefings = await runDailyBriefings({ supabase });\n    } catch (error) {\n      console.error('Daily EYRA briefing run failed', { status: error?.status || null });\n      dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 1, failures: [{ status: error?.status || null }] };\n    }\n\n    return response.status(failed > 0 ? 503 : 200).json({
+    let dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 0, failures: [] };
+    try {
+      dailyBriefings = await runDailyBriefings({ supabase });
+    } catch (error) {
+      console.error('Daily EYRA briefing run failed', { status: error?.status || null });
+      dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 1, failures: [{ status: error?.status || null }] };
+    }
+
+    return response.status(failed > 0 ? 503 : 200).json({
       checked,
       skipped: watchlists.length - checked,
       failed_watchlist_ids: failedWatchlistIds,
