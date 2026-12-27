@@ -175,7 +175,6 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const cloudHistoryStatus = cloudHistoryState.ownerId === (user?.id ?? null)
     ? cloudHistoryState.status : 'checking';
   const cloudHistoryReady = cloudHistoryStatus === 'available';
-  const ownerFirstName = String(userName || user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim().split(/\s+/)[0] || '';
   const [input, setInput] = useState('');
   useEffect(() => {
     const receiveHomeDraft = event => {
@@ -195,6 +194,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
   const [workspaceContext, setWorkspaceContext] = useState('');
   const [contextStatus, setContextStatus] = useState('idle');
   const [userName, setUserName] = useState('');
+  const ownerFirstName = String(userName || user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim().split(/\s+/)[0] || '';
   const [savedMessageIds, setSavedMessageIds] = useState(() => new Set());
   const [savingMessageId, setSavingMessageId] = useState(null);
   const insightWriteRef = useRef(null);
