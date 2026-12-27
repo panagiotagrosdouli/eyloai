@@ -816,3 +816,9 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   .eylo-company .eylo-landing-search input,
   .eylo-app-canvas .eylo-home-search input { font-size: 1rem; }
 }
+
+/* Career workspace keeps every keyboard target visibly discoverable. */
+.careers-page :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
