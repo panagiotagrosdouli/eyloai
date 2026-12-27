@@ -359,7 +359,7 @@ function SheetEditor({ project, workbookDraft, draft, setDraft, busy, setError, 
         >
           Add column
         </button>
-        <button type="button" className={button} aria-pressed={showValues} aria-label={showValues ? "Show formulas and edit cells" : "Show evaluated cell values"} onClick={() => setShowValues(!showValues)}>
+        <button type="button" className={button} aria-pressed={showValues} onClick={() => setShowValues(!showValues)}>
           {showValues ? "Show formulas / edit" : "Show evaluated values"}
         </button>
         <button type="button" className={button} disabled={!exportReady}
