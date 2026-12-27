@@ -16,6 +16,7 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
  * @typedef {Object} SupabaseEnvironmentSource
  * @property {string} [VITE_SUPABASE_URL]
  * @property {string} [VITE_SUPABASE_ANON_KEY]
+ * @property {string} [VITE_SUPABASE_PUBLISHABLE_KEY]
  * @property {string} [VITE_STAGING_SUPABASE_REF]
  * @property {string} [VERCEL_ENV]
  * @property {boolean} [PROD]
@@ -25,7 +26,11 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
 function readEnvironment(source = /** @type {SupabaseEnvironmentSource} */ (import.meta.env ?? {})) {
   return {
     VITE_SUPABASE_URL: source.VITE_SUPABASE_URL?.trim() || '',
-    VITE_SUPABASE_ANON_KEY: source.VITE_SUPABASE_ANON_KEY?.trim() || '',
+    // Support Supabase's modern public key name while keeping the legacy
+    // internal field stable for the rest of the client auth code.
+    VITE_SUPABASE_ANON_KEY: source.VITE_SUPABASE_ANON_KEY?.trim()
+      || source.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+      || '',
   };
 }
 
