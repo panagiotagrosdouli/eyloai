@@ -386,6 +386,47 @@
   .eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { font-size: 1rem; }
 }
 
+/* Final product-wide polish: make every workspace route feel like one calm
+   research product. This only uses the existing theme tokens and geometry. */
+@keyframes eylo-route-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.eylo-premium-shell .premium-main > .eylo-page {
+  animation: eylo-route-arrive .24s ease-out both;
+}
+.eylo-premium-shell .eylo-page > header:first-child:not([class*="rounded-"]):not([class*="premium-"]) {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid hsl(var(--border) / .72);
+}
+.eylo-premium-shell .eylo-page > header:first-child:not([class*="rounded-"]):not([class*="premium-"]) h1 {
+  text-wrap: balance;
+}
+.eylo-premium-shell .eylo-page :where(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border) {
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.eylo-premium-shell .eylo-page :where(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border):focus-within {
+  border-color: hsl(var(--primary) / .38);
+  box-shadow: 0 10px 24px -22px hsl(var(--foreground) / .55);
+}
+.eylo-premium-shell .eylo-page :where(button, a).rounded-lg:hover {
+  box-shadow: 0 8px 20px -18px hsl(var(--foreground) / .55);
+}
+.eylo-premium-shell .eylo-page :where(button, a):disabled {
+  box-shadow: none;
+  transform: none;
+}
+@media (max-width:639px) {
+  .eylo-premium-shell .eylo-page > header:first-child:not([class*="rounded-"]):not([class*="premium-"]) {
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .eylo-premium-shell .premium-main > .eylo-page { animation: none; }
+  .eylo-premium-shell .eylo-page :where(.rounded-xl.border, .rounded-2xl.border, .rounded-3xl.border) { transition: none; }
+}
+
 /* Product-wide finishing layer. Pages keep their own layout, while shared
    surfaces now feel like one calm academic workspace. */
 .eylo-premium-shell .premium-main :where(.rounded-2xl.border, .rounded-3xl.border) {
