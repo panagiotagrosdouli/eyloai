@@ -26,8 +26,9 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
 function readEnvironment(source = /** @type {SupabaseEnvironmentSource} */ (import.meta.env ?? {})) {
   return {
     VITE_SUPABASE_URL: source.VITE_SUPABASE_URL?.trim() || '',
-    // Support Supabase's modern public key name while keeping the legacy
-    // internal field stable for the rest of the client auth code.
+    // Supabase's modern public key is named publishable, while the legacy
+    // browser variable in EYLO is called anon. Accept both without accepting
+    // any server secret or service-role key in the browser bundle.
     VITE_SUPABASE_ANON_KEY: source.VITE_SUPABASE_ANON_KEY?.trim()
       || source.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
       || '',

@@ -10,6 +10,7 @@ const ENVIRONMENT_KEYS = [
   'STRIPE_PRO_PRICE_ID',
   'STRIPE_FOUNDER_PRICE_ID',
   'OPENAI_API_KEY',
+  'AI_GATEWAY_API_KEY',
 ];
 
 const previousEnvironment = Object.fromEntries(

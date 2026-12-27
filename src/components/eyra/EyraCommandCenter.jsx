@@ -911,8 +911,9 @@ The server confirmed the approved action and returned a record ID. Check the wor
               <span className="sm:hidden"><EyraOrb className="h-10 w-10 shadow-sm shadow-primary/20" /></span>
               <div className="min-w-0">
                 <h2 id="eyra-dialog-title" className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-lg">Your research copilot</h2>
-                <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
-                  {contextStatus === 'ready' ? 'Workspace context available' : contextStatus === 'loading' ? 'Preparing workspace context…' : 'Sources are linked when retrieved'}
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
+                  <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${contextStatus === 'ready' ? 'bg-emerald-500' : contextStatus === 'loading' ? 'bg-amber-400' : 'bg-primary'}`} aria-hidden="true" />
+                  <span>{contextStatus === 'ready' ? 'Workspace context available' : contextStatus === 'loading' ? 'Preparing workspace context…' : 'Sources are linked when retrieved'}</span>
                 </p>
               </div>
             </div>
@@ -1017,7 +1018,7 @@ The server confirmed the approved action and returned a record ID. Check the wor
                     Where should we begin?
                   </h3>
                   <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Ask a question or review your sources.
+                    Ask a question, review evidence or turn a direction into a next step.
                   </p>
                   {messages.length === 1 && <EyraQuickCommands activeMode={activeMode} onSelect={prompt => void sendMessage(prompt)} disabled={loading} />}
                 </section>

@@ -78,7 +78,7 @@ export async function adminOperations(req, res) {
       .json({
         configured: {
           auth: true,
-          ai: Boolean(process.env.OPENAI_API_KEY),
+          ai: Boolean(process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY),
           billing: Boolean(process.env.STRIPE_SECRET_KEY),
           meetings: Boolean(process.env.LIVEKIT_API_SECRET),
         },

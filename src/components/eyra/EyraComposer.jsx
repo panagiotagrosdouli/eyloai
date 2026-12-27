@@ -23,7 +23,7 @@ export default function EyraComposer({
         onKeyDown={onKeyDown}
         aria-describedby="eyra-input-count"
         maxLength={allowWorkspaceActions ? 1000 : 2000}
-        placeholder="Ask EYRA…"
+        placeholder="Ask EYRA about your research…"
         rows={3}
         className="block max-h-44 min-h-14 w-full resize-y bg-transparent px-2 py-1 text-base leading-7 text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
       />

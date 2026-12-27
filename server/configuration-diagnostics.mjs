@@ -13,7 +13,7 @@ export function diagnoseConfiguration(env = process.env) {
   if (!config.serverKey) database.push('SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY');
 
   const groups = {
-    ai: [...database, ...(!present('OPENAI_API_KEY') ? ['OPENAI_API_KEY'] : [])],
+    ai: [...database, ...(!present('OPENAI_API_KEY') && !present('AI_GATEWAY_API_KEY') ? ['OPENAI_API_KEY or AI_GATEWAY_API_KEY'] : [])],
     discovery: database.filter(item => !item.startsWith('SUPABASE_PUBLISHABLE_KEY')),
     contact: ['RESEND_API_KEY', 'CONTACT_TO_EMAIL', 'RESEND_FROM_EMAIL'].filter(key => !present(key)),
     billing: [...database, ...['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID'].filter(key => !present(key))],

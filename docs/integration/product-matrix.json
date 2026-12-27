@@ -5048,7 +5048,7 @@
       "production_verification": "No private product acceptance. Public identity/capabilities GETs only; see deployment-probe.json.",
       "deployment_dependencies": [
         "Verified EYLO Supabase project and reviewed migrations",
-        "Configured serverless API/providers: server/admin-analytics.js"
+        "Configured serverless API/providers: server/admin-analytics.js via /api/system"
       ],
       "known_blockers": [
         "Acceptance criteria and full product workflow still incomplete",
