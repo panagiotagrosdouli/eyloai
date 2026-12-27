@@ -23,7 +23,7 @@ export async function structuredResponse({ name, schema, instructions, input, ma
     method: 'POST',
     headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.RESEARCH_PIPELINE_MODEL || process.env.OPENAI_MODEL || 'gpt-5.6',
+      model: process.env.OPENAI_MODEL || 'gpt-5.6',
       instructions,
       input,
       max_output_tokens: maxOutputTokens,
