@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function ResearchQuestion({ onSubmit }) {
+export default function ResearchQuestion({ onSubmit } = {}) {
   const [question, setQuestion] = useState('');
   const submitQuestion = () => {
     const draft = question.trim();
