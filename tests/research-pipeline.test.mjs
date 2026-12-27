@@ -27,7 +27,7 @@ test('deduplicates by normalized title prefix', () => {
 
 test('falls back from empty interpretations to the raw query', async () => {
   const fetcher = async url => {
-    const isRaw = decodeURIComponent(url).includes('raw query');
+    const isRaw = decodeURIComponent(url).replace(/\+/g, ' ').includes('raw query');
     if (url.includes('api.openalex.org/works')) return response({ json: { results: isRaw ? [{ title: 'Recovered paper', publication_year: 2025, cited_by_count: 2, relevance_score: 1, id: 'https://openalex.org/W1', authorships: [] }] : [] } });
     if (url.includes('export.arxiv.org')) return response({ text: '<feed></feed>' });
     return response({ json: { resultList: { result: [] } } });
