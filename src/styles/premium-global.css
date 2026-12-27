@@ -288,6 +288,121 @@
   box-shadow: 0 10px 24px -18px hsl(var(--primary) / .72);
 }
 
+/* Tools and settings are utility surfaces, so they should feel more direct
+   than the research desk while still sharing its visual language. */
+.eylo-premium-shell .eylo-tools-page {
+  padding-top:clamp(1.25rem,3vw,2.5rem);
+}
+.eylo-premium-shell .eylo-tools-hero,
+.eylo-premium-shell .premium-settings-page > header {
+  position:relative;
+  overflow:hidden;
+  border-color:transparent;
+  background:
+    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
+    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
+  box-shadow:0 20px 46px -34px #102b49aa;
+}
+.eylo-premium-shell .eylo-tools-hero::after,
+.eylo-premium-shell .premium-settings-page > header::after {
+  content:"";
+  position:absolute;
+  width:14rem;
+  height:14rem;
+  right:-4rem;
+  bottom:-5rem;
+  border-radius:999px;
+  background:#d5e8fb14;
+  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
+  pointer-events:none;
+}
+.eylo-premium-shell .eylo-tools-hero :where(h1,p),
+.eylo-premium-shell .premium-settings-page > header :where(h1,p) {
+  position:relative;
+  z-index:1;
+}
+.eylo-premium-shell .eylo-tools-hero h1,
+.eylo-premium-shell .premium-settings-page > header h1 { color:#f9fbfe; }
+.eylo-premium-shell .eylo-tools-hero p,
+.eylo-premium-shell .premium-settings-page > header p { color:#c8d9ea; }
+.eylo-premium-shell .eylo-tools-hero .eylo-tools-eyebrow,
+.eylo-premium-shell .premium-settings-page > header .eylo-eyebrow { color:#b5d5f3; }
+.eylo-premium-shell .eylo-tools-search-wrap {
+  padding:1rem;
+  border:1px solid hsl(var(--border) / .78);
+  border-radius:1.125rem;
+  background:hsl(var(--card) / .88);
+  box-shadow:0 12px 30px -28px hsl(var(--foreground) / .5);
+}
+.eylo-premium-shell .eylo-tools-search input {
+  min-height:3.25rem;
+  border-color:hsl(var(--border) / .88);
+  background:hsl(var(--background) / .82);
+}
+.eylo-premium-shell .eylo-tools-categories {
+  padding:.375rem;
+  border:1px solid hsl(var(--border) / .72);
+  border-radius:1rem;
+  background:hsl(var(--card) / .72);
+}
+.eylo-premium-shell .eylo-tools-categories button[aria-pressed="true"] {
+  box-shadow:0 8px 18px -14px hsl(var(--primary) / .7);
+}
+.eylo-premium-shell .eylo-tool-group {
+  padding:1rem;
+  border:1px solid hsl(var(--border) / .68);
+  border-radius:1.125rem;
+  background:linear-gradient(145deg, hsl(var(--card) / .74), hsl(var(--muted) / .14));
+}
+.eylo-premium-shell .eylo-tool-group-icon,
+.eylo-premium-shell .eylo-tool-icon {
+  background:hsl(var(--primary) / .1);
+  color:hsl(var(--primary));
+  box-shadow:inset 0 0 0 1px hsl(var(--primary) / .1);
+}
+.eylo-premium-shell .eylo-tool-card {
+  min-height:11rem;
+  border-color:hsl(var(--border) / .8);
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .12));
+  box-shadow:0 12px 28px -26px hsl(var(--foreground) / .45);
+}
+.eylo-premium-shell .eylo-tool-card:hover,
+.eylo-premium-shell .eylo-tool-card:focus-within {
+  border-color:hsl(var(--primary) / .48);
+  box-shadow:0 18px 34px -28px hsl(var(--primary) / .55);
+  transform:translateY(-2px);
+}
+.eylo-premium-shell .eylo-tool-category {
+  border-color:hsl(var(--border) / .72);
+  color:hsl(var(--muted-foreground));
+  background:hsl(var(--muted) / .35);
+}
+.eylo-premium-shell .eylo-tool-open { margin-top:auto; }
+.eylo-premium-shell .premium-settings-page > header { margin-bottom:1.5rem; }
+.eylo-premium-shell .premium-settings-page > .flex > aside {
+  border-color:hsl(var(--border) / .78);
+  background:hsl(var(--card) / .72);
+  box-shadow:0 12px 28px -28px hsl(var(--foreground) / .5);
+}
+.eylo-premium-shell .premium-settings-page > .flex > aside button[aria-pressed="true"] {
+  background:hsl(var(--primary) / .13);
+  box-shadow:inset 3px 0 0 hsl(var(--primary));
+}
+.eylo-premium-shell .premium-settings-page > .flex > .flex-1 > :where(section, div) {
+  border-color:hsl(var(--border) / .78);
+}
+.eylo-premium-shell .premium-settings-page > .flex > .flex-1 :where(.rounded-xl.border, .rounded-2xl.border) {
+  box-shadow:0 10px 24px -26px hsl(var(--foreground) / .5);
+}
+.eylo-premium-shell .premium-settings-page > .flex > .flex-1 :where(button, select, input) {
+  transition:background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+@media (max-width:639px) {
+  .eylo-premium-shell .eylo-tools-hero,
+  .eylo-premium-shell .premium-settings-page > header { padding:1.125rem; }
+  .eylo-premium-shell .eylo-tool-group { padding:.75rem; }
+}
+
 @media (max-width: 639px) {
   .eylo-premium-shell main :where(
     .premium-projects-header,
