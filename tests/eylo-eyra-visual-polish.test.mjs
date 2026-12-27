@@ -45,6 +45,12 @@ test('home prioritizes research search and presents owner-isolated work in a res
   }
 });
 
+
+test('command-center EYRA handoff preserves the active search question', () => {
+  const command = source('components/layout/GlobalCommandCenter.jsx');
+  assert.ok(command.includes("new CustomEvent('eylo:open-eyra', { detail: { draft: query.trim() } })"));
+});
+
 test('EYRA composer and secondary history tools remain functional and accessible', () => {
   const ui = source('components/eyra/EyraCommandCenter.jsx');
   const composer = source('components/eyra/EyraComposer.jsx');
