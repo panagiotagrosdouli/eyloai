@@ -12,7 +12,7 @@ test('read-only Supabase reconciliation snapshot matches local migration count a
   const result = verifySupabaseReconciliationManifest(manifest, root);
   assert.equal(result.valid, true, result.errors.join(', '));
   assert.equal(manifest.local_migration_files, 33);
-  assert.equal(result.local_migration_files, 54);
+  assert.equal(result.local_migration_files, 55);
   assert.equal(result.later_local_migrations, 13);
   assert.equal(result.pending_local_migrations, 8);
   assert.equal(result.prior_fingerprints_checked, 19);
