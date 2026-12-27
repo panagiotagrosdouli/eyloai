@@ -17,7 +17,7 @@ test('EYLO Skills uses the canonical private workbench contract', () => {
   assert.match(domain, /\["target", "Target \(0–5\)", "number"\]/);
   assert.match(domain, /\["practice", "Practice log", "textarea"\]/);
   assert.match(domain, /tool === "skills"/);
-  assert.match(workbench, /Object\.has\(WORKBENCH_TOOLS, tool\)/);
+  assert.match(workbench, /Object.hasOwn\\(WORKBENCH_TOOLS, tool\\)/);
   assert.match(workbench, /<ProjectDocumentWorkspace/);
   assert.match(workbench, /expectedUserId: ownerId/);
   assert.match(workspace, /ownerId=\{user\.id\}/);
