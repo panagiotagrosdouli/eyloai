@@ -65,6 +65,7 @@ export default function EyraHome({ onSearch }) {
   const workspaceWarnings = profile?.workspaceWarnings || [];
   const hasSourceWarning = source => workspaceWarnings.some(warning => warning.source === source);
   const displayName = profile?.user?.full_name || authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || '';
+  const firstName = String(displayName).trim().split(/\s+/)[0] || '';
   const greeting = getLocalGreeting(displayName);
   const eyraReady = !capabilitiesLoading && Boolean(capabilities?.ai);
 
@@ -87,6 +88,10 @@ export default function EyraHome({ onSearch }) {
       <div className="eylo-home-content mx-auto w-full max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 sm:pt-7 lg:px-10">
         <section aria-labelledby="home-title" className="eylo-home-hero premium-home-hero relative isolate overflow-hidden rounded-[28px] border border-border/80 bg-card p-6 shadow-sm sm:p-10 lg:p-14">
           <div className="mx-auto w-full max-w-6xl">
+            <div className="mb-5 flex flex-wrap items-center gap-2" aria-label="Personal EYLO workspace">
+              <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-primary">EYLO / private workspace</span>
+              <span className="text-xs font-medium text-muted-foreground">{firstName ? `${firstName}'s EYLO` : 'Your EYLO'}</span>
+            </div>
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-end">
               <div className="premium-hero-main">
                 <p className="eylo-home-eyebrow mb-3 inline-flex items-center text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Your research journey</p>
