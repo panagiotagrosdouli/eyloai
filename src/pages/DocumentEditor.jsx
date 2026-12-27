@@ -316,7 +316,7 @@ function OwnedDocumentEditor({ user }) {
   }
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page eylo-document-editor-page">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <Link to="/files" aria-label="Back to EYLO Files" className="grid h-11 w-11 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft size={17} aria-hidden="true" /></Link>
