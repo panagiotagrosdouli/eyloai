@@ -276,6 +276,9 @@ export default async function handler(request, response) {
     // invocations safely skip them via the database uniqueness constraint.
     let dailyBriefings = { checked: 0, created: 0, skipped: 0, failed: 0, failures: [] };
     try {
+      // The helper accepts an injectable Supabase transport; keep the API handler's
+      // existing transport shape local to this boundary.
+      // @ts-ignore -- JavaScript declaration inference cannot express the injected transport.
       dailyBriefings = await runDailyBriefings({ supabase });
     } catch (error) {
       console.error('Daily EYRA briefing run failed', { status: error?.status || null });
