@@ -15,6 +15,7 @@ import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExpor
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
 import MobileInstallGuide from '@/components/settings/MobileInstallGuide.jsx';
+import { INTERFACE_LOCALES } from '@/lib/interface-locale.mjs';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -102,7 +103,6 @@ function OwnedSettings({ ownerId }) {
   const notificationPreferencesWrite = useRef(null);
   const [notificationSaving, setNotificationSaving] = useState(false);
   const [user, setUser] = useState(null);
-  const [dailyBriefingSaving, setDailyBriefingSaving] = useState(false);
   const [exportingWorkspace, setExportingWorkspace] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
   const [importKeys, setImportKeys] = useState([]);
@@ -279,27 +279,6 @@ function OwnedSettings({ ownerId }) {
     }
   };
 
-  const toggleDailyBriefing = async () => {
-    if (!alive.current || dailyBriefingSaving || user?.id !== ownerId) return;
-    const enabled = user.daily_briefing_enabled !== true;
-    setDailyBriefingSaving(true);
-    try {
-      const saved = await base44.auth.updateMe({ daily_briefing_enabled: enabled });
-      if (!saved || saved.id !== ownerId || saved.daily_briefing_enabled !== enabled) {
-        throw new Error('Daily briefing preference could not be verified.');
-      }
-      setUser(saved);
-      toast({
-        title: enabled ? 'Daily EYRA briefing enabled' : 'Daily EYRA briefing disabled',
-        description: enabled ? 'A grounded in-app briefing will appear each day after the scheduled run.' : 'No new daily briefing will be created.',
-      });
-    } catch (error) {
-      toast({ title: 'Daily briefing was not changed', description: error?.message || 'Retry after checking your connection.', variant: 'destructive' });
-    } finally {
-      if (alive.current) setDailyBriefingSaving(false);
-    }
-  };
-
   const enableBrowserNotifications = async () => {
     if (!('Notification' in window)) {
       toast({ title: 'Browser notifications are not supported here.', variant: 'destructive' });
@@ -380,9 +359,9 @@ function OwnedSettings({ ownerId }) {
       case 'language':
         return (
           <div>
-            <SectionHeader title="Language" desc="EYRA replies, speech recognition, and voice playback use this language. Interface translation is not claimed here." />
+            <SectionHeader title="Language" desc="EYLO navigation and shared controls follow this language. EYRA replies, speech recognition, and voice playback use it too; specialist research copy may remain in English until reviewed." />
             <div className="grid gap-3 sm:grid-cols-2">
-              {LANGUAGES.map(lang => (
+              {LANGUAGES.filter(lang => INTERFACE_LOCALES.includes(lang.code)).map(lang => (
                 <button
                   type="button"
                   key={lang.code}
@@ -533,23 +512,6 @@ function OwnedSettings({ ownerId }) {
                     );
                   })}
                 </div>
-              </div>
-              <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-primary/20 bg-primary/5">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Daily EYRA briefing</p>
-                  <p className="text-xs text-muted-foreground">Opt in to a grounded in-app summary every day after the 08:00 UTC scheduled run.</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-label="Daily EYRA briefing"
-                  aria-checked={user?.daily_briefing_enabled === true}
-                  disabled={dailyBriefingSaving || !user}
-                  onClick={toggleDailyBriefing}
-                  className={`w-10 h-6 rounded-full transition-all flex-shrink-0 disabled:cursor-wait disabled:opacity-60 ${user?.daily_briefing_enabled === true ? 'bg-primary' : 'bg-border'}`}
-                >
-                  <span className={`block w-4 h-4 rounded-full bg-white mx-1 transition-transform ${user?.daily_briefing_enabled === true ? 'translate-x-4' : 'translate-x-0'}`} />
-                </button>
               </div>
               <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-border bg-card">
                 <div>
