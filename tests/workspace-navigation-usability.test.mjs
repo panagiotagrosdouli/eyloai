@@ -63,6 +63,7 @@ test('beginner guidance, Back and tool explanations are accessible',()=>{
   assert.match(home,/Browse all tools/);
   assert.match(layout,/See every feature and what it does/);
   assert.match(layout,/item\.desc &&/);
+  assert.match(layout,/currentDestination\?\.label \|\| 'Research workspace'/);
 });
 
 test('the Back provider spans public Discover and signed-in workspace pages',()=>{
