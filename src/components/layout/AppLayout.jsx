@@ -146,13 +146,47 @@ for (const tool of DIRECTORY) {
 }
 TOOL_GROUPS.push({ section: 'More tools', description: '', items: additionalTools });
 const ALL_TOOLS = TOOL_GROUPS.flatMap(group => group.items);
-// Curated first view: the complete, searchable catalog lives at /tools.
-const FEATURED_TOOL_PATHS = new Set([
-  '/search', '/library', '/projects', '/opportunities',
-  '/challenges', '/briefing', '/radar', '/labs/research-landscape',
-  '/researchers', '/study-planner', '/calendar', '/notes',
-]);
-const FEATURED_TOOL_GROUPS = TOOL_GROUPS
+// Match the authenticated Base44 shell's first-level menu. These are aliases
+// to the canonical EYLO routes below; the complete, searchable catalog lives
+// at /tools and still contains every registered product.
+const BASE44_TOOL_GROUPS = [
+  {
+    section: 'Intelligence',
+    description: 'Strategic research and decision support',
+    items: [
+      { label: 'Executive Briefing', path: '/briefing', icon: Brain, desc: 'Strategic overview & insights' },
+      { label: 'Opportunity Radar', path: '/radar', icon: Zap, desc: 'Grants, funding & calls' },
+      { label: 'Future Me', path: '/labs/professional-path', icon: Rocket, desc: 'Design your future self' },
+      { label: 'Future Simulator', path: '/labs/scenario', icon: Rocket, desc: 'Model 3 possible futures' },
+      { label: 'Idea Vault', path: '/ideas', icon: Lightbulb, desc: 'Capture & develop ideas' },
+      { label: 'Research Battlefield', path: '/labs/research-landscape', icon: Activity, desc: 'Competitive landscape' },
+      { label: 'Impact Predictor', path: '/labs/impact', icon: Target, desc: 'Predict success probability' },
+    ],
+  },
+  {
+    section: 'Tools',
+    description: 'Research, collaboration and workspace tools',
+    items: [
+      { label: 'Knowledge Library', path: '/library', icon: BookOpen, desc: 'Papers & researchers' },
+      { label: 'Researchers', path: '/researchers', icon: Users, desc: 'Find collaborators' },
+      { label: 'Dream Team', path: '/labs/team', icon: Users, desc: 'Build your team' },
+      { label: 'Opportunities', path: '/opportunities', icon: Award, desc: 'Grants & accelerators' },
+      { label: 'Meetings', path: '/meetings', icon: Video, desc: 'Calls & notes' },
+      { label: 'Challenges', path: '/challenges', icon: Trophy, desc: 'Competitions & prizes' },
+    ],
+  },
+  {
+    section: 'Account',
+    description: 'Preferences and access',
+    items: [
+      { label: 'Settings', path: '/settings', icon: Settings, desc: 'Preferences & account' },
+      { label: 'Pricing', path: '/pricing', icon: Zap, desc: 'Plans & features' },
+    ],
+  },
+];
+
+const FEATURED_TOOL_PATHS = new Set(BASE44_TOOL_GROUPS.flatMap(group => group.items.map(item => item.path)));
+const FEATURED_TOOL_GROUPS = BASE44_TOOL_GROUPS
   .map(group => ({ ...group, items: group.items.filter(item => FEATURED_TOOL_PATHS.has(item.path)) }))
   .filter(group => group.items.length > 0);
 
@@ -366,7 +400,7 @@ export default function AppLayout() {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
           <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex premium-sidebar" aria-label="Workspace navigation">
             <div className="premium-sidebar-brand">
-              <Link to="/home" aria-label="EYLO workspace home in sidebar" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
+              <Link to="/home" aria-label="EYLO workspace home" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
               <button type="button" className="premium-sidebar-toggle" aria-label={sidebarCollapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => { setSidebarCollapsed(value => !value); setToolsOpen(false); setToolQuery(''); }}><Menu size={19} aria-hidden="true" /></button>
             </div>
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} className="premium-sidebar-link premium-sidebar-eyra">
@@ -428,13 +462,6 @@ export default function AppLayout() {
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
           <div className="base44-topbar-shell hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
-            {currentDestination?.label || 'Research workspace'}
-          </span>
-
-
-
             <nav aria-label="Primary workspace navigation" className="base44-topbar-links flex min-w-0 items-center gap-1">
               {BASE44_TOP_NAV.map(item => {
                 const Icon = item.icon;
@@ -448,13 +475,20 @@ export default function AppLayout() {
                 <label className="relative block"><span className="sr-only">Search EYLO tools</span><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="Find a tool…" className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10" /></label>
                 <div className="mt-3 flex items-center justify-between border-b border-border pb-3"><span className="text-sm font-semibold">{toolQuery.trim() ? 'Matching tools' : 'Popular workflows'}</span><Link to="/tools" onClick={closeMobileNavigation} className="text-xs font-semibold text-primary hover:underline">Browse all</Link></div>
                 <div className="mt-3 max-h-[min(60dvh,30rem)] space-y-4 overflow-y-auto pr-1">
-                  <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">{toolQuery.trim() && (menuGroups.reduce((sum, group) => sum + group.items.length, 0) || 'No matching tools.')}</p>
+                  <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
+                    {toolQuery.trim() && (menuGroups.reduce((sum, group) => sum + group.items.length, 0) || 'No matching tools.')}
+                  </p>
                   {menuGroups.map(group => <section key={group.section}><p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">{group.section}</p><div className="grid gap-1">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div></section>)}
                 </div>
               </div>}
             </div>
             <span className="base44-online-status"><span aria-hidden="true" />EYRA Online</span>
           </div>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
+            {currentDestination?.label || 'Research workspace'}
+          </span>
+
+
 
           <div className="premium-topbar-title base44-legacy-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{currentDestination?.label || "Research, learning & work"}</span></div>
           <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
