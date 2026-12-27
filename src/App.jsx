@@ -117,7 +117,7 @@ function PageLoader() {
           </div>
         </div>
         <div className="eylo-page-loader-orb" aria-hidden="true">
-          <div className="eylo-page-loader-orb-core" />
+          <div className="eylo-page-loader-orb-core motion-safe:animate-spin" />
         </div>
         <p role="status" aria-live="polite">
           {delayed
