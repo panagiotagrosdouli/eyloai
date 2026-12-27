@@ -223,7 +223,7 @@ function OwnedCvBuilder({ owner }) {
     } catch (failure) { if (ownerRef.current === ownerId) setError(failure?.message || "DOCX export failed."); }
   };
 
-  return <main className="eylo-page mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+  return <main className="eylo-page cv-builder-page mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
     <section className="min-w-0 space-y-5">
       <header><p className="eylo-eyebrow">Private career workspace</p><h1 className="eylo-page-heading">CV Builder</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create and revise a structured CV. Valid drafts autosave to private Notes with version history. Enter only qualifications you actually hold. Review the exported document before sharing it.</p></header>
       {error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error} <button type="button" className="underline" disabled={busy || loading} onClick={() => void load(owner)}>Reload saved versions</button></p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
