@@ -310,7 +310,7 @@ function Editor({
     (extras?.projects || []).map((p) => [p.id, p.title]),
   );
   return (
-    <div className="premium-workbench-editor space-y-8">
+    <div className={"premium-workbench-editor " + (tool === "interview" ? "interview-workbench" : "") + " space-y-8"}>
       <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card/60 p-3">
         <button
           className={button}
