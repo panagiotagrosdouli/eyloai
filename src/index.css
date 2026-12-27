@@ -1378,3 +1378,28 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     transform: none;
   }
 }
+
+
+.eylo-breadcrumb-bar {
+  margin-bottom: 0.25rem;
+}
+
+.eylo-breadcrumb-bar > a {
+  box-shadow: 0 10px 24px -22px hsl(var(--foreground) / 0.72);
+}
+
+.eylo-breadcrumb-bar > nav {
+  padding-block: 0.125rem;
+}
+
+@media (max-width: 639px) {
+  .eylo-breadcrumb-bar {
+    gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+
+  .eylo-breadcrumb-bar > nav {
+    flex-basis: 100%;
+    overflow-x: auto;
+  }
+}
