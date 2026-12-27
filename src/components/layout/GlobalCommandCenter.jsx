@@ -60,7 +60,7 @@ export default function GlobalCommandCenter({ open, onClose, aiAvailable }) {
     closeReasonRef.current = opensEyra ? 'handoff' : 'navigate';
     onClose(!opensEyra);
     if (opensEyra) {
-      window.dispatchEvent(new Event('eylo:open-eyra'));
+      window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: query.trim() } }));
       return;
     }
     navigate(contextualToolPath(command.path, pathname));
