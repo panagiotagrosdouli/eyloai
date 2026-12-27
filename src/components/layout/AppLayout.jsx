@@ -20,6 +20,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { contextualToolPath } from '@/lib/product-destinations.mjs';
 import { DIRECTORY, toolHref } from '@/lib/product-directory.mjs';
 import { RESEARCH_STEPS, filterToolGroups } from '@/lib/tool-directory-search.mjs';
+import { useInterfaceLocale } from '@/hooks/useInterfaceLocale';
 
 // Keep primary destinations stable and human-readable; secondary workflows live in All tools.
 const PRIMARY_NAV = [
@@ -221,6 +222,7 @@ function FinderGuide({ groups, query, onNavigate }) {
 function ToolLink({ item, active, onNavigate = undefined }) {
   const Icon = item.icon;
   const { pathname } = useLocation();
+  const { t } = useInterfaceLocale();
   return (
     <Link
       to={contextualToolPath(item.path, pathname)}
@@ -235,7 +237,7 @@ function ToolLink({ item, active, onNavigate = undefined }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
-          <span className={`truncate text-sm font-semibold ${active ? 'text-primary' : 'text-foreground'}`}>{item.label}</span>
+          <span className={`truncate text-sm font-semibold ${active ? 'text-primary' : 'text-foreground'}`}>{t(item.label)}</span>
           {item.badge && <span className="truncate text-[10px] font-normal text-muted-foreground">{item.badge}</span>}
         </span>
         {item.desc && <span className="mt-1 text-xs leading-5 text-muted-foreground">{item.desc}</span>}
@@ -246,6 +248,7 @@ function ToolLink({ item, active, onNavigate = undefined }) {
 
 export default function AppLayout() {
   const location = useLocation();
+  const { t } = useInterfaceLocale();
   // Pass only the route resource identifier. EYRA verifies owner/RLS and
   // retrieves the actual project context server-side on every request.
   const projectRoute = location.pathname.match(
@@ -406,14 +409,14 @@ export default function AppLayout() {
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} className="premium-sidebar-link premium-sidebar-eyra">
               <Sparkles size={19} aria-hidden="true" /><span className="premium-sidebar-label">Ask EYRA</span>
             </button>
-            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">Research workspace</span></div>
+            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{t('Research workspace')}</span></div>
             {PRIMARY_NAV.map(item => {
               const Icon = item.icon;
               const active = isActive(item.path);
               return (
                 <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} title={item.label}
                   className="premium-sidebar-link">
-                  <Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span>
+                  <Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{t(item.label)}</span>
                 </Link>
               );
             })}
@@ -421,23 +424,23 @@ export default function AppLayout() {
             <div className="premium-sidebar-caption"><span className="premium-sidebar-label">Organize</span></div>
             {SIDEBAR_WORKSPACE_NAV.map(item => {
               const Icon = item.icon;
-              return <Link key={item.path} to={item.path} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{item.label}</span></Link>;
+              return <Link key={item.path} to={item.path} title={item.label} aria-current={isActive(item.path) ? 'page' : undefined} className="premium-sidebar-link"><Icon size={19} aria-hidden="true" /><span className="premium-sidebar-label">{t(item.label)}</span></Link>;
             })}
             <div ref={toolsRef} className="premium-sidebar-tools">
-              <button ref={desktopToolsToggleRef} type="button" onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setToolsOpen(true); } else setToolsOpen(value => !value); }} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "desktop-tool-directory" : undefined} aria-label="All tools" title="All tools"
+              <button ref={desktopToolsToggleRef} type="button" onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setToolsOpen(true); } else setToolsOpen(value => !value); }} aria-expanded={toolsOpen} aria-controls={toolsOpen ? "desktop-tool-directory" : undefined} aria-label={t('All tools')} title={t('All tools')}
                 className={`premium-sidebar-link ${toolsActive ? 'premium-sidebar-active' : ''}`}>
-                <LayoutGrid size={19} aria-hidden="true" /><span className="premium-sidebar-label">All tools</span><ChevronDown size={14} className={`premium-sidebar-label ml-auto transition-transform ${toolsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <LayoutGrid size={19} aria-hidden="true" /><span className="premium-sidebar-label">{t('All tools')}</span><ChevronDown size={14} className={`premium-sidebar-label ml-auto transition-transform ${toolsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
 
               {toolsOpen && (
                 <div id="desktop-tool-directory" className="premium-sidebar-finder mt-2 rounded-xl border border-border bg-popover p-3" role="region" aria-label="All tools quick finder">
                   <label className="relative block">
-                    <span className="sr-only">Search EYLO tools</span>
+                    <span className="sr-only">{t('Find a tool…')}</span>
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="Find a tool…"
+                    <input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder={t('Find a tool…')}
                       className="min-h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10" />
                   </label>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? "Matching tools" : "Popular workflows"}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">Browse complete directory</Link></div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><span className="text-sm font-semibold text-foreground">{toolQuery.trim() ? t('Matching tools') : t('Popular workflows')}</span><Link to="/tools" className="text-sm font-semibold text-primary hover:underline">{t('Browse all tools')}</Link></div>
                    <div className="mt-4 grid max-h-[min(52dvh,370px)] gap-3 overflow-y-auto overscroll-contain pr-1">
                     <FinderGuide groups={menuGroups} query={toolQuery} onNavigate={closeMobileNavigation} />
                     {menuGroups.map(group => (
@@ -466,14 +469,14 @@ export default function AppLayout() {
               {BASE44_TOP_NAV.map(item => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
-                return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`base44-topbar-link ${active ? 'is-active' : ''}`}><Icon size={15} aria-hidden="true" /><span>{item.label}</span></Link>;
+                return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`base44-topbar-link ${active ? 'is-active' : ''}`}><Icon size={15} aria-hidden="true" /><span>{t(item.label)}</span></Link>;
               })}
             </nav>
             <div ref={base44ToolsRef} className="relative shrink-0">
-              <button ref={base44ToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls={toolsOpen ? 'base44-tools-menu' : undefined} className="base44-tools-button"><LayoutGrid size={15} aria-hidden="true" /><span>Tools</span><ChevronDown size={14} className={toolsOpen ? 'rotate-180' : ''} aria-hidden="true" /></button>
+              <button ref={base44ToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls={toolsOpen ? 'base44-tools-menu' : undefined} className="base44-tools-button"><LayoutGrid size={15} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown size={14} className={toolsOpen ? 'rotate-180' : ''} aria-hidden="true" /></button>
               {toolsOpen && <div id="base44-tools-menu" className="base44-tools-menu" role="region" aria-label="EYLO tools">
-                <label className="relative block"><span className="sr-only">Search EYLO tools</span><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="Find a tool…" className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10" /></label>
-                <div className="mt-3 flex items-center justify-between border-b border-border pb-3"><span className="text-sm font-semibold">{toolQuery.trim() ? 'Matching tools' : 'Popular workflows'}</span><Link to="/tools" onClick={closeMobileNavigation} className="text-xs font-semibold text-primary hover:underline">Browse all</Link></div>
+                <label className="relative block"><span className="sr-only">{t('Find a tool…')}</span><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder={t('Find a tool…')} className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10" /></label>
+                <div className="mt-3 flex items-center justify-between border-b border-border pb-3"><span className="text-sm font-semibold">{toolQuery.trim() ? t('Matching tools') : t('Popular workflows')}</span><Link to="/tools" onClick={closeMobileNavigation} className="text-xs font-semibold text-primary hover:underline">{t('Browse all tools')}</Link></div>
                 <div className="mt-3 max-h-[min(60dvh,30rem)] space-y-4 overflow-y-auto pr-1">
                   <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
                     {toolQuery.trim() && (menuGroups.reduce((sum, group) => sum + group.items.length, 0) || 'No matching tools.')}
@@ -485,7 +488,7 @@ export default function AppLayout() {
             <span className="base44-online-status"><span aria-hidden="true" />EYRA Online</span>
           </div>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
-            {currentDestination?.label || 'Research workspace'}
+            {t(currentDestination?.label || 'Research workspace')}
           </span>
 
 
@@ -496,7 +499,7 @@ export default function AppLayout() {
             <Link to="/tools" aria-label="Browse all EYLO tools" title="Browse all EYLO tools"
               data-base44-legacy-tools
               className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex">
-              <LayoutGrid size={16} aria-hidden="true" /><span>All tools</span>
+              <LayoutGrid size={16} aria-hidden="true" /><span>{t('All tools')}</span>
             </Link>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
