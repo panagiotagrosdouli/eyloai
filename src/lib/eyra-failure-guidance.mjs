@@ -55,6 +55,12 @@ export function describeEyraFailure(error) {
   if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
     return 'The EYRA AI provider is not configured correctly. An administrator must check the provider connection.';
   }
+  if (code === 'AI_GATEWAY_NOT_CONFIGURED') {
+    return 'EYRA AI Gateway is not configured correctly. An administrator must add the server-side Gateway key.';
+  }
+  if (code === 'AI_GATEWAY_AUTH_FAILED') {
+    return 'EYRA AI Gateway rejected the request. An administrator must check the Gateway key, model access and credits.';
+  }
   if (code === 'OPENAI_LIMIT_UNCLASSIFIED') {
     return 'EYRA received a provider limit response it could not classify. An administrator should check API usage and rate limits; source links remain available.';
   }

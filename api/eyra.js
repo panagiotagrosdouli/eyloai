@@ -449,7 +449,7 @@ export default async function handler(request, response) {
         text: proposals.length
           ? 'Review the exact proposed fields. No record has been created or saved.'
           : 'EYRA did not propose a record. No record has been created or saved.',
-        model: result.model || process.env.OPENAI_MODEL || 'gpt-5.6',
+        model: result.model || aiProvider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
         response_id: result.id,
         plan: usage.plan,
         usage: { used: reservation.used, limit: usage.limit, month: usage.month },
@@ -558,7 +558,7 @@ export default async function handler(request, response) {
         method: 'POST',
         headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || 'gpt-5.6',
+          model: aiProvider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
           instructions: turnInstructions,
           // Keep the endpoint stateless (`store: false`) and carry the tool
           // exchange explicitly instead of relying on response retrieval.
@@ -691,7 +691,7 @@ export default async function handler(request, response) {
       ...(agentRunId ? { run_id: agentRunId, run_status: runStatus } : {}),
       ...(responseSchema ? { data } : {}),
       text,
-      model: result.model || process.env.OPENAI_MODEL || 'gpt-5.6',
+      model: result.model || aiProvider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
       response_id: result.id,
       plan: usage.plan,
       usage: {
