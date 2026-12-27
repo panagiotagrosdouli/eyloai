@@ -14,7 +14,7 @@ test("EYLO Research Journey exposes a branded keyboard-first surface", () => {
 test("EYLO Research Journey keeps private scope and evidence caveats visible", () => {
   const page = readFileSync(new URL("../src/pages/ResearchJourney.jsx", import.meta.url), "utf8");
   assert.match(page, /ownerId/);
-  assert.match(page, /base44\.entities\.Project\.list\("-updated_date", 100, ownerId\)/);
+  assert.match(page, /base44\\.entities\\.Project\\.list\\('-updated_date', 100, ownerId\\)/);
   assert.match(page, /base44\.entities\.SavedPaper\.filter\(\{ project_id: chosen\.id \}/);
   assert.match(page, /Showing a bounded sample of 100/);
   assert.match(page, /No conclusion about evidence availability can be drawn/);
