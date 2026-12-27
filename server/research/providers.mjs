@@ -221,7 +221,7 @@ async function retrieveOnce(queries, options = {}) {
 }
 
 async function fetchOpenAlexEntities(kind, ids, options = {}) {
-  const uniqueIds = [...new Set(ids.filter(id => /^https?:\/\/openalex\.org\/[AI]\d+$/i.test(String(id))))].slice(0, 50);
+  const uniqueIds = [...new Set(ids.filter(id => /^https?:\/\/openalex\.org\/[AI]\d+$/i.test(String(id))).map(id => String(id).split('/').pop()))].slice(0, 50);
   if (!uniqueIds.length) return [];
   try {
     const response = await fetchWithRetry(openAlexUrl('', 50, kind, uniqueIds), { provider: 'openalex_' + kind, fetcher: options.fetcher });
