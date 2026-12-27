@@ -1366,3 +1366,58 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   }
   .premium-landing .company-primary:hover { transform: none; }
 }
+
+
+/* EYLO Knowledge Graph: provenance-first, keyboard-readable relationship surface. */
+.premium-knowledge-graph {
+  isolation: isolate;
+}
+
+.premium-knowledge-graph > header {
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(circle at 88% 12%, hsl(var(--primary) / 0.16), transparent 34%),
+    linear-gradient(135deg, hsl(var(--card)), hsl(var(--secondary) / 0.68));
+  padding: clamp(1.25rem, 3vw, 2rem);
+  box-shadow: 0 18px 48px hsl(222 45% 4% / 0.2);
+}
+
+.premium-knowledge-graph :is(button, a, input, select):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.16);
+}
+
+.premium-knowledge-graph [aria-label="Knowledge graph filters"],
+.premium-knowledge-graph [aria-label="Export displayed graph structure"] {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.premium-knowledge-graph [aria-label="Knowledge graph filters"]:focus-within,
+.premium-knowledge-graph [aria-label="Export displayed graph structure"]:focus-within {
+  border-color: hsl(var(--primary) / 0.42);
+  box-shadow: 0 14px 36px hsl(222 45% 4% / 0.14);
+}
+
+@media (max-width: 640px) {
+  .premium-knowledge-graph > header {
+    align-items: stretch;
+    padding: 1.25rem;
+  }
+
+  .premium-knowledge-graph > header button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .premium-knowledge-graph [aria-label="Graph legend"] {
+    gap: 0.75rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-knowledge-graph [aria-label="Knowledge graph filters"],
+  .premium-knowledge-graph [aria-label="Export displayed graph structure"] {
+    transition: none;
+  }
+}
