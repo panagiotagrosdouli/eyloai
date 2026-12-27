@@ -4628,7 +4628,7 @@
       "project_suffix": null,
       "authentication": "Supabase authenticated owner scope; live RLS unverified",
       "backend_apis": [
-        "api/admin-analytics.js"
+        "server/admin-analytics.js"
       ],
       "tables": [
         "profiles"

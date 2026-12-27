@@ -84,7 +84,7 @@ MAP = '''1|Life,LifeGoals,Habits,life-task-target|life_tasks,life_goals||life-wo
 74|ProjectTemplates|projects||project
 75|TimeTracker,time-tracker|time_entries,life_tasks,projects||time-tracker
 76|ProductTools,PersonalTools,product-utilities|eylo_api_tokens,projects,notes|system|complete-products,product-api,e2e-products
-77|InstitutionAdmin|profiles|admin-analytics|analytics'''
+77|InstitutionAdmin|profiles|server/admin-analytics|analytics'''
 
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
