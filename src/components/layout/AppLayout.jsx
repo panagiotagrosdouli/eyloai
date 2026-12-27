@@ -30,6 +30,13 @@ const PRIMARY_NAV = [
   { label: 'Learn', path: '/learn', icon: GraduationCap },
 ];
 
+const BASE44_TOP_NAV = [
+  { label: 'Home', path: '/home', icon: Home },
+  { label: 'Projects', path: '/projects', icon: FolderOpen },
+  { label: 'EYRA Feed', path: '/foryou', icon: Sparkles },
+  { label: 'Profile', path: '/profile', icon: User },
+];
+
 // Keep the five-slot phone bar stable, including the central EYRA action.
 // Learning remains directly accessible in the mobile navigation menu.
 const MOBILE_PRIMARY_NAV = PRIMARY_NAV.filter(item => item.path !== '/learn');
@@ -223,9 +230,11 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
   const toolsRef = useRef(null);
+  const base44ToolsRef = useRef(null);
   const mobilePanelRef = useRef(null);
   const mobileToggleRef = useRef(null);
   const desktopToolsToggleRef = useRef(null);
+  const base44ToolsToggleRef = useRef(null);
   const { data: capabilities, loading: capabilitiesLoading } = useCapabilities();
   const aiAvailable = !capabilitiesLoading && capabilities.ai;
 
@@ -267,7 +276,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     const close = event => {
-      if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) {
+      if (!toolsRef.current?.contains(event.target) && !base44ToolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) {
         setToolsOpen(false);
         setToolQuery('');
       }
@@ -275,7 +284,7 @@ export default function AppLayout() {
     const closeWithKeyboard = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) {
         if (mobileOpen) mobileToggleRef.current?.focus();
-        else if (toolsOpen) desktopToolsToggleRef.current?.focus();
+        else if (toolsOpen) (base44ToolsToggleRef.current || desktopToolsToggleRef.current)?.focus();
         setToolsOpen(false);
         setMobileOpen(false);
       }
@@ -353,7 +362,7 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} className={`eylo-app-canvas eylo-premium-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
+    <div data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} className={`eylo-app-canvas eylo-premium-shell base44-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
           <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex premium-sidebar" aria-label="Workspace navigation">
             <div className="premium-sidebar-brand">
@@ -415,9 +424,10 @@ export default function AppLayout() {
           </nav>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
-          <Link to="/home" className="mr-1 flex shrink-0 items-center lg:hidden xl:mr-3" aria-label="EYLO workspace home">
+          <Link to="/home" aria-label="EYLO workspace home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
+          <div className="base44-topbar-shell hidden min-w-0 flex-1 items-center gap-3 lg:flex">
 
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
             {currentDestination?.label || 'Research workspace'}
@@ -425,10 +435,32 @@ export default function AppLayout() {
 
 
 
-          <div className="premium-topbar-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{currentDestination?.label || "Research, learning & work"}</span></div>
+            <nav aria-label="Primary workspace navigation" className="base44-topbar-links flex min-w-0 items-center gap-1">
+              {BASE44_TOP_NAV.map(item => {
+                const Icon = item.icon;
+                const active = isActive(item.path);
+                return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`base44-topbar-link ${active ? 'is-active' : ''}`}><Icon size={15} aria-hidden="true" /><span>{item.label}</span></Link>;
+              })}
+            </nav>
+            <div ref={base44ToolsRef} className="relative shrink-0">
+              <button ref={base44ToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls={toolsOpen ? 'base44-tools-menu' : undefined} className="base44-tools-button"><LayoutGrid size={15} aria-hidden="true" /><span>Tools</span><ChevronDown size={14} className={toolsOpen ? 'rotate-180' : ''} aria-hidden="true" /></button>
+              {toolsOpen && <div id="base44-tools-menu" className="base44-tools-menu" role="region" aria-label="EYLO tools">
+                <label className="relative block"><span className="sr-only">Search EYLO tools</span><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder="Find a tool…" className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10" /></label>
+                <div className="mt-3 flex items-center justify-between border-b border-border pb-3"><span className="text-sm font-semibold">{toolQuery.trim() ? 'Matching tools' : 'Popular workflows'}</span><Link to="/tools" onClick={closeMobileNavigation} className="text-xs font-semibold text-primary hover:underline">Browse all</Link></div>
+                <div className="mt-3 max-h-[min(60dvh,30rem)] space-y-4 overflow-y-auto pr-1">
+                  <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">{toolQuery.trim() && (menuGroups.reduce((sum, group) => sum + group.items.length, 0) || 'No matching tools.')}</p>
+                  {menuGroups.map(group => <section key={group.section}><p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">{group.section}</p><div className="grid gap-1">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div></section>)}
+                </div>
+              </div>}
+            </div>
+            <span className="base44-online-status"><span aria-hidden="true" />EYRA Online</span>
+          </div>
+
+          <div className="premium-topbar-title base44-legacy-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{currentDestination?.label || "Research, learning & work"}</span></div>
           <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
             <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="premium-global-search hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /><span className="premium-search-label">Search anything</span><kbd className="premium-search-key" aria-hidden="true">⌘/Ctrl K</kbd></button>
             <Link to="/tools" aria-label="Browse all EYLO tools" title="Browse all EYLO tools"
+              data-base44-legacy-tools
               className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex">
               <LayoutGrid size={16} aria-hidden="true" /><span>All tools</span>
             </Link>
