@@ -7,7 +7,8 @@ import euraxess from '../server/euraxess.js';
 import contact from '../server/contact.js';
 import deploymentStatus from '../server/deployment-status.js';
 
-import {adminOperations,developerRead} from '../server/product-api.js';
+import { adminOperations, developerRead } from '../server/product-api.js';
+import adminAnalytics from '../server/admin-analytics.js';
 
 const handlers = Object.freeze({
   capabilities,
@@ -18,6 +19,7 @@ const handlers = Object.freeze({
   developer:developerRead,
   contact,
   'deployment-status': deploymentStatus,
+  'admin-analytics': adminAnalytics,
 });
 
 export default function handler(request, response) {
