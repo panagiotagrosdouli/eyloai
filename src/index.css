@@ -440,6 +440,22 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 }
 
 
+/* Public landing palette: paper, ink, ocean blue, and a soft blue-gray surface. */
+.premium-landing {
+  --background: 0 0% 100%;
+  --foreground: 212 48% 17%;
+  --card: 0 0% 100%;
+  --card-foreground: 212 48% 17%;
+  --muted: 207 42% 96%;
+  --muted-foreground: 209 24% 38%;
+  --primary: 205 67% 34%;
+  --primary-foreground: 0 0% 100%;
+  --border: 207 25% 87%;
+  --input: 207 25% 87%;
+  --ring: 202 80% 48%;
+  color-scheme: light;
+}
+
 /* The public research discovery page shares the company site's light EYLO identity.
    Scoped tokens leave signed-in workspace themes and all other routes untouched. */
 .eylo-public-discovery {
