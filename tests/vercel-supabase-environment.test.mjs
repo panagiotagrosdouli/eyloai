@@ -58,10 +58,18 @@ test('production builds accept only the verified production identity', () => {
   assert.equal(inspectVercelSupabaseEnvironment({ ...production, SUPABASE_URL: stageUrl }).safe, false);
 });
 
+test('modern publishable browser key is accepted for hosted identity checks', () => {
+  const { VITE_SUPABASE_ANON_KEY, ...withoutLegacyName } = preview;
+  assert.equal(inspectVercelSupabaseEnvironment({
+    ...withoutLegacyName,
+    VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_preview',
+  }).safe, true);
+});
+
 test('a service-role JWT cannot pass as a browser publishable key', () => {
   const payload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
   const serviceJwt = `header.${payload}.signature`;
-  assert.deepEqual(privateKeyResult(serviceJwt), ['VITE_SUPABASE_ANON_KEY']);
+  assert.deepEqual(privateKeyResult(serviceJwt), ['VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY']);
 });
 
 test('local builds do not need or disclose hosted credentials', () => {
