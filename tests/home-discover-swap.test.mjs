@@ -22,7 +22,7 @@ test('Home links, signed-in entry, logo and breadcrumbs use the original dashboa
   const header = layout.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1];
   assert.ok(sidebar, 'desktop workspace sidebar is required');
   assert.ok(header, 'workspace header is required');
-  for (const [region, source, expectedLabel] of [['desktop sidebar', sidebar, 'EYLO workspace home'], ['mobile header', header, 'EYLO topbar home']]) {
+  for (const [region, source, expectedLabel] of [['desktop sidebar', sidebar, 'EYLO workspace home in sidebar'], ['mobile header', header, 'EYLO workspace home']]) {
     const links = [...source.matchAll(/<Link\b([^>]*)>([\s\S]*?)<\/Link>/g)]
       .filter(([, , children]) => /<BrandLogo\b[^>]*\bbrand="eylo"/.test(children));
     assert.equal(links.length, 1, region + ' must contain one EYLO brand link');
