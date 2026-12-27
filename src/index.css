@@ -1064,23 +1064,23 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 }
 
 :root.light {
-  --background: var(--eylo-ivory);
-  --foreground: var(--eylo-ink);
+  --background: 42 43% 97%;
+  --foreground: 218 42% 14%;
   --card: 0 0% 100%;
-  --card-foreground: var(--eylo-ink);
+  --card-foreground: 218 42% 14%;
   --popover: 0 0% 100%;
-  --popover-foreground: var(--eylo-ink);
-  --primary: var(--eylo-evidence);
+  --popover-foreground: 218 42% 14%;
+  --primary: 199 72% 39%;
   --primary-foreground: 0 0% 100%;
   --secondary: 42 28% 93%;
-  --secondary-foreground: var(--eylo-ink);
+  --secondary-foreground: 218 42% 14%;
   --muted: 42 22% 93%;
   --muted-foreground: 215 18% 43%;
-  --accent: var(--eylo-teal);
+  --accent: 174 48% 34%;
   --accent-foreground: 0 0% 100%;
   --border: 210 22% 86%;
   --input: 210 22% 86%;
-  --ring: var(--eylo-evidence);
+  --ring: 199 72% 39%;
   --sidebar-background: 218 36% 13%;
   --sidebar-foreground: 210 24% 86%;
   --sidebar-primary: 42 43% 97%;
@@ -1092,7 +1092,7 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
 }
 
 :root.dark {
-  --background: var(--eylo-navy);
+  --background: 220 48% 11%;
   --foreground: 210 28% 94%;
   --card: 219 39% 15%;
   --card-foreground: 210 28% 94%;
