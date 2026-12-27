@@ -160,6 +160,148 @@
 .premium-project-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; border-top:1px solid hsl(var(--border)); padding:.75rem 1rem; background:hsl(var(--muted) / .20); border-radius:0 0 1.125rem 1.125rem; }
 .premium-project-card-actions > a { margin:0; min-height:2.75rem; }
 .premium-project-remove { margin-left:auto; }
+.eylo-premium-shell .premium-projects-page,
+.eylo-premium-shell .premium-project-detail {
+  --research-panel-radius:1.125rem;
+}
+.eylo-premium-shell .premium-projects-page {
+  max-width:76rem;
+}
+.eylo-premium-shell .premium-projects-header,
+.eylo-premium-shell .premium-project-detail-header {
+  border-color:transparent;
+  background:
+    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
+    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
+  color:#f8fbff;
+  box-shadow:0 20px 46px -34px #102b49aa;
+}
+.eylo-premium-shell .premium-projects-header :where(h1,p),
+.eylo-premium-shell .premium-project-detail-header :where(input,p,span,label) {
+  position:relative;
+  z-index:1;
+}
+.eylo-premium-shell .premium-projects-header h1,
+.eylo-premium-shell .premium-project-detail-header input { color:#f9fbfe; }
+.eylo-premium-shell .premium-projects-header p,
+.eylo-premium-shell .premium-project-detail-header span,
+.eylo-premium-shell .premium-project-detail-header label { color:#c8d9ea; }
+.eylo-premium-shell .premium-projects-header p:first-child { color:#b5d5f3; }
+.eylo-premium-shell .premium-projects-header::after,
+.eylo-premium-shell .premium-project-detail-header::after {
+  position:absolute;
+  inset:auto -4rem -5rem auto;
+  width:14rem;
+  height:14rem;
+  border-radius:999px;
+  content:"";
+  pointer-events:none;
+  background:#d5e8fb14;
+  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
+}
+.eylo-premium-shell .premium-projects-header .eylo-action {
+  position:relative;
+  z-index:1;
+  min-height:3rem;
+  border-radius:.75rem;
+  background:#e2eefb;
+  color:#102b49;
+  box-shadow:0 12px 24px -18px #071a2aaa;
+}
+.eylo-premium-shell .premium-projects-header .eylo-action:hover { background:#fff; }
+.eylo-premium-shell .premium-projects-controls {
+  border-color:hsl(var(--border) / .74);
+  background:hsl(var(--card) / .88);
+}
+.eylo-premium-shell .premium-projects-controls input {
+  min-height:3rem;
+  border-color:hsl(var(--border) / .88);
+  background:hsl(var(--background) / .8);
+}
+.eylo-premium-shell .premium-projects-controls > div:last-child {
+  padding-top:.5rem;
+  border-color:hsl(var(--border) / .72);
+}
+.eylo-premium-shell .premium-projects-controls button[aria-pressed="true"] {
+  background:hsl(var(--primary) / .13);
+  border-color:hsl(var(--primary) / .3);
+  font-weight:700;
+}
+.eylo-premium-shell .premium-project-card {
+  overflow:hidden;
+  border-radius:var(--research-panel-radius);
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .12));
+}
+.eylo-premium-shell .premium-project-card-main {
+  border:0;
+  border-radius:0;
+  background:transparent;
+  padding:clamp(1rem,2.4vw,1.5rem);
+}
+.eylo-premium-shell .premium-project-card-main:hover { background:hsl(var(--primary) / .025); }
+.eylo-premium-shell .premium-project-mark {
+  width:3rem;
+  height:3rem;
+  margin-block:1rem;
+  border-radius:1rem;
+  background:linear-gradient(145deg, hsl(var(--primary) / .16), hsl(var(--primary) / .05));
+  box-shadow:inset 0 0 0 1px hsl(var(--primary) / .12);
+}
+.eylo-premium-shell .premium-project-title { font-size:1.12rem; }
+.eylo-premium-shell .premium-project-card-actions {
+  border-color:hsl(var(--border) / .78);
+  background:hsl(var(--muted) / .28);
+  padding: .75rem 1rem;
+}
+.eylo-premium-shell .premium-project-card-actions > a:first-child {
+  box-shadow:0 8px 18px -15px hsl(var(--primary) / .75);
+}
+.eylo-premium-shell .premium-project-detail {
+  max-width:82rem;
+}
+.eylo-premium-shell .premium-project-detail-header {
+  padding:clamp(1rem,2.4vw,1.75rem);
+}
+.eylo-premium-shell .premium-project-detail-header input {
+  border-bottom:1px solid #c7e0f633;
+  padding-bottom:.5rem;
+}
+.eylo-premium-shell .premium-project-detail-header :where(input, select) {
+  color-scheme:dark;
+}
+.eylo-premium-shell .premium-project-detail-header select {
+  background:#ffffff12;
+  color:#f8fbff;
+  border:1px solid #c7e0f633;
+}
+.eylo-premium-shell .premium-project-detail-header select option { color:#102b49; }
+.eylo-premium-shell .premium-project-detail-header #project-public-query {
+  border-color:#c7e0f633;
+  background:#ffffff0d;
+  color:#f8fbff;
+}
+.eylo-premium-shell .premium-project-detail-header #project-public-query::placeholder { color:#b8cde1; }
+.eylo-premium-shell .premium-project-detail-header #project-public-query + span { color:#b8cde1; }
+.eylo-premium-shell .premium-project-detail-tabs { margin-bottom:1.5rem; }
+.eylo-premium-shell .premium-project-stats > div {
+  min-height:6rem;
+  border-color:hsl(var(--border) / .78);
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .16));
+}
+.eylo-premium-shell .premium-project-stats > div:hover {
+  border-color:hsl(var(--primary) / .4);
+  transform:translateY(-2px);
+}
+.eylo-premium-shell .premium-project-detail .premium-tabstrip button[aria-pressed="true"] {
+  background:hsl(var(--card));
+}
+@media (max-width:639px) {
+  .eylo-premium-shell .premium-projects-header,
+  .eylo-premium-shell .premium-project-detail-header { padding:1.125rem; }
+  .eylo-premium-shell .premium-project-card-actions { align-items:stretch; }
+  .eylo-premium-shell .premium-project-card-actions > a { flex:1 1 100%; }
+  .eylo-premium-shell .premium-project-remove { margin-left:0; }
+}
 @media (max-width:639px) {
   .premium-publication-layout { flex-direction:column; align-items:stretch; }
   .premium-publication-layout > div:last-child { align-self:flex-end; }
