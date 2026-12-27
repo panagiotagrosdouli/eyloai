@@ -256,7 +256,9 @@ export default function AppLayout() {
   );
   const eyraResourceContext = projectRoute ? { kind: 'project', id: projectRoute[1] } : null;
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const ownerFirstName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim().split(/\s+/)[0] || '';
+  const workspaceOwnerLabel = ownerFirstName ? `${ownerFirstName}'s EYLO` : 'Your EYLO';
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [eyraOpen, setEyraOpen] = useState(false);
@@ -409,7 +411,7 @@ export default function AppLayout() {
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} className="premium-sidebar-link premium-sidebar-eyra">
               <Sparkles size={19} aria-hidden="true" /><span className="premium-sidebar-label">Ask EYRA</span>
             </button>
-            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{t('Research workspace')}</span></div>
+            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{t('Research workspace')}</span><span className="premium-sidebar-label text-[10px] normal-case tracking-normal text-muted-foreground">{workspaceOwnerLabel}</span></div>
             {PRIMARY_NAV.map(item => {
               const Icon = item.icon;
               const active = isActive(item.path);
