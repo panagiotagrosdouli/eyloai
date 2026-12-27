@@ -50,7 +50,8 @@
     "20261204200000_supervision_first_revision_validation.sql",
     "20261204210000_supervision_idempotent_submission.sql",
     "20261214212000_auth_membership_peer_cascade.sql",
-    "20261208110000_onboarding_goal_owner_binding.sql"
+    "20261208110000_onboarding_goal_owner_binding.sql",
+    "20261227190000_research_intelligence_runs.sql"
   ],
   "files": [
     {
@@ -376,6 +377,12 @@
       "sha256": "918c246dec1d8e06a986112ca04b46515f91448d2c4d2fbe1d885eedefffb9f9",
       "classification": "canonical-local-replay",
       "reason": "Bind the authenticated database owner to the onboarding request owner so an account switch before RPC dispatch cannot mutate the wrong account. Disposable replay only; no hosted migration authorization."
+    },
+    {
+      "name": "20261227190000_research_intelligence_runs.sql",
+      "sha256": "018c9b6feb90515c3e0b92242f994e3d96a1082e78ef7baaca0c82d22d711706",
+      "classification": "canonical-local-replay",
+      "reason": "Owner-scoped research pathway cache with RLS; disposable replay only, no hosted migration authorization."
     }
   ]
 }
