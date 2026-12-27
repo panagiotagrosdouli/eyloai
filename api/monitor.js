@@ -4,6 +4,7 @@ import { monitorWatchlistsQuery } from '../src/lib/monitor-scheduling.mjs';
 import {
   readMonitorProviderRecords, boundedOpenAlexAbstract,
 } from '../supabase/functions/_shared/monitor-provider-response.mjs';
+import { runDailyBriefings } from '../server/daily-briefing.mjs';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
