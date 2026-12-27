@@ -1049,3 +1049,186 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     flex: 0 0 auto;
   }
 }
+
+
+/* ─── EYLO evidence-first design system refresh ─────────────────────────── */
+:root {
+  --eylo-ink: 218 42% 14%;
+  --eylo-navy: 220 48% 11%;
+  --eylo-ivory: 42 43% 97%;
+  --eylo-teal: 174 48% 34%;
+  --eylo-coral: 8 68% 58%;
+  --eylo-evidence: 199 72% 39%;
+  --eylo-success: 154 48% 36%;
+  --eylo-content-max: 76rem;
+}
+
+:root.light {
+  --background: var(--eylo-ivory);
+  --foreground: var(--eylo-ink);
+  --card: 0 0% 100%;
+  --card-foreground: var(--eylo-ink);
+  --popover: 0 0% 100%;
+  --popover-foreground: var(--eylo-ink);
+  --primary: var(--eylo-evidence);
+  --primary-foreground: 0 0% 100%;
+  --secondary: 42 28% 93%;
+  --secondary-foreground: var(--eylo-ink);
+  --muted: 42 22% 93%;
+  --muted-foreground: 215 18% 43%;
+  --accent: var(--eylo-teal);
+  --accent-foreground: 0 0% 100%;
+  --border: 210 22% 86%;
+  --input: 210 22% 86%;
+  --ring: var(--eylo-evidence);
+  --sidebar-background: 218 36% 13%;
+  --sidebar-foreground: 210 24% 86%;
+  --sidebar-primary: 42 43% 97%;
+  --sidebar-primary-foreground: var(--eylo-ink);
+  --sidebar-accent: 218 28% 20%;
+  --sidebar-accent-foreground: 42 43% 97%;
+  --sidebar-border: 218 26% 25%;
+  --sidebar-ring: var(--eylo-evidence);
+}
+
+:root.dark {
+  --background: var(--eylo-navy);
+  --foreground: 210 28% 94%;
+  --card: 219 39% 15%;
+  --card-foreground: 210 28% 94%;
+  --popover: 219 39% 15%;
+  --popover-foreground: 210 28% 94%;
+  --primary: 194 70% 66%;
+  --primary-foreground: 220 48% 10%;
+  --secondary: 219 30% 21%;
+  --secondary-foreground: 210 24% 86%;
+  --muted: 219 30% 21%;
+  --muted-foreground: 210 18% 70%;
+  --accent: 174 48% 51%;
+  --accent-foreground: 220 48% 10%;
+  --border: 215 25% 28%;
+  --input: 215 25% 28%;
+  --ring: 194 70% 66%;
+  --sidebar-background: 220 52% 8%;
+  --sidebar-foreground: 210 20% 76%;
+  --sidebar-primary: 194 70% 66%;
+  --sidebar-primary-foreground: 220 52% 8%;
+  --sidebar-accent: 220 34% 15%;
+  --sidebar-accent-foreground: 210 28% 94%;
+  --sidebar-border: 220 30% 20%;
+  --sidebar-ring: 194 70% 66%;
+}
+
+body {
+  background:
+    radial-gradient(circle at 8% 0%, hsl(var(--eylo-teal) / 0.06), transparent 28rem),
+    hsl(var(--background));
+}
+
+.eylo-page {
+  max-width: var(--eylo-content-max);
+}
+
+.eylo-page-heading {
+  font-family: var(--font-heading), Georgia, ui-serif, serif;
+  letter-spacing: -0.035em;
+}
+
+.eylo-surface {
+  border-color: hsl(var(--border) / 0.82);
+  box-shadow: 0 16px 42px -34px hsl(var(--eylo-ink) / 0.5);
+}
+
+.eylo-evidence-card,
+.eylo-evidence-card[data-state='verified'] {
+  border: 1px solid hsl(var(--eylo-evidence) / 0.24);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, hsl(var(--card)), hsl(var(--eylo-evidence) / 0.045));
+  box-shadow: 0 14px 34px -28px hsl(var(--eylo-evidence) / 0.55);
+}
+
+.eylo-evidence-card[data-state='partial'] {
+  border-color: hsl(var(--eylo-coral) / 0.38);
+}
+
+.eylo-evidence-card[data-state='unavailable'] {
+  border-style: dashed;
+  border-color: hsl(var(--muted-foreground) / 0.42);
+  box-shadow: none;
+}
+
+.eylo-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.625rem;
+  padding: 0 0.625rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.72);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.eylo-status-badge[data-state='verified'] {
+  color: hsl(var(--eylo-success));
+  border-color: hsl(var(--eylo-success) / 0.3);
+  background: hsl(var(--eylo-success) / 0.09);
+}
+
+.eylo-status-badge[data-state='partial'] {
+  color: hsl(var(--eylo-coral));
+  border-color: hsl(var(--eylo-coral) / 0.3);
+  background: hsl(var(--eylo-coral) / 0.09);
+}
+
+.eylo-command-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.875rem;
+  background: hsl(var(--card) / 0.86);
+  box-shadow: 0 14px 32px -28px hsl(var(--eylo-ink) / 0.72);
+}
+
+.eylo-command-bar:focus-within {
+  border-color: hsl(var(--ring) / 0.7);
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.14);
+}
+
+.eylo-provenance {
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 639px) {
+  .eylo-page {
+    padding-inline: 1rem;
+    padding-block: 1.5rem;
+  }
+
+  .eylo-page-heading {
+    font-size: 2rem;
+    line-height: 1.08;
+  }
+
+  .eylo-command-bar {
+    min-height: 2.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eylo-surface,
+  .eylo-evidence-card,
+  .eylo-command-bar {
+    transition: none !important;
+  }
+}
