@@ -424,7 +424,7 @@ export default function AppLayout() {
           </nav>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
-          <Link to="/home" aria-label="EYLO workspace home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
+          <Link to="/home" aria-label="EYLO topbar home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
           <div className="base44-topbar-shell hidden min-w-0 flex-1 items-center gap-3 lg:flex">
