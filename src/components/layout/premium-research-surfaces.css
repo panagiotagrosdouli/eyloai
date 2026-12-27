@@ -3,6 +3,138 @@
   background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-left:4px solid hsl(var(--primary));
   padding:clamp(1.125rem,3vw,2rem); border-radius:1.125rem; box-shadow:0 12px 32px -28px hsl(var(--foreground) / .3);
 }
+.eylo-premium-shell .premium-library-page,
+.eylo-premium-shell .premium-discovery-results {
+  --research-panel-radius:1.125rem;
+}
+.eylo-premium-shell .premium-library-page {
+  max-width:76rem;
+}
+.eylo-premium-shell .premium-library-header,
+.eylo-premium-shell .premium-results-header {
+  border-color:transparent;
+  background:
+    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
+    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
+  color:#f8fbff;
+  box-shadow:0 20px 46px -34px #102b49aa;
+}
+.eylo-premium-shell .premium-library-header::after,
+.eylo-premium-shell .premium-results-header::after {
+  background:#d5e8fb14;
+  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
+}
+.eylo-premium-shell .premium-library-header :where(h1,p),
+.eylo-premium-shell .premium-results-header :where(h1,h2,p) {
+  position:relative;
+  z-index:1;
+}
+.eylo-premium-shell .premium-library-header h1,
+.eylo-premium-shell .premium-results-header h2 { color:#f9fbfe; }
+.eylo-premium-shell .premium-library-header p,
+.eylo-premium-shell .premium-results-header p { color:#c8d9ea; }
+.eylo-premium-shell .premium-library-header p:first-child,
+.eylo-premium-shell .premium-results-header p:first-child { color:#b5d5f3; }
+.eylo-premium-shell .premium-library-context,
+.eylo-premium-shell .premium-library-controls {
+  border-color:hsl(var(--border) / .74);
+  background:hsl(var(--card) / .88);
+  box-shadow:0 12px 30px -28px hsl(var(--foreground) / .5);
+}
+.eylo-premium-shell .premium-library-context label { color:hsl(var(--foreground)); }
+.eylo-premium-shell .premium-library-context select,
+.eylo-premium-shell .premium-library-controls input {
+  min-height:3rem;
+  border-color:hsl(var(--border) / .88);
+  background:hsl(var(--background) / .8);
+  box-shadow:inset 0 1px 0 hsl(var(--foreground) / .025);
+}
+.eylo-premium-shell .premium-library-controls input:focus {
+  border-color:hsl(var(--primary) / .6);
+  box-shadow:0 0 0 4px hsl(var(--primary) / .1);
+}
+.eylo-premium-shell .premium-library-metric {
+  min-height:5.25rem;
+  border-color:hsl(var(--border) / .78);
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .2));
+}
+.eylo-premium-shell .premium-library-metric:hover {
+  border-color:hsl(var(--primary) / .42);
+  box-shadow:0 14px 30px -26px hsl(var(--primary) / .6);
+  transform:translateY(-2px);
+}
+.eylo-premium-shell .premium-tabstrip {
+  padding:.35rem;
+  border-top:0;
+  background:hsl(var(--muted) / .24);
+}
+.eylo-premium-shell .premium-tabstrip button {
+  padding-inline:1rem;
+  border-bottom:0;
+}
+.eylo-premium-shell .premium-tabstrip button[aria-pressed="true"] {
+  background:hsl(var(--card));
+  box-shadow:0 5px 14px -10px hsl(var(--foreground) / .6), inset 0 0 0 1px hsl(var(--border) / .72);
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card,
+.eylo-premium-shell .premium-library-page .grid > .rounded-xl.border,
+.eylo-premium-shell .premium-library-page .space-y-3 > .rounded-xl.border {
+  border-radius:var(--research-panel-radius);
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .12));
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card {
+  border-left:3px solid hsl(var(--primary) / .46);
+  padding:clamp(1rem,2.4vw,1.5rem);
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card:hover {
+  border-left-color:hsl(var(--primary));
+}
+.eylo-premium-shell .premium-library-page .premium-publication-title {
+  max-width:64rem;
+  font-size:clamp(1rem,1.4vw,1.18rem);
+  line-height:1.45;
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card select {
+  min-height:2.75rem;
+  background:hsl(var(--background) / .75);
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card button[aria-label^="Remove"],
+.eylo-premium-shell .premium-library-page .grid button[aria-label^="Remove"] {
+  opacity:.72;
+  transition:opacity .16s ease, background-color .16s ease;
+}
+.eylo-premium-shell .premium-library-page .premium-publication-card:hover button[aria-label^="Remove"],
+.eylo-premium-shell .premium-library-page .grid > div:hover button[aria-label^="Remove"] { opacity:1; }
+.eylo-premium-shell .premium-library-page .premium-paper-reader,
+.eylo-premium-shell .premium-library-page [data-citation-verification] {
+  border-color:hsl(var(--border) / .72);
+  background:hsl(var(--muted) / .3);
+}
+.eylo-premium-shell .premium-library-page > .flex.flex-col.items-center {
+  min-height:18rem;
+  margin-top:1rem;
+  border:1px dashed hsl(var(--border) / .8);
+  border-radius:var(--research-panel-radius);
+  background:linear-gradient(145deg, hsl(var(--muted) / .22), hsl(var(--card) / .7));
+}
+.eylo-premium-shell .premium-discovery-results .premium-results-header {
+  margin-bottom:1rem;
+}
+.eylo-premium-shell .premium-discovery-results .premium-publication-card {
+  border-left-width:3px;
+  background:linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted) / .12));
+}
+.eylo-premium-shell .premium-discovery-results .premium-publication-card .premium-publication-title {
+  font-size:clamp(1rem,1.5vw,1.2rem);
+}
+.eylo-premium-shell .premium-discovery-results :where(.bg-secondary, .bg-primary\/10) {
+  border:1px solid hsl(var(--border) / .5);
+}
+@media (max-width:639px) {
+  .eylo-premium-shell .premium-library-header,
+  .eylo-premium-shell .premium-results-header { padding:1.125rem; }
+  .eylo-premium-shell .premium-tabstrip button { padding-inline:.75rem; }
+}
 .premium-results-title { font-size:clamp(1.375rem,2.4vw,2.125rem); line-height:1.2; letter-spacing:-.04em; overflow-wrap:anywhere; }
 .premium-discovery-results { max-width:74rem; }
 .premium-publication-card { border-radius:1.125rem; border-left:3px solid hsl(var(--primary) / .4); padding:clamp(1rem,2.5vw,1.5rem); box-shadow:0 12px 30px -27px hsl(var(--foreground) / .3); min-width:0; }
