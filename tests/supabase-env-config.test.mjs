@@ -27,6 +27,19 @@ test('explicit valid Supabase configuration is accepted', () => {
   assert.deepEqual(result.invalid, []);
 });
 
+test('modern publishable browser key is accepted as the legacy anon-key alias', () => {
+  const result = validateEnvironment({
+    VITE_SUPABASE_URL: 'https://example.supabase.co',
+    VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.values, {
+    VITE_SUPABASE_URL: 'https://example.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_test',
+  });
+});
+
 test('invalid Supabase URLs are rejected', () => {
   const result = validateEnvironment({
     VITE_SUPABASE_URL: 'https://example.com',
