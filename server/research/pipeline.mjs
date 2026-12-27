@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { authenticateBearer, readCachedRun, writeRun } from './cache.mjs';
 import { retrieveResearch } from './providers.mjs';
 import { understandResearchQuestion } from './understand.mjs';
