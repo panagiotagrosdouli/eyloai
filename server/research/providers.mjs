@@ -156,7 +156,7 @@ function parseEuropePmc(payload) {
     title: item.title,
     abstract: item.abstractText || '',
     year: Number(item.pubYear) || null,
-    citationCount: Number(item citedByCount || item.citedBy || 0) || 0,
+    citationCount: Number(item.citedByCount || item.citedBy || 0) || 0,
     relevanceScore: Number(item.score) ? Math.min(1, Number(item.score) / 10) : 0.5,
     url: item.doi ? 'https://doi.org/' + item.doi : (item.fullTextUrlList?.fullTextUrl?.[0]?.url || ''),
     doi: item.doi || '',
