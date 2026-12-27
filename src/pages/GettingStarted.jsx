@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { publicWorkspaceHref } from '@/lib/public-workspace-journey.mjs';
 import './landing.css';
 import { ArrowLeft, ArrowRight, BookOpen, Briefcase, FolderOpen, HelpCircle, Search, Users } from 'lucide-react';
+import { getPersonaJourney } from '@/lib/persona-journeys.mjs';
 
 const GOALS = [
   { label:'I want to find a scientific paper', text:'Enter a research topic and open records from the original scholarly sources.',path:'/discover',button:'Search publications',Icon:Search,kind:'No account needed to search' },
@@ -16,6 +17,10 @@ const STEPS = [
   {title:'Save',text:'Keep important papers in your private Library. Sign in first when you are ready.',path:'/library',workspace:true,action:'Open my Library'},
   {title:'Continue',text:'Create a project for your question, notes and next steps. Return whenever you want.',path:'/projects',workspace:true,action:'Open projects'},
 ];
+const PATHS = ['student', 'professor', 'phd'].map(type => {
+  const journey = getPersonaJourney(type);
+  return { type, ...journey };
+});
 
 export default function GettingStarted() {
   const { status } = useAuth();
@@ -59,6 +64,22 @@ export default function GettingStarted() {
             <Link to={workspace ? publicWorkspaceHref(path, signedIn) : path} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--company-action)] hover:underline">{action}<ArrowRight size={15} aria-hidden="true"/></Link>
           </li>)}
         </ol>
+      </section>
+
+      <section aria-labelledby="paths-title" className="pt-12">
+        <p className="text-xs font-semibold uppercase tracking-[.16em] text-[var(--company-action)]">One product, different starting points</p>
+        <h2 id="paths-title" className="mt-2 text-2xl font-semibold">Choose the path that fits your work</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--company-muted)]">Students, educators and researchers use the same evidence-first workspace, but each role can follow a clearer sequence of next steps.</p>
+        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+          {PATHS.map(path => <article key={path.type} className="rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 shadow-sm">
+            <h3 className="text-lg font-semibold">{path.label}</h3>
+            <p className="mt-2 min-h-12 text-sm leading-6 text-[var(--company-muted)]">{path.audience}</p>
+            <ol className="mt-4 space-y-2">
+              {path.stages.slice(0, 4).map((stage, index) => <li key={stage.label} className="flex items-start gap-2 text-xs leading-5 text-[var(--company-muted)]"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--company-tint)] font-semibold text-[var(--company-action)]">{index + 1}</span><span>{stage.label}</span></li>)}
+            </ol>
+            <Link to={path.stages[0].href} className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--company-action)] hover:underline">Start this path <ArrowRight size={15} aria-hidden="true" /></Link>
+          </article>)}
+        </div>
       </section>
 
       <section aria-labelledby="help-title" className="my-12 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-6 sm:p-8">
