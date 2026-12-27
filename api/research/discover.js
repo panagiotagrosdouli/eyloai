@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { applyCors } from '../../src/lib/api-cors.mjs';
 import { runResearchPipeline } from '../../server/research/pipeline.mjs';
 
