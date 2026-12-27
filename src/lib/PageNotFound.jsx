@@ -1,12 +1,18 @@
 import { Link, useLocation } from 'react-router-dom';
+import { EyraOrb } from '@/components/brand/BrandLogo';
 
 export default function PageNotFound() {
   const location = useLocation();
   const pageName = location.pathname.split('/').filter(Boolean).join('/');
 
   return (
-    <main className="grid min-h-screen place-items-center bg-background px-6 py-12 text-foreground">
+    <main className="eylo-recovery-shell grid min-h-screen place-items-center px-6 py-12 text-foreground">
       <section className="w-full max-w-lg text-center">
+        <div className="eylo-recovery-brand justify-center" aria-label="EYLO with EYRA intelligence">
+          <span className="eylo-recovery-brand-name">EYLO</span>
+          <EyraOrb className="h-9 w-9" />
+          <span className="eylo-recovery-brand-label">EYRA ready</span>
+        </div>
         <p className="text-7xl font-light tracking-tight text-muted-foreground">404</p>
         <div className="mx-auto mt-4 h-px w-16 bg-border" />
         <h1 className="mt-7 text-2xl font-semibold">Page not found</h1>

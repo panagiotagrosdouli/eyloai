@@ -931,3 +931,34 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     animation: none;
   }
 }
+
+/* Shared EYLO recovery shell for route errors and unknown destinations. */
+.eylo-recovery-shell {
+  background:
+    radial-gradient(circle at 50% 12%, hsl(var(--primary) / .12), transparent 34%),
+    hsl(var(--background));
+}
+.eylo-recovery-shell > div,
+.eylo-recovery-shell > section {
+  border-color: hsl(var(--border) / .8);
+  box-shadow: 0 24px 70px -44px hsl(var(--foreground) / .45);
+}
+.eylo-recovery-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: 1.25rem;
+  color: hsl(var(--muted-foreground));
+}
+.eylo-recovery-brand-name {
+  color: hsl(var(--foreground));
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+.eylo-recovery-brand-label {
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
