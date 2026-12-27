@@ -81,10 +81,16 @@ export default async function handler(request, response) {
     if (aiProvider.provider === 'invalid') {
       return response.status(503).json({ error: 'EYRA AI provider configuration is invalid.', code: 'AI_PROVIDER_INVALID' });
     }
-    if (aiProvider.provider === 'openai' && !aiProvider.apiKey) {
-      return response.status(503).json({ error: 'The selected OpenAI provider is not configured.', code: 'OPENAI_NOT_CONFIGURED' });
+    if ((aiProvider.provider === 'openai' || aiProvider.provider === 'gateway') && !aiProvider.apiKey) {
+      return response.status(503).json({
+        error: aiProvider.provider === 'gateway'
+          ? 'AI Gateway is not configured on this deployment.'
+          : 'The selected OpenAI provider is not configured.',
+        code: aiProvider.provider === 'gateway' ? 'AI_GATEWAY_NOT_CONFIGURED' : 'OPENAI_NOT_CONFIGURED',
+      });
     }
-    const apiKey = aiProvider.provider === 'openai' ? aiProvider.apiKey : '';
+    const apiKey = (aiProvider.provider === 'openai' || aiProvider.provider === 'gateway')
+      ? aiProvider.apiKey : '';
     if (aiProvider.provider === 'ollama' && request.body?.stream === true) {
       return response.status(501).json({ error: 'Local Ollama streaming is not supported; use a non-streaming request.', code: 'OLLAMA_STREAMING_UNSUPPORTED' });
     }
@@ -278,7 +284,7 @@ export default async function handler(request, response) {
 
     /** @type {Record<string, any>} */
     const requestBody = {
-      model: process.env.OPENAI_MODEL || 'gpt-5.6',
+      model: aiProvider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
       instructions: previewWrites ? turnInstructions + '\n\n' + EYRA_WRITE_PREVIEW_INSTRUCTIONS : turnInstructions,
       input: resourceInstructions
         ? [{ role: 'user', content: prompt }, { role: 'user', content: resourceInstructions }]
@@ -343,8 +349,10 @@ export default async function handler(request, response) {
       }
       if (openAiResponse.status === 401 || openAiResponse.status === 403) {
         return response.status(503).json({
-          error: 'EYRA provider configuration requires attention.',
-          code: 'OPENAI_AUTH_FAILED',
+          error: aiProvider.provider === 'gateway'
+            ? 'AI Gateway rejected the request. Check the key, model access and Gateway credits.'
+            : 'EYRA provider configuration requires attention.',
+          code: aiProvider.provider === 'gateway' ? 'AI_GATEWAY_AUTH_FAILED' : 'OPENAI_AUTH_FAILED',
         });
       }
       return response.status(502).json({ error: 'EYRA could not complete this request.', code: 'OPENAI_UPSTREAM_ERROR' });

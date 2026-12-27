@@ -37,6 +37,34 @@
 .eylo-premium-shell .premium-topbar-heading { display:block; font-size:.9375rem; font-weight:650; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .premium-search-label, .premium-search-key { display:none; }
 .eylo-premium-shell .premium-sidebar { display:none; }
+.base44-topbar-shell { min-width:0; }
+.base44-topbar-logo { display:flex; align-items:center; }
+.base44-topbar-links { min-width:0; }
+.base44-topbar-link,
+.base44-tools-button {
+  display:inline-flex; min-height:2.75rem; align-items:center; gap:.45rem; border:1px solid transparent;
+  border-radius:.75rem; padding:.55rem .75rem; color:hsl(var(--muted-foreground)); font-size:.8125rem; font-weight:650;
+  white-space:nowrap; transition:background .16s ease,color .16s ease,border-color .16s ease;
+}
+.base44-topbar-link:hover,
+.base44-tools-button:hover,
+.base44-topbar-link:focus-visible,
+.base44-tools-button:focus-visible { border-color:hsl(var(--border)); background:hsl(var(--secondary)); color:hsl(var(--foreground)); }
+.base44-topbar-link.is-active { border-color:hsl(var(--primary) / .18); background:hsl(var(--primary) / .08); color:hsl(var(--primary)); }
+.base44-online-status { display:inline-flex; align-items:center; gap:.45rem; margin-left:auto; color:hsl(var(--muted-foreground)); font-size:.75rem; font-weight:600; white-space:nowrap; }
+.base44-online-status > span { width:.45rem; height:.45rem; border-radius:999px; background:#43b883; box-shadow:0 0 0 .2rem #43b88322; }
+.base44-tools-menu { position:absolute; z-index:70; top:calc(100% + .55rem); left:0; width:min(28rem,calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; border:1px solid hsl(var(--border)); border-radius:1rem; background:hsl(var(--popover)); color:hsl(var(--popover-foreground)); padding:.75rem; box-shadow:0 20px 50px -24px hsl(var(--foreground) / .35); }
+.base44-tools-menu .premium-sidebar-finder { color:inherit; }
+.base44-shell .base44-legacy-title,
+.base44-shell [data-base44-legacy-tools] { display:none !important; }
+@media (min-width:1024px) {
+  .eylo-premium-shell.base44-shell .premium-sidebar { display:none; }
+  .eylo-premium-shell.base44-shell > .eylo-workspace-header,
+  .eylo-premium-shell.base44-shell > .premium-main,
+  .eylo-premium-shell.base44-shell > [role="alert"],
+  .eylo-premium-shell.base44-shell > [role="status"] { margin-left:0; }
+  .eylo-premium-shell.base44-shell .eylo-workspace-header > div:first-child { max-width:1440px; padding-inline:1.5rem; }
+}
 @media (min-width:1024px) {
   .eylo-premium-shell .premium-sidebar {
     position:fixed; z-index:55; inset:0 auto 0 0; width:var(--premium-sidebar-width);
@@ -228,6 +256,24 @@
   .eylo-premium-shell .premium-sidebar-link, .eylo-premium-shell .premium-quick-action { transition:none; transform:none; }
 }
 
+@media (min-width:1024px) {
+  [dir="rtl"] .eylo-premium-shell .premium-sidebar {
+    inset: 0 0 0 auto;
+    border-right: 0;
+    border-left: 1px solid hsl(var(--border));
+  }
+  [dir="rtl"] .eylo-premium-shell > .eylo-workspace-header,
+  [dir="rtl"] .eylo-premium-shell > .premium-main,
+  [dir="rtl"] .eylo-premium-shell > [role="alert"],
+  [dir="rtl"] .eylo-premium-shell > [role="status"] {
+    margin-left: 0;
+    margin-right: var(--premium-sidebar-width);
+  }
+  [dir="rtl"] .eylo-premium-shell .premium-sidebar a[aria-current="page"] {
+    box-shadow: inset -3px 0 0 hsl(var(--primary));
+  }
+}
+
 /* Slice 2 — dedicated EYRA conversation workspace. */
 .premium-eyra-dialog { --premium-dialog-rail:17rem; border-radius:1.5rem; }
 .premium-eyra-dialog .premium-eyra-header { background:hsl(var(--card)); }
@@ -319,6 +365,24 @@
   border-color: hsl(var(--primary) / .65);
 }
 .premium-eyra-dialog .premium-eyra-welcome { text-wrap: pretty; }
+.premium-eyra-dialog .premium-eyra-header {
+  background:
+    radial-gradient(circle at 88% 0%, hsl(var(--primary) / .12), transparent 16rem),
+    hsl(var(--card));
+}
+.premium-eyra-dialog .premium-eyra-welcome::after {
+  content: "EVIDENCE · CONTEXT · NEXT STEP";
+  display: inline-flex;
+  margin-top: 1.25rem;
+  border: 1px solid hsl(var(--primary) / .16);
+  border-radius: 999px;
+  padding: .45rem .7rem;
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / .06);
+  font-size: .625rem;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
 @media (min-width:1024px) {
   .eylo-premium-shell .premium-sidebar { padding: .875rem; }
   .eylo-premium-shell .premium-sidebar-link { border-radius: .75rem; }

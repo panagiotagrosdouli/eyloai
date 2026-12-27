@@ -102,7 +102,7 @@ try {
     throw new Error(`Unexpected analytics request: ${target}`);
   };
 
-  const { default: analyticsHandler } = await import('../api/admin-analytics.js');
+  const { default: analyticsHandler } = await import('../server/admin-analytics.js');
   const analyticsResponse = createApiResponse();
   await analyticsHandler(
     { method: 'GET', headers: { authorization: 'Bearer valid-user-session' } },

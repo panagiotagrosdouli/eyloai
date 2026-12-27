@@ -468,6 +468,30 @@ test('arXiv proxy still returns Atom XML content type with nosniff protection', 
   }
 });
 
+test('arXiv retries the first-party host when export.arxiv.org is temporarily unavailable', async () => {
+  const before = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async input => {
+    const url = new URL(input);
+    requests.push(url.hostname);
+    if (requests.length < 4) return new Response('temporarily unavailable', { status: 503 });
+    return new Response('<?xml version="1.0"?><feed></feed>', {
+      status: 200,
+      headers: { 'content-type': 'application/atom+xml' },
+    });
+  };
+  try {
+    const res = createResponse();
+    await handler({ method: 'GET', query: { provider: 'arxiv', q: 'transformers' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(requests, [
+      'export.arxiv.org', 'export.arxiv.org', 'export.arxiv.org', 'arxiv.org',
+    ]);
+  } finally {
+    globalThis.fetch = before;
+  }
+});
+
 for (const [provider, parameter] of [['arxiv','start'], ['crossref','offset'], ['semantic_scholar','offset']]) {
   test(`${provider} page two requests a distinct bounded upstream offset`, async () => {
     const old = globalThis.fetch;

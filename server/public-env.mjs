@@ -65,7 +65,7 @@ export function unsafePublicEnvironmentVariables(env = process.env) {
   const unsafe = [];
   for (const [key, value] of Object.entries(env)) {
     if (!key.startsWith('VITE_') || !String(value || '').trim()) continue;
-    if (/SECRET|SERVICE_ROLE|OPENAI_API_KEY|RESEND_API_KEY|LIVEKIT_API_KEY|CRON_SECRET/i.test(key)
+    if (/SECRET|SERVICE_ROLE|OPENAI_API_KEY|AI_GATEWAY_API_KEY|RESEND_API_KEY|LIVEKIT_API_KEY|CRON_SECRET/i.test(key)
       || privateCredentialFindings(value).length) {
       unsafe.push(key);
     }

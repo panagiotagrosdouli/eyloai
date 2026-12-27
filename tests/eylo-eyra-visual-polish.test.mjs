@@ -16,13 +16,27 @@ test('selected EYLO and EYRA brand assets are used with responsive sizing and ac
   assert.doesNotMatch(brand, /function ResearchMark\(/);
 });
 
+test('public and first-use surfaces explain EYLO and EYRA as one connected system', () => {
+  const identity = source('components/marketing/ProductIdentityRail.jsx');
+  const landing = source('pages/Landing.jsx');
+  const auth = source('components/AuthLayout.jsx');
+  assert.match(identity, /Research workspace/);
+  assert.match(identity, /Research copilot/);
+  assert.match(identity, /publicWorkspaceHref\("\/home\?eyra=open"/);
+  assert.match(landing, /<ProductIdentityRail \/>/);
+  assert.match(auth, /<ProductIdentityRail compact \/>/);
+});
+
 test('all-tools menu defaults to curated shortcuts but still searches the full directory', () => {
   const layout = source('components/layout/AppLayout.jsx');
   assert.match(layout, /const FEATURED_TOOL_PATHS = new Set\(/);
-  assert.match(layout, /const FEATURED_TOOL_GROUPS = TOOL_GROUPS/);
+  assert.match(layout, /const FEATURED_TOOL_GROUPS = BASE44_TOOL_GROUPS/);
+  for (const label of ['Executive Briefing', 'Opportunity Radar', 'Future Me', 'Future Simulator', 'Idea Vault', 'Research Battlefield', 'Impact Predictor', 'Knowledge Library', 'Dream Team', 'Meetings', 'Challenges', 'Pricing']) {
+    assert.match(layout, new RegExp(`label: '${label}'`));
+  }
   assert.match(layout, /const visibleGroups = filterToolGroups\(TOOL_GROUPS, toolQuery\)/);
   assert.match(layout, /const menuGroups = toolQuery\.trim\(\) \? visibleGroups : FEATURED_TOOL_GROUPS/);
-  assert.match(layout, /Browse complete directory/);
+  assert.match(layout, /t\('Browse all tools'\)/);
   assert.match(layout, /role="region" aria-label="All tools quick finder"/);
   assert.match(layout, /max-h-\[min\(52dvh,370px\)\]/);
   assert.match(layout, /aria-expanded=\{toolsOpen\}/);

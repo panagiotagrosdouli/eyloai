@@ -15,6 +15,7 @@ import { collectWorkspaceExport, assertWorkspaceExportOwner, fetchWorkspaceExpor
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import EyraMemoryManager from '@/components/eyra/EyraMemoryManager';
 import MobileInstallGuide from '@/components/settings/MobileInstallGuide.jsx';
+import { INTERFACE_LOCALES } from '@/lib/interface-locale.mjs';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -358,9 +359,9 @@ function OwnedSettings({ ownerId }) {
       case 'language':
         return (
           <div>
-            <SectionHeader title="Language" desc="EYRA replies, speech recognition, and voice playback use this language. Interface translation is not claimed here." />
+            <SectionHeader title="Language" desc="EYLO navigation and shared controls follow this language. EYRA replies, speech recognition, and voice playback use it too; specialist research copy may remain in English until reviewed." />
             <div className="grid gap-3 sm:grid-cols-2">
-              {LANGUAGES.map(lang => (
+              {LANGUAGES.filter(lang => INTERFACE_LOCALES.includes(lang.code)).map(lang => (
                 <button
                   type="button"
                   key={lang.code}

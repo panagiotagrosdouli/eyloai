@@ -71,11 +71,11 @@ export default function MasterDevelopmentRoadmap() {
   };
 
   if (!storageReady || progress.ownerId !== userId) {
-    return <main className="mx-auto max-w-5xl px-4 py-8" role="status">Loading your private roadmap…</main>;
+    return <main className="eylo-page premium-roadmap-page mx-auto max-w-5xl px-4 py-8" role="status">Loading your private roadmap…</main>;
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" aria-labelledby="roadmap-title">
+    <main className="eylo-page premium-roadmap-page mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" aria-labelledby="roadmap-title">
       <header className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex gap-3">

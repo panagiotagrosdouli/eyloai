@@ -42,6 +42,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/admin-analytics",
+      "destination": "/api/system?endpoint=admin-analytics"
+    },
+    {
       "source": "/api/general-jobs",
       "destination": "/api/system?endpoint=general-jobs"
     },

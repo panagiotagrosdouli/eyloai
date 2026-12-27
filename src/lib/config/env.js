@@ -16,6 +16,7 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
  * @typedef {Object} SupabaseEnvironmentSource
  * @property {string} [VITE_SUPABASE_URL]
  * @property {string} [VITE_SUPABASE_ANON_KEY]
+ * @property {string} [VITE_SUPABASE_PUBLISHABLE_KEY]
  * @property {string} [VITE_STAGING_SUPABASE_REF]
  * @property {string} [VERCEL_ENV]
  * @property {boolean} [PROD]
@@ -25,7 +26,12 @@ const REQUIRED_ENVIRONMENT_VARIABLES = [
 function readEnvironment(source = /** @type {SupabaseEnvironmentSource} */ (import.meta.env ?? {})) {
   return {
     VITE_SUPABASE_URL: source.VITE_SUPABASE_URL?.trim() || '',
-    VITE_SUPABASE_ANON_KEY: source.VITE_SUPABASE_ANON_KEY?.trim() || '',
+    // Supabase's modern public key is named publishable, while the legacy
+    // browser variable in EYLO is called anon. Accept both without accepting
+    // any server secret or service-role key in the browser bundle.
+    VITE_SUPABASE_ANON_KEY: source.VITE_SUPABASE_ANON_KEY?.trim()
+      || source.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+      || '',
   };
 }
 

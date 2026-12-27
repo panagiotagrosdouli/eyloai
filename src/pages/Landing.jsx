@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import LandingPreview from "@/components/marketing/LandingPreview";
 import ProductEcosystem from "@/components/marketing/ProductEcosystem";
+import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
@@ -211,6 +212,7 @@ export default function Landing() {
             <Link to="/careers" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><GraduationCap size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">Explore opportunities</strong><span className="text-xs text-[var(--company-muted)]">Find academic and research positions.</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
+        <ProductIdentityRail />
         <ProductEcosystem />
         <section aria-labelledby="research-integrity-heading" className="px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto max-w-[1350px] border-y border-[var(--company-border)] py-8">

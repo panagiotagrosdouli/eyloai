@@ -12,6 +12,13 @@ function createResponse() {
   };
 }
 
+test('funding authentication failures are explicitly non-cacheable', async () => {
+  const response = createResponse();
+  await handler({ method: 'GET', headers: {}, query: { q: 'climate research' } }, response);
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.headers['Cache-Control'], 'private, no-store');
+});
+
 test('Grants.gov refuses to authenticate against an implicit Supabase project', async (t) => {
   const previousFetch = globalThis.fetch;
   const previousKey = process.env.VITE_SUPABASE_ANON_KEY;
