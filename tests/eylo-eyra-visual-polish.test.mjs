@@ -48,7 +48,9 @@ test('home prioritizes research search and presents owner-isolated work in a res
 
 test('command-center EYRA handoff preserves the active search question', () => {
   const command = source('components/layout/GlobalCommandCenter.jsx');
+  const eyra = source('components/eyra/EyraCommandCenter.jsx');
   assert.ok(command.includes("new CustomEvent('eylo:open-eyra', { detail: { draft: query.trim() } })"));
+  assert.ok(eyra.includes('setInput(draft.trim())'));
 });
 
 test('legacy EYLO research entry submits its question into the shared EYRA entry point', () => {
