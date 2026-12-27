@@ -291,6 +291,7 @@ export default async function handler(request, response) {
       failed,
       invalid_queries: invalidQueries,
       partial_failure: failed > 0,
+      daily_briefings: dailyBriefings,
       completed_at: new Date().toISOString(),
     });
   } catch (error) {
