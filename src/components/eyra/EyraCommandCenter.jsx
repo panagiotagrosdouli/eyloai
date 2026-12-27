@@ -178,7 +178,7 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     const receiveHomeDraft = event => {
       const draft = event.detail?.draft;
       if (typeof draft !== 'string' || !draft.trim() || draft.length > 1000) return;
-      setInput(previous => previous.trim() ? previous : draft.trim());
+      setInput(draft.trim());
     };
     window.addEventListener('eylo:open-eyra', receiveHomeDraft);
     return () => window.removeEventListener('eylo:open-eyra', receiveHomeDraft);
