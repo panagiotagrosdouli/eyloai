@@ -45,6 +45,17 @@ test('home prioritizes research search and presents owner-isolated work in a res
   }
 });
 
+
+test('public EYRA question entry hands off to the real source-linked search flow', () => {
+  const question = source('components/eylo/ResearchQuestion.jsx');
+  const app = source('App.jsx');
+  assert.match(app, /<Route path="\\/eyra" element=\\{<PublicEntry><EyloEyra \\/><\\/PublicEntry>\\}/);
+  assert.match(question, /useNavigate/);
+  assert.match(question, /onSubmit=\\{explore\\}/);
+  assert.match(question, /navigate\\(\`\\/search\\?q=\\$\\{encodeURIComponent\\(query\\)\\}\\`\\)/);
+  assert.match(question, /disabled=\\{!question\\.trim\\(\\)\\}/);
+});
+
 test('EYRA composer and secondary history tools remain functional and accessible', () => {
   const ui = source('components/eyra/EyraCommandCenter.jsx');
   const composer = source('components/eyra/EyraComposer.jsx');
