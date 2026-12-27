@@ -366,7 +366,7 @@ export default function AppLayout() {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
           <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex premium-sidebar" aria-label="Workspace navigation">
             <div className="premium-sidebar-brand">
-              <Link to="/home" aria-label="EYLO workspace home" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
+              <Link to="/home" aria-label="EYLO workspace home in sidebar" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
               <button type="button" className="premium-sidebar-toggle" aria-label={sidebarCollapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => { setSidebarCollapsed(value => !value); setToolsOpen(false); setToolQuery(''); }}><Menu size={19} aria-hidden="true" /></button>
             </div>
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} className="premium-sidebar-link premium-sidebar-eyra">
@@ -424,7 +424,7 @@ export default function AppLayout() {
           </nav>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
-          <Link to="/home" aria-label="EYLO topbar home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
+          <Link to="/home" aria-label="EYLO workspace home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
           <div className="base44-topbar-shell hidden min-w-0 flex-1 items-center gap-3 lg:flex">
