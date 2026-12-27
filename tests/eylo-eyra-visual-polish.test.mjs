@@ -25,7 +25,7 @@ test('all-tools menu defaults to curated shortcuts but still searches the full d
   }
   assert.match(layout, /const visibleGroups = filterToolGroups\(TOOL_GROUPS, toolQuery\)/);
   assert.match(layout, /const menuGroups = toolQuery\.trim\(\) \? visibleGroups : FEATURED_TOOL_GROUPS/);
-  assert.match(layout, /Browse complete directory/);
+  assert.match(layout, /t\('Browse all tools'\)/);
   assert.match(layout, /role="region" aria-label="All tools quick finder"/);
   assert.match(layout, /max-h-\[min\(52dvh,370px\)\]/);
   assert.match(layout, /aria-expanded=\{toolsOpen\}/);
