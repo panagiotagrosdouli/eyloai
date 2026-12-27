@@ -8,6 +8,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
+import PersonaJourneyPanel from '@/components/dashboard/PersonaJourneyPanel';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
 
@@ -136,6 +137,7 @@ export default function EyraHome({ onSearch }) {
           </div>
           <EvidenceJourneyNav privateWorkspace className="mt-2" />
         </section>
+        <PersonaJourneyPanel />
         <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
