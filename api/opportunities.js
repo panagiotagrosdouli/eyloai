@@ -196,7 +196,7 @@ async function searchEuCalls(query, limit) {
 
 export default async function handler(request, response) {
   if (applyCors(request, response, ["GET"])) return;
-  if (request.method !== 'GET') {
+  // Funding results are authenticated and provider failures must never be\n  // cached as a public response by an intermediary.\n  response.setHeader('Cache-Control', 'private, no-store');\n  if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
     return response.status(405).json({ error: 'Method not allowed.' });
   }
