@@ -828,3 +828,9 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
+
+/* Interview Simulator keeps timer, answer and EYRA feedback controls keyboard-visible. */
+.interview-workbench :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
