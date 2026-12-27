@@ -249,11 +249,11 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
   const finishPan = () => { dragRef.current = null; };
 
   return (
-    <div className="eylo-page premium-knowledge-graph max-w-7xl">
+    <main className="eylo-page premium-knowledge-graph max-w-7xl" aria-labelledby="knowledge-graph-title">
       <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Research workspace</p>
-          <h1 className="eylo-page-heading mt-2">Knowledge Graph</h1>
+          <h1 id="knowledge-graph-title" className="eylo-page-heading mt-2">Knowledge Graph</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Connect saved publications, researchers, projects, Notes, tasks, private file metadata and saved funding opportunities. Inspect the recorded source or workspace link behind each relationship.</p>
         </div>
         <button type="button" onClick={loadGraph} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary/30 disabled:opacity-50">
@@ -305,7 +305,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block text-xs font-semibold text-foreground">Find a node</span>
-                <span className="relative block"><Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search titles, names, topics or notes" className="min-h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" /></span>
+                <span className="relative block"><Search size={15} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search titles, names, topics or notes" aria-label="Find a graph node" className="min-h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" /></span>
               </label>
               <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
                 <legend className="mb-2 text-xs font-semibold">Node types</legend>
@@ -417,6 +417,6 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
 
       {loading && <div role="status" className="eylo-surface py-14 text-center text-sm text-muted-foreground">Building your source-backed graph…</div>}
       {!loading && graph.nodes.length > 0 && filtered.nodes.length === 0 && <p role="status" className="eylo-surface mt-4 py-10 text-center text-sm text-muted-foreground">No graph nodes match these filters.</p>}
-    </div>
+    </main>
   );
 }
