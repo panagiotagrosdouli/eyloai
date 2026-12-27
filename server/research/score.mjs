@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { structuredResponse } from './openai.mjs';
 
 const schema = {
