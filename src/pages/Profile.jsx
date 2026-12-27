@@ -224,7 +224,7 @@ function OwnedProfile({ ownerId }) {
               <Link to={personaJourney.stages[0].href} className="mt-3 inline-flex min-h-9 items-center text-xs font-semibold text-primary hover:underline">Open your first step</Link>
             </div>
 
-            {/* Fields */>
+            {/* Fields */}
             <div className="space-y-3">
               {PROFILE_FIELDS.map(field => (
                 <div key={field.key}>
