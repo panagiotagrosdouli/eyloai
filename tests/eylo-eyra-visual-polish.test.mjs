@@ -19,7 +19,10 @@ test('selected EYLO and EYRA brand assets are used with responsive sizing and ac
 test('all-tools menu defaults to curated shortcuts but still searches the full directory', () => {
   const layout = source('components/layout/AppLayout.jsx');
   assert.match(layout, /const FEATURED_TOOL_PATHS = new Set\(/);
-  assert.match(layout, /const FEATURED_TOOL_GROUPS = TOOL_GROUPS/);
+  assert.match(layout, /const FEATURED_TOOL_GROUPS = BASE44_TOOL_GROUPS/);
+  for (const label of ['Executive Briefing', 'Opportunity Radar', 'Future Me', 'Future Simulator', 'Idea Vault', 'Research Battlefield', 'Impact Predictor', 'Knowledge Library', 'Dream Team', 'Meetings', 'Challenges', 'Pricing']) {
+    assert.match(layout, new RegExp(`label: '${label}'`));
+  }
   assert.match(layout, /const visibleGroups = filterToolGroups\(TOOL_GROUPS, toolQuery\)/);
   assert.match(layout, /const menuGroups = toolQuery\.trim\(\) \? visibleGroups : FEATURED_TOOL_GROUPS/);
   assert.match(layout, /Browse complete directory/);
