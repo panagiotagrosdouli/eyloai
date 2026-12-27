@@ -1421,3 +1421,57 @@ body { min-width: 320px; background: hsl(var(--background)); letter-spacing: -0.
     transition: none;
   }
 }
+
+
+/* EYLO Personal Dashboard: calm, high-signal workspace entry point. */
+.premium-personal-dashboard {
+  isolation: isolate;
+}
+
+.premium-personal-dashboard .premium-home-hero {
+  background:
+    radial-gradient(circle at 88% 12%, hsl(var(--primary) / 0.16), transparent 34%),
+    linear-gradient(135deg, hsl(var(--card)), hsl(var(--secondary) / 0.68));
+  box-shadow: 0 18px 48px hsl(222 45% 4% / 0.2);
+}
+
+.premium-personal-dashboard :is(button, a, textarea, input, select, summary):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.16);
+}
+
+.premium-personal-dashboard .premium-quick-action,
+.premium-personal-dashboard .eylo-surface {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.premium-personal-dashboard .premium-quick-action:hover,
+.premium-personal-dashboard .eylo-surface:hover {
+  border-color: hsl(var(--primary) / 0.42);
+  box-shadow: 0 14px 36px hsl(222 45% 4% / 0.14);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .premium-personal-dashboard .premium-home-hero {
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .premium-personal-dashboard .eylo-home-search textarea {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-personal-dashboard .premium-quick-action,
+  .premium-personal-dashboard .eylo-surface {
+    transition: none;
+  }
+
+  .premium-personal-dashboard .premium-quick-action:hover,
+  .premium-personal-dashboard .eylo-surface:hover {
+    transform: none;
+  }
+}
