@@ -205,7 +205,7 @@ function OwnedEyloFiles({ ownerId }) {
   }
 
   return (
-    <div className="eylo-page">
+    <div className="eylo-page eylo-files-page">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">Workspace storage</p>
