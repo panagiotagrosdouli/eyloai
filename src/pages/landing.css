@@ -234,3 +234,152 @@
   .premium-landing .eylo-landing-feature:hover,
   .premium-landing #ecosystem a.group:hover { transform: none; }
 }
+
+/* A clearer public front door: direct research search, a real product view, and
+   quieter supporting pathways. Keep the surface colors tied to EYLO tokens. */
+.premium-landing {
+  background: var(--company-surface);
+}
+.premium-landing header {
+  box-shadow: none;
+  backdrop-filter: blur(14px);
+}
+.premium-landing .premium-landing-hero {
+  background: var(--company-surface);
+  border-bottom: 0;
+}
+.premium-landing .premium-landing-hero > div {
+  min-height: 0;
+  padding-block: clamp(3rem, 7vw, 6.5rem);
+  gap: clamp(2.5rem, 6vw, 6rem);
+}
+.premium-landing .premium-landing-hero h1 {
+  max-width: 11ch;
+  font-size: clamp(3rem, 6vw, 5.5rem);
+  line-height: .99;
+  letter-spacing: -.07em;
+  text-wrap: balance;
+}
+.premium-landing .premium-landing-hero h1 span {
+  color: var(--company-action);
+}
+.premium-landing .premium-landing-hero h1 + p {
+  margin-top: 1.5rem;
+  font-size: clamp(1.125rem, 1.7vw, 1.375rem);
+  color: var(--company-ink);
+}
+.premium-landing .eylo-landing-search {
+  max-width: 35rem;
+}
+.premium-landing .eylo-landing-search > div {
+  border-radius: .875rem;
+  padding: .375rem;
+  box-shadow: 0 12px 34px -26px var(--company-ink);
+}
+.premium-landing .eylo-landing-search button {
+  min-height: 2.875rem;
+  border-radius: .625rem;
+}
+.premium-landing .eylo-landing-actions {
+  gap: .5rem;
+}
+.premium-landing .eylo-landing-actions > a {
+  min-height: 2.75rem;
+  border-radius: .625rem;
+}
+.premium-landing .premium-landing-preview {
+  width: 100%;
+  max-width: none;
+  padding: .875rem;
+  border: 1px solid var(--company-border);
+  border-radius: 1.5rem;
+  background: var(--company-soft);
+  box-shadow: 0 28px 70px -48px var(--company-ink);
+}
+.premium-landing .premium-landing-preview figure {
+  padding-block: .25rem;
+}
+.premium-landing .premium-landing-preview figure > div[aria-hidden="true"] {
+  display: none;
+}
+.premium-landing .premium-landing-preview figure > div.relative.overflow-hidden {
+  border-radius: 1rem;
+  box-shadow: 0 14px 40px -28px var(--company-ink);
+}
+.premium-landing .premium-preview-caption {
+  padding: .75rem .25rem .125rem;
+  font-size: .75rem;
+}
+.premium-landing section[aria-label="Global research discovery"] {
+  background: var(--company-soft);
+  border-color: var(--company-border);
+}
+.premium-landing section[aria-label="Global research discovery"] a {
+  border-radius: .875rem;
+  background: var(--company-surface);
+  transition: border-color .18s ease, transform .18s ease;
+}
+.premium-landing section[aria-label="Global research discovery"] a:hover {
+  transform: translateY(-2px);
+  border-color: var(--company-action);
+}
+.premium-landing #ecosystem,
+.premium-landing #why-eylo {
+  padding-block: clamp(3.5rem, 7vw, 6rem);
+}
+.premium-landing #ecosystem a.group,
+.premium-landing .eylo-landing-feature {
+  border-radius: 1rem;
+  box-shadow: none;
+}
+.premium-landing #how-it-works > div {
+  border-radius: 1.5rem;
+  background: var(--company-action);
+}
+.premium-landing #getting-started {
+  background: var(--company-soft);
+}
+.premium-landing .eylo-public-footer {
+  border-top: 1px solid var(--company-border);
+}
+@media (max-width: 639px) {
+  .premium-landing .premium-landing-hero > div {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 2.5rem;
+    gap: 2rem;
+  }
+  .premium-landing .premium-landing-hero > div > * {
+    min-width: 0;
+  }
+  .premium-landing .eylo-landing-search {
+    width: 100%;
+    min-width: 0;
+  }
+  .premium-landing .eylo-landing-search > div {
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .premium-landing .premium-landing-hero h1 {
+    font-size: clamp(2.75rem, 12vw, 4rem);
+  }
+  .premium-landing .premium-landing-preview {
+    padding: .5rem;
+    border-radius: 1rem;
+  }
+  .premium-landing .eylo-landing-search > div {
+    align-items: stretch;
+  }
+  .premium-landing .eylo-landing-search input {
+    flex-basis: 100%;
+  }
+  .premium-landing .eylo-landing-search button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-landing section[aria-label="Global research discovery"] a:hover {
+    transform: none;
+  }
+}
