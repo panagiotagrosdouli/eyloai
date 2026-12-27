@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildDeterministicBriefing, dailyBriefingEnabled, generateDailyBriefing, runDailyBriefings } from '../server/daily-briefing.mjs';
+
+test('daily briefing is opt-in and profiles without the flag are skipped', () => {
+  assert.equal(dailyBriefingEnabled({ data: { daily_briefing_enabled: true } }), true);
+  assert.equal(dailyBriefingEnabled({ data: {} }), false);
+  assert.equal(dailyBriefingEnabled({ data: { daily_briefing_enabled: 'true' } }), false);
+});
+
+test('deterministic briefing uses only supplied workspace counts', () => {
+  const result = buildDeterministicBriefing({
+    profile: { data: { full_name: 'Researcher' } },
+    projects: [{ data: { status: 'active' } }, { data: { status: 'completed' } }],
+    discoveries: [{ data: { title: 'Paper' } }],
+    notifications: [{ data: { read: false } }],
+  });
+  assert.match(result.summary, /1 active project/);
+  assert.match(result.summary, /1 recent research discovery/);
+  assert.match(result.summary, /1 unread notification/);
+});
+
+test('daily briefing falls back without inventing provider records', async () => {
+  const result = await generateDailyBriefing({
+    profile: { data: { full_name: 'Researcher' } },
+    projects: [],
+    discoveries: [],
+    notifications: [],
+  }, { fetcher: async () => { throw new Error('unavailable'); } });
+  assert.equal(result.confidence, 'LOW');
+  assert.match(result.summary, /0 active projects/);
+});
+
+test('daily briefing creates one idempotent notification per enabled owner', async () => {
+  const calls = [];
+  const supabase = async (path, options = {}) => {
+    calls.push({ path, options });
+    if (path.startsWith('profiles?')) return [{ user_id: '123e4567-e89b-12d3-a456-426614174000', data: { daily_briefing_enabled: true, full_name: 'Researcher' } }];
+    if (path.startsWith('notifications?')) return [];
+    if (path.startsWith('projects?') || path.startsWith('monitoring_discoveries?')) return [];
+    if (path === 'notifications') return null;
+    throw new Error('unexpected query');
+  };
+  const result = await runDailyBriefings({ supabase, now: new Date('2026-12-27T08:00:00.000Z') });
+  assert.equal(result.checked, 1);
+  assert.equal(result.created, 1);
+  assert.equal(calls.filter(call => call.path === 'notifications').length, 1);
+});
