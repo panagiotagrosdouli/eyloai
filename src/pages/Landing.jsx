@@ -186,7 +186,7 @@ export default function Landing() {
                   <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
                 </div>
               </form>
-              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
+              <p className="mt-2 max-w-xl text-[11px] leading-5 text-[var(--company-muted)]">Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.</p>\n              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
                 <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
                 <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
                 <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
