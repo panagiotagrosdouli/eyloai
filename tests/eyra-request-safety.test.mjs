@@ -4,13 +4,17 @@ import handler from '../api/eyra.js';
 
 const previousSupabaseUrl = process.env.VITE_SUPABASE_URL;
 const previousSupabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+const previousProvider = process.env.EYRA_AI_PROVIDER;
 process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
+process.env.EYRA_AI_PROVIDER = 'openai';
 after(() => {
   if (previousSupabaseUrl === undefined) delete process.env.VITE_SUPABASE_URL;
   else process.env.VITE_SUPABASE_URL = previousSupabaseUrl;
   if (previousSupabaseKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
   else process.env.SUPABASE_PUBLISHABLE_KEY = previousSupabaseKey;
+  if (previousProvider === undefined) delete process.env.EYRA_AI_PROVIDER;
+  else process.env.EYRA_AI_PROVIDER = previousProvider;
 });
 
 function responseMock() {
