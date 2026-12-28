@@ -206,6 +206,7 @@ export default function Landing() {
                 </div>
                 <p id="public-query-notice" className="mt-2 text-sm leading-5 text-[var(--company-muted)]">{copy("Use public search terms only. Your query is sent to external research providers.")}</p>
               </form>
+              <p className="mt-2 max-w-xl text-[11px] leading-5 text-[var(--company-muted)]">{copy("Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.")}</p>
               <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
                 <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Find researchers")}</Link>
                 <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Find opportunities")}</Link>
