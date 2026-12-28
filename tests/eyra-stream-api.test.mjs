@@ -2,9 +2,9 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/eyra.js';
 
-const keys=['VITE_SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY','OPENAI_API_KEY'];
+const keys=['VITE_SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY','EYRA_AI_PROVIDER','OPENAI_API_KEY'];
 const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
-Object.assign(process.env,{VITE_SUPABASE_URL:'https://eyra-stream-fixture.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SUPABASE_SECRET_KEY:'sb_secret_fixture',OPENAI_API_KEY:'sk-fixture-not-live'});
+Object.assign(process.env,{VITE_SUPABASE_URL:'https://eyra-stream-fixture.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SUPABASE_SECRET_KEY:'sb_secret_fixture',EYRA_AI_PROVIDER:'openai',OPENAI_API_KEY:'sk-fixture-not-live'});
 after(()=>{for(const [key,value] of Object.entries(previous)) {if(value===undefined)delete process.env[key];else process.env[key]=value;}});
 function responseMock(){return{headers:{},chunks:[],statusCode:200,status(code){this.statusCode=code;return this;},setHeader(key,value){this.headers[key.toLowerCase()]=value;},json(value){this.payload=value;},write(value){this.chunks.push(value);},end(){this.writableEnded=true;}};}
 const request=body=>({method:'POST',headers:{authorization:'Bearer fixture-user-token'},body:{prompt:'Explain the supplied methods with uncertainty.',stream:true,...body}});
