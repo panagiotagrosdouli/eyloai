@@ -26,8 +26,85 @@ function indexedSource(sourceId, prefix, sourceList) {
   return sourceList[Number(match[1]) - 1] || null;
 }
 
+/**
+ * Produce a useful, transparent briefing when the AI provider is unavailable.
+ * This uses only records already retrieved for the workspace and never invents
+ * strategic claims, deadlines, scores, or research facts.
+ */
+export function buildDeterministicExecutiveBriefing({ user = {}, projects = [], papers = [], funding = [], generatedAt = new Date().toISOString() } = {}) {
+  const liveProjects = Array.isArray(projects) ? projects.slice(0, MAX_ITEMS) : [];
+  const livePapers = Array.isArray(papers) ? papers.slice(0, MAX_ITEMS) : [];
+  const liveFunding = Array.isArray(funding) ? funding.slice(0, MAX_ITEMS) : [];
+  const firstProject = liveProjects[0];
+  const projectTitle = text(firstProject?.title, 240);
+  const projectGoal = text(firstProject?.goal, 700);
+  const activeProjects = liveProjects.filter(project => !['completed', 'paused'].includes(String(project?.status || '').toLowerCase())).length;
+  const weeklyFocus = projectTitle
+    ? `Review the next milestone for “${projectTitle}”${projectGoal ? ` and keep its goal visible: ${projectGoal}` : '.'}`
+    : 'Create one focused research project with a clear question, evidence source, and next milestone.';
+
+  const topOpportunities = projectTitle
+    ? liveProjects.slice(0, 3).map(project => ({
+      title: text(project.title, 240),
+      reason: text(project.goal, 800) || 'Review the project goal and define its next measurable milestone.',
+      urgency: String(project.status || '').toLowerCase() === 'paused' ? 'Review paused project' : 'Next workspace review',
+    })).filter(item => item.title && item.reason)
+    : [{
+      title: 'Create a focused research project',
+      reason: 'A project record gives EYLO a concrete context for evidence, decisions, and next actions.',
+      urgency: 'Start in the workspace',
+    }];
+
+  const criticalRisks = [];
+  if (!liveProjects.length) criticalRisks.push({
+    risk: 'No research project is recorded in this workspace.',
+    mitigation: 'Create a project with a research question and one next milestone.',
+  });
+  if (!livePapers.length) criticalRisks.push({
+    risk: 'No live scholarly records were available for this briefing.',
+    mitigation: 'Run a focused discovery search and verify the returned sources before acting.',
+  });
+  if (!liveFunding.length) criticalRisks.push({
+    risk: 'No official funding records were available for this briefing.',
+    mitigation: 'Search current calls directly and verify eligibility and deadlines on the official source.',
+  });
+
+  const priorityActions = projectTitle
+    ? liveProjects.slice(0, 3).map(project => ({
+      action: `Review the next milestone for “${text(project.title, 240)}”.`,
+      deadline: 'Next workspace review',
+      impact: 'Keeps the project evidence-linked and actionable.',
+    }))
+    : [{
+      action: 'Create a focused research project and define its first milestone.',
+      deadline: 'When ready',
+      impact: 'Creates the context EYRA needs for future planning.',
+    }];
+
+  return normalizeExecutiveBriefing({
+    strategic_summary: `${text(user && typeof user === 'object' && 'full_name' in user ? user.full_name : '', 120) || 'This workspace'} has ${activeProjects} active project${activeProjects === 1 ? '' : 's'}, ${livePapers.length} live paper record${livePapers.length === 1 ? '' : 's'}, and ${liveFunding.length} live funding record${liveFunding.length === 1 ? '' : 's'} available to this briefing. These are workspace counts, not quality or eligibility judgments.`,
+    weekly_focus: weeklyFocus,
+    top_opportunities: topOpportunities,
+    critical_risks: criticalRisks,
+    paper_signals: livePapers.slice(0, 3).map((paper, index) => ({
+      source_id: `P${index + 1}`,
+      significance: 'Retrieved scholarly record available for review; verify the original source before relying on it.',
+    })),
+    funding_matches: liveFunding.slice(0, 3).map((opportunity, index) => ({
+      source_id: `F${index + 1}`,
+      action: 'Review eligibility and deadline on the official funding record.',
+    })),
+    project_health: liveProjects.slice(0, 10).map((project, index) => ({
+      source_id: `J${index + 1}`,
+      status: String(project.status || '').toLowerCase() === 'completed' ? 'green' : String(project.status || '').toLowerCase() === 'paused' ? 'yellow' : 'yellow',
+      note: `Workspace status: ${text(project.status, 80) || 'not recorded'}. Review the next project milestone.`,
+    })),
+    priority_actions: priorityActions,
+  }, { papers: livePapers, funding: liveFunding, projects: liveProjects, generatedAt, generationMode: 'records-only' });
+}
+
 /** Keep only bounded AI fields and exact IDs from the retrieved source lists. */
-export function normalizeExecutiveBriefing(result, { papers = [], funding = [], projects = [], generatedAt = new Date().toISOString() } = {}) {
+export function normalizeExecutiveBriefing(result, { papers = [], funding = [], projects = [], generatedAt = new Date().toISOString(), generationMode = 'ai' } = {}) {
   if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('The briefing provider returned an invalid result.');
   const livePapers = Array.isArray(papers) ? papers.slice(0, MAX_ITEMS) : [];
   const liveFunding = Array.isArray(funding) ? funding.slice(0, MAX_ITEMS) : [];
@@ -63,6 +140,7 @@ export function normalizeExecutiveBriefing(result, { papers = [], funding = [], 
 
   return {
     generated_at: date.toISOString(),
+    generation_mode: generationMode === 'records-only' ? 'records-only' : 'ai',
     strategic_summary: text(result.strategic_summary),
     weekly_focus: text(result.weekly_focus, 500),
     top_opportunities: items(result.top_opportunities).map(item => ({
@@ -88,6 +166,7 @@ export function normalizeStoredExecutiveBriefing(value) {
   if (!Number.isFinite(date.getTime())) throw new Error('The saved briefing date is invalid.');
   return {
     generated_at: date.toISOString(),
+    generation_mode: value.generation_mode === 'records-only' ? 'records-only' : 'ai',
     strategic_summary: text(value.strategic_summary),
     weekly_focus: text(value.weekly_focus, 500),
     top_opportunities: items(value.top_opportunities).map(item => ({ title: text(item.title, 240), reason: text(item.reason, 800), urgency: text(item.urgency, 100) })).filter(item => item.title && item.reason),
@@ -110,41 +189,44 @@ export function normalizeStoredExecutiveBriefing(value) {
 }
 
 export function executiveBriefingNoteContent(briefing) {
+  const snapshot = normalizeStoredExecutiveBriefing(briefing);
   const lines = [
     '# Weekly research briefing',
-    `Generated: ${briefing.generated_at}`,
+    `Generated: ${snapshot.generated_at}`,
     '',
-    'AI planning suggestions are conditional judgments, not verified outcomes.',
+    snapshot.generation_mode === 'records-only'
+      ? 'This briefing is a records-only fallback. It contains no AI-generated conclusions.'
+      : 'AI planning suggestions are conditional judgments, not verified outcomes.',
     '',
     '## Weekly focus',
-    briefing.weekly_focus || 'Not provided.',
+    snapshot.weekly_focus || 'Not provided.',
     '',
     '## Strategic summary',
-    briefing.strategic_summary || 'Not provided.',
+    snapshot.strategic_summary || 'Not provided.',
     '',
     '## Opportunities',
-    ...(briefing.top_opportunities || []).map(item => `- ${item.title}: ${item.reason}${item.urgency ? ` (${item.urgency})` : ''}`),
-    ...(briefing.top_opportunities?.length ? [] : ['No opportunities were returned.']),
+    ...(snapshot.top_opportunities || []).map(item => `- ${item.title}: ${item.reason}${item.urgency ? ` (${item.urgency})` : ''}`),
+    ...(snapshot.top_opportunities?.length ? [] : ['No opportunities were returned.']),
     '',
     '## Critical risks',
-    ...(briefing.critical_risks || []).map(item => `- ${item.risk}: ${item.mitigation}`),
-    ...(briefing.critical_risks?.length ? [] : ['No critical risks were returned.']),
+    ...(snapshot.critical_risks || []).map(item => `- ${item.risk}: ${item.mitigation}`),
+    ...(snapshot.critical_risks?.length ? [] : ['No critical risks were returned.']),
     '',
     '## Project health',
-    ...(briefing.project_health || []).map(item => `- ${item.project}: ${item.status} — ${item.note}`),
-    ...(briefing.project_health?.length ? [] : ['No verified project assessments were returned.']),
+    ...(snapshot.project_health || []).map(item => `- ${item.project}: ${item.status} — ${item.note}`),
+    ...(snapshot.project_health?.length ? [] : ['No verified project assessments were returned.']),
     '',
     '## Research signals',
-    ...(briefing.new_discoveries || []).map(item => `- ${item.item}: ${item.significance} ${item.source_url}`),
-    ...(briefing.new_discoveries?.length ? [] : ['No verified paper signals were selected.']),
+    ...(snapshot.new_discoveries || []).map(item => `- ${item.item}: ${item.significance} ${item.source_url}`),
+    ...(snapshot.new_discoveries?.length ? [] : ['No verified paper signals were selected.']),
     '',
     '## Funding alerts',
-    ...(briefing.funding_alerts || []).map(item => `- ${item.alert}${item.deadline ? ` — deadline ${item.deadline}` : ''}: ${item.action} ${item.source_url}`),
-    ...(briefing.funding_alerts?.length ? [] : ['No verified funding records were selected.']),
+    ...(snapshot.funding_alerts || []).map(item => `- ${item.alert}${item.deadline ? ` — deadline ${item.deadline}` : ''}: ${item.action} ${item.source_url}`),
+    ...(snapshot.funding_alerts?.length ? [] : ['No verified funding records were selected.']),
     '',
     '## Priority actions',
-    ...(briefing.priority_actions || []).map(item => `- ${item.action}${item.deadline ? ` — ${item.deadline}` : ''}`),
-    ...(briefing.priority_actions?.length ? [] : ['No priority actions were returned.']),
+    ...(snapshot.priority_actions || []).map(item => `- ${item.action}${item.deadline ? ` — ${item.deadline}` : ''}`),
+    ...(snapshot.priority_actions?.length ? [] : ['No priority actions were returned.']),
   ];
   return lines.join('\n').slice(0, 90_000);
 }
