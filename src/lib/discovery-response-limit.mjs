@@ -15,14 +15,14 @@ export class ScholarlyResponseTooLargeError extends Error {
   }
 }
 
-export async function readBoundedScholarlyResponse(response, maximum = MAX_SCHOLARLY_RESPONSE_BYTES) {
+export async function readBoundedScholarlyResponse(response, maximum = MAX_SCHOLARLY_RESPONSE_BYTES, signal = undefined) {
   if (!Number.isSafeInteger(maximum) || maximum < 1) {
     throw new RangeError('Invalid maximum scholarly response size.');
   }
 
   const rawLength = response.headers?.get('content-length');
   if (rawLength && /^[0-9]+$/.test(rawLength.trim()) && Number(rawLength) > maximum) {
-    try { await response.body?.cancel(); } catch { /* Abort and report size, never stream the body. */ }
+    try { void response.body?.cancel()?.catch(() => {}); } catch { /* Abort and report size, never stream the body. */ }
     throw new ScholarlyResponseTooLargeError();
   }
 
@@ -32,11 +32,15 @@ export async function readBoundedScholarlyResponse(response, maximum = MAX_SCHOL
   }
 
   const reader = response.body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
   const buffers = [];
   let total = 0;
   try {
     while (true) {
+      signal?.throwIfAborted();
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       if (!(value instanceof Uint8Array)) throw new Error('Unexpected scholarly response chunk type.');
       total += value.byteLength;
@@ -44,9 +48,10 @@ export async function readBoundedScholarlyResponse(response, maximum = MAX_SCHOL
       buffers.push(Buffer.from(value));
     }
   } catch (error) {
-    try { await reader.cancel(); } catch { /* Keep the original error. */ }
+    cancel();
     throw error;
   } finally {
+    signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 

@@ -1,3 +1,4 @@
+import { waitForSharedResult } from './scholarly-resilience.mjs';
 import { createHash } from 'node:crypto';
 import { readSupabaseApiConfig } from './supabase-config.mjs';
 
@@ -26,14 +27,19 @@ function safeRetryAfter(value) {
   return Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_RETRY_SECONDS ? seconds : 0;
 }
 
-export function createScholarlyProviderCoordinator({ env = process.env, fetchImpl = null } = {}) {
+export function createScholarlyProviderCoordinator({ env = process.env, fetchImpl = null, signal = undefined } = {}) {
   async function rpc(name, args) {
+    // Release an acquired lease once even after cancellation. Never replay a write.
+    const finishing = name === 'finish_scholarly_provider_request';
+    const local = AbortSignal.timeout(finishing ? 1000 : 6_000);
+    const deadline = signal && !finishing ? AbortSignal.any([signal, local]) : local;
+    deadline.throwIfAborted();
     const config = readSupabaseApiConfig(env);
     const request = fetchImpl || globalThis.fetch;
     if (!config.hasServerConfig || typeof request !== 'function') throw new ProviderCoordinationError('configuration');
     let response;
     try {
-      response = await request(`${config.url}/rest/v1/rpc/${name}`, {
+      response = await waitForSharedResult(request(`${config.url}/rest/v1/rpc/${name}`, {
         method: 'POST',
         headers: {
           apikey: config.serverKey,
@@ -43,20 +49,20 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
         },
         body: JSON.stringify(args),
         cache: 'no-store',
-        signal: AbortSignal.timeout(6_000),
-      });
+        signal: deadline,
+      }), deadline);
     } catch (error) {
       throw new ProviderCoordinationError(error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'network');
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+      void response.body?.cancel().catch(() => {});
       const code = response.status === 401 || response.status === 403
         ? 'permission'
         : response.status === 404 ? 'rpc_not_found'
           : response.status >= 500 ? 'service' : 'rpc';
       throw new ProviderCoordinationError(code);
     }
-    try { return await response.json(); }
+    try { return await waitForSharedResult(response.json(), deadline); }
     catch { throw new ProviderCoordinationError('response'); }
   }
 

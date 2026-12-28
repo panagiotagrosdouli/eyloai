@@ -1,4 +1,5 @@
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
+import { apiUrl } from './api-url.js';
 import { buildScholarlyQuery } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
 // EYRA Discovery Engine — Real Data Sources
@@ -44,16 +45,15 @@ function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country 
 }
 
 async function fetchResearchSource(provider, query, limit, sort, directUrl, options = {}) {
-  const configuredProxyBase = String(options.proxyBaseUrl || '').trim();
-  const proxyBaseUrl = configuredProxyBase ? new URL(configuredProxyBase).origin : '';
-  // GitHub Pages serves static assets only; it cannot handle /api/discovery.
-  // Public scholarly requests may use provider APIs directly, with source-level
-  // failures reported rather than silently presenting fake or cached results.
+  // Vite serves the same /api handlers. Pages uses the canonical Vercel API.
   const staticPagesHost = import.meta.env?.BASE_URL === '/eyloai/';
-  const shouldUseProxy = Boolean(proxyBaseUrl)
-    || (typeof window !== 'undefined' && !import.meta.env?.DEV && !staticPagesHost);
+  const browser = typeof window !== 'undefined';
+  const configuredProxyBase = browser ? '' : String(options.proxyBaseUrl || '').trim();
+  const proxyBaseUrl = browser
+    ? (!staticPagesHost ? '' : new URL(apiUrl('/api/discovery')).origin)
+    : configuredProxyBase ? new URL(configuredProxyBase).origin : '';
 
-  if (shouldUseProxy) {
+  if (browser || proxyBaseUrl) {
       const response = await fetchWithTimeout(proxyUrl(
         provider,
         query,
@@ -70,10 +70,9 @@ async function fetchResearchSource(provider, query, limit, sort, directUrl, opti
         // Keep each provider's existing HTTP error contract for upstream errors.
       }
       return response;
-      // Hosted errors must remain visible. A direct retry would bypass shared
-      // quotas, throttling and circuit breakers. Local/static modes remain direct.
   }
 
+  // Non-browser diagnostics only. A failed gateway is never retried directly.
   return fetchWithTimeout(directUrl, options);
 }
 
@@ -742,7 +741,7 @@ export async function searchAllPapersWithStatus(query, options = {}) {
     count: result.status === 'fulfilled' ? result.value.length : 0,
     ...(options.includeSourceLatency ? { latency_ms: sourceLatencyMs.get(enabled[sourceIndex].id) } : {}),
     error_status: result.status === 'rejected' ? httpStatusFromError(result.reason) : null,
-    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED', 'SOURCE_RATE_LIMITED', 'INVALID_SOURCE_RESPONSE'].includes(result.reason?.code) ? result.reason.code : null,
+    error_code: result.status === 'rejected' && ['DISCOVERY_RATE_LIMIT_UNAVAILABLE', 'PROVIDER_COORDINATION_UNAVAILABLE', 'DISCOVERY_RATE_LIMITED', 'SOURCE_COORDINATION_DEFERRED', 'SOURCE_RATE_LIMITED', 'SOURCE_TIMEOUT', 'INVALID_SOURCE_RESPONSE'].includes(result.reason?.code) ? result.reason.code : null,
   }));
   const sources = settled.map((result, sourceIndex) => result.status === 'fulfilled'
     ? result.value.map((item, itemIndex) => ({

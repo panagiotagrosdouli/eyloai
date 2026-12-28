@@ -296,7 +296,7 @@ try {
     if (body.stream === true) aiCalls++;
     return route.fulfill({ status: 503, headers, body: '{}' });
   });
-  await page.route('https://api.openalex.org/works?**', route => { scholarlyDiscoveryCalls += 1; return json(route, { results: [{
+  await page.route('**/api/discovery?provider=openalex_works**', route => { scholarlyDiscoveryCalls += 1; return json(route, { results: [{
       id: 'https://doi.org/10.5555/eylo-matrix-fixture', doi: 'https://doi.org/10.5555/eylo-matrix-fixture',
       title: 'Randomized intervention improves clinical outcome in a controlled trial',
       authorships: [{ author: { display_name: 'Fixture Researcher', id: 'https://openalex.org/A1234567890' }, institutions: [] }],
@@ -313,8 +313,8 @@ try {
       'container-title': ['Fixture Journal'], 'update-to': [],
     } });
   });
-  for (const providerUrl of ['https://export.arxiv.org/**', 'https://www.ebi.ac.uk/**', 'https://api.crossref.org/**', 'https://api.semanticscholar.org/**']) {
-    await page.route(providerUrl, route => route.fulfill({ status: 503, headers, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture provider unavailable' }) }));
+  for (const providerUrl of ['**/api/discovery?provider=arxiv**', '**/api/discovery?provider=europe_pmc**', '**/api/discovery?provider=crossref**', '**/api/discovery?provider=semantic_scholar**']) {
+    await page.route(providerUrl, route => new URL(route.request().url()).searchParams.has('doi') ? route.fallback() : route.fulfill({ status: 503, headers, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture provider unavailable' }) }));
   }
   await page.route(`${supabaseUrl}/**`, async route => {
     const request = route.request();
@@ -1328,13 +1328,13 @@ try {
   // card attribution and canonical Library persistence without live providers.
   const provenanceTitle = 'Coastal adaptation provenance fixture';
   const provenanceDoi = '10.1234/coastal-provenance-fixture';
-  await page.route('https://api.openalex.org/**', route => json(route, { results: route.request().url().includes('/works?') ? [{
+  await page.route('**/api/discovery?provider=openalex_**', route => json(route, { results: route.request().url().includes('provider=openalex_works') ? [{
     id: 'https://openalex.org/W1234', doi: `https://doi.org/${provenanceDoi}`, title: provenanceTitle, publication_year: 2025, type: 'article', authorships: [{ author: { id: 'https://openalex.org/A1234', display_name: 'Fixture Researcher' } }],
   }] : [] }));
-  await page.route('https://api.crossref.org/**', route => json(route, { message: { items: [{ DOI: provenanceDoi, title: [provenanceTitle], published: { 'date-parts': [[2025]] }, type: 'journal-article', abstract: '<jats:p>Coastal adaptation provenance fixture abstract.</jats:p>' }] } }));
-  await page.route('https://export.arxiv.org/**', route => route.fulfill({ status: 200, headers, contentType: 'application/atom+xml', body: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>' }));
-  await page.route('https://www.ebi.ac.uk/**', route => json(route, { resultList: { result: [] } }));
-  await page.route('https://api.semanticscholar.org/**', route => json(route, { data: [] }));
+  await page.route('**/api/discovery?provider=crossref**', route => json(route, { message: { items: [{ DOI: provenanceDoi, title: [provenanceTitle], published: { 'date-parts': [[2025]] }, type: 'journal-article', abstract: '<jats:p>Coastal adaptation provenance fixture abstract.</jats:p>' }] } }));
+  await page.route('**/api/discovery?provider=arxiv**', route => route.fulfill({ status: 200, headers, contentType: 'application/atom+xml', body: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>' }));
+  await page.route('**/api/discovery?provider=europe_pmc**', route => json(route, { resultList: { result: [] } }));
+  await page.route('**/api/discovery?provider=semantic_scholar**', route => json(route, { data: [] }));
   await page.route('**/api/opportunities**', route => json(route, { items: [] }));
   await page.route('**/api/eyra', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture: AI unavailable' }) }));
   // Public /search is now the EYLO discovery home; this fixture exercises
