@@ -101,7 +101,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
       };
     },
 
-    async finish({ provider, leaseId, status, retryAfterSeconds = 0, signal }) {
+    async finish({ provider, leaseId, status, retryAfterSeconds = 0, signal = undefined }) {
       if (!PROVIDERS.has(provider) || typeof leaseId !== 'string' || !Number.isInteger(status) || status < 100 || status > 599) {
         throw new ProviderCoordinationError('completion_input');
       }
