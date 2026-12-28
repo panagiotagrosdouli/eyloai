@@ -1,3 +1,4 @@
+import { waitForSharedResult } from './scholarly-resilience.mjs';
 import { createHash } from 'node:crypto';
 import { readSupabaseApiConfig } from './supabase-config.mjs';
 
@@ -28,12 +29,16 @@ function safeRetryAfter(value) {
 
 export function createScholarlyProviderCoordinator({ env = process.env, fetchImpl = null } = {}) {
   async function rpc(name, args, signal) {
+    // A single lease release can outlive a cancelled search by at most one second.
+    const local = AbortSignal.timeout(name === 'finish_scholarly_provider_request' ? 1000 : 6_000);
+    const deadline = signal ? AbortSignal.any([signal, local]) : local;
+    deadline.throwIfAborted();
     const config = readSupabaseApiConfig(env);
     const request = fetchImpl || globalThis.fetch;
     if (!config.hasServerConfig || typeof request !== 'function') throw new ProviderCoordinationError('configuration');
     let response;
     try {
-      response = await request(`${config.url}/rest/v1/rpc/${name}`, {
+      response = await waitForSharedResult(request(`${config.url}/rest/v1/rpc/${name}`, {
         method: 'POST',
         headers: {
           apikey: config.serverKey,
@@ -43,20 +48,20 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
         },
         body: JSON.stringify(args),
         cache: 'no-store',
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000),
-      });
+        signal: deadline,
+      }), deadline);
     } catch (error) {
       throw new ProviderCoordinationError(error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'network');
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+      void response.body?.cancel().catch(() => {});
       const code = response.status === 401 || response.status === 403
         ? 'permission'
         : response.status === 404 ? 'rpc_not_found'
           : response.status >= 500 ? 'service' : 'rpc';
       throw new ProviderCoordinationError(code);
     }
-    try { return await response.json(); }
+    try { return await waitForSharedResult(response.json(), deadline); }
     catch { throw new ProviderCoordinationError('response'); }
   }
 
@@ -96,7 +101,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
       };
     },
 
-    async finish({ provider, leaseId, status, retryAfterSeconds = 0, signal }) {
+    async finish({ provider, leaseId, status, retryAfterSeconds = 0, signal = undefined }) {
       if (!PROVIDERS.has(provider) || typeof leaseId !== 'string' || !Number.isInteger(status) || status < 100 || status > 599) {
         throw new ProviderCoordinationError('completion_input');
       }

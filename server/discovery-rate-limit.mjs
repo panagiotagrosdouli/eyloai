@@ -105,6 +105,7 @@ async function consumeSharedQuota(request, {
     let result = await fetchImpl(rpcUrl, rpcOptions);
     if (scope === 'discovery' && [502, 503, 504].includes(result.status)) {
       await result.body?.cancel().catch(() => {});
+      signal?.throwIfAborted();
       // Use a fresh timeout signal for the second attempt.
       result = await fetchImpl(rpcUrl, {
         ...rpcOptions,
