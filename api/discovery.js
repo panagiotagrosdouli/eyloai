@@ -6,7 +6,7 @@ import { normalizeDoi } from '../src/lib/citation-verification.mjs';
 import { validScholarlyProviderPayload } from '../src/lib/scholarly-provider-envelope.mjs';
 import { scholarlyResilience, providerMinimumGap, waitForSharedResult } from '../server/scholarly-resilience.mjs';
 import { consumeDiscoveryQuota } from '../server/discovery-rate-limit.mjs';
-import { MAX_SHARED_SCHOLARLY_CACHE_BYTES, ProviderCoordinationError, scholarlyCacheKey, createScholarlyProviderCoordinator, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
+import { MAX_SHARED_SCHOLARLY_CACHE_BYTES, ProviderCoordinationError, scholarlyCacheKey, scholarlyProviderCoordinator, scholarlyProviderGroup } from '../server/scholarly-provider-coordination.mjs';
 
 const PROVIDERS = new Set([
   'openalex_works',
@@ -23,7 +23,7 @@ const MAX_LIMIT = 30;
 // arXiv may take close to ten seconds to answer from the production region.
 // One budget including quota, coordination, upstream body and cache work.
 // Leave headroom for the 15s public probe and 20s function limit.
-const DISCOVERY_TIMEOUT_MS = 12_000;
+const DISCOVERY_DEADLINE_MS = 12_000;
 
 // Institutional and author metadata change less frequently than paper search results.
 const providerCacheTtl = provider => ['openalex_authors', 'openalex_institutions'].includes(provider) ? 21_600 : 300;
@@ -248,8 +248,7 @@ export default async function handler(request, response) {
 
   const controller = new AbortController();
   const { signal } = controller;
-  const timeout = setTimeout(() => controller.abort(new DOMException('Discovery deadline', 'TimeoutError')), DISCOVERY_TIMEOUT_MS);
-  const scholarlyProviderCoordinator = createScholarlyProviderCoordinator({ signal });
+  const timeout = setTimeout(() => controller.abort(new DOMException('Discovery deadline', 'TimeoutError')), DISCOVERY_DEADLINE_MS);
   try {
     // Hosted Vercel traffic requires the one shared atomic quota. Local read-only
     // provider diagnostics do not impersonate a deployed quota service.
@@ -273,7 +272,7 @@ export default async function handler(request, response) {
 
     // A validated shared cache hit requires no upstream slot. Read it before
     // the runtime circuit/busy gate so a provider outage cannot hide it.
-    const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey) : null;
+    const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey, { signal: controller.signal }) : null;
     const outcome = shared
       ? { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' }
       : await scholarlyResilience.execute(provider,
@@ -288,12 +287,13 @@ export default async function handler(request, response) {
         minIntervalMs: providerGapMs,
         maxConcurrent: 1,
         leaseSeconds: 45,
+        signal,
       });
       if (!reservation.allowed) {
         if (reservation.status === 'deduplicated') {
           for (let attempt = 0; attempt < 5; attempt++) {
             await abortableDelay(200, controller.signal);
-            const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey);
+            const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey, { signal: controller.signal });
             if (shared) return { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' };
           }
         }
@@ -366,6 +366,7 @@ export default async function handler(request, response) {
           body: sharedBody,
           contentType,
           ttlSeconds: providerCacheTtl(provider),
+          signal,
         });
       } catch {
         console.warn('EYLO_SCHOLARLY_CACHE_WRITE_FAILED', { provider: providerGroup });

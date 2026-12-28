@@ -27,12 +27,11 @@ function safeRetryAfter(value) {
   return Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_RETRY_SECONDS ? seconds : 0;
 }
 
-export function createScholarlyProviderCoordinator({ env = process.env, fetchImpl = null, signal = undefined } = {}) {
-  async function rpc(name, args) {
-    // Release an acquired lease once even after cancellation. Never replay a write.
-    const finishing = name === 'finish_scholarly_provider_request';
-    const local = AbortSignal.timeout(finishing ? 1000 : 6_000);
-    const deadline = signal && !finishing ? AbortSignal.any([signal, local]) : local;
+export function createScholarlyProviderCoordinator({ env = process.env, fetchImpl = null } = {}) {
+  async function rpc(name, args, signal) {
+    // A single lease release can outlive a cancelled search by at most one second.
+    const local = AbortSignal.timeout(name === 'finish_scholarly_provider_request' ? 1000 : 6_000);
+    const deadline = signal ? AbortSignal.any([signal, local]) : local;
     deadline.throwIfAborted();
     const config = readSupabaseApiConfig(env);
     const request = fetchImpl || globalThis.fetch;
@@ -67,9 +66,9 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
   }
 
   return Object.freeze({
-    async readCache(cacheKey) {
+    async readCache(cacheKey, { signal } = /** @type {{signal?: AbortSignal}} */ ({})) {
       if (!/^[a-f0-9]{64}$/.test(cacheKey)) throw new ProviderCoordinationError('cache_key');
-      const result = await rpc('read_scholarly_provider_cache', { p_cache_key: cacheKey });
+      const result = await rpc('read_scholarly_provider_cache', { p_cache_key: cacheKey }, signal);
       // RETURNS TABLE has zero or one row for this primary key. Only an
       // explicit empty array is a cache miss; malformed replies fail closed.
       if (!Array.isArray(result) || result.length > 1) throw new ProviderCoordinationError('cache_response');
@@ -82,7 +81,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
       return { body: record.body, contentType: record.content_type };
     },
 
-    async reserve({ provider, cacheKey, minIntervalMs, maxConcurrent = 1, leaseSeconds = 45 }) {
+    async reserve({ provider, cacheKey, minIntervalMs, maxConcurrent = 1, leaseSeconds = 45, signal }) {
       if (!PROVIDERS.has(provider) || !/^[a-f0-9]{64}$/.test(cacheKey) || !Number.isInteger(minIntervalMs) || minIntervalMs < 0 || minIntervalMs > 60_000) {
         throw new ProviderCoordinationError('reservation_input');
       }
@@ -92,7 +91,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
         p_min_interval_ms: minIntervalMs,
         p_max_concurrent: maxConcurrent,
         p_lease_seconds: leaseSeconds,
-      });
+      }, signal);
       const record = Array.isArray(result) ? result[0] : result;
       if (typeof record?.allowed !== 'boolean' || typeof record.status !== 'string') throw new ProviderCoordinationError('reservation_response');
       if (record.allowed && typeof record.lease_id !== 'string') throw new ProviderCoordinationError('reservation_response');
@@ -102,7 +101,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
       };
     },
 
-    async finish({ provider, leaseId, status, retryAfterSeconds = 0 }) {
+    async finish({ provider, leaseId, status, retryAfterSeconds = 0, signal }) {
       if (!PROVIDERS.has(provider) || typeof leaseId !== 'string' || !Number.isInteger(status) || status < 100 || status > 599) {
         throw new ProviderCoordinationError('completion_input');
       }
@@ -111,12 +110,12 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
         p_lease_id: leaseId,
         p_status: status,
         p_retry_after_seconds: safeRetryAfter(retryAfterSeconds),
-      });
+      }, signal);
       const record = Array.isArray(result) ? result[0] : result;
       return record === true || record?.finish_scholarly_provider_request === true;
     },
 
-    async writeCache({ cacheKey, provider, body, contentType, ttlSeconds }) {
+    async writeCache({ cacheKey, provider, body, contentType, ttlSeconds, signal }) {
       if (!/^[a-f0-9]{64}$/.test(cacheKey) || !PROVIDERS.has(provider)
         || typeof body !== 'string' || Buffer.byteLength(body, 'utf8') > MAX_SHARED_SCHOLARLY_CACHE_BYTES
         || !['application/json', 'application/atom+xml'].includes(contentType)
@@ -129,7 +128,7 @@ export function createScholarlyProviderCoordinator({ env = process.env, fetchImp
         p_body: body,
         p_content_type: contentType,
         p_ttl_seconds: ttlSeconds,
-      });
+      }, signal);
       const record = Array.isArray(result) ? result[0] : result;
       if (!(record === true || record?.write_scholarly_provider_cache === true)) throw new ProviderCoordinationError('cache_write');
       return true;

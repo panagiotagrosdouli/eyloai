@@ -54,16 +54,16 @@ export function consumeContactQuota(request, options = {}) {
 /**
  * @param {any} request
  * @param {{scope?: 'discovery' | 'contact', env?: NodeJS.ProcessEnv,
- * signal?: AbortSignal, fetchImpl?: typeof globalThis.fetch, limit?: number, windowSeconds?: number,
- * onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
+ * fetchImpl?: typeof globalThis.fetch, limit?: number, windowSeconds?: number,
+ * signal?: AbortSignal, onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
  */
 async function consumeSharedQuota(request, {
   scope = 'discovery',
   env = process.env,
-  signal,
   fetchImpl = globalThis.fetch,
   limit = DISCOVERY_RATE_LIMIT.limit,
   windowSeconds = DISCOVERY_RATE_LIMIT.windowSeconds,
+  signal,
   onUnavailable = (_diagnostic) => {},
 } = {}) {
   // Only fixed classifications and HTTP status reach operator logs. Never pass
@@ -87,7 +87,6 @@ async function consumeSharedQuota(request, {
     // Retry once, but never bypass the durable quota or retry a potentially
     // committed request after a network error/timeout (which could double count).
     const rpcUrl = `${projectUrl}/rest/v1/rpc/consume_discovery_rate_limit`;
-    const rpcSignal = () => signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000);
     const rpcOptions = {
       method: 'POST',
       headers: {
@@ -101,14 +100,17 @@ async function consumeSharedQuota(request, {
         p_limit: limit,
         p_window_seconds: windowSeconds,
       }),
-      signal: rpcSignal(),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000),
     };
     let result = await fetchImpl(rpcUrl, rpcOptions);
     if (scope === 'discovery' && [502, 503, 504].includes(result.status)) {
       await result.body?.cancel().catch(() => {});
       signal?.throwIfAborted();
       // Use a fresh timeout signal for the second attempt.
-      result = await fetchImpl(rpcUrl, { ...rpcOptions, signal: rpcSignal() });
+      result = await fetchImpl(rpcUrl, {
+        ...rpcOptions,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000),
+      });
     }
     if (!result.ok) {
       const reason = result.status === 401 || result.status === 403 ? 'rpc_access_denied'
