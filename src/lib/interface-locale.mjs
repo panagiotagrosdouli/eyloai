@@ -32,9 +32,11 @@ export function resolveInterfaceLocale(requested) {
 export function getInterfaceLocale(storage = typeof window === 'undefined' ? null : window.localStorage) {
   try {
     const raw = storage?.getItem('eylo_prefs');
-    return resolveInterfaceLocale(raw ? JSON.parse(raw)?.language : undefined);
+    const storedLanguage = raw ? JSON.parse(raw)?.language : undefined;
+    const browserLanguage = typeof navigator !== 'undefined' ? navigator.language : '';
+    return resolveInterfaceLocale(storedLanguage || browserLanguage);
   } catch {
-    return DEFAULT_INTERFACE_LOCALE;
+    return resolveInterfaceLocale(typeof navigator !== 'undefined' ? navigator.language : '');
   }
 }
 
