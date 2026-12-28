@@ -2,7 +2,7 @@ import { readPrivateResearchCache, writePrivateResearchCache } from '@/lib/resea
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/AuthContext';
-import { normalizeExecutiveBriefing, executiveBriefingNotePayload, verifyExecutiveBriefingNote } from '@/lib/executive-briefing.mjs';
+import { normalizeExecutiveBriefing, buildDeterministicExecutiveBriefing, executiveBriefingNotePayload, verifyExecutiveBriefingNote } from '@/lib/executive-briefing.mjs';
 import { recoverExecutiveBriefing } from '@/lib/executive-briefing-recovery.mjs';
 import { base44 } from '@/api/base44Client';
 import {
@@ -81,6 +81,9 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
     setLoading(true);
     setError('');
     const currentUser = userOverride || user;
+    let livePapers = [];
+    let liveFunding = [];
+    let workspaceProjects = [];
 
     try {
       if (currentUser?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
@@ -90,6 +93,7 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
         base44.entities.SavedPaper.list('-created_date', 10, ownerId),
         base44.entities.Meeting.list('-date', 10, ownerId),
       ]);
+      workspaceProjects = projs;
 
       signal.throwIfAborted();
       if ((await base44.auth.me())?.id !== ownerId) throw new Error('The signed-in account changed. Reload this workspace.');
@@ -105,8 +109,8 @@ function ExecutiveBriefingWorkspace({ ownerId }) {
         searchFundingOpportunities(discoveryQuery, 10),
       ]);
       signal.throwIfAborted();
-      const livePapers = papersResult.status === 'fulfilled' ? papersResult.value : [];
-      const liveFunding = fundingResult.status === 'fulfilled' ? fundingResult.value.items : [];
+      livePapers = papersResult.status === 'fulfilled' ? papersResult.value : [];
+      liveFunding = fundingResult.status === 'fulfilled' ? fundingResult.value.items : [];
       setSourceCounts({ papers: livePapers.length, funding: liveFunding.length });
 
       const context = `
@@ -189,7 +193,29 @@ Rules:
       setNoteState('unsaved');
       writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, groundedBriefing, now);
     } catch (briefingError) {
-      if (!signal.aborted) setError(briefingError?.message || 'The briefing could not be generated.');
+      if (!signal.aborted) {
+        const ownershipChanged = briefingError?.message === 'The signed-in account changed. Reload this workspace.'
+          || currentUser?.id !== ownerId;
+        if (ownershipChanged) {
+          setError(briefingError.message);
+          return;
+        }
+        const now = new Date();
+        const fallback = buildDeterministicExecutiveBriefing({
+          user: currentUser,
+          projects: workspaceProjects,
+          papers: livePapers,
+          funding: liveFunding,
+          generatedAt: now.toISOString(),
+        });
+        setBriefing(fallback);
+        setSourceCounts(fallback._source_counts);
+        setProjects(workspaceProjects);
+        setLastGenerated(now);
+        setNoteState('unsaved');
+        writePrivateResearchCache(sessionStorage, 'executive-briefing', currentUser.id, fallback, now);
+        setError('EYRA AI is unavailable. Showing a records-only briefing with no AI-generated conclusions.');
+      }
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -246,8 +272,8 @@ Rules:
       )}
 
       {briefing && !loading && (
-        <div className="mb-5 px-3 py-2 rounded-xl border border-primary/15 bg-primary/5 text-[11px] text-muted-foreground">
-          Evidence used: <span className="text-primary font-medium">{sourceCounts.papers} live papers</span> and <span className="text-primary font-medium">{sourceCounts.funding} official funding records</span>. Strategic labels are AI-assisted planning judgments.
+        <div className={`mb-5 px-3 py-2 rounded-xl border text-[11px] text-muted-foreground ${briefing.generation_mode === 'records-only' ? 'border-amber-500/25 bg-amber-500/5' : 'border-primary/15 bg-primary/5'}`}>
+          Evidence used: <span className="text-primary font-medium">{sourceCounts.papers} live papers</span> and <span className="text-primary font-medium">{sourceCounts.funding} official funding records</span>. {briefing.generation_mode === 'records-only' ? 'Records-only fallback; no AI conclusions were added.' : 'Strategic labels are AI-assisted planning judgments.'}
         </div>
       )}
 

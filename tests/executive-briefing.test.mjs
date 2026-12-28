@@ -2,10 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  executiveBriefingNoteContent, executiveBriefingNotePayload, verifyExecutiveBriefingNote,
+  buildDeterministicExecutiveBriefing, executiveBriefingNoteContent, executiveBriefingNotePayload, verifyExecutiveBriefingNote,
   normalizeExecutiveBriefing,
   normalizeStoredExecutiveBriefing,
 } from '../src/lib/executive-briefing.mjs';
+
+test('records-only briefing remains useful and explicit when AI is unavailable', () => {
+  const briefing = buildDeterministicExecutiveBriefing({
+    user: { full_name: 'Researcher' },
+    projects: [{ title: 'Robotics study', goal: 'Evaluate a reproducible baseline', status: 'active' }],
+    papers: [{ title: 'Verified paper', url: 'https://doi.org/10.1000/example', source: 'OpenAlex' }],
+    funding: [{ title: 'Official call', source_url: 'https://funding.example/call', deadline: '2026-12-01' }],
+    generatedAt: '2026-11-15T12:00:00Z',
+  });
+  assert.equal(briefing.generation_mode, 'records-only');
+  assert.match(briefing.weekly_focus, /Robotics study/);
+  assert.equal(briefing.new_discoveries.length, 1);
+  assert.equal(briefing.funding_alerts.length, 1);
+  assert.match(executiveBriefingNoteContent(briefing), /records-only fallback/);
+});
 
 test('briefing evidence signals resolve only exact IDs from retrieved records', () => {
   const papers = [
