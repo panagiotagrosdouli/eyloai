@@ -20,8 +20,8 @@ export default function handler(request, response) {
   }
   const aiProvider = resolveEyraAiProvider(process.env);
   return response.status(200).json({
-    ai: Boolean(['openai', 'gateway'].includes(aiProvider.provider)
-      && aiProvider.apiKey && supabaseServerConfigured()),
+    ai: Boolean(['openai', 'gateway', 'ollama'].includes(aiProvider.provider)
+      && aiProvider.configured && supabaseServerConfigured()),
     // Delivery credentials alone do not establish verified provider/inbox acceptance.
     contact: Boolean(process.env.CONTACT_PUBLIC_ENABLED === '1' && process.env.RESEND_API_KEY && process.env.CONTACT_TO_EMAIL && process.env.RESEND_FROM_EMAIL && readSupabaseApiConfig().hasServerConfig),
     // Never advertise paid checkout from credential presence alone.
