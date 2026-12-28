@@ -20,8 +20,9 @@ const PROVIDERS = new Set([
 
 const MAX_QUERY_LENGTH = 500;
 const MAX_LIMIT = 30;
-// arXiv may take close to ten seconds to answer from the production region.
-const UPSTREAM_TIMEOUT_MS = 15_000;
+// One deadline covers quota, cache coordination, provider backoff and the
+// upstream response. It starts before the quota RPC.
+const DISCOVERY_DEADLINE_MS = 12_000;
 
 // Institutional and author metadata change less frequently than paper search results.
 const providerCacheTtl = provider => ['openalex_authors', 'openalex_institutions'].includes(provider) ? 21_600 : 300;
@@ -243,18 +244,28 @@ export default async function handler(request, response) {
   const cacheIdentity = [provider, query, limit, sort, page, country, exactDoi, cursor];
   const sharedCacheKey = scholarlyCacheKey('provider-result', cacheIdentity);
   const distributed = process.env.VERCEL === '1';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new DOMException('Discovery deadline exceeded.', 'TimeoutError')), DISCOVERY_DEADLINE_MS);
 
   // Hosted Vercel traffic requires the one shared atomic quota. Local read-only
   // provider diagnostics do not impersonate a deployed quota service.
   if (process.env.VERCEL === '1') {
     const quota = await consumeDiscoveryQuota(request, {
+      signal: controller.signal,
       onUnavailable: diagnostic => console.warn('EYLO_DISCOVERY_QUOTA_UNAVAILABLE', diagnostic),
     });
+    if (controller.signal.aborted) {
+      clearTimeout(timeout);
+      response.setHeader('Cache-Control', 'no-store');
+      return response.status(504).json({ error: 'Scholarly source timed out.', code: 'SOURCE_TIMEOUT' });
+    }
     if (quota.status !== 'available') {
+      clearTimeout(timeout);
       response.setHeader('Cache-Control', 'no-store');
       return response.status(503).json({ error: 'Scholarly discovery quota service is unavailable.', code: 'DISCOVERY_RATE_LIMIT_UNAVAILABLE' });
     }
     if (!quota.allowed) {
+      clearTimeout(timeout);
       response.setHeader('Cache-Control', 'no-store');
       response.setHeader('Retry-After', String(Math.max(1, quota.retryAfterSeconds)));
       response.setHeader('X-RateLimit-Limit', String(quota.limit));
@@ -263,13 +274,10 @@ export default async function handler(request, response) {
     }
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-
   try {
     // A validated shared cache hit requires no upstream slot. Read it before
     // the runtime circuit/busy gate so a provider outage cannot hide it.
-    const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey) : null;
+    const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey, { signal: controller.signal }) : null;
     const outcome = shared
       ? { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' }
       : await scholarlyResilience.execute(provider,
@@ -284,12 +292,13 @@ export default async function handler(request, response) {
         minIntervalMs: providerGapMs,
         maxConcurrent: 1,
         leaseSeconds: 45,
+        signal: controller.signal,
       });
       if (!reservation.allowed) {
         if (reservation.status === 'deduplicated') {
           for (let attempt = 0; attempt < 5; attempt++) {
             await abortableDelay(200, controller.signal);
-            const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey);
+            const shared = await scholarlyProviderCoordinator.readCache(sharedCacheKey, { signal: controller.signal });
             if (shared) return { status: 200, body: validatedSharedBody(shared, provider, exactDoi), contentType: shared.contentType, cacheable: false, cache: 'SHARED_HIT' };
           }
         }
@@ -358,6 +367,7 @@ export default async function handler(request, response) {
           body: sharedBody,
           contentType,
           ttlSeconds: providerCacheTtl(provider),
+          signal: controller.signal,
         });
       } catch {
         console.warn('EYLO_SCHOLARLY_CACHE_WRITE_FAILED', { provider: providerGroup });
@@ -371,6 +381,7 @@ export default async function handler(request, response) {
           leaseId: reservation.lease_id,
           status: completedStatus,
           retryAfterSeconds,
+          signal: controller.signal,
         }).catch(() => console.warn('EYLO_SCHOLARLY_PROVIDER_LEASE_RELEASE_FAILED', { provider: providerGroup }));
       }
     }
@@ -424,13 +435,13 @@ export default async function handler(request, response) {
       console.warn('EYLO_SCHOLARLY_COORDINATION_UNAVAILABLE', { code: error.code });
       return response.status(503).json({ error: 'Scholarly discovery is temporarily unavailable.', code: 'PROVIDER_COORDINATION_UNAVAILABLE' });
     }
-    const timedOut = error?.name === 'AbortError' || error?.name === 'TimeoutError';
+    const timedOut = controller.signal.aborted || error?.name === 'AbortError' || error?.name === 'TimeoutError';
     const oversized = error instanceof ScholarlyResponseTooLargeError;
     return response.status(timedOut ? 504 : 502).json({
       error: oversized
         ? 'Scholarly source returned an unexpectedly large response.'
         : timedOut ? 'Scholarly source timed out.' : 'Scholarly source is temporarily unavailable.',
-      ...(oversized ? { code: 'SOURCE_RESPONSE_TOO_LARGE' } : {}),
+      ...(oversized ? { code: 'SOURCE_RESPONSE_TOO_LARGE' } : timedOut ? { code: 'SOURCE_TIMEOUT' } : {}),
     });
   } finally {
     clearTimeout(timeout);

@@ -526,7 +526,7 @@ test('OpenAlex institution metadata uses a longer cache lifetime without caching
 test('hosted shared cache lookup precedes runtime provider circuit and busy gate', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../api/discovery.js', import.meta.url), 'utf8');
-  const lookup = source.indexOf('const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey)');
+  const lookup = source.indexOf('const shared = distributed ? await scholarlyProviderCoordinator.readCache(sharedCacheKey, { signal: controller.signal })');
   const gate = source.indexOf('await scholarlyResilience.execute(provider');
   assert.ok(lookup >= 0 && gate > lookup);
   assert.match(source.slice(lookup, gate), /cache: 'SHARED_HIT'/);
