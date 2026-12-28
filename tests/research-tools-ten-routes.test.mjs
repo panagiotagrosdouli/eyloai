@@ -36,6 +36,16 @@ test('private briefing does not read or write an unscoped localStorage key', () 
   assert.match(source, /writePrivateResearchCache\(sessionStorage, 'executive-briefing', currentUser\.id/);
 });
 
+test('Executive Briefing remains reachable when AI is unavailable because it has a records-only fallback', () => {
+  assert.match(app, /path="\/briefing" element=\{<PlanGate minimum="pro"><ExecutiveBriefing \/><\/PlanGate>\}/);
+  assert.doesNotMatch(app, /path="\/briefing" element=\{<AiTool minimum="pro"><ExecutiveBriefing \/><\/AiTool>\}/);
+});
+
+test('Research Landscape remains reachable for real source retrieval when optional AI synthesis is unavailable', () => {
+  assert.match(app, /path="\/labs\/research-landscape" element=\{<PlanGate minimum="pro"><ResearchBattlefield \/><\/PlanGate>\}/);
+  assert.doesNotMatch(app, /path="\/labs\/research-landscape" element=\{<AiTool minimum="pro"><ResearchBattlefield \/><\/AiTool>\}/);
+});
+
 test('Radar saves only after a canonical owner-scoped duplicate check and reports failures', () => {
   const source = read('pages/OpportunityRadar.jsx');
   assert.match(source, /pendingSaves\.current\.has\(key\)/);
