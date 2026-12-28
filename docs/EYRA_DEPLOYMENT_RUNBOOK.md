@@ -5,7 +5,9 @@
 - `VITE_SUPABASE_URL`: explicit HTTPS Supabase project URL.
 - `SUPABASE_PUBLISHABLE_KEY` (or supported anon-key alias): public key for the configured project.
 - `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`: required by existing EYRA usage reservation and quota RPC path; never send this key to the browser.
-- `OPENAI_API_KEY`: server-only Responses API key.
+- `EYRA_AI_PROVIDER`: explicit `openai`, `gateway`, or local `ollama` selection; a key alone never enables EYRA.
+- `OPENAI_API_KEY`: server-only Responses API key when `EYRA_AI_PROVIDER=openai`.
+- `AI_GATEWAY_API_KEY` or Vercel OIDC: server-side Gateway credential when `EYRA_AI_PROVIDER=gateway`.
 - Optional `OPENAI_MODEL`; otherwise the existing default is used.
 - Stripe secrets and price IDs are required for billing entitlement enforcement; without complete billing configuration, the existing code treats EYRA as free tier.
 
