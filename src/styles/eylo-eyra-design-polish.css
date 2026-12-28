@@ -1,0 +1,214 @@
+/* EYLO + EYRA design system polish.
+   Keeps the existing palette and component contracts while making public and
+   private surfaces feel like one product. */
+:root {
+  --eylo-polish-radius: 1.25rem;
+  --eylo-polish-shadow: 0 24px 70px -46px hsl(var(--foreground) / .48);
+  --eylo-polish-shadow-hover: 0 28px 76px -40px hsl(var(--foreground) / .62);
+  --eylo-polish-blue: #24aaf3;
+}
+
+.eylo-company {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--company-tint) 62%, transparent), transparent 30rem),
+    var(--company-surface);
+}
+
+.eylo-company > header {
+  background: color-mix(in srgb, var(--company-surface) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: 0 12px 30px -28px var(--company-ink);
+}
+
+.eylo-company .company-brand {
+  transition: transform 180ms ease, filter 180ms ease;
+}
+.eylo-company .company-brand:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--eylo-polish-blue) 30%, transparent));
+}
+
+.premium-landing .premium-landing-hero {
+  position: relative;
+  background:
+    radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--company-tint) 82%, transparent), transparent 30rem),
+    linear-gradient(135deg, var(--company-surface) 0%, var(--company-soft) 100%);
+}
+.premium-landing .premium-landing-hero::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  opacity: .24;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--company-border) 52%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--company-border) 52%, transparent) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  mask-image: linear-gradient(90deg, black, transparent 72%);
+}
+.premium-landing .premium-landing-hero > div {
+  position: relative;
+  z-index: 1;
+}
+.premium-landing .premium-landing-hero h1 {
+  text-wrap: balance;
+}
+.premium-landing .eylo-landing-search > div {
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--company-surface) 88%, transparent);
+  box-shadow: var(--eylo-polish-shadow);
+  backdrop-filter: blur(14px);
+}
+.premium-landing .eylo-landing-search > div:focus-within {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--company-action) 14%, transparent), var(--eylo-polish-shadow);
+}
+.premium-landing .premium-landing-preview {
+  border-color: color-mix(in srgb, var(--company-border) 82%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--company-surface) 86%, transparent), color-mix(in srgb, var(--company-soft) 82%, transparent));
+  box-shadow: var(--eylo-polish-shadow);
+  backdrop-filter: blur(16px);
+}
+.premium-landing .premium-landing-preview figure > div.relative.overflow-hidden {
+  border: 1px solid color-mix(in srgb, var(--company-border) 78%, transparent);
+  box-shadow: 0 24px 54px -38px var(--company-ink);
+}
+.premium-landing .eylo-landing-actions > a,
+.premium-landing .eylo-landing-feature,
+.premium-landing #ecosystem a.group,
+.premium-landing #getting-started details {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.premium-landing .eylo-landing-actions > a:not(.company-primary):hover,
+.premium-landing .eylo-landing-feature:hover,
+.premium-landing #ecosystem a.group:hover,
+.premium-landing #getting-started details:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--company-action) 48%, var(--company-border));
+  box-shadow: var(--eylo-polish-shadow-hover);
+}
+.premium-landing #how-it-works > div {
+  border: 1px solid color-mix(in srgb, var(--company-action) 30%, transparent);
+  box-shadow: 0 28px 70px -42px var(--company-ink);
+}
+.premium-landing section[aria-label="Global research discovery"] {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--company-soft) 90%, transparent), var(--company-surface));
+}
+
+.eyra-agent-modal-backdrop {
+  background: hsl(222 45% 4% / .72) !important;
+  backdrop-filter: blur(18px) saturate(1.15) !important;
+}
+.eyra-agent-modal {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, hsl(var(--primary)) 30%, hsl(var(--border))) !important;
+  border-radius: 1.5rem !important;
+  background:
+    radial-gradient(circle at 92% 0%, hsl(var(--primary) / .13), transparent 19rem),
+    hsl(var(--background));
+  box-shadow:
+    0 0 0 1px hsl(var(--primary) / .07),
+    0 32px 100px -38px hsl(222 45% 4% / .82),
+    0 0 90px -44px hsl(var(--primary) / .55) !important;
+}
+.eyra-agent-modal::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  pointer-events: none;
+  border-radius: 1.5rem 1.5rem 0 0;
+  content: "";
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)), hsl(var(--primary)));
+  opacity: .9;
+}
+.eyra-agent-header {
+  min-height: 4.5rem;
+  padding-inline: clamp(1rem, 3vw, 1.5rem) !important;
+  background: hsl(var(--card) / .72);
+  backdrop-filter: blur(16px);
+}
+.eyra-agent-header > div:first-child {
+  box-shadow: 0 10px 24px -16px hsl(var(--primary) / .85);
+}
+.eyra-agent-modal .eyra-agent-panel-body {
+  scrollbar-color: hsl(var(--primary) / .45) transparent;
+}
+.eyra-agent-modal .eyra-agent-panel-body > div {
+  border-color: hsl(var(--border) / .64);
+}
+.eyra-agent-modal [class*="rounded-xl"][class*="border"] {
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.eyra-agent-modal [class*="rounded-xl"][class*="border"]:hover {
+  border-color: hsl(var(--primary) / .42);
+  box-shadow: 0 12px 32px -26px hsl(var(--primary) / .75);
+}
+.eyra-agent-modal textarea,
+.eyra-agent-modal input {
+  border-radius: .9rem;
+  background: hsl(var(--card) / .7);
+}
+.eyra-agent-modal textarea:focus,
+.eyra-agent-modal input:focus {
+  outline: 0;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 4px hsl(var(--ring) / .14);
+}
+.eyra-agent-modal .eyra-agent-result {
+  border: 1px solid hsl(var(--primary) / .24);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, hsl(var(--card)), hsl(var(--secondary) / .5));
+  box-shadow: 0 20px 46px -38px hsl(var(--foreground) / .72);
+}
+.eyra-agent-modal :is(button, a, textarea, input):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px hsl(var(--ring) / .14);
+}
+
+.eyra-gradient {
+  background:
+    radial-gradient(circle at 25% 20%, hsl(var(--accent) / .9), transparent 48%),
+    linear-gradient(135deg, hsl(var(--primary)), hsl(252 85% 65%));
+  box-shadow: 0 10px 22px -14px hsl(var(--primary) / .95);
+}
+
+@media (max-width: 640px) {
+  .eylo-company > header {
+    backdrop-filter: blur(14px);
+  }
+  .premium-landing .premium-landing-hero::before {
+    background-size: 3rem 3rem;
+    mask-image: linear-gradient(180deg, black, transparent 75%);
+  }
+  .eyra-agent-modal-backdrop {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .eyra-agent-modal {
+    max-height: 94dvh !important;
+    border-radius: 1.5rem 1.5rem 0 0 !important;
+  }
+  .eyra-agent-modal::before {
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eylo-company .company-brand,
+  .premium-landing .eylo-landing-actions > a,
+  .premium-landing .eylo-landing-feature,
+  .premium-landing #ecosystem a.group,
+  .premium-landing #getting-started details,
+  .eyra-agent-modal [class*="rounded-xl"][class*="border"] {
+    transition: none;
+  }
+  .premium-landing .eylo-landing-actions > a:hover,
+  .premium-landing .eylo-landing-feature:hover,
+  .premium-landing #ecosystem a.group:hover,
+  .premium-landing #getting-started details:hover {
+    transform: none;
+  }
+}
