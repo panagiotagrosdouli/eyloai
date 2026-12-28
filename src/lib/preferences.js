@@ -1,5 +1,6 @@
 import { applyTheme } from './theme.js';
 import { DEFAULT_MONITORING_NOTIFICATION_PREFERENCES, normalizeMonitoringNotificationPreferences } from './notification-preferences.mjs';
+import { resolveInterfaceLocale } from './interface-locale.mjs';
 
 export const DEFAULT_PREFERENCES = {
   language: 'en',
@@ -45,9 +46,18 @@ function normalize(raw = {}) {
     ? raw.accessibility.filter(Boolean)
     : [];
 
+  // Respect an explicit saved choice. For a first visit, use the browser's
+  // language when it is one of the reviewed EYLO interface locales; otherwise
+  // keep the stable English default.
+  const browserLanguage = typeof navigator !== 'undefined' ? navigator.language : '';
+  const language = typeof raw.language === 'string' && raw.language.trim()
+    ? raw.language
+    : resolveInterfaceLocale(browserLanguage);
+
   return {
     ...DEFAULT_PREFERENCES,
     ...raw,
+    language,
     accessibility,
     notifications_by_type: normalizeMonitoringNotificationPreferences(raw.notifications_by_type),
   };
