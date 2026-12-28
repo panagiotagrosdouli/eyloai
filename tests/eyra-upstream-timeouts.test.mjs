@@ -4,11 +4,13 @@ import handler from '../api/eyra.js';
 
 const previousFetch = globalThis.fetch;
 const previousOpenAIKey = process.env.OPENAI_API_KEY;
+const previousProvider = process.env.EYRA_AI_PROVIDER;
 const previousSupabaseUrl = process.env.VITE_SUPABASE_URL;
 const previousServerSupabaseUrl = process.env.SUPABASE_URL;
 const previousPublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
 process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
+process.env.EYRA_AI_PROVIDER = 'openai';
 const previousServerKeys = {
   SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -27,6 +29,8 @@ after(() => {
   globalThis.fetch = previousFetch;
   if (previousOpenAIKey === undefined) delete process.env.OPENAI_API_KEY;
   else process.env.OPENAI_API_KEY = previousOpenAIKey;
+  if (previousProvider === undefined) delete process.env.EYRA_AI_PROVIDER;
+  else process.env.EYRA_AI_PROVIDER = previousProvider;
   if (previousSupabaseUrl === undefined) delete process.env.VITE_SUPABASE_URL;
   else process.env.VITE_SUPABASE_URL = previousSupabaseUrl;
   if (previousServerSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
