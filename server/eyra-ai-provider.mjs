@@ -11,29 +11,16 @@ export function resolveEyraAiProvider(env = process.env) {
     ? env.EYRA_AI_PROVIDER.trim().toLowerCase()
     : '';
 
-  // Preserve existing deployments that already configure OPENAI_API_KEY.
-  // A configured key is explicit legacy opt-in; new deployments should set
-  // EYRA_AI_PROVIDER explicitly. Never fall back from an explicit provider.
-  if (!provider) {
-    const credential = gatewayCredential(env);
-    if (credential) {
-      return {
-        provider: 'gateway',
-        apiKey: credential,
-        baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
-        model: env.AI_GATEWAY_MODEL || 'vercel/auto',
-        publicOrMetered: true,
-      };
-    }
-    return env.OPENAI_API_KEY
-      ? { provider: 'openai', apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
-      : { provider: 'none' };
-  }
+  // Provider choice is an explicit operator decision. A key by itself must
+  // never select a metered provider or make an incomplete deployment appear
+  // ready. This is intentionally fail-closed for old environments too.
+  if (!provider) return { provider: 'none' };
   if (provider === 'gateway' || provider === 'ai-gateway') {
     const credential = gatewayCredential(env);
     return credential ? {
         provider: 'gateway',
         apiKey: credential,
+        configured: true,
         baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
         model: env.AI_GATEWAY_MODEL || 'vercel/auto',
         publicOrMetered: true,
@@ -45,13 +32,15 @@ export function resolveEyraAiProvider(env = process.env) {
       };
   }
   if (provider === 'openai') {
-    return env.OPENAI_API_KEY
-      ? { provider: 'openai', apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
+    const apiKey = typeof env.OPENAI_API_KEY === 'string' ? env.OPENAI_API_KEY.trim() : '';
+    return apiKey
+      ? { provider: 'openai', apiKey, configured: true, model: env.OPENAI_MODEL || 'gpt-5.6', publicOrMetered: true }
       : { provider: 'openai', configured: false, publicOrMetered: true };
   }
   if (provider === 'ollama') {
     return {
       provider: 'ollama',
+      configured: true,
       baseUrl: (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, ''),
       model: env.OLLAMA_MODEL || 'qwen2.5',
       publicOrMetered: false,
@@ -99,6 +88,57 @@ function ollamaTools(body) {
   }));
 }
 
+function ollamaResponseStream(body) {
+  if (!body?.getReader) throw new Error('OLLAMA_STREAM_UNAVAILABLE');
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = '';
+  let outputText = '';
+  let completed = false;
+  const event = value => encoder.encode(`data: ${JSON.stringify(value)}\n\n`);
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        while (!completed) {
+          const next = await reader.read();
+          buffer += decoder.decode(next.value || new Uint8Array(), { stream: !next.done });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const item = JSON.parse(line);
+            if (item.error) throw new Error('OLLAMA_STREAM_FAILED');
+            const delta = typeof item.message?.content === 'string' ? item.message.content : '';
+            if (delta) {
+              outputText += delta;
+              controller.enqueue(event({ type: 'response.output_text.delta', delta }));
+            }
+            if (item.done === true) {
+              completed = true;
+              controller.enqueue(event({
+                type: 'response.completed',
+                response: {
+                  id: item.id || `ollama-${Date.now()}`,
+                  status: 'completed',
+                  model: item.model,
+                  output: outputText ? [{ type: 'message', content: [{ type: 'output_text', text: outputText }] }] : [],
+                },
+              }));
+              controller.close();
+              return;
+            }
+          }
+          if (next.done) throw new Error('OLLAMA_STREAM_INCOMPLETE');
+        }
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) { return reader.cancel(reason); },
+  });
+}
+
 export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env }) {
   const provider = resolveEyraAiProvider(env);
   if (provider.provider === 'openai') {
@@ -119,7 +159,7 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
   const payload = {
     model: provider.model,
     messages: ollamaMessages(requestBody),
-    stream: false,
+    stream: requestBody.stream === true,
   };
   const tools = ollamaTools(requestBody);
   if (tools) payload.tools = tools;
@@ -138,6 +178,15 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
       headers: upstream.headers,
       body: upstream.body,
       json: async () => ({ error: { code: 'OLLAMA_UPSTREAM_ERROR' } }),
+    };
+  }
+  if (requestBody.stream === true) {
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/event-stream' }),
+      body: ollamaResponseStream(upstream.body),
+      json: async () => { throw new Error('OLLAMA_STREAM_JSON_UNAVAILABLE'); },
     };
   }
   const data = await upstream.json();
