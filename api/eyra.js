@@ -75,6 +75,9 @@ export default async function handler(request, response) {
     }
 
     const aiProvider = resolveEyraAiProvider(process.env);
+    if (aiProvider.provider === 'ollama' && !aiProvider.configured) {
+      return response.status(503).json({ error: 'Use a local Ollama server or choose an explicit hosted provider.', code: 'AI_PROVIDER_NOT_CONFIGURED' });
+    }
     if (aiProvider.provider === 'none') {
       return response.status(503).json({ error: 'EYRA AI provider is not configured.', code: 'AI_PROVIDER_NOT_CONFIGURED' });
     }

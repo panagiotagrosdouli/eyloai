@@ -189,7 +189,7 @@
         "staging"
       ],
       "required": false,
-      "description": "Explicit EYRA provider selection: ollama or openai. Defaults to none; never silently falls back to a paid provider."
+      "description": "Explicit EYRA provider selection: gateway, ollama or openai. Without a selection EYRA stays disabled."
     },
     {
       "name": "OLLAMA_BASE_URL",
