@@ -63,3 +63,22 @@ test('structured research uses explicit local inference with schema and bounded 
     } });
   assert.deepEqual(result, { answer: 'uncertain' });
 });
+
+test('structured research keeps the explicitly selected Gateway across both resolver calls', async t => {
+  const prior = process.env;
+  process.env = { EYRA_AI_PROVIDER: 'gateway', VERCEL: '1' };
+  t.after(() => { process.env = prior; });
+  let calls = 0;
+  const result = await structuredResponse({
+    requestHeaders: { 'x-vercel-oidc-token': 'synthetic-runtime-token' },
+    schema: { type: 'object' }, input: 'fixture',
+    fetcher: async (url, options) => {
+      calls++;
+      assert.equal(url, 'https://ai-gateway.vercel.sh/v1/responses');
+      assert.equal(options.headers.authorization, 'Bearer synthetic-runtime-token');
+      return Response.json({ output_text: '{"confidence":"unknown"}' });
+    },
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(result, { confidence: 'unknown' });
+});
