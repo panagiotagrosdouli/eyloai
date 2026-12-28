@@ -618,7 +618,18 @@ try {
     false,
     "theme remains usable without storage",
   );
+  await blockedStoragePage.getByRole("combobox", { name: "Language" }).selectOption("el");
+  await blockedStoragePage.getByText("Η επιλογή ισχύει μόνο σε αυτή τη σελίδα.").waitFor();
   await blockedStoragePage.close();
+  await page.goto(base);
+  await page.getByRole("combobox", { name: "Language" }).selectOption("el");
+  await page.getByRole("searchbox", { name: "Τι ερευνάς;" }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { level: 1, name: /Η έρευνά σου/ }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("eylo_prefs")).notifications_browser), true);
+  await page.getByRole("combobox", { name: "Γλώσσα" }).selectOption("en");
+  await page.getByRole("heading", { level: 1, name: /Your research/ }).waitFor();
   assert.deepEqual(badAssets, [], "all brand/build assets load under /eyloai/");
   assert.deepEqual(errors, [], "no uncaught browser errors");
   console.log(

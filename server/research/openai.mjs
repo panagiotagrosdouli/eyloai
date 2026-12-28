@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { resolveEyraAiProvider } from '../eyra-ai-provider.mjs';
+import { resolveEyraAiProvider, requestEyraAiProvider } from '../eyra-ai-provider.mjs';
 
 export class ResearchAiError extends Error {
   constructor(message, status = 0) {
@@ -21,28 +21,18 @@ function extractOutputText(payload) {
 export async function structuredResponse({ name, schema, instructions, input, maxOutputTokens = 3000, fetcher = globalThis.fetch, requestHeaders } = {}) {
   const provider = resolveEyraAiProvider(process.env, { requestHeaders });
   if (provider.provider === 'invalid') throw new ResearchAiError('EYRA AI provider configuration is invalid.', 503);
-  if (provider.provider !== 'openai' && provider.provider !== 'gateway') {
-    throw new ResearchAiError(
-      provider.provider === 'none'
-        ? 'EYRA_AI_PROVIDER is not configured; choose an explicit provider before adding credentials.'
-        : 'The configured EYRA provider does not support structured research responses.',
-      503,
-    );
+  if (provider.provider === 'none') {
+    throw new ResearchAiError('EYRA_AI_PROVIDER is not configured. Choose an explicit provider before adding credentials.', 503);
   }
-  if (!provider.apiKey) {
+  if (provider.provider === 'ollama' && !provider.configured) throw new ResearchAiError('Local Ollama is unavailable.', 503);
+  if (provider.publicOrMetered && !provider.apiKey) {
     throw new ResearchAiError(
       provider.provider === 'gateway' ? 'AI Gateway credentials are not configured.' : 'OPENAI_API_KEY is not configured.',
       503,
     );
   }
-  const endpoint = provider.provider === 'gateway'
-    ? `${provider.baseUrl}/responses`
-    : 'https://api.openai.com/v1/responses';
-  const response = await fetcher(endpoint, {
-    method: 'POST',
-    headers: { authorization: 'Bearer ' + provider.apiKey, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: provider.model || process.env.OPENAI_MODEL || 'gpt-5.6',
+  const requestBody = {
+      model: provider.model,
       instructions,
       input,
       max_output_tokens: maxOutputTokens,
@@ -54,11 +44,22 @@ export async function structuredResponse({ name, schema, instructions, input, ma
           schema,
         },
       },
-    }),
+  };
+  const response = await requestEyraAiProvider({
+    fetcher, requestBody, requestHeaders,
+    providerRequest: {
+      method: 'POST',
+      headers: { ...(provider.apiKey ? { authorization: 'Bearer ' + provider.apiKey } : {}), 'content-type': 'application/json' },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(30_000),
+    },
   });
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
+    throw new ResearchAiError('Structured research response failed.', response.status);
+  }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ResearchAiError(body?.error?.message || 'OpenAI structured response failed.', response.status);
   const text = extractOutputText(body);
   try { return JSON.parse(text); }
-  catch { throw new ResearchAiError('OpenAI returned invalid structured JSON.', 502); }
+  catch { throw new ResearchAiError('The provider returned invalid structured JSON.', 502); }
 }

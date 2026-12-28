@@ -1,3 +1,5 @@
+import { readBoundedScholarlyResponse } from '../src/lib/discovery-response-limit.mjs';
+
 const HTTPS_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function headerValue(headers, name) {
@@ -52,10 +54,19 @@ export function resolveEyraAiProvider(env = process.env, options = {}) {
       : { provider: 'openai', configured: false, publicOrMetered: true };
   }
   if (provider === 'ollama') {
+    const baseUrl = (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
+    try {
+      const url = new URL(baseUrl);
+      if (!['http:', 'https:'].includes(url.protocol) || !HTTPS_LOCAL_HOSTS.has(url.hostname)
+        || url.username || url.password || url.search || url.hash || url.pathname !== '/'
+        || ['production', 'preview'].includes(env.VERCEL_ENV)) throw new Error();
+    } catch {
+      return { provider: 'ollama', configured: false, publicOrMetered: false };
+    }
     return {
       provider: 'ollama',
       configured: true,
-      baseUrl: (env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, ''),
+      baseUrl,
       model: env.OLLAMA_MODEL || 'qwen2.5',
       publicOrMetered: false,
     };
@@ -102,6 +113,25 @@ function ollamaTools(body) {
   }));
 }
 
+function ollamaOutput(messageInput) {
+  const message = messageInput;
+  const output = [];
+  if (typeof message.content === 'string' && message.content) {
+    output.push({ type: 'message', content: [{ type: 'output_text', text: message.content }] });
+  }
+  for (const [index, call] of (Array.isArray(message.tool_calls) ? message.tool_calls : []).entries()) {
+    output.push({
+      type: 'function_call',
+      call_id: call.id || `ollama_${index}`,
+      name: call.function?.name,
+      arguments: typeof call.function?.arguments === 'string'
+        ? call.function.arguments
+        : JSON.stringify(call.function?.arguments || {}),
+    });
+  }
+  return output;
+}
+
 function ollamaResponseStream(body) {
   if (!body?.getReader) throw new Error('OLLAMA_STREAM_UNAVAILABLE');
   const reader = body.getReader();
@@ -109,6 +139,8 @@ function ollamaResponseStream(body) {
   const encoder = new TextEncoder();
   let buffer = '';
   let outputText = '';
+  const toolCalls = [];
+  let bytes = 0;
   let completed = false;
   const event = value => encoder.encode(`data: ${JSON.stringify(value)}\n\n`);
   return new ReadableStream({
@@ -116,12 +148,23 @@ function ollamaResponseStream(body) {
       try {
         while (!completed) {
           const next = await reader.read();
+          if (completed) return;
+          bytes += next.value?.byteLength || 0;
+          if (bytes > 2 * 1024 * 1024) throw new Error('OLLAMA_STREAM_LIMIT');
           buffer += decoder.decode(next.value || new Uint8Array(), { stream: !next.done });
+          if (next.done && buffer.trim()) buffer += '\n';
           const lines = buffer.split('\n');
           buffer = lines.pop() || '';
           for (const line of lines) {
             if (!line.trim()) continue;
-            const item = JSON.parse(line);
+            let item;
+            try { item = JSON.parse(line); } catch { throw new Error('OLLAMA_STREAM_INVALID'); }
+            if (Array.isArray(item?.message?.tool_calls)) {
+              for (const call of item.message.tool_calls) {
+                if (toolCalls.length >= 32) throw new Error('OLLAMA_STREAM_LIMIT');
+                toolCalls.push(call);
+              }
+            }
             if (item.error) throw new Error('OLLAMA_STREAM_FAILED');
             const delta = typeof item.message?.content === 'string' ? item.message.content : '';
             if (delta) {
@@ -136,55 +179,58 @@ function ollamaResponseStream(body) {
                   id: item.id || `ollama-${Date.now()}`,
                   status: 'completed',
                   model: item.model,
-                  output: outputText ? [{ type: 'message', content: [{ type: 'output_text', text: outputText }] }] : [],
+                  output: ollamaOutput({ content: outputText, tool_calls: toolCalls }),
                 },
               }));
               controller.close();
+              void reader.cancel().catch(() => {});
               return;
             }
           }
+          if (controller.desiredSize <= 0) return;
           if (next.done) throw new Error('OLLAMA_STREAM_INCOMPLETE');
         }
       } catch (error) {
+        if (completed) return;
+        completed = true;
+        void reader.cancel().catch(() => {});
         controller.error(error);
       }
     },
-    cancel(reason) { return reader.cancel(reason); },
+    cancel(reason) { completed = true; return reader.cancel(reason); },
   });
 }
 
-/** @param {{ providerRequest?: any, requestBody?: any, env?: NodeJS.ProcessEnv, requestHeaders?: any }} options */
-export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env, requestHeaders } = {}) {
+/** @param {{ providerRequest?: any, requestBody?: any, env?: NodeJS.ProcessEnv, requestHeaders?: any, fetcher?: typeof fetch }} options */
+export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env, requestHeaders, fetcher = globalThis.fetch } = {}) {
   const provider = resolveEyraAiProvider(env, { requestHeaders });
   if (provider.provider === 'openai') {
     if (!provider.configured && !provider.apiKey) throw new Error('OPENAI_NOT_CONFIGURED');
-    return fetch('https://api.openai.com/v1/responses', providerRequest);
+    return fetcher('https://api.openai.com/v1/responses', providerRequest);
   }
   if (provider.provider === 'gateway') {
     if (!provider.configured && !provider.apiKey) throw new Error('AI_GATEWAY_NOT_CONFIGURED');
-    return fetch(`${provider.baseUrl}/responses`, providerRequest);
+    return fetcher(`${provider.baseUrl}/responses`, providerRequest);
   }
   if (provider.provider !== 'ollama') throw new Error(provider.provider === 'invalid' ? 'AI_PROVIDER_INVALID' : 'AI_PROVIDER_NOT_CONFIGURED');
 
-  let origin;
-  try { origin = new URL(provider.baseUrl); } catch { throw new Error('OLLAMA_BASE_URL_INVALID'); }
-  if (origin.protocol !== 'http:' && origin.protocol !== 'https:') throw new Error('OLLAMA_BASE_URL_INVALID');
-  if (origin.protocol === 'http:' && !HTTPS_LOCAL_HOSTS.has(origin.hostname)) throw new Error('OLLAMA_REMOTE_HTTP_NOT_ALLOWED');
-
+  if (!provider.configured) throw new Error('OLLAMA_BASE_URL_INVALID');
   const payload = {
     model: provider.model,
     messages: ollamaMessages(requestBody),
     stream: requestBody.stream === true,
+    options: { num_predict: Math.min(4096, Math.max(1, Math.trunc(Number(requestBody.max_output_tokens) || 4096))) },
   };
   const tools = ollamaTools(requestBody);
   if (tools) payload.tools = tools;
   if (requestBody.text?.format?.type === 'json_schema') payload.format = requestBody.text.format.schema;
 
-  const upstream = await fetch(`${provider.baseUrl}/api/chat`, {
+  const upstream = await fetcher(`${provider.baseUrl}/api/chat`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
     signal: providerRequest.signal,
+    redirect: 'error',
   });
   if (!upstream.ok) {
     return {
@@ -204,22 +250,16 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
       json: async () => { throw new Error('OLLAMA_STREAM_JSON_UNAVAILABLE'); },
     };
   }
-  const data = await upstream.json();
-  const message = data?.message || {};
-  const output = [];
-  if (typeof message.content === 'string' && message.content) {
-    output.push({ type: 'message', content: [{ type: 'output_text', text: message.content }] });
+  let data;
+  try {
+    const bytes = await readBoundedScholarlyResponse(upstream, 2 * 1024 * 1024, providerRequest.signal);
+    data = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    providerRequest.signal?.throwIfAborted();
+    throw new Error('OLLAMA_INVALID_RESPONSE');
   }
-  for (const [index, call] of (Array.isArray(message.tool_calls) ? message.tool_calls : []).entries()) {
-    output.push({
-      type: 'function_call',
-      call_id: call.id || `ollama_${index}`,
-      name: call.function?.name,
-      arguments: typeof call.function?.arguments === 'string'
-        ? call.function.arguments
-        : JSON.stringify(call.function?.arguments || {}),
-    });
-  }
+  if (!data?.message || data.error || data.done === false) throw new Error('OLLAMA_INVALID_RESPONSE');
+  const output = ollamaOutput(data?.message || {});
   const normalized = {
     id: data?.id || `ollama-${Date.now()}`,
     status: 'completed',

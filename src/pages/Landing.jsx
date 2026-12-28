@@ -17,6 +17,9 @@ import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 import ThemeToggle from "@/components/marketing/ThemeToggle";
 import { useAuth } from "@/lib/AuthContext";
 import { publicWorkspaceHref } from "@/lib/public-workspace-journey.mjs";
+import { useInterfaceLocale } from "@/hooks/useInterfaceLocale";
+import { saveInterfaceLocale } from "@/lib/interface-locale.mjs";
+import { landingCopy } from "@/lib/landing-copy.mjs";
 import "./landing.css";
 
 const audiences = [
@@ -61,6 +64,10 @@ const tag =
 
 export default function Landing() {
   const navigate = useNavigate();
+  const { locale } = useInterfaceLocale();
+  const [temporaryLanguage, setTemporaryLanguage] = useState(null);
+  const language = temporaryLanguage || (locale === "el" ? "el" : "en");
+  const copy = text => landingCopy(language, text);
   const { status } = useAuth();
   const signedIn = status === "authenticated";
   const [researchQuery, setResearchQuery] = useState("");
@@ -78,12 +85,12 @@ export default function Landing() {
     return () => window.removeEventListener("keydown", escape);
   }, [menuOpen]);
   return (
-    <div className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
+    <div lang={language} className="eylo-company premium-landing min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--company-surface)] focus:px-4 focus:py-3 focus:shadow-lg"
       >
-        Skip to content
+        {copy("Skip to content")}
       </a>
       <header className="sticky top-0 z-50 border-b border-[var(--company-border)] bg-[var(--company-surface)]">
         <div className="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-3 px-5 sm:px-9 lg:px-16">
@@ -101,11 +108,11 @@ export default function Landing() {
             aria-label="Company navigation"
             className="hidden items-center gap-6 text-[13px] font-medium text-[var(--company-muted)] xl:flex"
           >
-            <a href="#ecosystem">Products</a>
-            <Link to="/discover">Research</Link>
-            <Link to="/careers">Opportunities</Link>
-            <Link to="/company">Company</Link>
-            <Link to="/plans">Pricing</Link>
+            <a href="#ecosystem">{copy("Products")}</a>
+            <Link to="/discover">{copy("Research")}</Link>
+            <Link to="/careers">{copy("Opportunities")}</Link>
+            <Link to="/company">{copy("Company")}</Link>
+            <Link to="/plans">{copy("Pricing")}</Link>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
@@ -113,18 +120,18 @@ export default function Landing() {
               to="/login"
               className="hidden min-h-10 items-center px-3 text-[13px] font-medium sm:inline-flex"
             >
-              Log in
+              {copy("Log in")}
             </Link>
             <Link
               to="/register"
               className="hidden min-h-10 items-center gap-2 rounded-xl company-primary px-3 text-xs font-semibold text-white transition sm:inline-flex sm:px-5 sm:text-[13px]"
             >
-              Get started <ArrowUpRight size={15} aria-hidden="true" />
+              {copy("Get started")} <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
             <button
               type="button"
               ref={menuButton}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-label={copy(menuOpen ? "Close menu" : "Open menu")}
               aria-expanded={menuOpen}
               aria-controls="company-mobile-nav"
               onClick={() => setMenuOpen((value) => !value)}
@@ -144,20 +151,32 @@ export default function Landing() {
           hidden={!menuOpen}
           className={`${menuOpen ? "grid" : "hidden"} eylo-public-mobile-nav max-h-[65dvh] overflow-y-auto overscroll-contain gap-1 border-t border-[var(--company-border)] bg-[var(--company-surface)] px-5 py-4 text-sm font-medium xl:hidden`}
         >
-          <a href="#ecosystem" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Products</a>
-          <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Research</Link>
-          <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Opportunities</Link>
-          <Link to="/company" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Company</Link>
-          <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Pricing</Link>
-          <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Log in</Link>
-          <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Get started</Link>
-          <Link to={signedIn ? "/home?eyra=open" : "/register?from=%2Fhome%3Feyra%3Dopen"} onClick={() => setMenuOpen(false)} className="rounded-lg p-3">Open EYRA</Link>
+          <a href="#ecosystem" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Products")}</a>
+          <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Research")}</Link>
+          <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Opportunities")}</Link>
+          <Link to="/company" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Company")}</Link>
+          <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Pricing")}</Link>
+          <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Log in")}</Link>
+          <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Get started")}</Link>
+          <Link to={signedIn ? "/home?eyra=open" : "/register?from=%2Fhome%3Feyra%3Dopen"} onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Open EYRA")}</Link>
         </nav>
       </header>
       <aside aria-label="Public beta status" className="border-b border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-3 text-sm text-[var(--company-muted)] sm:px-9 lg:px-16">
         <div className="mx-auto flex max-w-[1480px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <p><strong className="text-[var(--company-ink)]">EYLO Public Beta.</strong> Features and provider availability vary; some workflows are under review.</p>
-          <Link to="/company/vision" className="font-semibold underline underline-offset-4">Read scope and limitations</Link>
+          <label className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold">
+            {language === "el" ? "Γλώσσα" : "Language"}
+            <select className="min-h-11 rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] px-2 focus-visible:outline-2" value={language}
+              onChange={event => {
+                const next = event.target.value;
+                setTemporaryLanguage(saveInterfaceLocale(next) ? null : next);
+              }}>
+              <option value="en">English</option>
+              <option value="el">Ελληνικά</option>
+            </select>
+          </label>
+          {temporaryLanguage && <span role="status">{language === "el" ? "Η επιλογή ισχύει μόνο σε αυτή τη σελίδα." : "Language applies to this page only."}</span>}
+          <p><strong className="text-[var(--company-ink)]">{copy("EYLO Public Beta.")}</strong> {copy("Features and provider availability vary; some workflows are under review.")}</p>
+          <Link to="/company/vision" className="font-semibold underline underline-offset-4">{copy("Read scope and limitations")}</Link>
         </div>
       </aside>
       <main id="main-content" tabIndex={-1}>
@@ -165,39 +184,41 @@ export default function Landing() {
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:min-h-[480px] lg:grid-cols-[.98fr_1.02fr] lg:gap-12 lg:px-16 lg:pb-12 lg:pt-12">
             <div className="relative z-10">
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--company-border)] bg-[var(--company-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--company-muted)]">
-                RESEARCH · AI · PROJECTS
+                {copy("RESEARCH · AI · PROJECTS")}
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
-                Your research,
+                {copy("Your research,")}
                 <br />
-                all in one place
+                {copy("all in one place")}
                 <span className="text-[#24AAF3]" aria-hidden="true">.</span>
               </h1>
               <p className="mt-4 max-w-[540px] text-base leading-[1.6] text-[var(--company-muted)] sm:text-xl">
-                Find papers. Connect ideas. Move research forward.
+                {copy("Find papers. Connect ideas. Move research forward.")}
               </p>
               <p className="mt-2 max-w-[540px] text-sm leading-6 text-[var(--company-muted)]">
-                Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.
+                {copy("Discover research with original sources, think with EYRA and turn your evidence into a project you can keep building.")}
               </p>
               <form className="eylo-landing-search mt-7" role="search" onSubmit={(event) => { event.preventDefault(); const q = researchQuery.trim(); if (q) navigate("/discover?q=" + encodeURIComponent(q)); }}>
-                <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">What are you researching?</label>
+                <label htmlFor="landing-research-query" className="mb-2 block text-sm font-semibold">{copy("What are you researching?")}</label>
                 <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-2">
-                  <input id="landing-research-query" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder="Search papers, topics, questions…" className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
-                  <button type="submit" className={primary}>Search <Search size={16} aria-hidden="true" /></button>
+                  <input id="landing-research-query" aria-describedby="public-query-notice" type="search" required value={researchQuery} onChange={(event) => setResearchQuery(event.target.value)} placeholder={copy("Search papers, topics, questions…")} className="min-h-12 min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--company-ink)]" />
+                  <button type="submit" className={primary}>{copy("Search")} <Search size={16} aria-hidden="true" /></button>
                 </div>
+                <p id="public-query-notice" className="mt-2 text-sm leading-5 text-[var(--company-muted)]">{copy("Use public search terms only. Your query is sent to external research providers.")}</p>
               </form>
-              <p className="mt-2 max-w-xl text-[11px] leading-5 text-[var(--company-muted)]">Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.</p>\n              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
-                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find researchers</Link>
-                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Find opportunities</Link>
-                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Explore products</a>
-                <Link to={publicWorkspaceHref("/home", signedIn)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">Create a workspace</Link>
-                <Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link>
+              <p className="mt-2 max-w-xl text-[11px] leading-5 text-[var(--company-muted)]">{copy("Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.")}</p>
+              <div className="eylo-landing-actions mt-4 flex flex-wrap gap-2">
+                <Link to="/academics" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Find researchers")}</Link>
+                <Link to="/careers" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Find opportunities")}</Link>
+                <a href="#ecosystem" className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Explore products")}</a>
+                <Link to={publicWorkspaceHref("/home", signedIn)} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--company-border)] px-4 text-sm font-semibold">{copy("Create a workspace")}</Link>
+                <Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary}>{copy("Open EYRA")} <ArrowRight size={16} aria-hidden="true" /></Link>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[var(--company-muted)]">
                 {audiences.map(({ label, icon: Icon }) => (
-                  <span key={label} className="inline-flex items-center gap-2">
+                  <span key={copy(label)} className="inline-flex items-center gap-2">
                     <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
-                    {label.replace("For ", "")}
+                    {copy(label).replace("For ", "")}
                   </span>
                 ))}
               </div>
@@ -207,40 +228,40 @@ export default function Landing() {
         </section>
         <section aria-label="Global research discovery" className="border-b border-[var(--company-border)] px-5 py-7 sm:px-9 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-4 md:grid-cols-[1.2fr_1fr_1fr] md:items-center">
-            <div><p className={tag}>Across disciplines and borders</p><h2 className="mt-2 text-xl font-semibold tracking-tight">Find your next research connection.</h2></div>
-            <Link to="/academics" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><UsersRound size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">Discover researchers</strong><span className="text-xs text-[var(--company-muted)]">Explore authors and their research.</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
-            <Link to="/careers" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><GraduationCap size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">Explore opportunities</strong><span className="text-xs text-[var(--company-muted)]">Find academic and research positions.</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
+            <div><p className={tag}>{copy("Across disciplines and borders")}</p><h2 className="mt-2 text-xl font-semibold tracking-tight">{copy("Find your next research connection.")}</h2></div>
+            <Link to="/academics" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><UsersRound size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">{copy("Discover researchers")}</strong><span className="text-xs text-[var(--company-muted)]">{copy("Explore authors and their research.")}</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to="/careers" className="flex min-h-20 items-center gap-3 rounded-xl border border-[var(--company-border)] p-4 hover:bg-[var(--company-soft)]"><GraduationCap size={23} aria-hidden="true" /><span className="flex-1"><strong className="block text-sm">{copy("Explore opportunities")}</strong><span className="text-xs text-[var(--company-muted)]">{copy("Find academic and research positions.")}</span></span><ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
         <ProductIdentityRail />
         <ProductEcosystem />
         <section aria-labelledby="research-integrity-heading" className="px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto max-w-[1350px] border-y border-[var(--company-border)] py-8">
-            <p className={tag}>Research integrity</p>
-            <h2 id="research-integrity-heading" className="mt-2 text-2xl font-semibold tracking-tight">Evidence first. Researcher in control.</h2>
+            <p className={tag}>{copy("Research integrity")}</p>
+            <h2 id="research-integrity-heading" className="mt-2 text-2xl font-semibold tracking-tight">{copy("Evidence first. Researcher in control.")}</h2>
             <div className="mt-6 grid gap-6 md:grid-cols-3">
-              <div><h3 className="font-semibold">Traceable discovery</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Explore publication records and follow available links to original sources.</p><Link to="/discover" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Explore literature <ArrowRight size={15} aria-hidden="true" /></Link></div>
-              <div><h3 className="font-semibold">Transparent analysis</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Inspect your data, choose statistical methods and retain analysis outputs for review.</p><Link to={publicWorkspaceHref("/labs/data", signedIn)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Open Data Lab <ArrowRight size={15} aria-hidden="true" /></Link></div>
-              <div><h3 className="font-semibold">AI with human judgment</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">Use EYRA to support your work, not replace source verification or scientific judgment.</p><Link to="/company/vision" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Scope and limitations <ArrowRight size={15} aria-hidden="true" /></Link></div>
+              <div><h3 className="font-semibold">{copy("Traceable discovery")}</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">{copy("Explore publication records and follow available links to original sources.")}</p><Link to="/discover" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">{copy("Explore literature")} <ArrowRight size={15} aria-hidden="true" /></Link></div>
+              <div><h3 className="font-semibold">{copy("Transparent analysis")}</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">{copy("Inspect your data, choose statistical methods and retain analysis outputs for review.")}</p><Link to={publicWorkspaceHref("/labs/data", signedIn)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">{copy("Open Data Lab")} <ArrowRight size={15} aria-hidden="true" /></Link></div>
+              <div><h3 className="font-semibold">{copy("AI with human judgment")}</h3><p className="mt-2 text-sm leading-6 text-[var(--company-muted)]">{copy("Use EYRA to support your work, not replace source verification or scientific judgment.")}</p><Link to="/company/vision" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold">{copy("Scope and limitations")} <ArrowRight size={15} aria-hidden="true" /></Link></div>
             </div>
           </div>
         </section>
         <section id="how-it-works" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-8 rounded-3xl border border-[var(--company-border)] bg-[var(--company-soft)] p-7 sm:p-12 md:grid-cols-[1.2fr_.8fr] md:items-center">
-            <div><p className={tag}>EYRA · AI assistant</p><h2 className="mt-3 text-[clamp(2rem,4vw,3.5rem)] font-semibold leading-tight tracking-tight">Think further with EYRA.</h2><p className="mt-4 max-w-xl text-base leading-7 text-[var(--company-muted)]">Explore research questions, study with a lesson tutor and review your academic or professional CV. You stay in control of your work.</p><Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary + " mt-6"}>Open EYRA <ArrowRight size={16} aria-hidden="true" /></Link></div>
+            <div><p className={tag}>{copy("EYRA · AI assistant")}</p><h2 className="mt-3 text-[clamp(2rem,4vw,3.5rem)] font-semibold leading-tight tracking-tight">{copy("Think further with EYRA.")}</h2><p className="mt-4 max-w-xl text-base leading-7 text-[var(--company-muted)]">{copy("Explore research questions, study with a lesson tutor and review your academic or professional CV. You stay in control of your work.")}</p><Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className={primary + " mt-6"}>{copy("Open EYRA")} <ArrowRight size={16} aria-hidden="true" /></Link></div>
             <div className="grid gap-4">
               <div className="overflow-hidden rounded-2xl bg-white p-4">
                 <img src={import.meta.env.BASE_URL + "brand/eyra-identity-light.webp"} alt="EYRA" width="480" height="162" loading="lazy" decoding="async" className="h-auto max-h-32 w-full object-contain" />
               </div>
-              <div className="grid gap-2">{["Research and evidence", "Personalized learning", "Academic and career development"].map(label => <div key={label} className="flex items-center gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#24AAF3]" />{label}</div>)}</div>
+              <div className="grid gap-2">{["Research and evidence", "Personalized learning", "Academic and career development"].map(label => <div key={copy(label)} className="flex items-center gap-3 rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[#24AAF3]" />{copy(label)}</div>)}</div>
               <p className="text-xs leading-5 text-[var(--company-muted)]">Availability depends on service configuration. Review original sources and AI suggestions before relying on them.</p>
             </div>
           </div>
         </section>
         <section id="why-eylo" className="scroll-mt-24 px-5 py-10 sm:px-9 lg:px-16">
           <div id="who-its-for" className="mx-auto max-w-[1350px]">
-            <h2 className="text-2xl font-semibold tracking-tight">For the global academic community.</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-3">{audiences.map(({label, icon: Icon, title, body, destination, action}) => <Link key={label} to={publicWorkspaceHref(destination, signedIn)} className="eylo-landing-feature rounded-2xl border border-[var(--company-border)] p-6"><Icon size={24} aria-hidden="true" /><p className="mt-4 text-sm font-semibold">{label}</p><h3 className="mt-2 text-xl font-semibold">{title}</h3><p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">{body}</p><span className="mt-4 inline-flex items-center gap-2 text-sm">{action}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
+            <h2 className="text-2xl font-semibold tracking-tight">{copy("For the global academic community.")}</h2>
+            <div className="mt-5 grid gap-3 md:grid-cols-3">{audiences.map(({label, icon: Icon, title, body, destination, action}) => <Link key={copy(label)} to={publicWorkspaceHref(destination, signedIn)} className="eylo-landing-feature rounded-2xl border border-[var(--company-border)] p-6"><Icon size={24} aria-hidden="true" /><p className="mt-4 text-sm font-semibold">{copy(label)}</p><h3 className="mt-2 text-xl font-semibold">{copy(title)}</h3><p className="mt-3 text-sm leading-6 text-[var(--company-muted)]">{copy(body)}</p><span className="mt-4 inline-flex items-center gap-2 text-sm">{copy(action)}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
           </div>
         </section>
         <section
@@ -272,7 +293,7 @@ export default function Landing() {
         <section className="px-5 pb-16 sm:px-9 sm:pb-20 lg:px-16">
           <div className="mx-auto grid max-w-[1350px] gap-6 rounded-[24px] bg-[var(--company-tint)] px-6 py-9 sm:px-10 md:grid-cols-[1fr_auto] md:items-center lg:px-12">
             <div>
-              <p className={tag}>Get started</p>
+              <p className={tag}>{copy("Get started")}</p>
               <h2 className="mt-3 max-w-2xl text-[clamp(1.8rem,3.4vw,3rem)] font-bold leading-[1.1] tracking-[-.05em]">
                 Make room for your next idea.
               </h2>
@@ -308,9 +329,9 @@ export default function Landing() {
             <FooterGroup title="The platform">
               <Link to="/start">Getting started</Link>
               <Link to="/discover">Discover research</Link>
-              <a href="#ecosystem">Explore products</a>
+              <a href="#ecosystem">{copy("Explore products")}</a>
               <Link to="/plans">Plans & Premium</Link>
-              <Link to="/login">Log in</Link>
+              <Link to="/login">{copy("Log in")}</Link>
             </FooterGroup>
             <FooterGroup title="The company">
               {companyLinks.map((item) => (

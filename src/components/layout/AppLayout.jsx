@@ -487,7 +487,7 @@ export default function AppLayout() {
                 </div>
               </div>}
             </div>
-            <span className="base44-online-status"><span aria-hidden="true" />EYRA Online</span>
+            <span className="base44-online-status">{capabilitiesLoading ? 'Checking EYRA' : capabilities.ai ? 'EYRA configured' : 'EYRA unavailable'}</span>
           </div>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
             {t(currentDestination?.label || 'Research workspace')}

@@ -1499,7 +1499,7 @@ try {
   // Research Gap Finder live-search and save workflow using scholarly-provider
   // shaped responses plus an isolated authenticated PostgREST persistence fixture.
   const providerCors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-  await dataLab.route('https://api.openalex.org/works**', route => route.fulfill({
+  await dataLab.route('**/api/discovery?provider=openalex_works**', route => route.fulfill({
     status: 200, contentType: 'application/json', headers: providerCors,
     body: JSON.stringify({ results: [{
       id: 'https://openalex.org/W987654321', doi: 'https://doi.org/10.1234/climate.2026',
@@ -1510,17 +1510,17 @@ try {
       cited_by_count: 12, open_access: { is_oa: true }, type: 'article', relevance_score: 0.98,
     }] }),
   }));
-  await dataLab.route('https://export.arxiv.org/api/query**', route => route.fulfill({
+  await dataLab.route('**/api/discovery?provider=arxiv**', route => route.fulfill({
     status: 200, contentType: 'application/atom+xml', headers: providerCors,
     body: '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>',
   }));
-  await dataLab.route('https://www.ebi.ac.uk/europepmc/webservices/rest/search**', route => route.fulfill({
+  await dataLab.route('**/api/discovery?provider=europe_pmc**', route => route.fulfill({
     status: 200, contentType: 'application/json', headers: providerCors, body: JSON.stringify({ resultList: { result: [] } }),
   }));
-  await dataLab.route('https://api.crossref.org/works**', route => route.fulfill({
+  await dataLab.route('**/api/discovery?provider=crossref**', route => route.fulfill({
     status: 200, contentType: 'application/json', headers: providerCors, body: JSON.stringify({ message: { items: [] } }),
   }));
-  await dataLab.route('https://api.semanticscholar.org/graph/v1/paper/search**', route => route.fulfill({
+  await dataLab.route('**/api/discovery?provider=semantic_scholar**', route => route.fulfill({
     status: 503, contentType: 'application/json', headers: providerCors, body: JSON.stringify({ message: 'test provider outage' }),
   }));
   const persistedGapPapers = [];
@@ -1601,10 +1601,10 @@ try {
   }));
   await institutionPage.route('https://eylo-auth-test.supabase.co/auth/v1/user**', route => institutionJson(route, institutionUser));
   await institutionPage.route('https://eylo-auth-test.supabase.co/rest/v1/**', route => institutionJson(route, []));
-  await institutionPage.route('https://api.openalex.org/**', route => {
+  await institutionPage.route('**/api/discovery?provider=openalex_**', route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/institutions')) {
-      if (url.searchParams.get('search') === 'institution-provider-outage') {
+    if (url.searchParams.get('provider') === 'openalex_institutions') {
+      if (url.searchParams.get('q') === 'institution-provider-outage') {
         return institutionJson(route, { message: 'synthetic provider unavailable' }, 503);
       }
       return institutionJson(route, { results: [
@@ -1614,10 +1614,10 @@ try {
     }
     return institutionJson(route, { results: [] });
   });
-  await institutionPage.route('https://export.arxiv.org/**', route => institutionJson(route, '<feed xmlns="http://www.w3.org/2005/Atom"></feed>', 200, 'application/atom+xml'));
-  await institutionPage.route('https://www.ebi.ac.uk/**', route => institutionJson(route, { resultList: { result: [] } }));
-  await institutionPage.route('https://api.crossref.org/**', route => institutionJson(route, { message: { items: [], 'total-results': 0 } }));
-  await institutionPage.route('https://api.semanticscholar.org/**', route => institutionJson(route, { data: [] }));
+  await institutionPage.route('**/api/discovery?provider=arxiv**', route => institutionJson(route, '<feed xmlns="http://www.w3.org/2005/Atom"></feed>', 200, 'application/atom+xml'));
+  await institutionPage.route('**/api/discovery?provider=europe_pmc**', route => institutionJson(route, { resultList: { result: [] } }));
+  await institutionPage.route('**/api/discovery?provider=crossref**', route => institutionJson(route, { message: { items: [], 'total-results': 0 } }));
+  await institutionPage.route('**/api/discovery?provider=semantic_scholar**', route => institutionJson(route, { data: [] }));
   await institutionPage.route('**/api/opportunities*', route => institutionJson(route, { items: [] }));
   await institutionPage.goto(`${baseUrl}/login`);
   await institutionPage.getByLabel('Email address').fill(institutionUser.email);

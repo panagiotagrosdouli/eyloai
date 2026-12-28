@@ -33,7 +33,7 @@ function boundedRetryAfterSeconds(value, now) {
  * @param {AbortSignal} [signal]
  * @returns {Promise<T>}
  */
-function waitForSharedResult(task, signal) {
+export function waitForSharedResult(task, signal) {
   if (!signal) return task;
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -111,7 +111,7 @@ export function createScholarlyResilience({ now = Date.now, sleep = (ms, signal)
         } finally { state.busy = false; inFlight.delete(key); }
       })();
       inFlight.set(key, task);
-      return task;
+      return waitForSharedResult(task, signal);
     },
   };
 }

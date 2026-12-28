@@ -5,6 +5,7 @@ const SAFE_CODES = new Map([
   ["SOURCE_COORDINATION_DEFERRED", 429],
   ["SOURCE_RATE_LIMITED", 429],
   ["INVALID_SOURCE_RESPONSE", 502],
+  ["SOURCE_TIMEOUT", 504],
 ]);
 
 /** Consume only a small, time-bounded gateway error. Never reflect its raw body. */

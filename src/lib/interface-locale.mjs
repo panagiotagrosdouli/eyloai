@@ -29,8 +29,9 @@ export function resolveInterfaceLocale(requested) {
   return DEFAULT_INTERFACE_LOCALE;
 }
 
-export function getInterfaceLocale(storage = typeof window === 'undefined' ? null : window.localStorage) {
+export function getInterfaceLocale(storage = undefined) {
   try {
+    if (storage === undefined && typeof window !== 'undefined') storage = window.localStorage;
     const raw = storage?.getItem('eylo_prefs');
     const storedLanguage = raw ? JSON.parse(raw)?.language : undefined;
     const browserLanguage = typeof navigator !== 'undefined' ? navigator.language : '';
@@ -54,4 +55,16 @@ export function subscribeInterfaceLocale(callback) {
     window.removeEventListener('eylo:preferences', notify);
     window.removeEventListener('storage', notify);
   };
+}
+
+export function saveInterfaceLocale(language) {
+  try {
+    const current = JSON.parse(window.localStorage.getItem('eylo_prefs') || '{}');
+    if (!current || typeof current !== 'object' || Array.isArray(current)) return false;
+    window.localStorage.setItem('eylo_prefs', JSON.stringify({ ...current, language: resolveInterfaceLocale(language) }));
+    window.dispatchEvent(new Event('eylo:preferences'));
+    return true;
+  } catch {
+    return false;
+  }
 }
