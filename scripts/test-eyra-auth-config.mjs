@@ -73,7 +73,7 @@ try {
     headers: { authorization: 'Bearer valid-test-session' },
     body: { prompt: 'Verify authenticated EYRA routing.' },
   }, response);
-  if (statusCode !== 503 || payload?.error !== 'EYRA AI is not configured.') {
+  if (statusCode !== 503 || payload?.code !== 'AI_PROVIDER_NOT_CONFIGURED') {
     throw new Error(`Explicit test project configuration did not reach the missing AI check: ${statusCode}: ${JSON.stringify(payload)}`);
   }
   if (!authRequestUrl.endsWith('.supabase.co/auth/v1/user')) throw new Error('EYRA did not use the explicitly configured test project.');
