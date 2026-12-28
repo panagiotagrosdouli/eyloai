@@ -443,7 +443,7 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+        className="eyra-agent-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4"
         style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(10px)' }}
         onClick={e => e.target === e.currentTarget && closePanel()}
       >
@@ -452,11 +452,11 @@ function OwnedEyraAgentPanel({ open, onClose, contextHint = '', ownerId }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20 }}
           transition={{ type: 'spring', damping: 26, stiffness: 280 }}
-          className="w-full max-w-3xl max-h-[90vh] bg-background border border-border/80 rounded-2xl flex flex-col overflow-hidden"
+          className="eyra-agent-modal w-full max-w-3xl max-h-[90vh] bg-background border border-border/80 rounded-2xl flex flex-col overflow-hidden"
           style={{ boxShadow: '0 0 80px -15px hsla(199,100%,55%,0.3), 0 0 150px -40px hsla(252,85%,65%,0.2)' }}
         >
           {/* Header */}
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-border/60 flex-shrink-0">
+          <div className="eyra-agent-header flex items-center gap-3 px-5 py-4 border-b border-border/60 flex-shrink-0">
             <div className="w-9 h-9 rounded-xl eyra-gradient flex items-center justify-center">
               <Brain size={16} className="text-white" />
             </div>
