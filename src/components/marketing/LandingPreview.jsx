@@ -259,6 +259,17 @@ export default function LandingPreview() {
                     <h2 className="mt-2 text-[25px] font-bold leading-tight tracking-[-.05em]">
                       Think it through.
                     </h2>
+                    <div className="mt-4 flex flex-wrap gap-1.5" aria-label="EYRA modes">
+                      {["Research", "Learn", "Career"].map((mode) => (
+                        <span
+                          key={mode}
+                          className="rounded-full border border-[var(--company-border)] bg-[var(--company-surface)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--company-muted)]"
+                        >
+                          <Sparkles size={11} className="mr-1 inline-block text-[var(--company-action)]" aria-hidden="true" />
+                          {mode}
+                        </span>
+                      ))}
+                    </div>
                     <div className="mt-4 overflow-hidden rounded-xl bg-white">
                       <img
                         src={import.meta.env.BASE_URL + "brand/eyra-identity-light.webp"}
@@ -276,6 +287,16 @@ export default function LandingPreview() {
                     <blockquote className="mt-2 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] p-4 text-xs leading-6">
                       “Help me turn my research question into a reading plan.”
                     </blockquote>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] p-2.5">
+                        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">Evidence</p>
+                        <p className="mt-1 text-[11px] font-semibold">3 sources ready</p>
+                      </div>
+                      <div className="rounded-lg border border-[var(--company-border)] bg-[var(--company-surface)] p-2.5">
+                        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--company-muted)]">Next step</p>
+                        <p className="mt-1 text-[11px] font-semibold">Draft a plan</p>
+                      </div>
+                    </div>
                     <p className="mt-3 text-[11px] leading-5 text-[var(--company-muted)]">
                       Explore research, prepare teaching materials or study a topic. Review the sources and choose your next step.
                     </p>
