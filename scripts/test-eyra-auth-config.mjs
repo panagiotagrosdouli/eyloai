@@ -9,6 +9,7 @@ const ENVIRONMENT_KEYS = [
   'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID',
   'STRIPE_FOUNDER_PRICE_ID',
+  'EYRA_AI_PROVIDER',
   'OPENAI_API_KEY',
   'AI_GATEWAY_API_KEY',
 ];
@@ -73,7 +74,7 @@ try {
     headers: { authorization: 'Bearer valid-test-session' },
     body: { prompt: 'Verify authenticated EYRA routing.' },
   }, response);
-  if (statusCode !== 503 || payload?.error !== 'EYRA AI is not configured.') {
+  if (statusCode !== 503 || payload?.code !== 'AI_PROVIDER_NOT_CONFIGURED' || payload?.error !== 'EYRA AI provider is not configured.') {
     throw new Error(`Explicit test project configuration did not reach the missing AI check: ${statusCode}: ${JSON.stringify(payload)}`);
   }
   if (!authRequestUrl.endsWith('.supabase.co/auth/v1/user')) throw new Error('EYRA did not use the explicitly configured test project.');
