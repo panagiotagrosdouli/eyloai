@@ -108,6 +108,7 @@ export async function synthesizeResearch(input, options = {}) {
         institutions: input.institutions.slice(0, 20).map(item => ({ name: item.name, country: item.country })),
       }),
       fetcher: options.fetcher,
+      requestHeaders: options.requestHeaders,
       maxOutputTokens: 4500,
     });
     return {

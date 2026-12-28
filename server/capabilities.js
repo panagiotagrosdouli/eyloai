@@ -18,7 +18,7 @@ export default function handler(request, response) {
     response.setHeader('Allow', 'GET');
     return response.status(405).json({ error: 'Method not allowed.' });
   }
-  const aiProvider = resolveEyraAiProvider(process.env);
+  const aiProvider = resolveEyraAiProvider(process.env, { requestHeaders: request.headers });
   return response.status(200).json({
     ai: Boolean(['openai', 'gateway', 'ollama'].includes(aiProvider.provider)
       && aiProvider.configured && supabaseServerConfigured()),

@@ -40,6 +40,14 @@ test('Vercel OIDC authenticates an explicitly selected AI Gateway', () => {
     AI_GATEWAY_API_KEY: '  ',
     VERCEL_OIDC_TOKEN: 'oidc-token',
   }).apiKey, 'oidc-token');
+  assert.equal(resolveEyraAiProvider(
+    { EYRA_AI_PROVIDER: 'gateway', VERCEL: '1' },
+    { requestHeaders: { 'x-vercel-oidc-token': 'runtime-oidc-token' } },
+  ).apiKey, 'runtime-oidc-token');
+  assert.deepEqual(resolveEyraAiProvider(
+    { EYRA_AI_PROVIDER: 'gateway' },
+    { requestHeaders: { 'x-vercel-oidc-token': 'spoofed-local-token' } },
+  ), { provider: 'gateway', configured: false, publicOrMetered: true });
 });
 
 test('Explicit Gateway selection fails closed without a key', () => {

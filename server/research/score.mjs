@@ -91,6 +91,7 @@ export async function scoreResearchCandidates(candidates, understanding, options
         source: candidate.source,
       }))),
       fetcher: options.fetcher,
+      requestHeaders: options.requestHeaders,
       maxOutputTokens: 3500,
     });
     const byIndex = new Map((payload?.items || []).map(item => [Number(item.index), item]));

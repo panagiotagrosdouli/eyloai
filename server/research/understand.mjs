@@ -55,6 +55,7 @@ export async function understandResearchQuestion(query, options = {}) {
       instructions: 'Decompose the research question for scholarly retrieval. Interpretations must be short keyword phrases, never full sentences. Do not invent facts or sources.',
       input: String(query).trim(),
       fetcher: options.fetcher,
+      requestHeaders: options.requestHeaders,
       maxOutputTokens: 1400,
     });
     return { understanding: clean(result, query), warnings: [] };

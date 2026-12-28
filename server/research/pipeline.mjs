@@ -21,7 +21,7 @@ function cleanQuery(value) {
   return query;
 }
 
-export async function runResearchPipeline({ query: rawQuery, authorization, fetcher = globalThis.fetch } = {}) {
+export async function runResearchPipeline({ query: rawQuery, authorization, fetcher = globalThis.fetch, requestHeaders } = {}) {
   const query = cleanQuery(rawQuery);
   const token = String(authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) throw Object.assign(new Error('Authentication required.'), { code: 'AUTH_REQUIRED', status: 401 });
@@ -29,21 +29,21 @@ export async function runResearchPipeline({ query: rawQuery, authorization, fetc
   const cached = await readCachedRun(query, token, { fetcher });
   if (cached.value) return { ...cached.value, meta: { ...(cached.value.meta || {}), cache: 'HIT' } };
 
-  const understanding = await understandResearchQuestion(query, { fetcher });
+  const understanding = await understandResearchQuestion(query, { fetcher, requestHeaders });
   const retrieval = await retrieveResearch({
     query,
     interpretations: understanding.understanding.interpretations,
     keyTerms: understanding.understanding.key_terms,
     fetcher,
   });
-  const scored = await scoreResearchCandidates(retrieval.records, understanding.understanding, { fetcher });
+  const scored = await scoreResearchCandidates(retrieval.records, understanding.understanding, { fetcher, requestHeaders });
   const synthesis = await synthesizeResearch({
     query,
     understanding: understanding.understanding,
     scored: scored.scored,
     researchers: retrieval.researchers,
     institutions: retrieval.institutions,
-  }, { fetcher });
+  }, { fetcher, requestHeaders });
 
   const warnings = uniqueWarnings([
     ...(cached.warning ? [cached.warning] : []),

@@ -1,12 +1,26 @@
 const HTTPS_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-function gatewayCredential(env) {
-  const apiKey = typeof env.AI_GATEWAY_API_KEY === 'string' ? env.AI_GATEWAY_API_KEY.trim() : '';
-  if (apiKey) return apiKey;
-  return typeof env.VERCEL_OIDC_TOKEN === 'string' ? env.VERCEL_OIDC_TOKEN.trim() : '';
+function headerValue(headers, name) {
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return String(headers.get(name) || '').trim();
+  const value = headers[name] ?? headers[name.toLowerCase()] ?? headers[name.toUpperCase()];
+  return Array.isArray(value) ? String(value[0] || '').trim() : String(value || '').trim();
 }
 
-export function resolveEyraAiProvider(env = process.env) {
+function gatewayCredential(env, requestHeaders) {
+  const apiKey = typeof env.AI_GATEWAY_API_KEY === 'string' ? env.AI_GATEWAY_API_KEY.trim() : '';
+  if (apiKey) return apiKey;
+  const localOidc = typeof env.VERCEL_OIDC_TOKEN === 'string' ? env.VERCEL_OIDC_TOKEN.trim() : '';
+  if (localOidc) return localOidc;
+  // Deployed Vercel Functions receive the short-lived OIDC token in a
+  // request header instead of exposing it as a runtime environment variable.
+  if (env.VERCEL === '1') return headerValue(requestHeaders, 'x-vercel-oidc-token');
+  return '';
+}
+
+/** @param {NodeJS.ProcessEnv} env @param {{ requestHeaders?: any }} [options] */
+export function resolveEyraAiProvider(env = process.env, options = {}) {
+  const requestHeaders = options.requestHeaders;
   const provider = typeof env.EYRA_AI_PROVIDER === 'string'
     ? env.EYRA_AI_PROVIDER.trim().toLowerCase()
     : '';
@@ -16,7 +30,7 @@ export function resolveEyraAiProvider(env = process.env) {
   // ready. This is intentionally fail-closed for old environments too.
   if (!provider) return { provider: 'none' };
   if (provider === 'gateway' || provider === 'ai-gateway') {
-    const credential = gatewayCredential(env);
+    const credential = gatewayCredential(env, requestHeaders);
     return credential ? {
         provider: 'gateway',
         apiKey: credential,
@@ -139,8 +153,9 @@ function ollamaResponseStream(body) {
   });
 }
 
-export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env }) {
-  const provider = resolveEyraAiProvider(env);
+/** @param {{ providerRequest?: any, requestBody?: any, env?: NodeJS.ProcessEnv, requestHeaders?: any }} options */
+export async function requestEyraAiProvider({ providerRequest, requestBody, env = process.env, requestHeaders } = {}) {
+  const provider = resolveEyraAiProvider(env, { requestHeaders });
   if (provider.provider === 'openai') {
     if (!provider.configured && !provider.apiKey) throw new Error('OPENAI_NOT_CONFIGURED');
     return fetch('https://api.openai.com/v1/responses', providerRequest);
