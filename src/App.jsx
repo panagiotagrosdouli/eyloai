@@ -205,7 +205,9 @@ const AuthenticatedApp = () => {
           <Route path="/profile" element={<Profile />} />
           <Route path="/labs/scenario" element={<AiTool minimum="pro"><FutureSimulator /></AiTool>} />
           <Route path="/labs/professional-path" element={<FutureMe />} />
-          <Route path="/labs/research-landscape" element={<AiTool minimum="pro"><ResearchBattlefield /></AiTool>} />
+          {/* The landscape first retrieves real OpenAlex/funding records and
+              can render them even when optional EYRA synthesis is offline. */}
+          <Route path="/labs/research-landscape" element={<PlanGate minimum="pro"><ResearchBattlefield /></PlanGate>} />
           <Route path="/labs/team" element={<AiTool minimum="founder"><DreamTeam /></AiTool>} />
           <Route path="/labs/impact" element={<AiTool minimum="pro"><ImpactPredictor /></AiTool>} />
           <Route path="/future" element={<Navigate to="/labs/scenario" replace />} />
@@ -216,7 +218,10 @@ const AuthenticatedApp = () => {
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/meetings" element={<Meetings />} />
           <Route path="/radar" element={<PlanGate minimum="pro"><OpportunityRadar /></PlanGate>} />
-          <Route path="/briefing" element={<AiTool minimum="pro"><ExecutiveBriefing /></AiTool>} />
+          {/* Executive Briefing has a verified records-only fallback when AI is
+              unavailable, so do not hide the useful workspace surface behind
+              the AI capability gate. The plan gate still controls access. */}
+          <Route path="/briefing" element={<PlanGate minimum="pro"><ExecutiveBriefing /></PlanGate>} />
           <Route path="/foryou" element={<ForYou />} />
           <Route path="/ideas" element={<IdeaVault />} />
           <Route path="/settings" element={<Settings />} />
