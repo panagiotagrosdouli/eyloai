@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { getUsableSession, requireSupabase } from '@/lib/supabaseClient';
 import { normalizeLearningCourse, normalizeLearningLessons, summarizeLearningProgress, validateSavedCourse, validateSavedLessonProgress, resolveLearningCourse } from '@/lib/learn-data.mjs';
 import { learningAssessmentGuidance } from '@/lib/learning-assessment-guidance.mjs';
+import { buildLocalLearningOutline } from '@/lib/local-learning-outline.mjs';
 import { BookOpen, CheckCircle2, ChevronDown, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
 
 const outlineSchema = {
@@ -234,6 +235,28 @@ function PrivateLearn({ ownerId }) {
     finally { clearTimeout(timeout); if (abortRef.current === controller) abortRef.current = null; operationRef.current = false; if (alive.current) setGenerating(false); }
   };
 
+  const buildLocally = async () => {
+    if (operationRef.current) return;
+    operationRef.current = true;
+    setGenerating(true); setError(''); setStatus(''); setPreview([]); setPreviewDescription(''); setPreviewNoteId(null); setPreviewQuizLinks({});
+    try {
+      const session = await getUsableSession({ required: true, validate: true, expectedUserId: ownerId });
+      if (!alive.current || session.user.id !== ownerId) throw new Error('Your account changed.');
+      let source = sourceText.trim(); let sourceTitle = 'User-provided course material';
+      const generatedFromNoteId = sourceNoteId || null;
+      if (generatedFromNoteId) {
+        const data = await base44.entities.Note.get(generatedFromNoteId, ownerId);
+        source = String(data.content || ''); sourceTitle = data.title || 'Untitled note';
+      }
+      const result = buildLocalLearningOutline({ source, subject, lessonCount, sourceTitle });
+      if (!alive.current) return;
+      setPreview(result.lessons); setPreviewDescription(result.description); setPreviewNoteId(generatedFromNoteId);
+      setTitle(previous => previous.trim() || `${subject.trim() || sourceTitle} learning path`);
+      setStatus('A local outline is ready. Review and edit it before saving; no AI request was made.');
+    } catch (localError) { if (alive.current) setError(localError?.message || 'The local outline could not be created.'); }
+    finally { operationRef.current = false; if (alive.current) setGenerating(false); }
+  };
+
   const startManualCourse = () => { if (operationRef.current) return; setError(''); setPreviewNoteId(sourceNoteId || null); setPreviewDescription(''); setPreviewQuizLinks({}); setPreview([{ title: '', objective: '', content: '', quiz_id: null }]); };
 
   const saveCourse = async () => {
@@ -317,6 +340,7 @@ function PrivateLearn({ ownerId }) {
       <aside className="min-w-0 space-y-5">
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">My learning paths</h2>{loading && <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none text-muted-foreground"/>}</div>{courses.length ? <ul className="space-y-2">{courses.map(course => <li key={course.id}><button type="button" disabled={editorBusy || loading} onClick={() => { if (!operationRef.current && course.id !== selectedCourseId) { setLoadedCourseId(''); setSelectedCourseId(course.id); setStatus(''); } }} aria-current={selectedCourseId === course.id ? 'true' : undefined} className={`w-full rounded-lg border p-3 text-left${focus} ${selectedCourseId === course.id ? 'border-primary/40 bg-primary/5' : 'border-border'}`}><span className="block break-words text-sm font-semibold">{course.title}</span><span className="mt-1 block text-xs text-muted-foreground">{course.subject || 'General learning'} · {new Date(course.updated_at).toLocaleDateString()}</span></button></li>)}</ul> : <p className="text-sm text-muted-foreground">No saved courses yet.</p>}</section>
         <form onSubmit={generate} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-primary"/>Build a learning path</h2><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-title-input">Course title<input id="learn-title-input" disabled={editorBusy} maxLength={160} value={title} onChange={event => setTitle(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods foundations"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-subject">Subject<input id="learn-subject" disabled={editorBusy} maxLength={160} value={subject} onChange={event => setSubject(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" placeholder="Research methods"/></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-note">Personal source note<select id="learn-note" disabled={editorBusy} value={sourceNoteId} onChange={event => setSourceNoteId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="">Use pasted material</option>{notes.map(note => <option key={note.id} value={note.id}>{note.title || 'Untitled note'}</option>)}</select></label>{!sourceNoteId && <label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-source">Course material<textarea id="learn-source" disabled={editorBusy} maxLength={8000} rows={5} value={sourceText} onChange={event => setSourceText(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background p-3 text-sm" placeholder="Paste material for this learning path (30–8,000 characters)."/></label>}<label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-level">Learning level<select id="learn-level" disabled={editorBusy} value={learningLevel} onChange={event => setLearningLevel(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="introductory">Introductory</option><option value="undergraduate">Undergraduate</option><option value="postgraduate">Postgraduate</option><option value="advanced research">Advanced research</option></select></label><label className="block text-xs font-medium text-muted-foreground" htmlFor="learn-count">Lessons<select id="learn-count" disabled={editorBusy} value={lessonCount} onChange={event => setLessonCount(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">{[3,4,5,6,7,8].map(count => <option key={count} value={count}>{count} lessons</option>)}</select></label><label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" disabled={editorBusy} checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 accent-primary"/><span>I understand the selected note or pasted text will be sent to EYRA AI. The source text itself is not copied into the course.</span></label><button type="submit" disabled={editorBusy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">{generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}{generating ? 'Building lessons…' : 'Generate lessons'}</button>{generating && <button type="button" onClick={() => abortRef.current?.abort()} className="min-h-11 w-full rounded-lg border border-border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">Cancel generation</button>}</form>
+        <button type="button" onClick={() => void buildLocally()} disabled={editorBusy} className="min-h-11 w-full rounded-xl border border-border bg-card px-4 text-sm font-semibold disabled:opacity-60">Build current material locally · no AI</button>
       </aside>
       <section className="min-w-0 space-y-5">
         {!selectedCourse ? <div className="rounded-2xl border border-dashed border-border px-6 py-16 text-center"><BookOpen size={24} className="mx-auto text-muted-foreground"/><h2 className="mt-3 font-semibold">Create or select a course</h2><p className="mt-1 text-sm text-muted-foreground">Lessons, quizzes and progress stay in your account.</p></div> : <>
