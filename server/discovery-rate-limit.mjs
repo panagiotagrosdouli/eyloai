@@ -55,7 +55,7 @@ export function consumeContactQuota(request, options = {}) {
  * @param {any} request
  * @param {{scope?: 'discovery' | 'contact', env?: NodeJS.ProcessEnv,
  * fetchImpl?: typeof globalThis.fetch, limit?: number, windowSeconds?: number,
- * onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
+ * signal?: AbortSignal, onUnavailable?: (diagnostic: {reason: string, http_status: number | null}) => void}} [options]
  */
 async function consumeSharedQuota(request, {
   scope = 'discovery',
@@ -63,6 +63,7 @@ async function consumeSharedQuota(request, {
   fetchImpl = globalThis.fetch,
   limit = DISCOVERY_RATE_LIMIT.limit,
   windowSeconds = DISCOVERY_RATE_LIMIT.windowSeconds,
+  signal,
   onUnavailable = (_diagnostic) => {},
 } = {}) {
   // Only fixed classifications and HTTP status reach operator logs. Never pass
@@ -99,13 +100,16 @@ async function consumeSharedQuota(request, {
         p_limit: limit,
         p_window_seconds: windowSeconds,
       }),
-      signal: AbortSignal.timeout(6_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000),
     };
     let result = await fetchImpl(rpcUrl, rpcOptions);
     if (scope === 'discovery' && [502, 503, 504].includes(result.status)) {
       await result.body?.cancel().catch(() => {});
       // Use a fresh timeout signal for the second attempt.
-      result = await fetchImpl(rpcUrl, { ...rpcOptions, signal: AbortSignal.timeout(6_000) });
+      result = await fetchImpl(rpcUrl, {
+        ...rpcOptions,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6_000)]) : AbortSignal.timeout(6_000),
+      });
     }
     if (!result.ok) {
       const reason = result.status === 401 || result.status === 403 ? 'rpc_access_denied'
