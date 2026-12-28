@@ -1,6 +1,9 @@
 name: Public production smoke
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       expected_commit:
@@ -18,7 +21,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,10 +29,38 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check public routes and deployed commit
+      - name: Wait for the canonical deployment to serve this commit
         env:
-          EYLO_EXPECTED_GIT_SHA: ${{ inputs.expected_commit }}
-          EYLO_SMOKE_URL: ${{ inputs.target_url }}
+          EYLO_EXPECTED_GIT_SHA: ${{ inputs.expected_commit || github.sha }}
+          EYLO_SMOKE_URL: ${{ inputs.target_url || 'https://eyloai.vercel.app' }}
+        shell: bash
         run: |
-          : "${EYLO_EXPECTED_GIT_SHA:?Provide the reviewed commit SHA}"
-          node scripts/smoke-public.mjs
+          set -euo pipefail
+          ready=false
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent --show-error --max-time 15 \
+              "${EYLO_SMOKE_URL}/release.json" \
+              --output "${RUNNER_TEMP}/eylo-release.json"; then
+              if RELEASE_FILE="${RUNNER_TEMP}/eylo-release.json" node --input-type=module -e "
+                import fs from 'node:fs';
+                const release = JSON.parse(fs.readFileSync(process.env.RELEASE_FILE, 'utf8'));
+                process.exit(release.git_commit?.toLowerCase() === process.env.EYLO_EXPECTED_GIT_SHA.toLowerCase() ? 0 : 1);
+              "; then
+                ready=true
+                echo "Canonical deployment is serving ${EYLO_EXPECTED_GIT_SHA}."
+                break
+              fi
+            fi
+            echo "Deployment is not serving ${EYLO_EXPECTED_GIT_SHA} yet (attempt ${attempt}/40)."
+            sleep 15
+          done
+          test "${ready}" = true
+      - name: Check public routes and capabilities
+        env:
+          EYLO_EXPECTED_GIT_SHA: ${{ inputs.expected_commit || github.sha }}
+          EYLO_SMOKE_URL: ${{ inputs.target_url || 'https://eyloai.vercel.app' }}
+        run: node scripts/smoke-public.mjs "${EYLO_SMOKE_URL}"
+      - name: Verify deployment provenance and capability consistency
+        env:
+          EYLO_EXPECTED_GIT_SHA: ${{ inputs.expected_commit || github.sha }}
+        run: node scripts/verify-hosted-release.mjs "${EYLO_EXPECTED_GIT_SHA}"

@@ -34,13 +34,16 @@ test('Client router and brand assets respect /eyloai/ project hosting', () => {
   assert.match(read('src/pages/Landing.jsx'), /import\.meta\.env\.BASE_URL/);
 });
 
-test('Pages publication cannot silently claim the deleted Vercel domain', () => {
+test('Pages publication stays separate from the canonical Vercel production smoke gate', () => {
   const vite = read('vite.config.js');
   assert.match(vite, /eylo-github-pages-canonical/);
   assert.match(vite, /https:\/\/panagiotagrosdouli\.github\.io\/eyloai\//);
+  const pages = read('.github/workflows/deploy-pages.yml');
+  assert.doesNotMatch(pages, /eyloai\.vercel\.app/);
   const smoke = read('.github/workflows/public-production-smoke.yml');
-  assert.doesNotMatch(smoke, /push:\s*\n\s*branches:/);
-  assert.match(smoke, /workflow_dispatch:/);
+  assert.match(smoke, /push:\s*\n\s*branches:\s*\n\s*- main/);
+  assert.match(smoke, /EYLO_SMOKE_URL:[^\n]*eyloai\.vercel\.app/);
+  assert.match(smoke, /verify-hosted-release\.mjs/);
 });
 
 test('Public research discovery remains discipline-neutral', () => {
