@@ -24,7 +24,7 @@ export async function structuredResponse({ name, schema, instructions, input, ma
   if (provider.provider !== 'openai' && provider.provider !== 'gateway') {
     throw new ResearchAiError(
       provider.provider === 'none'
-        ? 'OPENAI_API_KEY, AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN is not configured.'
+        ? 'EYRA_AI_PROVIDER is not configured; choose an explicit provider before adding credentials.'
         : 'The configured EYRA provider does not support structured research responses.',
       503,
     );

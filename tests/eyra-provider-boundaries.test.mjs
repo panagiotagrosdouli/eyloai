@@ -2,12 +2,13 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/eyra.js';
 
-const envNames = ['VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'OPENAI_API_KEY'];
+const envNames = ['VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'EYRA_AI_PROVIDER', 'OPENAI_API_KEY'];
 const originalEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
 const originalFetch = globalThis.fetch;
 process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
 process.env.SUPABASE_SECRET_KEY = 'sb_secret_disposable_test';
+process.env.EYRA_AI_PROVIDER = 'openai';
 after(() => {
   globalThis.fetch = originalFetch;
   for (const name of envNames) {

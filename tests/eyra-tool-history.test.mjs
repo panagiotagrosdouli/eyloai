@@ -4,7 +4,7 @@ import handler from '../api/eyra.js';
 
 const envKeys = [
   'VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
-  'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
+  'EYRA_AI_PROVIDER', 'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
 ];
 const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -12,9 +12,10 @@ Object.assign(process.env, {
   VITE_SUPABASE_URL: 'https://eyra-tool-history-test.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',
+  EYRA_AI_PROVIDER: 'openai',
   OPENAI_API_KEY: 'sk-test-placeholder-only',
 });
-for (const key of envKeys.slice(4)) delete process.env[key];
+for (const key of envKeys.slice(5)) delete process.env[key];
 after(() => {
   for (const [key, value] of Object.entries(previousEnv)) {
     if (value === undefined) delete process.env[key];

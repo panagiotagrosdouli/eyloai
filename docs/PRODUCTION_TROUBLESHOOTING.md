@@ -8,7 +8,7 @@ On the intended deployment's securely configured server environment, run `npm ru
 
 Required names:
 
-- AI: `OPENAI_API_KEY`, `VITE_SUPABASE_URL`, a public Supabase key (`SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_ANON_KEY` or `VITE_SUPABASE_ANON_KEY`), and a server key (`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`).
+- AI: explicit `EYRA_AI_PROVIDER` plus its matching credential (`OPENAI_API_KEY` for `openai`, `AI_GATEWAY_API_KEY`/Vercel OIDC for `gateway`, or local Ollama), `VITE_SUPABASE_URL`, a public Supabase key (`SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_ANON_KEY` or `VITE_SUPABASE_ANON_KEY`), and a server key (`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`). A key without an explicit provider is ignored.
 - Public discovery: the intended `VITE_SUPABASE_URL` and a server key. The deployed database also needs the reviewed quota RPC and correct grants.
 - Contact: `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `RESEND_FROM_EMAIL`, plus a verified sender domain and delivery acceptance.
 - Billing: the Supabase settings above, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRO_PRICE_ID` and `STRIPE_FOUNDER_PRICE_ID`. Use separate test-mode credentials in staging before live activation.

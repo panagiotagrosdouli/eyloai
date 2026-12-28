@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveEyraAiProvider } from '../server/eyra-ai-provider.mjs';
+import { requestEyraAiProvider, resolveEyraAiProvider } from '../server/eyra-ai-provider.mjs';
 
-test('EYRA AI provider defaults to none; legacy configured OpenAI key remains opt-in', () => {
+test('EYRA AI provider defaults to none and never infers a provider from a key', () => {
   assert.deepEqual(resolveEyraAiProvider({}), { provider: 'none' });
-  assert.equal(resolveEyraAiProvider({ OPENAI_API_KEY: 'secret' }).provider, 'openai');
+  assert.deepEqual(resolveEyraAiProvider({ OPENAI_API_KEY: 'secret' }), { provider: 'none' });
+  assert.deepEqual(resolveEyraAiProvider({ AI_GATEWAY_API_KEY: 'secret' }), { provider: 'none' });
 });
 
 test('AI Gateway is selected when its server key is configured', () => {
-  assert.deepEqual(resolveEyraAiProvider({ AI_GATEWAY_API_KEY: 'secret' }), {
+  assert.deepEqual(resolveEyraAiProvider({ EYRA_AI_PROVIDER: 'gateway', AI_GATEWAY_API_KEY: 'secret' }), {
     provider: 'gateway',
     apiKey: 'secret',
+    configured: true,
     baseUrl: 'https://ai-gateway.vercel.sh/v1',
     model: 'vercel/auto',
     publicOrMetered: true,
@@ -22,21 +24,19 @@ test('AI Gateway is selected when its server key is configured', () => {
   }), {
     provider: 'gateway',
     apiKey: 'secret',
+    configured: true,
     baseUrl: 'https://ai-gateway.vercel.sh/v1',
     model: 'google/gemini-2.5-flash-lite',
     publicOrMetered: true,
   });
 });
 
-test('Vercel OIDC authenticates AI Gateway when no manually managed key exists', () => {
+test('Vercel OIDC authenticates an explicitly selected AI Gateway', () => {
   assert.deepEqual(resolveEyraAiProvider({ VERCEL_OIDC_TOKEN: 'oidc-token' }), {
-    provider: 'gateway',
-    apiKey: 'oidc-token',
-    baseUrl: 'https://ai-gateway.vercel.sh/v1',
-    model: 'vercel/auto',
-    publicOrMetered: true,
+    provider: 'none',
   });
   assert.equal(resolveEyraAiProvider({
+    EYRA_AI_PROVIDER: 'gateway',
     AI_GATEWAY_API_KEY: '  ',
     VERCEL_OIDC_TOKEN: 'oidc-token',
   }).apiKey, 'oidc-token');
@@ -59,7 +59,7 @@ test('explicit OpenAI selection requires a key and remains public/metered', () =
   assert.equal(resolveEyraAiProvider({
     EYRA_AI_PROVIDER: 'openai',
     OPENAI_API_KEY: 'secret',
-  }).publicOrMetered, true);
+  }).configured, true);
 });
 
 test('Ollama is local-only and does not fall back to OpenAI', () => {
@@ -71,6 +71,7 @@ test('Ollama is local-only and does not fall back to OpenAI', () => {
   });
   assert.deepEqual(provider, {
     provider: 'ollama',
+    configured: true,
     baseUrl: 'http://localhost:11434',
     model: 'qwen2.5',
     publicOrMetered: false,
@@ -79,4 +80,28 @@ test('Ollama is local-only and does not fall back to OpenAI', () => {
 
 test('unknown provider selection fails closed', () => {
   assert.deepEqual(resolveEyraAiProvider({ EYRA_AI_PROVIDER: 'unknown' }), { provider: 'invalid' });
+});
+
+test('explicit Ollama streaming is normalized to the EYRA Responses SSE contract', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'http://localhost:11434/api/chat');
+    assert.equal(JSON.parse(options.body).stream, true);
+    return new Response([
+      JSON.stringify({ model: 'qwen2.5', message: { content: 'Local ' }, done: false }),
+      JSON.stringify({ model: 'qwen2.5', message: { content: 'answer.' }, done: true }),
+      '',
+    ].join('\n'));
+  };
+  try {
+    const response = await requestEyraAiProvider({
+      env: { EYRA_AI_PROVIDER: 'ollama', OLLAMA_BASE_URL: 'http://localhost:11434', OLLAMA_MODEL: 'qwen2.5' },
+      requestBody: { stream: true, input: 'Explain locally.' },
+      providerRequest: { signal: AbortSignal.timeout(1000) },
+    });
+    const text = await new Response(response.body).text();
+    assert.match(text, /response\.output_text\.delta/);
+    assert.match(text, /Local answer\./);
+    assert.match(text, /response\.completed/);
+  } finally { globalThis.fetch = previousFetch; }
 });

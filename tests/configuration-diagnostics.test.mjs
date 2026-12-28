@@ -6,6 +6,7 @@ const configured = {
   VITE_SUPABASE_URL: 'https://configuration-test.supabase.co',
   VITE_SUPABASE_ANON_KEY: 'fixture-public',
   SUPABASE_SECRET_KEY: 'fixture-server-private',
+  EYRA_AI_PROVIDER: 'openai',
   OPENAI_API_KEY: 'fixture-openai-private',
   RESEND_API_KEY: 'fixture-email-private',
   CONTACT_TO_EMAIL: 'owner@example.test',
@@ -30,7 +31,7 @@ test('configuration presence does not claim provider, migration or production ac
   assert.equal(result.decision, 'CONFIGURATION_PRESENT');
   assert.ok(Object.values(result.services).every(service => service.configured));
   assert.match(result.required_verification.discovery, /consume_discovery_rate_limit/);
-  for (const value of Object.values(configured)) assert.ok(!JSON.stringify(result).includes(value));
+  for (const value of Object.values(configured).filter(value => value !== configured.EYRA_AI_PROVIDER)) assert.ok(!JSON.stringify(result).includes(value));
 });
 
 test('Vercel OIDC counts as Gateway authentication without exposing its value', () => {
@@ -38,9 +39,11 @@ test('Vercel OIDC counts as Gateway authentication without exposing its value', 
     VITE_SUPABASE_URL: configured.VITE_SUPABASE_URL,
     VITE_SUPABASE_ANON_KEY: configured.VITE_SUPABASE_ANON_KEY,
     SUPABASE_SECRET_KEY: configured.SUPABASE_SECRET_KEY,
+    EYRA_AI_PROVIDER: 'gateway',
     VERCEL_OIDC_TOKEN: 'oidc-fixture-private',
   });
   assert.equal(result.services.ai.configured, true);
+  assert.equal(result.services.ai.provider, 'gateway');
   assert.ok(!JSON.stringify(result).includes('oidc-fixture-private'));
 });
 
@@ -54,7 +57,7 @@ test('discovery needs a valid project and server key, independently of the publi
 test('rejects whitespace credentials and reports browser-exposed secrets without values', () => {
   const result = diagnoseConfiguration({ ...configured, OPENAI_API_KEY: '  ', VITE_OPENAI_API_KEY: 'must-not-print', VITE_SUPABASE_ANON_KEY: 'sb_secret_must-not-print' });
   assert.equal(result.decision, 'UNSAFE_PUBLIC_CONFIGURATION');
-  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY or AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN'));
+  assert.ok(result.services.ai.missing.includes('OPENAI_API_KEY'));
   assert.deepEqual(result.unsafe_public_variables.sort(), ['VITE_OPENAI_API_KEY', 'VITE_SUPABASE_ANON_KEY']);
   assert.ok(!JSON.stringify(result).includes('must-not-print'));
 });

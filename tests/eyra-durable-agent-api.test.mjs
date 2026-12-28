@@ -8,17 +8,18 @@ const requestId = '10000000-0000-4000-8000-000000000011';
 const runId = '20000000-0000-4000-8000-000000000011';
 const actionId = '30000000-0000-4000-8000-000000000011';
 const envKeys = ['VITE_SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY',
-  'OPENAI_API_KEY','EYRA_DURABLE_RUNS_ENABLED','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET',
+  'EYRA_AI_PROVIDER','OPENAI_API_KEY','EYRA_DURABLE_RUNS_ENABLED','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID','STRIPE_FOUNDER_PRICE_ID'];
 const saved = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 Object.assign(process.env, {
   VITE_SUPABASE_URL: 'https://eyra-durable-api-test.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',
+  EYRA_AI_PROVIDER: 'openai',
   OPENAI_API_KEY: 'sk-test-placeholder',
   EYRA_DURABLE_RUNS_ENABLED: 'true',
 });
-for (const key of envKeys.slice(5)) delete process.env[key];
+for (const key of envKeys.slice(6)) delete process.env[key];
 after(() => {
   for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key];

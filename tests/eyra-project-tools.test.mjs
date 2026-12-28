@@ -4,13 +4,14 @@ import handler from '../api/eyra.js';
 
 const savedEnv = Object.fromEntries([
   'VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
-  'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
+  'EYRA_AI_PROVIDER', 'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
 ].map((key) => [key, process.env[key]]));
 Object.assign(process.env, {
   VITE_SUPABASE_URL: 'https://eyra-tools-test.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',
+  EYRA_AI_PROVIDER: 'openai',
   OPENAI_API_KEY: 'sk-test-placeholder-only',
 });
 for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID']) delete process.env[key];

@@ -13,13 +13,14 @@ function responseMock() {
 
 test('malformed scientific schema result never reaches UI and releases quota', async () => {
   const originals = Object.fromEntries(
-    ['VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'OPENAI_API_KEY', 'VERCEL_ENV']
+    ['VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'EYRA_AI_PROVIDER', 'OPENAI_API_KEY', 'VERCEL_ENV']
       .map(key => [key, process.env[key]]),
   );
   const originalFetch = globalThis.fetch;
   process.env.VITE_SUPABASE_URL = 'https://eylo-test.supabase.co';
   process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_disposable_test';
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_disposable_test';
+  process.env.EYRA_AI_PROVIDER = 'openai';
   process.env.OPENAI_API_KEY = 'sk-test-no-live-model';
   delete process.env.VERCEL_ENV;
   let refunds = 0;

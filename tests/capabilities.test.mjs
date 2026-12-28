@@ -4,6 +4,7 @@ import handler from '../server/capabilities.js';
 
 const keys = [
   'OPENAI_API_KEY', 'RESEND_API_KEY', 'CONTACT_TO_EMAIL', 'RESEND_FROM_EMAIL', 'CONTACT_PUBLIC_ENABLED',
+  'EYRA_AI_PROVIDER', 'AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN',
   'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
   'EYLO_ENVIRONMENT', 'EYLO_BILLING_TEST_ENABLED', 'EYLO_STAGING_SUPABASE_REF', 'EYLO_STAGING_CONFIRMED_REF',
@@ -109,6 +110,7 @@ test('billing requires every secret, price and server-side Supabase credential',
 
 test('AI availability requires both the model key and server-side quota controls', () => {
   clearKeys();
+  process.env.EYRA_AI_PROVIDER = 'openai';
   process.env.OPENAI_API_KEY = 'test-only';
   const unmetered = response();
   handler({ method: 'GET' }, unmetered);

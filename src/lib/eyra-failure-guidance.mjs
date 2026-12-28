@@ -52,7 +52,7 @@ export function describeEyraFailure(error) {
   if (code === 'USAGE_CONTROLS_UNAVAILABLE') {
     return 'EYRA cannot currently verify its usage controls. The request was not processed; retry when the service is available.';
   }
-  if (code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
+  if (code === 'AI_PROVIDER_NOT_CONFIGURED' || code === 'OPENAI_NOT_CONFIGURED' || code === 'OPENAI_AUTH_FAILED') {
     return 'The EYRA AI provider is not configured correctly. An administrator must check the provider connection.';
   }
   if (code === 'AI_GATEWAY_NOT_CONFIGURED') {

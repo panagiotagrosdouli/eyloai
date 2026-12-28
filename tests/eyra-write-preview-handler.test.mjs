@@ -4,7 +4,7 @@ import handler from '../api/eyra.js';
 
 const keys = [
   'VITE_SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY',
-  'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
+  'EYRA_AI_PROVIDER', 'OPENAI_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
   'STRIPE_PRO_PRICE_ID', 'STRIPE_FOUNDER_PRICE_ID',
   'EYRA_FIELD_APPROVAL_ENABLED', 'EYRA_DURABLE_RUNS_ENABLED', 'EYRA_WRITE_APPROVAL_SECRET',
 ];
@@ -12,8 +12,9 @@ const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 process.env.VITE_SUPABASE_URL = 'https://preview-only.supabase.co';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fixture';
 process.env.SUPABASE_SECRET_KEY = 'sb_secret_fixture';
+process.env.EYRA_AI_PROVIDER = 'openai';
 process.env.OPENAI_API_KEY = 'sk-fixture-only';
-for (const key of keys.slice(4)) delete process.env[key];
+for (const key of keys.slice(5)) delete process.env[key];
 after(() => {
   for (const key of keys) {
     if (saved[key] === undefined) delete process.env[key];
