@@ -18,8 +18,8 @@ function extractOutputText(payload) {
     .join('');
 }
 
-export async function structuredResponse({ name, schema, instructions, input, maxOutputTokens = 3000, fetcher = globalThis.fetch } = {}) {
-  const provider = resolveEyraAiProvider(process.env);
+export async function structuredResponse({ name, schema, instructions, input, maxOutputTokens = 3000, fetcher = globalThis.fetch, requestHeaders } = {}) {
+  const provider = resolveEyraAiProvider(process.env, { requestHeaders });
   if (provider.provider === 'invalid') throw new ResearchAiError('EYRA AI provider configuration is invalid.', 503);
   if (provider.provider !== 'openai' && provider.provider !== 'gateway') {
     throw new ResearchAiError(

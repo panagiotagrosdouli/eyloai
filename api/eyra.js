@@ -74,7 +74,7 @@ export default async function handler(request, response) {
       return response.status(401).json({ error: 'Authentication required.' });
     }
 
-    const aiProvider = resolveEyraAiProvider(process.env);
+    const aiProvider = resolveEyraAiProvider(process.env, { requestHeaders: request.headers });
     if (aiProvider.provider === 'none') {
       return response.status(503).json({ error: 'EYRA AI provider is not configured.', code: 'AI_PROVIDER_NOT_CONFIGURED' });
     }
@@ -317,14 +317,14 @@ export default async function handler(request, response) {
       body: JSON.stringify(requestBody),
       signal: stream ? streamController.signal : AbortSignal.timeout(60_000),
     };
-    let openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env });
+    let openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env, requestHeaders: request.headers });
     let limitDetails = null;
     if (openAiResponse.status === 429) {
       limitDetails = await inspectOpenAiLimit(openAiResponse);
       // Retry at most once, and only when the provider explicitly indicates a
       // short transient delay. Never retry exhausted quota or an unknown 429.
       if (await waitForProviderRetry(limitDetails, providerRequest.signal)) {
-        openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env });
+        openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env, requestHeaders: request.headers });
         limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse) : null;
       }
     }
@@ -568,7 +568,7 @@ export default async function handler(request, response) {
         signal: AbortSignal.timeout(60_000),
       };
       const followupBody = JSON.parse(followupRequest.body);
-      let followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env });
+      let followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env, requestHeaders: request.headers });
       let followupLimitDetails = null;
       if (followup.status === 429) {
         followupLimitDetails = await inspectOpenAiLimit(followup);
@@ -576,7 +576,7 @@ export default async function handler(request, response) {
         // the read-only model follow-up, once, and only for an explicitly
         // short transient delay. Never replay the tool action on a 429.
         if (await waitForProviderRetry(followupLimitDetails, followupRequest.signal)) {
-          followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env });
+          followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env, requestHeaders: request.headers });
           followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup) : null;
         }
       }

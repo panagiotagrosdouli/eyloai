@@ -17,6 +17,7 @@ export default async function handler(request, response) {
     const result = await runResearchPipeline({
       query: request.body?.query,
       authorization,
+      requestHeaders: request.headers,
     });
     return response.status(200).json(result);
   } catch (error) {
