@@ -1,0 +1,18 @@
+@import '@fontsource-variable/commissioner';
+
+.eylo-company-auth .auth-stage { display: grid; min-height: 100vh; }
+.eylo-company-auth .auth-stage-main { display: flex; min-width: 0; flex-direction: column; }
+.eylo-company-auth .auth-stage-aside { display: none; }
+.eylo-company-auth h1 { font-family: 'Commissioner Variable', Inter, sans-serif; font-weight: 750; letter-spacing: -.025em; }
+.eylo-company-auth[data-auth-surface="true"] .auth-stage .eylo-auth-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 0; }
+.eylo-company-auth .auth-stage .eylo-auth-card button[type="submit"] { background: #1457d9; color: #fff; }
+.eylo-company-auth .auth-stage .eylo-auth-card button[type="submit"]:hover:not(:disabled) { background: #0f47b5; }
+
+@media (min-width: 64rem) {
+  .eylo-company-auth .auth-stage { grid-template-columns: 1.05fr .95fr; }
+  .eylo-company-auth .auth-stage-aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; background: #0a1a3d; color: #f4f8ff; padding: clamp(2.5rem, 5vw, 5.5rem); }
+  .eylo-company-auth[data-auth-surface="true"] .auth-stage-aside h2 { color: #f4f8ff; max-width: 12ch; font-family: 'Commissioner Variable', Inter, sans-serif; font-size: clamp(2.5rem, 4vw, 4rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.04; }
+  .eylo-company-auth .auth-stage-aside > p { max-width: 30rem; margin-block: 1.25rem 2.5rem; color: #b4c4e4; line-height: 1.7; }
+  .eylo-company-auth .auth-stage-aside .convergence { width: 100%; max-width: 27rem; }
+  .eylo-company-auth .auth-stage-aside svg { color: inherit; }
+}
