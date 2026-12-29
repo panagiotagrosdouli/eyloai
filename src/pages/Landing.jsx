@@ -184,8 +184,8 @@ export default function Landing() {
       <main id="main-content" tabIndex={-1}>
         <section id="about" className="stage-hero overflow-hidden">
           <div className="mx-auto grid max-w-[1480px] items-center gap-8 px-5 pb-9 pt-9 sm:px-9 sm:pt-12 lg:grid-cols-[1.08fr_.92fr] lg:gap-16 lg:px-16">
-            <div className="relative z-10">
-              <p className="mb-5 text-sm font-medium text-[var(--company-muted)]">
+            <div className="stage-hero-intro relative z-10">
+              <p className="stage-eyebrow mb-5 text-sm font-semibold">
                 {copy("RESEARCH · AI · PROJECTS")}
               </p>
               <h1 className="max-w-[660px] text-[clamp(2.8rem,4.5vw,4.6rem)] font-bold leading-[1.04] tracking-[-.068em]">
@@ -208,19 +208,19 @@ export default function Landing() {
                 </div>
                 <p id="public-query-notice" className="mt-2 text-sm leading-5 text-[var(--company-muted)]">{copy("Use public search terms only. Your query is sent to external research providers.")}</p>
               </form>
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
+              <div className="stage-hero-actions mt-6 flex flex-wrap items-center gap-3 text-sm font-semibold">
                 <Link to={publicWorkspaceHref("/home?eyra=open", signedIn)} className="hero-eyra">{copy("Open EYRA")} <ArrowRight size={16} aria-hidden="true" /></Link>
                 <Link to={publicWorkspaceHref("/home", signedIn)} className="hero-link">{copy("Create a workspace")}</Link>
-                <Link to="/academics" className="hero-link">{copy("Find researchers")}</Link>
-                <Link to="/careers" className="hero-link">{copy("Find opportunities")}</Link>
               </div>
               <p className="mt-4 max-w-xl text-xs leading-5 text-[var(--company-muted)]">{copy("Your query is used to retrieve public scholarly records from connected indexes. Open the original publication and verify it before relying on a result.")}</p>
             </div>
-            <EvidenceConvergence
-              label={copy("Five scholarly indexes feed EYRA, which leads to your project")}
-              project={copy("Your project")}
-              caption={copy("Discovery searches public scholarly indexes. EYRA helps you reason about what you keep.")}
-            />
+            <div className="stage-hero-visual">
+              <EvidenceConvergence
+                label={copy("Five scholarly indexes feed EYRA, which leads to your project")}
+                project={copy("Your project")}
+                caption={copy("Discovery searches public scholarly indexes. EYRA helps you reason about what you keep.")}
+              />
+            </div>
           </div>
         </section>
         <section aria-label={copy("Product walkthrough")} className="walkthrough px-5 py-14 sm:px-9 lg:px-16">

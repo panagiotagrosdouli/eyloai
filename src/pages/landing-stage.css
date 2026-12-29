@@ -11,15 +11,20 @@
 .premium-landing .stage-hero h1 span { color: #24aaf3; }
 .premium-landing .stage-hero > div { padding-block: clamp(2.5rem, 4.5vw, 4.5rem); }
 .premium-landing .stage-hero h1 { font-size: clamp(2.7rem, 6vw, 5.75rem); font-weight: 750; letter-spacing: -.035em; line-height: 1; }
+.premium-landing .stage-hero-intro { max-width: 46rem; }
+.premium-landing .stage-eyebrow { display: inline-flex; align-items: center; border: 1px solid #38538a; border-radius: 999px; padding: .45rem .75rem; color: #b4c4e4; letter-spacing: .12em; }
+.premium-landing .stage-hero h1 { max-width: 12ch; text-wrap: balance; }
 .premium-landing .stage-hero .stage-search > div { background: #fff; border-color: #fff; border-radius: 1rem; padding: .5rem; box-shadow: 0 30px 60px -30px #000a; }
 .premium-landing .stage-hero .stage-search input { background: transparent; border: 0; color: #0a1a3d; font-size: 1rem; }
 .premium-landing .stage-hero .stage-search input::placeholder { color: #52617d; }
 .premium-landing .stage-hero .company-primary { background: #1457d9; color: #fff; border: 1px solid #1457d9; }
 .premium-landing .stage-hero .company-primary:hover { background: #0f47b5; }
-.premium-landing .hero-eyra { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; border: 1px solid #8b6cff; border-radius: .75rem; padding-inline: 1.25rem; font-weight: 600; }
-.premium-landing .hero-eyra:hover { background: #8b6cff26; }
-.premium-landing .hero-link { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: #5774b5; }
-.premium-landing .hero-link:hover { text-decoration-color: currentColor; }
+.premium-landing .stage-hero-actions { max-width: 38rem; }
+.premium-landing .hero-eyra { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; border: 1px solid #fff; border-radius: .75rem; padding-inline: 1.25rem; background: #fff; color: #0a1a3d; box-shadow: 0 16px 30px -20px #000; }
+.premium-landing .hero-eyra:hover { background: #e7f3ff; border-color: #e7f3ff; }
+.premium-landing .hero-link { display: inline-flex; min-height: 2.75rem; align-items: center; border: 1px solid #38538a; border-radius: .75rem; padding-inline: 1.1rem; color: #dbe6ff; text-decoration: none; }
+.premium-landing .hero-link:hover { border-color: #8b6cff; background: #8b6cff26; }
+.premium-landing .stage-hero-visual { min-width: 0; padding: clamp(1rem, 2.5vw, 1.75rem); border: 1px solid #2b4073; border-radius: 1.5rem; background: linear-gradient(145deg, #132752, #0a1a3d); box-shadow: 0 30px 70px -42px #000; }
 
 .premium-landing .walkthrough .premium-landing-preview { max-width: 62rem; margin-inline: auto; }
 
