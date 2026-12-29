@@ -1,5 +1,9 @@
 # Known Limitations
 
+> **Update, 29 December 2026: NO-GO.** Current evidence, fixes and blockers are in the
+> [release report](release/release-report-20261229.md); per-product status is in the
+> [77-product table](release/product-status-20261229.md). Text below is historical where it differs.
+
 This list records confirmed documentation limits and unverified areas; it is not a claim that every item is a product defect.
 
 ## Product limits documented by the repository README

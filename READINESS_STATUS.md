@@ -1,5 +1,9 @@
 # EYLO release decision, 26 December 2026
 
+> **Update, 29 December 2026: NO-GO.** Current evidence, fixes and blockers are in the
+> [release report](docs/release/release-report-20261229.md); per-product status is in the
+> [77-product table](docs/release/product-status-20261229.md). Text below is historical where it differs.
+
 **NO-GO**. No product has hosted acceptance. All [77 named products](EYLO-77-PRODUCT-VERIFICATION.md) remain partially implemented with acceptance NOT_RUN. The [dependency matrix](eylo-product-readiness-matrix.json) records implementation references, required tests and known gaps. Empty dependency lists mean unmapped. Phase and section IDs in [progress](eylo-phase-progress.json) receive no credit from source mapping.
 
 Run `node scripts/generate-eylo-ultimate-dashboard.mjs --check` to verify these three files against the current acceptance matrix, integration inventory, competitive criteria and router. Either generator writes the same output. A change to acceptance requires an independent evidence review before regeneration. Prior execution snapshots describe earlier revisions only.
