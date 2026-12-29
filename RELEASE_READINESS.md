@@ -1,5 +1,9 @@
 # EYLO release readiness
 
+> **Update, 29 December 2026: NO-GO.** Current evidence, fixes and blockers are in the
+> [release report](docs/release/release-report-20261229.md); per-product status is in the
+> [77-product table](docs/release/product-status-20261229.md). Text below is historical where it differs.
+
 Status: **NO-GO / NOT VERIFIED**.
 
 ## Release blockers

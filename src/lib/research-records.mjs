@@ -9,7 +9,12 @@ export const RESEARCH_WORKSPACES = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const text = value => typeof value === 'string' ? value.trim() : '';
-export function createResearchRecord(kind, id = crypto.randomUUID(), today = new Date().toISOString().slice(0, 10)) {
+// The user's calendar date; toISOString() would report the UTC date.
+function localToday(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+}
+
+export function createResearchRecord(kind, id = crypto.randomUUID(), today = localToday()) {
   const config = Object.hasOwn(RESEARCH_WORKSPACES, kind) ? RESEARCH_WORKSPACES[kind] : null;
   if (!config) throw new Error('Unknown research workspace.');
   return { version: 1, id, title: '', date: today, due_date: '', status: config.statuses[0], source_url: '', ...Object.fromEntries(config.fields.map(([key]) => [key, ''])) };

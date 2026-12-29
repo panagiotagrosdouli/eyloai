@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import { DIRECTORY, toolHref } from '../../src/lib/product-directory.mjs';
 import { PRODUCT_DESTINATIONS, PROJECT_DESTINATIONS } from '../../src/lib/product-destinations.mjs';
 
+// Visible controls a screen reader would announce with no name.
+function unnamedControls(page) {
+  return page.evaluate(() => {
+    const text = node => (node?.textContent || '').trim();
+    const named = el => el.getAttribute('aria-label')?.trim()
+      || (el.getAttribute('aria-labelledby') || '').split(/\s+/).some(id => id && text(document.getElementById(id)))
+      || el.getAttribute('title')?.trim()
+      || [...(el.labels || [])].some(text)
+      || (/^(BUTTON|A|SUMMARY)$/.test(el.tagName) && (text(el) || el.querySelector('img[alt]:not([alt=""]), svg[aria-label], svg title')))
+      || (el.tagName === 'INPUT' && /^(submit|button|reset)$/.test(el.type) && el.value)
+      || el.getAttribute('placeholder')?.trim();
+    const issues = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary')]
+      .filter(el => el.getClientRects().length && !el.closest('[aria-hidden="true"], [inert]') && !named(el))
+      .map(el => 'unnamed ' + el.tagName.toLowerCase() + (el.type ? '[' + el.type + ']' : '') + ' ' + String(el.className).slice(0, 60));
+    for (const img of document.querySelectorAll('img:not([alt])')) issues.push('img without alt ' + img.getAttribute('src'));
+    return issues;
+  });
+}
+
 export async function verifyDirectoryRoutes(page, host, projectId) {
   const errors = [];
   const failures = [];
@@ -59,6 +78,7 @@ export async function verifyDirectoryRoutes(page, host, projectId) {
         assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content', path);
       }
       await checkWidth(path);
+      for (const issue of await unnamedControls(page)) failures.push(path + ': ' + issue);
       const target = PROJECT_DESTINATIONS.find(item => item.href === path);
       if (target) {
         const link = page.getByRole('link', { name: 'Open ' + target.title, exact: true });

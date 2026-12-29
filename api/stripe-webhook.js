@@ -119,19 +119,34 @@ function verifiedCheckoutUserId(session) {
   return verifiedStripeUserId(clientReferenceId || metadataUserId);
 }
 
+// The billed price is authoritative: Checkout metadata does not change when a
+// plan is switched in the Stripe customer portal. An unknown price grants nothing.
+function subscribedPlan(subscription) {
+  const prices = new Map();
+  if (process.env.STRIPE_PRO_PRICE_ID) prices.set(process.env.STRIPE_PRO_PRICE_ID, 'pro');
+  if (process.env.STRIPE_FOUNDER_PRICE_ID) prices.set(process.env.STRIPE_FOUNDER_PRICE_ID, 'founder');
+  const items = subscription.items?.data;
+  if (prices.size && Array.isArray(items) && items.length) {
+    const matched = items.map((item) => prices.get(item?.price?.id)).filter(Boolean);
+    return matched.includes('founder') ? 'founder' : matched[0] || 'free';
+  }
+  const metadataPlan = subscription.metadata?.plan;
+  return ['pro', 'founder'].includes(metadataPlan) ? metadataPlan : 'free';
+}
+
 function subscriptionEntitlement(subscription) {
   const status = subscription.status || 'unknown';
   const active = ['active', 'trialing'].includes(status);
-  const metadataPlan = subscription.metadata?.plan;
+  // API versions from 2025-03-31 report the period on each item.
+  const periodEnd = subscription.current_period_end
+    || subscription.items?.data?.[0]?.current_period_end;
   return {
-    plan: active && ['pro', 'founder'].includes(metadataPlan)
-      ? metadataPlan
-      : 'free',
+    plan: active ? subscribedPlan(subscription) : 'free',
     subscription_status: status,
     stripe_customer_id: objectId(subscription.customer, 'cus'),
     stripe_subscription_id: objectId(subscription.id, 'sub'),
-    subscription_renewal_at: subscription.current_period_end
-      ? new Date(subscription.current_period_end * 1000).toISOString()
+    subscription_renewal_at: Number.isFinite(periodEnd) && periodEnd > 0
+      ? new Date(periodEnd * 1000).toISOString()
       : null,
   };
 }

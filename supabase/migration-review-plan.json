@@ -51,7 +51,8 @@
     "20261204210000_supervision_idempotent_submission.sql",
     "20261214212000_auth_membership_peer_cascade.sql",
     "20261208110000_onboarding_goal_owner_binding.sql",
-    "20261227190000_research_intelligence_runs.sql"
+    "20261227190000_research_intelligence_runs.sql",
+    "20261229090000_authorization_hardening.sql"
   ],
   "files": [
     {
@@ -383,6 +384,12 @@
       "sha256": "018c9b6feb90515c3e0b92242f994e3d96a1082e78ef7baaca0c82d22d711706",
       "classification": "canonical-local-replay",
       "reason": "Owner-scoped research pathway cache with RLS; disposable replay only, no hosted migration authorization."
+    },
+    {
+      "name": "20261229090000_authorization_hardening.sql",
+      "sha256": "1bdcf216547a5ccf89880eeb6294b2549d432e3a0326ee01d203203d4580d40c",
+      "classification": "canonical-local-replay",
+      "reason": "Owner-only team management, invite revocation on removal, account lock for elevated functions and newer tables, owner-scoped file paths, least privilege. Disposable replay only; no hosted migration authorization."
     }
   ]
 }

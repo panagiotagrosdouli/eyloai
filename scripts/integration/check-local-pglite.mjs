@@ -26,6 +26,7 @@ const suites = [
   'scholarly-provider-coordination', 'funding', 'eyra-conversations', 'eyra-memory',
   'eyra-run-ledger', 'research-records', 'planning-documents', 'complete-products',
   'billing-entitlements', 'api-token-events', 'research-catalog', 'account-deletion',
+  'authorization-hardening',
 ];
 
 const db = new PGlite({ extensions: { pgcrypto } });

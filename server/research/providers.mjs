@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { normalizeDoi, normalizeScholarlyTitle } from '../../src/lib/scholarly-metadata.js';
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 10_000;
 const PER_HOST_CONCURRENCY = 3;
@@ -53,11 +54,10 @@ export async function fetchWithRetry(url, { provider, fetcher = globalThis.fetch
       lastError = error instanceof ProviderError
         ? error
         : new ProviderError(provider, provider + ' request failed: ' + (error?.message || 'network error'));
-      if (attempt < MAX_ATTEMPTS && (lastError.status === 429 || !lastError.status || lastError.status >= 500)) {
-        await delay(500 * attempt);
-      } else if (attempt >= MAX_ATTEMPTS) {
-        break;
-      }
+      // Other 4xx responses will not succeed on a retry.
+      if (lastError.status && lastError.status !== 429 && lastError.status < 500) break;
+      // HTTP 429/5xx already waited above.
+      if (!(error instanceof ProviderError) && attempt < MAX_ATTEMPTS) await delay(500 * attempt);
     } finally {
       clearTimeout(timeout);
     }
@@ -65,18 +65,29 @@ export async function fetchWithRetry(url, { provider, fetcher = globalThis.fetch
   throw lastError || new ProviderError(provider, provider + ' request failed');
 }
 
-function normaliseTitle(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-}
-
+// Records merge on a shared DOI, or on a shared title when their DOIs do not
+// conflict. The merged record lists every provider that returned it.
 export function dedupeCandidates(candidates) {
-  const seen = new Set();
-  return candidates.filter(candidate => {
-    const key = normaliseTitle(candidate.title);
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const kept = [];
+  const byDoi = new Map();
+  const byTitle = new Map();
+  for (const candidate of candidates) {
+    const title = normalizeScholarlyTitle(candidate.title);
+    if (!title) continue;
+    const doi = normalizeDoi(candidate.doi);
+    const match = (doi && byDoi.get(doi))
+      || (byTitle.get(title) || []).find(item => !doi || !item.doi || normalizeDoi(item.doi) === doi);
+    const record = match || { ...candidate, providers: [] };
+    if (!match) {
+      kept.push(record);
+      byTitle.set(title, [...(byTitle.get(title) || []), record]);
+    } else if (doi && !record.doi) {
+      record.doi = candidate.doi;
+    }
+    if (doi) byDoi.set(doi, record);
+    if (candidate.provider && !record.providers.includes(candidate.provider)) record.providers.push(candidate.provider);
+  }
+  return kept;
 }
 
 export function compositeScore(candidate, now = new Date().getFullYear()) {
