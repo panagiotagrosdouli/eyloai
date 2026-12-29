@@ -62,7 +62,7 @@
   min-height: calc(100dvh - 4.75rem);
   background:
     radial-gradient(ellipse at 88% 24%, hsl(var(--highlight)), transparent 55%),
-    linear-gradient(90deg, hsl(var(--border) / .7) 1px, transparent 1px) 0 0 / 5rem 100%,
+    linear-gradient(90deg, hsl(var(--border) / .35) 1px, transparent 1px) 0 0 / 5rem 100%,
     hsl(var(--background));
 }
 .home-grid { max-width: 82rem; }
