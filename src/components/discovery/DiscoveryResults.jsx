@@ -448,9 +448,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         return;
       }
       setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
-      const confirmedPaperKeys = outcomes
-        .filter(outcome => outcome.status === 'fulfilled' && outcome.value?.kind === 'papers' && outcome.value.record?.source_id)
-        .map(outcome => String(outcome.value.record.source_id));
+      const confirmedPaperKeys = outcomes.flatMap(outcome => {
+        if (outcome.status !== 'fulfilled' || outcome.value?.kind !== 'papers' || !outcome.value.record?.source_id) return [];
+        return [String(outcome.value.record.source_id)];
+      });
       setSavedPaperKeys(current => new Set([...current, ...confirmedPaperKeys]));
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
