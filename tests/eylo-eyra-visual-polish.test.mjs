@@ -27,20 +27,12 @@ test('public and first-use surfaces explain EYLO and EYRA as one connected syste
   assert.match(auth, /<ProductIdentityRail compact \/>/);
 });
 
-test('all-tools menu defaults to curated shortcuts but still searches the full directory', () => {
+test('All tools is a plain link to the searchable directory, without pop-up menus', () => {
   const layout = source('components/layout/AppLayout.jsx');
-  assert.match(layout, /const FEATURED_TOOL_PATHS = new Set\(/);
-  assert.match(layout, /const FEATURED_TOOL_GROUPS = BASE44_TOOL_GROUPS/);
-  for (const label of ['Executive Briefing', 'Opportunity Radar', 'Future Me', 'Future Simulator', 'Idea Vault', 'Research Battlefield', 'Impact Predictor', 'Knowledge Library', 'Dream Team', 'Meetings', 'Challenges', 'Pricing']) {
-    assert.match(layout, new RegExp(`label: '${label}'`));
-  }
-  assert.match(layout, /const visibleGroups = filterToolGroups\(TOOL_GROUPS, toolQuery\)/);
-  assert.match(layout, /const menuGroups = toolQuery\.trim\(\) \? visibleGroups : FEATURED_TOOL_GROUPS/);
-  assert.match(layout, /t\('Browse all tools'\)/);
-  assert.match(layout, /role="region" aria-label="All tools quick finder"/);
-  assert.match(layout, /max-h-\[min\(52dvh,370px\)\]/);
-  assert.match(layout, /aria-expanded=\{toolsOpen\}/);
-  assert.match(layout, /id="mobile-tool-directory"/);
+  const directory = source('pages/ProductTools.jsx');
+  assert.match(layout, /label: 'All tools', path: '\/tools'/);
+  assert.doesNotMatch(layout, /toolsOpen|quick finder/);
+  assert.match(directory, /id="tool-directory-search" type="search"/);
   assert.match(layout, /<EyraCommandCenter open=\{eyraOpen\}/);
 });
 

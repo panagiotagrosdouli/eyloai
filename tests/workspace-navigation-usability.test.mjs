@@ -6,10 +6,10 @@ import { getWorkspaceNavigation, advanceWorkspaceTrail, isSafeWorkspaceHref } fr
 const id='123e4567-e89b-42d3-a456-426614174000';
 test('a project deep link shows a friendly path and a stable parent',()=>{
   const detail=getWorkspaceNavigation('/projects/'+id);
-  assert.deepEqual(detail.crumbs.map(c=>c.label),['My workspace','Project']);
+  assert.deepEqual(detail.crumbs.map(c=>c.label),['Projects','Project']);
   assert.equal(detail.backPath,'/projects');
   const thesis=getWorkspaceNavigation('/projects/'+id+'/thesis');
-  assert.deepEqual(thesis.crumbs.map(c=>c.label),['My workspace','Project','Thesis studio']);
+  assert.deepEqual(thesis.crumbs.map(c=>c.label),['Projects','Project','Thesis studio']);
   assert.equal(thesis.crumbs[1].path,'/projects/'+id);
   assert.equal(thesis.backPath,'/projects/'+id);
   assert.doesNotMatch(thesis.crumbs.map(c=>c.label).join('/'),new RegExp(id));
@@ -58,8 +58,7 @@ test('beginner guidance, Back and tool explanations are accessible',()=>{
   assert.match(crumbs,/useWorkspacePreviousHref\(\)/);
   assert.match(crumbs,/aria-label="Breadcrumb"/);
   assert.match(home,/aria-label="Quick workspace actions"/);
-  assert.match(layout,/See every feature and what it does/);
-  assert.match(layout,/item\.desc &&/);
+  assert.match(layout,/label: 'All tools', path: '\/tools'/);
   assert.match(layout,/currentDestination\?\.label \|\| 'Research workspace'/);
 });
 
