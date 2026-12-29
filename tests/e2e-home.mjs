@@ -92,7 +92,7 @@ try {
 
   // One navigation on desktop, and every workspace destination is in it.
   const sidebar = page.getByRole('navigation', { name: 'Workspace navigation' });
-  for (const name of ['Home', 'Discover', 'My workspace', 'Library', 'Learn', 'Notes', 'Files', 'Tasks', 'Calendar', 'History', 'Settings', 'Profile']) {
+  for (const name of ['Home', 'Search', 'Projects', 'Library', 'Learn', 'Notes', 'Files', 'Tasks', 'Calendar', 'History', 'Settings', 'Profile']) {
     assert.equal(await sidebar.getByRole('link', { name, exact: true }).isVisible(), true, name);
   }
   assert.equal(await page.getByRole('navigation', { name: 'Primary workspace navigation' }).count(), 0);
@@ -145,7 +145,7 @@ try {
   for (const text of ['1 saved paper', '1 active project', '1 open task', '1 recent search']) await thread.getByText(text).waitFor();
   await capture('home-populated-1440');
 
-  for (const [name, href] of [['Discover', '/search'], ['Projects', '/projects'], ['Library', '/library'], ['History', '/history'], ['All tools', '/tools']]) {
+  for (const [name, href] of [['Search', '/search'], ['Projects', '/projects'], ['Library', '/library'], ['History', '/history'], ['All tools', '/tools']]) {
     await home();
     await page.getByRole('navigation', { name: 'Quick workspace actions' }).getByRole('link', { name, exact: true }).click();
     await page.waitForURL(`${host}${href}`);
@@ -208,6 +208,40 @@ try {
   await page.waitForURL(`${host}/library`);
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.getByRole('navigation', { name: 'Expanded mobile workspace navigation' }).waitFor();
+
+  // Wayfinding: the phone menu says "Menu", lists every place once, and each link arrives.
+  const places = [['Home', '/home'], ['Search', '/search'], ['Projects', '/projects'], ['Library', '/library'], ['Learn', '/learn'], ['Notes', '/notes'],
+    ['Files', '/files'], ['Tasks', '/life'], ['Calendar', '/calendar'], ['History', '/history'], ['All tools', '/tools'], ['Settings', '/settings'], ['Profile', '/profile']];
+  await home();
+  assert.equal((await page.getByRole('button', { name: 'Open navigation menu' }).innerText()).trim(), 'Menu');
+  await home();
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  await capture('menu-390');
+  for (const [name, path] of places) {
+    await home();
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const link = page.getByRole('navigation', { name: 'Expanded mobile workspace navigation' }).getByRole('link', { name, exact: true });
+    assert.ok((await link.boundingBox()).height >= 56, `${name} is a large target`);
+    await link.click();
+    await page.waitForURL(url => url.pathname === path);
+  }
+
+  // Every inner page offers a labelled way Home; search keeps a way back to the workspace.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${host}/notes`);
+  await page.getByRole('link', { name: 'Go to Home', exact: true }).click();
+  await page.waitForURL(url => url.pathname === '/home');
+  await page.goto(`${host}/search`);
+  const back = page.getByRole('navigation', { name: 'Return to your workspace' });
+  await back.getByRole('link', { name: 'Home', exact: true }).waitFor();
+  await capture('search-1440');
+  await back.getByRole('link', { name: 'Projects', exact: true }).click();
+  await page.waitForURL(url => url.pathname === '/projects');
+  for (const [name, path] of places) {
+    await page.goto(`${host}/settings`);
+    await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name, exact: true }).click();
+    await page.waitForURL(url => url.pathname === path);
+  }
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('PASS fixture: home first session, modes, keyboard, Continue order and routes, partial failure, EYRA unavailable, dark contrast and responsive layout.');

@@ -72,9 +72,10 @@ test('unmeasured categories stay null and Wilson confidence intervals stay bound
   assert.throws(() => wilson95(3, 2), /valid success/);
 });
 
-test('mobile tools outside-click handler explicitly allows the mobile menu', () => {
+test('the phone menu is one flat list with nothing folded away', () => {
   const layout = readFileSync(new URL('../src/components/layout/AppLayout.jsx', import.meta.url), 'utf8');
   assert.match(layout, /ref=\{mobilePanelRef\}/);
-  assert.match(layout, /!mobilePanelRef\.current\?\.contains\(event\.target\)/);
-  assert.match(layout, /id="mobile-tool-directory"/);
+  assert.match(layout, /\[\.\.\.PRIMARY_NAV, \.\.\.SIDEBAR_WORKSPACE_NAV, ALL_TOOLS_NAV, \.\.\.ACCOUNT_NAV\]/);
+  assert.doesNotMatch(layout, /<details/);
+  assert.match(layout, /t\(mobileOpen \? 'Close' : 'Menu'\)/);
 });

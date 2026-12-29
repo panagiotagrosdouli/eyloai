@@ -11,7 +11,7 @@ test('direct project Library uses the exact project parent, without exposing rec
   assert.equal(navigation.backPath, '/projects/' + project);
   assert.equal(navigation.backLabel, 'Project');
   assert.deepEqual(navigation.crumbs, [
-    { label: 'My workspace', path: '/projects' },
+    { label: 'Projects', path: '/projects' },
     { label: 'Project', path: '/projects/' + project },
     { label: 'Library', path: null },
   ]);

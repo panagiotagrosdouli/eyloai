@@ -23,10 +23,8 @@ test('project decisions retain the active project and unscoped visits use the ch
   assert.equal(contextualToolPath(path, '/home'), '/tools/decisions');
 });
 
-test('both tool finders announce results and offer keyboard-accessible steps after empty searches', () => {
-  const layout = readFileSync(new URL('../src/components/layout/AppLayout.jsx', import.meta.url), 'utf8');
-  assert.equal(layout.match(/<FinderGuide groups=/g).length, 2);
-  assert.match(layout, /role="status" aria-atomic="true"/);
-  assert.match(layout, /!query.trim\(\) \|\| !count/);
-  assert.match(layout, /<summary[^>]*>Research steps/);
+test('the tool directory announces results and recovers from an empty search', () => {
+  const directory = readFileSync(new URL('../src/pages/ProductTools.jsx', import.meta.url), 'utf8');
+  assert.match(directory, /role="status"[^>]*>\{matches\.length\}/);
+  assert.match(directory, /Show all tools/);
 });
