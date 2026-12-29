@@ -27,9 +27,7 @@ test('Library has its own selected state rather than a second active My workspac
 test('compact desktop navigation retains text for assistive technology and focus styling', () => {
   assert.match(layout, /title=\{t\(item\.label\)\}/);
   assert.match(layout, /sr-only xl:not-sr-only/);
-  assert.match(layout, /premium-sidebar-link/);
-  assert.match(layout, /premium-sidebar-label/);
-  assert.match(layout, /aria-label=\{sidebarCollapsed \? 'Expand workspace sidebar' : 'Collapse workspace sidebar'\}/);
+  assert.match(layout, /className="eylo-topnav-link"/);
 });
 
 test('command search has a visible trigger at every desktop and mobile breakpoint', () => {
@@ -49,20 +47,12 @@ test('compact desktop actions preserve accessible names and expand text at xl', 
 });
 
 
-test('desktop rail is a real collapsible workspace sidebar and preserves mobile navigation', () => {
-  const css = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
-  assert.match(layout, /id="desktop-workspace-sidebar"/);
-  assert.match(layout, /data-sidebar-collapsed=\{sidebarCollapsed/);
-  assert.match(css, /position:fixed; z-index:55; inset:0 auto 0 0/);
-  assert.match(css, /margin-left:var\(--premium-sidebar-width\)/);
-  assert.match(css, /data-sidebar-collapsed="true"/);
-  assert.match(css, /@container \(min-width:850px\)/);
-});
-
-test('desktop sidebar markup activates the fixed and collapsible stylesheet contract', () => {
-  const sidebar = layout.match(/<nav id="desktop-workspace-sidebar" className="([^"]+)"/)?.[1];
-  assert.ok(sidebar, 'desktop navigation is present');
-  assert.ok(sidebar.split(/\s+/).includes('premium-sidebar'), 'markup must match the stylesheet root class');
-  const css = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
-  assert.match(css, /\.eylo-premium-shell \.premium-sidebar\s*\{\s*position:fixed;/);
+test('desktop navigation is one top bar whose remaining places sit behind More', () => {
+  const css = readFileSync(new URL('../src/components/layout/workspace-shell.css', import.meta.url), 'utf8');
+  assert.match(layout, /aria-label="Workspace navigation" className="eylo-topnav hidden [^"]*lg:flex"/);
+  assert.match(layout, /aria-expanded=\{moreOpen\} aria-controls="workspace-more"/);
+  assert.match(layout, /\[\.\.\.SIDEBAR_WORKSPACE_NAV, ALL_TOOLS_NAV, \.\.\.ACCOUNT_NAV\]\.map/);
+  assert.match(layout, /event\.key === 'Escape' && moreOpen/);
+  assert.match(css, /\.eylo-topnav :is\(a, button\):focus-visible/);
+  assert.doesNotMatch(layout, /desktop-workspace-sidebar/);
 });

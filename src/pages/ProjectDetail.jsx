@@ -4,9 +4,10 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import {
-  ArrowLeft, Sparkles, Save, Loader2, FileText, Users, Brain, Clock, Video,
+  Sparkles, Save, Loader2, FileText, Users, Brain, Clock, Video,
   Target, RefreshCw, Award, ExternalLink
 } from 'lucide-react';
+import ProjectSources from '@/components/projects/ProjectSources';
 import ProjectMeetings from '@/components/meetings/ProjectMeetings';
 import ProjectConflictRecovery from '@/components/projects/ProjectConflictRecovery';
 import RecordedProjectSignals from '@/components/projects/RecordedProjectSignals';
@@ -47,6 +48,7 @@ import { mergeProjectSaveForOpenProject } from '@/lib/project-save-boundary.mjs'
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Target },
+  { key: 'sources', label: 'Sources', icon: FileText },
   { key: 'evidence', label: 'Evidence', icon: FileText },
   { key: 'reproducibility', label: 'Reproducibility', icon: FileText },
   { key: 'people', label: 'People', icon: Users },
@@ -58,8 +60,8 @@ const TABS = [
 const STATUS_OPTIONS = ['planning', 'active', 'paused', 'completed'];
 const STATUS_COLORS = {
   planning: 'bg-secondary text-muted-foreground',
-  active: 'bg-green-500/15 text-green-400',
-  paused: 'bg-amber-500/15 text-amber-400',
+  active: 'bg-green-500/15 text-green-800 dark:text-green-300',
+  paused: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   completed: 'bg-primary/15 text-primary',
 };
 
@@ -530,10 +532,6 @@ Rules:
 
   return (
     <div className="eylo-page premium-project-detail">
-      <Link to="/projects" className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors mb-6 group">
-        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" aria-hidden="true" />
-        Back to projects
-      </Link>
 
       {/* Header */}
       <header className="premium-page-banner premium-project-detail-header mb-8 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
@@ -732,6 +730,10 @@ Rules:
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <ReproducibilityReview key={project.id} project={project} ownerId={ownerId} onSaved={acceptProjectSave} />
         </motion.div>
+      )}
+
+      {activeTab === 'sources' && (
+        <ProjectSources project={project} ownerId={ownerId} papers={savedPapers} onProjectSaved={acceptProjectSave} />
       )}
 
       {activeTab === 'evidence' && (
