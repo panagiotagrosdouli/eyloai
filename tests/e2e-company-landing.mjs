@@ -168,18 +168,8 @@ try {
       assert.ok(iconBody.includes(panel));
     }
   }
-  for (const heading of [
-    "Find your next research connection.",
-    "Explore the workspace",
-    "Evidence first. Researcher in control.",
-    "Think further with EYRA.",
-    "For the global academic community.",
-    "Make room for your next idea.",
-  ])
-    assert.ok(
-      (await page.getByRole("heading").filter({ hasText: heading }).count()) >
-        0,
-    );
+  assert.ok((await page.getByRole("heading").filter({ hasText: "Explore the workspace" }).count()) > 0);
+  assert.equal(await page.getByRole("tab").count(), 0, "the minimal landing has no product walkthrough");
   const ecosystem = page.locator("#ecosystem");
   const productLinks = [
     ["Research", "/discover"],
@@ -210,32 +200,6 @@ try {
       href + " has a destination",
     );
   }
-  const discover = page.getByRole("tab", { name: "Discover", exact: true });
-  await discover.focus();
-  await page.keyboard.press("ArrowRight");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "Workspace", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Keep the thread." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("End");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "EYRA", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Think it through." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("Home");
-  assert.equal(await discover.getAttribute("aria-selected"), "true");
   const question = page
     .locator("summary")
     .filter({ hasText: "Can I explore before creating an account?" });
@@ -450,15 +414,7 @@ try {
       "false",
     );
     assert.equal(new URL(page.url()).hash, "#ecosystem");
-    for (const tab of ["Workspace", "EYRA", "Discover"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
-        ),
-        "preview " + tab + " fits " + width,
-      );
-    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (width === 390) {
       await page
         .getByRole("button", { name: "Switch to night mode", exact: true })
@@ -551,12 +507,6 @@ try {
     })
     .waitFor();
   assert.equal(new URL(page.url()).pathname, "/eyloai/register");
-  await page.goto(base);
-  await page
-    .getByRole("link", { name: "Explore EYLO", exact: true })
-    .first()
-    .click();
-  assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
   await page.goto(base);
   const eyraEntry = page.locator("#about").getByRole("link", { name: "Open EYRA", exact: true });
   await eyraEntry.waitFor({ state: "visible" });

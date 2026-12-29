@@ -1,47 +1,21 @@
 @import '@fontsource-variable/commissioner';
 
+/* Minimal: one surface, hairlines, one blue. */
 .premium-landing h1, .premium-landing h2, .premium-landing h3 { font-family: 'Commissioner Variable', Inter, sans-serif; }
-
-/* Hero: brand navy in both themes. */
-.premium-landing .stage-hero {
-  --company-ink: #f4f8ff; --company-muted: #b4c4e4; --company-surface: #0a1a3d;
-  --company-border: #2b4073; --company-soft: #132752;
-  background: #0a1a3d; color: var(--company-ink); border-bottom: 0;
-}
-.premium-landing .stage-hero h1 span { color: #24aaf3; }
-.premium-landing .stage-hero > div { padding-block: clamp(2.5rem, 4.5vw, 4.5rem); }
-.premium-landing .stage-hero h1 { font-size: clamp(2.7rem, 6vw, 5.75rem); font-weight: 750; letter-spacing: -.035em; line-height: 1; }
-.premium-landing .stage-hero .stage-search > div { background: #fff; border-color: #fff; border-radius: 1rem; padding: .5rem; box-shadow: 0 30px 60px -30px #000a; }
-.premium-landing .stage-hero .stage-search input { background: transparent; border: 0; color: #0a1a3d; font-size: 1rem; }
-.premium-landing .stage-hero .stage-search input::placeholder { color: #52617d; }
-.premium-landing .stage-hero .company-primary { background: #1457d9; color: #fff; border: 1px solid #1457d9; }
+.premium-landing main *, .eylo-company-auth * { box-shadow: none !important; }
+.premium-landing main > section.stage-hero.overflow-hidden { padding-block: 0; background: var(--company-surface); border: 0; text-align: center; }
+.premium-landing .stage-hero h1 { font-size: clamp(2.4rem, 5vw, 3.75rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; margin-inline: auto; }
+.premium-landing .stage-hero p { margin-inline: auto; }
+.premium-landing .stage-hero .stage-search > div { border-radius: .75rem; }
+.premium-landing .stage-hero .stage-search input { background: transparent; border: 0; color: var(--company-ink); font-size: 1rem; }
+.premium-landing .stage-hero .company-primary { background: #1457d9; color: #fff; }
 .premium-landing .stage-hero .company-primary:hover { background: #0f47b5; }
-.premium-landing .hero-eyra { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; border: 1px solid #8b6cff; border-radius: .75rem; padding-inline: 1.25rem; font-weight: 600; }
-.premium-landing .hero-eyra:hover { background: #8b6cff26; }
-.premium-landing .hero-link { display: inline-flex; min-height: 2.75rem; align-items: center; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: #5774b5; }
-.premium-landing .hero-link:hover { text-decoration-color: currentColor; }
-
-.premium-landing .walkthrough .premium-landing-preview { max-width: 62rem; margin-inline: auto; }
-
-/* EYRA: its own stage, readable in both themes. */
-.premium-landing #how-it-works { padding: 0; }
-.premium-landing #how-it-works > div {
-  --company-ink: #f6f3ff; --company-muted: #c6bdea; --company-surface: #1d1150; --company-border: #3d2d80;
-  max-width: none; margin: 0; border: 0; border-radius: 0; color: var(--company-ink);
-  background: #140a3d; padding: clamp(4rem, 8vw, 7rem) max(1.25rem, calc((100% - 1350px) / 2));
-}
-.premium-landing #how-it-works h2 { font-size: clamp(2.5rem, 5vw, 4.75rem); font-weight: 750; line-height: 1.04; }
-.premium-landing #how-it-works .company-primary { background: #fff; color: #140a3d; }
-.premium-landing #how-it-works .company-primary:hover { background: #e7e0ff; }
-.premium-landing .eyra-abilities { border-top: 1px solid var(--company-border); }
-.premium-landing .eyra-abilities > div { border-bottom: 1px solid var(--company-border); padding-block: 1.1rem; font-size: 1.125rem; font-weight: 600; }
-
-.premium-landing #why-eylo .eylo-landing-feature { border-width: 2px 0 0; border-radius: 0; border-color: var(--company-ink); padding: 1.5rem 0; background: transparent; box-shadow: none; }
-.premium-landing #why-eylo .eylo-landing-feature:hover { background: transparent; border-color: #24aaf3; }
+.premium-landing .hero-eyra, .premium-landing .hero-link { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .4rem; }
+.premium-landing .stage-hero .stage-search + div { justify-content: center; }
+.premium-landing .hero-link { text-decoration: underline; text-underline-offset: 5px; }
 
 @media (max-width: 40rem) {
   .premium-landing .stage-search > div { flex-direction: column; }
   .premium-landing .stage-search button { width: 100%; }
   .premium-landing .stage-search input { flex: none; width: 100%; }
 }
-.premium-landing main > section.stage-hero.overflow-hidden { padding-block: 0; }

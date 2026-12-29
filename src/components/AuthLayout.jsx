@@ -3,13 +3,12 @@ import "@/pages/landing.css";
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import EvidenceConvergence from "@/components/marketing/EvidenceConvergence";
 import "./auth-stage.css";
 import BrandLogo from "@/components/brand/BrandLogo";
 import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 
 export default function AuthLayout({
-  icon: Icon,
+  icon: _icon = null,
   title,
   subtitle = "",
   footer = null,
@@ -18,15 +17,6 @@ export default function AuthLayout({
   return (
     <main data-auth-surface="true" className="eylo-company eylo-company-auth min-h-screen bg-[var(--company-surface)] text-[var(--company-ink)]">
       <div className="auth-stage">
-        <aside className="auth-stage-aside" aria-label="About EYLO">
-          <h2>Your research keeps its thread.</h2>
-          <p>Explore evidence, organize your work and return to your research context.</p>
-          <EvidenceConvergence
-            label="Five scholarly indexes feed EYRA, which leads to your project"
-            project="Your project"
-            caption="Discovery searches public scholarly indexes. EYRA helps you reason about what you keep."
-          />
-        </aside>
         <section className="auth-stage-main px-5 py-6 sm:px-10">
         <div className="eylo-auth-header eylo-auth-topbar flex items-center justify-between">
           <Link to="/" className="eylo-auth-brand flex items-center" aria-label="EYLO home">
@@ -46,12 +36,6 @@ export default function AuthLayout({
         <div className="flex flex-1 items-center py-8">
           <div className="eylo-auth-panel mx-auto w-full min-w-0 max-w-[29rem]">
             <div className="eylo-auth-panel-heading mb-7">
-              {Icon && (
-                <div className="eylo-auth-icon mb-5 grid h-11 w-11 place-items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] text-[var(--company-ink)]">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-              )}
-
               <h1 className="font-heading text-3xl font-semibold tracking-[-0.035em] text-[var(--company-ink)] sm:text-4xl">
                 {title}
               </h1>

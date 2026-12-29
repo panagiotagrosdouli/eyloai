@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import './app-stage.css';
 import './premium-workspace.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {

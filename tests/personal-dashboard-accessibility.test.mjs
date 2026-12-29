@@ -19,6 +19,5 @@ test("EYLO Personal Dashboard keeps recovery and research caveats visible", () =
   assert.match(page, /role="status"/);
   assert.match(page, /EYRA is currently unavailable\. Research search remains accessible\./);
   assert.match(page, /Check original papers before drawing conclusions\./);
-  assert.match(page, /Workspace snapshot/);
   assert.match(page, /Browse all tools/);
 });

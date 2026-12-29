@@ -1,0 +1,35 @@
+@import '@fontsource-variable/commissioner';
+
+/* Signed-in workspace: white, hairlines, one blue. */
+.eylo-app-canvas :is(h1, h2) { font-family: 'Commissioner Variable', Inter, sans-serif; letter-spacing: -.02em; }
+.eylo-app-canvas .eylo-home *, .eylo-app-canvas .premium-main * { box-shadow: none !important; }
+.eylo-app-canvas.eylo-premium-shell { --premium-sidebar-active: 215 30% 94%; --premium-sidebar-current: 220 45% 12%; }
+.eylo-app-canvas.eylo-premium-shell .premium-sidebar { background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.eylo-app-canvas.eylo-premium-shell .premium-sidebar :is([aria-current="page"], .premium-sidebar-active) { box-shadow: none; }
+.eylo-app-canvas .premium-sidebar-caption { display: none; }
+
+/* Logo and primary links already live in the sidebar on desktop. */
+@media (min-width: 64rem) {
+  .eylo-app-canvas .eylo-workspace-header .base44-topbar-logo,
+  .eylo-app-canvas .eylo-workspace-header .base44-topbar-links,
+  .eylo-app-canvas .eylo-workspace-header .base44-online-status { display: none; }
+}
+
+/* Home: a question, a search box, your work. */
+.eylo-app-canvas.eylo-premium-shell .eylo-home .eylo-home-content { max-width: 56rem; }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] { display: block; background: transparent; color: hsl(var(--foreground)); border: 0; padding: clamp(1.5rem, 6vw, 4rem) 0 2rem; }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"]::before,
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"]::after { content: none; }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] h1 { color: hsl(var(--foreground)); font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 650; }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] p { color: hsl(var(--muted-foreground)); }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] form { --foreground: inherit; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.eylo-app-canvas .eylo-home textarea { min-height: 4rem; }
+.eylo-app-canvas .eylo-home .premium-recent-grid > div,
+.eylo-app-canvas .eylo-home .eylo-surface { background: transparent; }
+.eylo-app-canvas .eylo-home .premium-recent-grid > div { border: 0; padding: 0; }
+.eylo-app-canvas .eylo-home h3 { text-transform: none; letter-spacing: 0; font-size: .875rem; }
+.eylo-app-canvas .eylo-home .eylo-home-section-heading p { display: none; }
+
+/* Beat the older dark-hero text colours. */
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] .eylo-home-title { color: hsl(var(--foreground)) !important; }
+.eylo-app-canvas.eylo-premium-shell .eylo-home section[data-stage="hero"] p { color: hsl(var(--muted-foreground)) !important; }
