@@ -33,43 +33,65 @@ const owner = await account('owner');
 const other = await account('other');
 const anonymous = createClient(url, publishableKey, options);
 const failures = [];
+// Values each table's own CHECK constraints accept.
+const VALID = {
+  life_tasks: { status: 'todo' },
+  life_goals: { status: 'active' },
+  calendar_events: {},
+};
+function payload(table, marker) {
+  const now = new Date().toISOString();
+  // Dataset rows hold file metadata only.
+  if (table === 'research_datasets') return { fileName: `${marker}.csv`, byteLength: 10, rowCount: 1, columnCount: 1, addedAt: now };
+  return { title: marker, name: marker, content: marker, date: now.slice(0, 10), ...VALID[table] };
+}
+const label = table => table === 'research_datasets' ? 'fileName' : 'title';
+// Written by database triggers only: the account may read and clear it, never write it.
+const SERVER_WRITTEN = new Set(['activity_events']);
 
-for (const { name, table } of entities) {
+for (const { table } of entities) {
   const id = randomUUID();
-  const marker = `matrix ${name} ${id}`;
-  const today = new Date().toISOString();
-  const data = { title: marker, name: marker, content: marker, status: 'open', date: today.slice(0, 10), start: today };
+  const marker = `matrix ${table} ${id}`;
+  const data = payload(table, marker);
+  const key = label(table);
+  const changed = { ...data, [key]: `updated ${marker}`.slice(0, 150) };
+  const serverWritten = SERVER_WRITTEN.has(table);
   let step = 'create';
   try {
-    const created = await owner.client.from(table).insert({ id, user_id: owner.id, data }).select('id');
-    assert.ifError(created.error);
+    const writer = serverWritten ? admin : owner.client;
+    assert.ifError((await writer.from(table).insert({ id, user_id: owner.id, data })).error);
     step = 'reload';
     const read = () => owner.client.from(table).select('id,user_id,data').eq('id', id).maybeSingle();
-    assert.equal((await read()).data?.data?.title, marker);
-    step = 'update';
-    const updated = await owner.client.from(table).update({ data: { ...data, title: `${marker} updated` } }).eq('id', id).select('id');
-    assert.ifError(updated.error);
-    assert.equal((await read()).data?.data?.title, `${marker} updated`);
-    step = 'isolation: other account';
+    assert.equal((await read()).data?.data?.[key], data[key]);
+    if (serverWritten) {
+      step = 'client write is refused';
+      assert.ok((await owner.client.from(table).insert({ id: randomUUID(), user_id: owner.id, data })).error);
+      assert.equal((await owner.client.from(table).update({ data: changed }).eq('id', id).select('id')).data?.length || 0, 0);
+    } else {
+      step = 'update';
+      assert.ifError((await owner.client.from(table).update({ data: changed }).eq('id', id)).error);
+      assert.equal((await read()).data?.data?.[key], changed[key]);
+    }
+    step = 'other account';
     assert.equal((await other.client.from(table).select('id').eq('id', id)).data?.length || 0, 0);
     assert.equal((await other.client.from(table).update({ data }).eq('id', id).select('id')).data?.length || 0, 0);
     assert.equal((await other.client.from(table).delete().eq('id', id).select('id')).data?.length || 0, 0);
-    assert.ok((await other.client.from(table).insert({ id: randomUUID(), user_id: owner.id, data }).select('id')).error, 'foreign owner insert was accepted');
-    assert.equal((await read()).data?.data?.title, `${marker} updated`);
-    step = 'isolation: signed out';
+    assert.ok((await other.client.from(table).insert({ id: randomUUID(), user_id: owner.id, data })).error);
+    assert.equal((await read()).data?.data?.[key], serverWritten ? data[key] : changed[key]);
+    step = 'signed out';
     assert.equal((await anonymous.from(table).select('id').eq('id', id)).data?.length || 0, 0);
     step = 'delete';
     assert.ifError((await owner.client.from(table).delete().eq('id', id)).error);
     assert.equal((await read()).data, null);
-    console.log(`PASS: ${name} (${table}) save, reload, update, isolation and delete.`);
+    console.log(`MATRIX PASS ${table}`);
   } catch (error) {
     // Public CI logs: report only the error code or assertion kind, never database messages.
     const reason = String(error?.actual?.code || error?.code || 'ASSERTION').replace(/[^A-Za-z0-9_]/g, '').slice(0, 40);
-    failures.push(`${name} (${table}) at ${step}: ${reason}`);
-    console.log(`FAIL: ${failures.at(-1)}`);
+    failures.push(table);
+    console.log(`MATRIX FAIL ${table} at ${step}: ${reason}`);
   }
 }
 
 await Promise.all([owner, other].map(user => admin.auth.admin.deleteUser(user.id)));
-console.log(`Workspace matrix: ${entities.length - failures.length} of ${entities.length} collections passed.`);
+console.log(`MATRIX TOTAL ${entities.length - failures.length} of ${entities.length}`);
 if (failures.length) process.exitCode = 1;

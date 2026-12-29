@@ -7,6 +7,11 @@ const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
 const backendStages = new Set(["canonical local schema","anonymous memory search grant","disabled memory RLS","restored local schema","procedure impersonating RPC","view impersonating supervision table","view impersonating memory table","object-kind controls rolled back"]);
 const startupStages = new Set(['docker-start', 'postgres-readiness', 'image-pull-primary', 'image-pull-mirror', 'container-run']);
 for await (const line of lines) {
+  // Fixed-shape result lines from the workspace matrix: table names, step names and codes only.
+  if (/^MATRIX (PASS [a-z_]+|FAIL [a-z_]+ at [a-z ]+: [A-Za-z0-9_]{1,40}|TOTAL \d+ of \d+)$/.test(line)) {
+    counts.set(line, 1);
+    continue;
+  }
   if (line.startsWith('LOCAL_POSTGRES_STARTUP_FAILURE: ')) {
     const stage = line.slice('LOCAL_POSTGRES_STARTUP_FAILURE: '.length);
     if (startupStages.has(stage)) counts.set('Local PostgreSQL startup stage: ' + stage, 1);
