@@ -122,10 +122,9 @@ function verifiedCheckoutUserId(session) {
 // The billed price is authoritative: Checkout metadata does not change when a
 // plan is switched in the Stripe customer portal. An unknown price grants nothing.
 function subscribedPlan(subscription) {
-  const prices = new Map([
-    [process.env.STRIPE_PRO_PRICE_ID, 'pro'],
-    [process.env.STRIPE_FOUNDER_PRICE_ID, 'founder'],
-  ].filter(([priceId]) => priceId));
+  const prices = new Map();
+  if (process.env.STRIPE_PRO_PRICE_ID) prices.set(process.env.STRIPE_PRO_PRICE_ID, 'pro');
+  if (process.env.STRIPE_FOUNDER_PRICE_ID) prices.set(process.env.STRIPE_FOUNDER_PRICE_ID, 'founder');
   const items = subscription.items?.data;
   if (prices.size && Array.isArray(items) && items.length) {
     const matched = items.map((item) => prices.get(item?.price?.id)).filter(Boolean);

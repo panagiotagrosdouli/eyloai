@@ -4,6 +4,7 @@ import { retrieveResearch } from './providers.mjs';
 import { understandResearchQuestion } from './understand.mjs';
 import { scoreResearchCandidates } from './score.mjs';
 import { synthesizeResearch } from './synthesize.mjs';
+import { reserveResearchAction } from './quota.mjs';
 
 function uniqueWarnings(items) {
   const seen = new Set();
@@ -21,7 +22,7 @@ function cleanQuery(value) {
   return query;
 }
 
-export async function runResearchPipeline({ query: rawQuery, authorization, fetcher = globalThis.fetch, requestHeaders } = {}) {
+export async function runResearchPipeline({ query: rawQuery, authorization, fetcher = globalThis.fetch, requestHeaders, reserveAction = reserveResearchAction } = {}) {
   const query = cleanQuery(rawQuery);
   const token = String(authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) throw Object.assign(new Error('Authentication required.'), { code: 'AUTH_REQUIRED', status: 401 });
@@ -29,6 +30,17 @@ export async function runResearchPipeline({ query: rawQuery, authorization, fetc
   const cached = await readCachedRun(query, token, { fetcher });
   if (cached.value) return { ...cached.value, meta: { ...(cached.value.meta || {}), cache: 'HIT' } };
 
+  // Reserve before any metered call; cached results stay free.
+  const refund = await reserveAction(authorization, { requestHeaders });
+  try {
+    return await buildPathway({ query, token, user, cached, fetcher, requestHeaders });
+  } catch (error) {
+    await refund();
+    throw error;
+  }
+}
+
+async function buildPathway({ query, token, user, cached, fetcher, requestHeaders }) {
   const understanding = await understandResearchQuestion(query, { fetcher, requestHeaders });
   const retrieval = await retrieveResearch({
     query,
