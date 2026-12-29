@@ -11,7 +11,6 @@ import GuidedSearch from '@/components/discovery/GuidedSearch';
 import DiscoveryResults from '@/components/discovery/DiscoveryResults';
 import LoadingState from '@/components/discovery/LoadingState';
 import EyraHome from '@/components/dashboard/EyraHome';
-import PersonalizedOnboarding from '@/components/dashboard/PersonalizedOnboarding';
 
 export default function Home({ searchOnly = false }) {
   const { user } = useAuth();
@@ -139,15 +138,5 @@ function OwnedHome({ ownerId, searchOnly }) {
     );
   }
 
-  return (
-    <>
-      <EyraHome onSearch={handleSearch} />
-      <details className="eylo-page mx-auto max-w-7xl pb-8">
-        <summary className="cursor-pointer rounded-xl border border-border bg-card px-5 py-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-          Getting started with EYLO
-        </summary>
-        <div className="pt-5"><PersonalizedOnboarding /></div>
-      </details>
-    </>
-  );
+  return <EyraHome onSearch={handleSearch} />;
 }

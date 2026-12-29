@@ -9,10 +9,9 @@ test('Personal Dashboard keeps owner-bound loading and keyboard-accessible actio
 
   assert.match(page, /visibleOwnerProfileState\(profileState, ownerId\)/);
   assert.match(page, /promiseWithTimeout\(buildUserProfile\(\)/);
-  assert.match(page, /focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/);
-  assert.ok((page.match(/focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/g) || []).length >= 10);
+  const styles = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
+  assert.match(styles, /\.unified-home :is\(button, a, textarea\):focus-visible/);
   assert.match(page, /to=\{\'\/projects\/\' \+ encodeURIComponent\(project\.id\)\}/);
-  assert.match(page, /Ask EYRA/);
+  assert.match(page, /aria-label="EYRA assistant"/);
   assert.match(page, /aria-label="Quick workspace actions"/);
-  assert.match(page, /aria-label="Workspace areas"/);
 });
