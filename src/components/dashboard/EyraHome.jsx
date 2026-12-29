@@ -117,7 +117,7 @@ export default function EyraHome({ onSearch }) {
     <main className="eylo-home calm-home premium-personal-dashboard" aria-labelledby="home-title">
       <div className="home-grid">
         <div className="home-main">
-          <p className="calm-greeting">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
+          <p className="calm-greeting home-pill">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
           <h1 id="home-title">What would you like to explore today?</h1>
 
           <form onSubmit={submit} className="calm-composer">
@@ -126,7 +126,7 @@ export default function EyraHome({ onSearch }) {
               <textarea id="home-research-query" rows={1} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}
                 maxLength={1000} placeholder="Type a research question or a topic" aria-describedby="home-mode-hint" />
-              <button type="submit" className="calm-button is-primary">{mode.action}</button>
+              <button type="submit" className="calm-button is-primary">{mode.action} <Search size={16} aria-hidden="true" /></button>
             </div>
             <div className="calm-composer-actions">
               <fieldset className="home-modes">
@@ -199,8 +199,22 @@ export default function EyraHome({ onSearch }) {
           <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
         </div>
 
-        <aside className="home-side">
-          {current && (
+        <aside className="home-side home-window" aria-label="Your workspace">
+          <div className="home-window-bar" aria-hidden="true" />
+          <div className="home-window-body">
+          <nav className="home-thread" aria-label="Quick workspace actions">
+                        <ul>
+              <li><Link to="/history"><strong>Searches</strong><span>{stageInfo.question}</span></Link></li>
+              <li><Link to="/library"><strong>Library</strong><span>{stageInfo.sources}</span></Link></li>
+              <li><Link to="/projects"><strong>Projects</strong><span>{stageInfo.project}</span></Link></li>
+              <li><Link to="/life"><strong>Tasks</strong><span>{stageInfo.next}</span></Link></li>
+            </ul>
+            {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
+            <Link to="/tools" className="calm-link home-all">All tools</Link>
+          </nav>
+            <div className="home-window-main">
+              <p className="home-window-title">Keep the thread.</p>
+              {current ? (
             <section className="home-project" aria-labelledby="current-heading">
               <p className="calm-kind">Your current project</p>
               <h2 id="current-heading">{current.title || 'Untitled project'}</h2>
@@ -213,18 +227,14 @@ export default function EyraHome({ onSearch }) {
               </ol>
               <Link className="calm-button is-primary home-project-go" to={nextStep.to}>{nextStep.action}</Link>
             </section>
-          )}
-          <nav className="home-thread" aria-label="Quick workspace actions">
-            <h2>Your workspace</h2>
-            <ul>
-              <li><Link to="/history"><strong>Searches</strong><span>{stageInfo.question}</span></Link></li>
-              <li><Link to="/library"><strong>Library</strong><span>{stageInfo.sources}</span></Link></li>
-              <li><Link to="/projects"><strong>Projects</strong><span>{stageInfo.project}</span></Link></li>
-              <li><Link to="/life"><strong>Tasks</strong><span>{stageInfo.next}</span></Link></li>
-            </ul>
-            {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
-            <Link to="/tools" className="calm-link home-all">All tools</Link>
-          </nav>
+              ) : (
+                <section className="home-project">
+                  <p>Keep the sources, your notes and your decision together in a project.</p>
+                  <Link className="calm-button is-primary home-project-go" to="/projects?new=1">Create a project</Link>
+                </section>
+              )}
+            </div>
+          </div>
         </aside>
       </div>
     </main>

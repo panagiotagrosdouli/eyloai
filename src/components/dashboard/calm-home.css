@@ -56,3 +56,39 @@
 .home-all { margin-top: .25rem; font-size: .875rem; }
 .calm-home :is(button, a, textarea):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 @media (max-width: 30rem) { .calm-search .calm-button { width: 100%; } }
+
+/* The public page's canvas, headline and product window, filled with your own work. */
+.eylo-app-canvas .calm-home.eylo-home {
+  min-height: calc(100dvh - 4.75rem);
+  background:
+    radial-gradient(ellipse at 88% 24%, hsl(var(--highlight)), transparent 55%),
+    linear-gradient(90deg, hsl(var(--border) / .7) 1px, transparent 1px) 0 0 / 5rem 100%,
+    hsl(var(--background));
+}
+.home-grid { max-width: 82rem; }
+@media (min-width: 72rem) { .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); gap: 4rem; } }
+@media (min-width: 64rem) and (max-width: 71.99rem) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+.home-pill { display: inline-block; padding: .35rem .85rem; border: 1px solid hsl(var(--border)); border-radius: 99px; background: hsl(var(--card)); font-size: .85rem; font-weight: 500; }
+.eylo-app-canvas .calm-home h1 { max-width: 13ch; margin: 1.25rem 0 1.75rem; font-size: clamp(2.5rem, 4.6vw, 4.25rem); line-height: 1.02; letter-spacing: -.055em; }
+.calm-search { border-radius: 1.25rem; box-shadow: 0 8px 24px -16px #102b4950; }
+.calm-search .calm-button.is-primary { min-height: 2.9rem; padding: 0 1.4rem; }
+.home-window { align-self: start; padding: .75rem; border: 1px solid hsl(var(--border)); border-radius: 1.6rem; background: hsl(var(--card) / .7); box-shadow: 0 28px 70px -34px #102b4966; }
+.home-window-bar { height: 2.4rem; border: 1px solid hsl(var(--border)); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: hsl(var(--background)); }
+.home-window-body { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid hsl(var(--border)); border-radius: 0 0 1rem 1rem; background: hsl(var(--card)); overflow: hidden; }
+@media (min-width: 40rem) { .home-window-body { grid-template-columns: 10.5rem minmax(0, 1fr); } }
+.eylo-app-canvas .calm-home .home-thread { padding: .85rem .6rem; background: hsl(var(--background)); border-bottom: 1px solid hsl(var(--border)); }
+@media (min-width: 40rem) { .eylo-app-canvas .calm-home .home-thread { border-bottom: 0; border-right: 1px solid hsl(var(--border)); } }
+.home-thread li { border: 0; margin-bottom: .2rem; }
+.home-thread li a { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 3.25rem; padding: .35rem .65rem; border-radius: .7rem; }
+.home-thread li a:hover { background: hsl(var(--highlight)); }
+.home-thread .home-next { padding: 0 .65rem; font-size: .78rem; }
+.home-thread .home-all { padding: 0 .65rem; }
+.home-window-main { min-width: 0; padding: 1.25rem; }
+.home-window-title { margin-bottom: 1rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -.04em; }
+.home-window .home-project { margin: 0; padding: 1rem; background: hsl(var(--background)); border-radius: 1rem; }
+.home-window .home-project > p:not(.calm-kind) { margin-bottom: 1rem; line-height: 1.6; color: hsl(var(--muted-foreground)); }
+.home-window .home-project li a { border-color: transparent; }
+.home-window .home-project li a:hover { border-color: hsl(var(--ring)); }
+.home-rows { border-top: 0; display: grid; gap: .55rem; }
+.home-rows li { border: 1px solid hsl(var(--border)); border-radius: .9rem; background: hsl(var(--card)); overflow: hidden; }
+.home-rows :is(a, button) { padding: .6rem 1rem; }
