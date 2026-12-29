@@ -86,7 +86,7 @@
   letter-spacing: -.055em;
   text-wrap: balance;
 }
-.premium-landing .premium-landing-hero h1 span { color: var(--company-action); }
+.premium-landing .premium-landing-hero h1 span { color: #24AAF3; }
 .premium-landing-preview {
   border: 1px solid var(--company-border);
   box-shadow: 0 28px 64px -36px var(--company-ink);

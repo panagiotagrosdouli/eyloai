@@ -261,7 +261,7 @@
   text-wrap: balance;
 }
 .premium-landing .premium-landing-hero h1 span {
-  color: var(--company-action);
+  color: #24AAF3;
 }
 .premium-landing .premium-landing-hero h1 + p {
   margin-top: 1.5rem;

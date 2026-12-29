@@ -13,3 +13,6 @@ The existing EYLO interface is the authoritative design reference. This work doe
 
 The owner asked for a new landing design. Brand marks, colours and headline are kept. Display type on the landing is
 Commissioner (Greek and Latin); the hero shows the five scholarly indexes converging through EYRA into a project.
+
+## 2026-12-29: original public design restored
+The owner rejected the navy and minimal redesigns. The landing and account pages use the earlier design again; disregard the redesign notes above.
