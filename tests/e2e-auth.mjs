@@ -1237,6 +1237,7 @@ try {
   assert.equal(workplanWrites, 2, 'the stale session must not produce a second server write');
   await peerSession.close();
   await dataLab.locator('select[id^="workplan-status-"]').first().selectOption('blocked');
+  await dataLab.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).last().click();
   await dataLab.getByRole('button', { name: 'EYRA', exact: true }).click();
   await dataLab.getByRole('heading', { name: 'Saved-record project summary', exact: true }).waitFor();
   await dataLab.getByText('1 / 2 recorded tasks done', { exact: true }).waitFor();

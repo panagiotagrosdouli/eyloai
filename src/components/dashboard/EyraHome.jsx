@@ -80,7 +80,7 @@ export default function EyraHome({ onSearch }) {
 
   const submit = event => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit) { document.getElementById('home-research-query')?.focus(); return; }
     if (mode.id === 'compare') navigate('/literature-review');
     else if (mode.id === 'project') navigate(query ? '/projects?new=1&idea=' + encodeURIComponent(query) : '/projects?new=1');
     else if (mode.id === 'learn') { if (query) onSearch({ topic: query, level: 'student', goal: 'understand' }); else navigate('/learn'); }
@@ -126,7 +126,7 @@ export default function EyraHome({ onSearch }) {
               <textarea id="home-research-query" rows={1} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}
                 maxLength={1000} placeholder="Type a research question or a topic" aria-describedby="home-mode-hint" />
-              <button type="submit" className="calm-button is-primary" disabled={!canSubmit}>{mode.action}</button>
+              <button type="submit" className="calm-button is-primary">{mode.action}</button>
             </div>
             <div className="calm-composer-actions">
               <fieldset className="home-modes">
@@ -142,7 +142,6 @@ export default function EyraHome({ onSearch }) {
             </div>
             <p id="home-mode-hint" className="calm-note">{mode.hint}</p>
           </form>
-          <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
           {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
 
           {firstSession && (
@@ -197,6 +196,7 @@ export default function EyraHome({ onSearch }) {
               )}
             </section>
           )}
+          <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
         </div>
 
         <aside className="home-side">

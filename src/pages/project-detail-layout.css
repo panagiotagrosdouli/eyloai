@@ -1,0 +1,11 @@
+.project-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.project-head > div:first-child { flex: 1 1 18rem; min-width: 0; }
+.project-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .25rem; }
+.project-head-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: .5rem; max-width: 100%; }
+.project-head-actions > button { min-height: 2.75rem; }
+.project-eyra summary, .project-workspaces summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: hsl(var(--card)); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.project-eyra[open] { flex-basis: 100%; }
+.project-eyra-panel { display: flex; flex-direction: column; gap: .75rem; width: min(30rem, 100%); margin-top: .5rem; padding: 1rem; border: 1px solid hsl(var(--border)); border-radius: 1rem; background: hsl(var(--card)); }
+.project-more-tabs { min-height: 2.75rem; padding: 0 1rem; font-size: .875rem; font-weight: 600; color: hsl(var(--accent)); }
+.project-workspaces { margin-top: 1.5rem; }
+.eylo-app-canvas.eylo-premium-shell .premium-project-detail header.project-head { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }

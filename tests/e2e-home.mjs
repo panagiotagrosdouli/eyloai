@@ -87,7 +87,8 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Continue your research' }).count(), 0);
   await page.getByRole('button', { name: 'Write my question' }).click();
   assert.equal(await composer.evaluate(element => element === document.activeElement), true);
-  assert.equal(await page.getByRole('button', { name: 'Search evidence' }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Search evidence' }).click();
+  assert.equal(await composer.evaluate(node => document.activeElement === node), true, 'an empty search focuses the question box');
   await capture('home-first-session-1440');
 
   // One navigation on desktop, and every workspace destination is in it.
@@ -181,6 +182,7 @@ try {
   await page.locator('.src-desk, .src-empty').waitFor();
   assert.ok(await overflow() <= 0, 'sources overflows');
   await capture('sources-1440');
+  if (shots) await page.screenshot({ path: path.join(shots, 'sources-first-screen.png') });
   await page.getByText('1 of 2 checked').waitFor();
   assert.equal(await page.getByRole('link', { name: 'Open original' }).getAttribute('href'), 'https://example.org/one');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -209,6 +211,7 @@ try {
   await page.evaluate(() => localStorage.setItem('eylo-theme', 'dark'));
   await home();
   await page.evaluate(() => { document.documentElement.classList.add('dark'); document.documentElement.classList.remove('light'); });
+  await page.waitForTimeout(600); // let colour transitions finish before measuring
   const contrast = selector => page.locator(selector).first().evaluate(element => {
     const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number);
     const light = color => color.map(channel => channel / 255).map(channel => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))

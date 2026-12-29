@@ -7,6 +7,7 @@ import {
   Sparkles, Save, Loader2, FileText, Users, Brain, Clock, Video,
   Target, RefreshCw, Award, ExternalLink
 } from 'lucide-react';
+import './project-detail-layout.css';
 import ProjectSources from '@/components/projects/ProjectSources';
 import ProjectMeetings from '@/components/meetings/ProjectMeetings';
 import ProjectConflictRecovery from '@/components/projects/ProjectConflictRecovery';
@@ -57,6 +58,7 @@ const TABS = [
   { key: 'intelligence', label: 'EYRA', icon: Brain },
 ];
 
+const PRIMARY_TABS = ['overview', 'sources', 'evidence', 'timeline'];
 const STATUS_OPTIONS = ['planning', 'active', 'paused', 'completed'];
 const STATUS_COLORS = {
   planning: 'bg-secondary text-muted-foreground',
@@ -92,6 +94,7 @@ function OwnedProjectDetail({ id, ownerId }) {
   const [projectConflict, setProjectConflict] = useState(/** @type {any} */ (null));
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [savedPapers, setSavedPapers] = useState([]);
+  const [moreTabs, setMoreTabs] = useState(false);
   const [savedResearchers, setSavedResearchers] = useState([]);
   const [savedOpportunities, setSavedOpportunities] = useState([]);
   const [meetings, setMeetings] = useState([]);
@@ -534,7 +537,7 @@ Rules:
     <div className="eylo-page premium-project-detail">
 
       {/* Header */}
-      <header className="premium-page-banner premium-project-detail-header mb-8 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <header className="project-head">
         <div className="min-w-0 w-full">
           <input
             id="project-title"
@@ -545,7 +548,7 @@ Rules:
             className="min-h-11 w-full text-base sm:text-3xl font-heading font-bold bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
             placeholder="Project title"
           />
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="project-head-meta">
             <select
               id="project-status"
               aria-label="Project status"
@@ -562,24 +565,7 @@ Rules:
             </span>
           </div>
         </div>
-        <div className="flex min-w-0 w-full flex-col items-stretch gap-3">
-          <label htmlFor="project-public-query" className="w-full text-xs font-medium">Optional public research query<input id="project-public-query" type="search" maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" placeholder="Public keywords only" /><span className="mt-1 block leading-relaxed text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
-          <div className="flex flex-wrap items-center gap-2">
-            {analysisPaused && <p role="alert" className="w-full text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
-            <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
-              className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-semibold text-primary">
-              Research journey
-            </Link>
-            <button
-              type="button"
-              onClick={runEyraAnalysis}
-              disabled={analyzing || analysisPaused}
-              aria-busy={analyzing}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
-            >
-              {analyzing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
-              {analyzing ? 'Analyzing...' : 'Run EYRA'}
-            </button>
+        <div className="project-head-actions">
             <button
               type="button"
               onClick={saveProject}
@@ -590,7 +576,29 @@ Rules:
               {saving ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={13} aria-hidden="true" />}
               Save
             </button>
-          </div>
+          <details className="project-eyra" open={analyzing || analysisPaused || undefined}>
+            <summary><Sparkles size={15} aria-hidden="true" /> EYRA and research journey</summary>
+            <div className="project-eyra-panel">
+          <label htmlFor="project-public-query" className="w-full text-xs font-medium">Optional public research query<input id="project-public-query" type="search" maxLength={200} disabled={analyzing} value={publicQuery} onChange={event => setPublicQuery(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2" placeholder="Public keywords only" /><span className="mt-1 block leading-relaxed text-muted-foreground">Only this query goes to scholarly and funding indexes. Leave blank for workspace-only analysis. Private project context is sent to EYRA when you run it.</span></label>
+              {analysisPaused && <p role="alert" className="w-full text-xs text-destructive">Previous analysis save was not confirmed. Reload the project before retrying.</p>}
+              <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={runEyraAnalysis}
+              disabled={analyzing || analysisPaused}
+              aria-busy={analyzing}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
+            >
+              {analyzing ? <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
+              {analyzing ? 'Analyzing...' : 'Run EYRA'}
+            </button>
+            <Link to={'/research-journey?project_id=' + encodeURIComponent(project.id)}
+              className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-primary/10 px-4 text-sm font-semibold text-primary">
+              Research journey
+            </Link>
+              </div>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -617,15 +625,15 @@ Rules:
       {loadError && <div role="status" aria-live="polite" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200"><span>{loadError}</span><button type="button" onClick={loadAll} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs hover:bg-amber-500/10"><RefreshCw size={13} aria-hidden="true" /> Retry loading</button></div>}
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Project sections" className="premium-tabstrip premium-project-detail-tabs flex items-center gap-1 rounded-2xl border border-border/70 bg-card/50 p-1 mb-8 overflow-x-auto">
-        {TABS.map(tab => {
+      <div role="tablist" aria-label="Project sections" className="premium-tabstrip premium-project-detail-tabs flex items-center gap-1 rounded-2xl border border-border/70 bg-card/50 p-1 mb-5 flex-wrap">
+        {TABS.filter(tab => PRIMARY_TABS.includes(tab.key) || tab.key === activeTab || moreTabs).map(tab => {
           const Icon = tab.icon;
           return (
             <button
               key={tab.key}
               type="button"
               aria-pressed={activeTab === tab.key}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => { setActiveTab(tab.key); setMoreTabs(false); }}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px whitespace-nowrap ${
                 activeTab === tab.key
                   ? 'border-primary text-primary'
@@ -643,6 +651,7 @@ Rules:
             </button>
           );
         })}
+        <button type="button" aria-expanded={moreTabs} onClick={() => setMoreTabs(open => !open)} className="project-more-tabs">{moreTabs ? 'Less' : 'More'}</button>
       </div>
 
       {/* Overview */}
@@ -888,12 +897,6 @@ Rules:
         </motion.section>
       )}
 
-      <section aria-label="Planning workspaces" className="grid gap-3 sm:grid-cols-2">
-        {[['budget', 'Research Budget', 'Plan costs and compare actual spending by category'], ['thesis', 'Thesis Studio', 'Order chapters, link canonical Notes and compile a draft']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
-      </section>
-      <section aria-label="Research workspaces" className="grid gap-3 md:grid-cols-3">
-        {[['journal', 'Research Journal', 'Dated observations and next steps'], ['experiments', 'Experiment Lab', 'Hypotheses, methods and observed results'], ['publications', 'Publication Tracker', 'Manuscripts, decisions and deadlines']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/research/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
-      </section>
 
       {/* Project tasks, notes, and meetings form one timeline. */}
       {activeTab === 'timeline' && (
@@ -1170,6 +1173,17 @@ Rules:
           </div>
         </motion.div>
       )}
+      <details className="project-workspaces">
+        <summary>More tools for this project</summary>
+        <div className="mt-3 space-y-3">
+      <section aria-label="Planning workspaces" className="grid gap-3 sm:grid-cols-2">
+        {[['budget', 'Research Budget', 'Plan costs and compare actual spending by category'], ['thesis', 'Thesis Studio', 'Order chapters, link canonical Notes and compile a draft']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
+      </section>
+      <section aria-label="Research workspaces" className="grid gap-3 md:grid-cols-3">
+        {[['journal', 'Research Journal', 'Dated observations and next steps'], ['experiments', 'Experiment Lab', 'Hypotheses, methods and observed results'], ['publications', 'Publication Tracker', 'Manuscripts, decisions and deadlines']].map(([slug, title, description]) => <Link key={slug} to={`/projects/${id}/research/${slug}`} className="rounded-xl border border-border bg-card p-4 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-sm font-semibold">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></Link>)}
+      </section>
+        </div>
+      </details>
     </div>
   );
 }
