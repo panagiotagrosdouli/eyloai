@@ -421,6 +421,9 @@ try:
         print('PASS: private deletion lifecycle, stale-token lockdown, service-only leases, Storage ordering, Auth cascades and other-author manuscript preservation; no hosted file bytes.', flush=True)
     else:
         print('NOT ACTIVATED: account deletion lifecycle intentionally excluded from restoration.', flush=True)
+    if not bundle_replay:
+        sql((ROOT / 'tests/integration/authorization-hardening-postgres.sql').read_text())
+        print('PASS: owner-only team management, no invite rejoin, account lock inside elevated functions, no client TRUNCATE.', flush=True)
     export_tables = json.loads(subprocess.check_output(['node', '--input-type=module', '-e',
         "import { WORKSPACE_EXPORT_TABLES } from './src/lib/workspace-export.mjs'; process.stdout.write(JSON.stringify(WORKSPACE_EXPORT_TABLES));"], cwd=ROOT, text=True))
     if any(not isinstance(table, str) or not table.isidentifier() for table in export_tables):
