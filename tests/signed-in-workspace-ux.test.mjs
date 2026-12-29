@@ -6,15 +6,13 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 
 test('signed-in Home keeps evidence-first actions prominent and uses responsive layout', () => {
   const home = read('components/dashboard/EyraHome.jsx');
-  assert.match(home, /Your research,/);
-  assert.match(home, /in one place\./);
-  assert.match(home, /What do you want to do\?/);
-  assert.match(home, /Pick up where you left off\./);
+  assert.match(home, /What would you like to explore today\?/);
+  assert.match(home, />Continue your research</);
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
   assert.match(home, /disabled=\{!eyraReady\}/);
   assert.match(home, /visibleOwnerProfileState\(profileState, ownerId\)/);
-  for (const target of ['/search', '/library', '/projects?new=1']) {
+  for (const target of ['/history', '/library', '/projects?new=1']) {
     assert.ok(home.includes(target), 'missing functional path: ' + target);
   }
 });

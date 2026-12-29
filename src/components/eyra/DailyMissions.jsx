@@ -16,7 +16,7 @@ import {
 
 const TASK_TYPES = {
   read:     { icon: BookOpen, emoji: '📖', color: 'border-blue-500/20 bg-blue-500/5 text-blue-400' },
-  write:    { icon: Edit3,    emoji: '✍️', color: 'border-purple-500/20 bg-purple-500/5 text-purple-400' },
+  write:    { icon: Edit3,    emoji: '✍️', color: 'border-sky-500/20 bg-sky-500/5 text-sky-400' },
   discover: { icon: Search,   emoji: '🔭', color: 'border-primary/20 bg-primary/5 text-primary' },
   connect:  { icon: Users,    emoji: '🤝', color: 'border-green-500/20 bg-green-500/5 text-green-400' },
   review:   { icon: FileText, emoji: '🎯', color: 'border-amber-500/20 bg-amber-500/5 text-amber-400' },

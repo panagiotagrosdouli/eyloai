@@ -203,42 +203,6 @@
   .eylo-company-auth .eylo-auth-card button:hover { transform: none; }
 }
 
-/* Page families. These selectors give the existing product routes a shared
-   visual grammar without forcing every tool into the same layout. */
-.eylo-premium-shell main :where(
-  .premium-projects-header,
-  .premium-library-header,
-  .premium-product-header,
-  .premium-page-banner,
-  .premium-results-header,
-  .premium-project-detail-header
-) {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  background:
-    linear-gradient(135deg, hsl(var(--card)), hsl(var(--card) / .72)),
-    radial-gradient(circle at 100% 0%, hsl(var(--primary) / .12), transparent 22rem);
-  box-shadow: 0 18px 45px -35px hsl(var(--foreground) / .35);
-}
-.eylo-premium-shell main :where(
-  .premium-projects-header,
-  .premium-library-header,
-  .premium-product-header,
-  .premium-page-banner,
-  .premium-results-header,
-  .premium-project-detail-header
-)::after {
-  position: absolute;
-  inset: auto -4rem -5rem auto;
-  width: 14rem;
-  height: 14rem;
-  border-radius: 999px;
-  content: '';
-  pointer-events: none;
-  background: hsl(var(--primary) / .06);
-  filter: blur(2px);
-}
 .eylo-premium-shell main :where(
   .premium-projects-controls,
   .premium-library-controls,
@@ -310,40 +274,11 @@
 .eylo-premium-shell .eylo-tools-page {
   padding-top:clamp(1.25rem,3vw,2.5rem);
 }
-.eylo-premium-shell .eylo-tools-hero,
-.eylo-premium-shell .premium-settings-page > header {
-  position:relative;
-  overflow:hidden;
-  border-color:transparent;
-  background:
-    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
-    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
-  box-shadow:0 20px 46px -34px #102b49aa;
-}
-.eylo-premium-shell .eylo-tools-hero::after,
-.eylo-premium-shell .premium-settings-page > header::after {
-  content:"";
-  position:absolute;
-  width:14rem;
-  height:14rem;
-  right:-4rem;
-  bottom:-5rem;
-  border-radius:999px;
-  background:#d5e8fb14;
-  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
-  pointer-events:none;
-}
 .eylo-premium-shell .eylo-tools-hero :where(h1,p),
 .eylo-premium-shell .premium-settings-page > header :where(h1,p) {
   position:relative;
   z-index:1;
 }
-.eylo-premium-shell .eylo-tools-hero h1,
-.eylo-premium-shell .premium-settings-page > header h1 { color:#f9fbfe; }
-.eylo-premium-shell .eylo-tools-hero p,
-.eylo-premium-shell .premium-settings-page > header p { color:#c8d9ea; }
-.eylo-premium-shell .eylo-tools-hero .eylo-tools-eyebrow,
-.eylo-premium-shell .premium-settings-page > header .eylo-eyebrow { color:#b5d5f3; }
 .eylo-premium-shell .eylo-tools-search-wrap {
   padding:1rem;
   border:1px solid hsl(var(--border) / .78);

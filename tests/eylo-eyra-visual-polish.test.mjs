@@ -46,15 +46,14 @@ test('all-tools menu defaults to curated shortcuts but still searches the full d
 
 test('home prioritizes research search and presents owner-isolated work in a responsive grid', () => {
   const home = source('components/dashboard/EyraHome.jsx');
-  assert.match(home, /max-w-\[1180px\]/);
-  assert.match(home, /unified-home-actions/);
-  assert.match(home, /unified-home-data-grid/);
-  assert.match(home, /const seenQueries = new Set\(\)/);
-  assert.match(home, /seenQueries\.has\(query\.toLocaleLowerCase\(\)\)/);
+  assert.match(home, /home-grid/);
+  assert.match(home, /home-continue/);
+  // De-duplication is exercised behaviourally in home-workspace-summary.test.mjs.
+  assert.match(home, /buildContinueItems\(\{ projects, papers, searches \}\)/);
   assert.match(home, /visibleOwnerProfileState\(profileState, ownerId\)/);
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
-  for (const route of ['/search', '/library', '/projects?new=1']) {
+  for (const route of ['/library', '/projects?new=1', '/literature-review']) {
     assert.ok(home.includes(route), 'missing original functional route ' + route);
   }
 });

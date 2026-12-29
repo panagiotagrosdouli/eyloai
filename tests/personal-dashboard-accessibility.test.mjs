@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 test("EYLO Personal Dashboard exposes a branded landmark and keyboard-first search", () => {
   const page = readFileSync(new URL("../src/components/dashboard/EyraHome.jsx", import.meta.url), "utf8");
   const styles = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
-  assert.match(page, /<main className="eylo-home unified-home premium-personal-dashboard/);
+  assert.match(page, /<main className="eylo-home calm-home premium-personal-dashboard/);
   assert.match(page, /aria-labelledby="home-title"/);
   assert.match(page, /id="home-title"/);
   assert.match(page, /id="home-research-query"/);
@@ -19,6 +19,4 @@ test("EYLO Personal Dashboard keeps recovery and research caveats visible", () =
   assert.match(page, /role="status"/);
   assert.match(page, /EYRA is currently unavailable\. Research search remains accessible\./);
   assert.match(page, /Check original papers before drawing conclusions\./);
-  assert.match(page, /Your workspace/);
-  assert.match(page, /Browse all tools/);
 });

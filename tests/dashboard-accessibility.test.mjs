@@ -9,9 +9,9 @@ test('Personal Dashboard keeps owner-bound loading and keyboard-accessible actio
 
   assert.match(page, /visibleOwnerProfileState\(profileState, ownerId\)/);
   assert.match(page, /promiseWithTimeout\(buildUserProfile\(\)/);
-  const styles = readFileSync(new URL('../src/components/layout/premium-workspace.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.unified-home :is\(button, a, textarea\):focus-visible/);
-  assert.match(page, /to=\{\'\/projects\/\' \+ encodeURIComponent\(project\.id\)\}/);
-  assert.match(page, /aria-label="EYRA assistant"/);
+  const styles = readFileSync(new URL('../src/components/dashboard/calm-home.css', import.meta.url), 'utf8');
+  assert.match(styles, /\.calm-home :is\(button, a, textarea\):focus-visible/);
+  // Destinations are exercised behaviourally in home-workspace-summary.test.mjs.
+  assert.match(page, /buildContinueItems\(\{ projects, papers, searches \}\)/);
   assert.match(page, /aria-label="Quick workspace actions"/);
 });

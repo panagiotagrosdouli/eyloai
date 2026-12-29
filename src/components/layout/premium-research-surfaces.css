@@ -10,31 +10,11 @@
 .eylo-premium-shell .premium-library-page {
   max-width:76rem;
 }
-.eylo-premium-shell .premium-library-header,
-.eylo-premium-shell .premium-results-header {
-  border-color:transparent;
-  background:
-    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
-    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
-  color:#f8fbff;
-  box-shadow:0 20px 46px -34px #102b49aa;
-}
-.eylo-premium-shell .premium-library-header::after,
-.eylo-premium-shell .premium-results-header::after {
-  background:#d5e8fb14;
-  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
-}
 .eylo-premium-shell .premium-library-header :where(h1,p),
 .eylo-premium-shell .premium-results-header :where(h1,h2,p) {
   position:relative;
   z-index:1;
 }
-.eylo-premium-shell .premium-library-header h1,
-.eylo-premium-shell .premium-results-header h2 { color:#f9fbfe; }
-.eylo-premium-shell .premium-library-header p,
-.eylo-premium-shell .premium-results-header p { color:#c8d9ea; }
-.eylo-premium-shell .premium-library-header p:first-child,
-.eylo-premium-shell .premium-results-header p:first-child { color:#b5d5f3; }
 .eylo-premium-shell .premium-library-context,
 .eylo-premium-shell .premium-library-controls {
   border-color:hsl(var(--border) / .74);
@@ -167,48 +147,11 @@
 .eylo-premium-shell .premium-projects-page {
   max-width:76rem;
 }
-.eylo-premium-shell .premium-projects-header,
-.eylo-premium-shell .premium-project-detail-header {
-  border-color:transparent;
-  background:
-    radial-gradient(circle at 92% 8%, #8fc5ef26, transparent 17rem),
-    linear-gradient(135deg, #102b49, #183d61 68%, #245478);
-  color:#f8fbff;
-  box-shadow:0 20px 46px -34px #102b49aa;
-}
 .eylo-premium-shell .premium-projects-header :where(h1,p),
 .eylo-premium-shell .premium-project-detail-header :where(input,p,span,label) {
   position:relative;
   z-index:1;
 }
-.eylo-premium-shell .premium-projects-header h1,
-.eylo-premium-shell .premium-project-detail-header input { color:#f9fbfe; }
-.eylo-premium-shell .premium-projects-header p,
-.eylo-premium-shell .premium-project-detail-header span,
-.eylo-premium-shell .premium-project-detail-header label { color:#c8d9ea; }
-.eylo-premium-shell .premium-projects-header p:first-child { color:#b5d5f3; }
-.eylo-premium-shell .premium-projects-header::after,
-.eylo-premium-shell .premium-project-detail-header::after {
-  position:absolute;
-  inset:auto -4rem -5rem auto;
-  width:14rem;
-  height:14rem;
-  border-radius:999px;
-  content:"";
-  pointer-events:none;
-  background:#d5e8fb14;
-  box-shadow:0 0 0 2rem #d5e8fb08, 0 0 0 4rem #d5e8fb05;
-}
-.eylo-premium-shell .premium-projects-header .eylo-action {
-  position:relative;
-  z-index:1;
-  min-height:3rem;
-  border-radius:.75rem;
-  background:#e2eefb;
-  color:#102b49;
-  box-shadow:0 12px 24px -18px #071a2aaa;
-}
-.eylo-premium-shell .premium-projects-header .eylo-action:hover { background:#fff; }
 .eylo-premium-shell .premium-projects-controls {
   border-color:hsl(var(--border) / .74);
   background:hsl(var(--card) / .88);
@@ -269,19 +212,6 @@
 .eylo-premium-shell .premium-project-detail-header :where(input, select) {
   color-scheme:dark;
 }
-.eylo-premium-shell .premium-project-detail-header select {
-  background:#ffffff12;
-  color:#f8fbff;
-  border:1px solid #c7e0f633;
-}
-.eylo-premium-shell .premium-project-detail-header select option { color:#102b49; }
-.eylo-premium-shell .premium-project-detail-header #project-public-query {
-  border-color:#c7e0f633;
-  background:#ffffff0d;
-  color:#f8fbff;
-}
-.eylo-premium-shell .premium-project-detail-header #project-public-query::placeholder { color:#b8cde1; }
-.eylo-premium-shell .premium-project-detail-header #project-public-query + span { color:#b8cde1; }
 .eylo-premium-shell .premium-project-detail-tabs { margin-bottom:1.5rem; }
 .eylo-premium-shell .premium-project-stats > div {
   min-height:6rem;

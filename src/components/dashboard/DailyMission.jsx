@@ -7,7 +7,7 @@ const TYPE_CONFIG = {
   read: { emoji: '📖', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
   discover: { emoji: '🔭', color: 'bg-primary/10 text-primary border-primary/20' },
   connect: { emoji: '🤝', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
-  write: { emoji: '✍️', color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
+  write: { emoji: '✍️', color: 'bg-sky-500/10 text-sky-400 border-sky-500/20' },
   review: { emoji: '🎯', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
 };
 

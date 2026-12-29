@@ -62,6 +62,9 @@ jobs:
       - name: EYRA terminal stream browser checks
         run: npm run test:e2e:eyra-stream
 
+      - name: Signed-in research home browser checks
+        run: npm run test:e2e:home
+
       - name: Run browser authentication regressions
         run: npm run test:e2e:auth
 

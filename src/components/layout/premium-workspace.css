@@ -709,3 +709,12 @@
     background: hsl(var(--background));
   }
 }
+
+/* The sidebar already has the logo and primary links on desktop; repeating them
+   in the header made the labels overlap. */
+@media (min-width: 64rem) {
+  .eylo-app-canvas .eylo-workspace-header .base44-topbar-logo,
+  .eylo-app-canvas .eylo-workspace-header .base44-topbar-links,
+  .eylo-app-canvas .eylo-workspace-header .base44-online-status { display: none; }
+}
+.eylo-app-canvas .premium-sidebar-caption { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }

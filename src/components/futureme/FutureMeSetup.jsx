@@ -4,7 +4,7 @@ import { Sparkles, Rocket, BookOpen, Users, DollarSign, Award, Microscope, Code,
 const GOAL_TEMPLATES = [
   { icon: Brain, label: 'AI Researcher', desc: 'Publish papers, build expertise, join labs', color: 'text-primary', bg: 'bg-primary/10 border-primary/30' },
   { icon: Rocket, label: 'Build a Startup', desc: 'Launch a tech company, raise funding', color: 'text-amber-400', bg: 'bg-amber-400/10 border-amber-400/30' },
-  { icon: Award, label: 'PhD / Academic Career', desc: 'Complete doctoral research, become a professor', color: 'text-violet-400', bg: 'bg-violet-400/10 border-violet-400/30' },
+  { icon: Award, label: 'PhD / Academic Career', desc: 'Complete doctoral research, become a professor', color: 'text-sky-400', bg: 'bg-sky-400/10 border-sky-400/30' },
   { icon: DollarSign, label: 'Win Research Funding', desc: 'Secure grants, EU Horizon, ERC, NSF', color: 'text-green-400', bg: 'bg-green-400/10 border-green-400/30' },
   { icon: Users, label: 'Build Collaborations', desc: 'Grow global research network', color: 'text-cyan-400', bg: 'bg-cyan-400/10 border-cyan-400/30' },
   { icon: BookOpen, label: 'Publish Research', desc: 'Write and publish scientific papers', color: 'text-rose-400', bg: 'bg-rose-400/10 border-rose-400/30' },
