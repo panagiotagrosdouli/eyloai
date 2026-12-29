@@ -348,6 +348,13 @@ export default function PublicDiscovery() {
       <header className="sticky top-0 z-30 border-b border-[var(--company-border)] bg-[var(--company-surface)] backdrop-blur-xl">
         <div className="mx-auto flex min-h-[76px] max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
           <Link to={authStatus === 'authenticated' ? '/home' : '/'} className="flex items-center gap-2 text-sm font-semibold" aria-label={authStatus === 'authenticated' ? 'Back to workspace' : 'Back to EYLO'}><ArrowLeft size={15} /><BrandLogo brand="eylo" size="nav" priority /></Link>
+          {authStatus === 'authenticated' && (
+            <nav aria-label="Return to your workspace" className="order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">
+              {[['Home', '/home'], ['Projects', '/projects'], ['Library', '/library']].map(([label, path]) => (
+                <Link key={path} to={path} className="inline-flex min-h-12 items-center rounded-xl border-2 border-[var(--company-border)] px-4 text-base font-semibold">{label}</Link>
+              ))}
+            </nav>
+          )}
           <form onSubmit={submitHeader} className="order-last ml-auto flex min-w-0 w-full max-w-2xl sm:order-none items-center rounded-xl border border-[var(--company-border)] bg-[var(--company-surface)] p-1.5 shadow-sm">
             <Search className="ml-3 text-muted-foreground" size={15} />
             <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Research topic" className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm" placeholder="Ask anything: topic, question or researcher…" />

@@ -49,3 +49,11 @@
 .thread-bar a[aria-current="step"] { font-weight: 600; }
 .thread-bar a[aria-current="step"]::before { background: currentColor; }
 .eylo-app-canvas .thread-bar a:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: .4rem; }
+
+/* Easy wayfinding: large type, large targets, the same words everywhere. */
+.eylo-app-canvas .premium-sidebar-link { min-height: 3rem; font-size: 1.0625rem; gap: .875rem; }
+.eylo-app-canvas .premium-sidebar-caption { font-size: .875rem; text-transform: none; letter-spacing: 0; }
+.eylo-app-canvas .premium-mobile-nav :is(a, button) { min-height: 3.5rem; }
+.eylo-app-canvas .premium-mobile-nav span { line-height: 1.2; overflow-wrap: anywhere; }
+.eylo-app-canvas .eylo-breadcrumb-bar .eylo-way-button { min-height: 3rem; font-size: 1rem; padding-inline: 1rem; border-width: 2px; }
+.eylo-app-canvas .eylo-breadcrumb-bar nav { font-size: .875rem; }

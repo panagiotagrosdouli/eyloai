@@ -62,6 +62,6 @@ test('review and gap filters preserve explicit evidence records', () => {
 test('Escape closes mobile navigation and returns focus to its toggle', () => {
   const layout = read('../src/components/layout/AppLayout.jsx');
   assert.match(layout, /event\.key === 'Escape'/);
-  assert.match(layout, /const closeMobileNavigation = \(\) => \{\s*setMobileOpen\(false\);\s*setToolsOpen\(false\);\s*setToolQuery\(''\);/);
+  assert.match(layout, /const closeMobileNavigation = \(\) => setMobileOpen\(false\);/);
   assert.match(layout, /event\.key === 'Escape'[^}]*closeMobileNavigation\(\); mobileToggleRef\.current\?\.focus\(\)/);
 });

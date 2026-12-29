@@ -25,7 +25,7 @@ test('Library has its own selected state rather than a second active My workspac
 });
 
 test('compact desktop navigation retains text for assistive technology and focus styling', () => {
-  assert.match(layout, /title=\{item\.label\}/);
+  assert.match(layout, /title=\{t\(item\.label\)\}/);
   assert.match(layout, /sr-only xl:not-sr-only/);
   assert.match(layout, /premium-sidebar-link/);
   assert.match(layout, /premium-sidebar-label/);

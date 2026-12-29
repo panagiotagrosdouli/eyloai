@@ -1447,7 +1447,7 @@ try {
   assert.equal(new URL(await parentBack.getAttribute('href'), origin).pathname, `/projects/${tables.projects[0].id}`);
   await parentBack.click();
   await page.waitForURL(`${origin}/projects/${tables.projects[0].id}`);
-  await page.getByRole('link', { name: 'Back to My workspace', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Back to Projects', exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Back to previous EYLO page' }).count(), 0,
     'returning to a direct deep-link parent must not suggest the departed child again');
   console.log('PASS fixture: direct project deep-link Back returns to its owner without looping to the departed page.');

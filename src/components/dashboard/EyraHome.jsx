@@ -213,7 +213,7 @@ export default function EyraHome({ onSearch }) {
           </ol>
           {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
           <nav aria-label="Quick workspace actions" className="calm-more">
-            <Link to="/search">Discover</Link>
+            <Link to="/search">Search</Link>
             <Link to="/projects">Projects</Link>
             <Link to="/library">Library</Link>
             <Link to="/history">History</Link>

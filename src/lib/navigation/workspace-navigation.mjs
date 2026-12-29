@@ -1,6 +1,6 @@
 // Small, pure navigation model. Never display record IDs in breadcrumbs.
 const SECTIONS = Object.freeze({
- '/projects':['My workspace','/home'], '/library':['Library','/projects'],
+ '/projects':['Projects','/home'], '/library':['Library','/projects'],
  '/files':['Files','/projects'], '/notes':['Notes','/projects'],
  '/life':['Tasks','/projects'], '/calendar':['Calendar','/projects'],
  '/ideas':['Ideas','/projects'], '/activity':['Activity history','/projects'],
@@ -42,7 +42,7 @@ const readable = value => {
   return !text || UUID.test(value) ? 'Item' : text[0].toUpperCase() + text.slice(1);
 };
 const label = path => path === '/home' ? 'Home'
-  : path === '/search' ? 'Discover'
+  : path === '/search' ? 'Search'
   : path.startsWith('/projects/') && path.split('/').length === 3 ? 'Project'
   : SECTIONS[path]?.[0] || readable(path.split('/').at(-1));
 const result = (crumbs, backPath) => ({
@@ -61,13 +61,13 @@ export function getWorkspaceNavigation(pathname, search = '') {
     const id = scopes.length === 1 ? scopes[0] : '';
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       const projectPath = '/projects/' + id;
-      return result([{label:'My workspace',path:'/projects'}, {label:'Project',path:projectPath}, {label:'Library',path:null}],projectPath);
+      return result([{label:'Projects',path:'/projects'}, {label:'Project',path:projectPath}, {label:'Library',path:null}],projectPath);
     }
   }
   const project = /^\/projects\/([^/]+)(?:\/(.*))?$/.exec(path);
   if (project) {
     const projectPath = '/projects/' + project[1];
-    const crumbs = [{label:'My workspace', path:'/projects'}];
+    const crumbs = [{label:'Projects', path:'/projects'}];
     if (!project[2]) return result([...crumbs,{label:'Project',path:null}],'/projects');
     crumbs.push({label:'Project',path:projectPath});
     const parts = project[2].split('/');

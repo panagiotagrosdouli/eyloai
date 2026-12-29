@@ -370,12 +370,11 @@ try {
   // while a keyboard or touch user focuses and types into its search.
   await page.getByRole("button", { name: "Open navigation menu" }).click();
   const mobileMenu = page.locator("#mobile-navigation-panel");
-  await mobileMenu.getByRole("button", { name: "All tools", exact: true }).click();
-  const mobileToolSearch = mobileMenu.getByRole("searchbox", { name: "Find a tool" });
-  await mobileToolSearch.fill("funding");
-  await mobileMenu.getByRole("link", { name: /Funding & calls/ }).waitFor();
-  assert.equal(await mobileToolSearch.isVisible(), true, "Mobile search remains open while typing");
-  await mobileToolSearch.press("Escape");
+  for (const name of ["Home", "Search", "Projects", "Library", "Learn", "Notes", "All tools", "Settings"]) {
+    await mobileMenu.getByRole("link", { name, exact: true }).waitFor();
+  }
+  await mobileMenu.getByRole("link", { name: "All tools", exact: true }).focus();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open navigation menu" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Open navigation menu" })
     .evaluate(button => document.activeElement === button), true, "Escape restores mobile menu focus");
