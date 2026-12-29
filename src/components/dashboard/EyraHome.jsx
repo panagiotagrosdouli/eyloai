@@ -8,7 +8,6 @@ import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
-import PersonaJourneyPanel from '@/components/dashboard/PersonaJourneyPanel';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
 
@@ -135,14 +134,13 @@ export default function EyraHome({ onSearch }) {
         <section className="eylo-home-journey mt-5" aria-labelledby="research-journey-heading">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">One clear workflow</p>
-              <h2 id="research-journey-heading" className="mt-1 text-lg font-semibold">From evidence to action</h2>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Your research path</p>
+              <h2 id="research-journey-heading" className="mt-1 text-lg font-semibold">From question to next step</h2>
             </div>
-            <p className="hidden max-w-md text-right text-xs text-muted-foreground sm:block">Choose any step.</p>
+            <p className="hidden max-w-md text-right text-xs text-muted-foreground sm:block">Move through the stages at your own pace.</p>
           </div>
           <EvidenceJourneyNav privateWorkspace className="mt-2" />
         </section>
-        <PersonaJourneyPanel />
         <nav aria-label="Quick workspace actions" className="premium-quick-actions mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             {title:'New project',href:'/projects?new=1',Icon:FolderOpen},
