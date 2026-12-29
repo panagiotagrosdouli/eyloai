@@ -18,7 +18,7 @@ deployment authorization.
 | Search-first private home | PR #1699 | Waiting for merge |
 | Guest research search | `/search` is a public route | Present; live providers not verified |
 | 16 interface languages | 12 catalog locales, mostly about 28 shell strings; Hindi, Bengali, Ukrainian, Kiswahili missing | Partial |
-| Localized landing page | `landing-copy.mjs`, partial | Partial |
+| Localized landing page | `landing-copy.mjs` contains Greek only | Partial |
 | Multilingual scientific search | No query translation step found in this pass | Not verified |
 | Paper reading with translation, side by side | No paper-reading route found | Not implemented |
 | Translation integrity | `translation-references.mjs` checks that citations, DOIs and URLs survive | Partial building block |
