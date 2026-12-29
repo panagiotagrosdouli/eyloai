@@ -37,7 +37,7 @@ const failures = [];
 const VALID = {
   life_tasks: { status: 'todo' },
   life_goals: { status: 'active' },
-  calendar_events: {},
+  calendar_events: { start_at: '2027-01-10T10:00:00Z', end_at: '2027-01-10T11:00:00Z', all_day: false, timezone: 'UTC' },
 };
 function payload(table, marker) {
   const now = new Date().toISOString();
