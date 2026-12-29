@@ -8,5 +8,5 @@ test('public discovery visual changes retain actual search, save and citation ac
 });
 test('landing visual preview is explicitly illustrative and retains the original research search', () => {
   const landing = read('pages/Landing.jsx');
-  for (const marker of ['stage-hero','premium-landing-preview','Interactive product walkthrough · illustrative','<LandingPreview />','landing-research-query','/register']) assert.ok(landing.includes(marker), marker);
+  for (const marker of ['premium-landing-hero','premium-landing-preview','Interactive product walkthrough · illustrative','<LandingPreview />','landing-research-query','/register']) assert.ok(landing.includes(marker), marker);
 });
