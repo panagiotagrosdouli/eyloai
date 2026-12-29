@@ -294,6 +294,7 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
             <p className="text-xs font-semibold text-foreground">Use an existing project</p>
           </div>
           <select
+            aria-label="Use an existing project"
             value={selectedProjectId}
             onChange={handleProjectSelect}
             disabled={Boolean(savingResearcherId)}
