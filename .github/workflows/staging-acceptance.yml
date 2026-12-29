@@ -1,0 +1,104 @@
+name: Staging acceptance
+
+# Manual only. Runs against a separate, disposable Supabase project and never against production.
+# Setup: docs/runbooks/staging-setup.md
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_ref:
+        description: Type the staging project ref to confirm it is NOT production
+        required: true
+      apply_migrations:
+        description: Apply the reviewed migrations to the staging database
+        type: boolean
+        default: false
+      allow_test_writes:
+        description: Allow temporary test rows (removed afterwards)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-acceptance
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EYLO_ENVIRONMENT: staging
+      EYLO_STAGING_SUPABASE_REF: ${{ secrets.EYLO_STAGING_SUPABASE_REF }}
+      EYLO_STAGING_CONFIRMED_REF: ${{ inputs.confirm_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Refuse anything but the confirmed staging project
+        env:
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.EYLO_STAGING_SUPABASE_ANON_KEY }}
+        run: VITE_SUPABASE_URL="https://${EYLO_STAGING_SUPABASE_REF}.supabase.co" node scripts/verify-staging-config.mjs
+
+      - name: Install pinned Supabase CLI
+        if: inputs.apply_migrations
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.4.0
+      - name: Prepare the reviewed migration set
+        if: inputs.apply_migrations
+        run: |
+          set -euo pipefail
+          project="$RUNNER_TEMP/eylo-staging"
+          mkdir -p "$project"
+          (cd "$project" && supabase init)
+          node scripts/integration/prepare-local-supabase-project.mjs "$project"
+      - name: Apply migrations to staging
+        if: inputs.apply_migrations
+        env:
+          EYLO_STAGING_DB_URL: ${{ secrets.EYLO_STAGING_DB_URL }}
+        run: |
+          set -euo pipefail
+          # The connection string must belong to the confirmed project: pooler user or direct host.
+          case "$EYLO_STAGING_DB_URL" in
+            *"://postgres.${EYLO_STAGING_SUPABASE_REF}:"*@*.pooler.supabase.com:*/postgres) ;;
+            *"://postgres:"*"@db.${EYLO_STAGING_SUPABASE_REF}.supabase.co:"*/postgres) ;;
+            *) echo "EYLO_STAGING_DB_URL does not belong to the confirmed staging project."; exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP/eylo-staging"
+          supabase db push --db-url "$EYLO_STAGING_DB_URL" --yes
+
+      - name: Check the schema the app needs (read only)
+        env:
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.EYLO_STAGING_SUPABASE_ANON_KEY }}
+          TEST_EMAIL: ${{ secrets.EYLO_STAGING_TEST_OWNER_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.EYLO_STAGING_TEST_OWNER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export VITE_SUPABASE_URL="https://${EYLO_STAGING_SUPABASE_REF}.supabase.co"
+          token=$(node --input-type=module -e '
+            import { createClient } from "@supabase/supabase-js";
+            const client = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+            const { data, error } = await client.auth.signInWithPassword({ email: process.env.TEST_EMAIL, password: process.env.TEST_PASSWORD });
+            if (error || !data.session) { console.error("Test account sign-in failed."); process.exit(1); }
+            process.stdout.write(data.session.access_token);
+          ')
+          echo "::add-mask::$token"
+          EYLO_STAGING_TEST_JWT="$token" npm run db:verify-staging-schema
+
+      - name: Two-account isolation and concurrent saves
+        if: inputs.allow_test_writes
+        env:
+          EYLO_STAGING_SUPABASE_ANON_KEY: ${{ secrets.EYLO_STAGING_SUPABASE_ANON_KEY }}
+          EYLO_STAGING_TEST_OWNER_EMAIL: ${{ secrets.EYLO_STAGING_TEST_OWNER_EMAIL }}
+          EYLO_STAGING_TEST_OWNER_PASSWORD: ${{ secrets.EYLO_STAGING_TEST_OWNER_PASSWORD }}
+          EYLO_STAGING_TEST_OUTSIDER_EMAIL: ${{ secrets.EYLO_STAGING_TEST_OUTSIDER_EMAIL }}
+          EYLO_STAGING_TEST_OUTSIDER_PASSWORD: ${{ secrets.EYLO_STAGING_TEST_OUTSIDER_PASSWORD }}
+          EYLO_STAGING_ALLOW_EPHEMERAL_WRITES: 'YES'
+        run: EYLO_STAGING_SUPABASE_URL="https://${EYLO_STAGING_SUPABASE_REF}.supabase.co" npm run test:e2e:project-concurrency
