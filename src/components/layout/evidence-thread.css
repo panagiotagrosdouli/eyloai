@@ -1,0 +1,51 @@
+/* The Evidence Thread: one set of tokens and primitives for every signed-in
+   page. Warm neutral surfaces, slate text, one teal-blue accent. */
+:root.light:not(.a11y-high-contrast) .eylo-app-canvas,
+:root.light:not(.a11y-high-contrast) .eylo-app-canvas .calm-home {
+  --background: 40 33% 98%; --foreground: 214 30% 17%;
+  --card: 0 0% 100%; --card-foreground: 214 30% 17%;
+  --popover: 0 0% 100%; --popover-foreground: 214 30% 17%;
+  --primary: 193 80% 27%; --primary-foreground: 0 0% 100%;
+  --secondary: 40 20% 94%; --secondary-foreground: 214 24% 27%;
+  --muted: 40 20% 94%; --muted-foreground: 213 13% 38%;
+  --accent: 193 70% 30%; --accent-foreground: 0 0% 100%;
+  --border: 40 14% 87%; --input: 40 14% 84%; --ring: 193 80% 30%;
+}
+:root.dark:not(.a11y-high-contrast) .eylo-app-canvas,
+:root.dark:not(.a11y-high-contrast) .eylo-app-canvas .calm-home.eylo-home {
+  --background: 214 22% 9%; --foreground: 40 20% 92%;
+  --card: 214 20% 12%; --card-foreground: 40 20% 92%;
+  --popover: 214 20% 12%; --popover-foreground: 40 20% 92%;
+  --primary: 190 62% 60%; --primary-foreground: 214 40% 9%;
+  --secondary: 214 16% 17%; --secondary-foreground: 40 12% 82%;
+  --muted: 214 16% 17%; --muted-foreground: 213 12% 68%;
+  --accent: 190 55% 55%; --accent-foreground: 214 40% 9%;
+  --border: 214 15% 23%; --input: 214 15% 26%; --ring: 190 62% 60%;
+}
+.eylo-app-canvas, .eylo-app-canvas .calm-home.eylo-home { background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.eylo-app-canvas .eylo-workspace-header { box-shadow: none; }
+
+/* The sidebar's Ask EYRA entry: present, not dominant. */
+.eylo-app-canvas .premium-sidebar > button:is([aria-label="Ask EYRA"], [aria-label="EYRA unavailable"]) {
+  background: hsl(var(--primary) / .1); color: hsl(var(--primary)); border: 0; box-shadow: none;
+}
+
+/* Page headers share one treatment: a plain sheet with the thread on its edge. */
+.eylo-app-canvas.eylo-premium-shell :is(.premium-library-header, .premium-results-header, .premium-projects-header, .premium-project-detail-header, .premium-product-header, .premium-eyra-header, .premium-page-banner, .eylo-tools-hero, .premium-settings-page > header) {
+  background: hsl(var(--card)); color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border)); border-left: 3px solid hsl(var(--primary));
+  border-radius: .875rem; box-shadow: none;
+}
+.eylo-app-canvas .premium-main { background: transparent; }
+
+/* Stage rail on research pages. */
+.thread-bar { max-width: 80rem; margin: 0 auto; padding: .25rem 1.25rem 0; overflow-x: auto; }
+.thread-bar ol { display: flex; min-width: max-content; }
+.thread-bar li { display: flex; align-items: center; }
+.thread-bar li + li::before { content: ""; width: 1.25rem; height: 1px; margin: 0 .35rem; background: hsl(var(--border)); }
+.thread-bar a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; font-size: .75rem; color: hsl(var(--muted-foreground)); }
+.thread-bar a::before { content: ""; width: .5rem; height: .5rem; border-radius: 999px; border: 1.5px solid currentColor; }
+.thread-bar a:hover, .thread-bar a[aria-current="step"] { color: hsl(var(--primary)); }
+.thread-bar a[aria-current="step"] { font-weight: 600; }
+.thread-bar a[aria-current="step"]::before { background: currentColor; }
+.eylo-app-canvas .thread-bar a:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: .4rem; }

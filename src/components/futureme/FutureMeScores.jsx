@@ -7,7 +7,7 @@ const SCORE_CONFIG = [
   { key: 'collaboration', label: 'Collaboration', icon: Users, color: 'text-cyan-400', bar: 'bg-cyan-400' },
   { key: 'funding', label: 'Funding', icon: DollarSign, color: 'text-green-400', bar: 'bg-green-400' },
   { key: 'innovation', label: 'Innovation', icon: Zap, color: 'text-amber-400', bar: 'bg-amber-400' },
-  { key: 'leadership', label: 'Leadership', icon: Star, color: 'text-violet-400', bar: 'bg-violet-400' },
+  { key: 'leadership', label: 'Leadership', icon: Star, color: 'text-sky-400', bar: 'bg-sky-400' },
 ];
 
 export default function FutureMeScores({ scores = {}, labels = {}, overallProgress = 0 }) {

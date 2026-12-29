@@ -17,7 +17,7 @@ const PRIORITY_CONFIG = {
 const TYPE_CONFIG = {
   paper:      { icon: FileText, label: 'Source paper', color: 'text-primary bg-primary/10' },
   researcher: { icon: Users,    label: 'Source researcher', color: 'text-cyan-400 bg-cyan-500/10' },
-  gap:        { icon: Brain,    label: '🧠 EYRA Insight', color: 'text-purple-400 bg-purple-500/10' },
+  gap:        { icon: Brain,    label: '🧠 EYRA Insight', color: 'text-sky-400 bg-sky-500/10' },
   trend:      { icon: TrendingUp, label: '🧠 EYRA Analysis', color: 'text-green-400 bg-green-500/10' },
 };
 
@@ -223,7 +223,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
                 {[
                   { label: 'Source Papers', value: monitorResult.papers.length, color: 'text-primary', icon: FileText },
                   { label: 'Researchers', value: monitorResult.researchers.length, color: 'text-cyan-400', icon: Users },
-                  { label: 'Insights', value: analysis?.items?.length || 0, color: 'text-purple-400', icon: Brain },
+                  { label: 'Insights', value: analysis?.items?.length || 0, color: 'text-sky-400', icon: Brain },
                 ].map(s => {
                   const Icon = s.icon;
                   return (
@@ -261,10 +261,10 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
                     </div>
                   )}
                   {analysis.gap && (
-                    <div className="flex items-start gap-2 p-3 rounded-xl bg-purple-500/5 border border-purple-500/15">
-                      <AlertTriangle size={12} className="text-purple-400 flex-shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-2 p-3 rounded-xl bg-sky-500/5 border border-sky-500/15">
+                      <AlertTriangle size={12} className="text-sky-400 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-[9px] font-bold uppercase tracking-wider text-purple-400/70 mb-0.5">🧠 EYRA Research Gap</p>
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-sky-400/70 mb-0.5">🧠 EYRA Research Gap</p>
                         <p className="text-xs text-foreground leading-relaxed">{analysis.gap}</p>
                       </div>
                     </div>

@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BarChart3, Bookmark, CalendarDays, FolderOpen, GraduationCap, Loader2, Search, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bookmark, FolderOpen, Loader2, Search, Sparkles } from 'lucide-react';
 import { buildUserProfile } from '@/lib/second-brain';
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
 import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
+import { buildContinueItems, countLabel, countPlanningDecisions } from '@/lib/home/workspace-summary.mjs';
+import { THREAD_STAGES } from '@/lib/home/evidence-thread.mjs';
 import './calm-home.css';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
@@ -17,10 +19,28 @@ const EXAMPLE_QUESTIONS = [
   'Which factors predict PhD completion?',
 ];
 
+// Each mode says what it really does and uses an existing destination.
+const MODES = [
+  { id: 'evidence', label: 'Find evidence', action: 'Search evidence', needsText: true,
+    hint: 'Searches scholarly indexes and links to the original records.' },
+  { id: 'compare', label: 'Compare studies', action: 'Open review workspace',
+    hint: 'Compare papers you have saved, side by side. Text typed here is not carried over.' },
+  { id: 'project', label: 'Start a project', action: 'Create project',
+    hint: 'Opens a new project with your question as its starting goal.' },
+  { id: 'learn', label: 'Learn a topic', action: 'Explain with sources',
+    hint: 'Searches with explanations aimed at a student. Without a topic it opens your courses.' },
+];
+
+const counted = (count, one, many) => `${count} ${count === '1' ? one : many}`;
+const TYPE_ICONS = { Project: FolderOpen, Paper: Bookmark, Search };
+const dateFormat = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' });
+
 export default function EyraHome({ onSearch }) {
   const [profileState, setProfileState] = useState({ ownerId: null, data: null, loaded: false, error: false });
   const [homeQuery, setHomeQuery] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [modeId, setModeId] = useState('evidence');
+  const navigate = useNavigate();
   const { data: capabilities, loading: capabilitiesLoading } = useCapabilities();
   const { user: authUser } = useAuth();
   const ownerId = authUser?.id ?? null;
@@ -55,106 +75,151 @@ export default function EyraHome({ onSearch }) {
   const greeting = getLocalGreeting(displayName);
   const eyraReady = !capabilitiesLoading && Boolean(capabilities?.ai);
 
-  const seenQueries = new Set();
-  const recentSearches = (profile?.searches || []).filter(item => {
-    const query = String(item.query || '').trim();
-    if (!query || seenQueries.has(query.toLocaleLowerCase())) return false;
-    seenQueries.add(query.toLocaleLowerCase());
-    return true;
-  }).slice(0, 3);
+  const mode = MODES.find(item => item.id === modeId) || MODES[0];
+  const query = homeQuery.trim();
+  const canSubmit = !mode.needsText || Boolean(query);
 
-  const submitSearch = event => {
+  const submit = event => {
     event.preventDefault();
-    if (homeQuery.trim()) onSearch(homeQuery.trim());
+    if (!canSubmit) return;
+    if (mode.id === 'compare') navigate('/literature-review');
+    else if (mode.id === 'project') navigate(query ? '/projects?new=1&idea=' + encodeURIComponent(query) : '/projects?new=1');
+    else if (mode.id === 'learn') { if (query) onSearch({ topic: query, level: 'student', goal: 'understand' }); else navigate('/learn'); }
+    else onSearch(homeQuery.trim());
   };
 
-  // One short list of the newest work, instead of three separate panels.
-  const recentItems = [
-    ...projects.slice(0, 3).map(project => ({ key: 'project-' + project.id, kind: 'Project', icon: FolderOpen, title: project.title, to: '/projects/' + encodeURIComponent(project.id) })),
-    ...papers.slice(0, 2).map((paper, index) => ({ key: 'paper-' + (paper.id || paper.paper_id || index), kind: 'Paper', icon: Bookmark, title: paper.title || 'Untitled paper', to: '/library' })),
-    ...recentSearches.slice(0, 2).map((search, index) => ({ key: 'search-' + (search.id || index), kind: 'Search', icon: Search, title: search.query, to: '/home?q=' + encodeURIComponent(search.query) })),
-  ].slice(0, 5);
-  // Deadlines appear only when there is something due.
+  const searches = profile?.searches || [];
+  const tasks = profile?.tasks || [];
+  const recentItems = buildContinueItems({ projects, papers, searches });
+  const unavailable = [['projects', 'Active projects'], ['papers', 'Saved research'], ['searches', 'Recent searches'], ['tasks', 'Open tasks']]
+    .filter(([source]) => hasSourceWarning(source)).map(([, label]) => label);
+  const firstSession = loaded && !profileError && unavailable.length === 0 && recentItems.length === 0 && (profile?.projects || []).length === 0;
+
+  const openTasks = tasks.filter(task => task.status !== 'done');
   const today = new Date();
   const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  const deadlines = (profile?.tasks || [])
-    .filter(task => task.due_date && task.due_date >= todayKey && task.status !== 'done')
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))
-    .slice(0, 3);
-  const unavailable = [['projects', 'Projects'], ['papers', 'Saved research'], ['searches', 'Recent searches'], ['tasks', 'Deadlines']]
-    .filter(([source]) => hasSourceWarning(source)).map(([, label]) => label);
-  const openEyra = () => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: homeQuery.trim() } }));
+  const nextTask = openTasks.filter(task => task.due_date && task.due_date >= todayKey)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
+  const planning = countPlanningDecisions(projects);
+  const latestProject = recentItems.find(item => item.type === 'Project');
+
+  // What the thread shows at each stage comes only from loaded workspace rows.
+  const known = (source, value) => (!loaded || profileError ? '' : hasSourceWarning(source) ? 'Source unavailable' : value);
+  const stageInfo = {
+    question: known('searches', counted(countLabel(searches.length, 20), 'recent search', 'recent searches')),
+    sources: known('papers', counted(countLabel(papers.length, 30), 'saved paper', 'saved papers')),
+    verification: 'Review original sources',
+    project: known('projects', counted(countLabel(projects.length, 20), 'active project', 'active projects')),
+    decision: known('projects', planning ? `${planning} in planning` : 'Record choices in a project'),
+    next: known('tasks', counted(countLabel(openTasks.length, 20), 'open task', 'open tasks')),
+  };
+  const openEyra = () => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: query } }));
 
   return (
     <main className="eylo-home calm-home premium-personal-dashboard" aria-labelledby="home-title">
-      <div className="calm-home-column">
-        <p className="calm-greeting">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
-        <h1 id="home-title">What would you like to explore today?</h1>
+      <div className="home-grid">
+        <div className="home-main">
+          <p className="calm-greeting">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
+          <h1 id="home-title">What would you like to explore today?</h1>
 
-        <form onSubmit={submitSearch} className="calm-composer">
-          <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
-          <textarea id="home-research-query" rows={2} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submitSearch(event); }}
-            maxLength={1000} placeholder="Type a question or a topic" />
-          <div className="calm-composer-actions">
-            <button type="button" className="calm-button" disabled={!eyraReady} onClick={openEyra}><Sparkles size={16} aria-hidden="true" /> Open EYRA</button>
-            <button type="submit" className="calm-button is-primary" disabled={!homeQuery.trim()} aria-label="Search research"><Search size={16} aria-hidden="true" /> Search</button>
-          </div>
-        </form>
-        <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
-        {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
+          <form onSubmit={submit} className="calm-composer">
+            <fieldset className="home-modes">
+              <legend className="sr-only">Research mode</legend>
+              {MODES.map(item => (
+                <label key={item.id}>
+                  <input type="radio" name="research-mode" value={item.id} checked={item.id === mode.id} onChange={() => setModeId(item.id)} />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
+            <textarea id="home-research-query" rows={3} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}
+              maxLength={1000} placeholder="Type a research question or a topic" aria-describedby="home-mode-hint" />
+            <div className="calm-composer-actions">
+              <p id="home-mode-hint">{mode.hint}</p>
+              <button type="button" className="calm-button" disabled={!eyraReady} onClick={openEyra}><Sparkles size={16} aria-hidden="true" /> Ask in EYRA</button>
+              <button type="submit" className="calm-button is-primary" disabled={!canSubmit}>{mode.action}</button>
+            </div>
+          </form>
+          <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
+          {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
 
-        <nav aria-label="Quick workspace actions" className="calm-actions">
-          <Link to="/search"><Search size={16} aria-hidden="true" /> Discover research</Link>
-          <Link to="/learn"><GraduationCap size={16} aria-hidden="true" /> Learn and teach</Link>
-          <Link to="/projects?new=1"><FolderOpen size={16} aria-hidden="true" /> Create a project</Link>
-          <Link to="/labs/data"><BarChart3 size={16} aria-hidden="true" /> Analyze data</Link>
-        </nav>
-
-        <section className="calm-recent" aria-labelledby="workspace-heading">
-          <h2 id="workspace-heading">Continue</h2>
-          {!loaded ? (
-            <p className="calm-state" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" /> Loading your workspace…</p>
-          ) : profileError ? (
-            <p className="calm-state" role="status">Your workspace could not be loaded. <button type="button" onClick={retryProfile} className="calm-link">Try again</button></p>
-          ) : (
-            <>
-              {unavailable.length > 0 && <p className="calm-state" role="status">{unavailable.join(', ')} temporarily unavailable. <button type="button" onClick={retryProfile} className="calm-link">Try again</button></p>}
-              {recentItems.length > 0 ? (
-                <ul>
-                  {recentItems.map(({ key, kind, icon: Icon, title, to }) => (
-                    <li key={key}><Link to={to}><Icon size={16} aria-hidden="true" /><span className="calm-title">{title}</span><span className="calm-kind">{kind}</span></Link></li>
-                  ))}
-                </ul>
-              ) : unavailable.length === 0 && (
-                <>
-                  <p className="calm-state">Nothing here yet. Try one of these:</p>
-                  <ul>
-                    {EXAMPLE_QUESTIONS.map(question => (
-                      <li key={question}><button type="button" onClick={() => onSearch(question)}><Search size={16} aria-hidden="true" /><span className="calm-title">{question}</span></button></li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
-          {deadlines.length > 0 && (
-            <>
-              <h2 className="mt-8">Upcoming deadlines</h2>
-              <ul>
-                {deadlines.map(task => (
-                  <li key={task.id}><Link to="/calendar"><CalendarDays size={16} aria-hidden="true" /><span className="calm-title">{task.title}</span><time className="calm-kind" dateTime={task.due_date}>{task.due_date}</time></Link></li>
+          {firstSession && (
+            <section className="home-start" aria-labelledby="start-heading">
+              <h2 id="start-heading">Your first research thread</h2>
+              <ol>
+                <li><strong>Ask a research question.</strong> Type one above, or borrow an example.</li>
+                <li><strong>Explore the evidence.</strong> Open the original records behind each result.</li>
+                <li><strong>Save the first source into a project.</strong> Your decisions and next actions then stay with it.</li>
+              </ol>
+              <div className="home-start-actions">
+                <button type="button" className="calm-button is-primary" onClick={() => document.getElementById('home-research-query')?.focus()}>Write my question</button>
+                <Link className="calm-button" to="/projects?new=1">Create a project first</Link>
+              </div>
+              <p className="calm-state">Example questions</p>
+              <ul className="home-rows">
+                {EXAMPLE_QUESTIONS.map(question => (
+                  <li key={question}><button type="button" onClick={() => onSearch(question)}><Search size={16} aria-hidden="true" /><span className="calm-title">{question}</span></button></li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
-          <nav aria-label="More of your workspace" className="calm-more">
+
+          {!firstSession && (
+            <section className="home-continue" aria-labelledby="workspace-heading">
+              <h2 id="workspace-heading">Continue your research</h2>
+              {!loaded ? (
+                <p className="calm-state" role="status" aria-live="polite"><Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> Loading your workspace…</p>
+              ) : profileError ? (
+                <p className="calm-state" role="status" aria-live="polite">Your workspace could not be loaded. <button type="button" onClick={retryProfile} className="calm-link">Try again</button></p>
+              ) : (
+                <>
+                  {unavailable.length > 0 && <p className="calm-state" role="status" aria-live="polite">Source unavailable: {unavailable.join(', ')}. <button type="button" onClick={retryProfile} className="calm-link">Try again</button></p>}
+                  {recentItems.length > 0 ? (
+                    <ul className="home-rows">
+                      {recentItems.map(({ key, type, title, to, time, detail }) => {
+                        const Icon = TYPE_ICONS[type];
+                        return (
+                          <li key={key}>
+                            <Link to={to}>
+                              <Icon size={16} aria-hidden="true" />
+                              <span className="calm-title">{title}</span>
+                              <span className="calm-kind">{[type, detail].filter(Boolean).join(', ')}</span>
+                              {time !== null && <time className="calm-kind" dateTime={new Date(time).toISOString()}>{dateFormat.format(time)}</time>}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : unavailable.length === 0 && <p className="calm-state">No recent work yet. Your projects are under Projects.</p>}
+                </>
+              )}
+            </section>
+          )}
+        </div>
+
+        <aside className="home-thread" aria-labelledby="thread-heading">
+          <h2 id="thread-heading">Your evidence thread</h2>
+          <ol>
+            {THREAD_STAGES.map(stage => (
+              <li key={stage.id}>
+                <Link to={stage.id === 'decision' && latestProject ? latestProject.to + '/decisions' : stage.to}>
+                  <strong>{stage.label}</strong>
+                  {stageInfo[stage.id] && <span>{stageInfo[stage.id]}</span>}
+                </Link>
+              </li>
+            ))}
+          </ol>
+          {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
+          <nav aria-label="Quick workspace actions" className="calm-more">
+            <Link to="/search">Discover</Link>
             <Link to="/projects">Projects</Link>
             <Link to="/library">Library</Link>
             <Link to="/history">History</Link>
             <Link to="/tools">All tools</Link>
           </nav>
-        </section>
+        </aside>
       </div>
     </main>
   );

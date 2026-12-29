@@ -52,7 +52,7 @@ const THEMES = [
 
 const ACCENT_COLORS = [
   { id: 'blue', label: 'Blue', class: 'bg-blue-500' },
-  { id: 'purple', label: 'Purple', class: 'bg-purple-500' },
+  { id: 'purple', label: 'Purple', class: 'bg-sky-500' },
   { id: 'teal', label: 'Teal', class: 'bg-teal-500' },
   { id: 'green', label: 'Green', class: 'bg-green-500' },
   { id: 'orange', label: 'Orange', class: 'bg-orange-500' },

@@ -678,7 +678,7 @@ try {
   assert.equal(tables.eyra_conversations.length, 0);
   assert.equal(tables.eyra_messages.length, 0);
   await page.reload();
-  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.getByText('History & tools', { exact: true }).click();
   await page.getByText(answer, { exact: true }).waitFor({ state: 'detached' });
   console.log('PASS fixture: ambiguous snapshot save retries the same UUID, private export and confirmed cascade deletion; cancelled deletion leaves records unchanged.');
@@ -690,7 +690,7 @@ try {
   });
   await page.route(`${supabaseUrl}/rest/v1/eyra_conversations**`, cloudSchemaMissing);
   await page.goto(`${origin}/home`);
-  await page.getByRole('banner').getByRole('button', { name: 'Ask EYRA', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Ask EYRA', exact: true }).click();
   await page.getByText('History & tools', { exact: true }).click();
   const cloudNotice = page.getByRole('status', { name: 'Cloud conversation history' });
   await cloudNotice.getByText(/Cloud conversation saving is not activated here/).waitFor();

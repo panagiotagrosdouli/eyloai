@@ -25,7 +25,7 @@ const TYPE_CONFIG = {
   scholarship: { icon: GraduationCap, color: 'bg-accent/15 text-accent', label: 'Scholarship' },
   call: { icon: Award, color: 'bg-chart-3/15 text-chart-3', label: 'Call' },
   investor: { icon: Building2, color: 'bg-blue-500/15 text-blue-400', label: 'Investor' },
-  fellowship: { icon: Star, color: 'bg-purple-500/15 text-purple-400', label: 'Fellowship' },
+  fellowship: { icon: Star, color: 'bg-sky-500/15 text-sky-400', label: 'Fellowship' },
 };
 
 const FEED_FILTERS = ['All', 'New', 'Expiring', 'High relevance', 'Grants', 'Calls'];
@@ -463,7 +463,7 @@ Rules:
             {[
               { icon: DollarSign, label: 'Official Grants', desc: 'Posted and forecasted records retrieved from Grants.gov', color: 'text-primary' },
               { icon: ShieldCheck, label: 'Source Integrity', desc: 'Agency, deadline, amount and URL stay tied to the source record', color: 'text-green-400' },
-              { icon: Sparkles, label: 'EYRA Relevance Ranking', desc: 'AI ranks fit without inventing or rewriting opportunities', color: 'text-purple-400' },
+              { icon: Sparkles, label: 'EYRA Relevance Ranking', desc: 'AI ranks fit without inventing or rewriting opportunities', color: 'text-sky-400' },
               { icon: Clock, label: 'Deadline Signals', desc: 'Expiring-soon flags are computed from retrieved dates', color: 'text-amber-400' },
             ].map(item => {
               const Icon = item.icon;

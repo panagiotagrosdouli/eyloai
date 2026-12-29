@@ -84,7 +84,7 @@ export const TEMPLATES = [
     id: 'collaborative_research',
     label: 'Collaborative Research',
     icon: Users,
-    color: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
+    color: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
     description: 'Multi-partner or interdisciplinary project',
     goal: 'Coordinate a multi-partner research collaboration, align expertise across institutions or disciplines, and deliver joint outputs including publications and/or shared datasets.',
     milestones: `1. Define collaboration scope, roles, and governance

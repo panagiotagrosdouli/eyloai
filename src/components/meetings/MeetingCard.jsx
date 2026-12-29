@@ -20,7 +20,7 @@ const TYPE_COLORS = {
   collaboration_call: 'bg-blue-500/10 text-blue-400',
   mentor_call: 'bg-green-500/10 text-green-400',
   funding_preparation: 'bg-amber-500/10 text-amber-400',
-  startup_planning: 'bg-chart-3/10 text-purple-400',
+  startup_planning: 'bg-chart-3/10 text-sky-400',
   team_sync: 'bg-secondary text-muted-foreground',
 };
 

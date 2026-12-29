@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './premium-workspace.css';
-import './calm-shell.css';
+import './evidence-thread.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, ChevronDown, Clock3, File, FileEdit, FilePlus2, Flame, FolderOpen, GitBranch, GraduationCap, History,
@@ -11,6 +11,7 @@ import {
 import EyraCommandCenter from '@/components/eyra/EyraCommandCenter';
 import GlobalCommandCenter from '@/components/layout/GlobalCommandCenter';
 import WorkspaceBreadcrumbs from '@/components/layout/WorkspaceBreadcrumbs';
+import EvidenceThreadBar from '@/components/layout/EvidenceThreadBar';
 import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
 import NotificationsBell from '@/components/monitoring/NotificationsBell';
 import ServiceStatus from '@/components/system/ServiceStatus';
@@ -32,12 +33,6 @@ const PRIMARY_NAV = [
   { label: 'Learn', path: '/learn', icon: GraduationCap },
 ];
 
-const BASE44_TOP_NAV = [
-  { label: 'Home', path: '/home', icon: Home },
-  { label: 'Projects', path: '/projects', icon: FolderOpen },
-  { label: 'EYRA Feed', path: '/foryou', icon: Sparkles },
-  { label: 'Profile', path: '/profile', icon: User },
-];
 
 // Keep the five-slot phone bar stable, including the central EYRA action.
 // Learning remains directly accessible in the mobile navigation menu.
@@ -46,6 +41,8 @@ const SIDEBAR_WORKSPACE_NAV = [
   { label: 'Notes', path: '/notes', icon: NotebookPen },
   { label: 'Files', path: '/files', icon: File },
   { label: 'Tasks', path: '/life', icon: ListTodo },
+  { label: 'Calendar', path: '/calendar', icon: CalendarDays },
+  { label: 'History', path: '/history', icon: History },
 ];
 
 const SIDEBAR_WORKFLOW_GROUPS = [
@@ -270,11 +267,9 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
   const toolsRef = useRef(null);
-  const base44ToolsRef = useRef(null);
   const mobilePanelRef = useRef(null);
   const mobileToggleRef = useRef(null);
   const desktopToolsToggleRef = useRef(null);
-  const base44ToolsToggleRef = useRef(null);
   const { data: capabilities, loading: capabilitiesLoading } = useCapabilities();
   const aiAvailable = !capabilitiesLoading && capabilities.ai;
 
@@ -316,7 +311,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     const close = event => {
-      if (!toolsRef.current?.contains(event.target) && !base44ToolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) {
+      if (!toolsRef.current?.contains(event.target) && !mobilePanelRef.current?.contains(event.target)) {
         setToolsOpen(false);
         setToolQuery('');
       }
@@ -324,7 +319,7 @@ export default function AppLayout() {
     const closeWithKeyboard = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !commandOpen && !eyraOpen) {
         if (mobileOpen) mobileToggleRef.current?.focus();
-        else if (toolsOpen) (base44ToolsToggleRef.current || desktopToolsToggleRef.current)?.focus();
+        else if (toolsOpen) desktopToolsToggleRef.current?.focus();
         setToolsOpen(false);
         setMobileOpen(false);
       }
@@ -467,29 +462,6 @@ export default function AppLayout() {
           <Link to="/home" aria-label="EYLO workspace home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
             <BrandLogo brand="eylo" size="nav" priority />
           </Link>
-          <div className="base44-topbar-shell hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-            <nav aria-label="Primary workspace navigation" className="base44-topbar-links flex min-w-0 items-center gap-1">
-              {BASE44_TOP_NAV.map(item => {
-                const Icon = item.icon;
-                const active = isActive(item.path);
-                return <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined} className={`base44-topbar-link ${active ? 'is-active' : ''}`}><Icon size={15} aria-hidden="true" /><span>{t(item.label)}</span></Link>;
-              })}
-            </nav>
-            <div ref={base44ToolsRef} className="relative shrink-0">
-              <button ref={base44ToolsToggleRef} type="button" onClick={() => setToolsOpen(value => !value)} aria-expanded={toolsOpen} aria-controls={toolsOpen ? 'base44-tools-menu' : undefined} className="base44-tools-button"><LayoutGrid size={15} aria-hidden="true" /><span>{t('Tools')}</span><ChevronDown size={14} className={toolsOpen ? 'rotate-180' : ''} aria-hidden="true" /></button>
-              {toolsOpen && <div id="base44-tools-menu" className="base44-tools-menu" role="region" aria-label="EYLO tools">
-                <label className="relative block"><span className="sr-only">{t('Find a tool…')}</span><Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input type="search" value={toolQuery} onChange={event => setToolQuery(event.target.value)} autoFocus placeholder={t('Find a tool…')} className="min-h-11 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10" /></label>
-                <div className="mt-3 flex items-center justify-between border-b border-border pb-3"><span className="text-sm font-semibold">{toolQuery.trim() ? t('Matching tools') : t('Popular workflows')}</span><Link to="/tools" onClick={closeMobileNavigation} className="text-xs font-semibold text-primary hover:underline">{t('Browse all tools')}</Link></div>
-                <div className="mt-3 max-h-[min(60dvh,30rem)] space-y-4 overflow-y-auto pr-1">
-                  <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
-                    {toolQuery.trim() && (menuGroups.reduce((sum, group) => sum + group.items.length, 0) || 'No matching tools.')}
-                  </p>
-                  {menuGroups.map(group => <section key={group.section}><p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">{group.section}</p><div className="grid gap-1">{group.items.map(item => <ToolLink key={item.path} item={item} active={isActive(item.path)} onNavigate={closeMobileNavigation} />)}</div></section>)}
-                </div>
-              </div>}
-            </div>
-            <span className="base44-online-status">{capabilitiesLoading ? 'Checking EYRA' : capabilities.ai ? 'EYRA configured' : 'EYRA unavailable'}</span>
-          </div>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground lg:hidden sm:text-base" aria-current="page">
             {t(currentDestination?.label || 'Research workspace')}
           </span>
@@ -507,7 +479,7 @@ export default function AppLayout() {
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 lg:hidden text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
               <Sparkles size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">Ask EYRA</span>
             </button>
             <button type="button" onClick={handleSignOut} disabled={signingOut}
@@ -577,7 +549,7 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA unavailable. Your workspace is still accessible.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-11 rounded-lg border border-border px-3">Dismiss</button></div>}
-      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><EvidenceThreadBar /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
         if (selectedDestination) {

@@ -598,7 +598,7 @@ function Editor({
               </button>
             )}
             {analysisId === record.id && ai && (
-              <section className="space-y-3 rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-4" aria-label="EYRA draft analysis">
+              <section className="space-y-3 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-4" aria-label="EYRA draft analysis">
                 <p className="text-xs text-muted-foreground">
                   AI-generated proposal based only on this record; no external facts or research sources were verified. Not saved automatically.
                 </p>

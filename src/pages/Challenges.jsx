@@ -19,7 +19,7 @@ const TYPE_CONFIG = {
   grant: { color: 'text-primary bg-primary/10 border-primary/20', label: 'Grant' },
   call: { color: 'text-chart-3 bg-chart-3/10 border-chart-3/20', label: 'Open Call' },
   accelerator: { color: 'text-green-400 bg-green-500/10 border-green-500/20', label: 'Accelerator' },
-  fellowship: { color: 'text-purple-400 bg-purple-500/10 border-purple-500/20', label: 'Fellowship' },
+  fellowship: { color: 'text-sky-400 bg-sky-500/10 border-sky-500/20', label: 'Fellowship' },
   challenge: { color: 'text-rose-400 bg-rose-500/10 border-rose-500/20', label: 'Challenge' },
   prize: { color: 'text-chart-3 bg-chart-3/10 border-chart-3/20', label: 'Prize' },
 };

@@ -3,7 +3,7 @@ import { Circle, ChevronDown, ChevronUp, Target } from 'lucide-react';
 
 const PHASE_COLORS = [
   { border: 'border-primary/40', bg: 'bg-primary/10', dot: 'bg-primary', text: 'text-primary' },
-  { border: 'border-violet-400/40', bg: 'bg-violet-400/10', dot: 'bg-violet-400', text: 'text-violet-400' },
+  { border: 'border-sky-400/40', bg: 'bg-sky-400/10', dot: 'bg-sky-400', text: 'text-sky-400' },
   { border: 'border-cyan-400/40', bg: 'bg-cyan-400/10', dot: 'bg-cyan-400', text: 'text-cyan-400' },
   { border: 'border-amber-400/40', bg: 'bg-amber-400/10', dot: 'bg-amber-400', text: 'text-amber-400' },
 ];

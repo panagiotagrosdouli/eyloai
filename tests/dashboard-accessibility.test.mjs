@@ -11,6 +11,7 @@ test('Personal Dashboard keeps owner-bound loading and keyboard-accessible actio
   assert.match(page, /promiseWithTimeout\(buildUserProfile\(\)/);
   const styles = readFileSync(new URL('../src/components/dashboard/calm-home.css', import.meta.url), 'utf8');
   assert.match(styles, /\.calm-home :is\(button, a, textarea\):focus-visible/);
-  assert.match(page, /to: '\/projects\/' \+ encodeURIComponent\(project\.id\)/);
+  // Destinations are exercised behaviourally in home-workspace-summary.test.mjs.
+  assert.match(page, /buildContinueItems\(\{ projects, papers, searches \}\)/);
   assert.match(page, /aria-label="Quick workspace actions"/);
 });
