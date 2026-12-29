@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './premium-workspace.css';
+import './calm-shell.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, ChevronDown, Clock3, File, FileEdit, FilePlus2, Flame, FolderOpen, GitBranch, GraduationCap, History,

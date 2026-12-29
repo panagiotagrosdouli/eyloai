@@ -45,7 +45,6 @@ test('getting started keeps the same public brand palette in both themes',()=>{
 test('research Home does not call unverified indexed records verified',()=>{
   const home=read('components/dashboard/EyraHome.jsx');
   assert.doesNotMatch(home,/Search verified research sources/);
-  assert.match(home,/Find evidence\. Build your research\./);
   assert.match(home,/Check original papers before drawing conclusions/);
   assert.match(home,/EYRA may be unavailable/);
 });

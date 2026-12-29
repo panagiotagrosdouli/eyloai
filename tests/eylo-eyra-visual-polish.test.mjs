@@ -46,15 +46,14 @@ test('all-tools menu defaults to curated shortcuts but still searches the full d
 
 test('home prioritizes research search and presents owner-isolated work in a responsive grid', () => {
   const home = source('components/dashboard/EyraHome.jsx');
-  assert.match(home, /max-w-\[1180px\]/);
-  assert.match(home, /unified-home-actions/);
-  assert.match(home, /unified-home-data-grid/);
+  assert.match(home, /calm-home-column/);
+  assert.match(home, /calm-recent/);
   assert.match(home, /const seenQueries = new Set\(\)/);
   assert.match(home, /seenQueries\.has\(query\.toLocaleLowerCase\(\)\)/);
   assert.match(home, /visibleOwnerProfileState\(profileState, ownerId\)/);
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
-  for (const route of ['/search', '/library', '/projects?new=1']) {
+  for (const route of ['/home?q=', '/library', '/projects?new=1']) {
     assert.ok(home.includes(route), 'missing original functional route ' + route);
   }
 });
