@@ -6,16 +6,15 @@ const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'u
 
 test('signed-in Home keeps evidence-first actions prominent and uses responsive layout', () => {
   const home = read('components/dashboard/EyraHome.jsx');
-  assert.match(home, /Your research journey/);
-  assert.match(home, /Where should your research go next\?/);
-  assert.match(home, /EvidenceJourneyNav/);
-  assert.match(home, /New to EYLO\? Start here\./);
-  assert.ok(home.indexOf('id="continue-heading"') < home.indexOf('id="start-here-title"'), 'Returning users reach their work before onboarding');
+  assert.match(home, /Your research,/);
+  assert.match(home, /in one place\./);
+  assert.match(home, /What do you want to do\?/);
+  assert.match(home, /Pick up where you left off\./);
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
   assert.match(home, /disabled=\{!eyraReady\}/);
   assert.match(home, /visibleOwnerProfileState\(profileState, ownerId\)/);
-  for (const target of ['/search', '/library', '/projects?new=1', '/study-planner', '/opportunities']) {
+  for (const target of ['/search', '/library', '/projects?new=1']) {
     assert.ok(home.includes(target), 'missing functional path: ' + target);
   }
 });
@@ -50,12 +49,11 @@ test('signed-in tool directory has goal search, categories and distinct empty st
 
 test('signed-in Home exposes the main workspace areas with accessible canonical links', () => {
   const home = read('components/dashboard/EyraHome.jsx');
-  assert.match(home, /aria-labelledby="workspace-hub-heading"/);
-  assert.match(home, /aria-label="Workspace areas"/);
-  for (const target of ['/workspace/literature-search', '/learn', '/documents/new', '/tools', '/labs/data', '/projects', '/researchers']) {
-    assert.ok(home.includes(`href: '${target}'`) || home.includes(`to="${target}"`), 'missing workspace area: ' + target);
-  }
-  assert.match(home, /focus-visible:outline/);
+  assert.match(home, /aria-labelledby="workspace-heading"/);
+  assert.match(home, /Projects/);
+  assert.match(home, /Saved research/);
+  assert.match(home, /Recent searches/);
+  for (const target of ['/projects', '/library', '/history']) assert.ok(home.includes(`to="${target}"`), 'missing workspace area: ' + target);
 });
 
 test('signed-in dashboard keeps interest suggestions owner-scoped and non-blocking', () => {

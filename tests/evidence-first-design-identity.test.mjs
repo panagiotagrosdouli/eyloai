@@ -47,5 +47,5 @@ test('research Home does not call unverified indexed records verified',()=>{
   assert.doesNotMatch(home,/Search verified research sources/);
   assert.match(home,/Find evidence\. Build your research\./);
   assert.match(home,/Check original papers before drawing conclusions/);
-  assert.match(home,/EYRA.*may be unavailable/);
+  assert.match(home,/EYRA may be unavailable/);
 });

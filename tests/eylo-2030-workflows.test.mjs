@@ -13,12 +13,11 @@ const app = read('../src/App.jsx');
 test('home uses real research and EYRA entry points without simulated completion', () => {
   assert.match(home, /onSearch\(homeQuery\.trim\(\)\)/);
   assert.match(home, /eylo:open-eyra/);
-  assert.match(home, /<Search size=\{17\} aria-hidden="true" \/> Search/);
-  assert.match(home, /Find research funding/);
-  assert.match(home, /View all tools/);
-  assert.match(home, /profile\?\.tasks/);
-  assert.match(home, /No upcoming deadlines/);
-  assert.doesNotMatch(home, /Your research,<br/);
+  assert.match(home, /<Search size=\{20\} aria-hidden="true" \/>/);
+  assert.match(home, /Find evidence/);
+  assert.match(home, /Browse all tools/);
+  assert.match(home, /Your workspace/);
+  assert.match(home, /Your research,<br \/><em>in one place\./);
 });
 
 test('directory contains major research and workspace workflows and a keyboard-accessible search field', () => {

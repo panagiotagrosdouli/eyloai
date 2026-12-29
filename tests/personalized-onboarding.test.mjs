@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('personalized onboarding is connected to Home and offers an explicit optional goal and skip', () => {
+test('Home keeps the first screen focused instead of rendering a second onboarding dashboard', () => {
   const home = read('../src/pages/Home.jsx');
   const onboarding = read('../src/components/dashboard/PersonalizedOnboarding.jsx');
-  assert.match(home, /<PersonalizedOnboarding \/>/);
+  assert.doesNotMatch(home, /<PersonalizedOnboarding \/>/);
   assert.match(onboarding, /First goal/);
   assert.match(onboarding, /Skip for now/);
   assert.match(onboarding, /user_type: userType/);

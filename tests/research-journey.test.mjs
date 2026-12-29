@@ -58,7 +58,7 @@ test('research journey is protected and discoverable across existing workflows',
   const projectPage = read('pages/ProjectDetail.jsx');
   const gaps = read('pages/ResearchGaps.jsx');
   assert.ok(app.includes('path="/research-journey" element={<ResearchJourney />}'));
-  assert.ok(home.includes("href: '/research-journey'"));
+  assert.ok(tools.includes("href: '/research-journey'"));
   assert.ok(tools.includes("href: '/research-journey'"));
   assert.ok(projectPage.includes("'/research-journey?project_id='"));
   assert.ok(gaps.includes("base44.entities.SavedPaper.filterPage({ project_id: requestedProjectId }"));
