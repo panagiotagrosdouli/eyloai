@@ -38,6 +38,8 @@ const CONFIDENCE_CONFIG = {
   LOW: { color: 'text-red-400 bg-red-500/10 border-red-500/20', label: 'Limited source coverage' },
 };
 
+const paperIdentity = (paper) => String(paper?.id || paper?.doi || paper?.url || paper?.title || '');
+
 function ConfidenceBadge({ level }) {
   const cfg = CONFIDENCE_CONFIG[level] || CONFIDENCE_CONFIG.MEDIUM;
   return (
@@ -138,6 +140,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   const [searchSaved, setSearchSaved] = useState(Boolean(results.search_saved));
   const [savingOpportunityKeys, setSavingOpportunityKeys] = useState(() => new Set());
   const [savedOpportunityKeys, setSavedOpportunityKeys] = useState(() => new Set());
+  const [savedPaperKeys, setSavedPaperKeys] = useState(() => new Set());
   const [manualHistoryUnconfirmed, setManualHistoryUnconfirmed] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -164,6 +167,9 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
     source.id === 'institutions' && source.status === 'unavailable');
   const activeProject = projectCreated?.ownerId === user?.id ? projectCreated : null;
   const navigate = useNavigate();
+  const openEyra = (draft = results.query || '') => {
+    window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft } }));
+  };
 
   useEffect(() => {
     if (projectCreated && projectCreated.ownerId !== user?.id) setProjectCreated(null);
@@ -274,6 +280,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         url: paper.url,
       }, activeProject, ownerId);
       await ownerSession();
+      setSavedPaperKeys(current => new Set([...current, String(sourceId)]));
       toast({
         title: saved.conflict ? 'Paper is linked to another project' : activeProject ? 'Paper added to project' : saved.linked ? 'Paper already in this project' : 'Paper saved to library',
         description: saved.conflict ? 'It was left in its current project.' : undefined,
@@ -441,6 +448,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
         return;
       }
       setProjectCreated({ ...project, ownerId: expectedOwnerId, linkedCounts, linkIssues, linkConflicts, failedLinks });
+      const confirmedPaperKeys = outcomes
+        .filter(outcome => outcome.status === 'fulfilled' && outcome.value?.kind === 'papers' && outcome.value.record?.source_id)
+        .map(outcome => String(outcome.value.record.source_id));
+      setSavedPaperKeys(current => new Set([...current, ...confirmedPaperKeys]));
       const linkedSummary = Object.entries(linkedCounts).filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`).join(', ');
       toast({
         title: linkIssues ? 'Project created; evidence needs review' : 'Project workspace created',
@@ -514,6 +525,15 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
             </button>
             <button
               type="button"
+              onClick={() => openEyra(`I searched for "${results.query || 'this topic'}". Help me decide the next research step.`)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/15"
+              aria-label="Ask EYRA for the next step"
+            >
+              <Sparkles size={15} />
+              Ask EYRA next step
+            </button>
+            <button
+              type="button"
               onClick={saveSearch}
               disabled={savingSearch || searchSaved || !ownerId || manualHistoryUnconfirmed || historyStatus === 'pending' || historyStatus === 'unconfirmed'}
               className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors disabled:cursor-default ${searchSaved ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'}`}
@@ -567,6 +587,10 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                   className="flex items-center gap-1 px-3 py-1.5 rounded-lg eyra-gradient text-white text-xs font-medium">
                   <Sparkles size={10} /> Open project →
                 </Link>
+                <button type="button" onClick={() => openEyra(`I created a research project for "${results.query || 'this topic'}". What should I do next?`)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-primary/25 bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20">
+                  <Sparkles size={10} /> Ask EYRA next step
+                </button>
               </div>
             </div>
           </motion.div>
@@ -751,7 +775,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
               </div>
               <div className="space-y-3">
                 {(startHere.length ? startHere : results.papers.slice(0, 3)).map((p, i) => (
-                  <PaperCard key={i} paper={p} onSave={() => savePaper(p)} projectId={activeProject?.id || ''} rank={i + 1} />
+                  <PaperCard key={i} paper={p} onSave={() => savePaper(p)} saved={savedPaperKeys.has(paperIdentity(p))} projectId={activeProject?.id || ''} rank={i + 1} />
                 ))}
               </div>
             </div>
@@ -853,7 +877,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><GroupIcon size={14} /></span>
                       <div><h3 className="text-sm font-semibold">{group.title}</h3><p className="mt-0.5 text-[11px] text-muted-foreground">{group.desc}</p></div>
                     </div>
-                    <div className="space-y-3">{group.papers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} onSave={() => savePaper(paper)} projectId={activeProject?.id || ''} rank={index + 1} />)}</div>
+                    <div className="space-y-3">{group.papers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id || paper.title} paper={paper} onSave={() => savePaper(paper)} saved={savedPaperKeys.has(paperIdentity(paper))} projectId={activeProject?.id || ''} rank={index + 1} />)}</div>
                   </section>
                 );
               })}
@@ -864,7 +888,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
 
       {activeTab === 'papers' && (
         <section className="space-y-3 pb-6">
-          {extraPapers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id} paper={paper} onSave={() => savePaper(paper)} projectId={activeProject?.id || ''} rank={(results.papers?.length || 0) + index + 1} />)}
+          {extraPapers.map((paper, index) => <PaperCard key={paper._dedupeKey || paper.id} paper={paper} onSave={() => savePaper(paper)} saved={savedPaperKeys.has(paperIdentity(paper))} projectId={activeProject?.id || ''} rank={(results.papers?.length || 0) + index + 1} />)}
           {pageNotice && <p role="status" className="text-sm text-muted-foreground">{pageNotice}</p>}
           {Boolean(results.papers?.length) && paperPage <= 200 && <button type="button" disabled={paging} onClick={loadMorePapers} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold">{paging ? 'Loading papers…' : 'Load more papers'}</button>}
           {paperPage > 200 && <p className="text-sm text-muted-foreground">Search page limit reached. Refine the topic for further records.</p>}
@@ -1118,7 +1142,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
   );
 }
 
-function PaperCard({ paper, onSave, projectId, rank }) {
+function PaperCard({ paper, onSave, projectId, rank, saved = false }) {
   const navigate = useNavigate();
   const getImpactLevel = (cited) => {
     if (cited > 500) return { label: 'Highly cited', color: 'text-primary bg-primary/10' };
@@ -1167,8 +1191,8 @@ function PaperCard({ paper, onSave, projectId, rank }) {
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(paper.title || '')}`)} className="mt-2 text-[11px] font-medium text-muted-foreground hover:text-primary">Find similar papers</button>
         </div>
         <div className="flex flex-col gap-1 flex-shrink-0">
-          <button type="button" onClick={onSave} aria-label="Save to library" className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-border hover:bg-secondary transition-colors" title="Save to library">
-            <Bookmark size={13} className="text-muted-foreground" />
+          <button type="button" onClick={onSave} aria-label={saved ? 'Paper saved to library' : 'Save to library'} className={`grid min-h-11 min-w-11 place-items-center rounded-lg border transition-colors ${saved ? 'border-green-500/30 bg-green-500/10' : 'border-border hover:bg-secondary'}`} title={saved ? 'Paper saved to library' : 'Save to library'}>
+            {saved ? <CheckCircle2 size={15} className="text-green-500" /> : <Bookmark size={13} className="text-muted-foreground" />}
           </button>
           {paper.url && (
             <SourceRecordDetails record={paper} label="View publication details" />
