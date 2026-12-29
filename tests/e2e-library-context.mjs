@@ -112,27 +112,15 @@ try {
     await page.waitForURL(url => !url.pathname.includes('/login'));
 
     await page.goto(`${host}/library?focus=${paperB}`);
-    const sidebar = page.locator('#desktop-workspace-sidebar');
+    const topNav = page.locator('nav[aria-label="Workspace navigation"]');
     if (width >= 1024) {
-      await sidebar.waitFor({ state: 'visible' });
-      const measureRail = () => sidebar.evaluate(element => ({
-        position: getComputedStyle(element).position,
-        width: Math.round(element.getBoundingClientRect().width),
-        mainLeft: Math.round(document.querySelector('#main-content').getBoundingClientRect().left),
-      }));
-      const expanded = await measureRail();
-      assert.equal(expanded.position, 'fixed');
-      assert.equal(expanded.width, 268);
-      assert.equal(expanded.mainLeft, expanded.width);
-      await page.getByRole('button', { name: 'Collapse workspace sidebar', exact: true }).click();
-      const collapsed = await measureRail();
-      assert.equal(collapsed.position, 'fixed');
-      assert.equal(collapsed.width, 76);
-      assert.equal(collapsed.mainLeft, collapsed.width);
-      await page.getByRole('button', { name: 'Expand workspace sidebar', exact: true }).click();
-      assert.equal((await measureRail()).width, expanded.width);
+      await topNav.waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#main-content').evaluate(element => Math.round(element.getBoundingClientRect().left)), 0);
+      await topNav.getByRole('button', { name: 'More' }).click();
+      await topNav.getByRole('link', { name: 'Settings', exact: true }).waitFor();
+      await page.keyboard.press('Escape');
     } else {
-      await sidebar.waitFor({ state: 'hidden' });
+      await topNav.waitFor({ state: 'hidden' });
       assert.equal(await page.locator('#main-content').evaluate(element => Math.round(element.getBoundingClientRect().left)), 0);
     }
     await page.waitForFunction(() => document.querySelector('h4') || document.querySelector('main [role="alert"]'));

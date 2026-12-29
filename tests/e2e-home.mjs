@@ -87,14 +87,21 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Continue your research' }).count(), 0);
   await page.getByRole('button', { name: 'Write my question' }).click();
   assert.equal(await composer.evaluate(element => element === document.activeElement), true);
-  assert.equal(await page.getByRole('button', { name: 'Search evidence' }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Search evidence' }).click();
+  assert.equal(await composer.evaluate(node => document.activeElement === node), true, 'an empty search focuses the question box');
   await capture('home-first-session-1440');
 
   // One navigation on desktop, and every workspace destination is in it.
   const sidebar = page.getByRole('navigation', { name: 'Workspace navigation' });
-  for (const name of ['Home', 'Search', 'Projects', 'Library', 'Learn', 'Notes', 'Files', 'Tasks', 'Calendar', 'History', 'Settings', 'Profile']) {
+  for (const name of ['Home', 'Search', 'Projects', 'Library', 'Learn']) {
     assert.equal(await sidebar.getByRole('link', { name, exact: true }).isVisible(), true, name);
   }
+  await sidebar.getByRole('button', { name: 'More' }).click();
+  for (const name of ['Notes', 'Files', 'Tasks', 'Calendar', 'History', 'All tools', 'Settings', 'Profile']) {
+    assert.equal(await sidebar.getByRole('link', { name, exact: true }).isVisible(), true, name);
+  }
+  await page.keyboard.press('Escape');
+  assert.equal(await sidebar.getByRole('link', { name: 'Notes', exact: true }).count(), 0);
   assert.equal(await page.getByRole('navigation', { name: 'Primary workspace navigation' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Ask EYRA', exact: true }).filter({ visible: true }).count(), 1);
   assert.equal(await page.getByRole('main').count() >= 1, true);
@@ -143,11 +150,12 @@ try {
   ]);
   const thread = page.locator('.home-thread');
   for (const text of ['1 saved paper', '1 active project', '1 open task', '1 recent search']) await thread.getByText(text).waitFor();
+  await page.locator('.home-project-go', { hasText: 'Write your question' }).waitFor();
   await capture('home-populated-1440');
 
-  for (const [name, href] of [['Search', '/search'], ['Projects', '/projects'], ['Library', '/library'], ['History', '/history'], ['All tools', '/tools']]) {
+  for (const [name, href] of [['Searches', '/history'], ['Library', '/library'], ['Projects', '/projects'], ['Tasks', '/life'], ['All tools', '/tools']]) {
     await home();
-    await page.getByRole('navigation', { name: 'Quick workspace actions' }).getByRole('link', { name, exact: true }).click();
+    await page.getByRole('navigation', { name: 'Quick workspace actions' }).getByRole('link', { name: new RegExp('^' + name) }).click();
     await page.waitForURL(`${host}${href}`);
     await page.locator('main#main-content h1').first().waitFor();
   }
@@ -158,6 +166,30 @@ try {
     assert.ok(await overflow() <= 0, `${href} overflows`);
     await capture(`${name}-1440`);
   }
+
+  // Sources desk: read a saved source, judge it, keep a note.
+  const linked = populated();
+  linked.saved_papers = [
+    row('10000000-0000-4000-8000-000000000001', { title: 'Synthetic paper on sleep and memory', authors: 'Fixture Author', year: 2024, project_id: '20000000-0000-4000-8000-000000000001', summary: 'Synthetic abstract used only by this test. It describes no real study.', url: 'https://example.org/one' }, '2026-12-20T10:00:00Z'),
+    row('10000000-0000-4000-8000-000000000002', { title: 'Synthetic follow-up on school start times', authors: 'Second Fixture', year: 2023, project_id: '20000000-0000-4000-8000-000000000001', summary: 'Second synthetic abstract.' }, '2026-12-19T10:00:00Z'),
+  ];
+  linked.projects = [row('20000000-0000-4000-8000-000000000001', { title: 'Synthetic memory review', status: 'active', goal: 'Synthetic question', decision_records: [], evidence_matrix: { annotations: { '10000000-0000-4000-8000-000000000002': { stance: 'challenges' } } } }, '2026-12-01T10:00:00Z')];
+  tables = linked;
+  await home();
+  await page.locator('.home-project-go', { hasText: 'Continue checking sources' }).waitFor();
+  await capture('home-project-1440');
+  await page.goto(host + '/projects/20000000-0000-4000-8000-000000000001?tab=sources');
+  await page.locator('.src-desk, .src-empty').waitFor();
+  assert.ok(await overflow() <= 0, 'sources overflows');
+  await capture('sources-1440');
+  if (shots) await page.screenshot({ path: path.join(shots, 'sources-first-screen.png') });
+  await page.getByText('1 of 2 checked').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Open original' }).getAttribute('href'), 'https://example.org/one');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await overflow() <= 0, 'sources overflows on a phone');
+  await capture('sources-390');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  tables = populated();
 
   // A failed source is named; the rest stays usable.
   failingTable = 'saved_papers';
@@ -179,6 +211,7 @@ try {
   await page.evaluate(() => localStorage.setItem('eylo-theme', 'dark'));
   await home();
   await page.evaluate(() => { document.documentElement.classList.add('dark'); document.documentElement.classList.remove('light'); });
+  await page.waitForTimeout(600); // let colour transitions finish before measuring
   const contrast = selector => page.locator(selector).first().evaluate(element => {
     const rgb = value => value.match(/[\d.]+/g).slice(0, 3).map(Number);
     const light = color => color.map(channel => channel / 255).map(channel => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
@@ -187,7 +220,7 @@ try {
     const [a, b] = [light(rgb(getComputedStyle(element).color)), light(rgb(background))].sort((x, y) => y - x);
     return (a + 0.05) / (b + 0.05);
   });
-  for (const selector of ['#home-title', '.calm-greeting', '.calm-note']) assert.ok(await contrast(selector) >= 4.5, `${selector} contrast`);
+  for (const selector of ['#home-title', '.calm-greeting', '.calm-note']) { const ratio = await contrast(selector); if (ratio < 4.5) console.log(selector, ratio, await page.locator(selector).first().evaluate(e => [getComputedStyle(e).color, getComputedStyle(e.closest('.eylo-app-canvas')).backgroundColor, document.documentElement.className])); assert.ok(ratio >= 4.5, `${selector} contrast`); }
   await capture('home-dark-1440');
   await page.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); });
 
@@ -239,7 +272,9 @@ try {
   await page.waitForURL(url => url.pathname === '/projects');
   for (const [name, path] of places) {
     await page.goto(`${host}/settings`);
-    await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name, exact: true }).click();
+    const bar = page.getByRole('navigation', { name: 'Workspace navigation' });
+    if (!['Home', 'Search', 'Projects', 'Library', 'Learn'].includes(name)) await bar.getByRole('button', { name: 'More' }).click();
+    await bar.getByRole('link', { name, exact: true }).click();
     await page.waitForURL(url => url.pathname === path);
   }
 

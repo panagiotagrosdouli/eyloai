@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './premium-workspace.css';
 import './evidence-thread.css';
+import './workspace-shell.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, Clock3, File, FileEdit, FilePlus2, Flame, FolderOpen, GitBranch, GraduationCap, History,
+  Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, Clock3, File, FileEdit, FilePlus2, Flame, ChevronDown, FolderOpen, GitBranch, GraduationCap, History,
   Home, LayoutDashboard, LayoutGrid, Lightbulb, ListTodo, LogOut, Menu, Mic, NotebookPen, Presentation, Layers3, ClipboardCheck,
   Rocket, Search, Settings, Sparkles, Target, Trophy, User, Users,
   Video, X, Zap,
@@ -12,7 +13,7 @@ import EyraCommandCenter from '@/components/eyra/EyraCommandCenter';
 import GlobalCommandCenter from '@/components/layout/GlobalCommandCenter';
 import WorkspaceBreadcrumbs from '@/components/layout/WorkspaceBreadcrumbs';
 import EvidenceThreadBar from '@/components/layout/EvidenceThreadBar';
-import BrandLogo, { EyraOrb } from '@/components/brand/BrandLogo';
+import BrandLogo from '@/components/brand/BrandLogo';
 import NotificationsBell from '@/components/monitoring/NotificationsBell';
 import ServiceStatus from '@/components/system/ServiceStatus';
 import ThemeToggle from '@/components/marketing/ThemeToggle';
@@ -129,16 +130,6 @@ for (const tool of DIRECTORY) {
 }
 TOOL_GROUPS.push({ section: 'More tools', description: '', items: additionalTools });
 const ALL_TOOLS = TOOL_GROUPS.flatMap(group => group.items);
-function SidebarLink({ item, active }) {
-  const Icon = item.icon;
-  const { t } = useInterfaceLocale();
-  return (
-    <Link to={item.path} title={t(item.label)} aria-current={active ? 'page' : undefined} className="premium-sidebar-link">
-      <Icon size={22} aria-hidden="true" /><span className="premium-sidebar-label">{t(item.label)}</span>
-    </Link>
-  );
-}
-
 export default function AppLayout() {
   const location = useLocation();
   const { t } = useInterfaceLocale();
@@ -149,13 +140,14 @@ export default function AppLayout() {
   );
   const eyraResourceContext = projectRoute ? { kind: 'project', id: projectRoute[1] } : null;
   const navigate = useNavigate();
+  const moreRef = useRef(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [eyraOpen, setEyraOpen] = useState(false);
   const [eyraEntryUnavailable, setEyraEntryUnavailable] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobilePanelRef = useRef(null);
   const mobileToggleRef = useRef(null);
@@ -254,6 +246,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setMoreOpen(false);
   }, [location.pathname]);
 
   // Route changes move keyboard/screen-reader context to the new workspace content.
@@ -262,24 +255,8 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'} className={`eylo-app-canvas eylo-premium-shell base44-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
+    <div className={`eylo-app-canvas eylo-premium-shell base44-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
-          <nav id="desktop-workspace-sidebar" className="eylo-primary-navigation eylo-premium-sidebar hidden lg:flex premium-sidebar" aria-label="Workspace navigation">
-            <div className="premium-sidebar-brand">
-              <Link to="/home" aria-label="EYLO workspace home in sidebar" className="premium-sidebar-logo"><BrandLogo brand="eylo" size="compact" priority /></Link>
-              <button type="button" className="premium-sidebar-toggle" aria-label={sidebarCollapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => { setSidebarCollapsed(value => !value); }}><Menu size={22} aria-hidden="true" /></button>
-            </div>
-            <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'} className="premium-sidebar-link premium-sidebar-eyra">
-              <Sparkles size={22} aria-hidden="true" /><span className="premium-sidebar-label">{t('Ask EYRA')}</span>
-            </button>
-            {PRIMARY_NAV.map(item => <SidebarLink key={item.path} item={item} active={isActive(item.path)} />)}
-            <div className="premium-sidebar-caption"><span className="premium-sidebar-label">{t('My tools')}</span></div>
-            {SIDEBAR_WORKSPACE_NAV.map(item => <SidebarLink key={item.path} item={item} active={isActive(item.path)} />)}
-            <SidebarLink item={ALL_TOOLS_NAV} active={toolsActive} />
-            <div className="premium-sidebar-footer">
-              {ACCOUNT_NAV.map(item => <SidebarLink key={item.path} item={item} active={isActive(item.path)} />)}
-            </div>
-          </nav>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
           <Link to="/home" aria-label="EYLO workspace home" className="base44-topbar-logo mr-1 flex shrink-0 items-center xl:mr-3">
@@ -291,13 +268,23 @@ export default function AppLayout() {
 
 
 
-          <div className="premium-topbar-title base44-legacy-title hidden min-w-0 flex-1 lg:block"><span className="premium-topbar-kicker">EYLO / WORKSPACE</span><span className="premium-topbar-heading">{t(currentDestination?.label || 'Research workspace')}</span></div>
+          <nav aria-label="Workspace navigation" className="eylo-topnav hidden min-w-0 flex-1 items-center lg:flex">
+            {PRIMARY_NAV.map(item => <Link key={item.path} to={item.path} aria-current={isActive(item.path) ? 'page' : undefined} title={t(item.label)} className="eylo-topnav-link">{t(item.label)}</Link>)}
+            <div ref={moreRef} className="eylo-more" onKeyDown={event => { if (event.key === 'Escape' && moreOpen) { event.preventDefault(); setMoreOpen(false); event.currentTarget.querySelector('button')?.focus(); } }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMoreOpen(false); }}>
+              <button type="button" className="eylo-topnav-link" aria-expanded={moreOpen} aria-controls="workspace-more" data-current={[...SIDEBAR_WORKSPACE_NAV, ...ACCOUNT_NAV].some(item => isActive(item.path)) || toolsActive ? 'true' : undefined} onClick={event => { event.currentTarget.focus(); setMoreOpen(open => !open); }}>{t('More')}<ChevronDown size={16} aria-hidden="true" /></button>
+              {moreOpen && (
+                <ul id="workspace-more" className="eylo-more-panel">
+                  {[...SIDEBAR_WORKSPACE_NAV, ALL_TOOLS_NAV, ...ACCOUNT_NAV].map(item => { const Icon = item.icon; return <li key={item.path}><Link to={item.path} onClick={() => setMoreOpen(false)} aria-current={isActive(item.path) ? 'page' : undefined}><Icon size={20} aria-hidden="true" />{t(item.label)}</Link></li>; })}
+                </ul>
+              )}
+            </div>
+          </nav>
           <div className="ml-auto hidden shrink-0 items-center gap-1 md:flex xl:gap-2">
             <button type="button" onClick={() => setCommandOpen(true)} aria-label="Search everything" aria-haspopup="dialog" data-eylo-command-trigger title="Search everything (Ctrl/Cmd+K)" className="premium-global-search hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:inline-flex"><Search size={17} aria-hidden="true" /><span className="premium-search-label">Search anything</span><kbd className="premium-search-key" aria-hidden="true">⌘/Ctrl K</kbd></button>
             <ThemeToggle variant="workspace" />
             <NotificationsBell />
             <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} title={aiAvailable ? 'Ask EYRA' : 'EYRA is unavailable on this deployment'} aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 lg:hidden text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-2 xl:px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45">
               <Sparkles size={16} aria-hidden="true" /><span className="sr-only xl:not-sr-only">Ask EYRA</span>
             </button>
             <button type="button" onClick={handleSignOut} disabled={signingOut}
@@ -340,7 +327,7 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA unavailable. Your workspace is still accessible.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-11 rounded-lg border border-border px-3">Dismiss</button></div>}
-      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><EvidenceThreadBar /><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs />{!projectRoute && <EvidenceThreadBar />}<Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
         if (selectedDestination) {
@@ -356,7 +343,7 @@ export default function AppLayout() {
             return <Link key={item.path} to={item.path} onClick={closeMobileNavigation} aria-current={active ? 'page' : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[13px] font-semibold ${active ? 'text-primary' : 'text-muted-foreground'}`}><Icon size={23} aria-hidden="true" /><span>{t(item.label)}</span></Link>;
           })}
           <button type="button" onClick={() => setEyraOpen(true)} disabled={!aiAvailable} className="-mt-6 flex min-h-12 flex-col items-center gap-1 rounded-xl text-[13px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45" aria-label={aiAvailable ? 'Ask EYRA' : 'EYRA unavailable'}>
-            <EyraOrb className="h-12 w-12 rounded-2xl" decorative={false} /><span>EYRA</span>
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground"><Sparkles size={22} aria-hidden="true" /></span><span>EYRA</span>
           </button>
           {MOBILE_PRIMARY_NAV.slice(2).map(item => {
             const Icon = item.icon; const active = primaryActive(item);

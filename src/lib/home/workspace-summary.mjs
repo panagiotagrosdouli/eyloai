@@ -65,3 +65,23 @@ export function countPlanningDecisions(projects) {
   return list(projects).reduce((total, project) => total
     + list(project.decision_records).filter(record => record.status === DECISION_STATUSES[0]).length, 0);
 }
+
+/**
+ * The four plain steps of a project, read from what is recorded on it. A step
+ * is "done" only when the record exists; nothing judges the research itself.
+ * Pass papers as null when saved papers could not be loaded.
+ */
+export function buildProjectSteps(project, papers) {
+  const base = `/projects/${encodeURIComponent(project.id)}`;
+  const linked = papers === null ? null : list(papers).filter(paper => paper.project_id === project.id);
+  const annotations = project.evidence_matrix?.annotations || {};
+  const judged = (linked || []).filter(paper => text(annotations[paper.id]?.stance)).length;
+  const decisions = list(project.decision_records).length;
+  return [
+    { label: 'Write the question', done: Boolean(text(project.goal)), info: '', to: `${base}?tab=overview`, action: 'Write your question' },
+    { label: 'Collect sources', done: Boolean(linked?.length), info: linked === null ? 'Unavailable' : counted(linked.length), to: `${base}?tab=sources`, action: 'Add sources' },
+    { label: 'Check the sources', done: Boolean(linked?.length) && judged === linked.length, info: linked?.length ? `${judged} of ${linked.length} checked` : '', to: `${base}?tab=sources`, action: 'Continue checking sources' },
+    { label: 'Record your decision', done: decisions > 0, info: '', to: `${base}/decisions`, action: 'Record your decision' },
+  ];
+}
+const counted = count => (count ? `${count} saved` : '');

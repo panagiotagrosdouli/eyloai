@@ -108,16 +108,12 @@ try {
           await skip.press('Enter');
           assert.equal(await page.evaluate(() => document.activeElement?.id), 'main-content',
             'Skip link must focus the main content landmark');
-          if (width >= 1024 && await page.locator('#desktop-workspace-sidebar').count()) {
-            const rail = page.locator('#desktop-workspace-sidebar');
-            await rail.waitFor({ state: 'visible' });
-            const toggle = rail.getByRole('button', { name: /workspace sidebar/ });
-            const beforeWidth = (await rail.boundingBox()).width;
-            await toggle.click();
-            const afterWidth = (await rail.boundingBox()).width;
-            assert.notEqual(beforeWidth, afterWidth, 'Sidebar must visibly resize');
-            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'Sidebar toggle must not overflow');
-            await toggle.click();
+          if (width >= 1024 && await page.locator('nav[aria-label="Workspace navigation"]').count()) {
+            const bar = page.locator('nav[aria-label="Workspace navigation"]');
+            await bar.getByRole('button', { name: 'More' }).click();
+            await bar.getByRole('link', { name: 'All tools', exact: true }).waitFor();
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'More menu must not overflow');
+            await page.keyboard.press('Escape');
           }
           if (width < 1024) {
             const openMenu = page.getByRole('button', { name: 'Open navigation menu' });

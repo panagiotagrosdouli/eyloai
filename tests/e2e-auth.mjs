@@ -219,7 +219,7 @@ try {
   await dataLab.getByLabel('Password').fill('Test-password-123');
   await dataLab.getByRole('button', { name: 'Continue with password' }).click();
   await dataLab.getByRole('heading', { name: 'Continue your research' }).waitFor({ state: 'detached' });
-  const workspaceHomeLink = dataLab.getByRole('link', { name: 'EYLO workspace home in sidebar', exact: true });
+  const workspaceHomeLink = dataLab.getByRole('link', { name: 'EYLO workspace home', exact: true });
   const commandDialog = dataLab.getByRole('dialog', { name: 'EYLO command center', exact: true });
   const focusedCommandInput = commandDialog.locator('[cmdk-input]:focus');
   const focusedCloseCommand = commandDialog.locator('button[aria-label="Close command center"]:focus');
@@ -233,7 +233,7 @@ try {
   await focusedCommandInput.waitFor();
   await dataLab.keyboard.press('Escape');
   await commandDialog.waitFor({ state: 'hidden' });
-  await dataLab.locator('a[aria-label="EYLO workspace home in sidebar"]:focus').waitFor();
+  await dataLab.locator('a[aria-label="EYLO workspace home"]:focus').waitFor();
 
   await dataLab.setViewportSize({ width: 390, height: 844 });
   await dataLab.getByRole('button', { name: 'Open navigation menu', exact: true }).click();
@@ -1237,6 +1237,7 @@ try {
   assert.equal(workplanWrites, 2, 'the stale session must not produce a second server write');
   await peerSession.close();
   await dataLab.locator('select[id^="workplan-status-"]').first().selectOption('blocked');
+  await dataLab.getByRole('button', { name: 'More', exact: true }).filter({ visible: true }).last().click();
   await dataLab.getByRole('button', { name: 'EYRA', exact: true }).click();
   await dataLab.getByRole('heading', { name: 'Saved-record project summary', exact: true }).waitFor();
   await dataLab.getByText('1 / 2 recorded tasks done', { exact: true }).waitFor();

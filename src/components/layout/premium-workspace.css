@@ -1,27 +1,16 @@
 /* ATHENA / Premium workspace — shared layout and surface vocabulary.
    Keep the canonical HSL theme tokens and original brand assets. */
 .eylo-app-canvas.eylo-premium-shell {
-  --premium-sidebar-width: 16.75rem;
-  --premium-rail-width: 4.75rem;
   --premium-panel-radius: 1rem;
   --premium-control-radius: .625rem;
   --premium-spacing: 1.5rem;
   --premium-elevation: 0 1px 2px hsl(var(--foreground) / .04), 0 18px 40px -30px hsl(var(--foreground) / .24);
-  --premium-sidebar-surface: #f7fafc;
-  --premium-sidebar-ink: #30465d;
-  --premium-sidebar-active: #dce8f4;
-  --premium-sidebar-current: #102b49;
   --premium-hero-surface: #102b49;
   background: hsl(var(--background));
 }
 :root.dark .eylo-app-canvas.eylo-premium-shell {
-  --premium-sidebar-surface: #101b2b;
-  --premium-sidebar-ink: #bacadd;
-  --premium-sidebar-active: #233d59;
-  --premium-sidebar-current: #f4f8ff;
   --premium-hero-surface: #142e4c;
 }
-.eylo-premium-shell[data-sidebar-collapsed="true"] { --premium-sidebar-width: var(--premium-rail-width); }
 .eylo-premium-shell .premium-main { min-width: 0; overflow-x: hidden; }
 .eylo-premium-shell .premium-main {
   background:
@@ -36,7 +25,6 @@
 .eylo-premium-shell .premium-topbar-kicker { display:block; font-size:.625rem; letter-spacing:.14em; font-weight:700; color:hsl(var(--muted-foreground)); }
 .eylo-premium-shell .premium-topbar-heading { display:block; font-size:.9375rem; font-weight:650; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .premium-search-label, .premium-search-key { display:none; }
-.eylo-premium-shell .premium-sidebar { display:none; }
 .base44-topbar-shell { min-width:0; }
 .base44-topbar-logo { display:flex; align-items:center; }
 .base44-topbar-links { min-width:0; }
@@ -54,11 +42,9 @@
 .base44-online-status { display:inline-flex; align-items:center; gap:.45rem; margin-left:auto; color:hsl(var(--muted-foreground)); font-size:.75rem; font-weight:600; white-space:nowrap; }
 .base44-online-status > span { width:.45rem; height:.45rem; border-radius:999px; background:#43b883; box-shadow:0 0 0 .2rem #43b88322; }
 .base44-tools-menu { position:absolute; z-index:70; top:calc(100% + .55rem); left:0; width:min(28rem,calc(100vw - 2rem)); max-height:calc(100dvh - 6rem); overflow:auto; border:1px solid hsl(var(--border)); border-radius:1rem; background:hsl(var(--popover)); color:hsl(var(--popover-foreground)); padding:.75rem; box-shadow:0 20px 50px -24px hsl(var(--foreground) / .35); }
-.base44-tools-menu .premium-sidebar-finder { color:inherit; }
 .base44-shell .base44-legacy-title,
 .base44-shell [data-base44-legacy-tools] { display:none !important; }
 @media (min-width:1024px) {
-  .eylo-premium-shell .premium-sidebar { display:none; }
   .eylo-premium-shell > .eylo-workspace-header,
   .eylo-premium-shell > .premium-main,
   .eylo-premium-shell > [role="alert"],
@@ -66,36 +52,7 @@
   .eylo-premium-shell .eylo-workspace-header > div:first-child { max-width:1440px; padding-inline:1.5rem; }
 }
 @media (min-width:1024px) {
-  .eylo-premium-shell .premium-sidebar {
-    position:fixed; z-index:55; inset:0 auto 0 0; width:var(--premium-sidebar-width);
-    display:flex; flex-direction:column; align-items:stretch; gap:.25rem;
-    padding:.75rem; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
-    background:var(--premium-sidebar-surface); color:var(--premium-sidebar-ink);
-    border-right:1px solid hsl(var(--border)); scrollbar-width:thin;
-  }
-  .eylo-premium-shell > .eylo-workspace-header,
-  .eylo-premium-shell > .premium-main,
-  .eylo-premium-shell > [role="alert"],
-  .eylo-premium-shell > [role="status"] { margin-left:var(--premium-sidebar-width); }
   .eylo-premium-shell .eylo-workspace-header > div:first-child { max-width:none; padding-inline:1.5rem; }
-  .premium-sidebar-brand { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:3.75rem; margin-bottom:.75rem; }
-  .premium-sidebar-logo { display:flex; align-items:center; justify-content:flex-start; min-width:0; }
-  .premium-sidebar-toggle { display:grid; place-items:center; flex:none; width:2.75rem; height:2.75rem; border-radius:.625rem; color:inherit; }
-  .premium-sidebar-caption { padding:.9rem .65rem .3rem; text-transform:uppercase; font-weight:700; font-size:.625rem; letter-spacing:.12em; }
-  .premium-sidebar-link { width:100%; min-height:2.75rem; display:flex; flex-shrink:0; align-items:center; gap:.75rem; padding:.625rem .75rem; border:1px solid transparent; border-radius:.625rem; font-size:.875rem; font-weight:550; color:inherit; text-align:left; }
-  .premium-sidebar-link svg { flex:none; }
-  .premium-sidebar-link:hover, .premium-sidebar-toggle:hover { background:var(--premium-sidebar-active); color:var(--premium-sidebar-current); }
-  .premium-sidebar-link:focus-visible { border-color:hsl(var(--primary) / .45); }
-  .eylo-premium-shell .premium-sidebar a[aria-current="page"], .premium-sidebar .premium-sidebar-active { background:var(--premium-sidebar-active) !important; color:var(--premium-sidebar-current) !important; font-weight:700; box-shadow:inset 3px 0 0 hsl(var(--primary)); }
-  .eylo-premium-shell .premium-sidebar a[aria-current="page"]::after { content:none; }
-  .premium-sidebar-footer { margin-top:auto; padding-top:.75rem; border-top:1px solid hsl(var(--border)); }
-  .premium-sidebar-finder { color:hsl(var(--foreground)); overflow-wrap:anywhere; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-brand { flex-direction:column; gap:.125rem; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-logo { width:100%; overflow:hidden; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-logo > span { width:100%; height:2.25rem; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-link { justify-content:center; padding-inline:0; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-caption { min-height:.5rem; padding:.25rem 0; }
-  .eylo-premium-shell[data-sidebar-collapsed="true"] .premium-sidebar-label { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 }
 @media (min-width:1440px) {
   .premium-global-search { gap:.625rem; padding-inline:.75rem; }
@@ -251,9 +208,6 @@
   .eylo-premium-shell .eylo-home-content { padding-inline:1rem; }
   .eylo-premium-shell .premium-home-hero .eylo-home-search { flex-direction:column; }
   .eylo-premium-shell .premium-topbar-heading { display:none; }
-}
-@media (prefers-reduced-motion:reduce) {
-  .eylo-premium-shell .premium-sidebar-link, .eylo-premium-shell .premium-quick-action { transition:none; transform:none; }
 }
 
 /* Workspace home refresh: one clear starting point, fewer competing panels. */
@@ -455,24 +409,6 @@
   .eylo-premium-shell .unified-home-footer { align-items:flex-start; flex-direction:column; }
 }
 
-@media (min-width:1024px) {
-  [dir="rtl"] .eylo-premium-shell .premium-sidebar {
-    inset: 0 0 0 auto;
-    border-right: 0;
-    border-left: 1px solid hsl(var(--border));
-  }
-  [dir="rtl"] .eylo-premium-shell > .eylo-workspace-header,
-  [dir="rtl"] .eylo-premium-shell > .premium-main,
-  [dir="rtl"] .eylo-premium-shell > [role="alert"],
-  [dir="rtl"] .eylo-premium-shell > [role="status"] {
-    margin-left: 0;
-    margin-right: var(--premium-sidebar-width);
-  }
-  [dir="rtl"] .eylo-premium-shell .premium-sidebar a[aria-current="page"] {
-    box-shadow: inset -3px 0 0 hsl(var(--primary));
-  }
-}
-
 /* Slice 2 — dedicated EYRA conversation workspace. */
 .premium-eyra-dialog { --premium-dialog-rail:17rem; border-radius:1.5rem; }
 .premium-eyra-dialog .premium-eyra-header { background:hsl(var(--card)); }
@@ -504,30 +440,8 @@
   .premium-eyra-history-disclosure summary { padding-inline:.5rem; }
 }
 @media (prefers-reduced-motion:reduce) { .premium-message { transition:none; } }
-
-/* Navigation refinement using the existing workspace palette. */
-.eylo-premium-shell .premium-sidebar-link:focus-visible,
-.eylo-premium-shell .premium-sidebar-toggle:focus-visible,
-.eylo-premium-shell .premium-mobile-nav a:focus-visible {
-  outline:2px solid hsl(var(--primary)); outline-offset:-2px;
-}
-.eylo-premium-shell .premium-sidebar-eyra {
-  background:hsl(var(--primary)); color:hsl(var(--primary-foreground));
-  margin-bottom:.375rem;
-}
-.eylo-premium-shell .premium-sidebar-eyra:not(:disabled):hover {
-  background:hsl(var(--primary) / .9); color:hsl(var(--primary-foreground));
-}
-.eylo-premium-shell .premium-sidebar-eyra:disabled { opacity:.45; cursor:not-allowed; }
 .eylo-premium-shell .premium-mobile-nav a[aria-current="page"] {
   background:hsl(var(--primary) / .08); font-weight:650;
-}
-@media (min-width:1024px) {
-  .eylo-premium-shell .premium-sidebar-link { transition:background-color .15s ease,color .15s ease; }
-  .eylo-premium-shell .premium-sidebar-footer { flex-shrink:0; }
-}
-@media (prefers-reduced-motion:reduce) {
-  .eylo-premium-shell .premium-sidebar-link { transition:none; }
 }
 
 /* Narrow workspace and short viewport refinements. */
@@ -582,11 +496,6 @@
   font-weight: 750;
   letter-spacing: .12em;
 }
-@media (min-width:1024px) {
-  .eylo-premium-shell .premium-sidebar { padding: .875rem; }
-  .eylo-premium-shell .premium-sidebar-link { border-radius: .75rem; }
-  .eylo-premium-shell .premium-sidebar-caption { letter-spacing: .09em; }
-}
 @media (prefers-reduced-motion:reduce) {
   .eylo-premium-shell .premium-quick-action { transition: none; }
 }
@@ -594,14 +503,10 @@
 
 /* Unified workspace foundation: shared across authenticated tool routes. */
 .eylo-app-canvas.eylo-premium-shell {
-  --premium-sidebar-surface: #f8fafc;
-  --premium-sidebar-active: #e7eff7;
   --premium-panel-radius: .875rem;
   --premium-elevation: 0 1px 2px hsl(var(--foreground) / .04);
 }
 :root.dark .eylo-app-canvas.eylo-premium-shell {
-  --premium-sidebar-surface: #101b2b;
-  --premium-sidebar-active: #233d59;
 }
 .eylo-premium-shell .eylo-page-heading { letter-spacing: -.035em; }
 .eylo-premium-shell .eylo-page > header:first-child,
@@ -641,10 +546,6 @@
 .eylo-premium-shell .eylo-page :where(thead th) { background: hsl(var(--muted) / .45); }
 .eylo-premium-shell .eylo-page :where(tbody tr:hover) { background: hsl(var(--muted) / .22); }
 .eylo-premium-shell .premium-main { isolation: isolate; }
-@media (min-width:1024px) {
-  .eylo-premium-shell .premium-sidebar-link { font-weight: 500; }
-  .eylo-premium-shell .premium-sidebar-caption { font-size: .6875rem; }
-}
 @media (max-width:639px) {
   .eylo-premium-shell .eylo-page :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { font-size: 1rem; }
 }
@@ -710,11 +611,6 @@
   }
 }
 
-/* The sidebar already has the logo and primary links on desktop; repeating them
-   in the header made the labels overlap. */
-@media (min-width: 64rem) {
-  .eylo-app-canvas .eylo-workspace-header .base44-topbar-logo,
-  .eylo-app-canvas .eylo-workspace-header .base44-topbar-links,
-  .eylo-app-canvas .eylo-workspace-header .base44-online-status { display: none; }
+@media (min-width:1024px) {
+  .eylo-app-canvas .eylo-workspace-header .base44-online-status, .eylo-app-canvas .eylo-workspace-header .base44-topbar-links { display: none; }
 }
-.eylo-app-canvas .premium-sidebar-caption { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }

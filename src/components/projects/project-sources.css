@@ -1,0 +1,41 @@
+.src-desk { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid hsl(var(--border)); border-radius: 1rem; background: hsl(var(--card)); overflow: hidden; }
+@media (min-width: 64rem) { .src-desk { grid-template-columns: 17rem minmax(0, 1fr); } .src-notes { grid-column: 1 / -1; border-top: 1px solid hsl(var(--border)); } }
+@media (min-width: 90rem) { .src-desk { grid-template-columns: 18rem minmax(0, 1fr) 19rem; } .src-desk .src-notes { grid-column: auto; border-top: 0; border-left: 1px solid hsl(var(--border)); } }
+.src-desk > * { min-width: 0; }
+.src-list { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--background)); }
+@media (min-width: 64rem) { .src-list { border-bottom: 0; border-right: 1px solid hsl(var(--border)); } }
+.src-list h2 { padding: 1.1rem 1rem 0; font-size: 1.2rem; font-weight: 700; }
+.src-list > p { padding: 0 1rem .75rem; font-size: .8rem; color: hsl(var(--muted-foreground)); border-bottom: 1px solid hsl(var(--border)); }
+.src-list ul { max-height: 20rem; overflow-y: auto; }
+@media (min-width: 64rem) { .src-list ul { max-height: 36rem; } }
+.src-list li { border-bottom: 1px solid hsl(var(--border)); }
+.src-list li button { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; width: 100%; padding: .85rem 1rem; text-align: left; }
+.src-list li button[aria-current="true"] { background: hsl(var(--highlight)); box-shadow: inset 4px 0 hsl(var(--ring)); }
+.src-list strong { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.src-list span, .src-meta, .src-status { font-size: .8rem; color: hsl(var(--muted-foreground)); }
+.src-list em { padding: .1rem .6rem; border-radius: 99px; font-size: .75rem; font-style: normal; font-weight: 700; background: hsl(var(--secondary)); }
+.src-list em[data-stance="supports"], .src-stances button[data-stance="supports"][aria-pressed="true"] { background: #def3e8; color: #11603d; }
+.src-list em[data-stance="challenges"], .src-stances button[data-stance="challenges"][aria-pressed="true"] { background: #fde5e1; color: #97301f; }
+.src-list em[data-stance="context"], .src-stances button[data-stance="context"][aria-pressed="true"] { background: #e1f1fd; color: #075a8c; }
+.src-list em[data-stance="unsure"], .src-stances button[data-stance="unsure"][aria-pressed="true"] { background: #fff0d6; color: #7a4900; }
+.src-list > .src-links { padding: .85rem 1rem; }
+.src-read { padding: 1.25rem clamp(1rem, 3vw, 2rem); }
+.src-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+.src-read h3 { margin: 1.25rem 0 .35rem; font-size: clamp(1.35rem, 2.4vw, 1.8rem); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.src-read h4 { margin: 1.25rem 0 .35rem; font-weight: 700; }
+.src-abstract { max-width: 70ch; margin-bottom: 1.25rem; font-size: 1.05rem; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
+.src-notes { display: flex; flex-direction: column; gap: .6rem; padding: 1.25rem 1rem; background: hsl(var(--background)); }
+.src-notes :is(legend, label) { font-weight: 700; }
+.src-stances { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.src-stances button { min-height: 2.75rem; padding: 0 .85rem; border: 1px solid hsl(var(--border)); border-radius: .7rem; background: hsl(var(--card)); font-size: .875rem; font-weight: 600; }
+.src-stances button[aria-pressed="true"] { border-color: currentColor; }
+.src-notes textarea { width: 100%; resize: vertical; padding: .75rem; border: 1px solid hsl(var(--input)); border-radius: .75rem; background: hsl(var(--card)); line-height: 1.55; }
+.src-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid hsl(var(--border)); border-radius: .7rem; background: hsl(var(--card)); font-size: .875rem; font-weight: 600; }
+.src-button.is-primary { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.src-button:disabled { opacity: .5; cursor: not-allowed; }
+.src-error { font-size: .85rem; font-weight: 600; color: hsl(var(--destructive)); }
+.src-desk :is(a, button, textarea):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.src-empty { padding: 2rem; border: 1px solid hsl(var(--border)); border-radius: 1rem; background: hsl(var(--card)); }
+.src-empty h2 { font-size: 1.35rem; font-weight: 700; }
+.src-empty p { margin: .4rem 0 1rem; max-width: 55ch; color: hsl(var(--muted-foreground)); }
+.src-desk, .src-empty { margin-bottom: 1.25rem; }

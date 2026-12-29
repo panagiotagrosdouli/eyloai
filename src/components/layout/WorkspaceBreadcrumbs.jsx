@@ -13,6 +13,8 @@ export default function WorkspaceBreadcrumbs() {
   const navigation = getWorkspaceNavigation(pathname, search);
   const { t } = useInterfaceLocale();
   if (!navigation.visible) return null;
+  // A project page already has its own header: one Back button is enough there.
+  const compact = /^\/projects\/[^/]+$/.test(pathname);
   return (
     <div className="eylo-breadcrumb-bar mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-5 pt-4 sm:px-8">
       <Link to={previousHref || navigation.backPath}
@@ -22,6 +24,7 @@ export default function WorkspaceBreadcrumbs() {
         <ArrowLeft size={15} aria-hidden="true" />
         {previousHref ? t('Back') : 'Back to ' + navigation.backLabel}
       </Link>
+      {!compact && <>
       <Link to="/home" aria-label="Go to Home"
         className="eylo-way-button inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:border-primary/40 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
         <Home size={18} aria-hidden="true" />{t('Home')}
@@ -39,6 +42,7 @@ export default function WorkspaceBreadcrumbs() {
           ))}
         </ol>
       </nav>
+      </>}
     </div>
   );
 }
