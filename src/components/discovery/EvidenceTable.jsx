@@ -1,5 +1,7 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
+import { fetchMissingAbstracts } from '@/lib/eyra-api';
+import { normalizeDoi } from '@/lib/citation-verification.mjs';
 import { designCounts, evidenceCsv, evidenceRows } from '@/lib/evidence-snapshot.mjs';
 import './evidence-table.css';
 
@@ -12,7 +14,19 @@ export default function EvidenceTable({ papers, query = '' }) {
   const [design, setDesign] = useState('');
   const [open, setOpen] = useState('');
   const [all, setAll] = useState(false);
-  const rows = useMemo(() => evidenceRows(papers), [papers]);
+  const [abstracts, setAbstracts] = useState(() => new Map());
+  // The table shows at once; abstracts other indexes left out arrive when they can.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchMissingAbstracts(papers, { signal: controller.signal })
+      .then(found => { if (!controller.signal.aborted && found.size) setAbstracts(previous => new Map([...previous, ...found])); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [papers]);
+  const rows = useMemo(() => evidenceRows((papers || []).map(paper => {
+    const summary = String(paper?.summary || '').trim() ? '' : abstracts.get(normalizeDoi(paper?.doi));
+    return summary ? { ...paper, summary, summary_source: 'Europe PMC' } : paper;
+  })), [papers, abstracts]);
   const counts = useMemo(() => designCounts(rows), [rows]);
   if (!rows.length) return null;
 
@@ -79,6 +93,7 @@ export default function EvidenceTable({ papers, query = '' }) {
                     <td colSpan={4}>
                       <dl>
                         {found && <div><dt>Design: {found.value}</dt><dd>{found.quote}</dd></div>}
+                        {paper.summary_source === 'Europe PMC' && <div><dt>Abstract</dt><dd>From Europe PMC</dd></div>}
                         {sample && <div><dt>Sample: {sample.value}</dt><dd>{sample.quote}</dd></div>}
                       </dl>
                     </td>

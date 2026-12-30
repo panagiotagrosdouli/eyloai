@@ -20,6 +20,15 @@ const PROVIDERS = new Set([
 
 const MAX_QUERY_LENGTH = 500;
 const MAX_LIMIT = 30;
+const MAX_ABSTRACT_DOIS = 25;
+
+// Only well-formed DOIs reach the provider's query language; anything else rejects the request.
+function abstractDois(value) {
+  if (value === undefined) return [];
+  if (typeof value !== 'string' || value.length > 4000) return null;
+  const dois = [...new Set(value.split(',').map(item => normalizeDoi(item.trim())))];
+  return dois.length <= MAX_ABSTRACT_DOIS && dois.every(doi => doi && !/["\\\s]/.test(doi)) ? dois : null;
+}
 // arXiv may take close to ten seconds to answer from the production region.
 // One budget including quota, coordination, upstream body and cache work.
 // Leave headroom for the 15s public probe and 20s function limit.
@@ -180,6 +189,15 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
   return null;
 }
 
+// Abstracts that other indexes list without text, asked for in one request.
+function abstractsUrl(dois) {
+  const params = new URLSearchParams({
+    query: dois.map(doi => `DOI:"${doi}"`).join(' OR '),
+    format: 'json', resultType: 'core', pageSize: String(dois.length), cursorMark: '*',
+  });
+  return `https://www.ebi.ac.uk/europepmc/webservices/rest/search?${params}`;
+}
+
 function buildProviderUrls(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '') {
   const primary = buildProviderUrl(provider, query, limit, sort, page, country, exactDoi, cursor);
   if (!primary) return [];
@@ -232,17 +250,20 @@ export default async function handler(request, response) {
   if (request.query?.doi !== undefined && (provider !== 'crossref' || !exactDoi)) {
     return response.status(400).json({ error: 'Provide a valid DOI for Crossref verification.' });
   }
-  if (!exactDoi && (!query || query.length > MAX_QUERY_LENGTH)) {
+  const dois = abstractDois(request.query?.dois);
+  if (!dois || (dois.length && provider !== 'europe_pmc')) return response.status(400).json({ error: `Provide 1 to ${MAX_ABSTRACT_DOIS} valid DOIs.` });
+  if (!exactDoi && !dois.length && (!query || query.length > MAX_QUERY_LENGTH)) {
     return response.status(400).json({ error: 'Provide a valid research query.' });
   }
 
   const cursor = request.query?.cursor ?? '';
   if (typeof cursor !== 'string' || cursor.length > 2048 || /[\x00-\x1f\x7f]/.test(cursor) || (cursor && provider !== 'europe_pmc')) return response.status(400).json({ error: 'Invalid provider cursor.' });
-  const urls = buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
+  const providerQuery = dois.length ? '' : query;
+  const urls = dois.length ? [abstractsUrl(dois)] : buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
   if (!urls.length) return response.status(400).json({ error: 'Provider configuration is invalid.' });
   const providerGapMs = providerMinimumGap(provider, query);
   const providerGroup = scholarlyProviderGroup(provider);
-  const cacheIdentity = [provider, query, limit, sort, page, country, exactDoi, cursor];
+  const cacheIdentity = [provider, providerQuery, limit, sort, page, country, exactDoi, cursor, ...(dois.length ? [[...dois].sort().join(',')] : [])];
   const sharedCacheKey = scholarlyCacheKey('provider-result', cacheIdentity);
   const distributed = process.env.VERCEL === '1';
 

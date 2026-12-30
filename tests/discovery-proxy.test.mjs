@@ -531,3 +531,28 @@ test('hosted shared cache lookup precedes runtime provider circuit and busy gate
   assert.ok(lookup >= 0 && gate > lookup);
   assert.match(source.slice(lookup, gate), /cache: 'SHARED_HIT'/);
 });
+
+test('missing abstracts are requested by DOI in one Europe PMC query', async () => {
+  const previous = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async url => { requested.push(new URL(url)); return new Response('{"resultList":{"result":[]}}', { headers: { 'content-type': 'application/json' } }); };
+  try {
+    const response = createResponse();
+    await handler({ method: 'GET', query: { provider: 'europe_pmc', dois: '10.1000/One,https://doi.org/10.1000/two,10.1000/one' } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(requested.length, 1);
+    assert.equal(requested[0].hostname, 'www.ebi.ac.uk');
+    assert.equal(requested[0].searchParams.get('query'), 'DOI:"10.1000/one" OR DOI:"10.1000/two"');
+    assert.equal(requested[0].searchParams.get('pageSize'), '2');
+    const many = Array.from({ length: 26 }, (_, index) => `10.1000/${index}`).join(',');
+    for (const query of [
+      { provider: 'europe_pmc', dois: '10.1000/x" OR AUTH:"y' }, { provider: 'europe_pmc', dois: '' }, { provider: 'europe_pmc', dois: many },
+      { provider: 'europe_pmc', dois: ['10.1000/a'] }, { provider: 'crossref', q: 'x', dois: '10.1000/a' },
+    ]) {
+      const rejected = createResponse();
+      await handler({ method: 'GET', query }, rejected);
+      assert.equal(rejected.statusCode, 400);
+    }
+    assert.equal(requested.length, 1);
+  } finally { globalThis.fetch = previous; }
+});
