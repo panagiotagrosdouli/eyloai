@@ -153,6 +153,19 @@
       "description": "Vercel AI Gateway credential for EYRA. Keep server-side; never expose or commit the value."
     },
     {
+      "name": "AI_GATEWAY_BASE_URL",
+      "class": "Server-only configuration",
+      "kind": "optional integration",
+      "environments": [
+        "local",
+        "preview",
+        "production",
+        "staging"
+      ],
+      "required": false,
+      "description": "Optional HTTPS base URL of another Responses-compatible gateway, such as Groq. Requires AI_GATEWAY_API_KEY; the Vercel deployment credential is never sent there."
+    },
+    {
       "name": "AI_GATEWAY_MODEL",
       "class": "Server-only configuration",
       "kind": "optional integration",
