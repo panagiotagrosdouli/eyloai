@@ -90,6 +90,8 @@ export default function Settings() {
 }
 
 function OwnedSettings({ ownerId }) {
+  const { signOut } = useAuth();
+  const [signingOutEverywhere, setSigningOutEverywhere] = useState(false);
   const alive = useRef(true);
   const exportOperation = useRef(null);
   const [active, setActive] = useState('profile');
@@ -174,6 +176,14 @@ function OwnedSettings({ ownerId }) {
     const updated = savePreferences(newPrefs);
     setPrefs(updated);
     toast({ title: 'Settings applied', description: 'Saved on this device and active now.' });
+  };
+
+  const signOutEverywhere = async () => {
+    setSigningOutEverywhere(true);
+    const result = await signOut({ everywhere: true });
+    if (result?.ok) return;
+    setSigningOutEverywhere(false);
+    toast({ title: 'You are still signed in', description: 'EYLO could not sign out your devices. Check your connection and try again.', variant: 'destructive' });
   };
 
   const exportDevicePreferences = () => {
@@ -633,6 +643,16 @@ function OwnedSettings({ ownerId }) {
                   {exportingWorkspace ? 'Preparing your workspace…' : 'Download saved workspace'}
                 </button>
                 {exportingWorkspace && <button type="button" className="ml-2 min-h-10 rounded-lg border border-border px-3 text-xs" onClick={() => { exportOperation.current?.abort(); toast({ title: 'Workspace export cancelled', description: 'No workspace file was downloaded.' }); }}>Cancel export</button>}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">Sign out on all devices</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Use this if you left EYLO open on a computer or phone you no longer have.</p>
+                </div>
+                <button type="button" disabled={signingOutEverywhere} onClick={signOutEverywhere}
+                  className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-50">
+                  {signingOutEverywhere ? 'Signing out…' : 'Sign out everywhere'}
+                </button>
               </div>
               <Link to="/account-deletion" className="block rounded-xl border border-destructive/30 p-4 text-sm font-semibold text-destructive">Review permanent account deletion</Link>
               <div className="rounded-xl border border-border bg-secondary/20 p-4 text-xs leading-6 text-muted-foreground">

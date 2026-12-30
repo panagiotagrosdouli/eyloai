@@ -1,3 +1,4 @@
+import { workspaceDataError } from '@/lib/workspace-schema-error.mjs';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -127,7 +128,7 @@ function PrivateLearn({ ownerId }) {
           const { data, error: targetError } = await client.from('learning_courses')
             .select('id,user_id,title,subject,description,source_note_id,revision,created_at,updated_at')
             .eq('id', id).eq('user_id', capturedOwner).single();
-          if (targetError) throw targetError;
+          if (targetError) throw workspaceDataError(targetError);
           return data;
         },
       });

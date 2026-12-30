@@ -277,11 +277,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const signOut = async () => {
+  const signOut = async (options) => {
     const operationVersion = authEventVersionRef.current;
     try {
       const runtime = await loadAuthRuntime();
-      const result = await runtime.authModule.signOut();
+      const result = await runtime.authModule.signOut({ everywhere: options?.everywhere === true });
       if (!shouldApplyAuthResult(operationVersion, authEventVersionRef.current, mountedRef.current)) return result;
       if (result.ok) {
         activeUserIdRef.current = null;

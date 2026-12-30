@@ -280,7 +280,7 @@ function OwnedCareers({ user, owner }) {
             <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
               <Briefcase size={13} aria-hidden="true" /> Research careers
             </p>
-            <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-tight tracking-tight text-foreground sm:text-5xl">Your next role, connected to your research.</h1>
+            <h1 className="mt-5 max-w-2xl  text-4xl leading-tight tracking-tight text-foreground sm:text-5xl">Your next role, connected to your research.</h1>
             <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search research roles on EURAXESS, general roles in Europe and the UK, and remote jobs listed globally on Remotive. Location restrictions apply. CV matching stays in your browser; review every original posting.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -358,7 +358,7 @@ function OwnedCareers({ user, owner }) {
               {item.snapshot_is_stale && <p role="note" className="mt-3 rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">This listing comes from an old Remotive snapshot and may no longer be available. Verify it at the source.</p>}
               {item.review_flags?.length > 0 && <ul aria-label="Listing review flags" className="mt-3 space-y-2">{item.review_flags.map(flag => <li key={flag} role="note" className="rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">{REVIEW_FLAG_LABELS[flag] || 'Review this listing carefully against its original source.'}</li>)}</ul>}
               {item.published_at && <p className="mt-2 text-xs text-muted-foreground">Published {item.published_at.slice(0, 10)}</p>}
-              <h2 className="mt-3 font-serif text-xl leading-7 text-foreground">{item.title}</h2>
+              <h2 className="mt-3  text-xl leading-7 text-foreground">{item.title}</h2>
               {item.organization && <p className="mt-1 text-sm font-medium text-muted-foreground">{item.organization}</p>}
               {item.description && <p className="mt-3 line-clamp-4 text-sm leading-6 text-muted-foreground">{item.description}</p>}
               {item.match_terms?.length > 0 && <p className="mt-3 text-xs text-muted-foreground"><strong className="text-foreground">CV overlap:</strong> {item.match_terms.join(' · ')}</p>}

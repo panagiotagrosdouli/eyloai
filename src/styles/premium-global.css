@@ -133,6 +133,8 @@
 .eylo-company-auth .eylo-auth-header {
   box-shadow: 0 10px 28px -28px var(--company-ink);
 }
+/* Public tool pages use the same display face as the front page. */
+.eylo-company h1 { font-family: "Commissioner Variable", Inter, sans-serif; font-weight: 740; letter-spacing: -.035em; line-height: 1.02; }
 .eylo-company :where(h1, h2, h3) {
   color: var(--company-ink);
   text-wrap: balance;

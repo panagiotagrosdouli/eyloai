@@ -18,10 +18,15 @@ export function normalizeLearningLessons(value, { min = 1, max = 20 } = {}) {
     const objective = textValue(item?.objective);
     const content = textValue(item?.content);
     const quizId = textValue(item?.quiz_id) || null;
-    if (!title || title.length > 160 || !objective || objective.length > 500 || content.length < 30 || content.length > 8000
-      || (quizId && !/^[0-9a-f-]{36}$/i.test(quizId)) || titles.has(title.toLocaleLowerCase())) {
-      throw new Error(`Lesson ${index + 1} has invalid or duplicate content.`);
-    }
+    const name = `Lesson ${index + 1}`;
+    if (!title) throw new Error(`${name} needs a title.`);
+    if (title.length > 160) throw new Error(`${name}: shorten the title to 160 characters.`);
+    if (titles.has(title.toLocaleLowerCase())) throw new Error(`${name} has the same title as another lesson.`);
+    if (!objective) throw new Error(`${name} needs an objective.`);
+    if (objective.length > 500) throw new Error(`${name}: shorten the objective to 500 characters.`);
+    if (content.length < 30) throw new Error(`${name} needs at least 30 characters of content. It has ${content.length}.`);
+    if (content.length > 8000) throw new Error(`${name}: shorten the content to 8,000 characters.`);
+    if (quizId && !/^[0-9a-f-]{36}$/i.test(quizId)) throw new Error(`${name} is linked to a quiz that is not valid.`);
     titles.add(title.toLocaleLowerCase());
     return { title, objective, content, quiz_id: quizId };
   });

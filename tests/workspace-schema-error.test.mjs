@@ -34,7 +34,6 @@ test('a missing atomic RPC is reported as a database contract mismatch without e
 test('ordinary authentication, network and permission failures keep their original identity', () => {
   for (const error of [
     { code: '42501', message: 'permission denied' },
-    { code: 'PGRST116', message: 'not found' },
     { code: 'TIMEOUT', message: 'network timeout' },
   ]) assert.equal(workspaceDataError(error), error);
   assert.equal(workspaceDataError(null), null);

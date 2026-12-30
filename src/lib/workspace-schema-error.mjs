@@ -7,6 +7,11 @@ export function workspaceDataError(error) {
   const code = String(error.code || '');
   const message = String(error.message || '').toLowerCase();
 
+  // One record was asked for and the account has none: deleted, or never this person's.
+  if (code === 'PGRST116') {
+    return Object.assign(new Error('This item is not in your workspace. It may have been deleted, or it belongs to another account.'), { code, status: 404, cause: error });
+  }
+
   const missingTable = code === '42P01' || code === 'PGRST205'
     || /could not find the table .* in the schema cache/.test(message)
     || /relation [^ ]+ does not exist/.test(message);
