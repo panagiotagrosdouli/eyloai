@@ -539,6 +539,7 @@ Rules:
       {/* Header */}
       <header className="project-head">
         <div className="min-w-0 w-full">
+          <h1 className="sr-only">{project.title || 'Untitled project'}</h1>
           <input
             id="project-title"
             type="text"

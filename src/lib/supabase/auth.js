@@ -91,10 +91,11 @@ export async function signInWithMagicLink(email, redirectTo) {
   }
 }
 
-export async function signOut() {
+/** Ends this device's session only, unless every device is asked for. */
+export async function signOut({ everywhere = false } = {}) {
   try {
     const client = requireSupabase();
-    const { error } = await withAuthRequestDeadline(() => client.auth.signOut());
+    const { error } = await withAuthRequestDeadline(() => client.auth.signOut({ scope: everywhere ? 'global' : 'local' }));
     if (error) return fail(mapSupabaseError(error));
     return ok(null);
   } catch (error) {

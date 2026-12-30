@@ -15,9 +15,9 @@ test('lessons validate generated content, count, duplicate titles and quiz links
   ];
   assert.deepEqual(normalizeLearningLessons(lessons).map(item => item.quiz_id), ['11111111-1111-4111-8111-111111111111', null]);
   assert.throws(() => normalizeLearningLessons(lessons.slice(0, 0)), /1–20/);
-  assert.throws(() => normalizeLearningLessons([{ ...lessons[0], content: 'short' }]), /invalid/);
-  assert.throws(() => normalizeLearningLessons([lessons[0], { ...lessons[1], title: ' design ' }]), /duplicate/);
-  assert.throws(() => normalizeLearningLessons([{ ...lessons[0], quiz_id: 'not-a-uuid' }]), /invalid/);
+  assert.throws(() => normalizeLearningLessons([{ ...lessons[0], content: 'short' }]), /at least 30 characters/);
+  assert.throws(() => normalizeLearningLessons([lessons[0], { ...lessons[1], title: ' design ' }]), /same title/);
+  assert.throws(() => normalizeLearningLessons([{ ...lessons[0], quiz_id: 'not-a-uuid' }]), /not valid/);
 });
 
 test('course completion is derived from persisted lesson progress', () => {
