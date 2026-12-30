@@ -11,6 +11,10 @@ function headerValue(headers, name) {
 
 const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1';
 const GROQ_MAX_OUTPUT_TOKENS = 3000;
+const OVH_HOST = 'oai.endpoints.kepler.ai.cloud.ovh.net';
+// Marks OVHcloud's documented keyless tier (2 requests/minute per IP and model).
+// It is never sent: gatewayHeaders() removes the Authorization header instead.
+const ANONYMOUS_CREDENTIAL = 'anonymous';
 
 function gatewayBaseUrl(env) {
   const configured = typeof env.AI_GATEWAY_BASE_URL === 'string' ? env.AI_GATEWAY_BASE_URL.trim() : '';
@@ -24,11 +28,40 @@ function gatewayHost(baseUrl) {
   } catch { return ''; }
 }
 
+/** OVHcloud expects chat-style tool history inside the Responses input list. */
+function ovhInput(input) {
+  if (!Array.isArray(input)) return input;
+  const names = new Map();
+  const items = [];
+  for (const item of input) {
+    if (item?.type === 'reasoning') continue;
+    if (item?.type === 'function_call') {
+      names.set(item.call_id, item.name);
+      const call = { id: item.call_id, type: 'function', function: { name: item.name, arguments: item.arguments } };
+      const previous = items.at(-1);
+      if (previous?.tool_calls) previous.tool_calls.push(call);
+      else items.push({ type: 'message', role: 'assistant', tool_calls: [call] });
+    } else if (item?.type === 'function_call_output') {
+      items.push({ type: 'message', role: 'tool', tool_call_id: item.call_id, name: names.get(item.call_id), content: item.output });
+    } else {
+      items.push(item?.type ? item : { type: 'message', ...item });
+    }
+  }
+  return items;
+}
+
+/** @param {any} provider @param {Record<string, string>} headers */
+export function gatewayHeaders(provider, headers) {
+  if (provider.apiKey !== ANONYMOUS_CREDENTIAL || gatewayHost(provider.baseUrl) !== OVH_HOST) return headers;
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase() !== 'authorization'));
+}
+
 /**
  * Groq's Responses API rejects or ignores some OpenAI fields and its free plan
  * has a small per-minute token budget. Other gateways receive the body unchanged.
  */
 export function gatewayRequestBody(baseUrl, body) {
+  if (gatewayHost(baseUrl) === OVH_HOST) return { ...body, input: ovhInput(body.input) };
   if (gatewayHost(baseUrl) !== 'api.groq.com') return body;
   const { store: _store, ...rest } = body;
   return {
@@ -42,6 +75,7 @@ export function gatewayRequestBody(baseUrl, body) {
 function gatewayCredential(env, requestHeaders, host) {
   const apiKey = typeof env.AI_GATEWAY_API_KEY === 'string' ? env.AI_GATEWAY_API_KEY.trim() : '';
   if (apiKey) return apiKey;
+  if (host === OVH_HOST) return ANONYMOUS_CREDENTIAL;
   // The deployment OIDC token is a Vercel credential. Never send it elsewhere.
   if (host !== 'ai-gateway.vercel.sh') return '';
   const localOidc = typeof env.VERCEL_OIDC_TOKEN === 'string' ? env.VERCEL_OIDC_TOKEN.trim() : '';
@@ -246,7 +280,9 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
     if (!provider.configured && !provider.apiKey) throw new Error('AI_GATEWAY_NOT_CONFIGURED');
     const body = gatewayRequestBody(provider.baseUrl, requestBody);
     return fetcher(`${provider.baseUrl}/responses`,
-      body === requestBody ? providerRequest : { ...providerRequest, body: JSON.stringify(body) });
+      body === requestBody ? providerRequest : {
+        ...providerRequest, headers: gatewayHeaders(provider, providerRequest.headers || {}), body: JSON.stringify(body),
+      });
   }
   if (provider.provider !== 'ollama') throw new Error(provider.provider === 'invalid' ? 'AI_PROVIDER_INVALID' : 'AI_PROVIDER_NOT_CONFIGURED');
 
