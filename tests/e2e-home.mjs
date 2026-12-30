@@ -262,7 +262,7 @@ try {
   // Every inner page offers a labelled way Home; search keeps a way back to the workspace.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${host}/notes`);
-  await page.getByRole('link', { name: 'Go to Home', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home', exact: true }).click();
   await page.waitForURL(url => url.pathname === '/home');
   await page.goto(`${host}/search`);
   const back = page.getByRole('navigation', { name: 'Return to your workspace' });

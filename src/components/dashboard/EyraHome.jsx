@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bookmark, FolderOpen, Loader2, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, Bookmark, FolderOpen, Loader2, Search, Sparkles } from 'lucide-react';
 import { buildUserProfile } from '@/lib/second-brain';
 import { getLocalGreeting } from '@/lib/local-greeting';
 import { promiseWithTimeout } from '@/lib/promise-timeout';
@@ -8,6 +8,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import { buildContinueItems, buildProjectSteps, countLabel } from '@/lib/home/workspace-summary.mjs';
+import ResearchConvergence from './ResearchConvergence';
 import './calm-home.css';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
@@ -16,6 +17,12 @@ const EXAMPLE_QUESTIONS = [
   'How does sleep affect memory consolidation?',
   'Methods for detecting microplastics in drinking water',
   'Which factors predict PhD completion?',
+];
+
+const EYRA_STARTERS = [
+  'Turn my topic into a clear research question',
+  'What could weaken my argument?',
+  'Plan my next week of research',
 ];
 
 // Each mode says what it really does and uses an existing destination.
@@ -113,22 +120,20 @@ export default function EyraHome({ onSearch }) {
   const nextStep = steps.find(step => !step.done) || { to: `/projects/${encodeURIComponent(current?.id || '')}`, action: 'Open project' };
   const openEyra = () => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: query } }));
 
+  const askEyra = draft => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft } }));
+  const flowProject = current
+    ? { kind: 'Your project', title: current.title || 'Untitled project', to: `/projects/${encodeURIComponent(current.id)}` }
+    : { kind: 'Next', title: 'Turn it into a project', to: '/projects?new=1' };
+  const doneSteps = steps.filter(step => step.done).length;
+
   return (
     <main className="eylo-home calm-home premium-personal-dashboard" aria-labelledby="home-title">
-      <div className="home-grid">
-        <div className="home-main">
-          <p className="calm-greeting home-pill">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
-          <h1 id="home-title">What would you like to explore today?</h1>
-
-          <form onSubmit={submit} className="calm-composer">
-            <div className="calm-search">
-              <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
-              <textarea id="home-research-query" rows={1} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}
-                maxLength={1000} placeholder="Type a research question or a topic" aria-describedby="home-mode-hint" />
-              <button type="submit" className="calm-button is-primary">{mode.action} <Search size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="calm-composer-actions">
+      <section className="home-stage">
+        <div className="home-grid">
+          <div className="home-main">
+            <p className="calm-greeting">{greeting.greeting}{firstName ? `, ${firstName}` : ''}</p>
+            <h1 id="home-title">What would you like to explore today?</h1>
+            <form onSubmit={submit} className="calm-composer">
               <fieldset className="home-modes">
                 <legend className="sr-only">Research mode</legend>
                 {MODES.map(item => (
@@ -138,34 +143,85 @@ export default function EyraHome({ onSearch }) {
                   </label>
                 ))}
               </fieldset>
-              <button type="button" className="calm-button" disabled={!eyraReady} onClick={openEyra}><Sparkles size={16} aria-hidden="true" /> Ask in EYRA</button>
-            </div>
-            <p id="home-mode-hint" className="calm-note">{mode.hint}</p>
-          </form>
-          {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
-
-          {firstSession && (
-            <section className="home-start" aria-labelledby="start-heading">
-              <h2 id="start-heading">Your first research thread</h2>
-              <ol>
-                <li><strong>Ask a research question.</strong> Type one above, or borrow an example.</li>
-                <li><strong>Explore the evidence.</strong> Open the original records behind each result.</li>
-                <li><strong>Save the first source into a project.</strong> Your decisions and next actions then stay with it.</li>
-              </ol>
-              <div className="home-start-actions">
-                <button type="button" className="calm-button is-primary" onClick={() => document.getElementById('home-research-query')?.focus()}>Write my question</button>
-                <Link className="calm-button" to="/projects?new=1">Create a project first</Link>
+              <div className="calm-search">
+                <label htmlFor="home-research-query" className="sr-only">Research topic or question</label>
+                <textarea id="home-research-query" rows={1} value={homeQuery} onChange={event => setHomeQuery(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }}
+                  maxLength={1000} placeholder="Type a research question or a topic" aria-describedby="home-mode-hint" />
+                <button type="submit" className="calm-button is-primary">{mode.action} <Search size={18} aria-hidden="true" /></button>
               </div>
-              <p className="calm-state">Example questions</p>
-              <ul className="home-rows">
-                {EXAMPLE_QUESTIONS.map(question => (
-                  <li key={question}><button type="button" onClick={() => onSearch(question)}><Search size={16} aria-hidden="true" /><span className="calm-title">{question}</span></button></li>
-                ))}
-              </ul>
-            </section>
-          )}
+              <div className="calm-composer-actions">
+                <p id="home-mode-hint" className="calm-note">{mode.hint}</p>
+                <button type="button" className="calm-button home-ask" disabled={!eyraReady} onClick={openEyra}><Sparkles size={18} aria-hidden="true" /> Ask in EYRA</button>
+              </div>
+            </form>
+            {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
+          </div>
+          <ResearchConvergence items={recentItems} project={flowProject} />
+        </div>
+      </section>
 
-          {!firstSession && (
+      <nav className="home-thread" aria-label="Quick workspace actions">
+        <ul>
+          <li><Link to="/history"><strong>Searches</strong><span>{stageInfo.question}</span></Link></li>
+          <li><Link to="/library"><strong>Library</strong><span>{stageInfo.sources}</span></Link></li>
+          <li><Link to="/projects"><strong>Projects</strong><span>{stageInfo.project}</span></Link></li>
+          <li><Link to="/life"><strong>Tasks</strong><span>{stageInfo.next}</span></Link></li>
+          <li><Link to="/tools"><strong>All tools</strong><span>Write, study, plan</span></Link></li>
+        </ul>
+      </nav>
+
+      <div className="home-body">
+        {firstSession ? (
+          <section className="home-start" aria-labelledby="start-heading">
+            <h2 id="start-heading">Your first research thread</h2>
+            <ol>
+              <li><strong>Ask a research question.</strong> Type one above, or borrow an example.</li>
+              <li><strong>Explore the evidence.</strong> Open the original records behind each result.</li>
+              <li><strong>Save the first source into a project.</strong> Your decisions and next actions then stay with it.</li>
+            </ol>
+            <div className="home-start-actions">
+              <button type="button" className="calm-button is-primary" onClick={() => document.getElementById('home-research-query')?.focus()}>Write my question</button>
+              <Link className="calm-button" to="/projects?new=1">Create a project first</Link>
+            </div>
+            <h3>Example questions</h3>
+            <ul className="home-rows">
+              {EXAMPLE_QUESTIONS.map(question => (
+                <li key={question}><button type="button" onClick={() => onSearch(question)}><Search size={18} aria-hidden="true" /><span className="calm-title">{question}</span></button></li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <>
+            {current ? (
+              <section className="home-project" aria-labelledby="current-heading">
+                <div className="home-project-head">
+                  <div>
+                    <p className="calm-kind">Your current project, {doneSteps} of {steps.length} steps done</p>
+                    <h2 id="current-heading">{current.title || 'Untitled project'}</h2>
+                  </div>
+                  <Link className="calm-button is-primary home-project-go" to={nextStep.to}>{nextStep.action}</Link>
+                </div>
+                <ol>
+                  {steps.map(step => (
+                    <li key={step.label} data-done={step.done ? 'true' : 'false'}>
+                      <Link to={step.to}><span aria-hidden="true" className="home-mark">{step.done ? '✓' : ''}</span><strong>{step.label}<span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span></strong><em>{step.info}</em></Link>
+                    </li>
+                  ))}
+                </ol>
+                {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
+              </section>
+            ) : loaded && !profileError && !hasSourceWarning('projects') && (
+              <section className="home-project is-empty">
+                <div className="home-project-head">
+                  <div>
+                    <h2>Give your research a home</h2>
+                    <p>Keep the sources, your notes and your decision together in a project.</p>
+                  </div>
+                  <Link className="calm-button is-primary home-project-go" to="/projects?new=1">Create a project</Link>
+                </div>
+              </section>
+            )}
             <section className="home-continue" aria-labelledby="workspace-heading">
               <h2 id="workspace-heading">Continue your research</h2>
               {!loaded ? (
@@ -182,7 +238,7 @@ export default function EyraHome({ onSearch }) {
                         return (
                           <li key={key}>
                             <Link to={to}>
-                              <Icon size={16} aria-hidden="true" />
+                              <Icon size={20} aria-hidden="true" />
                               <span className="calm-title">{title}</span>
                               <span className="calm-kind">{[type, detail].filter(Boolean).join(', ')}</span>
                               {time !== null && <time className="calm-kind" dateTime={new Date(time).toISOString()}>{dateFormat.format(time)}</time>}
@@ -195,48 +251,24 @@ export default function EyraHome({ onSearch }) {
                 </>
               )}
             </section>
-          )}
-          <p className="calm-note">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
-        </div>
-
-        <aside className="home-side home-window" aria-label="Your workspace">
-          <div className="home-window-bar" aria-hidden="true" />
-          <div className="home-window-body">
-          <nav className="home-thread" aria-label="Quick workspace actions">
-                        <ul>
-              <li><Link to="/history"><strong>Searches</strong><span>{stageInfo.question}</span></Link></li>
-              <li><Link to="/library"><strong>Library</strong><span>{stageInfo.sources}</span></Link></li>
-              <li><Link to="/projects"><strong>Projects</strong><span>{stageInfo.project}</span></Link></li>
-              <li><Link to="/life"><strong>Tasks</strong><span>{stageInfo.next}</span></Link></li>
-            </ul>
-            {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
-            <Link to="/tools" className="calm-link home-all">All tools</Link>
-          </nav>
-            <div className="home-window-main">
-              <p className="home-window-title">Keep the thread.</p>
-              {current ? (
-            <section className="home-project" aria-labelledby="current-heading">
-              <p className="calm-kind">Your current project</p>
-              <h2 id="current-heading">{current.title || 'Untitled project'}</h2>
-              <ol>
-                {steps.map(step => (
-                  <li key={step.label} data-done={step.done ? 'true' : 'false'}>
-                    <Link to={step.to}><span aria-hidden="true" className="home-mark">{step.done ? '✓' : ''}</span><span>{step.label}<span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span></span><em>{step.info}</em></Link>
-                  </li>
-                ))}
-              </ol>
-              <Link className="calm-button is-primary home-project-go" to={nextStep.to}>{nextStep.action}</Link>
-            </section>
-              ) : (
-                <section className="home-project">
-                  <p>Keep the sources, your notes and your decision together in a project.</p>
-                  <Link className="calm-button is-primary home-project-go" to="/projects?new=1">Create a project</Link>
-                </section>
-              )}
-            </div>
-          </div>
-        </aside>
+          </>
+        )}
       </div>
+
+      <section className="home-eyra" aria-labelledby="home-eyra-title">
+        <div>
+          <img src={`${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`} alt="" width="96" height="96" />
+          <h2 id="home-eyra-title">Think it through with EYRA</h2>
+          <p>Start from one of these, then make it your own.</p>
+          <Link to="/pricing">See what each plan includes</Link>
+        </div>
+        <ul>
+          {EYRA_STARTERS.map(starter => (
+            <li key={starter}><button type="button" disabled={!eyraReady} onClick={() => askEyra(starter)}><span>{starter}</span><ArrowRight size={22} aria-hidden="true" /></button></li>
+          ))}
+        </ul>
+      </section>
+      <p className="calm-note home-caution">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
     </main>
   );
 }
