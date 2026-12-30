@@ -144,3 +144,39 @@ test('Groq requests omit unsupported fields and stay inside the free token budge
   assert.deepEqual(sent.input.map(item => item.type || item.role), ['user', 'function_call']);
   assert.equal(calls[1][1], providerRequest);
 });
+
+test('OVHcloud keyless access sends no credential and uses its tool history format', async () => {
+  const env = {
+    EYRA_AI_PROVIDER: 'gateway', AI_GATEWAY_MODEL: 'gpt-oss-120b', VERCEL_OIDC_TOKEN: 'oidc',
+    AI_GATEWAY_BASE_URL: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+  };
+  const provider = resolveEyraAiProvider(env);
+  assert.equal(provider.configured, true);
+  assert.equal(provider.apiKey, 'anonymous');
+  const requestBody = { model: provider.model, store: false, input: [
+    { role: 'user', content: 'My projects?' }, { type: 'reasoning', id: 'r1' },
+    { type: 'function_call', call_id: 'c1', name: 'project_list', arguments: '{}' },
+    { type: 'function_call', call_id: 'c2', name: 'notes_list', arguments: '{}' },
+    { type: 'function_call_output', call_id: 'c1', output: '[]' },
+    { type: 'function_call_output', call_id: 'c2', output: '[1]' },
+  ] };
+  const calls = [];
+  const fetcher = async (url, options) => { calls.push([url, options]); return new Response('{}'); };
+  const send = key => requestEyraAiProvider({ env: { ...env, AI_GATEWAY_API_KEY: key }, requestBody, fetcher,
+    providerRequest: { method: 'POST', headers: { authorization: `Bearer ${key || 'anonymous'}`, 'content-type': 'application/json' }, body: '{}' } });
+  await send('');
+  await send('fixture');
+  assert.deepEqual(calls[0][1].headers, { 'content-type': 'application/json' });
+  assert.equal(calls[1][1].headers.authorization, 'Bearer fixture');
+  const sent = JSON.parse(calls[0][1].body);
+  assert.equal(sent.store, false);
+  assert.deepEqual(sent.input, [
+    { type: 'message', role: 'user', content: 'My projects?' },
+    { type: 'message', role: 'assistant', tool_calls: [
+      { id: 'c1', type: 'function', function: { name: 'project_list', arguments: '{}' } },
+      { id: 'c2', type: 'function', function: { name: 'notes_list', arguments: '{}' } },
+    ] },
+    { type: 'message', role: 'tool', tool_call_id: 'c1', name: 'project_list', content: '[]' },
+    { type: 'message', role: 'tool', tool_call_id: 'c2', name: 'notes_list', content: '[1]' },
+  ]);
+});

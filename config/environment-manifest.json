@@ -163,7 +163,7 @@
         "staging"
       ],
       "required": false,
-      "description": "Optional HTTPS base URL of another Responses-compatible gateway, such as Groq. Requires AI_GATEWAY_API_KEY; the Vercel deployment credential is never sent there."
+      "description": "Optional HTTPS base URL of another Responses-compatible gateway, such as Groq or OVHcloud. Requires AI_GATEWAY_API_KEY except for OVHcloud's keyless tier; the Vercel deployment credential is never sent there."
     },
     {
       "name": "AI_GATEWAY_MODEL",
