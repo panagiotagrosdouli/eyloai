@@ -9,9 +9,41 @@ function headerValue(headers, name) {
   return Array.isArray(value) ? String(value[0] || '').trim() : String(value || '').trim();
 }
 
-function gatewayCredential(env, requestHeaders) {
+const VERCEL_GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1';
+const GROQ_MAX_OUTPUT_TOKENS = 3000;
+
+function gatewayBaseUrl(env) {
+  const configured = typeof env.AI_GATEWAY_BASE_URL === 'string' ? env.AI_GATEWAY_BASE_URL.trim() : '';
+  return (configured || VERCEL_GATEWAY_URL).replace(/\/+$/, '');
+}
+
+function gatewayHost(baseUrl) {
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.hostname : '';
+  } catch { return ''; }
+}
+
+/**
+ * Groq's Responses API rejects or ignores some OpenAI fields and its free plan
+ * has a small per-minute token budget. Other gateways receive the body unchanged.
+ */
+export function gatewayRequestBody(baseUrl, body) {
+  if (gatewayHost(baseUrl) !== 'api.groq.com') return body;
+  const { store: _store, ...rest } = body;
+  return {
+    ...rest,
+    ...(Array.isArray(rest.input) ? { input: rest.input.filter(item => item?.type !== 'reasoning') } : {}),
+    max_output_tokens: Math.min(GROQ_MAX_OUTPUT_TOKENS, Number(rest.max_output_tokens) || GROQ_MAX_OUTPUT_TOKENS),
+    ...(String(rest.model || '').startsWith('openai/gpt-oss') ? { reasoning: { effort: 'low' } } : {}),
+  };
+}
+
+function gatewayCredential(env, requestHeaders, host) {
   const apiKey = typeof env.AI_GATEWAY_API_KEY === 'string' ? env.AI_GATEWAY_API_KEY.trim() : '';
   if (apiKey) return apiKey;
+  // The deployment OIDC token is a Vercel credential. Never send it elsewhere.
+  if (host !== 'ai-gateway.vercel.sh') return '';
   const localOidc = typeof env.VERCEL_OIDC_TOKEN === 'string' ? env.VERCEL_OIDC_TOKEN.trim() : '';
   if (localOidc) return localOidc;
   // Deployed Vercel Functions receive the short-lived OIDC token in a
@@ -32,12 +64,14 @@ export function resolveEyraAiProvider(env = process.env, options = {}) {
   // ready. This is intentionally fail-closed for old environments too.
   if (!provider) return { provider: 'none' };
   if (provider === 'gateway' || provider === 'ai-gateway') {
-    const credential = gatewayCredential(env, requestHeaders);
+    const baseUrl = gatewayBaseUrl(env);
+    const host = gatewayHost(baseUrl);
+    const credential = host ? gatewayCredential(env, requestHeaders, host) : '';
     return credential ? {
         provider: 'gateway',
         apiKey: credential,
         configured: true,
-        baseUrl: (env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/+$/, ''),
+        baseUrl,
         model: env.AI_GATEWAY_MODEL || 'vercel/auto',
         publicOrMetered: true,
       }
@@ -210,7 +244,9 @@ export async function requestEyraAiProvider({ providerRequest, requestBody, env 
   }
   if (provider.provider === 'gateway') {
     if (!provider.configured && !provider.apiKey) throw new Error('AI_GATEWAY_NOT_CONFIGURED');
-    return fetcher(`${provider.baseUrl}/responses`, providerRequest);
+    const body = gatewayRequestBody(provider.baseUrl, requestBody);
+    return fetcher(`${provider.baseUrl}/responses`,
+      body === requestBody ? providerRequest : { ...providerRequest, body: JSON.stringify(body) });
   }
   if (provider.provider !== 'ollama') throw new Error(provider.provider === 'invalid' ? 'AI_PROVIDER_INVALID' : 'AI_PROVIDER_NOT_CONFIGURED');
 

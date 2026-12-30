@@ -113,3 +113,34 @@ test('explicit Ollama streaming is normalized to the EYRA Responses SSE contract
     assert.match(text, /response\.completed/);
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test('a custom gateway never receives the Vercel deployment credential', async () => {
+  const resolve = resolveEyraAiProvider;
+  const env = { EYRA_AI_PROVIDER: 'gateway', VERCEL: '1', VERCEL_OIDC_TOKEN: 'oidc', AI_GATEWAY_BASE_URL: 'https://api.groq.com/openai/v1' };
+  const requestHeaders = { 'x-vercel-oidc-token': 'oidc' };
+  assert.equal(resolve(env, { requestHeaders }).configured, false);
+  assert.equal(resolve({ ...env, AI_GATEWAY_API_KEY: 'fixture', AI_GATEWAY_BASE_URL: 'http://api.groq.com/openai/v1' }).configured, false);
+  assert.equal(resolve({ ...env, AI_GATEWAY_BASE_URL: '' }, { requestHeaders }).apiKey, 'oidc');
+});
+
+test('Groq requests omit unsupported fields and stay inside the free token budget', async () => {
+  const send = requestEyraAiProvider;
+  const requestBody = {
+    model: 'openai/gpt-oss-120b', store: false, max_output_tokens: 4096, stream: true,
+    input: [{ role: 'user', content: 'Hi' }, { type: 'reasoning', id: 'r1' }, { type: 'function_call', call_id: 'c1', name: 'project_list', arguments: '{}' }],
+  };
+  const calls = [];
+  const fetcher = async (url, options) => { calls.push([url, options]); return new Response('{}'); };
+  const env = { EYRA_AI_PROVIDER: 'gateway', AI_GATEWAY_API_KEY: 'fixture' };
+  const providerRequest = { method: 'POST', body: JSON.stringify(requestBody) };
+  await send({ env: { ...env, AI_GATEWAY_BASE_URL: 'https://api.groq.com/openai/v1/' }, requestBody, providerRequest, fetcher });
+  await send({ env, requestBody, providerRequest, fetcher });
+  assert.equal(calls[0][0], 'https://api.groq.com/openai/v1/responses');
+  const sent = JSON.parse(calls[0][1].body);
+  assert.equal('store' in sent, false);
+  assert.equal(sent.max_output_tokens, 3000);
+  assert.equal(sent.stream, true);
+  assert.deepEqual(sent.reasoning, { effort: 'low' });
+  assert.deepEqual(sent.input.map(item => item.type || item.role), ['user', 'function_call']);
+  assert.equal(calls[1][1], providerRequest);
+});

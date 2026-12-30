@@ -48,3 +48,10 @@ do $$ begin
     raise exception 'locked account changed membership'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;
+
+-- Team creation through the Data API uses INSERT ... RETURNING, which also applies teams_read.
+begin;
+select set_config('request.jwt.claim.sub', (select id::text from auth.users limit 1), true);
+set local role authenticated;
+insert into public.eylo_teams(user_id, name) values (auth.uid(), 'Returned team') returning id;
+rollback;
