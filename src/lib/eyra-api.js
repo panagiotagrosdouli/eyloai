@@ -449,7 +449,7 @@ export async function searchSemanticScholar(query, limit = 8, strictOptions = {}
         doi,
         title: paper.title || 'Untitled',
         authors: (paper.authors || []).slice(0, 4).map(author => author.name).filter(Boolean).join(', '),
-        summary: (paper.abstract || '').slice(0, 400),
+        summary: (paper.abstract || '').slice(0, 4000),
         year: paper.year || (publicationDate ? Number(publicationDate.slice(0, 4)) : null),
         publication_date: publicationDate,
         publication_types: publicationTypes,

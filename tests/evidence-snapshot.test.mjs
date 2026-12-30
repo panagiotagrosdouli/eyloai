@@ -40,3 +40,13 @@ test('rows count designs and export without spreadsheet formulas', () => {
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
   assert.match(csv, /"yes"/);
 });
+
+test('a review counts the studies it included, not the ones it found', () => {
+  assert.equal(read('A scoping review', 'Of the 137 publications identified, 9 studies were included in the review.').sample.value, '9 studies');
+  assert.equal(read('A systematic review', 'We searched 900 records and included 12 randomized trials.').sample.value, '12 randomized trials');
+});
+
+test('studies with readable evidence come first and ties keep search order', () => {
+  const rows = evidenceRows([{ title: 'First', summary: '' }, { title: 'Second', summary: '' }, { title: 'A cohort study', summary: 'We enrolled 50 adults.' }]);
+  assert.deepEqual(rows.map(row => row.paper.title), ['A cohort study', 'First', 'Second']);
+});
