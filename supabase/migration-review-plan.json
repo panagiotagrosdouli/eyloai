@@ -52,7 +52,8 @@
     "20261214212000_auth_membership_peer_cascade.sql",
     "20261208110000_onboarding_goal_owner_binding.sql",
     "20261227190000_research_intelligence_runs.sql",
-    "20261229090000_authorization_hardening.sql"
+    "20261229090000_authorization_hardening.sql",
+    "20261230090000_team_creation_visibility.sql"
   ],
   "files": [
     {
@@ -390,6 +391,12 @@
       "sha256": "1bdcf216547a5ccf89880eeb6294b2549d432e3a0326ee01d203203d4580d40c",
       "classification": "canonical-local-replay",
       "reason": "Owner-only team management, invite revocation on removal, account lock for elevated functions and newer tables, owner-scoped file paths, least privilege. Disposable replay only; no hosted migration authorization."
+    },
+    {
+      "name": "20261230090000_team_creation_visibility.sql",
+      "sha256": "a374e03d4f7c3fa12e6453724fb263a8be8737ac5187ba0ad1a49740ae1e9265",
+      "classification": "canonical-local-replay",
+      "reason": "Lets the owner read a team row during INSERT ... RETURNING so team creation succeeds. Disposable replay only; no hosted migration authorization."
     }
   ]
 }
