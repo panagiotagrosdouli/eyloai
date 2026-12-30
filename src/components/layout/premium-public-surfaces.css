@@ -154,3 +154,17 @@
   .premium-landing main > section,
   .premium-public-discovery main > section { transition: none; animation: none; }
 }
+
+/* Search shares the navy stage of the public page and the signed-in home. */
+.premium-public-discovery > header, .premium-public-discovery .premium-public-search, .premium-public-discovery .premium-public-results-banner {
+  --company-surface: #0a1a3d; --company-ink: #f4f8ff; --company-muted: #c3d1ec; --company-border: #40588f; --company-soft: #1b3168; --company-tint: #1b3168;
+  --foreground: 218 100% 98%; --muted-foreground: 220 47% 82%; --card: 221 60% 21%; --background: 221 60% 19%; --border: 221 40% 42%; --secondary: 221 48% 28%;
+  --primary: 201 90% 70%; --primary-foreground: 221 72% 12%;
+  background: #0a1a3d; color: #f4f8ff;
+}
+.premium-public-discovery > header { border-bottom: 0; backdrop-filter: none; }
+.premium-public-discovery > header img { content: url('/brand/eylo-dark.svg'); filter: none; }
+.premium-public-discovery :is(.premium-public-search, .premium-public-results-banner) { max-width: 72rem; border: 0; border-radius: 1.25rem; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
+.premium-public-discovery h1 { font-family: 'Commissioner Variable', Inter, sans-serif; font-weight: 750; letter-spacing: -.035em; }
+.premium-public-discovery .premium-public-search h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1; }
+.premium-public-discovery .premium-public-results-banner p.rounded-xl { border: 0; padding: 0; background: transparent; font-size: 1rem; }

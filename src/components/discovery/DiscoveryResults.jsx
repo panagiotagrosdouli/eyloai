@@ -20,6 +20,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { getUsableSession } from '@/lib/supabaseClient';
 import { EyraSectionLabel } from '@/components/eyra/EyraBadge';
 import { useToast } from '@/components/ui/use-toast';
+import EvidenceTable from '@/components/discovery/EvidenceTable';
 import PaperSummary from '@/components/eyra/PaperSummary';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -764,6 +765,8 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
               </div>
             </div>
           )}
+
+          <EvidenceTable papers={results.papers} query={results.query} />
 
           {/* Top 3 papers */}
           {results.papers?.length > 0 && (

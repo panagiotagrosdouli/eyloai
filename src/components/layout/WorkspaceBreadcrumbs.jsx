@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Home } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useInterfaceLocale } from '@/hooks/useInterfaceLocale';
 import { useWorkspacePreviousHref, useWorkspaceFallbackBack } from '@/components/layout/WorkspaceNavigationProvider';
 import { getWorkspaceNavigation } from '@/lib/navigation/workspace-navigation.mjs';
@@ -24,11 +24,7 @@ export default function WorkspaceBreadcrumbs() {
         <ArrowLeft size={15} aria-hidden="true" />
         {previousHref ? t('Back') : 'Back to ' + navigation.backLabel}
       </Link>
-      {!compact && <>
-      <Link to="/home" aria-label="Go to Home"
-        className="eylo-way-button inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:border-primary/40 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        <Home size={18} aria-hidden="true" />{t('Home')}
-      </Link>
+      {!compact && (
       <nav aria-label="Breadcrumb" className="min-w-0 basis-full sm:flex-1">
         <ol className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <li><Link to="/home" className="inline-flex min-h-11 items-center rounded-sm hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Home</Link></li>
@@ -42,7 +38,7 @@ export default function WorkspaceBreadcrumbs() {
           ))}
         </ol>
       </nav>
-      </>}
+      )}
     </div>
   );
 }

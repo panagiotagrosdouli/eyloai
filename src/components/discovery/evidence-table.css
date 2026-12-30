@@ -1,0 +1,42 @@
+.evidence-table { min-width: 0; color: hsl(var(--foreground)); }
+.evidence-table-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+.evidence-table-head > div { flex: 1 1 20rem; }
+.evidence-table h2 { font-family: 'Commissioner Variable', Inter, sans-serif; font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; font-weight: 720; letter-spacing: -.025em; }
+.evidence-table p { margin-top: .4rem; color: hsl(var(--muted-foreground)); }
+.evidence-table button { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; font-weight: 600; }
+.evidence-table :is(a, button):focus-visible { outline: 3px solid #24aaf3; outline-offset: 2px; }
+.evidence-table-head > button, .evidence-table-more { padding: 0 1.25rem; border-radius: .75rem; background: #1457d9; color: #fff; }
+.evidence-table-head > button:hover, .evidence-table-more:hover { background: #0f47b5; }
+.evidence-table-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0 1rem; }
+.evidence-table-filters button { padding: 0 1rem; border-radius: 2rem; background: hsl(var(--secondary)); color: hsl(var(--foreground)); font-size: .95rem; }
+.evidence-table-filters button span { font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.evidence-table-filters button[aria-pressed="true"], .evidence-table-filters button[aria-pressed="true"] span { background: #0a1a3d; color: #fff; }
+:root.dark .evidence-table-filters button[aria-pressed="true"], :root.dark .evidence-table-filters button[aria-pressed="true"] span { background: #24aaf3; color: #061d48; }
+.evidence-table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.evidence-table thead th { padding: .75rem 1.25rem .75rem 0; border-bottom: 2px solid hsl(var(--foreground)); text-align: left; font-size: .95rem; font-weight: 650; letter-spacing: 0; }
+.evidence-table thead th:nth-child(1) { width: 32%; } .evidence-table thead th:nth-child(2) { width: 14%; } .evidence-table thead th:nth-child(3) { width: 16%; }
+.evidence-table tbody :is(th, td) { padding: 1.1rem 1.25rem 1.1rem 0; border-top: 1px solid hsl(var(--border)); text-align: left; vertical-align: top; font-size: 1rem; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
+.evidence-table tbody th { font-weight: 650; }
+.evidence-table tbody th a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.evidence-table small { display: block; margin-top: .3rem; font-size: .9rem; font-weight: 400; color: hsl(var(--muted-foreground)); }
+.evidence-table b { font-weight: 650; }
+.evidence-table td button { display: flex; color: hsl(var(--accent)); font-size: .95rem; }
+.evidence-table td button svg { transition: transform .15s; }
+.evidence-table td button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.evidence-table .is-missing { color: hsl(var(--muted-foreground)); }
+.evidence-table .is-retracted { display: block; margin-top: .4rem; color: #b42318; }
+:root.dark .evidence-table .is-retracted { color: #ffa198; }
+.evidence-table .is-source td { padding: 0 0 1.25rem; border: 0; }
+.evidence-table dl { display: grid; gap: 1rem; padding: 1.1rem 1.25rem; border-radius: .75rem; background: hsl(var(--secondary)); }
+.evidence-table dt { font-weight: 650; }
+.evidence-table-note { font-size: .9rem; }
+.evidence-table-more { margin-top: 1.25rem; }
+@media (max-width: 48rem) {
+  .evidence-table :is(table, tbody, tr, th, td) { display: block; width: auto; }
+  .evidence-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .evidence-table tbody tr:not(.is-source) { padding: 1.1rem 0; border-top: 1px solid hsl(var(--border)); }
+  .evidence-table tbody :is(th, td) { padding: 0; border: 0; }
+  .evidence-table tbody td[data-label] { margin-top: .75rem; }
+  .evidence-table tbody td[data-label]::before { content: attr(data-label); display: block; font-size: .9rem; color: hsl(var(--muted-foreground)); }
+}
+@media (prefers-reduced-motion: reduce) { .evidence-table td button svg { transition: none; } }

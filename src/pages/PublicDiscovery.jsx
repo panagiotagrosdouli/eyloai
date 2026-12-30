@@ -20,6 +20,7 @@ import { publicationTypeLabel } from '@/lib/publication-type-label';
 import GuidedSearch, { normalizeDiscoveryRequest } from '@/components/discovery/GuidedSearch';
 import BrandLogo from '@/components/brand/BrandLogo';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
+import EvidenceTable from '@/components/discovery/EvidenceTable';
 import EvidenceJourneyNav from '@/components/journey/EvidenceJourneyNav';
 import { toBibTeX, toRIS } from '@/utils/citation-export';
 
@@ -479,7 +480,7 @@ export default function PublicDiscovery() {
               </p>
             </div>
             <button type="button" disabled={paging || retrying} onClick={() => { retryMissing.current = true; setAttempt(value => value + 1); }}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/20 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-300/10">
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-700/40 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-300/20 dark:text-amber-100">
               <RefreshCw size={13} aria-hidden="true" /> {retrying ? 'Retrying missing sources…' : 'Retry missing sources'}
             </button>
           </div>
@@ -526,6 +527,7 @@ export default function PublicDiscovery() {
               </div>
             </section>
 
+            <EvidenceTable papers={data.papers} query={initialQuery} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Your entry point" title="Start here" description="Selected as an intelligible entry path for your level; survey and overview records are preferred when available." papers={groups.start} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Frontier scan" title="What is new now" description="Recent records are kept separate so you can see current directions without losing the field's foundations." papers={groups.latest} />
             <PaperGroup ownerId={libraryOwnerId} savedIds={savedIds} onToggleSave={scope && !libraryOwnerId ? toggleSavedPaper : undefined} eyebrow="Context that matters" title="Foundational & survey work" description="Highly cited or broad synthesis papers for terminology, historical context, and established methods." papers={groups.foundational} />

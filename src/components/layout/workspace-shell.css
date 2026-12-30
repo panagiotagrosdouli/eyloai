@@ -8,3 +8,57 @@
 .eylo-more-panel { position: absolute; top: calc(100% + .4rem); left: 0; z-index: 60; min-width: 15rem; padding: .4rem; background: hsl(var(--popover)); border: 1px solid hsl(var(--border)); border-radius: .875rem; box-shadow: 0 18px 40px -22px hsl(213 60% 15% / .45); }
 .eylo-more-panel a { display: flex; align-items: center; gap: .75rem; min-height: 2.9rem; padding: 0 .75rem; border-radius: .6rem; font-size: 1rem; font-weight: 500; }
 .eylo-more-panel a:hover, .eylo-more-panel a[aria-current="page"] { background: hsl(var(--highlight)); color: hsl(var(--highlight-foreground)); }
+
+/* The bar and every page heading share the public page's navy stage, in both themes. */
+.eylo-app-canvas .eylo-workspace-header {
+  --card: 221 72% 14%; --background: 221 72% 14%; --foreground: 218 100% 98%; --secondary: 221 52% 24%; --secondary-foreground: 218 100% 98%;
+  --muted-foreground: 220 47% 80%; --border: 221 46% 31%; --highlight: 0 0% 100%; --highlight-foreground: 221 72% 14%; --ring: 201 90% 55%;
+  --primary: 201 90% 66%; --primary-foreground: 221 72% 14%; --popover: 221 60% 18%; --popover-foreground: 218 100% 98%;
+  background: #0a1a3d !important; color: #f4f8ff; border-bottom: 0; box-shadow: none !important; backdrop-filter: none;
+}
+.eylo-app-canvas .eylo-workspace-header .base44-topbar-logo img { filter: none; content: url('/brand/eylo-dark.svg'); }
+.eylo-topnav-link { padding-inline: .9rem; }
+.eylo-app-canvas .eylo-menu-button { border: 0; background: #1b3168; }
+
+/* One way back, one trail: no second Home button and no bar across the page. */
+.eylo-app-canvas .eylo-breadcrumb-bar { padding-top: 1rem; }
+.eylo-app-canvas .eylo-breadcrumb-bar .eylo-way-button { min-height: 2.75rem; padding-inline: 0; border: 0; background: transparent; color: hsl(var(--accent)); }
+.eylo-app-canvas .eylo-breadcrumb-bar .eylo-way-button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.eylo-app-canvas .eylo-breadcrumb-bar nav { flex: 1 1 12rem; }
+.thread-bar { scrollbar-width: none; }
+.thread-bar::-webkit-scrollbar { display: none; }
+@media (max-width: 63.99rem) { .thread-bar { display: none; } }
+
+/* Panels deeper in a page keep the navy; the first heading of a page becomes a full band. */
+.eylo-app-canvas.eylo-premium-shell :is(.premium-results-header, .premium-product-header, .premium-page-banner),
+.eylo-app-canvas.eylo-premium-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) {
+  --foreground: 218 100% 98%; --muted-foreground: 220 47% 82%; --card: 221 60% 21%; --card-foreground: 218 100% 98%; --background: 221 60% 19%;
+  --primary: 201 90% 66%; --primary-foreground: 221 72% 12%; --accent: 201 90% 66%; --border: 221 40% 38%; --input: 221 35% 48%;
+  --secondary: 221 48% 28%; --secondary-foreground: 218 100% 98%; --highlight: 221 48% 28%; --highlight-foreground: 201 90% 78%; --ring: 201 90% 66%;
+  background: #0a1a3d; color: #f4f8ff; border: 0; border-radius: 1.25rem; padding: clamp(1.5rem, 4vw, 3rem);
+}
+.eylo-app-canvas.eylo-premium-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) {
+  overflow: visible; border-radius: 0; padding: .5rem 0 clamp(2rem, 4vw, 3.25rem);
+  box-shadow: 0 0 0 100vmax #0a1a3d; clip-path: inset(-6rem -100vmax 0);
+}
+.eylo-app-canvas.eylo-premium-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) h1 { font-size: clamp(2.25rem, 4.5vw, 3.75rem); line-height: 1.02; color: #fff; }
+.eylo-app-canvas main :is(h1, .eylo-page-heading) { font-family: 'Commissioner Variable', Inter, sans-serif; font-weight: 740; letter-spacing: -.03em; }
+.eylo-app-canvas .premium-mobile-nav { background: hsl(var(--background)); backdrop-filter: none; }
+
+/* Inner pages open on the same stage: trail, research thread and title are one navy band. */
+.eylo-app-canvas :is(.eylo-breadcrumb-bar, .thread-bar) {
+  --foreground: 218 100% 98%; --muted-foreground: 220 47% 80%; --primary: 0 0% 100%; --accent: 201 90% 70%; --border: 221 46% 40%; --ring: 201 90% 66%;
+  position: relative; z-index: 1; margin-bottom: 0; background: #0a1a3d; color: #f4f8ff;
+  box-shadow: 0 0 0 100vmax #0a1a3d; clip-path: inset(0 -100vmax);
+}
+.eylo-app-canvas .eylo-breadcrumb-bar { padding-bottom: .6rem; }
+.eylo-app-canvas .thread-bar { padding-inline: 2rem; padding-bottom: .6rem; }
+
+/* One sheet per group: no shadows or tinted gradients stacked inside each other. */
+.eylo-app-canvas.eylo-premium-shell { --premium-elevation: none; }
+.eylo-app-canvas .premium-main :is([class*="rounded-xl"], [class*="rounded-2xl"], .eylo-surface):not(button, a, [role="dialog"], [role="menu"], header) { box-shadow: none; }
+.eylo-app-canvas .premium-main > .eylo-breadcrumb-bar { margin-bottom: 0; }
+.eylo-app-canvas .eylo-breadcrumb-bar > a { box-shadow: none; }
+
+/* The public page's blue leads every action and selection on light pages. */
+:root.light:not(.a11y-high-contrast) .eylo-app-canvas .premium-main > :not(.calm-home, .eylo-breadcrumb-bar, .thread-bar) { --primary: 219 83% 46%; --ring: 219 83% 46%; }
