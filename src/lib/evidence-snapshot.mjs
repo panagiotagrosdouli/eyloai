@@ -27,12 +27,19 @@ const BETWEEN = '(?:(?!(?:for|of|in|to|with|from|by|on|at|the|were|was|had|per|w
 const PEOPLE_COUNT = new RegExp(`(?<![\\d.,%–-])${COUNT}\\s+${BETWEEN}${PEOPLE}\\b`, 'i');
 const N_EQUALS = new RegExp(`\\bn\\s*=\\s*${COUNT}(?![\\d.]*%)`, 'i');
 const STUDY_COUNT = new RegExp(`(?<![\\d.,%–-])${COUNT}\\s+${BETWEEN}(?:studies|trials|articles|RCTs|papers|publications|reviews)\\b`, 'i');
+// "137 publications identified, 9 studies were included": the included studies are the sample.
+const NOUNS = '(?:studies|trials|articles|RCTs|papers|publications|reviews)';
+const INCLUDED_AFTER = new RegExp(`(?<![\\d.,%–-])${COUNT}\\s+${BETWEEN}${NOUNS}(?=\\s+(?:(?:were|was)\\s+)?(?:finally\\s+)?(?:included|retained|met|eligible))`, 'i');
+const INCLUDED_BEFORE = new RegExp(`(?<=\\b(?:included|retained)\\s+(?:a total of\\s+)?)${COUNT}\\s+${BETWEEN}${NOUNS}\\b`, 'i');
 const SAMPLED = /\b(?:includ|enrol|recruit|randomi|assign|allocat|participat|sampl|total of|complet|analy[sz]|survey|interview|compris|consist|n\s*=|met (?:the )?(?:inclusion|eligibility)|studied|examined|data from)/i;
 const SCREENING = /\b(?:screen(?:ed|ing)|full-?text|records|narrowed|abstracts were)\b/i;
 const NOT_YET_SAMPLED = /\b(?:underwent screening|(?:were|was) screened|assessed for eligibility|(?:were|was) (?:invited|approached))\b/i;
 const BACKGROUND = /\b(?:million|billion|worldwide|globally|prevalence|estimated|every year|per year|annually)\b/i;
 const CONCLUSION = /^(?:authors['’]? )?(?:conclusions? and relevance|conclusions?|interpretation|significance)\s*[:.–-]?\s+/i;
 const FINDING = /\b(?:we (?:found|show|showed|demonstrate|demonstrated|conclude|observed)|(?:our|these|the|study) (?:results?|findings?|data|analys[ie]s) (?:show|showed|suggest|suggested|indicate|indicated|demonstrate|demonstrated|reveal|revealed|support|confirm)|was associated with|were associated with|significantly (?:improved|reduced|increased|decreased|higher|lower|better|greater)|in conclusion|no significant (?:difference|effect|association)|did not (?:improve|reduce|increase|differ))\b/i;
+
+// Weaker wording counts only in the second half of an abstract, after the background.
+const LATE_FINDING = /^(?:in summary|overall|taken together|in conclusion|to conclude|collectively)\b|\b(?:our|this|the|human|clinical|available|current) (?:\w+ )?(?:reviews?|stud(?:y|ies)|trials?|evidence|data|findings?|results?|analys[ie]s) (?:shows?|showed|suggests?|suggested|supports?|supported|indicates?|indicated|finds?|found|demonstrates?|demonstrated)\b/i;
 
 const text = value => String(value ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -48,6 +55,7 @@ function readDesign(title, sentences, type) {
   if (named) return { value: named[0], quote: title, from: 'title' };
   // An indexed review discusses other people's trials; only a synthesis label can refine it.
   const indexedReview = /\breview\b/i.test(type);
+  if (/\breview\b/i.test(title)) return { value: 'Narrative review', quote: title, from: 'title' };
   for (const [label, pattern] of indexedReview ? DESIGNS.slice(0, 2) : DESIGNS) {
     const quote = sentences.find(sentence => pattern.test(sentence) && !NOT_OWN_DESIGN.test(sentence));
     if (quote) return { value: label, quote, from: 'abstract' };
@@ -57,7 +65,7 @@ function readDesign(title, sentences, type) {
 
 function readSample(sentences, design) {
   const review = design === 'Meta-analysis' || design === 'Systematic review';
-  const patterns = review ? [STUDY_COUNT, PEOPLE_COUNT] : [PEOPLE_COUNT, N_EQUALS];
+  const patterns = review ? [INCLUDED_AFTER, INCLUDED_BEFORE, STUDY_COUNT, PEOPLE_COUNT] : [PEOPLE_COUNT, N_EQUALS];
   const usable = sentences.filter(sentence => SAMPLED.test(sentence) && !BACKGROUND.test(sentence) && !NOT_YET_SAMPLED.test(sentence));
   for (const pattern of patterns) {
     for (const quote of usable) {
@@ -73,7 +81,8 @@ function readSample(sentences, design) {
 
 function readFinding(sentences) {
   const labelled = sentences.find(sentence => CONCLUSION.test(sentence) && sentence.replace(CONCLUSION, '').length > 30);
-  const quote = labelled ? labelled.replace(CONCLUSION, '') : sentences.findLast(sentence => FINDING.test(sentence));
+  const quote = labelled ? labelled.replace(CONCLUSION, '') : sentences.findLast(sentence => FINDING.test(sentence))
+    || sentences.slice(Math.floor(sentences.length / 2)).findLast(sentence => LATE_FINDING.test(sentence));
   return quote ? { value: quote, quote, from: 'abstract' } : null;
 }
 
@@ -83,10 +92,13 @@ export function evidenceSnapshot(paper) {
   return { hasAbstract: sentences.length > 0, design, sample: readSample(sentences, design?.value), finding: readFinding(sentences) };
 }
 
+const known = row => [row.design, row.sample, row.finding].filter(Boolean).length;
+
+/** Studies with the most readable evidence come first; search order is kept within ties. */
 export function evidenceRows(papers) {
   return (Array.isArray(papers) ? papers : []).filter(paper => paper?.title).map((paper, index) => ({
     key: String(paper._dedupeKey || paper.id || paper.url || `${paper.title}-${index}`), paper, ...evidenceSnapshot(paper),
-  }));
+  })).sort((a, b) => known(b) - known(a));
 }
 
 /** Designs present in the rows, strongest kind of synthesis first, with counts. */
