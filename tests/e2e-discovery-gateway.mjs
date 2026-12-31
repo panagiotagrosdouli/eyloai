@@ -216,7 +216,7 @@ try {
   assert.equal(await page.getByRole("heading", { name: "Fixture: Sleep and learning", exact: true }).count(), 1);
   // Researcher outreach must never retain the old draft/recipient when the
   // user searches for a different researcher or topic.
-  await page.goto(origin + "/find-researchers?q=sleep%20learning");
+  await page.goto(origin + "/find-researchers?q=Alex%20Example");
   await page.getByRole("button", { name: /Prepare inquiry/ }).first().click();
   await page.getByRole("heading", { name: "Contact Alex Example" }).waitFor();
   await page.getByRole("textbox", { name: /Verified institutional email/ }).fill("alex@example.edu");
@@ -233,7 +233,7 @@ try {
   // An unreachable researcher provider is not scientific evidence that no
   // researchers matched the user's query. Both search paths must report failure.
   phase = "unavailable";
-  await page.goto(origin + "/find-researchers?q=sleep%20learning");
+  await page.goto(origin + "/find-researchers?q=Alex%20Example");
   await page.getByRole("alert").getByText(
     /Researcher indexes are unavailable right now/,
   ).waitFor();

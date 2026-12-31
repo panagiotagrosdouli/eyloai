@@ -93,7 +93,7 @@ function ProjectTwinScan({ project }) {
         `[P${index + 1}] "${paper.title}" — ${paper.authors || 'Unknown'} (${paper.year || 'n/a'}) — ${paper.cited_by_count || 0} citations — publication status: ${paper.publication_status || paper.type || 'unknown'} — ${paper.url}`
       ).join('\n');
       const researcherContext = researchers.map((researcher, index) =>
-        `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works — ${researcher.profile_url}`
+        `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count ?? 'unknown'} works — ${researcher.profile_url}`
       ).join('\n');
       const fundingContext = fundingItems.map((item, index) =>
         `[F${index + 1}] "${item.title}" — ${item.agency} — deadline ${item.deadline || 'not supplied'} — ${item.source_url}`
@@ -173,7 +173,7 @@ Return overall_health, health_score, health_reasoning, risk_alerts, strategic_in
         })),
         emerging_researchers: researchers.slice(0, 5).map((researcher) => ({
           profile: researcher.name,
-          why: `${researcher.institution} · ${researcher.works_count} works · ${researcher.citation_count} citations`,
+          why: researcher.works_count == null ? `${researcher.institution}, author of a matching publication` : `${researcher.institution} · ${researcher.works_count} works · ${researcher.citation_count} citations`,
           url: safeSourceUrl(researcher.profile_url),
         })),
         new_opportunities: fundingItems.slice(0, 5).map((item) => ({

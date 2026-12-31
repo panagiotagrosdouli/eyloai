@@ -2,7 +2,7 @@
 // Real data streams in immediately → AI analyzes in background → UI updates progressively
 
 import { base44 } from '@/api/base44Client';
-import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchOpenAlexInstitutions } from './eyra-api';
+import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchOpenAlexInstitutions, combineInstitutions } from './eyra-api';
 import { formatRetrievalWarning } from './discovery-source-status.js';
 import { createDiscoveryProgressEmitter } from './eyra-discovery-progress.mjs';
 import { searchFundingOpportunities } from './funding-api';
@@ -95,11 +95,12 @@ export async function runEyraDiscovery(input, onProgress, options = {}) {
     return researchers || [];
   }).catch(() => { partial.researchersLoaded = true; partial.researchersError = true; emitProgress({ ...partial }); return []; });
 
-  const institutionsPromise = searchOpenAlexInstitutions(query, 6, { throwOnError: true, signal }).then(institutions => {
-    partial.institutions = institutions || [];
+  const institutionsPromise = searchOpenAlexInstitutions(query, 6, { throwOnError: true, signal }).then(async byName => {
+    const institutions = combineInstitutions(byName || [], await researchersPromise);
+    partial.institutions = institutions;
     partial.institutionsLoaded = true;
     emitProgress({ ...partial });
-    return institutions || [];
+    return institutions;
   }).catch(() => { partial.institutionsLoaded = true; partial.institutionsError = true; emitProgress({ ...partial }); return []; });
 
   const fundingPromise = searchFundingOpportunities(query, 5, { signal }).then((fundingResult) => {

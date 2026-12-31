@@ -40,9 +40,9 @@ function makeRow(kind, item, id) {
     ? [item.authors, item.year, source, item.summary_source ? 'Abstract metadata' : 'Bibliographic metadata',
       item.metadata_conflict ? 'Provider title conflict: confirm original' : ''].map(v => clipped(v, 85)).filter(Boolean).join(' · ')
     : kind === 'researchers'
-      ? [item.institution, item.works_count === undefined ? '' : item.works_count + ' works'].map(v => clipped(v, 75)).filter(Boolean).join(' · ')
+      ? [item.institution, item.works_count == null ? '' : item.works_count + ' works'].map(v => clipped(v, 75)).filter(Boolean).join(' · ')
       : kind === 'institutions'
-        ? [item.country, item.works_count === undefined ? '' : item.works_count + ' works'].map(v => clipped(v, 75)).filter(Boolean).join(' · ')
+        ? [item.country, item.works_count == null ? '' : item.works_count + ' works'].map(v => clipped(v, 75)).filter(Boolean).join(' · ')
         : [item.agency, item.deadline].map(v => clipped(v, 85)).filter(Boolean).join(' · ');
 
   const content = kind === 'papers'

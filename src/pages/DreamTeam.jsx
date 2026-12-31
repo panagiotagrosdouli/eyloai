@@ -123,7 +123,7 @@ function TeamPlanner({ ownerId }) {
       if (!isCurrent() || current.user.id !== ownerId) return;
 
       const researcherContext = researchers.map((researcher, index) =>
-        `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count} works, ${researcher.citation_count} citations — ${researcher.profile_url}`
+        `[R${index + 1}] ${researcher.name} — ${researcher.institution} — ${researcher.works_count ?? 'unknown'} works, ${researcher.citation_count ?? 'unknown'} citations — ${researcher.profile_url}`
       ).join('\n');
       const institutionContext = institutions.map((institution, index) =>
         `[I${index + 1}] ${institution.name} (${institution.country}) — ${institution.works_count} works — ${institution.url}`
@@ -405,7 +405,7 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-foreground">{researcher.name}</p>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">{researcher.institution}</p>
-                        <p className="mt-1 text-[10px] text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
+                        <p className="mt-1 text-[10px] text-muted-foreground">{researcher.works_count == null ? 'Author of a matching publication' : `${researcher.works_count} works · ${researcher.citation_count} citations`}</p>
                       </div>
                       <a href={researcher.profile_url} target="_blank" rel="noopener noreferrer"
                         aria-label={`Open verified OpenAlex profile for ${researcher.name}`}

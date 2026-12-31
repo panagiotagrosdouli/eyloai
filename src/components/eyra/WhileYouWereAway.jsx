@@ -322,7 +322,7 @@ export default function WhileYouWereAway({ projects, searchHistory }) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-foreground">{r.name}</p>
-                        <p className="text-[10px] text-muted-foreground">{r.institution} · {r.works_count} works</p>
+                        <p className="text-[10px] text-muted-foreground">{r.institution}{r.works_count == null ? '' : ` · ${r.works_count} works`}</p>
                       </div>
                       {r.profile_url && (
                         <a href={r.profile_url} target="_blank" rel="noopener noreferrer"

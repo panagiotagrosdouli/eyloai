@@ -997,8 +997,8 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
                     )}
                   </div>
                   <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-                    <span>{(inst.works_count || 0).toLocaleString()} works</span>
-                    <span>{(inst.cited_by_count || 0).toLocaleString()} citations</span>
+                    {typeof inst.works_count === 'number' ? <span>{inst.works_count.toLocaleString()} works</span> : <span>{inst.matching_works} of the papers found</span>}
+                    {typeof inst.cited_by_count === 'number' && <span>{inst.cited_by_count.toLocaleString()} citations</span>}
                   </div>
                 </div>
               ))}
