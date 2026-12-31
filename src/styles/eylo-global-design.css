@@ -1,0 +1,174 @@
+/* Final cross-product design language.
+   This layer is loaded after the public, auth and workspace styles so every
+   route shares the same calm editorial geometry without changing behavior. */
+
+:root {
+  --eylo-global-ink: #102b49;
+  --eylo-global-paper: #f5f8fb;
+  --eylo-global-soft: #ffffff;
+  --eylo-global-line: #d7e1ea;
+  --eylo-global-radius: .95rem;
+  --eylo-global-control: .7rem;
+}
+
+:root.dark {
+  --eylo-global-ink: #dceaf7;
+  --eylo-global-paper: #0e1b2b;
+  --eylo-global-soft: #142638;
+  --eylo-global-line: #294157;
+}
+
+.eylo-company,
+.premium-landing {
+  background: var(--eylo-global-paper) !important;
+  background-image: none !important;
+  color: var(--company-ink);
+}
+
+.eylo-company :is(h1, h2, h3, h4),
+.premium-landing :is(h1, h2, h3, h4) {
+  font-family: 'Commissioner Variable', Inter, sans-serif;
+  text-wrap: balance;
+}
+
+.eylo-company > header,
+.premium-landing > header {
+  background: #0a1a3d !important;
+  border-bottom: 1px solid rgb(255 255 255 / .12) !important;
+  box-shadow: 0 8px 24px -24px rgb(3 17 38 / .8) !important;
+  color: #f4f8ff;
+}
+
+.eylo-company > header nav a,
+.premium-landing > header nav a,
+.eylo-company > header .company-theme-toggle {
+  color: #dceaf7;
+}
+
+.eylo-company > header nav a:hover,
+.premium-landing > header nav a:hover,
+.eylo-company > header .company-theme-toggle:hover {
+  color: #fff;
+  background: rgb(255 255 255 / .1);
+}
+
+.eylo-company > header .company-theme-toggle,
+.premium-landing > header .company-theme-toggle {
+  border-color: rgb(255 255 255 / .22);
+  background: transparent;
+}
+
+.eylo-company .company-primary,
+.premium-landing .company-primary {
+  border-radius: var(--eylo-global-control);
+  background: #1d5f91;
+  color: #fff;
+  box-shadow: none;
+}
+
+.eylo-company .company-primary:hover,
+.premium-landing .company-primary:hover {
+  background: #174e78;
+}
+
+.eylo-company :where(input, textarea, select),
+.premium-landing :where(input, textarea, select) {
+  border-radius: var(--eylo-global-control) !important;
+  border-color: var(--company-border) !important;
+  background: var(--company-surface) !important;
+  color: var(--company-ink) !important;
+  box-shadow: none;
+}
+
+.eylo-company :where(input, textarea, select):focus,
+.premium-landing :where(input, textarea, select):focus {
+  border-color: var(--company-action) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--company-action) 12%, transparent) !important;
+}
+
+.eylo-company :where(.rounded-xl, .rounded-2xl, .rounded-3xl),
+.premium-landing :where(.rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: var(--eylo-global-radius);
+}
+
+.eylo-company :where(.border),
+.premium-landing :where(.border) {
+  border-color: var(--company-border);
+}
+
+.eylo-company :where(.bg-white, .bg-card),
+.premium-landing :where(.bg-white, .bg-card) {
+  background: var(--company-surface);
+}
+
+/* Auth is the same product, not a separate visual world. */
+.eylo-company-auth .auth-stage-main {
+  background: var(--eylo-global-paper);
+}
+
+.eylo-company-auth .eylo-auth-header {
+  border-bottom: 1px solid var(--company-border);
+  padding-bottom: 1rem;
+}
+
+.eylo-company-auth[data-auth-surface="true"] .eylo-auth-card {
+  border: 1px solid var(--company-border) !important;
+  border-radius: var(--eylo-global-radius) !important;
+  background: var(--company-surface) !important;
+  box-shadow: 0 18px 44px -34px var(--company-ink) !important;
+}
+
+.eylo-company-auth .eylo-auth-card button[type="submit"] {
+  border-radius: var(--eylo-global-control);
+  background: #1d5f91;
+}
+
+.eylo-company-auth .eylo-auth-card button[type="submit"]:hover:not(:disabled) {
+  background: #174e78;
+}
+
+/* Landing and public product sections use the same authored, solid surfaces. */
+.premium-landing .premium-landing-hero,
+.premium-landing .premium-landing-preview,
+.premium-landing section[aria-label="Global research discovery"],
+.premium-landing .eylo-landing-feature,
+.premium-landing #ecosystem a.group,
+.premium-landing #getting-started details {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.premium-landing .premium-landing-hero {
+  background: var(--company-surface) !important;
+}
+
+.premium-landing .premium-landing-preview,
+.premium-landing .eylo-landing-feature,
+.premium-landing #ecosystem a.group,
+.premium-landing #getting-started details {
+  border: 1px solid var(--company-border);
+  border-radius: var(--eylo-global-radius);
+  background: var(--company-surface);
+}
+
+.premium-landing #how-it-works > div {
+  background: #102b49 !important;
+  border: 0;
+  border-radius: var(--eylo-global-radius);
+  box-shadow: none;
+}
+
+.premium-landing .eylo-landing-feature:hover,
+.premium-landing #ecosystem a.group:hover,
+.premium-landing #getting-started details:hover {
+  transform: translateY(-1px);
+  border-color: var(--company-action);
+  box-shadow: 0 12px 26px -24px var(--company-ink) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-landing .eylo-landing-feature:hover,
+  .premium-landing #ecosystem a.group:hover {
+    transform: none;
+  }
+}
