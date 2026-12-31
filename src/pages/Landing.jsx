@@ -281,7 +281,7 @@ export default function Landing() {
             </details>
             <details className="mt-3 rounded-2xl border border-[var(--company-border)] bg-[var(--company-surface)] p-5 sm:p-6">
               <summary className="min-h-11 cursor-pointer text-base font-semibold">{copy("Can I subscribe to a paid plan?")}</summary>
-              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">{copy("EYLO is in early access. Paid plans are planned; no live payment is collected here.")} <Link to="/plans" className="font-semibold underline">{copy("Review plans and availability.")}</Link></p>
+              <p className="mt-3 text-sm leading-7 text-[var(--company-muted)]">{copy("EYLO offers paid Pro and Founder plans, with Institution access available through a tailored arrangement. Checkout availability depends on the deployment billing configuration.")} <Link to="/plans" className="font-semibold underline">{copy("Review plans and availability.")}</Link></p>
             </details>
           </div>
         </section>
