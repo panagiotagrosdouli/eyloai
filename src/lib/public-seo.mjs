@@ -27,7 +27,7 @@ export const PUBLIC_SEO_ROUTES = Object.freeze([
   ],
   [
     "/plans",
-    "Plans and early access | EYLO",
+    "Plans & access | EYLO",
     "Review EYLO's plans and current access options for research and workspace tools."
   ],
   [
