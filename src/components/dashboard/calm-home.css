@@ -43,17 +43,19 @@
 .flow svg { width: 100%; }
 .flow path { fill: none; vector-effect: non-scaling-stroke; }
 .flow-line { stroke: url(#flow-thread); stroke-width: 2; opacity: .55; }
-.flow-light { stroke: #d9f1ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .05 .95; stroke-dashoffset: 1; animation: flow-light 5s linear infinite; }
+.flow-light { stroke: #d9f1ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .08 .92; stroke-dashoffset: 1; animation: flow-light 5s linear infinite; }
 .flow [data-active] .flow-line { opacity: 1; stroke-width: 4; }
 .flow-orb { display: grid; place-items: center; width: 7rem; height: 7rem; border-radius: 50%; background: #8b6cff2e; }
 .flow-orb img, .home-eyra img { width: 5.75rem; height: 5.75rem; clip-path: circle(44%); }
 .flow-project { position: relative; display: block; margin-top: 2.5rem; padding: 1.15rem 1.4rem; border-radius: 1rem; background: #1457d9; color: #fff; }
 .flow-project::before { content: ""; position: absolute; right: 3.4rem; bottom: 100%; width: 2px; height: calc(2.5rem + var(--flow-gap, 0px)); background: #8b6cff; }
+.flow-project::after { content: ""; position: absolute; right: calc(3.4rem - 1px); bottom: 100%; width: 4px; height: 1rem; border-radius: 2px; background: #d9f1ff; animation: flow-arrive 1.3s linear infinite; }
 .flow-project small { color: #d9e6ff; }
 .flow-project span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.35rem; font-weight: 700; }
 .flow-project:hover { background: #0f47b5; }
+@keyframes flow-arrive { from { transform: translateY(calc(-1.5rem - var(--flow-gap, 0px))); } to { transform: none; } }
 @keyframes flow-light { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .flow-light { animation: none; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow-light, .flow-project::after { animation: none; opacity: 0; } }
 
 /* Where everything lives, with real counts. */
 .home-thread { background: #24aaf3; color: #061d48; padding: 0 var(--wrap); }
@@ -183,11 +185,6 @@
 
 .eylo-editorial-shell .flow-project::before {
   background: #8fc5e8;
-}
-
-.eylo-editorial-shell .flow-light {
-  animation: none;
-  opacity: .8;
 }
 
 /* The day and what is new for the question. */
