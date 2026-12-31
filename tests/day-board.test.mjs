@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildDay, datesInMonth, projectSearchTerms, recentSince } from '../src/lib/home/day-board.mjs';
@@ -36,4 +37,12 @@ test('the calendar month holds task deadlines and meetings, not habits or other 
     meetings: [{ id: 'd', title: 'Call', date: '2026-12-03', time: '10:00' }],
   }, 2026, 11);
   assert.deepEqual(rows.map(row => [row.title, row.to]), [['Call', '/meetings'], ['Due', '/life?focus=a']]);
+});
+
+test('the light through EYRA keeps moving on Home and stops for reduced motion', () => {
+  const css = readFileSync(new URL('../src/components/dashboard/calm-home.css', import.meta.url), 'utf8');
+  const moving = css.replace(/@media \(prefers-reduced-motion: reduce\) \{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+  assert.match(moving, /\.flow-light \{[^}]*animation: flow-light/);
+  assert.doesNotMatch(moving, /\.flow-light \{[^}]*animation: none/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.flow-light/);
 });
