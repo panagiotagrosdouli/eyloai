@@ -35,6 +35,7 @@
     "/documents/:id",
     "/documents/new",
     "/dreamteam",
+    "/eyra",
     "/files",
     "/flashcards",
     "/foryou",
@@ -83,6 +84,7 @@
     "/roadmap",
     "/settings",
     "/study-planner",
+    "/tasks",
     "/time-tracker",
     "/tools",
     "/tools/:tool",
@@ -2335,6 +2337,20 @@
       "source": "src/pages/MasterDevelopmentRoadmap.jsx",
       "kind": "platform",
       "purpose": "Development roadmap"
+    },
+    {
+      "path": "/tasks",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Tasks alias",
+      "target": "/life"
+    },
+    {
+      "path": "/eyra",
+      "source": "src/App.jsx",
+      "kind": "redirect",
+      "purpose": "Opens EYRA on Home",
+      "target": "/home"
     }
   ],
   "source_inventory_evidence": "docs/release/evidence/2026-12-15-source-inventory-0f0e6cb7.json"
