@@ -277,13 +277,13 @@ try {
   await page.waitForFunction(
     () =>
       getComputedStyle(document.querySelector(".eylo-company"))
-        .backgroundColor === "rgb(16, 29, 44)",
+        .backgroundColor === "rgb(14, 27, 43)",
   );
   assert.equal(
     await page
       .locator(".eylo-company")
       .evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(16, 29, 44)",
+    "rgb(14, 27, 43)",
   );
   await screenshot(page, "company-landing-night");
   await page.reload();
@@ -315,7 +315,7 @@ try {
         .locator(".eylo-company")
         .first()
         .evaluate((el) => getComputedStyle(el).backgroundColor),
-      "rgb(16, 29, 44)",
+      "rgb(14, 27, 43)",
     );
     if (route === "contact") {
       await page.getByText("Message delivery is not enabled right now.").waitFor();
@@ -328,7 +328,7 @@ try {
     if (route === "plans") {
       await page.getByText("$19", { exact: true }).waitFor();
       await page
-        .getByText(/Paid subscriptions are not available yet/)
+        .getByText(/Checkout becomes available when/)
         .waitFor();
       assert.equal(
         await page

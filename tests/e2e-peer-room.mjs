@@ -70,6 +70,7 @@ try {
   await Promise.all([media(ada, ['Bea', 'Cy']), media(bea, ['Ada', 'Cy']), media(cy, ['Ada', 'Bea'])]);
   console.log('PASS: a third person joins and everyone receives everyone.');
 
+  // Sent straight after joining, possibly before every line is open: it must still arrive.
   await ada.evaluate(() => window.room.localParticipant.publishData(new TextEncoder().encode('hello'), { reliable: true, topic: 'eylo-chat' }));
   for (const page of [bea, cy]) await page.waitForFunction(() => JSON.stringify(window.chat) === JSON.stringify([['Ada', 'eylo-chat', 'hello']]));
   await ada.evaluate(() => window.room.localParticipant.setCameraEnabled(false));

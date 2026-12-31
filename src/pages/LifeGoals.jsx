@@ -222,7 +222,7 @@ function OwnedLifeGoals({ user }) {
           <Link to="/life" className="mb-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Back to tasks</Link>
           <p className="eylo-eyebrow">Personal organization</p>
           <h1 className="eylo-page-heading">Goals & milestones</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Set a target, add concrete milestones and track progress from completed steps.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">One target, small steps.</p>
         </div>
         <div className="flex flex-wrap gap-2"><button type="button" onClick={reload} disabled={loading || saving} className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50">Reload saved goals</button><button type="button" onClick={resetEditor} disabled={loading || saving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus size={16} aria-hidden="true" /> New goal</button></div>
       </header>

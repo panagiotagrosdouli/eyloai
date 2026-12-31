@@ -48,6 +48,8 @@ const ALLOWED_PREFIXES = [
   '/radar',
   '/briefing',
   '/foryou',
+  '/tasks',
+  '/eyra',
   '/notifications',
   '/labs',
   '/voice',

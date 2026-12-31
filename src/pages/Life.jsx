@@ -312,7 +312,7 @@ function OwnedLife({ user }) {
         <div>
           <p className="eylo-eyebrow">Personal organization</p>
           <h1 className="eylo-page-heading">Life</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Keep personal and research tasks together, with real due dates, priorities and project links.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">What needs doing, and when.</p>
         </div>
         <div className="flex flex-wrap gap-2"><Link to="/life/goals" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Goals & milestones</Link><Link to="/habits" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Habits</Link><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload saved tasks</button><button type="button" onClick={resetEditor} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true" /> New task</button></div>
       </header>

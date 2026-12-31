@@ -556,3 +556,26 @@ test('missing abstracts are requested by DOI in one Europe PMC query', async () 
     assert.equal(requested.length, 1);
   } finally { globalThis.fetch = previous; }
 });
+
+test('discovery proxy limits papers to those already published since a date', async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async url => {
+    requested.push(new URL(String(url)));
+    return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const good = createResponse();
+    await handler({ method: 'GET', query: { provider: 'openalex_works', q: 'recent papers fixture', limit: '8', since: '2026-11-16' } }, good);
+    assert.equal(good.statusCode, 200);
+    assert.match(requested[0].searchParams.get('filter'), /^from_publication_date:2026-11-16,to_publication_date:\d{4}-\d{2}-\d{2}$/);
+    for (const query of [{ provider: 'openalex_works', since: '2026-13-45' }, { provider: 'openalex_works', since: '2026-11-16,type:article' }, { provider: 'arxiv', since: '2026-11-16' }]) {
+      const bad = createResponse();
+      await handler({ method: 'GET', query: { q: 'recent papers fixture', ...query } }, bad);
+      assert.equal(bad.statusCode, 400);
+    }
+    assert.equal(requested.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

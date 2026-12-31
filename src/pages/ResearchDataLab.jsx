@@ -785,7 +785,7 @@ function OwnedResearchDataLab({ user }) {
         <div>
           <div className="eylo-eyebrow mb-3 inline-flex items-center gap-2"><BarChart3 size={16} aria-hidden="true" /> Research tools · local analysis</div>
           <h1 id="data-lab-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Research Data Lab</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Explore a CSV with transparent, reproducible summaries. EYLO calculates only from the values in the file; it does not infer study conclusions.</p>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Summaries computed only from your file.</p>
         </div>
         {dataset && (
           <button type="button" onClick={clearData} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary">

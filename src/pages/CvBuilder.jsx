@@ -225,7 +225,7 @@ function OwnedCvBuilder({ owner }) {
 
   return <main className="eylo-page cv-builder-page mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
     <section className="min-w-0 space-y-5">
-      <header><p className="eylo-eyebrow">Private career workspace</p><h1 className="eylo-page-heading">CV Builder</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Create and revise a structured CV. Valid drafts autosave to private Notes with version history. Enter only qualifications you actually hold. Review the exported document before sharing it.</p></header>
+      <header><p className="eylo-eyebrow">Private career workspace</p><h1 className="eylo-page-heading">CV Builder</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Saves as you write. Review it before sharing.</p></header>
       {error && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm">{error} <button type="button" className="underline" disabled={busy || loading} onClick={() => void load(owner)}>Reload saved versions</button></p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       {autosaveBlocked && <p role="status" className="text-sm text-muted-foreground">Saving is paused after an unconfirmed operation. Reload saved versions and explicitly open the correct CV before editing again. Export your current draft first if you need to keep its changes.</p>}
       <nav aria-label="CV sections" className="rounded-2xl border border-border bg-card p-4">

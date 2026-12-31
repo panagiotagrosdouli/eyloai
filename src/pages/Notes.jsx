@@ -283,10 +283,14 @@ function OwnedNotes({ user }) {
     // The existing draft action owns confirmation and browser recovery cleanup.
     createDraftRef.current();
     const next = new URLSearchParams(locationSearch);
+    const forProject = next.get('project_id') || '';
+    // Only a project this account loaded can be preselected, and never over text already written.
+    if (projectById.has(forProject)) setEditor(current => (current.title || current.content ? current : { ...current, project_id: forProject }));
+    next.delete('project_id');
     next.delete('new');
     next.delete('focus');
     navigate({ pathname: location.pathname, search: next.toString() ? '?' + next.toString() : '', hash: location.hash }, { replace: true });
-  }, [newDraftRequested, loading, saving, user?.id, locationSearch, location.pathname, location.hash, navigate]);
+  }, [newDraftRequested, loading, saving, user?.id, projectById, locationSearch, location.pathname, location.hash, navigate]);
 
   const runSearch = async (event) => {
     event.preventDefault();
@@ -510,7 +514,7 @@ function OwnedNotes({ user }) {
         <div>
           <p className="eylo-eyebrow">Personal workspace</p>
           <h1 className="eylo-page-heading">Notes</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Private notes with project links, tags, full-text search and recoverable versions.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Private, linked to projects, with earlier versions.</p>
         </div>
         <button type="button" onClick={createDraft} disabled={focusLoading} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           <FilePlus2 size={16} aria-hidden="true" /> New note

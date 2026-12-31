@@ -69,10 +69,7 @@ export default function Contact() {
         <h1 className="mt-4 font-bold tracking-tight text-4xl text-[var(--company-ink)] sm:text-5xl">
           Get in touch.
         </h1>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--company-muted)]">
-          Questions about EYLO, your research workflow or a possible
-          collaboration? Tell us what you have in mind.
-        </p>
+        <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--company-muted)]">Tell us what you have in mind.</p>
         <div className="mt-8 rounded-2xl border border-[var(--company-border)] bg-[var(--company-soft)] p-5 sm:p-7">
           <h2 className="text-xl font-semibold text-[var(--company-ink)]">
             Start a conversation

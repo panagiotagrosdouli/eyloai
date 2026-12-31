@@ -36,7 +36,7 @@ test('both hosting targets generate actual public route shells with matching can
     for (const route of PUBLIC_SEO_ROUTES.slice(1)) {
       const body = fs.readFileSync(path.join(dir, route[0].slice(1), 'index.html'), 'utf8');
       const canonical = canonicalPublicUrl(route[0], pages);
-      assert.ok(body.includes('<title>' + route[1] + '</title>'));
+      assert.ok(body.includes('<title>' + route[1].replaceAll('&', '&amp;') + '</title>'));
       assert.ok(body.includes('rel="canonical" href="' + canonical + '"'));
       assert.ok(body.includes('property="og:url" content="' + canonical + '"'));
       assert.ok(body.includes('<div id="root"></div>'));
