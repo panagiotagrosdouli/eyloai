@@ -62,7 +62,7 @@ export default function EyraDigitalTwin({ project }) {
     ).join('\n');
 
     const researcherContext = researchers.map((r, i) =>
-      `[Researcher ${i + 1}] ${r.name} — ${r.institution} — ${r.works_count} works, ${r.citation_count} citations`
+      `[Researcher ${i + 1}] ${r.name} — ${r.institution} — ${r.works_count ?? 'unknown'} works, ${r.citation_count ?? 'unknown'} citations`
     ).join('\n');
 
     let analysis = { highlights: [], next_recommendation: '' };

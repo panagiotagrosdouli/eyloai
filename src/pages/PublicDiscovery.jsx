@@ -14,7 +14,7 @@ import {
   AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Loader2,
   RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
 } from 'lucide-react';
-import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions } from '@/lib/eyra-api';
+import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions, combineInstitutions } from '@/lib/eyra-api';
 import { buildResearchWorkspaceSignupHref, buildResearchWorkspacePath } from '@/lib/discovery/workspaceSignup';
 import { countAvailablePaperIndexes, formatUnavailableSource, PAPER_INDEX_SOURCE_IDS } from '@/lib/discovery-source-status';
 import { publicationTypeLabel } from '@/lib/publication-type-label';
@@ -193,6 +193,7 @@ export default function PublicDiscovery() {
         setData({ papers: [], researchers: [], institutions: [] });
       }
 
+      let topicPeople;
       const [paperResult, researcherResult, institutionResult] = await Promise.allSettled([
         searchAllPapersWithStatus(initialQuery, { ...profile, limit: 24, sourceSession, signal }),
         Promise.allSettled([
@@ -202,6 +203,7 @@ export default function PublicDiscovery() {
           if (outcomes.every(outcome => outcome.status === 'rejected')) throw new Error('Researcher sources unavailable');
           const direct = outcomes[0].status === 'fulfilled' ? outcomes[0].value : [];
           const fromPapers = outcomes[1].status === 'fulfilled' ? outcomes[1].value : [];
+          topicPeople = fromPapers;
           return [...direct, ...fromPapers.filter(person => !direct.some(author => author.id === person.id))].slice(0, 12);
         }),
         sourceSession.run('openalex_institutions', () => searchOpenAlexInstitutions(initialQuery, 6, strict), signal),
@@ -214,7 +216,7 @@ export default function PublicDiscovery() {
             { id: 'paper_indexes', label: 'Scholarly paper indexes', status: 'unavailable', count: 0 },
           ] };
       const researchers = researcherResult.status === 'fulfilled' ? researcherResult.value : [];
-      const institutions = institutionResult.status === 'fulfilled' ? institutionResult.value : [];
+      const institutions = combineInstitutions(institutionResult.status === 'fulfilled' ? institutionResult.value : [], topicPeople);
       const nextSourceStatus = [
         ...(paperBundle.source_status || []),
         {
@@ -540,7 +542,7 @@ export default function PublicDiscovery() {
 
             <section>
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
-              {data.researchers.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.researchers.map(researcher => (
+              {data.researchers.length ? <div className="people-grid">{data.researchers.map(researcher => (
                 <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
                   <ResearcherPhoto person={researcher} />
                   <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
@@ -554,7 +556,7 @@ export default function PublicDiscovery() {
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
               {data.institutions.length ? <div className="grid gap-4 md:grid-cols-3">{data.institutions.map(institution => (
                 <article key={institution.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-6">
-                  <div className="institution-photo"><CampusPhoto name={institution.name} ror={institution.ror} imageUrl={institution.image_url} /></div><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {(institution.works_count || 0).toLocaleString()} works</p><SourceRecordDetails record={institution} label="View institution details" />
+                  <div className="institution-photo"><CampusPhoto name={institution.name} ror={institution.ror} imageUrl={institution.image_url} /></div><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {typeof institution.works_count === 'number' ? `${institution.works_count.toLocaleString()} works` : `${institution.matching_works} of the papers found`}</p><SourceRecordDetails record={institution} label="View institution details" />
                 </article>
               ))}</div> : <EmptyState>No institutions found for this phrase.</EmptyState>}
             </section>

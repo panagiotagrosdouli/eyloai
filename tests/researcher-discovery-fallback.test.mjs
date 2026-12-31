@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { searchOpenAlexAuthors, searchResearchPeopleByPublications } from '../src/lib/eyra-api.js';
+import { combineInstitutions, searchOpenAlexAuthors, searchResearchPeopleByPublications } from '../src/lib/eyra-api.js';
 
 test('discovers real paper authors when a multiword OpenAlex author search is empty', async (t) => {
   const originalFetch = globalThis.fetch;
@@ -60,7 +60,7 @@ test('excludes corporate and consortium author records from researcher profiles'
   };
   t.after(() => { globalThis.fetch = originalFetch; });
 
-  const researchers = await searchOpenAlexAuthors('climate change adaptation', 8);
+  const researchers = await searchOpenAlexAuthors('Cruz climate change adaptation', 8);
 
   assert.deepEqual(researchers.map(person => person.name), ['Nelly M. Cruz']);
 });
@@ -148,4 +148,24 @@ test('doctoral abbreviations and case-insensitive country filters preserve match
   assert.deepEqual(researchers.map(person => person.name), ['Nelly M. Cruz']);
   assert.equal(researchers[0].country, 'US');
   assert.equal(researchers[0].institution, 'Second University');
+});
+
+test('a topic returns the people and universities behind its papers, not accidental name matches', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const work = (offset, institution) => ({ authorships: [0, 1, 2].map(index => ({
+    author: { id: `https://openalex.org/A${offset + index}`, display_name: `Person Number${offset + index}` },
+    institutions: [institution],
+  })) });
+  const one = { id: 'https://openalex.org/I1', display_name: 'First University', ror: 'https://ror.org/04gnjpq42', country_code: 'GR' };
+  const two = { id: 'https://openalex.org/I2', display_name: 'Second University', country_code: 'US' };
+  globalThis.fetch = async url => Response.json({ results: new URL(String(url)).pathname === '/authors'
+    ? [{ id: 'https://openalex.org/A1', display_name: 'NIH-CRISPR' }, { id: 'https://openalex.org/A2', display_name: 'Archana Shankar' }]
+    : [work(10, two), work(20, one), work(30, one)] });
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const people = await searchOpenAlexAuthors('CRISPR', 4);
+  assert.deepEqual(people.map(person => person.name), ['Person Number10', 'Person Number12', 'Person Number20', 'Person Number22']);
+  assert.deepEqual(people.institutions.map(item => [item.name, item.matching_works]), [['First University', 2], ['Second University', 1]]);
+  assert.deepEqual(combineInstitutions([{ id: two.id, name: 'Second University' }], people).map(item => item.name), ['Second University', 'First University']);
+  assert.deepEqual((await searchOpenAlexAuthors('shankar', 4)).map(person => person.name), ['Archana Shankar']);
 });

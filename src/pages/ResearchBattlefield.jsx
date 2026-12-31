@@ -314,11 +314,11 @@ Funding records are retrieved separately from an official source. Do not generat
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <p className="text-sm font-semibold text-foreground">{r.name}</p>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">{r.citation_count.toLocaleString()} citations</span>
+                          {typeof r.citation_count === 'number' && <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">{r.citation_count.toLocaleString()} citations</span>}
                         </div>
                         <p className="text-xs text-primary mb-0.5">{r.institution}</p>
                         <p className="text-xs text-muted-foreground mb-1">{r.research_areas}</p>
-                        <p className="text-[10px] text-muted-foreground">{r.works_count} publications</p>
+                        <p className="text-[10px] text-muted-foreground">{typeof r.works_count === 'number' ? `${r.works_count} publications` : 'Author of a matching publication'}</p>
                       </div>
                       <a href={r.profile_url} target="_blank" rel="noopener noreferrer"
                         className="p-1.5 rounded-lg hover:bg-secondary transition-colors flex-shrink-0">

@@ -24,6 +24,24 @@ function isIndividualResearcherName(value) {
   return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
 }
 
+const nameWords = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [];
+
+// The author index also matches topic words against odd or alternative names, so
+// "CRISPR" returned a consortium record. A person belongs in a name search only
+// when their own full name carries a word of it. Other scripts cannot be compared.
+function nameMatchesQuery(name, query) {
+  const words = nameWords(query);
+  if (words.some(word => /[^\u0000-\u024f]/.test(word))) return true;
+  const own = new Set(nameWords(name));
+  return String(name).trim().includes(' ') && words.some(word => own.has(word));
+}
+
+/** Institutions whose name matches, then those whose authors wrote the matching papers. */
+export function combineInstitutions(byName, people, limit = 6) {
+  const fromPapers = Array.isArray(people?.institutions) ? people.institutions : [];
+  return [...byName, ...fromPapers.filter(item => !byName.some(known => known.id === item.id))].slice(0, limit);
+}
+
 function normalizeOrcid(value) {
   const identifier = String(value || '').trim().replace(/^https?:\/\/orcid\.org\//i, '');
   return /^\d{4}-\d{4}-\d{4}-[\dX]{4}$/i.test(identifier) ? identifier.toUpperCase() : '';
@@ -172,7 +190,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
     const res = await fetchResearchSource('openalex_authors', query, limit, 'relevance', directUrl, { ...strictOptions, page, country });
     if (!res.ok) throw new Error(`OpenAlex author request failed: ${res.status}`);
     const data = await res.json();
-    const authors = (data.results || []).filter(a => isIndividualResearcherName(a.display_name)).map(a => ({
+    const authors = (data.results || []).filter(a => isIndividualResearcherName(a.display_name) && nameMatchesQuery(a.display_name, query)).map(a => ({
       id: a.id,
       name: a.display_name,
       // An absent OpenAlex affiliation is unknown, not proof of independence.
@@ -234,7 +252,29 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
     if (!response.ok) throw new Error(`OpenAlex publication search failed: ${response.status}`);
     const payload = await response.json();
     const people = new Map();
-    for (const work of payload.results || []) {
+    const works = payload.results || [];
+    const paperInstitutions = new Map();
+    for (const work of works) {
+      const counted = new Set();
+      for (const institution of (work.authorships || []).flatMap(authorship => authorship.institutions || [])) {
+        const id = String(institution?.id || '');
+        if (!/^https:\/\/openalex\.org\/I\d+$/.test(id) || !institution.display_name || counted.has(id)) continue;
+        if (countryFilter && String(institution.country_code || '').toUpperCase() !== countryFilter) continue;
+        counted.add(id);
+        const known = paperInstitutions.get(id);
+        if (known) { known.matching_works += 1; continue; }
+        paperInstitutions.set(id, {
+          id, name: institution.display_name, type: institution.type || 'institution', country: String(institution.country_code || '').toUpperCase(),
+          works_count: null, cited_by_count: null, matching_works: 1, ror: institution.ror || '', image_url: '',
+          url: `https://openalex.org/institutions/${id.split('/').pop()}`,
+        });
+      }
+    }
+    // First and last authors lead a study. Taking them first spreads a short list
+    // over many papers instead of filling it from the first long author list.
+    const leads = authorships => authorships.filter((_, index) => index === 0 || index === authorships.length - 1);
+    const passes = includeAllAuthors ? [works] : [works.map(work => ({ authorships: leads(work.authorships || []) })), works];
+    for (const work of passes.flat()) {
       for (const authorship of work.authorships || []) {
         const author = authorship.author || {};
         const id = String(author.id || '');
@@ -272,6 +312,10 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
     // the works response exposes the matching publication count. Keep that
     // source pagination signal alongside the array without changing the array
     // contract used by existing consumers.
+    Object.defineProperty(results, 'institutions', {
+      value: [...paperInstitutions.values()].sort((left, right) => right.matching_works - left.matching_works).slice(0, 12),
+      enumerable: false,
+    });
     const totalWorks = Number(payload.meta?.count);
     Object.defineProperty(results, 'hasMore', {
       value: Number.isFinite(totalWorks) && page * 25 < totalWorks,

@@ -23,3 +23,5 @@
 .employer-logo { flex: none; width: 3.5rem; height: 3.5rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: #fff; object-fit: contain; }
 .researcher-photo .campus-photo > .photo-credit { top: .4rem; bottom: auto; }
 .researcher-photo > .photo-credit { white-space: nowrap; }
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; }
+.people-grid .campus-photo { aspect-ratio: 2 / 1; }

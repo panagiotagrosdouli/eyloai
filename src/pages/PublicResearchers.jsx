@@ -89,7 +89,7 @@ export default function PublicResearchers() {
     setSearched(true);
     setError('');
     Promise.allSettled([
-      searchOpenAlexAuthors(topic, 20, { throwOnError: true }),
+      searchOpenAlexAuthors(topic, 20, { throwOnError: true, publicationFallback: false }),
       searchResearchPeopleByPublications(topic, 20, { throwOnError: true }),
     ]).then(outcomes => {
       if (!active) return;
