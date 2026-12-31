@@ -29,7 +29,7 @@ function sourceResponse(data, status = 200) {
     status, headers: { 'content-type': 'application/json' },
   });
 }
-function mockDatabase(providerPayload, { type = 'topic' } = {}) {
+function mockDatabase(providerPayload, { type = 'topic', crossref, known = [] } = {}) {
   process.env.CRON_SECRET = 'monitor-test-cron';
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_disposable_test_only';
   process.env.VITE_SUPABASE_URL = 'https://monitor-test.supabase.co';
@@ -37,12 +37,16 @@ function mockDatabase(providerPayload, { type = 'topic' } = {}) {
     id: 'watchlist-1', user_id: 'test-user',
     data: { query: 'biomedical research', active: true, type },
   }];
-  const result = { providerCalls: 0, discoveryWrites: 0, writes: [] };
+  const result = { providerCalls: 0, discoveryWrites: 0, writes: [], discoveries: [], crossrefUrls: [] };
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
     if (target.hostname === 'api.openalex.org' || target.hostname === 'api.grants.gov') {
       result.providerCalls++;
       return typeof providerPayload === 'function' ? providerPayload() : sourceResponse(providerPayload);
+    }
+    if (crossref && target.hostname === 'api.crossref.org') {
+      result.crossrefUrls.push(target);
+      return crossref();
     }
     if (target.pathname.endsWith('/watchlists') && options.method === 'PATCH') {
       result.writes.push(JSON.parse(options.body).data);
@@ -53,10 +57,11 @@ function mockDatabase(providerPayload, { type = 'topic' } = {}) {
     }
     if (target.pathname.endsWith('/monitoring_discoveries') && options.method === 'POST') {
       result.discoveryWrites++;
+      result.discoveries.push(JSON.parse(options.body).data);
       return new Response(null, { status: 204 });
     }
     if (target.pathname.endsWith('/monitoring_discoveries')) {
-      return sourceResponse([]);
+      return sourceResponse(known);
     }
     throw Error('Unexpected request in monitor provider failure test: ' + String(url));
   };
@@ -141,4 +146,44 @@ test('OpenAlex 429 is recorded as a failed check with no immediate retry or disc
   assert.equal(db.discoveryWrites, 0);
   assert.equal(db.writes[0].lastCheckStatus, 'failed');
   assert.equal(db.writes[0].lastCheckedAt, undefined);
+});
+
+const crossrefWork = {
+  DOI: '10.1234/ABC', title: ['Fallback <i>paper</i>'], abstract: '<jats:p>Evidence.</jats:p>',
+  published: { 'date-parts': [[2026, 12, 3]] }, 'container-title': ['Journal'],
+};
+
+test('a refused OpenAlex check uses recent Crossref records', async () => {
+  const db = mockDatabase(() => sourceResponse({ error: 'rate limited' }, 429), {
+    crossref: () => sourceResponse({ message: { items: [crossrefWork] } }),
+  });
+  const reply = await run();
+  assert.equal(reply.statusCode, 200);
+  assert.equal(reply.data.failed, 0);
+  assert.equal(db.writes[0].lastCheckStatus, 'success');
+  assert.match(db.crossrefUrls[0].searchParams.get('filter'), /^from-pub-date:\d{4}-\d\d-\d\d,until-pub-date:\d{4}-\d\d-\d\d,/);
+  const [record] = db.discoveries;
+  assert.equal(record.external_id, 'https://doi.org/10.1234/abc');
+  assert.equal(record.title, 'Fallback paper');
+  assert.equal(record.summary, 'Evidence.');
+  assert.equal(record.published_at, '2026-12-03');
+  assert.equal(record.source, 'Journal');
+});
+
+test('a paper already found through OpenAlex is not repeated by the fallback', async () => {
+  const db = mockDatabase(() => sourceResponse({}, 503), {
+    crossref: () => sourceResponse({ message: { items: [crossrefWork] } }),
+    known: [{ user_id: 'test-user', data: { external_id: 'https://openalex.org/W1', source_url: 'https://doi.org/10.1234/abc' } }],
+  });
+  const reply = await run();
+  assert.equal(reply.statusCode, 200);
+  assert.equal(db.discoveryWrites, 0);
+});
+
+test('the check still fails when both paper sources fail', async () => {
+  const db = mockDatabase(() => sourceResponse({}, 429), { crossref: () => sourceResponse({}, 429) });
+  const reply = await run();
+  assert.equal(reply.statusCode, 503);
+  assert.equal(db.discoveryWrites, 0);
+  assert.equal(db.writes[0].lastCheckStatus, 'failed');
 });

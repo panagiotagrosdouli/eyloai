@@ -7,6 +7,8 @@ import {
 import { runDailyBriefings } from '../server/daily-briefing.mjs';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
+const CROSSREF_URL = 'https://api.crossref.org/works';
+const CROSSREF_WINDOW_DAYS = 90;
 const GRANTS_URL = 'https://api.grants.gov/v1/api/search2';
 
 function supabaseServerKey() {
@@ -54,17 +56,81 @@ export async function fetchResearchProvider(url, options = {}) {
   return lastResponse;
 }
 
+function researchContactEmail() {
+  return String(
+    process.env.RESEARCH_CONTACT_EMAIL
+    || process.env.VITE_RESEARCH_CONTACT_EMAIL
+    || '',
+  ).trim();
+}
+
+const plainText = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+function crossrefDate(value) {
+  const parts = value?.['date-parts']?.[0];
+  if (!Array.isArray(parts) || !Number.isInteger(parts[0])) return '';
+  return [String(parts[0]), ...parts.slice(1, 3).map(part => String(part).padStart(2, '0'))].join('-');
+}
+
+// Relevance order inside a recent window: sorting Crossref by date alone
+// returns works that match only one word of the query.
+async function searchCrossref(query) {
+  const day = offset => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  const params = new URLSearchParams({
+    'query.bibliographic': query,
+    rows: '5',
+    filter: `from-pub-date:${day(CROSSREF_WINDOW_DAYS)},until-pub-date:${day(0)},type:journal-article,type:proceedings-article,type:posted-content`,
+    select: 'DOI,title,abstract,published,container-title',
+  });
+  const email = researchContactEmail();
+  if (email) params.set('mailto', email);
+  const response = await fetchResearchProvider(`${CROSSREF_URL}?${params}`);
+  if (!response.ok) throw Object.assign(new Error('Crossref request failed.'), { status: response.status });
+  const works = await readMonitorProviderRecords(response, 'crossref');
+  return works.map(work => {
+    const url = `https://doi.org/${work.DOI.toLowerCase()}`;
+    return {
+      external_id: url,
+      type: 'paper',
+      title: plainText(work.title?.[0]) || 'Untitled paper',
+      summary: plainText(work.abstract).slice(0, 500),
+      source: plainText(work['container-title']?.[0]) || 'Crossref',
+      source_url: url,
+      published_at: crossrefDate(work.published),
+      priority: 'medium',
+    };
+  });
+}
+
+// OpenAlex without a key shares one small daily budget per network address, so
+// a scheduled check can be refused every day. Use Crossref for that check. If it
+// also fails, report the OpenAlex failure.
+async function searchPapers(query) {
+  try {
+    return await searchOpenAlex(query);
+  } catch (error) {
+    const unavailable = error?.status === 429 || error?.status >= 500
+      || error?.name === 'TimeoutError' || error instanceof TypeError;
+    if (!unavailable) throw error;
+    try {
+      return await searchCrossref(query);
+    } catch {
+      throw error;
+    }
+  }
+}
+
+// The same paper has a different ID in each index but the same DOI link.
+const recordKeys = (userId, record) => [record?.external_id, record?.source_url]
+  .filter(Boolean).map(value => `${userId}:${String(value).toLowerCase()}`);
+
 async function searchOpenAlex(query) {
   const params = new URLSearchParams({
     search: query,
     per_page: '5',
     sort: 'publication_date:desc',
   });
-  const contactEmail = String(
-    process.env.RESEARCH_CONTACT_EMAIL
-    || process.env.VITE_RESEARCH_CONTACT_EMAIL
-    || '',
-  ).trim();
+  const contactEmail = researchContactEmail();
   if (contactEmail) params.set('mailto', contactEmail);
   const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
   if (apiKey) params.set('api_key', apiKey);
@@ -136,14 +202,14 @@ async function processWatchlist(row, seen) {
 
   const records = data.type === 'funding program'
     ? await searchGrants(query)
-    : await searchOpenAlex(query);
+    : await searchPapers(query);
   let inserted = 0;
   let notifications = 0;
 
   for (const record of records) {
-    const key = `${row.user_id}:${record.external_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const keys = recordKeys(row.user_id, record);
+    if (keys.some(key => seen.has(key))) continue;
+    keys.forEach(key => seen.add(key));
     // Reserve the key within this run so parallel watchlists cannot insert it
     // twice. Undo the reservation if persistence fails so another watchlist
     // can retry instead of treating a failed write as an existing discovery.
@@ -166,7 +232,7 @@ async function processWatchlist(row, seen) {
       // A separate cron worker may have inserted the same user/source record
       // first. The database unique index makes that a harmless conflict.
       if (error?.status === 409) continue;
-      seen.delete(key);
+      keys.forEach(key => seen.delete(key));
       throw error;
     }
     inserted += 1;
@@ -223,7 +289,7 @@ export default async function handler(request, response) {
       supabase(monitorWatchlistsQuery()),
       supabase('monitoring_discoveries?select=user_id,data&order=created_date.desc&limit=5000'),
     ]);
-    const seen = new Set((discoveries || []).map(row => `${row.user_id}:${row.data?.external_id}`));
+    const seen = new Set((discoveries || []).flatMap(row => recordKeys(row.user_id, row.data)));
     let inserted = 0;
     let notifications = 0;
     let failed = 0;

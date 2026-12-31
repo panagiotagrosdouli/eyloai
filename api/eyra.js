@@ -21,7 +21,7 @@ import { proposedEyraWriteActions, EYRA_WRITE_PREVIEW_INSTRUCTIONS } from '../se
 import { approvedEyraWritesEnabled, sealEyraWriteProposal } from '../server/eyra-field-approval.mjs';
 import { eyraWriteApprovalMode } from '../server/eyra-write-approval-policy.mjs';
 import { routeEyraTools } from '../server/eyra-tool-routing.mjs';
-import { resolveEyraAiProvider, requestEyraAiProvider } from '../server/eyra-ai-provider.mjs';
+import { resolveEyraAiProvider, requestEyraAiProvider, providerLimitsAreRateOnly } from '../server/eyra-ai-provider.mjs';
 
 const MAX_PROMPT_LENGTH = 24_000;
 // Bound provider spending and prevent unexpectedly large responses on every model turn.
@@ -92,6 +92,7 @@ export default async function handler(request, response) {
         code: aiProvider.provider === 'gateway' ? 'AI_GATEWAY_NOT_CONFIGURED' : 'OPENAI_NOT_CONFIGURED',
       });
     }
+    const limitOptions = { rateLimitOnly: providerLimitsAreRateOnly(aiProvider) };
     const apiKey = (aiProvider.provider === 'openai' || aiProvider.provider === 'gateway')
       ? aiProvider.apiKey : '';
 
@@ -325,12 +326,12 @@ export default async function handler(request, response) {
     let openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env, requestHeaders: request.headers });
     let limitDetails = null;
     if (openAiResponse.status === 429) {
-      limitDetails = await inspectOpenAiLimit(openAiResponse);
+      limitDetails = await inspectOpenAiLimit(openAiResponse, limitOptions);
       // Retry at most once, and only when the provider explicitly indicates a
       // short transient delay. Never retry exhausted quota or an unknown 429.
       if (await waitForProviderRetry(limitDetails, providerRequest.signal)) {
         openAiResponse = await requestEyraAiProvider({ providerRequest, requestBody, env: process.env, requestHeaders: request.headers });
-        limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse) : null;
+        limitDetails = openAiResponse.status === 429 ? await inspectOpenAiLimit(openAiResponse, limitOptions) : null;
       }
     }
 
@@ -576,13 +577,13 @@ export default async function handler(request, response) {
       let followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env, requestHeaders: request.headers });
       let followupLimitDetails = null;
       if (followup.status === 429) {
-        followupLimitDetails = await inspectOpenAiLimit(followup);
+        followupLimitDetails = await inspectOpenAiLimit(followup, limitOptions);
         // The workspace action above may already have committed. Retry only
         // the read-only model follow-up, once, and only for an explicitly
         // short transient delay. Never replay the tool action on a 429.
         if (await waitForProviderRetry(followupLimitDetails, followupRequest.signal)) {
           followup = await requestEyraAiProvider({ providerRequest: followupRequest, requestBody: followupBody, env: process.env, requestHeaders: request.headers });
-          followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup) : null;
+          followupLimitDetails = followup.status === 429 ? await inspectOpenAiLimit(followup, limitOptions) : null;
         }
       }
       if (!followup.ok) {

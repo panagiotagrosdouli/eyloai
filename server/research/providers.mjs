@@ -27,7 +27,7 @@ function decodeXml(value = '') {
 }
 
 function xmlValue(block, tag) {
-  const match = String(block || '').match(new RegExp('<' + tag + '(?:\s[^>]*)?>([\s\S]*?)</' + tag + '>', 'i'));
+  const match = String(block || '').match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>', 'i'));
   return match ? decodeXml(match[1]) : '';
 }
 
@@ -99,10 +99,16 @@ export function compositeScore(candidate, now = new Date().getFullYear()) {
 }
 
 function openAlexUrl(query, limit = 8, kind = 'works', ids = []) {
-  const params = new URLSearchParams({ per_page: String(limit), sort: 'relevance_score:desc' });
-  if (kind === 'works') params.set('search', query);
-  if (kind === 'authors' || kind === 'institutions') params.set('filter', 'id:' + ids.join('|'));
-  if (kind === 'authors' || kind === 'institutions') params.set('per-page', String(limit));
+  const params = new URLSearchParams({ per_page: String(limit) });
+  if (kind === 'works') {
+    params.set('search', query);
+    params.set('sort', 'relevance_score:desc');
+  } else {
+    // OpenAlex rejects a relevance sort on requests that have no search term.
+    params.set('filter', 'id:' + ids.join('|'));
+  }
+  const apiKey = String(process.env.OPENALEX_API_KEY || '').trim();
+  if (apiKey) params.set('api_key', apiKey);
   return 'https://api.openalex.org/' + kind + '?' + params.toString() + openAlexEmail();
 }
 

@@ -57,7 +57,7 @@ async function readBoundedText(response, maxBytes) {
 }
 
 export async function readMonitorProviderRecords(response, provider, maxBytes = MAX_MONITOR_PROVIDER_BYTES) {
-  if (!['openalex', 'grants'].includes(provider)) {
+  if (!['openalex', 'grants', 'crossref'].includes(provider)) {
     throw new TypeError('Unknown monitoring provider.');
   }
   const contentType = response?.headers?.get?.('content-type');
@@ -82,13 +82,17 @@ export async function readMonitorProviderRecords(response, provider, maxBytes = 
   if (provider === 'grants' && payload.errorcode !== 0) {
     throw new MonitorProviderResponseError('MONITOR_PROVIDER_ERROR');
   }
-  const records = provider === 'openalex' ? payload.results : payload.data?.oppHits;
+  const records = provider === 'openalex' ? payload.results
+    : provider === 'crossref' ? payload.message?.items : payload.data?.oppHits;
   if (!Array.isArray(records) || records.length > MAX_MONITOR_PROVIDER_RECORDS) {
     throw new MonitorProviderResponseError('MONITOR_INVALID_RESULT_STRUCTURE');
   }
   const valid = provider === 'openalex'
     ? records.every(item => item && typeof item === 'object' && !Array.isArray(item)
       && typeof item.id === 'string' && item.id.trim().length > 0)
+    : provider === 'crossref'
+      ? records.every(item => item && typeof item === 'object' && !Array.isArray(item)
+        && typeof item.DOI === 'string' && /^10\.\d{4,9}\/\S+$/.test(item.DOI))
     : records.every(item => item && typeof item === 'object' && !Array.isArray(item)
       && Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0);
   if (!valid) throw new MonitorProviderResponseError('MONITOR_INVALID_SOURCE_RECORD');
