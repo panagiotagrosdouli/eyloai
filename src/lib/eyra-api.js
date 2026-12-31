@@ -177,6 +177,7 @@ export async function searchOpenAlexAuthors(query, limit = 8, strictOptions = {}
       // An absent OpenAlex affiliation is unknown, not proof of independence.
       institution: a.last_known_institutions?.[0]?.display_name || 'Affiliation not available',
       affiliation_verified: Boolean(a.last_known_institutions?.[0]?.display_name),
+      institution_ror: a.last_known_institutions?.[0]?.ror || '',
       // OpenAlex does not establish academic rank or PhD enrolment.
       academic_role: null,
       academic_role_verified: false,
@@ -250,6 +251,7 @@ export async function searchResearchPeopleByPublications(query, limit = 25, stri
           id, openalex_id: id, name: author.display_name,
           institution: institution?.display_name || 'Affiliation not available',
           affiliation_verified: Boolean(institution?.display_name),
+          institution_ror: institution?.ror || '',
           academic_role: null, academic_role_verified: false,
           profile_photo_url: null, photo_status: 'unavailable',
           data_source: 'OpenAlex publication authorship',
@@ -293,6 +295,8 @@ export async function searchOpenAlexInstitutions(query, limit = 6, strictOptions
       country: i.country_code || '',
       works_count: i.works_count || 0,
       cited_by_count: i.cited_by_count || 0,
+      ror: i.ror || '',
+      image_url: i.image_url || '',
       url: i.homepage_url || `https://openalex.org/institutions/${i.id?.split('/').pop()}`,
     }));
   } catch (error) {

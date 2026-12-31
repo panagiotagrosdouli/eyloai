@@ -1,3 +1,5 @@
+import './meeting-room.css';
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Copy, Maximize, Mic, MicOff, MonitorUp, Phone, PhoneOff, Send, Users, X } from 'lucide-react';
 import { loadAuthorizedMeetingMedia } from '@/lib/meeting-media-loader.mjs';
@@ -45,7 +47,7 @@ function ParticipantTile({ participant, isLocal, revision, cameraSource, screenS
   }, [participant, revision]);
 
   return (
-    <div className="relative flex min-h-40 items-center justify-center overflow-hidden rounded-xl bg-slate-900 sm:min-h-56">
+    <div className="relative flex min-h-40 items-center justify-center overflow-hidden rounded-xl bg-[#132752] sm:min-h-56">
       {screenTrack && <video ref={screenRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-contain" />}
       {cameraTrack && <video ref={videoRef} autoPlay playsInline muted={isLocal} className={screenTrack ? 'absolute bottom-2 right-2 z-10 h-16 w-24 rounded-lg object-cover sm:h-20 sm:w-32' : 'h-full w-full object-cover'} />}
       {!cameraTrack && !screenTrack && (
@@ -125,6 +127,9 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
             expectedUserId: userId,
             signal: controller.signal,
           }),
+          loadSdk: ({ access }) => access.transport === 'peer'
+            ? import('@/lib/peer-room.mjs').then(peer => peer.createPeerSdk({ client: requireSupabase(), name: access.displayName }))
+            : import('livekit-client'),
           isActive: () => active && !accountChanged,
           signal: controller.signal,
         });
@@ -146,7 +151,14 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         connectedRoom.on(RoomEvent.LocalTrackUnpublished, changed);
         connectedRoom.on(RoomEvent.LocalTrackPublished, publication => { if (publication.source === Track.Source.ScreenShare) setScreenOn(true); });
         connectedRoom.on(RoomEvent.LocalTrackUnpublished, publication => { if (publication.source === Track.Source.ScreenShare) setScreenOn(false); });
-        connectedRoom.on(RoomEvent.ConnectionStateChanged, state => setStatus(state === 'connected' ? 'Connected' : state));
+        connectedRoom.on(RoomEvent.ConnectionStateChanged, state => setStatus({ connected: 'Connected', disconnected: 'Left the meeting', full: 'This meeting is full. It fits six people.' }[state] || state));
+        if (RoomEvent.PeerUnreachable) connectedRoom.on(RoomEvent.PeerUnreachable, participant => setError(`${participant.name}'s network blocks direct calls. Try another network, or add a Google Meet, Zoom or Teams link to this meeting.`));
+        if (RoomEvent.RoomEnded) connectedRoom.on(RoomEvent.RoomEnded, async () => {
+          // Anyone in the room could send this signal, so the server decides whether the meeting is over.
+          const session = await getUsableSession({ required: true, validate: true }).catch(() => null);
+          const info = session && await meetingRequest(session, { action: 'info', meetingId: meeting.id }).catch(() => null);
+          if (active && info?.native_status === 'ended') { connectedRoom.disconnect(); setRoom(null); setStatus('The host ended this meeting.'); }
+        });
         connectedRoom.on(RoomEvent.Reconnecting, () => setStatus('Reconnecting…'));
         connectedRoom.on(RoomEvent.Reconnected, () => setStatus('Connected'));
         connectedRoom.on(RoomEvent.DataReceived, (data, participant, _kind, topic) => {
@@ -159,9 +171,12 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
         setRoom(connectedRoom);
         await connectedRoom.connect(access.serverUrl, access.token, { autoSubscribe: true });
         if (!active || accountChanged) return;
-        await Promise.all([connectedRoom.localParticipant.setMicrophoneEnabled(true), connectedRoom.localParticipant.setCameraEnabled(true)]);
+        // A missing camera or microphone must not keep someone out of the conversation.
+        const [microphone, camera] = await Promise.allSettled([connectedRoom.localParticipant.setMicrophoneEnabled(true), connectedRoom.localParticipant.setCameraEnabled(true)]);
         if (!active || accountChanged) return;
-        setMicOn(true); setCameraOn(true); setStatus('Connected');
+        const missing = [microphone.status === 'rejected' && 'microphone', camera.status === 'rejected' && 'camera'].filter(Boolean);
+        setMicOn(microphone.status === 'fulfilled'); setCameraOn(camera.status === 'fulfilled'); setStatus('Connected');
+        if (missing.length) setError(`You joined without your ${missing.join(' or ')}. Allow access in your browser, then turn it on below.`);
         const all = await navigator.mediaDevices?.enumerateDevices?.() || [];
         if (!active || accountChanged) return;
         setDevices({ audio: all.filter(item => item.kind === 'audioinput'), video: all.filter(item => item.kind === 'videoinput') });
@@ -190,6 +205,7 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
       if (end) {
         const session = await getUsableSession({ required: true, validate: true });
         await meetingRequest(session, { action: 'end', meetingId: meeting.id });
+        await room?.announceEnd?.();
         onUpdate?.();
       }
       room?.disconnect();
@@ -237,20 +253,21 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
   const copyInvite = async () => { try { await navigator.clipboard.writeText(inviteLink); setInviteState('Invitation link copied. It expires in seven days and is restricted to the invited verified account.'); } catch { setInviteState('The link could not be copied automatically. Select and copy the visible invitation link below.'); } };
   const fullscreen = () => document.querySelector('[data-eylo-room]')?.requestFullscreen?.();
 
-  return (
-    <section data-eylo-room role="dialog" aria-modal="true" aria-label="EYLO video meeting" className="fixed inset-0 z-[100] flex flex-col bg-background p-3 sm:p-5">
+  // Outside the page layout, so no menu can cover the call.
+  return createPortal(
+    <section data-eylo-room role="dialog" aria-modal="true" aria-label="EYLO video meeting" className="meeting-stage fixed inset-0 z-[100] flex flex-col p-3 sm:p-5">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div><h2 className="text-base font-semibold text-foreground">{meeting.title}</h2><p role="status" aria-live="polite" className="text-xs text-muted-foreground">{status} · {participants.length} {participants.length === 1 ? 'participant' : 'participants'}</p></div>
         <div className="flex items-center gap-2"><button type="button" onClick={fullscreen} aria-label="Full screen" className="rounded-lg border border-border p-2"><Maximize size={16}/></button><button type="button" onClick={() => disconnect()} className="rounded-lg border border-border p-2" aria-label="Close meeting"><X size={16}/></button></div>
       </header>
       {error && <div role="alert" className="mb-3 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">{error}<button type="button" onClick={() => setAttempt(value => value + 1)} className="underline">Retry connection</button></div>}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="flex min-h-0 flex-col gap-3 overflow-auto">
-          {room && trackSources ? <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">{participants.map((participant, index) => <React.Fragment key={participant.sid || participant.identity || index}><ParticipantTile participant={participant} isLocal={participant === room.localParticipant} revision={revision} cameraSource={trackSources.camera} screenShareSource={trackSources.screenShare} /><ParticipantAudio participant={participant} isLocal={participant === room.localParticipant} revision={revision} microphoneSource={trackSources.microphone} /></React.Fragment>)}</div> : <div className="flex min-h-56 flex-1 items-center justify-center text-sm text-muted-foreground">{status}</div>}
-          <div className="mt-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card p-3">
-            <button type="button" disabled={!room} onClick={toggleMic} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} className="rounded-full border border-border p-3 disabled:opacity-50">{micOn ? <Mic size={19}/> : <MicOff size={19}/>}</button>
-            <button type="button" disabled={!room} onClick={toggleCamera} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} className="rounded-full border border-border p-3 disabled:opacity-50">{cameraOn ? <Camera size={19}/> : <CameraOff size={19}/>}</button>
-            <button type="button" disabled={!room} onClick={shareScreen} aria-label={screenOn ? 'Stop screen sharing' : 'Share screen'} aria-pressed={screenOn} className={`rounded-full border p-3 disabled:opacity-50 ${screenOn ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}><MonitorUp size={19}/></button>
+      <div className="meeting-body grid min-h-0 flex-1 grid-cols-1 gap-3 lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="flex min-h-0 flex-col gap-3 lg:overflow-auto">
+          {room && trackSources ? <div className="meeting-tiles" data-count={participants.length}>{participants.map((participant, index) => <React.Fragment key={participant.sid || participant.identity || index}><ParticipantTile participant={participant} isLocal={participant === room.localParticipant} revision={revision} cameraSource={trackSources.camera} screenShareSource={trackSources.screenShare} /><ParticipantAudio participant={participant} isLocal={participant === room.localParticipant} revision={revision} microphoneSource={trackSources.microphone} /></React.Fragment>)}</div> : <div className="flex min-h-56 flex-1 items-center justify-center text-sm text-muted-foreground">{status}</div>}
+          <div className="meeting-controls flex flex-wrap items-center justify-center gap-2 p-2">
+            <button type="button" disabled={!room} onClick={toggleMic} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} data-off={!micOn} className="meeting-round">{micOn ? <Mic size={19}/> : <MicOff size={19}/>}</button>
+            <button type="button" disabled={!room} onClick={toggleCamera} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} data-off={!cameraOn} className="meeting-round">{cameraOn ? <Camera size={19}/> : <CameraOff size={19}/>}</button>
+            <button type="button" disabled={!room} onClick={shareScreen} aria-label={screenOn ? 'Stop screen sharing' : 'Share screen'} aria-pressed={screenOn} className="meeting-round"><MonitorUp size={19}/></button>
             <button type="button" disabled={!room || busy} onClick={() => disconnect()} className="flex items-center gap-2 rounded-full bg-destructive px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><Phone size={17}/> Leave</button>
             {role === 'host' && <button type="button" disabled={!room || busy} onClick={() => disconnect({ end: true })} className="flex items-center gap-2 rounded-full border border-destructive px-4 py-3 text-sm font-semibold text-destructive disabled:opacity-50"><PhoneOff size={17}/> End meeting</button>}
           </div>
@@ -266,6 +283,7 @@ export default function MeetingRoom({ meeting, action = 'join', onClose, onUpdat
           {role === 'host' && <form onSubmit={invite} className="border-t border-border p-3"><label className="mb-2 block text-xs font-semibold">Invite a verified EYLO account</label><div className="flex gap-2"><input required type="email" value={inviteEmail} aria-label="Verified EYLO account email" onChange={event => setInviteEmail(event.target.value)} placeholder="researcher@example.edu" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs"/><button className="rounded-lg border border-border px-3 text-xs">Invite</button></div>{inviteState && <p role="status" className="mt-2 text-xs text-muted-foreground">{inviteState}</p>}{inviteLink && <div className="mt-2 space-y-2"><p className="break-all rounded-lg border border-border bg-background p-2 text-[11px] text-muted-foreground select-text" aria-label="Invitation link">{inviteLink}</p><button type="button" onClick={copyInvite} className="inline-flex min-h-10 items-center gap-1 text-xs text-primary underline"><Copy size={12}/> Copy restricted link</button></div>}</form>}
         </aside>
       </div>
-    </section>
+    </section>,
+    document.body,
   );
 }

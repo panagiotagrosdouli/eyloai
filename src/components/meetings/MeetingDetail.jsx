@@ -290,14 +290,14 @@ Be concise and actionable.`,
             {meetingLink && (
               <a href={meetingLink} target="_blank" rel="noopener noreferrer"
                 aria-label={`Open external meeting room for ${meeting.title} (opens in a new tab)`}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-semibold hover:bg-secondary">
+                className="flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90">
                 <Video size={12} aria-hidden="true" /> Open call externally
               </a>
             )}
-            <button onClick={() => setEditing(true)} className="p-2 rounded-lg hover:bg-secondary transition-colors">
+            <button type="button" aria-label="Edit meeting" onClick={() => setEditing(true)} className="p-2 rounded-lg hover:bg-secondary transition-colors">
               <Edit2 size={13} className="text-muted-foreground" />
             </button>
-            <button onClick={() => { if (confirm('Delete this meeting?')) onDelete(meeting.id); }}
+            <button type="button" aria-label="Delete meeting" onClick={() => { if (confirm('Delete this meeting?')) onDelete(meeting.id); }}
               className="p-2 rounded-lg hover:bg-destructive/10 transition-colors">
               <Trash2 size={13} className="text-destructive" />
             </button>
@@ -305,7 +305,7 @@ Be concise and actionable.`,
         </div>
       </div>
 
-      {meetingLink && <p role="note" className="mb-5 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs leading-5 text-muted-foreground">This meeting has a historical external link. It remains available below for compatibility; new calls start inside EYLO.</p>}
+      {meetingLink && <p role="note" className="mb-5 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs leading-5 text-muted-foreground">The call opens on the provider you chose, in a new tab. EYLO does not record it.</p>}
 
       {meeting.call_type === 'phd_supervision' && (
         <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-4">

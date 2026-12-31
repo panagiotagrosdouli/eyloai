@@ -35,7 +35,7 @@ const SAMPLED = /\b(?:includ|enrol|recruit|randomi|assign|allocat|participat|sam
 const SCREENING = /\b(?:screen(?:ed|ing)|full-?text|records|narrowed|abstracts were)\b/i;
 const NOT_YET_SAMPLED = /\b(?:underwent screening|(?:were|was) screened|assessed for eligibility|(?:were|was) (?:invited|approached))\b/i;
 const BACKGROUND = /\b(?:million|billion|worldwide|globally|prevalence|estimated|every year|per year|annually)\b/i;
-const CONCLUSION = /^(?:authors['’]? )?(?:conclusions? and relevance|conclusions?|interpretation|significance)\s*[:.–-]?\s+/i;
+const CONCLUSION = /^(?:authors['’]? )?(?:conclusions? and relevance|conclusions?|interpretation)\s*[:.–-]?\s+/i;
 const FINDING = /\b(?:we (?:found|show|showed|demonstrate|demonstrated|conclude|observed)|(?:our|these|the|study) (?:results?|findings?|data|analys[ie]s) (?:show|showed|suggest|suggested|indicate|indicated|demonstrate|demonstrated|reveal|revealed|support|confirm)|was associated with|were associated with|significantly (?:improved|reduced|increased|decreased|higher|lower|better|greater)|in conclusion|no significant (?:difference|effect|association)|did not (?:improve|reduce|increase|differ))\b/i;
 
 // Weaker wording counts only in the second half of an abstract, after the background.

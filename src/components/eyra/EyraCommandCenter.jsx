@@ -32,6 +32,7 @@ import { retrieveEyraEvidence } from '@/lib/eyra-retrieval-service.mjs';
 import { listEyraConversations, saveEyraConversation, loadEyraConversation, renameEyraConversation, deleteEyraConversation } from '@/lib/eyra-history';
 
 import { snapshotPayload, snapshotIdentity, conversationExport } from '@/lib/eyra-snapshot.mjs';
+import { isWorkspaceQuestion } from '@/lib/eyra-workspace-question.mjs';
 import { requestedEyraWrites } from '@/lib/eyra-write-intent.mjs';
 import { formatUnverifiedEyraToolAction, hasEyraWriteReceipt, formatEyraToolFailure, formatEyraMemoryReceipt } from '@/lib/eyra-tool-outcome.mjs';
 import { buildEyraConversationContext } from '@/lib/eyra-conversation-context.mjs';
@@ -422,10 +423,12 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
 
     const mode = MODES.find(item => item.id === activeMode);
     const history = buildEyraConversationContext(newMessages.slice(0, -1));
+    // Read-only: writes still need the tools switch and a reviewed confirmation.
+    const readsWorkspace = !allowWorkspaceActions && preferences.data_personalization && isWorkspaceQuestion(content);
 
     let evidence = { query: content, blocks: [], sources: [], attempted: false };
     try {
-      evidence = await retrieveEvidence(
+      if (!readsWorkspace) evidence = await retrieveEvidence(
         content,
         activeMode,
         preferences.data_personalization ? workspaceContext : '',
@@ -449,8 +452,8 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
       });
 
       const response = await base44.integrations.Core.InvokeLLM({
-        enable_project_tools: allowWorkspaceActions,
-        stream: !allowWorkspaceActions,
+        enable_project_tools: allowWorkspaceActions || readsWorkspace,
+        stream: !allowWorkspaceActions && !readsWorkspace,
         on_delta: delta => { if (!controller.signal.aborted) setLiveDraft(previous => previous + delta); },
         tool_intent: content,
         latest_user_request: content,
@@ -491,7 +494,9 @@ export default function EyraCommandCenter({ open, onClose, resourceContext = nul
     } catch (error) {
       if (controller.signal.aborted) return;
       setProviderNotice(eyraProviderRecoveryNotice(error));
-      const fallbackContent = buildEvidenceOnlyFallback(evidence, error);
+      const fallbackContent = readsWorkspace
+        ? 'EYRA could not read your workspace this time. Your records are safe, and you can open them from the menu.'
+        : buildEvidenceOnlyFallback(evidence, error);
       const toolActions = formatEyraToolActions(error?.actions);
       const runReference = typeof error?.runId === 'string'
         ? `Execution ID: \`${error.runId.slice(0, 36)}\`. Inspect the run before retrying.`

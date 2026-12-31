@@ -71,7 +71,7 @@ test('EYRA bounds both Supabase authentication and model requests', async () => 
       const reservation = JSON.parse(options.body);
       assert.equal(options.headers.apikey, 'sb_secret_test_key');
       assert.equal(options.headers.authorization, undefined);
-      assert.equal(reservation.p_limit, 5);
+      assert.equal(reservation.p_limit, 50);
       return { ok: true, status: 200, json: async () => [{ allowed: true, used: 1 }] };
     }
     if (endpoint === 'https://api.openai.com/v1/responses') {
@@ -94,7 +94,7 @@ test('EYRA bounds both Supabase authentication and model requests', async () => 
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.text, 'Test result');
   assert.equal(res.body.plan, 'free');
-  assert.equal(res.body.usage.limit, 5);
+  assert.equal(res.body.usage.limit, 50);
   assert.equal(seen.length, 3);
   assert.equal(res.headers['Cache-Control'], 'private, no-store');
 });

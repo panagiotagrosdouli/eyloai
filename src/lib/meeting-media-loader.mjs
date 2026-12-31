@@ -2,12 +2,14 @@
  * Load the optional media SDK only after the server authorizes access to a
  * meeting. Keeping this helper dependency-injectable makes failure and
  * cancellation behavior testable without importing browser media packages.
+ * @param {{ authorize: Function, verifyAccess?: Function, isActive?: Function, loadSdk?: (authorization: any) => Promise<any>, signal?: AbortSignal }} options
+ * @returns {Promise<{ status: string, authorization?: any, sdk?: any }>}
  */
 export async function loadAuthorizedMeetingMedia({
   authorize,
   verifyAccess,
   isActive = () => true,
-  loadSdk = () => import('livekit-client'),
+  loadSdk = _authorization => import('livekit-client'),
   signal,
 }) {
   if (typeof authorize !== 'function' || typeof loadSdk !== 'function' || typeof isActive !== 'function'
@@ -19,7 +21,7 @@ export async function loadAuthorizedMeetingMedia({
   const authorization = await authorize();
   if (!isCurrent()) return { status: 'cancelled' };
 
-  const sdk = await loadSdk();
+  const sdk = await loadSdk(authorization);
   if (!isCurrent()) return { status: 'cancelled' };
   if (!sdk || typeof sdk.Room !== 'function' || !sdk.RoomEvent || !sdk.Track?.Source) {
     throw new Error('Meeting media support is unavailable.');

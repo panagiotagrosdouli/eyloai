@@ -49,6 +49,7 @@
   background: var(--company-action);
   color: var(--company-on-action);
 }
+.eylo-company .company-primary :is(h1, h2, h3) { color: inherit; }
 .eylo-company .company-primary:hover {
   background: var(--company-action-hover);
 }
