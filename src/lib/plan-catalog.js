@@ -57,3 +57,18 @@ export const PLAN_CATALOG = [
     ],
   },
 ];
+
+// EYLO is currently operated as a free early-access workspace. Keep the
+// future plan catalogue for internal/product planning, but never present a
+// payment requirement to users while billing is disabled.
+export const FREE_ACCESS_MODE = true;
+
+export const FREE_ACCESS_FEATURES = [
+  "Public research and researcher discovery",
+  "Private projects, notes, files and evidence library",
+  "Learning, quizzes, flashcards and study planning",
+  "Tasks, goals, habits, calendar and time tracking",
+  "Research Data Lab and local exports",
+  "EYRA research assistance within the free usage allowance",
+  "Meetings, collaboration and project workspaces",
+];
