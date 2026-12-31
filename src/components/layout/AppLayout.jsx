@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './premium-workspace.css';
 import './evidence-thread.css';
 import './workspace-shell.css';
+import './workspace-design.css';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Award, BarChart3, BookOpen, Brain, Briefcase, CalendarDays, Clock3, File, FileEdit, FilePlus2, Flame, ChevronDown, FolderOpen, GitBranch, GraduationCap, History,
@@ -255,7 +256,7 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className={`eylo-app-canvas eylo-premium-shell base44-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
+    <div className={`eylo-app-canvas eylo-premium-shell eylo-editorial-shell base44-shell min-h-screen bg-background ${isWorkspaceHome ? "eylo-home-layout" : ""}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-background focus:p-3">Skip to content</a>
       <header className="eylo-workspace-header sticky top-0 z-50 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex h-[4.75rem] max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-4 xl:gap-3 xl:px-10">
