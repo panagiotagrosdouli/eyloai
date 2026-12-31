@@ -673,7 +673,7 @@ function OwnedSettings({ ownerId }) {
               </div>
               <h3 className="mt-4 font-heading text-lg font-bold">Manage your plan</h3>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                Pricing and availability are loaded from the authenticated billing service. If Stripe is not configured, premium tools remain clearly marked as early access and checkout stays disabled.
+                Pricing and availability are loaded from the authenticated billing service. If Stripe is not configured, checkout stays disabled until the server-side billing setup is verified.
               </p>
               <Link to="/pricing" className="mt-5 inline-flex items-center gap-2 rounded-xl eyra-gradient px-5 py-2.5 text-sm font-semibold text-white">
                 Open plans and billing <ChevronRight size={14} />

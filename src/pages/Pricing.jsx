@@ -1,14 +1,14 @@
-import { FREE_ACCESS_FEATURES, FREE_ACCESS_MODE, PLAN_CATALOG } from '@/lib/plan-catalog';
+import { PAID_PLAN_CATALOG } from '@/lib/plan-catalog';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRight, Building2, Check, Crown, Loader2, Rocket, ShieldCheck, Sparkles, Zap,
+  ArrowRight, Building2, Check, Crown, Loader2, Rocket, ShieldCheck, Zap,
 } from 'lucide-react';
 import { getBillingStatus, openBillingPortal, startCheckout } from '@/lib/billing';
 import { checkoutReturnNotice } from '@/lib/billing-contract.mjs';
 import { useAuth } from '@/lib/AuthContext';
 
-const PLANS = PLAN_CATALOG.map(plan => ({ ...plan, icon: { free: Sparkles, pro: Zap, founder: Rocket, institution: Building2 }[plan.key] }));
+const PLANS = PAID_PLAN_CATALOG.map(plan => ({ ...plan, icon: { pro: Zap, founder: Rocket, institution: Building2 }[plan.key] }));
 
 export default function Pricing() {
   const { user } = useAuth();
@@ -56,33 +56,21 @@ function OwnedPricing({ ownerId }) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
       <header className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-center sm:p-8">
-        <p className="eylo-eyebrow">Free early access</p>
-        <h1 className="eylo-page-heading">Every active EYLO tool at €0</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">No card, checkout or subscription is required. The current deployment keeps the complete active workspace open while external providers remain within their free usage limits.</p>
-        {billing && <p className="mt-3 text-xs text-muted-foreground">Access: <span className="font-semibold uppercase text-primary">free</span> · checkout disabled</p>}
+        <p className="eylo-eyebrow">Plans & access</p>
+        <h1 className="eylo-page-heading">Choose the right EYLO plan</h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Select the workspace level that fits your research. Paid access is verified from the authenticated account entitlement.</p>
+        {billing && <p className="mt-3 text-xs text-muted-foreground">Current access: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · {billing.billing_configured ? 'billing configured' : 'billing setup pending'}</p>}
       </header>
 
-      <div className="mx-auto mt-7 max-w-3xl rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-6 text-emerald-800 dark:text-emerald-200">
-        Free mode is active: research discovery, projects, learning, productivity, collaboration and EYRA are available without payment. AI usage remains bounded by the free provider allowance.
+      <div className="mx-auto mt-7 max-w-3xl rounded-xl border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">
+        Plans are visible now. Checkout is enabled only after the deployment has verified Stripe products, webhook signing and server-side entitlement configuration.
       </div>
       {notice && <div role="status" className="mx-auto mt-5 max-w-3xl rounded-xl border border-border bg-secondary/40 p-4 text-sm text-foreground">{notice}</div>}
       {error && <div role="alert" className="mx-auto mt-5 max-w-3xl rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-700 dark:text-red-300">{error}</div>}
 
       <div className="mt-5 text-center"><button type="button" disabled={!!workingPlan} onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium disabled:opacity-40">Refresh billing status</button></div>
       {billing?.billing_configured && billing.checkout_blocked && <p role="status" className="mx-auto mt-4 max-w-3xl text-sm text-muted-foreground">An existing subscription is linked to your account. Manage it rather than starting another checkout.</p>}
-      <section className="mt-10 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
-        <article className="rounded-2xl border border-primary/40 bg-card p-6 ring-1 ring-primary/20 sm:p-8">
-          <div className="flex items-center justify-between gap-3"><h2 className="font-heading text-2xl font-bold">EYLO Free</h2><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">€0 forever</span></div>
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">The active product suite is open during early access. Nothing here starts a payment or requires a paid plan.</p>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2">{FREE_ACCESS_FEATURES.map(feature => <li key={feature} className="flex items-start gap-2 text-sm leading-6"><Check size={16} className="mt-1 shrink-0 text-emerald-500" />{feature}</li>)}</ul>
-        </article>
-        <article className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <h2 className="font-heading text-lg font-bold">Provider status</h2>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">The current deployment intentionally keeps payments off. Future plan descriptions are not purchasable and do not restrict the active workspace.</p>
-          <div className="mt-5 rounded-xl border border-border bg-secondary/30 p-4 text-xs leading-5 text-muted-foreground"><span className="font-semibold text-foreground">Current mode:</span> {FREE_ACCESS_MODE ? 'free early access' : 'standard plan access'}</div>
-        </article>
-      </section>
-      {!FREE_ACCESS_MODE && <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {PLANS.map((plan, index) => {
           const Icon = plan.icon;
           const current = billing?.plan === plan.key;
@@ -120,7 +108,7 @@ function OwnedPricing({ ownerId }) {
             </motion.article>
           );
         })}
-      </section>}
+      </section>
 
       {billing?.can_manage_subscription && (
         <div className="mt-8 text-center">

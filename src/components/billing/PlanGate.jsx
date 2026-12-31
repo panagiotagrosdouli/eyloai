@@ -26,7 +26,7 @@ function OwnedPlanGate({ ownerId, minimum, children }) {
     return (
       <>
         <div className="mx-auto mt-4 max-w-6xl rounded-xl border border-border bg-card/60 px-4 py-2 text-center text-[10px] text-muted-foreground">
-          Early access · this tool is open while paid plans are inactive on this deployment.
+          Paid-plan verification is pending on this deployment; access remains subject to the configured entitlement.
         </div>
         {children}
       </>

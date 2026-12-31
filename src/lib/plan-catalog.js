@@ -1,4 +1,4 @@
-// Planned public tiers. Display copy does not grant entitlements or enable billing.
+// Public tiers. Display copy does not grant entitlements or enable billing.
 export const PLAN_CATALOG = [
   {
     key: "free",
@@ -58,10 +58,11 @@ export const PLAN_CATALOG = [
   },
 ];
 
-// EYLO is currently operated as a free early-access workspace. Keep the
-// future plan catalogue for internal/product planning, but never present a
-// payment requirement to users while billing is disabled.
-export const FREE_ACCESS_MODE = true;
+export const PAID_PLAN_CATALOG = PLAN_CATALOG.filter(plan => plan.key !== "free");
+
+// The product is plan-based. Checkout still fails closed until the reviewed
+// Stripe configuration is present on the deployment.
+export const FREE_ACCESS_MODE = false;
 
 export const FREE_ACCESS_FEATURES = [
   "Public research and researcher discovery",
