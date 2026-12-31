@@ -1,4 +1,5 @@
 import { fetchScholarlyWithDeadline as fetchWithTimeout } from './scholarly-fetch-deadline.mjs';
+import { normalizeDoi } from './citation-verification.mjs';
 import { apiUrl } from './api-url.js';
 import { buildScholarlyQuery } from './scholarly-query.mjs';
 import { discoveryGatewayError } from './discovery-gateway-error.mjs';
@@ -375,6 +376,27 @@ export async function searchEuropePMC(query, limit = 5, strictOptions = {}) {
   } catch (error) {
     return emptyOrThrow(error, strictOptions);
   }
+}
+
+/**
+ * Abstracts for papers that arrived without one, from Europe PMC, keyed by DOI.
+ * Missing or unavailable abstracts are simply absent: this never blocks results.
+ */
+export async function fetchMissingAbstracts(papers, { signal = undefined } = {}) {
+  const dois = [...new Set((papers || []).filter(paper => !String(paper?.summary || '').trim())
+    .map(paper => normalizeDoi(paper?.doi)).filter(doi => doi && !/["\\\s,]/.test(doi)))].slice(0, 25);
+  if (!dois.length) return new Map();
+  const params = new URLSearchParams({ provider: 'europe_pmc', limit: String(dois.length), dois: dois.join(',') });
+  const response = await fetchWithTimeout(apiUrl(`/api/discovery?${params}`), { signal });
+  if (!response.ok) return new Map();
+  const wanted = new Set(dois);
+  const found = new Map();
+  for (const item of (await response.json())?.resultList?.result || []) {
+    const doi = normalizeDoi(item?.doi);
+    const summary = String(item?.abstractText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000);
+    if (wanted.has(doi) && summary) found.set(doi, summary);
+  }
+  return found;
 }
 
 export async function searchCrossref(query, limit = 5, sort = 'relevance', strictOptions = {}) {
