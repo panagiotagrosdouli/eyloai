@@ -1,8 +1,11 @@
 import SeeEylo from '@/components/eylo/SeeEylo';
 import SeeEyra from '@/components/eylo/SeeEyra';
 import ResearchQuestion from '@/components/eylo/ResearchQuestion';
+import { useNavigate } from 'react-router-dom';
 
 export default function EyloEyra() {
+  const navigate = useNavigate();
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#050810] px-6 py-12 text-white sm:py-16">
       <div className="pointer-events-none absolute -left-32 top-12 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
@@ -15,7 +18,7 @@ export default function EyloEyra() {
         </p>
         <section aria-labelledby="research-question-heading" className="mt-10 max-w-3xl">
           <p id="research-question-heading" className="mb-3 text-sm font-medium text-slate-300">Start with the question behind your research.</p>
-          <ResearchQuestion />
+          <ResearchQuestion onSubmit={(draft) => navigate(`/search?q=${encodeURIComponent(draft)}`)} />
         </section>
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           <SeeEylo />
