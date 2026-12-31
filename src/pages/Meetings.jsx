@@ -252,10 +252,10 @@ function PrivateMeetings({ ownerId }) {
   return (
     <div className="eylo-page">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="eylo-page-heading">Meetings</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Plan research discussions, capture agendas and save notes. Saving a plan does not send an invitation or confirm attendance.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Plan, call, keep the notes. Invitations are not sent automatically.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={startInstantCall} disabled={startingCall}
@@ -267,7 +267,7 @@ function PrivateMeetings({ ownerId }) {
             <Plus size={15} /> Schedule meeting
           </button>
         </div>
-      </div>
+      </header>
 
       <div className="relative mb-5 max-w-md">
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />

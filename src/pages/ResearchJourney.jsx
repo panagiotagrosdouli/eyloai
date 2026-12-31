@@ -109,7 +109,7 @@ function OwnedJourney({ ownerId }) {
       <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="eylo-eyebrow">Research workspace · Your evidence, your decisions</p>
         <h1 id="research-journey-title" className="eylo-page-heading mt-2">Research Journey</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">Follow one connected route from an initial research question to a written thesis. Your Library, project, review protocol and saved Notes remain canonical; this page does not generate findings, edit records or mark studies as verified.</p>
+        <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">From the first question to the thesis.</p>
       </header>
       <section aria-label="Research journey context" className="mb-8 rounded-2xl border border-border/70 bg-card/60 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">

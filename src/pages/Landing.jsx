@@ -62,7 +62,7 @@ const companyLinks = [
 const primary =
   "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl company-primary px-6 text-sm font-semibold text-white transition hover:bg-[var(--company-soft)]";
 const tag =
-  "text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--company-muted)]";
+  "text-sm font-medium text-[var(--company-muted)]";
 
 export default function Landing() {
   const navigate = useNavigate();

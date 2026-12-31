@@ -175,10 +175,7 @@ function OwnedOfflineWorkspace({ auth }) {
       <SkipToContent />
       <Link to="/tools">All tools</Link>
       <h1 id="main-content" tabIndex={-1} className="text-2xl font-bold">Offline</h1>
-      <p className="text-sm text-muted-foreground">
-        Encrypted, opt-in, read-only snapshots. The separate passphrase is never
-        stored. This cache is not a complete backup.
-      </p>
+      <p className="text-sm text-muted-foreground">Encrypted, read-only copies. Not a complete backup.</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {restoringOnlineAuth && <p role="status">Restoring the account. Offline controls will be ready when account checking finishes.</p>}

@@ -210,7 +210,7 @@ function OwnedEyloFiles({ ownerId }) {
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.18em] text-primary">Workspace storage</p>
           <h1 className="eylo-page-heading">EYLO Files</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Keep research documents in a private workspace, link them to projects, and retrieve earlier versions when needed.</p>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Your documents, with earlier versions.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to="/documents/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary"><Plus size={16} aria-hidden="true" />Create a document</Link>

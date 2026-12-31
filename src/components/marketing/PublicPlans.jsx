@@ -33,7 +33,7 @@ export default function PublicPlans({ standalone = false }) {
           role="note"
           className="mt-8 rounded-xl border border-[var(--company-border)] bg-[var(--company-soft)] px-5 py-4 text-sm leading-6 text-[var(--company-muted)]"
         >
-          "Plans are shown below. Checkout becomes available when the deployment billing configuration is enabled."
+          Online checkout is not open yet. Checkout becomes available when billing is enabled.
         </p>
         <div className="mt-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {PAID_PLAN_CATALOG.map((plan) => (

@@ -98,7 +98,7 @@
 
 .eylo-company :where(.bg-white, .bg-card),
 .premium-landing :where(.bg-white, .bg-card) {
-  background: var(--company-surface);
+  background-color: var(--company-surface);
 }
 
 /* Auth is the same product, not a separate visual world. */
@@ -171,4 +171,16 @@
   .premium-landing #ecosystem a.group:hover {
     transform: none;
   }
+}
+
+/* The hero search is a white field on navy in both themes. */
+.premium-landing .stage-hero .stage-search input {
+  background: transparent !important;
+  border: 0 !important;
+  color: #0a1a3d !important;
+}
+
+/* The EYRA identity artwork is drawn for a white card. */
+.premium-landing #how-it-works .bg-white {
+  background: #fff;
 }

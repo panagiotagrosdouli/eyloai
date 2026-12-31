@@ -189,3 +189,22 @@
   animation: none;
   opacity: .8;
 }
+
+/* The day and what is new for the question. */
+.day-grid { display: grid; gap: 2.75rem clamp(2rem, 5vw, 5rem); }
+@media (min-width: 60rem) { .day-grid:has(.day-new) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } }
+.day-list, .day-new ul { margin-top: 1.1rem; border-top: 2px solid hsl(var(--foreground)); }
+.day-list li, .day-new li { border-bottom: 1px solid hsl(var(--border)); padding-block: .9rem; }
+.day-list a { display: block; min-height: 2.75rem; padding-left: 1rem; border-left: 4px solid hsl(var(--border)); }
+.day-list li[data-when="today"] a { border-color: #24aaf3; }
+.day-list li[data-when="late"] a { border-color: #d64545; }
+.day-list .calm-title, .day-list .calm-kind { display: block; }
+.day-list a:hover .calm-title, .day-new a.calm-title:hover { text-decoration: underline; text-underline-offset: 4px; }
+.day-new a.calm-title { display: block; min-height: 2.75rem; line-height: 1.35; }
+.day-new > .calm-kind { margin-top: .4rem; }
+.day-new li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem 1rem; align-items: center; }
+.day-new li > :is(.calm-title, .calm-kind) { grid-column: 1 / -1; }
+.day-new a.calm-title { min-height: 0; padding-block: .6rem .1rem; }
+.day-new .paper-institution { margin: 0; }
+.day-add { display: flex; gap: 1.5rem; margin-top: 1rem; }
+.day-add a, .day-new .calm-link { display: inline-flex; align-items: center; }

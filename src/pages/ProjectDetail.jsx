@@ -11,6 +11,7 @@ import {
 import './project-detail-layout.css';
 import ProjectSources from '@/components/projects/ProjectSources';
 import ProjectMeetings from '@/components/meetings/ProjectMeetings';
+import ProjectLinkedWork from '@/components/projects/ProjectLinkedWork';
 import ProjectConflictRecovery from '@/components/projects/ProjectConflictRecovery';
 import RecordedProjectSignals from '@/components/projects/RecordedProjectSignals';
 import { projectEditableValues } from '@/lib/project-conflict-recovery.mjs';
@@ -690,6 +691,8 @@ Rules:
             })}
           </div>
 
+          <ProjectLinkedWork projectId={id} ownerId={ownerId} />
+
           {/* Goal */}
           <div>
             <label htmlFor="project-goal" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Goal</label>
@@ -724,8 +727,13 @@ Rules:
             />
           </div>
 
-          <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
-          <PatentSearchWorkspace key={`${ownerId}:${id}:patent-log`} />
+          <details className="border-y border-border">
+            <summary className="flex min-h-12 cursor-pointer items-center font-semibold">Startup idea and patent search</summary>
+            <div className="space-y-5 pb-5">
+              <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
+              <PatentSearchWorkspace key={`${ownerId}:${id}:patent-log`} />
+            </div>
+          </details>
 
           <div className="flex justify-end">
             <button onClick={saveProject} disabled={saving}

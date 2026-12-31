@@ -282,7 +282,7 @@ function OwnedCareers({ user, owner }) {
               <Briefcase size={13} aria-hidden="true" /> Research careers
             </p>
             <h1 className="mt-5 max-w-2xl  text-4xl leading-tight tracking-tight text-foreground sm:text-5xl">Your next role, connected to your research.</h1>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search research roles on EURAXESS, general roles in Europe and the UK, and remote jobs listed globally on Remotive. Location restrictions apply. CV matching stays in your browser; review every original posting.</p>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Research, European and remote jobs. Check each original posting.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {TOPICS.map(topic => <button key={topic} type="button" onClick={() => runSearch(topic)} className="min-h-10 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition hover:border-primary/40">{topic}</button>)}

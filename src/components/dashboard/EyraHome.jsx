@@ -8,6 +8,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import { buildContinueItems, buildProjectSteps, countLabel } from '@/lib/home/workspace-summary.mjs';
+import DayBoard, { NewPapers } from './DayBoard';
 import ResearchConvergence from './ResearchConvergence';
 import './calm-home.css';
 
@@ -102,10 +103,6 @@ export default function EyraHome({ onSearch }) {
   const firstSession = loaded && !profileError && unavailable.length === 0 && recentItems.length === 0 && (profile?.projects || []).length === 0;
 
   const openTasks = tasks.filter(task => task.status !== 'done');
-  const today = new Date();
-  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  const nextTask = openTasks.filter(task => task.due_date && task.due_date >= todayKey)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
 
   // Counts come only from loaded workspace rows.
   const known = (source, value) => (!loaded || profileError ? '' : hasSourceWarning(source) ? 'Source unavailable' : value);
@@ -193,6 +190,12 @@ export default function EyraHome({ onSearch }) {
           </section>
         ) : (
           <>
+            {loaded && !profileError && (
+              <div className="day-grid">
+                <DayBoard ownerId={ownerId} tasks={tasks} tasksAvailable={!hasSourceWarning('tasks')} />
+                {current && <NewPapers project={current} ownerId={ownerId} />}
+              </div>
+            )}
             {current ? (
               <section className="home-project" aria-labelledby="current-heading">
                 <div className="home-project-head">
@@ -209,7 +212,6 @@ export default function EyraHome({ onSearch }) {
                     </li>
                   ))}
                 </ol>
-                {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
               </section>
             ) : loaded && !profileError && !hasSourceWarning('projects') && (
               <section className="home-project is-empty">

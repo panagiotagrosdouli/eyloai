@@ -58,7 +58,7 @@ function OwnedPricing({ ownerId }) {
       <header className="mx-auto max-w-3xl rounded-2xl border border-border bg-card p-6 text-center sm:p-8">
         <p className="eylo-eyebrow">Plans & access</p>
         <h1 className="eylo-page-heading">Choose the right EYLO plan</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Select the workspace level that fits your research. Paid access is verified from the authenticated account entitlement.</p>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Pick the level that fits your research.</p>
         {billing && <p className="mt-3 text-xs text-muted-foreground">Current access: <span className="font-semibold uppercase text-primary">{billing.plan}</span> · {billing.billing_configured ? 'billing configured' : 'billing setup pending'}</p>}
       </header>
 

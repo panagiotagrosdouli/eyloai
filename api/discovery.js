@@ -95,7 +95,7 @@ function providerHeaders(provider) {
   return apiKey ? { 'x-api-key': apiKey } : {};
 }
 
-function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '') {
+function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '', since = '') {
   const email = contactEmail();
 
   if (provider === 'openalex_works') {
@@ -105,6 +105,7 @@ function buildProviderUrl(provider, query, limit, sort, page = 1, country = '', 
       page: String(page),
       sort: sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc',
     });
+    if (since) params.set('filter', `from_publication_date:${since},to_publication_date:${new Date().toISOString().slice(0, 10)}`);
     authorizeOpenAlex(params);
     return `https://api.openalex.org/works?${params}`;
   }
@@ -198,8 +199,8 @@ function abstractsUrl(dois) {
   return `https://www.ebi.ac.uk/europepmc/webservices/rest/search?${params}`;
 }
 
-function buildProviderUrls(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '') {
-  const primary = buildProviderUrl(provider, query, limit, sort, page, country, exactDoi, cursor);
+function buildProviderUrls(provider, query, limit, sort, page = 1, country = '', exactDoi = '', cursor = '', since = '') {
+  const primary = buildProviderUrl(provider, query, limit, sort, page, country, exactDoi, cursor, since);
   if (!primary) return [];
   // arXiv exposes the same Atom API on two first-party hosts. A transient
   // network failure at export.arxiv.org should not make a healthy source look
@@ -258,12 +259,14 @@ export default async function handler(request, response) {
 
   const cursor = request.query?.cursor ?? '';
   if (typeof cursor !== 'string' || cursor.length > 2048 || /[\x00-\x1f\x7f]/.test(cursor) || (cursor && provider !== 'europe_pmc')) return response.status(400).json({ error: 'Invalid provider cursor.' });
+  const since = request.query?.since ?? '';
+  if (since !== '' && (provider !== 'openalex_works' || typeof since !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(Date.parse(since)))) return response.status(400).json({ error: 'Since must be a date such as 2026-01-31.' });
   const providerQuery = dois.length ? '' : query;
-  const urls = dois.length ? [abstractsUrl(dois)] : buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor);
+  const urls = dois.length ? [abstractsUrl(dois)] : buildProviderUrls(provider, query, limit, sort, page, provider === 'openalex_authors' ? country : '', exactDoi, cursor, since);
   if (!urls.length) return response.status(400).json({ error: 'Provider configuration is invalid.' });
   const providerGapMs = providerMinimumGap(provider, query);
   const providerGroup = scholarlyProviderGroup(provider);
-  const cacheIdentity = [provider, providerQuery, limit, sort, page, country, exactDoi, cursor, ...(dois.length ? [[...dois].sort().join(',')] : [])];
+  const cacheIdentity = [provider, providerQuery, limit, sort, page, country, exactDoi, cursor, ...(dois.length ? [[...dois].sort().join(',')] : []), ...(since ? [`since:${since}`] : [])];
   const sharedCacheKey = scholarlyCacheKey('provider-result', cacheIdentity);
   const distributed = process.env.VERCEL === '1';
 

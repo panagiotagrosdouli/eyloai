@@ -695,7 +695,7 @@ function OwnedSettings({ ownerId }) {
       <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="eylo-eyebrow">Personal workspace</p>
         <h1 className="eylo-page-heading mt-2">Settings</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">Shape how EYLO, EYRA and your private workspace feel and respond to you.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">Make EYLO yours.</p>
       </header>
 
       {/* Mobile section picker */}

@@ -60,7 +60,11 @@ export function createPeerSdk({ client, name = 'Participant', peerConnection = g
         setScreenShareEnabled: enabled => this.setSource(Track.Source.ScreenShare, enabled),
         publishData: async (data, { topic = '' } = {}) => {
           const text = JSON.stringify({ topic, data: new TextDecoder().decode(data) });
-          for (const peer of this.peers.values()) if (peer.channel?.readyState === 'open') peer.channel.send(text);
+          for (const peer of this.peers.values()) {
+            if (peer.channel?.readyState === 'open') peer.channel.send(text);
+            // Someone who is still joining gets the message as soon as their line opens.
+            else if (peer.channel?.readyState === 'connecting' && peer.waiting.length < 100) peer.waiting.push(text);
+          }
         },
       });
     }
@@ -155,10 +159,11 @@ export function createPeerSdk({ client, name = 'Participant', peerConnection = g
     addPeer(id, remoteName) {
       const connection = new peerConnection({ iceServers: ICE_SERVERS });
       const participant = new Participant(id, String(remoteName || 'Participant').slice(0, 80));
-      const peer = { id, connection, participant, sources: new Set(), lanes: [], channel: null, timer: null };
+      const peer = { id, connection, participant, sources: new Set(), lanes: [], channel: null, waiting: [], timer: null };
       this.peers.set(id, peer);
       this.remoteParticipants.set(id, participant);
       peer.channel = connection.createDataChannel('eylo', { negotiated: true, id: 0 });
+      peer.channel.onopen = () => { for (const text of peer.waiting.splice(0)) peer.channel.send(text); };
       peer.channel.onmessage = event => {
         try {
           const { topic, data } = JSON.parse(event.data);

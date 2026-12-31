@@ -173,6 +173,8 @@ const AuthenticatedApp = () => {
           <Route path="/quiz-generator" element={<QuizGenerator />} />
           <Route path="/learn" element={<Learn />} />
           <Route path="/life" element={<Life />} />
+          <Route path="/tasks" element={<Navigate to="/life" replace />} />
+          <Route path="/eyra" element={<Navigate to="/home?eyra=open" replace />} />
           <Route path="/life/goals" element={<LifeGoals />} />
           <Route path="/study-planner" element={<StudyPlanner />} />
           <Route path="/habits" element={<Habits />} />

@@ -24,6 +24,9 @@ function isIndividualResearcherName(value) {
   return !/\b(?:network|committee|subcommittee|consortium|collaboration|association|society|foundation|task force|working group|initiative|programme|program|project|center|centre|institute|university|department|laboratory|research group)\b/i.test(name);
 }
 
+// Some indexes carry publication dates in the future; a "new" paper must already be out.
+const recentWorksFilter = since => `from_publication_date:${since},to_publication_date:${new Date().toISOString().slice(0, 10)}`;
+
 const nameWords = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [];
 
 // The author index also matches topic words against odd or alternative names, so
@@ -47,7 +50,7 @@ function normalizeOrcid(value) {
   return /^\d{4}-\d{4}-\d{4}-[\dX]{4}$/i.test(identifier) ? identifier.toUpperCase() : '';
 }
 
-function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '', cursor = '') {
+function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country = '', baseUrl = '', cursor = '', since = '') {
   const params = new URLSearchParams({
     provider,
     q: query,
@@ -59,6 +62,7 @@ function proxyUrl(provider, query, limit, sort = 'relevance', page = 1, country 
     if (provider === 'openalex_authors' && country) params.set('country', country);
   }
   if (provider === 'europe_pmc' && cursor) params.set('cursor', cursor);
+  if (provider === 'openalex_works' && since) params.set('since', since);
   const path = `/api/discovery?${params}`;
   return baseUrl ? new URL(path, baseUrl).toString() : path;
 }
@@ -82,6 +86,7 @@ async function fetchResearchSource(provider, query, limit, sort, directUrl, opti
         options.country || '',
         proxyBaseUrl,
         options.cursor || '',
+        options.since || '',
       ), options);
       if (!response.ok) {
         const gatewayError = await discoveryGatewayError(response);
@@ -130,7 +135,7 @@ function isScholarlyOpenAlexWork(work) {
 export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance', strictOptions = {}) {
   try {
     const sortValue = sort === 'recent' ? 'publication_date:desc' : 'relevance_score:desc';
-    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${OPENALEX_CONTACT}`;
+    const directUrl = `${OPENALEX_BASE}/works?search=${encodeURIComponent(query)}&per_page=${limit}&page=${strictOptions.page || 1}&sort=${sortValue}${strictOptions.since ? `&filter=${recentWorksFilter(strictOptions.since)}` : ''}${OPENALEX_CONTACT}`;
     const res = await fetchResearchSource('openalex_works', query, limit, sort, directUrl, strictOptions);
     if (!res.ok) throw new Error(`OpenAlex request failed: ${res.status}`);
     const data = await res.json();

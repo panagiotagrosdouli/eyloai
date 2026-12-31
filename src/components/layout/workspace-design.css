@@ -173,3 +173,12 @@
     transform: none;
   }
 }
+
+/* The way back starts where the page starts. */
+.eylo-app-canvas.eylo-editorial-shell .premium-main > :is(.eylo-breadcrumb-bar, .thread-bar) { max-width: 92rem; }
+
+/* The page name is enough: no small capitals announcing it. */
+.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) :is(p, span)[class*="uppercase"]:has(~ h1),
+.eylo-editorial-shell .premium-main > :not(.calm-home) > :first-child .eylo-eyebrow,
+.eylo-editorial-shell .eylo-tools-eyebrow,
+.eylo-editorial-shell .eylo-tool-card .eylo-tool-category { display: none; }

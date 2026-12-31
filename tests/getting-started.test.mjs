@@ -5,7 +5,7 @@ const source = path => readFileSync(new URL('../src/'+path,import.meta.url),'utf
 test('getting started is public and independent of AI and sign-in',()=>{
  const app=source('App.jsx'),start=source('pages/GettingStarted.jsx');
  assert.match(app,/path="\/start" element=\{<GettingStarted \/>}/);
- assert.match(start,/You do not need research or technical experience/);
+ assert.match(start,/Start with a question/);
  for(const route of ['/discover','/academics','/careers','/projects','/library','/company']) {
    assert.ok(start.includes("path:'"+route+"'") || start.includes('to="'+route+'"'),route);
  }
