@@ -122,6 +122,7 @@ export async function searchOpenAlexWorks(query, limit = 10, sort = 'relevance',
       pmcid: String(w.pmcid || w.ids?.pmcid || w.ids?.pmc || '').match(/PMC\d+/i)?.[0]?.toUpperCase() || '',
       title: w.title || 'Untitled',
       authors: (w.authorships || []).slice(0, 4).map(a => a.author?.display_name).filter(Boolean).join(', '),
+      ...(w.authorships?.[0]?.institutions?.[0]?.ror ? { lead_institution: { name: String(w.authorships[0].institutions[0].display_name || '').slice(0, 180), ror: w.authorships[0].institutions[0].ror } } : {}),
       author_ids: (w.authorships || []).map(a => a.author?.id).filter(Boolean),
       authorships: (w.authorships || []).slice(0, 50).flatMap(authorship => {
         const authorId = String(authorship.author?.id || '');

@@ -11,3 +11,15 @@
 .researcher-avatar { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; overflow: hidden; border-radius: 50%; background: #1457d9; color: #fff; font: 700 1rem/1 'Commissioner Variable', Inter, sans-serif; }
 .researcher-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .researcher-avatar:focus-visible { outline: 3px solid #24aaf3; outline-offset: 2px; }
+.campus-logo { background: #fff; }
+.campus-photo.campus-logo { border: 1px solid hsl(var(--border)); }
+.campus-photo.campus-logo > img { padding: 1.25rem 2rem 2.25rem; object-fit: contain; }
+.paper-institution { display: flex; align-items: center; gap: .65rem; margin-top: .75rem; color: hsl(var(--foreground)); font-size: .875rem; font-weight: 500; }
+.paper-institution > a { flex: none; width: 4rem; height: 2.75rem; overflow: hidden; border-radius: .5rem; }
+.paper-institution > a:focus-visible { outline: 3px solid #24aaf3; outline-offset: 2px; }
+.paper-institution img { width: 100%; height: 100%; object-fit: cover; }
+.paper-institution .campus-logo { border: 1px solid hsl(var(--border)); }
+.paper-institution .campus-logo img { padding: .2rem; object-fit: contain; }
+.employer-logo { flex: none; width: 3.5rem; height: 3.5rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: #fff; object-fit: contain; }
+.researcher-photo .campus-photo > .photo-credit { top: .4rem; bottom: auto; }
+.researcher-photo > .photo-credit { white-space: nowrap; }

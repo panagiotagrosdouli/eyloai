@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { commonsPhoto, findCampus, findPortrait, normalizeRor } from '../src/lib/research-images.mjs';
+import { commonsPhoto, findCampus, findPortrait, jobLogo, normalizeRor } from '../src/lib/research-images.mjs';
 
 test('only Wikimedia Commons image files become photographs, with a page for credit', () => {
   const photo = commonsPhoto('https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/Universit%C3%A4t%20von%20Athen.jpg', 500);
@@ -34,4 +34,21 @@ test('people are matched by ORCID in one request, and failures are asked again l
     await findCampus('04gnjpq42');
     assert.equal(queries.length, 3);
   } finally { globalThis.fetch = previous; }
+});
+
+test('a university without a photograph shows its own logo, and jobs show the employer logo', async () => {
+  const previous = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ results: { bindings: [
+    { id: { value: '03cx6bg69' }, image: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/Hall.jpg' }, logo: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/Hall%20logo.svg' } },
+    { id: { value: '021nxhr62' }, logo: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/Mark.svg' } },
+  ] } });
+  try {
+    const [hall, mark] = await Promise.all([findCampus('03cx6bg69'), findCampus('021nxhr62')]);
+    assert.match(hall.src, /Hall\.jpg/);
+    assert.equal(hall.logo, undefined);
+    assert.match(mark.src, /Mark\.svg/);
+    assert.equal(mark.logo, true);
+  } finally { globalThis.fetch = previous; }
+  assert.equal(jobLogo('remotive-2091220'), 'https://remotive.com/job/2091220/logo');
+  assert.equal(jobLogo('euraxess-12'), '');
 });

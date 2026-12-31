@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { commonsPhoto, findCampus, findPortrait, normalizeRor } from '@/lib/research-images.mjs';
+import { commonsPhoto, findCampus, findPortrait, jobLogo, normalizeRor } from '@/lib/research-images.mjs';
 import './research-photos.css';
 
 function usePhoto(find, id) {
@@ -24,11 +24,30 @@ export function CampusPhoto({ name, ror, imageUrl = '' }) {
   const [failed, setFailed] = useState(false);
   const photo = failed ? null : own || found;
   return (
-    <div className="campus-photo">
+    <div className={photo?.logo ? 'campus-photo campus-logo' : 'campus-photo'}>
       {photo && <img src={photo.src} alt={name} loading="lazy" decoding="async" onError={() => { setFailed(true); drop(); }} />}
       {photo && <Credit photo={photo} of={name} />}
     </div>
   );
+}
+
+/** Where a paper comes from: the first author's institution, with its picture. */
+export function PaperInstitution({ institution }) {
+  const [photo, drop] = usePhoto(findCampus, normalizeRor(institution?.ror));
+  if (!institution?.name) return null;
+  return (
+    <p className="paper-institution">
+      {photo && <a className={photo.logo ? 'campus-logo' : undefined} href={photo.page} target="_blank" rel="noopener noreferrer" title="Photo: Wikimedia Commons" aria-label={`Photo of ${institution.name}: author and licence on Wikimedia Commons`}><img src={photo.src} alt="" loading="lazy" decoding="async" onError={drop} /></a>}
+      <span>{institution.name}</span>
+    </p>
+  );
+}
+
+/** The employer's own logo, when its listing carries one. */
+export function EmployerLogo({ item }) {
+  const [failed, setFailed] = useState(false);
+  const src = jobLogo(item.id);
+  return src && !failed ? <img className="employer-logo" src={src} alt="" width="56" height="56" loading="lazy" decoding="async" onError={() => setFailed(true)} /> : null;
 }
 
 const initialsOf = name => String(name || '?').trim().split(/\s+/).filter((_, index, all) => index === 0 || index === all.length - 1).map(part => part[0]?.toUpperCase()).join('');

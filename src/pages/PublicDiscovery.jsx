@@ -1,4 +1,4 @@
-import { CampusPhoto, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
+import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import SkipToContent from '@/components/SkipToContent';
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
@@ -48,6 +48,7 @@ function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
       </div>
       <h3 className="premium-public-paper-title font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
       <p className="mt-2 text-xs text-muted-foreground">{paper.authors || 'Authors unavailable'}</p>
+      <PaperInstitution institution={paper.lead_institution} />
       {(paper.is_retracted === true || paper.publication_status === 'retracted') && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">Retracted publication — do not rely on its findings as valid evidence. Consult the original source for the retraction notice.</p>}
       {(paper.year_conflict === true || paper.publication_date_conflict === true) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Publication dates differ across scholarly sources. Check the original records before using the date in a citation or evidence review.</p>}
       {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}

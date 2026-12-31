@@ -1,4 +1,4 @@
-import { CampusPhoto, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
+import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import { discoveryHistoryFields, matchesDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
@@ -1192,7 +1192,8 @@ function PaperCard({ paper, onSave, projectId, rank, saved = false }) {
           {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
           {paper.identity_warning && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
           {paper.metadata_conflict && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Provider titles conflict for this record identity. Check the original records before relying on them.</p>}
-          {paper.summary && <p className="text-xs text-muted-foreground/80 leading-relaxed line-clamp-2">{paper.summary}</p>}
+          <PaperInstitution institution={paper.lead_institution} />
+          {paper.summary && <p className="mt-2 text-xs text-muted-foreground/80 leading-relaxed line-clamp-2">{paper.summary}</p>}
           <PaperSummary paper={paper} projectId={projectId} />
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(paper.title || '')}`)} className="mt-2 text-[11px] font-medium text-muted-foreground hover:text-primary">Find similar papers</button>
         </div>
