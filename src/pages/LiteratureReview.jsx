@@ -357,11 +357,7 @@ function OwnedLiteratureReview({ user }) {
       <header className="mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">Research methods · Human-reviewed</p>
         <h1 className="mt-2 eylo-page-heading">Literature Review Protocol</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-          Document a reproducible search and screen publications from your private Library.
-          Decisions and criteria are researcher-authored; EYLO does not infer study outcomes,
-          verify full texts, or claim PRISMA compliance from this form.
-        </p>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">Record your search and your decisions. EYLO does not certify PRISMA compliance.</p>
       </header>
 
       {loading && <p role="status" className="py-8 text-sm text-muted-foreground">Loading your private research workspaces…</p>}

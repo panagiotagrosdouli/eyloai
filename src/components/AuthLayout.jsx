@@ -3,10 +3,9 @@ import "@/pages/landing.css";
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import EvidenceConvergence from "@/components/marketing/EvidenceConvergence";
+import EvidenceSheet from "@/components/marketing/EvidenceSheet";
 import "./auth-stage.css";
 import BrandLogo from "@/components/brand/BrandLogo";
-import ProductIdentityRail from "@/components/marketing/ProductIdentityRail";
 
 export default function AuthLayout({
   icon: Icon,
@@ -20,12 +19,7 @@ export default function AuthLayout({
       <div className="auth-stage">
         <aside className="auth-stage-aside" aria-label="About EYLO">
           <h2>Your research keeps its thread.</h2>
-          <p>Explore evidence, organize your work and return to your research context.</p>
-          <EvidenceConvergence
-            label="Five scholarly indexes feed EYRA, which leads to your project"
-            project="Your project"
-            caption="Discovery searches public scholarly indexes. EYRA helps you reason about what you keep."
-          />
+          <EvidenceSheet copy={text => text} />
         </aside>
         <section className="auth-stage-main px-5 py-6 sm:px-10">
         <div className="eylo-auth-header eylo-auth-topbar flex items-center justify-between">
@@ -73,7 +67,6 @@ export default function AuthLayout({
             )}
           </div>
         </div>
-        <ProductIdentityRail compact />
         </section>
       </div>
     </main>

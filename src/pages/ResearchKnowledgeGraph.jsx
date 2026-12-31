@@ -254,7 +254,7 @@ function PrivateResearchKnowledgeGraph({ ownerId }) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Research workspace</p>
           <h1 id="knowledge-graph-title" className="eylo-page-heading mt-2">Knowledge Graph</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Connect saved publications, researchers, projects, Notes, tasks, private file metadata and saved funding opportunities. Inspect the recorded source or workspace link behind each relationship.</p>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">How your papers, people and notes connect.</p>
         </div>
         <button type="button" onClick={loadGraph} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary/30 disabled:opacity-50">
           <RefreshCw size={15} aria-hidden="true" className={loading ? 'animate-spin' : ''} /> Refresh graph

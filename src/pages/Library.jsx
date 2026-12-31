@@ -299,9 +299,8 @@ export default function Library() {
     <div className="eylo-page premium-library-page">
       {/* Header */}
       <header className="premium-library-header mb-8 rounded-2xl border border-border bg-card p-5 sm:p-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
         <h1 className="eylo-page-heading">Library</h1>
-        <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Saved literature, researchers and opportunities.</p>
+        <p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">Everything you saved.</p>
       </header>
 
       <section aria-label="Library context" className="premium-library-context mb-6 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex sm:items-end sm:justify-between sm:gap-4">
@@ -337,27 +336,6 @@ export default function Library() {
           </button>
         </div>
       )}
-
-      {/* Counts describe loaded records, not an unmeasured library total. */}
-      {!focusedPaperId && <><p className="mb-2 text-xs text-muted-foreground">Loaded records in this view</p>
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          { key: 'papers', label: 'Saved Papers', value: counts.papers, icon: FileText, color: 'text-primary bg-primary/10' },
-          { key: 'researchers', label: 'Researchers', value: counts.researchers, icon: Users, color: 'text-accent bg-accent/10' },
-          { key: 'opportunities', label: 'Opportunities', value: counts.opportunities, icon: Award, color: 'text-chart-3 bg-chart-3/10' },
-        ].map(s => {
-          const Icon = s.icon;
-          return (
-            <div key={s.label} className="premium-library-metric p-4 rounded-xl border border-border bg-card text-center">
-              <div className={`w-8 h-8 rounded-lg ${s.color} flex items-center justify-center mx-auto mb-2`}>
-                <Icon size={14} />
-              </div>
-              <div className="font-bold text-xl font-heading">{loading || failedCollections.includes(s.key) ? '—' : `${s.value}${hasMore[s.key] ? '+' : ''}`}</div>
-              <div className="text-xs text-muted-foreground">{s.label}</div>
-            </div>
-          );
-        })}
-      </div></>}
 
       {/* Search */}
       {!focusedPaperId && <>
@@ -409,7 +387,7 @@ export default function Library() {
           {/* Papers */}
           {tab === 'papers' && (
             <div className="space-y-3">
-              {user?.id && !projectId && !focusedPaperId && <ReferenceImportPreview key={scopeKey} />}
+              {user?.id && !projectId && !focusedPaperId && <details className="mb-4 border-y border-border"><summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Bring references from Zotero or RIS</summary><ReferenceImportPreview key={scopeKey} /></details>}
               {!failedCollections.includes('papers') && filteredPapers.length > 0 && (
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3" aria-label="Export saved publications">
                   <p className="text-xs leading-5 text-muted-foreground">

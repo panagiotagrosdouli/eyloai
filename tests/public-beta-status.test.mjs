@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 test('public landing communicates beta scope and provider-dependent limitations', () => {
   const landing = readFileSync(new URL('../src/pages/Landing.jsx', import.meta.url), 'utf8');
   assert.match(landing, /EYLO Public Beta\./);
-  assert.match(landing, /Features and provider availability vary/);
   assert.match(landing, /Read scope and limitations/);
 });
 

@@ -255,7 +255,7 @@ function PrivateMeetings({ ownerId }) {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="eylo-page-heading">Meetings</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Plan research discussions, capture agendas and save notes. Saving a plan does not send an invitation or confirm attendance.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Plan, call, keep the notes. Invitations are not sent automatically.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={startInstantCall} disabled={startingCall}

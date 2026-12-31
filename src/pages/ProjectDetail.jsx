@@ -5,12 +5,13 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import {
-  Sparkles, Save, Loader2, FileText, Users, Brain, Clock, Video,
+  Sparkles, Save, Loader2, FileText, Users, Brain, Clock,
   Target, RefreshCw, Award, ExternalLink
 } from 'lucide-react';
 import './project-detail-layout.css';
 import ProjectSources from '@/components/projects/ProjectSources';
 import ProjectMeetings from '@/components/meetings/ProjectMeetings';
+import ProjectLinkedWork from '@/components/projects/ProjectLinkedWork';
 import ProjectConflictRecovery from '@/components/projects/ProjectConflictRecovery';
 import RecordedProjectSignals from '@/components/projects/RecordedProjectSignals';
 import { projectEditableValues } from '@/lib/project-conflict-recovery.mjs';
@@ -668,28 +669,6 @@ Rules:
             <button onClick={() => setActiveTab('timeline')} className="min-h-10 shrink-0 rounded-lg border border-primary/25 px-3 text-sm font-semibold text-primary hover:bg-primary/10">{nextAction ? 'Open timeline' : 'Add a task'}</button>
           </div>
 
-          {/* Project Stats */}
-          <div className="premium-project-stats grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
-            {[
-              { label: 'Papers', value: savedPapers.length, icon: FileText, color: 'text-primary bg-primary/10' },
-              { label: 'Researchers', value: savedResearchers.length, icon: Users, color: 'text-accent bg-accent/10' },
-              { label: 'Funding', value: savedOpportunities.length, icon: Award, color: 'text-chart-3 bg-chart-3/10' },
-              { label: 'Meetings', value: meetings.length, icon: Video, color: 'text-green-400 bg-green-500/10' },
-              { label: 'Upcoming', value: upcomingMeetings.length, icon: Clock, color: 'text-primary bg-primary/10' },
-            ].map(s => {
-              const Icon = s.icon;
-              return (
-                <div key={s.label} className="rounded-2xl border border-border bg-card p-4">
-                  <div className={`w-7 h-7 rounded-lg ${s.color} flex items-center justify-center mb-2`}>
-                    <Icon size={13} />
-                  </div>
-                  <p className="text-xl font-bold font-heading">{s.value}</p>
-                  <p className="text-[10px] text-muted-foreground">{s.label}</p>
-                </div>
-              );
-            })}
-          </div>
-
           {/* Goal */}
           <div>
             <label htmlFor="project-goal" className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Goal</label>
@@ -724,8 +703,15 @@ Rules:
             />
           </div>
 
-          <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
-          <PatentSearchWorkspace key={`${ownerId}:${id}:patent-log`} />
+          <ProjectLinkedWork projectId={id} ownerId={ownerId} />
+
+          <details className="border-y border-border">
+            <summary className="flex min-h-12 cursor-pointer items-center font-semibold">Startup idea and patent search</summary>
+            <div className="space-y-5 pb-5">
+              <StartupBuilder project={project} editable={editing} onSaved={acceptProjectSave} />
+              <PatentSearchWorkspace key={`${ownerId}:${id}:patent-log`} />
+            </div>
+          </details>
 
           <div className="flex justify-end">
             <button onClick={saveProject} disabled={saving}

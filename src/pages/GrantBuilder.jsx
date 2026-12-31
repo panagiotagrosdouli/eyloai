@@ -310,7 +310,7 @@ Rules:
   return (
     <div className="eylo-page premium-grant-builder-page max-w-6xl">
       <header className="mb-10">
-        <p className="eylo-eyebrow">Funding workspace</p><h1 className="eylo-page-heading mt-2">Grant Builder</h1><p className="mt-2 text-sm text-muted-foreground">Prepare a source-aware working draft for a saved call. Use the project proposal writer for detailed, call-specific requirements and researcher-reviewed document exports.</p>{project && <Link to={`/projects/${encodeURIComponent(project.id)}`} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold">Open project proposal workspace</Link>}
+        <p className="eylo-eyebrow">Funding workspace</p><h1 className="eylo-page-heading mt-2">Grant Builder</h1><p className="mt-2 text-sm text-muted-foreground">A working draft for a saved call.</p>{project && <Link to={`/projects/${encodeURIComponent(project.id)}`} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold">Open project proposal workspace</Link>}
       </header>
 
       {opportunities.length === 0 || projects.length === 0 ? (

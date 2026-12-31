@@ -1,6 +1,7 @@
 import CalendarInterchange from '@/components/calendar/CalendarInterchange.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { datesInMonth } from '@/lib/home/day-board.mjs';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Save, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -38,6 +39,7 @@ function OwnedCalendar({ user }) {
   const [focusAttempt, setFocusAttempt] = useState(0);
   const [events, setEvents] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [dated, setDated] = useState({ tasks: [], meetings: [] });
   const [selected, setSelected] = useState(null);
   const [editor, setEditor] = useState(defaultEditor);
   const [baseline, setBaseline] = useState(defaultEditor);
@@ -48,7 +50,7 @@ function OwnedCalendar({ user }) {
   const [notice, setNotice] = useState('');
   const dirty = !equal(editor, baseline);
 
-  useWorkspaceSyncRefresh(user?.id, ['calendar_events', 'projects'], () => {
+  useWorkspaceSyncRefresh(user?.id, ['calendar_events', 'projects', 'life_tasks', 'meetings'], () => {
     if (dirty || saving) {
       setNotice('Workspace data changed in another tab. Your unsaved event remains here; reload before saving.');
       return;
@@ -60,15 +62,19 @@ function OwnedCalendar({ user }) {
     if (!ownerId || ownerId !== owner.current || operationRef.current || targetLoadingRef.current) return;
     const epoch = ++loadEpoch.current;
     setLoading(true); setError('');
-    const [eventResult, projectResult] = await Promise.allSettled([
+    const [eventResult, projectResult, taskResult, meetingResult] = await Promise.allSettled([
       base44.entities.CalendarEvent.list('-updated_date', 1000, ownerId),
       base44.entities.Project.list('-updated_date', 1000, ownerId),
+      base44.entities.LifeTask.list('-updated_date', 1000, ownerId),
+      base44.entities.Meeting.list('-date', 1000, ownerId),
     ]);
     if (ownerId !== owner.current || epoch !== loadEpoch.current) return;
     if (eventResult.status === 'fulfilled') setEvents(eventResult.value.sort((a, b) => a.start_at.localeCompare(b.start_at)));
     else setError('Calendar could not be loaded. Check your connection and retry.');
     if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
     else setNotice('Projects could not be loaded. Existing events remain available.');
+    setDated({ tasks: taskResult.status === 'fulfilled' ? taskResult.value : [], meetings: meetingResult.status === 'fulfilled' ? meetingResult.value : [] });
+    if (taskResult.status === 'rejected' || meetingResult.status === 'rejected') setNotice('Task deadlines or meetings could not be loaded. Your events are complete.');
     setLoading(false);
   };
 
@@ -78,13 +84,14 @@ function OwnedCalendar({ user }) {
     focusedEventRef.current = '';
     operationRef.current = null;
     setSaving(false);
-    setEvents([]); setProjects([]); setSelected(null); setEditor(defaultEditor()); setBaseline(defaultEditor());
+    setEvents([]); setProjects([]); setDated({ tasks: [], meetings: [] }); setSelected(null); setEditor(defaultEditor()); setBaseline(defaultEditor());
     setError(''); setNotice('');
     if (user?.id) void load(user.id); else setLoading(false);
     return () => { owner.current = null; loadEpoch.current += 1; operationRef.current = null; };
   }, [user?.id]);
 
   const monthEvents = useMemo(() => eventsForMonth(events, viewDate.getFullYear(), viewDate.getMonth()), [events, viewDate]);
+  const monthDates = useMemo(() => datesInMonth(dated, viewDate.getFullYear(), viewDate.getMonth()), [dated, viewDate]);
   const startMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1).getDay();
   const days = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
   const projectMap = useMemo(() => new Map(projects.map(project => [project.id, project])), [projects]);
@@ -202,7 +209,7 @@ function OwnedCalendar({ user }) {
   };
 
   return <div className="eylo-page premium-calendar-page max-w-7xl">
-    <header className="mb-10 flex flex-wrap items-start justify-between gap-4"><div><p className="eylo-eyebrow">Personal workspace</p><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Create private events, connect them to projects, and keep deadlines visible. Reminders are saved with each event; external calendar sync is not connected.</p></div><button type="button" onClick={create} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true"/>New event</button></header>
+    <header className="mb-10 flex flex-wrap items-start justify-between gap-4"><div><h1 className="eylo-page-heading">Calendar</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Events, deadlines and meetings together. External calendar sync is not connected.</p></div><button type="button" onClick={create} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true"/>New event</button></header>
     {error && <div role="alert" className="mb-4 flex justify-between gap-3 rounded-lg border border-destructive/30 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={saving || loading || loadingTarget} className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload</button></div>}
     {events.length >= 1000 && <p role="status" className="mb-4 text-xs text-muted-foreground">Showing up to 1,000 recently updated events. Calendar coverage may be incomplete.</p>}
     {loadingTarget && <p role="status" aria-live="polite" className="mb-4 text-sm text-muted-foreground">Opening requested event…</p>}
@@ -212,10 +219,12 @@ function OwnedCalendar({ user }) {
       <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm" aria-label="Monthly calendar">
         <div className="mb-4 flex items-center justify-between"><button type="button" aria-label="Previous month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><ChevronLeft size={17} aria-hidden="true"/></button><h2 className="font-semibold">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewDate)}</h2><button type="button" aria-label="Next month" onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-lg border border-border"><ChevronRight size={17} aria-hidden="true"/></button></div>
         <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => <div key={day} className="py-2">{day}</div>)}</div>
-        <div className="grid grid-cols-7 gap-1">{Array.from({ length: startMonth }, (_, i) => <span key={`empty-${i}`} aria-hidden="true"/>)}{Array.from({ length: days }, (_, i) => { const day = i + 1; const count = monthEvents.filter(event => eventOccursOnDay(event, viewDate.getFullYear(), viewDate.getMonth(), day)).length; return <button key={day} type="button" onClick={() => { const event = monthEvents.find(item => eventOccursOnDay(item, viewDate.getFullYear(), viewDate.getMonth(), day)); if (event) choose(event); }} aria-label={`${day}, ${count} events`} className={`min-h-14 rounded-xl border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${count ? 'border-primary/30 bg-primary/5 font-semibold text-primary' : 'border-transparent hover:border-border'}`}>{day}{count > 0 && <span className="block text-[10px]">{count} event{count === 1 ? '' : 's'}</span>}</button>; })}</div>
+        <div className="grid grid-cols-7 gap-1">{Array.from({ length: startMonth }, (_, i) => <span key={`empty-${i}`} aria-hidden="true"/>)}{Array.from({ length: days }, (_, i) => { const day = i + 1; const count = monthEvents.filter(event => eventOccursOnDay(event, viewDate.getFullYear(), viewDate.getMonth(), day)).length; const due = monthDates.filter(item => Number(item.day.slice(8)) === day).length; return <button key={day} type="button" onClick={() => { const event = monthEvents.find(item => eventOccursOnDay(item, viewDate.getFullYear(), viewDate.getMonth(), day)); if (event) choose(event); }} aria-label={`${day}, ${count} events${due ? `, ${due} due` : ''}`} className={`min-h-14 rounded-xl border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${count ? 'border-primary/30 bg-primary/5 font-semibold text-primary' : 'border-transparent hover:border-border'}`}>{day}{count > 0 && <span className="block text-[10px]">{count} event{count === 1 ? '' : 's'}</span>}{due > 0 && <span className="block text-[11px] text-foreground">{due} due</span>}</button>; })}</div>
         <CalendarInterchange events={monthEvents} owner={user.id} disabled={loading || saving || loadingTarget || Boolean(error)} />
         <h2 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold"><CalendarDays size={15} aria-hidden="true"/>Events this month ({monthEvents.length})</h2>
         {loading ? <p role="status" className="py-5 text-center text-sm text-muted-foreground">Loading events…</p> : monthEvents.length ? <ul className="space-y-2">{monthEvents.map(event => <li key={event.id}><button type="button" onClick={() => choose(event)} className={`w-full rounded-xl border p-3.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected?.id === event.id ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-secondary/50'}`}><span className="font-medium">{event.title}</span><span className="mt-1 block text-xs text-muted-foreground">{calendarEventLabel(event)} · {event.project_title || 'Personal'}</span></button></li>)}</ul> : <p className="py-5 text-center text-sm text-muted-foreground">No events in this month.</p>}
+        <h2 className="mb-3 mt-6 text-sm font-semibold">Deadlines and meetings this month ({monthDates.length})</h2>
+        {monthDates.length ? <ul className="border-t border-border">{monthDates.map(item => <li key={item.key} className="border-b border-border"><Link to={item.to} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 py-2 text-sm hover:underline"><span className={`min-w-0 break-words font-medium ${item.done ? 'text-muted-foreground line-through' : ''}`}>{item.title}</span><span className="text-muted-foreground">{[item.kind, Number(item.day.slice(8)), item.time].filter(Boolean).join(', ')}</span></Link></li>)}</ul> : !loading && <p className="text-sm text-muted-foreground">Tasks with a due date and planned meetings appear here by themselves.</p>}
       </section>
       <form onSubmit={save} className="space-y-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold">{selected ? 'Edit event' : 'New event'}</h2>

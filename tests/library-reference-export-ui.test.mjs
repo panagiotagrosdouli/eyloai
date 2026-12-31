@@ -31,12 +31,10 @@ test('focused publication view cannot be hidden by an earlier query or another c
   assert.match(source, /setSearchTerm\(focusedPaperId \? '' : searchParams\.get\('q'\) \|\| ''\)/);
   assert.match(source, /const filteredPapers = focusedPaperId\s*\? withinProject\(papers\)\.filter\(paper => String\(paper\.id\) === focusedPaperId\)/);
   assert.match(source, /if \(focusedPaperId\) \{ allParams\.delete\('q'\); allParams\.delete\('tab'\); \}/);
-  assert.match(source, /!focusedPaperId && <><p[^>]*>Loaded records in this view<\/p>/);
   assert.match(source, /<\/div><\/>\}\s*\{loading \? \(/);
 });
 test('loaded Library counts are bounded and unavailable values are not invented', () => {
-  assert.match(source, /Loaded records in this view/);
-  assert.match(source, /hasMore\[s\.key\] \? '\+' : ''/);
+  assert.match(source, /hasMore\[t\.key\] \? '\+' : ''/);
   assert.match(source, /loading \|\| failedCollections\.includes\(t\.key\) \? '—'/);
   assert.match(source, /Number\.isFinite\(r\.works_count\)/);
   assert.match(source, /Number\.isFinite\(r\.citation_count\)/);

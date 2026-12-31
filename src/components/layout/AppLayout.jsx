@@ -13,7 +13,6 @@ import {
 import EyraCommandCenter from '@/components/eyra/EyraCommandCenter';
 import GlobalCommandCenter from '@/components/layout/GlobalCommandCenter';
 import WorkspaceBreadcrumbs from '@/components/layout/WorkspaceBreadcrumbs';
-import EvidenceThreadBar from '@/components/layout/EvidenceThreadBar';
 import BrandLogo from '@/components/brand/BrandLogo';
 import NotificationsBell from '@/components/monitoring/NotificationsBell';
 import ServiceStatus from '@/components/system/ServiceStatus';
@@ -328,7 +327,7 @@ export default function AppLayout() {
       {signOutError && <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">{signOutError}</p>}
 
       {eyraEntryUnavailable && <div role="status" className="flex flex-wrap items-center justify-center gap-3 border-b border-border bg-card px-4 py-3 text-sm"><span>EYRA unavailable. Your workspace is still accessible.</span><Link to="/search" className="font-semibold text-primary underline">Explore research</Link><button type="button" onClick={() => setEyraEntryUnavailable(false)} aria-label="Dismiss EYRA availability message" className="min-h-11 rounded-lg border border-border px-3">Dismiss</button></div>}
-      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs />{!projectRoute && <EvidenceThreadBar />}<Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="premium-main relative z-10 min-h-[calc(100dvh-4.75rem)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0"><WorkspaceBreadcrumbs /><Outlet /></main>
       <GlobalCommandCenter open={commandOpen} aiAvailable={aiAvailable} onClose={selectedDestination => {
         setCommandOpen(false);
         if (selectedDestination) {

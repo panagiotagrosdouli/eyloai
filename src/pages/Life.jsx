@@ -310,9 +310,8 @@ function OwnedLife({ user }) {
     <div className="eylo-page max-w-7xl">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eylo-eyebrow">Personal organization</p>
           <h1 className="eylo-page-heading">Life</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Keep personal and research tasks together, with real due dates, priorities and project links.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">What needs doing, and when.</p>
         </div>
         <div className="flex flex-wrap gap-2"><Link to="/life/goals" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Goals & milestones</Link><Link to="/habits" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">Habits</Link><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-medium disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload saved tasks</button><button type="button" onClick={resetEditor} disabled={loading || saving || loadingTarget} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Plus size={16} aria-hidden="true" /> New task</button></div>
       </header>
@@ -326,7 +325,7 @@ function OwnedLife({ user }) {
         ].map(({ label, value, Icon }) => <div key={label} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={14} aria-hidden="true" />{label}</div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
 
-      <WorkloadOverview records={tasks} today={today} kind="life" unavailable={loading || Boolean(error)} />
+      <details className="mb-6 border-y border-border"><summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">Deadlines by week</summary><WorkloadOverview records={tasks} today={today} kind="life" unavailable={loading || Boolean(error)} /></details>
       {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={reload} disabled={loading || saving || loadingTarget} className="font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reload</button></div>}
       {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 

@@ -83,7 +83,7 @@ export default function MasterDevelopmentRoadmap() {
             <div>
               <p className="text-sm font-medium text-muted-foreground">EYLO · Manual progress tracker</p>
               <h1 id="roadmap-title" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Master development roadmap</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Mark a criterion only after you have reviewed and verified it. This checklist never reads GitHub status or marks work complete automatically.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">This list never reads GitHub status or marks work complete automatically.</p>
             </div>
           </div>
           <button type="button" onClick={resetProgress} disabled={completed.length === 0} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50">

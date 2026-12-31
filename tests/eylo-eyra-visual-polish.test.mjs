@@ -16,15 +16,12 @@ test('selected EYLO and EYRA brand assets are used with responsive sizing and ac
   assert.doesNotMatch(brand, /function ResearchMark\(/);
 });
 
-test('public and first-use surfaces explain EYLO and EYRA as one connected system', () => {
-  const identity = source('components/marketing/ProductIdentityRail.jsx');
+test('public and first-use surfaces show the same real studies instead of a product mock-up', () => {
   const landing = source('pages/Landing.jsx');
-  const auth = source('components/AuthLayout.jsx');
-  assert.match(identity, /Research workspace/);
-  assert.match(identity, /Research copilot/);
-  assert.match(identity, /publicWorkspaceHref\("\/home\?eyra=open"/);
-  assert.match(landing, /<ProductIdentityRail \/>/);
-  assert.match(auth, /<ProductIdentityRail compact \/>/);
+  assert.match(landing, /<EvidenceSheet copy=\{copy\} \/>/);
+  assert.match(landing, /<ResearchPath copy=\{copy\}/);
+  assert.match(source('components/AuthLayout.jsx'), /<EvidenceSheet /);
+  assert.match(source('components/dashboard/EyraHome.jsx'), /firstSession \? <EvidenceSheet /);
 });
 
 test('All tools is a plain link to the searchable directory, without pop-up menus', () => {

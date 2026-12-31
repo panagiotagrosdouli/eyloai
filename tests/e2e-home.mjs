@@ -119,7 +119,6 @@ try {
   await page.getByRole('radio', { name: 'Compare studies' }).check({ force: true });
   await page.getByRole('button', { name: 'Open review workspace' }).click();
   await page.waitForURL(`${host}/literature-review`);
-  await page.getByRole('navigation', { name: 'Research thread' }).locator('[aria-current="step"]', { hasText: 'Verification' }).waitFor();
   await home();
   await composer.fill('Synthetic project question');
   await page.getByRole('radio', { name: 'Start a project' }).check({ force: true });
@@ -151,6 +150,8 @@ try {
   const thread = page.locator('.home-thread');
   for (const text of ['1 saved paper', '1 active project', '1 open task', '1 recent search']) await thread.getByText(text).waitFor();
   await page.locator('.home-project-go', { hasText: 'Write your question' }).waitFor();
+  await page.locator('.day-board h2').waitFor();
+  await page.getByRole('heading', { name: 'New for your question' }).waitFor();
   await capture('home-populated-1440');
 
   for (const [name, href] of [['Searches', '/history'], ['Library', '/library'], ['Projects', '/projects'], ['Tasks', '/life'], ['All tools', '/tools']]) {

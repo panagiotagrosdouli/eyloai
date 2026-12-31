@@ -25,9 +25,6 @@
 .eylo-app-canvas .eylo-breadcrumb-bar .eylo-way-button { min-height: 2.75rem; padding-inline: 0; border: 0; background: transparent; color: hsl(var(--accent)); }
 .eylo-app-canvas .eylo-breadcrumb-bar .eylo-way-button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .eylo-app-canvas .eylo-breadcrumb-bar nav { flex: 1 1 12rem; }
-.thread-bar { scrollbar-width: none; }
-.thread-bar::-webkit-scrollbar { display: none; }
-@media (max-width: 63.99rem) { .thread-bar { display: none; } }
 
 /* Panels deeper in a page keep the navy; the first heading of a page becomes a full band. */
 .eylo-app-canvas.eylo-premium-shell :is(.premium-results-header, .premium-product-header, .premium-page-banner),
@@ -45,14 +42,13 @@
 .eylo-app-canvas main :is(h1, .eylo-page-heading) { font-family: 'Commissioner Variable', Inter, sans-serif; font-weight: 740; letter-spacing: -.03em; }
 .eylo-app-canvas .premium-mobile-nav { background: hsl(var(--background)); backdrop-filter: none; }
 
-/* Inner pages open on the same stage: trail, research thread and title are one navy band. */
-.eylo-app-canvas :is(.eylo-breadcrumb-bar, .thread-bar) {
+/* Inner pages open on the same stage: the way back and the title are one navy band. */
+.eylo-app-canvas .eylo-breadcrumb-bar {
   --foreground: 218 100% 98%; --muted-foreground: 220 47% 80%; --primary: 0 0% 100%; --accent: 201 90% 70%; --border: 221 46% 40%; --ring: 201 90% 66%;
   position: relative; z-index: 1; margin-bottom: 0; background: #0a1a3d; color: #f4f8ff;
   box-shadow: 0 0 0 100vmax #0a1a3d; clip-path: inset(0 -100vmax);
 }
 .eylo-app-canvas .eylo-breadcrumb-bar { padding-bottom: .6rem; }
-.eylo-app-canvas .thread-bar { padding-inline: 2rem; padding-bottom: .6rem; }
 
 /* One sheet per group: no shadows or tinted gradients stacked inside each other. */
 .eylo-app-canvas.eylo-premium-shell { --premium-elevation: none; }
@@ -61,4 +57,7 @@
 .eylo-app-canvas .eylo-breadcrumb-bar > a { box-shadow: none; }
 
 /* The public page's blue leads every action and selection on light pages. */
-:root.light:not(.a11y-high-contrast) .eylo-app-canvas .premium-main > :not(.calm-home, .eylo-breadcrumb-bar, .thread-bar) { --primary: 219 83% 46%; --ring: 219 83% 46%; }
+:root.light:not(.a11y-high-contrast) .eylo-app-canvas .premium-main > :not(.calm-home, .eylo-breadcrumb-bar) { --primary: 219 83% 46%; --ring: 219 83% 46%; }
+
+/* The way back starts where the page title starts. */
+.eylo-app-canvas .premium-main > .eylo-breadcrumb-bar { max-width: 92rem; }

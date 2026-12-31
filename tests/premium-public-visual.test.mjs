@@ -6,7 +6,7 @@ test('public discovery visual changes retain actual search, save and citation ac
   const ui = read('pages/PublicDiscovery.jsx');
   for (const marker of ['premium-public-search-form','premium-public-paper-list','premium-public-results-banner','runGuidedSearch','toggleSavedPaper','exportCitations','SourceRecordDetails']) assert.ok(ui.includes(marker),marker);
 });
-test('landing visual preview is explicitly illustrative and retains the original research search', () => {
+test('landing shows real work and retains the original research search', () => {
   const landing = read('pages/Landing.jsx');
-  for (const marker of ['stage-hero','premium-landing-preview','Interactive product walkthrough · illustrative','<LandingPreview />','landing-research-query','/register']) assert.ok(landing.includes(marker), marker);
+  for (const marker of ['stage-hero','<EvidenceSheet','<CampusStrip','landing-research-query','/register']) assert.ok(landing.includes(marker), marker);
 });

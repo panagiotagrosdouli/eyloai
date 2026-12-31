@@ -409,7 +409,7 @@ export default function PublicDiscovery() {
           <section className="premium-public-search mx-auto max-w-5xl py-8 text-center sm:py-12">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evidence discovery</p>
             <h1 className="mx-auto mt-3 max-w-4xl text-3xl font-bold leading-tight tracking-[-.055em] text-[var(--company-ink)] sm:text-5xl">Find evidence for a question.</h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Search source-linked publications, then open the original record and decide what to use.</p>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Every result opens its original record.</p>
             <div className="premium-public-search-form mx-auto mt-6 max-w-5xl text-left focus-within:border-primary/50"><GuidedSearch onSearch={runGuidedSearch} /></div>
             <EvidenceJourneyNav current="Find evidence" className="mt-6 text-left" />
             <div className="mx-auto mt-5 grid max-w-5xl gap-3 text-left sm:grid-cols-3" aria-label="EYLO academic search tools">

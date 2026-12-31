@@ -97,6 +97,9 @@ try {
   await context.route("https://fonts.googleapis.com/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/css", body: "" }),
   );
+  await context.route("https://commons.wikimedia.org/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="400"/>' }),
+  );
   await context.route("**/api/capabilities", (route) =>
     route.fulfill({
       status: 200,
@@ -169,11 +172,11 @@ try {
     }
   }
   for (const heading of [
-    "Find your next research connection.",
+    "Research has an address. See who did it, and where.",
+    "One question, followed to the end.",
+    "Things researchers say out loud.",
     "Explore the workspace",
-    "Evidence first. Researcher in control.",
     "Think further with EYRA.",
-    "For the global academic community.",
     "Make room for your next idea.",
   ])
     assert.ok(
@@ -193,7 +196,7 @@ try {
     ["Learning", "/register?from=%2Flearn"],
   ];
   for (const [title, destination] of productLinks) {
-    const link = ecosystem.getByRole("link", { name: new RegExp("^" + title + " ") });
+    const link = ecosystem.getByRole("link", { name: title, exact: true });
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), "/eyloai" + destination);
   }
@@ -210,32 +213,12 @@ try {
       href + " has a destination",
     );
   }
-  const discover = page.getByRole("tab", { name: "Discover", exact: true });
-  await discover.focus();
-  await page.keyboard.press("ArrowRight");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "Workspace", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Keep the thread." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("End");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "EYRA", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Think it through." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("Home");
-  assert.equal(await discover.getAttribute("aria-selected"), "true");
+  // The example is a record of a real search: every study opens its original.
+  const studies = page.locator(".evidence-sheet li");
+  assert.equal(await studies.count(), 3);
+  for (const href of await studies.locator(".sheet-title").evaluateAll((links) => links.map((link) => link.href)))
+    assert.match(href, /^https:\/\/doi\.org\/10\./);
+  assert.equal(await page.getByRole("link", { name: "Run this search yourself" }).getAttribute("href"), "/eyloai/discover?q=sleep%20and%20memory%20consolidation");
   const question = page
     .locator("summary")
     .filter({ hasText: "Can I explore before creating an account?" });
@@ -450,15 +433,12 @@ try {
       "false",
     );
     assert.equal(new URL(page.url()).hash, "#ecosystem");
-    for (const tab of ["Workspace", "EYRA", "Discover"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
-        ),
-        "preview " + tab + " fits " + width,
-      );
-    }
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      "landing fits " + width,
+    );
     if (width === 390) {
       await page
         .getByRole("button", { name: "Switch to night mode", exact: true })
@@ -529,7 +509,7 @@ try {
   await page.goto(`${base}#ecosystem`);
   await page
     .locator("#ecosystem")
-    .getByRole("link", { name: /^Workspace / })
+    .getByRole("link", { name: "Workspace", exact: true })
     .click();
   await page
     .getByRole("heading", {

@@ -4,7 +4,7 @@
 
 .eylo-editorial-shell {
   --eylo-editorial-ink: #102b49;
-  --eylo-editorial-paper: #f5f8fb;
+  --eylo-editorial-paper: #fbfcfe;
   --eylo-editorial-line: #d7e1ea;
   --eylo-editorial-radius: .95rem;
   --eylo-editorial-control: .7rem;
@@ -23,7 +23,7 @@
 }
 
 .eylo-editorial-shell .eylo-workspace-header {
-  background: var(--eylo-academic-navy, #0a1a3d) !important;
+  background: #0a1a3d !important;
   border-bottom: 1px solid rgb(255 255 255 / .12) !important;
   box-shadow: 0 8px 24px -24px rgb(3 17 38 / .8) !important;
 }
@@ -34,54 +34,10 @@
   letter-spacing: -.01em;
 }
 
-.eylo-editorial-shell .eylo-topnav-link[aria-current="page"],
-.eylo-editorial-shell .eylo-topnav-link[data-current="true"] {
-  background: rgb(255 255 255 / .13);
-  color: #fff;
-}
-
 .eylo-editorial-shell .premium-main > .eylo-page,
 .eylo-editorial-shell .premium-main > main.eylo-page {
   max-width: 92rem;
   padding-block: clamp(1.5rem, 3vw, 2.75rem);
-}
-
-/* Every product entry point uses the same quiet paper sheet. */
-.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)),
-.eylo-editorial-shell .premium-product-header,
-.eylo-editorial-shell .eylo-tools-hero,
-.eylo-editorial-shell .premium-results-header,
-.eylo-editorial-shell .premium-library-header,
-.eylo-editorial-shell .premium-projects-header,
-.eylo-editorial-shell .premium-page-banner,
-.eylo-editorial-shell .premium-eyra-header,
-.eylo-editorial-shell .premium-settings-page > header {
-  background: hsl(var(--card)) !important;
-  color: hsl(var(--foreground)) !important;
-  border: 1px solid hsl(var(--border) / .9) !important;
-  border-radius: var(--eylo-editorial-radius) !important;
-  box-shadow: 0 10px 28px -28px hsl(var(--foreground) / .45) !important;
-}
-
-.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) {
-  padding: clamp(1.25rem, 3vw, 2rem) !important;
-}
-
-.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) h1,
-.eylo-editorial-shell .premium-product-header h1,
-.eylo-editorial-shell .premium-results-header h1,
-.eylo-editorial-shell .premium-page-banner h1,
-.eylo-editorial-shell .premium-settings-page > header h1 {
-  color: hsl(var(--foreground)) !important;
-  font-size: clamp(2rem, 4vw, 3.2rem) !important;
-  line-height: 1.06;
-}
-
-.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) p,
-.eylo-editorial-shell .premium-product-header p,
-.eylo-editorial-shell .premium-results-header p,
-.eylo-editorial-shell .premium-page-banner p {
-  color: hsl(var(--muted-foreground)) !important;
 }
 
 /* Consistent surfaces: one border, one radius, one quiet elevation. */
@@ -110,7 +66,7 @@
 }
 
 .eylo-editorial-shell .eyra-gradient {
-  background-color: #1d5f91 !important;
+  background-color: #1457d9 !important;
 }
 
 .eylo-editorial-shell .premium-home-hero {
@@ -138,22 +94,13 @@
   box-shadow: 0 10px 22px -18px hsl(var(--primary) / .8);
 }
 
-.eylo-editorial-shell .eylo-breadcrumb-bar,
-.eylo-editorial-shell .thread-bar {
-  background: var(--eylo-academic-navy, #0a1a3d);
-  color: #edf5fd;
-}
+/* The page name is enough: no small capitals announcing it. */
+.eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) :is(p, span)[class*="uppercase"]:has(~ h1),
+.eylo-editorial-shell .eylo-tools-eyebrow { display: none; }
 
-.eylo-editorial-shell .eylo-breadcrumb-bar a,
-.eylo-editorial-shell .thread-bar a {
-  color: #c8dced;
-}
-
-.eylo-editorial-shell .eylo-breadcrumb-bar a:hover,
-.eylo-editorial-shell .thread-bar a:hover,
-.eylo-editorial-shell .thread-bar a[aria-current="step"] {
-  color: #fff;
-}
+/* A tool is a line of text with a name, not a badge inside a card inside a card. */
+.eylo-editorial-shell .eylo-tool-card { border-left-width: 1px; }
+.eylo-editorial-shell .eylo-tool-card .eylo-tool-category { display: none; }
 
 @media (max-width: 639px) {
   .eylo-editorial-shell .premium-main > .eylo-page,
@@ -161,9 +108,6 @@
     padding-block: 1.25rem;
   }
 
-  .eylo-editorial-shell .premium-main > :not(.calm-home, .premium-project-detail) > :first-child:is(header, .eylo-tools-hero, :has(> h1)) {
-    padding: 1.25rem !important;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

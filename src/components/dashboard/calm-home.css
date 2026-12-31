@@ -31,30 +31,6 @@
 .calm-note { font-size: .9rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }
 .home-stage .calm-note { flex: 1 1 16rem; color: #b4c4e4; }
 
-/* The owner's work flowing into the project. */
-.flow { min-width: 0; margin: 0; }
-.flow-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 9vw, 9rem) 7rem; align-items: center; }
-.flow li { display: flex; align-items: center; }
-.flow li p { font-size: 1.125rem; font-weight: 500; color: #dbe6ff; }
-.flow li a { display: block; width: 100%; min-width: 0; padding: .2rem .75rem .2rem 0; border-radius: .5rem; }
-.flow li a span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 600; color: #fff; }
-.flow li a:hover span { color: #7fd0ff; }
-.flow small { font-size: .85rem; color: #b4c4e4; }
-.flow svg { width: 100%; }
-.flow path { fill: none; vector-effect: non-scaling-stroke; }
-.flow-line { stroke: url(#flow-thread); stroke-width: 2; opacity: .55; }
-.flow-light { stroke: #d9f1ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .05 .95; stroke-dashoffset: 1; animation: flow-light 5s linear infinite; }
-.flow [data-active] .flow-line { opacity: 1; stroke-width: 4; }
-.flow-orb { display: grid; place-items: center; width: 7rem; height: 7rem; border-radius: 50%; background: #8b6cff2e; }
-.flow-orb img, .home-eyra img { width: 5.75rem; height: 5.75rem; clip-path: circle(44%); }
-.flow-project { position: relative; display: block; margin-top: 2.5rem; padding: 1.15rem 1.4rem; border-radius: 1rem; background: #1457d9; color: #fff; }
-.flow-project::before { content: ""; position: absolute; right: 3.4rem; bottom: 100%; width: 2px; height: calc(2.5rem + var(--flow-gap, 0px)); background: #8b6cff; }
-.flow-project small { color: #d9e6ff; }
-.flow-project span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.35rem; font-weight: 700; }
-.flow-project:hover { background: #0f47b5; }
-@keyframes flow-light { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .flow-light { animation: none; opacity: 0; } }
-
 /* Where everything lives, with real counts. */
 .home-thread { background: #24aaf3; color: #061d48; padding: 0 var(--wrap); }
 .home-thread ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
@@ -103,6 +79,7 @@
 /* EYRA keeps her violet from the public page. */
 .home-eyra { display: grid; gap: 2.5rem; padding: clamp(3rem, 6vw, 5.5rem) var(--wrap); background: #140a3d; color: #f6f3ff; }
 @media (min-width: 56rem) { .home-eyra { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 5rem; align-items: center; } }
+.home-eyra img { width: 5.75rem; height: 5.75rem; clip-path: circle(44%); }
 .home-eyra img { margin-left: -.35rem; }
 .eylo-app-canvas .calm-home .home-eyra h2 { margin: .75rem 0; font-size: clamp(2.25rem, 4.6vw, 4rem); line-height: 1.02; font-weight: 750; color: #fff; }
 .home-eyra p { margin-bottom: 1rem; font-size: 1.125rem; color: #c6bdea; }
@@ -117,75 +94,29 @@
 .home-caution { padding: 1.25rem var(--wrap); }
 
 @media (max-width: 40rem) {
-  .flow-project::before { height: calc(2.5rem + var(--flow-gap, 0px) + 16px); }
   .calm-search .calm-button { width: 100%; }
-  .flow-top { grid-template-columns: minmax(0, 1fr) 3.25rem 5rem; }
-  .flow-orb { width: 5rem; height: 5rem; } .flow-orb img { width: 4.4rem; height: 4.4rem; }
-  .flow-project::before { right: 2.4rem; }
   .home-thread ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-rows time { min-width: 0; text-align: left; }
 }
 
-/* Authenticated Home follows the same editorial system as every other
-   workspace route. Keep the navy research stage, but remove the old neon
-   ribbon and violet AI-promo treatment. */
-.eylo-editorial-shell .calm-home {
-  --stage: #102b49;
-  --wrap: max(1.25rem, calc((100% - 84rem) / 2));
-  background: var(--eylo-editorial-paper, #f5f8fb);
-}
+/* The day, written on the navy stage. */
+.day-board { min-width: 0; align-self: start; }
+.eylo-app-canvas .calm-home .day-board h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 700; color: #fff; }
+.day-board .calm-state, .day-board .calm-kind { color: #c3d3e8; }
+.day-board .calm-link { color: #9fd8fb; }
+.day-list { margin-top: 1rem; border-top: 2px solid #f4f8ff; }
+.day-list li { border-bottom: 1px solid rgb(255 255 255 / .2); padding-block: .85rem; }
+.day-list a { display: block; min-height: 2.75rem; padding-left: 1rem; border-left: 4px solid rgb(255 255 255 / .3); }
+.day-list li[data-when="today"] a { border-color: #24aaf3; }
+.day-list li[data-when="late"] a { border-color: #ffb84d; }
+.day-list .calm-title, .day-list .calm-kind { display: block; }
+.eylo-app-canvas .day-list .calm-title { color: #fff; }
+.day-list a:hover .calm-title, .day-new a.calm-title:hover { text-decoration: underline; text-underline-offset: 4px; }
+.day-add { display: flex; gap: 1.5rem; margin-top: 1rem; }
+.day-add a, .day-new .calm-link { display: inline-flex; align-items: center; }
 
-.eylo-editorial-shell .home-stage {
-  background: var(--stage);
-  padding-block: clamp(2.25rem, 5vw, 4rem);
-}
-
-.eylo-editorial-shell .home-thread {
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
-  border-block: 1px solid hsl(var(--border));
-}
-
-.eylo-editorial-shell .home-thread a:hover strong,
-.eylo-editorial-shell .home-thread a:focus-visible strong {
-  color: hsl(var(--primary));
-}
-
-.eylo-editorial-shell .home-body {
-  background: var(--eylo-editorial-paper, #f5f8fb);
-}
-
-.eylo-editorial-shell .home-eyra {
-  background: var(--stage);
-  color: #f4f8ff;
-  border-top: 1px solid rgb(255 255 255 / .08);
-}
-
-.eylo-editorial-shell .home-eyra li {
-  border-color: rgb(255 255 255 / .2);
-}
-
-.eylo-editorial-shell .home-eyra li:last-child {
-  border-bottom-color: rgb(255 255 255 / .2);
-}
-
-.eylo-editorial-shell .flow-orb {
-  background: rgb(135 195 232 / .16);
-}
-
-.eylo-editorial-shell .flow-project {
-  background: #1d5f91;
-}
-
-.eylo-editorial-shell .flow-project:hover {
-  background: #174e78;
-}
-
-.eylo-editorial-shell .flow-project::before {
-  background: #8fc5e8;
-}
-
-.eylo-editorial-shell .flow-light {
-  animation: none;
-  opacity: .8;
-}
+.day-new > .calm-kind { margin-top: .4rem; }
+.day-new ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0 2.5rem; margin-top: 1.1rem; }
+.day-new li { display: flex; flex-direction: column; align-items: start; gap: .5rem; border-top: 2px solid hsl(var(--foreground)); padding-block: 1rem 1.75rem; }
+.day-new li .calm-title { flex: none; min-height: 2.75rem; line-height: 1.35; }
+.day-new .paper-institution { margin: .25rem 0; }

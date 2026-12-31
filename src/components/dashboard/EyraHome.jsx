@@ -8,7 +8,8 @@ import { useCapabilities } from '@/lib/capabilities';
 import { useAuth } from '@/lib/AuthContext';
 import { visibleOwnerProfileState } from '@/lib/auth/owner-scoped-profile.mjs';
 import { buildContinueItems, buildProjectSteps, countLabel } from '@/lib/home/workspace-summary.mjs';
-import ResearchConvergence from './ResearchConvergence';
+import EvidenceSheet from '@/components/marketing/EvidenceSheet';
+import DayBoard, { NewPapers } from './DayBoard';
 import './calm-home.css';
 
 const HOME_PROFILE_TIMEOUT_MS = 12_000;
@@ -28,13 +29,13 @@ const EYRA_STARTERS = [
 // Each mode says what it really does and uses an existing destination.
 const MODES = [
   { id: 'evidence', label: 'Find evidence', action: 'Search evidence', needsText: true,
-    hint: 'Searches scholarly indexes and links to the original records.' },
+    hint: 'Links to the original records.' },
   { id: 'compare', label: 'Compare studies', action: 'Open review workspace',
-    hint: 'Compare papers you have saved, side by side. Text typed here is not carried over.' },
+    hint: 'Uses papers you have saved.' },
   { id: 'project', label: 'Start a project', action: 'Create project',
-    hint: 'Opens a new project with your question as its starting goal.' },
+    hint: 'Your question becomes its goal.' },
   { id: 'learn', label: 'Learn a topic', action: 'Explain with sources',
-    hint: 'Searches with explanations aimed at a student. Without a topic it opens your courses.' },
+    hint: 'Explained for a student.' },
 ];
 
 const counted = (count, one, many) => `${count} ${count === '1' ? one : many}`;
@@ -102,10 +103,6 @@ export default function EyraHome({ onSearch }) {
   const firstSession = loaded && !profileError && unavailable.length === 0 && recentItems.length === 0 && (profile?.projects || []).length === 0;
 
   const openTasks = tasks.filter(task => task.status !== 'done');
-  const today = new Date();
-  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  const nextTask = openTasks.filter(task => task.due_date && task.due_date >= todayKey)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
 
   // Counts come only from loaded workspace rows.
   const known = (source, value) => (!loaded || profileError ? '' : hasSourceWarning(source) ? 'Source unavailable' : value);
@@ -121,9 +118,6 @@ export default function EyraHome({ onSearch }) {
   const openEyra = () => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft: query } }));
 
   const askEyra = draft => window.dispatchEvent(new CustomEvent('eylo:open-eyra', { detail: { draft } }));
-  const flowProject = current
-    ? { kind: 'Your project', title: current.title || 'Untitled project', to: `/projects/${encodeURIComponent(current.id)}` }
-    : { kind: 'Next', title: 'Turn it into a project', to: '/projects?new=1' };
   const doneSteps = steps.filter(step => step.done).length;
 
   return (
@@ -157,7 +151,8 @@ export default function EyraHome({ onSearch }) {
             </form>
             {!eyraReady && !capabilitiesLoading && <p className="calm-note" role="status">EYRA is currently unavailable. Research search remains accessible.</p>}
           </div>
-          <ResearchConvergence items={recentItems} project={flowProject} />
+          {firstSession ? <EvidenceSheet copy={text => text} />
+            : loaded && !profileError && <DayBoard ownerId={ownerId} tasks={tasks} tasksAvailable={!hasSourceWarning('tasks')} />}
         </div>
       </section>
 
@@ -176,9 +171,9 @@ export default function EyraHome({ onSearch }) {
           <section className="home-start" aria-labelledby="start-heading">
             <h2 id="start-heading">Your first research thread</h2>
             <ol>
-              <li><strong>Ask a research question.</strong> Type one above, or borrow an example.</li>
-              <li><strong>Explore the evidence.</strong> Open the original records behind each result.</li>
-              <li><strong>Save the first source into a project.</strong> Your decisions and next actions then stay with it.</li>
+              <li><strong>Ask a question</strong></li>
+              <li><strong>Read what was found</strong></li>
+              <li><strong>Save it to a project</strong></li>
             </ol>
             <div className="home-start-actions">
               <button type="button" className="calm-button is-primary" onClick={() => document.getElementById('home-research-query')?.focus()}>Write my question</button>
@@ -209,7 +204,6 @@ export default function EyraHome({ onSearch }) {
                     </li>
                   ))}
                 </ol>
-                {nextTask && <p className="home-next">Next deadline: <Link to="/calendar">{nextTask.title}</Link>, <time dateTime={nextTask.due_date}>{nextTask.due_date}</time></p>}
               </section>
             ) : loaded && !profileError && !hasSourceWarning('projects') && (
               <section className="home-project is-empty">
@@ -222,6 +216,7 @@ export default function EyraHome({ onSearch }) {
                 </div>
               </section>
             )}
+            {current && <NewPapers project={current} ownerId={ownerId} />}
             <section className="home-continue" aria-labelledby="workspace-heading">
               <h2 id="workspace-heading">Continue your research</h2>
               {!loaded ? (
@@ -259,7 +254,6 @@ export default function EyraHome({ onSearch }) {
         <div>
           <img src={`${import.meta.env.BASE_URL}brand/eyra-runtime-orb.webp`} alt="" width="96" height="96" />
           <h2 id="home-eyra-title">Think it through with EYRA</h2>
-          <p>Start from one of these, then make it your own.</p>
           <Link to="/pricing">See what each plan includes</Link>
         </div>
         <ul>
@@ -268,7 +262,7 @@ export default function EyraHome({ onSearch }) {
           ))}
         </ul>
       </section>
-      <p className="calm-note home-caution">Check original papers before drawing conclusions. EYRA may be unavailable, and its suggestions need researcher review.</p>
+      <p className="calm-note home-caution">Check original papers before drawing conclusions. EYRA may be unavailable.</p>
     </main>
   );
 }

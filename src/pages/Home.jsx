@@ -119,7 +119,7 @@ function OwnedHome({ ownerId, searchOnly }) {
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">EYRA-assisted literature analysis</p>
             <h1 className="eylo-page-heading mt-2">Build your evidence base.</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Search scholarly work, set the scope, then follow the papers and researchers behind each result.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Search, set the scope, follow the papers.</p>
           </div>
           <Link to="/home" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:border-primary/30 hover:text-primary">
             <span aria-hidden="true">←</span> Workspace

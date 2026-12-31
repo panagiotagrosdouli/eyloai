@@ -228,7 +228,6 @@ function OwnedProjects({ user }) {
       {/* Header */}
       <header className="premium-projects-header mb-8 flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Research workspace</p>
           <h1 className="eylo-page-heading">Your projects</h1>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">Organize your research projects.</p>
         </div>
