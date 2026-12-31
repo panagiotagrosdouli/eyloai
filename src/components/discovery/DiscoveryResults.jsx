@@ -1,3 +1,4 @@
+import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import { discoveryHistoryFields, matchesDiscoveryHistory } from '@/lib/discovery-history.mjs';
 import { EyraOrb } from '@/components/brand/BrandLogo';
 import '@/components/layout/premium-research-surfaces.css';
@@ -985,6 +986,7 @@ export default function DiscoveryResults({ results, onNewSearch, historyStatus =
             <div className="grid gap-3 sm:grid-cols-2">
               {results.institutions.map((inst, i) => (
                 <div key={i} className="p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow">
+                  <div className="institution-photo"><CampusPhoto name={inst.name} ror={inst.ror} imageUrl={inst.image_url} /></div>
                   <div className="flex items-start justify-between">
                     <div>
                       <h4 className="font-semibold text-sm">{inst.name}</h4>
@@ -1190,7 +1192,8 @@ function PaperCard({ paper, onSave, projectId, rank, saved = false }) {
           {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
           {paper.identity_warning && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Bibliographic identity is incomplete. This record was kept separate and is not treated as a verified publication.</p>}
           {paper.metadata_conflict && <p className="mb-1 text-[10px] text-amber-700 dark:text-amber-300">Provider titles conflict for this record identity. Check the original records before relying on them.</p>}
-          {paper.summary && <p className="text-xs text-muted-foreground/80 leading-relaxed line-clamp-2">{paper.summary}</p>}
+          <PaperInstitution institution={paper.lead_institution} />
+          {paper.summary && <p className="mt-2 text-xs text-muted-foreground/80 leading-relaxed line-clamp-2">{paper.summary}</p>}
           <PaperSummary paper={paper} projectId={projectId} />
           <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(paper.title || '')}`)} className="mt-2 text-[11px] font-medium text-muted-foreground hover:text-primary">Find similar papers</button>
         </div>
@@ -1210,38 +1213,24 @@ function PaperCard({ paper, onSave, projectId, rank, saved = false }) {
 function ResearcherCard({ researcher, onSave }) {
   return (
     <div className="p-5 rounded-xl border border-border bg-card hover:border-primary/25 transition-colors card-glow">
+      <ResearcherPhoto person={researcher} />
       <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="relative mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary text-xs font-semibold text-foreground" aria-label={researcher.profile_photo_verified && researcher.profile_photo_url ? `${researcher.name} profile photograph` : `${researcher.name} initials avatar`}>
-            {String(researcher.name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('')}
-            {researcher.profile_photo_verified && /^https:\/\//i.test(researcher.profile_photo_url || '') && <img src={researcher.profile_photo_url} alt={`${researcher.name} profile`} loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover" />}
-          </div>
-          <h4 className="font-semibold text-sm text-foreground">{researcher.name}</h4>
-          <p className="text-xs text-muted-foreground mt-0.5">{researcher.institution}</p>
-          {researcher.biography && <p className="mt-2 text-xs leading-5 text-muted-foreground">{researcher.biography}</p>}
-          {researcher.orcid && <a href={`https://orcid.org/${encodeURIComponent(researcher.orcid)}`} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-primary underline">ORCID {researcher.orcid}</a>}
-          {researcher.country && <p className="text-[10px] text-muted-foreground/70">{researcher.country}</p>}
-          {researcher.research_areas && (
-            <p className="text-xs text-muted-foreground/70 mt-1.5 line-clamp-2">{researcher.research_areas}</p>
-          )}
-          {researcher.selected_publications?.length > 0 && <div className="mt-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Selected publications in this topic</p><ul className="mt-1 space-y-1">{researcher.selected_publications.map(paper => <li key={paper.id || paper.doi || paper.url} className="text-[11px] leading-4">{paper.url ? <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{paper.title}</a> : paper.title}{paper.year ? ` · ${paper.year}` : ''}</li>)}</ul></div>}
-          <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-            <span><BookOpen size={11} className="inline mr-1" />{(researcher.works_count || 0).toLocaleString()} works</span>
-            <span>{(researcher.citation_count || 0).toLocaleString()} citations</span>
-          </div>
-          <p className="text-[9px] text-muted-foreground/50 mt-2 flex items-center gap-1">
-            <ShieldCheck size={8} /> Source: OpenAlex · Recommended by EYRA
-          </p>
+        <div className="min-w-0">
+          <h4 className="text-base font-semibold text-foreground">{researcher.name}</h4>
+          <p className="mt-1 text-sm text-muted-foreground">{researcher.institution}{researcher.country && `, ${researcher.country}`}</p>
         </div>
-        <div className="flex flex-col gap-1 flex-shrink-0">
-          <button onClick={onSave} className="p-2 rounded-lg hover:bg-secondary transition-colors" title="Save">
-            <Bookmark size={13} className="text-muted-foreground" />
-          </button>
-          {researcher.profile_url && (
-            <SourceRecordDetails record={researcher} label="View researcher profile" />
-          )}
-        </div>
+        <button type="button" onClick={onSave} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border transition-colors hover:bg-secondary" title="Save researcher" aria-label={`Save ${researcher.name || 'researcher'} to Library`}>
+          <Bookmark size={18} aria-hidden="true" />
+        </button>
       </div>
+      {researcher.research_areas && <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{researcher.research_areas}</p>}
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        {typeof researcher.works_count === 'number' && <span>{researcher.works_count.toLocaleString()} works</span>}
+        {typeof researcher.citation_count === 'number' && <span>{researcher.citation_count.toLocaleString()} citations</span>}
+        {researcher.orcid && <a href={`https://orcid.org/${encodeURIComponent(researcher.orcid)}`} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">ORCID record</a>}
+      </p>
+      {researcher.selected_publications?.length > 0 && <div className="mt-3"><p className="text-sm font-semibold">Selected publications in this topic</p><ul className="mt-1 space-y-1">{researcher.selected_publications.map(paper => <li key={paper.id || paper.doi || paper.url} className="text-sm leading-5">{paper.url ? <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{paper.title}</a> : paper.title}{paper.year ? ` (${paper.year})` : ''}</li>)}</ul></div>}
+      {researcher.profile_url && <SourceRecordDetails record={researcher} label="Profile details and source" />}
     </div>
   );
 }

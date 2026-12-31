@@ -1,3 +1,4 @@
+import { ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import '@/components/layout/premium-research-surfaces.css';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useState, useEffect, useRef } from 'react';
@@ -475,6 +476,7 @@ export default function Library() {
                 : filteredResearchers.slice(0, visibleCount).map(r => (
                   <div key={r.id} className="p-5 rounded-xl border border-border bg-card hover:border-primary/30 card-glow transition-all group">
                     <div className="flex items-start justify-between gap-3">
+                      <ResearcherAvatar person={r} />
                       <div className="flex-1 min-w-0">
                         <h4 className="font-semibold text-sm text-foreground">{r.name}</h4>
                         <p className="text-xs text-muted-foreground mt-0.5">{r.institution}</p>

@@ -1,3 +1,4 @@
+import { ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import '@/components/layout/premium-research-surfaces.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
@@ -863,8 +864,13 @@ Rules:
           <div><h2 id="project-people-title" className="text-xl font-semibold">People</h2><p className="mt-1 text-sm text-muted-foreground">Researchers linked to this project.</p></div>
           {savedResearchers.length ? savedResearchers.map(person => (
             <article key={person.id} className="rounded-xl border border-border bg-card p-4 sm:p-5">
-              <h3 className="text-base font-semibold">{person.name}</h3>
-              {person.institution && <p className="mt-1 text-sm text-muted-foreground">{person.institution}</p>}
+              <div className="flex items-center gap-3">
+                <ResearcherAvatar person={person} />
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold">{person.name}</h3>
+                  {person.institution && <p className="mt-1 text-sm text-muted-foreground">{person.institution}</p>}
+                </div>
+              </div>
               {person.research_areas && <p className="mt-2 text-sm text-muted-foreground">{person.research_areas}</p>}
               {person.profile_url && <a href={person.profile_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm text-primary hover:underline">Open source profile <ExternalLink size={14} aria-hidden="true" /></a>}
             </article>

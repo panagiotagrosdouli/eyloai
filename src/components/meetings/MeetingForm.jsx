@@ -172,12 +172,12 @@ export default function MeetingForm({ projects = [], onSave, onCancel, initial =
           className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
       </div>
 
-      {/* Historical external meeting link */}
+      {/* The person's own call link */}
       <div>
-        <p className="mb-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-muted-foreground">This meeting can use EYLO's native, access-controlled video room. The media service must be configured before calls can connect. Existing external links remain available for historical plans.</p>
-        <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">Historical external meeting link (optional)</label>
-        <input type="url" value={form.meeting_link} onChange={e => set('meeting_link', e.target.value)}
-          placeholder="https://provider.example/meeting"
+        <label htmlFor="meeting-call-link" className="mb-1 block text-sm font-semibold text-foreground">Video call link (optional)</label>
+        <p id="meeting-call-link-help" className="mb-2 text-sm text-muted-foreground">Paste a link from Google Meet, Zoom or Teams. You can then open the call from this meeting.</p>
+        <input id="meeting-call-link" aria-describedby="meeting-call-link-help" type="url" value={form.meeting_link} onChange={e => set('meeting_link', e.target.value)}
+          placeholder="https://meet.google.com/…"
           className="w-full px-3 py-2 rounded-lg border border-border bg-secondary text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40" />
       </div>
 

@@ -1,3 +1,4 @@
+import { CampusPhoto, ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -309,7 +310,7 @@ Funding records are retrieved separately from an official source. Do not generat
                 {activeCategory === 'top_researchers' && (
                   report.researchers.length > 0 ? report.researchers.map((r, i) => (
                     <div key={i} className="flex items-start gap-4 p-4 rounded-xl border border-border bg-card">
-                      <div className="w-9 h-9 rounded-full eyra-gradient flex items-center justify-center flex-shrink-0 text-white text-xs font-bold">{i + 1}</div>
+                      <ResearcherAvatar person={r} />
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <p className="text-sm font-semibold text-foreground">{r.name}</p>
@@ -330,6 +331,7 @@ Funding records are retrieved separately from an official source. Do not generat
                 {activeCategory === 'leading_institutions' && (
                   report.institutions.length > 0 ? report.institutions.map((inst, i) => (
                     <div key={i} className="p-4 rounded-xl border border-border bg-card">
+                      <div className="institution-photo"><CampusPhoto name={inst.name} ror={inst.ror} imageUrl={inst.image_url} /></div>
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div>
                           <p className="text-sm font-semibold text-foreground">{inst.name}</p>

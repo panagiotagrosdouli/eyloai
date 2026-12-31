@@ -30,12 +30,42 @@ function setMeetingEnv({ livekit = true } = {}) {
   }
 }
 
-test('meeting API fails closed when LiveKit is not configured', async () => {
+test('without a media server, only an authorized person receives the direct-call topic', async () => {
   setMeetingEnv({ livekit: false });
-  const response = responseRecorder();
-  await handler({ method: 'POST', headers: {}, body: { action: 'start', meetingId: '123e4567-e89b-12d3-a456-426614174000' } }, response);
-  assert.equal(response.statusCode, 503);
-  assert.equal(response.body.code, 'LIVEKIT_NOT_CONFIGURED');
+  const previous = globalThis.fetch;
+  const meetingId = '123e4567-e89b-42d3-a456-426614174000';
+  const owner = '123e4567-e89b-42d3-a456-426614174001';
+  let user = owner;
+  let data = {};
+  globalThis.fetch = async (input, options = {}) => {
+    const url = String(input);
+    if (url.includes('/auth/v1/user')) return Response.json({ id: user, email: 'person@example.test' });
+    if (url.includes('/rest/v1/meeting_participants')) return Response.json([]);
+    if (options.method === 'PATCH') { data = JSON.parse(options.body).data; return new Response(null, { status: 204 }); }
+    return Response.json([{ id: meetingId, user_id: owner, data }]);
+  };
+  const call = async action => {
+    const response = responseRecorder();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer token' }, body: { action, meetingId } }, response);
+    return response;
+  };
+  try {
+    const first = await call('start');
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.body.transport, 'peer');
+    assert.match(first.body.token, /^eylo-meeting-[0-9a-f]{64}$/);
+    assert.equal(data.native_status, 'live');
+    assert.equal((await call('join')).body.token, first.body.token);
+    data = { ...data, livekit_started_at: '2027-01-01T00:00:00.000Z' };
+    assert.notEqual((await call('join')).body.token, first.body.token, 'a new start uses a new topic');
+    user = '123e4567-e89b-42d3-a456-426614174009';
+    const stranger = await call('join');
+    assert.equal(stranger.statusCode, 403);
+    assert.equal(stranger.body.token, undefined);
+    user = owner;
+    assert.deepEqual((await call('end')).body, { ended: true });
+    assert.equal(data.native_status, 'ended');
+  } finally { globalThis.fetch = previous; }
 });
 
 test('meeting API rejects unauthenticated users before reading meeting membership', async () => {

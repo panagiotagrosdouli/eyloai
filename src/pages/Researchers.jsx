@@ -1,3 +1,4 @@
+import { ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -13,7 +14,6 @@ import { extractCvText } from '@/lib/cv-extraction';
 import VoiceSearchButton from '@/components/discovery/VoiceSearchButton';
 import { normalizeResearcherSearchPlan } from '@/lib/researcher-query-plan.mjs';
 
-const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || '?';
 
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -466,72 +466,45 @@ Kind regards,
 
       {!loading && results.length > 0 && (
         <motion.div id="researcher-results" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <p className="text-xs text-muted-foreground mb-4">{results.length} named academic researchers found via OpenAlex. Professor rank and PhD supervision require university verification.</p>
+          <p className="text-xs text-muted-foreground mb-4">{results.length} named academic researchers found via OpenAlex. Professor rank and PhD supervision require university verification. Planning a discussion does not send an invitation.</p>
           <div className="grid gap-5 lg:grid-cols-2">
             {rankedResults.map(({ researcher: r, match }, i) => (
               <div key={r.id || i} className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm transition-colors hover:border-primary/30">
+                <ResearcherPhoto person={r} />
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-foreground" aria-hidden="true">{initials(r.name)}</div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-semibold text-sm text-foreground">{r.name}</h4>
-                    {match && <p className="mt-1 text-[11px] text-primary">{match.overlaps.length ? `Profile topic overlap: ${match.overlaps.join(', ')}` : 'No verified topic keyword overlap'}{match.countryMatch ? ' · Same country code' : ''}</p>}
-                    <p className="text-xs text-muted-foreground mt-0.5">{r.institution}</p>
-                    {r.biography && <p className="mt-2 text-xs leading-5 text-muted-foreground">{r.biography}</p>}
-                    {r.orcid && <a href={`https://orcid.org/${encodeURIComponent(r.orcid)}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11px] text-primary underline">ORCID {r.orcid}</a>}
-                    {r.country && <p className="text-[10px] text-muted-foreground/60 mt-0.5">{r.country}</p>}
-                    {r.research_areas && (
-                      <p className="text-xs text-muted-foreground/70 mt-2 line-clamp-2"><span className="font-medium">{r.research_topics_source || "OpenAlex research topics"}:</span> {r.research_areas}</p>
-                    )}
-                    {query.trim() && (() => {
-                      const terms = [...new Set(query.toLowerCase().match(/[a-zα-ωάέήίόύώϊϋΐΰ0-9]{3,}/gi) || [])];
-                      const topics = String(r.research_areas || '').toLowerCase();
-                      const matching = terms.filter(term => topics.includes(term));
-                      return (
-                        <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                          <span className="font-medium text-foreground">Topic fit:</span>{' '}
-                          {matching.length
-                            ? `The source lists topics sharing query terms: ${matching.slice(0, 4).join(', ')}. Check published work before considering supervision.`
-                            : 'No direct keyword overlap in the available OpenAlex topics. This does not rule out a research match; review publications.'}
-                        </p>
-                      );
-                    })()}
-                    <p className="mt-2 text-[11px] text-muted-foreground">Source: OpenAlex · PhD status unverified · No sourced portrait available</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {r.profile_url && <SourceRecordDetails record={r} label="View researcher profile" />}
-                      <button type="button" onClick={() => loadEvidence(r)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"><BookOpen size={13} aria-hidden="true" /> View actual publications</button>
-                      <button type="button" onClick={() => prepareOutreach(r)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"><Mail size={13} aria-hidden="true" /> Draft a message</button>
-                      <Link to={`/meetings?person=${encodeURIComponent(r.name || '')}&type=phd_supervision&topic=${encodeURIComponent(query.slice(0, 180))}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary"><CalendarDays size={13} aria-hidden="true" /> Plan a discussion</Link>
-                    </div>
-                    {(() => {
-                      const state = evidence[String(r.id || '').split('/').pop()];
-                      if (!state) return null;
-                      return <div className="mt-3 rounded-xl border border-border bg-background p-3">
-                        <p className="mb-2 text-xs font-semibold">Publications attributed to this OpenAlex author</p>
-                        {state.loading && <p className="text-xs text-muted-foreground">Loading scholarly evidence…</p>}
-                        {state.error && <p role="alert" className="text-xs text-destructive">{state.error} <button type="button" className="underline" onClick={() => loadEvidence(r)}>Retry</button></p>}
-                        {!state.loading && !state.error && state.papers.length === 0 && <p className="text-xs text-muted-foreground">No publications returned.</p>}
-                        {state.papers.map((p, index) => <SourceRecordDetails key={p.link || index} record={{...p, citation_count: p.citations}} url={p.link} label={p.title || "View publication details"} />)}
-                        <p className="mt-2 text-[11px] text-muted-foreground">Attribution is from OpenAlex. Check identity and publication relevance before contacting.</p>
-                      </div>;
-                    })()}
-                    <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Planning a discussion does not send an invitation. Contact details and identity must be verified independently.</p>
-                    <div className="flex items-center gap-4 mt-3 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <BookOpen size={11} />
-                        {(r.works_count || 0).toLocaleString()} works
-                      </span>
-                      <span>{(r.citation_count || 0).toLocaleString()} citations</span>
-                    </div>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold leading-snug text-foreground">{r.name}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{r.institution}{r.country && `, ${r.country}`}</p>
                   </div>
-                  <div className="flex flex-col gap-1 flex-shrink-0">
-                    <button type="button" onClick={() => saveResearcher(r)} className="rounded-lg p-2 transition-colors hover:bg-secondary" title="Save researcher" aria-label={`Save ${r.name || "researcher"} to Library`}>
-                      <Bookmark size={13} className="text-muted-foreground" />
-                    </button>
-                    {r.profile_url && (
-                      <SourceRecordDetails record={r} label="View profile details" />
-                    )}
-                  </div>
+                  <button type="button" onClick={() => saveResearcher(r)} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border transition-colors hover:bg-secondary" title="Save researcher" aria-label={`Save ${r.name || 'researcher'} to Library`}>
+                    <Bookmark size={18} aria-hidden="true" />
+                  </button>
                 </div>
+                {match && <p className="mt-3 text-sm text-primary">{match.overlaps.length ? `Shares topics with your profile: ${match.overlaps.join(', ')}` : 'No shared topic keywords with your profile'}{match.countryMatch ? ', same country' : ''}</p>}
+                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  {typeof r.works_count === 'number' && <span>{r.works_count.toLocaleString()} works</span>}
+                  {typeof r.citation_count === 'number' && <span>{r.citation_count.toLocaleString()} citations</span>}
+                  {typeof r.works_count !== 'number' && <span>Author of a publication matching your search</span>}
+                  {r.orcid && <a href={`https://orcid.org/${encodeURIComponent(r.orcid)}`} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">ORCID record</a>}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => loadEvidence(r)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"><BookOpen size={16} aria-hidden="true" /> See publications</button>
+                  <button type="button" onClick={() => prepareOutreach(r)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-secondary"><Mail size={16} aria-hidden="true" /> Draft a message</button>
+                  <Link to={`/meetings?person=${encodeURIComponent(r.name || '')}&type=phd_supervision&topic=${encodeURIComponent(query.slice(0, 180))}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-secondary"><CalendarDays size={16} aria-hidden="true" /> Plan a discussion</Link>
+                </div>
+                {(() => {
+                  const state = evidence[String(r.id || '').split('/').pop()];
+                  if (!state) return null;
+                  return <div className="mt-3 rounded-xl border border-border bg-background p-3">
+                    <p className="mb-2 text-xs font-semibold">Publications attributed to this OpenAlex author</p>
+                    {state.loading && <p className="text-xs text-muted-foreground">Loading scholarly evidence…</p>}
+                    {state.error && <p role="alert" className="text-xs text-destructive">{state.error} <button type="button" className="underline" onClick={() => loadEvidence(r)}>Retry</button></p>}
+                    {!state.loading && !state.error && state.papers.length === 0 && <p className="text-xs text-muted-foreground">No publications returned.</p>}
+                    {state.papers.map((p, index) => <SourceRecordDetails key={p.link || index} record={{...p, citation_count: p.citations}} url={p.link} label={p.title || "View publication details"} />)}
+                    <p className="mt-2 text-[11px] text-muted-foreground">Attribution is from OpenAlex. Check identity and publication relevance before contacting.</p>
+                  </div>;
+                })()}
+                {r.profile_url && <SourceRecordDetails record={r} label="Profile details and source" />}
               </div>
             ))}
           </div>
@@ -558,7 +531,7 @@ Kind regards,
       )}
 
       {!hasSearched && !loading && (
-        <p className="mt-8 max-w-xl text-sm leading-6 text-muted-foreground">Profiles show scholarly authors, not confirmed PhD candidates or collaborators. We display initials rather than inventing headshots. Open a source record to verify current affiliations and identity.</p>
+        <p className="mt-8 max-w-xl text-sm leading-6 text-muted-foreground">Profiles show scholarly authors, not confirmed PhD candidates or collaborators. Photos come from Wikimedia Commons and appear only for an exact ORCID match; everyone else is shown with initials. Open a source record to verify current affiliations and identity.</p>
       )}
       {industryLabs.length > 0 && (
         <section className="mb-6 rounded-2xl border border-border bg-card p-5" aria-label="Robotics industry research labs">

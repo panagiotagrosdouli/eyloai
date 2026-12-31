@@ -239,11 +239,13 @@ export default async function handler(request, response) {
     reservation = await reserveUsage(identity, usage);
     if (!reservation.allowed) {
       return response.status(429).json({
-        error: `The free plan includes ${usage.limit} EYRA AI actions per month. Upgrade to continue.`,
+        error: billingActive()
+          ? `The free plan includes ${usage.limit} EYRA AI actions per month. Upgrade to continue.`
+          : `You have used your ${usage.limit} EYRA answers for this month. They start again on the 1st.`,
         code: 'PLAN_LIMIT_REACHED',
         plan: usage.plan,
         usage: { used: reservation.used, limit: usage.limit, month: usage.month },
-        upgrade_url: '/pricing',
+        ...(billingActive() ? { upgrade_url: '/pricing' } : {}),
       });
     }
 

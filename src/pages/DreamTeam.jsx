@@ -1,3 +1,4 @@
+import { ResearcherAvatar } from '@/components/discovery/ResearchPhotos';
 import { downloadResearchReport } from '@/lib/research-report-export.mjs';
 import { normalizeTeamPlanningDraft } from '@/lib/team-planner-completeness.mjs';
 import { annotateTeamCandidates } from '@/lib/team-planner-topic-overlap.mjs';
@@ -400,7 +401,8 @@ Return project_summary, current_gaps, dream_team, hiring_sequence, consortium_pa
                   return <article key={researcherId}
                     className="rounded-xl border border-border bg-card p-3 hover:border-primary/30">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <ResearcherAvatar person={researcher} />
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-foreground">{researcher.name}</p>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">{researcher.institution}</p>
                         <p className="mt-1 text-[10px] text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>

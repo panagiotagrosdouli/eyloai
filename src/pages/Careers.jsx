@@ -1,3 +1,4 @@
+import { EmployerLogo } from '@/components/discovery/ResearchPhotos';
 import GoalMilestoneOverview from '@/components/learning/GoalMilestoneOverview.jsx';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -358,8 +359,13 @@ function OwnedCareers({ user, owner }) {
               {item.snapshot_is_stale && <p role="note" className="mt-3 rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">This listing comes from an old Remotive snapshot and may no longer be available. Verify it at the source.</p>}
               {item.review_flags?.length > 0 && <ul aria-label="Listing review flags" className="mt-3 space-y-2">{item.review_flags.map(flag => <li key={flag} role="note" className="rounded-lg border border-amber-500/30 bg-amber-50/60 p-3 text-xs text-amber-900">{REVIEW_FLAG_LABELS[flag] || 'Review this listing carefully against its original source.'}</li>)}</ul>}
               {item.published_at && <p className="mt-2 text-xs text-muted-foreground">Published {item.published_at.slice(0, 10)}</p>}
-              <h2 className="mt-3  text-xl leading-7 text-foreground">{item.title}</h2>
-              {item.organization && <p className="mt-1 text-sm font-medium text-muted-foreground">{item.organization}</p>}
+              <div className="mt-3 flex items-start gap-4">
+                <EmployerLogo item={item} />
+                <div className="min-w-0">
+                  <h2 className="text-xl leading-7 text-foreground">{item.title}</h2>
+                  {item.organization && <p className="mt-1 text-sm font-medium text-muted-foreground">{item.organization}</p>}
+                </div>
+              </div>
               {item.description && <p className="mt-3 line-clamp-4 text-sm leading-6 text-muted-foreground">{item.description}</p>}
               {item.match_terms?.length > 0 && <p className="mt-3 text-xs text-muted-foreground"><strong className="text-foreground">CV overlap:</strong> {item.match_terms.join(' · ')}</p>}
               {cvText && !item.match_terms?.length && <p className="mt-3 text-xs text-muted-foreground">No direct keyword overlap found in the listing text.</p>}

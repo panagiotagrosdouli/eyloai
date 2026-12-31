@@ -71,6 +71,13 @@ async function acceptedMembership(config, meeting, user) {
     && row.owner_user_id === meeting.user_id && row.status === 'accepted';
 }
 
+// Without a media server, browsers connect to each other directly. Only an authorized person
+// receives the topic they meet on, and it changes every time the host starts the meeting.
+function peerTopic(meeting, serverKey) {
+  const session = `${meeting.id}:${meeting.user_id}:${String(meeting.data?.livekit_started_at || '')}`;
+  return `eylo-meeting-${crypto.createHmac('sha256', serverKey).update(session).digest('hex')}`;
+}
+
 function roomClient(media) {
   return new RoomServiceClient(media.serverUrl, media.apiKey, media.apiSecret);
 }
@@ -128,7 +135,6 @@ export default async function handler(request, response) {
   if (!supabase.hasPublicConfig || !supabase.hasServerConfig) {
     return send(response, 503, { error: 'Meeting access needs verified Supabase server configuration.', code: 'MEETING_AUTH_NOT_CONFIGURED' });
   }
-  if (!media) return send(response, 503, { error: 'Native video is awaiting a configured LiveKit media server.', code: 'LIVEKIT_NOT_CONFIGURED' });
 
   try {
     const user = await identify(request, supabase);
@@ -217,17 +223,18 @@ export default async function handler(request, response) {
     const data = meeting.data || {};
     // Meeting JSON is not a trusted media authorization boundary. Derive the
     // room from its verified identity, never from a client-editable room name.
-    const roomName = privateRoomName(meeting.id, meeting.user_id, media.apiSecret);
+    const roomName = media ? privateRoomName(meeting.id, meeting.user_id, media.apiSecret) : null;
     if (action === 'start') {
-      const service = roomClient(media);
-      await ensureRoom(service, roomName);
+      if (media) await ensureRoom(roomClient(media), roomName);
+      const startedAt = new Date().toISOString();
       await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ data: { ...data, native_video: true, native_status: 'live', livekit_room_name: roomName, livekit_started_at: new Date().toISOString() } }),
+        body: JSON.stringify({ data: { ...data, native_video: true, native_status: 'live', livekit_room_name: roomName, livekit_started_at: startedAt } }),
       });
+      meeting.data = { ...data, livekit_started_at: startedAt };
     } else if (action === 'end') {
       if (data.native_status !== 'live') return send(response, 409, { error: 'This meeting is not live.' });
-      await roomClient(media).deleteRoom(roomName);
+      if (media) await roomClient(media).deleteRoom(roomName);
       await db(supabase, `meetings?id=eq.${encodeURIComponent(meeting.id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' },
         body: JSON.stringify({ data: { ...data, native_status: 'ended', livekit_ended_at: new Date().toISOString() } }),
@@ -241,6 +248,7 @@ export default async function handler(request, response) {
     }
     const role = host ? 'host' : 'participant';
     const displayName = String(request.body?.displayName || user.user_metadata?.full_name || user.email).slice(0, 80);
+    if (!media) return send(response, 200, { transport: 'peer', token: peerTopic(meeting, supabase.serverKey), serverUrl: '', role, displayName });
     return send(response, 200, { token: await issueToken(media, roomName, user, role, displayName), serverUrl: media.clientUrl, roomName, role, expiresInSeconds: TOKEN_TTL_SECONDS });
   } catch (error) {
     console.error('Native meeting request failed', { error_class: ['TimeoutError', 'AbortError', 'TypeError'].includes(error?.name) ? error.name : 'Error' });

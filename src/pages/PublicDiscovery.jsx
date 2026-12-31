@@ -1,3 +1,4 @@
+import { CampusPhoto, PaperInstitution, ResearcherPhoto } from '@/components/discovery/ResearchPhotos';
 import SkipToContent from '@/components/SkipToContent';
 import { createDiscoverySourceSession, retainDiscoveryPapers } from '@/lib/discovery-source-session.mjs';
 import SourceRecordDetails from '@/components/discovery/SourceRecordDetails';
@@ -10,7 +11,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { discoveryBrowserScope, readDiscoveryBrowserList, writeDiscoveryBrowserList } from '@/lib/discovery-browser-storage.mjs';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Building2, Loader2,
+  AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Loader2,
   RefreshCw, Search, ShieldCheck, Users, Download, Bookmark, BookmarkCheck, Clock3, GraduationCap, Trash2,
 } from 'lucide-react';
 import { searchAllPapersWithStatus, searchOpenAlexAuthors, searchResearchPeopleByPublications, searchOpenAlexInstitutions } from '@/lib/eyra-api';
@@ -47,6 +48,7 @@ function PaperCard({ paper, saved = false, onToggleSave, ownerId = '' }) {
       </div>
       <h3 className="premium-public-paper-title font-serif text-lg font-normal leading-7 text-foreground sm:text-xl">{paper.title}</h3>
       <p className="mt-2 text-xs text-muted-foreground">{paper.authors || 'Authors unavailable'}</p>
+      <PaperInstitution institution={paper.lead_institution} />
       {(paper.is_retracted === true || paper.publication_status === 'retracted') && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">Retracted publication — do not rely on its findings as valid evidence. Consult the original source for the retraction notice.</p>}
       {(paper.year_conflict === true || paper.publication_date_conflict === true) && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Publication dates differ across scholarly sources. Check the original records before using the date in a citation or evidence review.</p>}
       {paper.possible_publication_version === true && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A possible preprint/publication counterpart appears in these results. Version identity is unverified; compare the original sources before counting them as independent studies.</p>}
@@ -540,9 +542,9 @@ export default function PublicDiscovery() {
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">People behind the evidence</p><h2 className="mt-1 font-heading text-2xl font-bold">Researchers</h2><p className="mt-2 text-sm text-muted-foreground">Profiles come from author and topic-matched publication records; this is not an exhaustive directory or a guarantee of expertise, availability or endorsement.</p><Link to={`/find-researchers?q=${encodeURIComponent(initialQuery)}`} className="mt-3 inline-flex text-sm font-semibold text-primary">Explore more researchers <ArrowRight size={13} className="ml-1 mt-1" /></Link></div>
               {data.researchers.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.researchers.map(researcher => (
                 <article key={researcher.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-5">
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Users size={18} /></div>
+                  <ResearcherPhoto person={researcher} />
                   <h3 className="font-heading font-semibold">{researcher.name}</h3><p className="mt-1 text-xs text-muted-foreground">{researcher.institution}</p>
-                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{researcher.works_count} works · {researcher.citation_count} citations</p>
+                  <p className="mt-4 text-xs leading-5 text-muted-foreground">{typeof researcher.works_count === 'number' ? `${researcher.works_count.toLocaleString()} works, ${(researcher.citation_count || 0).toLocaleString()} citations` : 'Author of a matching publication'}</p>
                   <SourceRecordDetails record={researcher} label="View researcher profile" />
                 </article>
               ))}</div> : <EmptyState>No researcher profiles found for this phrase.</EmptyState>}
@@ -552,7 +554,7 @@ export default function PublicDiscovery() {
               <div className="mb-5"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">Research ecosystem</p><h2 className="mt-1 font-heading text-2xl font-bold">Institutions</h2></div>
               {data.institutions.length ? <div className="grid gap-4 md:grid-cols-3">{data.institutions.map(institution => (
                 <article key={institution.id} className="min-w-0 break-words rounded-2xl border border-border bg-card p-6">
-                  <Building2 className="mb-4 text-primary" size={20} /><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {institution.works_count} works</p><SourceRecordDetails record={institution} label="View institution details" />
+                  <div className="institution-photo"><CampusPhoto name={institution.name} ror={institution.ror} imageUrl={institution.image_url} /></div><h3 className="font-heading font-semibold">{institution.name}</h3><p className="mt-2 text-xs text-muted-foreground">{institution.country || 'International'} · {(institution.works_count || 0).toLocaleString()} works</p><SourceRecordDetails record={institution} label="View institution details" />
                 </article>
               ))}</div> : <EmptyState>No institutions found for this phrase.</EmptyState>}
             </section>
