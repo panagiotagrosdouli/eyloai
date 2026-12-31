@@ -125,3 +125,67 @@
   .home-thread ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-rows time { min-width: 0; text-align: left; }
 }
+
+/* Authenticated Home follows the same editorial system as every other
+   workspace route. Keep the navy research stage, but remove the old neon
+   ribbon and violet AI-promo treatment. */
+.eylo-editorial-shell .calm-home {
+  --stage: #102b49;
+  --wrap: max(1.25rem, calc((100% - 84rem) / 2));
+  background: var(--eylo-editorial-paper, #f5f8fb);
+}
+
+.eylo-editorial-shell .home-stage {
+  background: var(--stage);
+  padding-block: clamp(2.25rem, 5vw, 4rem);
+}
+
+.eylo-editorial-shell .home-thread {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  border-block: 1px solid hsl(var(--border));
+}
+
+.eylo-editorial-shell .home-thread a:hover strong,
+.eylo-editorial-shell .home-thread a:focus-visible strong {
+  color: hsl(var(--primary));
+}
+
+.eylo-editorial-shell .home-body {
+  background: var(--eylo-editorial-paper, #f5f8fb);
+}
+
+.eylo-editorial-shell .home-eyra {
+  background: var(--stage);
+  color: #f4f8ff;
+  border-top: 1px solid rgb(255 255 255 / .08);
+}
+
+.eylo-editorial-shell .home-eyra li {
+  border-color: rgb(255 255 255 / .2);
+}
+
+.eylo-editorial-shell .home-eyra li:last-child {
+  border-bottom-color: rgb(255 255 255 / .2);
+}
+
+.eylo-editorial-shell .flow-orb {
+  background: rgb(135 195 232 / .16);
+}
+
+.eylo-editorial-shell .flow-project {
+  background: #1d5f91;
+}
+
+.eylo-editorial-shell .flow-project:hover {
+  background: #174e78;
+}
+
+.eylo-editorial-shell .flow-project::before {
+  background: #8fc5e8;
+}
+
+.eylo-editorial-shell .flow-light {
+  animation: none;
+  opacity: .8;
+}
