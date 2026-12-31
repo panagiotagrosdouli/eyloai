@@ -114,6 +114,7 @@ export default function Landing() {
             <Link to="/discover">{copy("Research")}</Link>
             <Link to="/careers">{copy("Opportunities")}</Link>
             <Link to="/company">{copy("Company")}</Link>
+            <Link to="/eylo-eyra">{copy("EYLO + EYRA")}</Link>
             <Link to="/plans">{copy("Pricing")}</Link>
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -157,6 +158,7 @@ export default function Landing() {
           <Link to="/discover" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Research")}</Link>
           <Link to="/careers" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Opportunities")}</Link>
           <Link to="/company" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Company")}</Link>
+          <Link to="/eylo-eyra" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("EYLO + EYRA")}</Link>
           <Link to="/plans" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Pricing")}</Link>
           <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Log in")}</Link>
           <Link to="/register" onClick={() => setMenuOpen(false)} className="rounded-lg p-3">{copy("Get started")}</Link>
