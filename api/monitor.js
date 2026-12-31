@@ -72,14 +72,16 @@ function crossrefDate(value) {
   return [String(parts[0]), ...parts.slice(1, 3).map(part => String(part).padStart(2, '0'))].join('-');
 }
 
-// Relevance order inside a recent window: sorting Crossref by date alone
-// returns works that match only one word of the query.
+// Relevance order among recently registered articles: sorting Crossref by date
+// alone returns works that match only one word of the query, and its publication
+// date filter also matches old works. A publisher can register old issues late,
+// so check the publication year too.
 async function searchCrossref(query) {
-  const day = offset => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  const since = new Date(Date.now() - CROSSREF_WINDOW_DAYS * 86_400_000);
   const params = new URLSearchParams({
     'query.bibliographic': query,
     rows: '5',
-    filter: `from-pub-date:${day(CROSSREF_WINDOW_DAYS)},until-pub-date:${day(0)},type:journal-article,type:proceedings-article,type:posted-content`,
+    filter: `from-created-date:${since.toISOString().slice(0, 10)},type:journal-article`,
     select: 'DOI,title,abstract,published,container-title',
   });
   const email = researchContactEmail();
@@ -87,7 +89,7 @@ async function searchCrossref(query) {
   const response = await fetchResearchProvider(`${CROSSREF_URL}?${params}`);
   if (!response.ok) throw Object.assign(new Error('Crossref request failed.'), { status: response.status });
   const works = await readMonitorProviderRecords(response, 'crossref');
-  return works.map(work => {
+  return works.filter(work => Number(crossrefDate(work.published).slice(0, 4)) >= since.getUTCFullYear()).map(work => {
     const url = `https://doi.org/${work.DOI.toLowerCase()}`;
     return {
       external_id: url,

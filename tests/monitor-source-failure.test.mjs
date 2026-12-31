@@ -150,23 +150,26 @@ test('OpenAlex 429 is recorded as a failed check with no immediate retry or disc
 
 const crossrefWork = {
   DOI: '10.1234/ABC', title: ['Fallback <i>paper</i>'], abstract: '<jats:p>Evidence.</jats:p>',
-  published: { 'date-parts': [[2026, 12, 3]] }, 'container-title': ['Journal'],
+  published: { 'date-parts': [[new Date().getUTCFullYear(), 12, 3]] }, 'container-title': ['Journal'],
 };
 
 test('a refused OpenAlex check uses recent Crossref records', async () => {
   const db = mockDatabase(() => sourceResponse({ error: 'rate limited' }, 429), {
-    crossref: () => sourceResponse({ message: { items: [crossrefWork] } }),
+    crossref: () => sourceResponse({ message: { items: [
+      { DOI: '10.1234/old', title: ['Registered late'], published: { 'date-parts': [[2016]] } }, crossrefWork,
+    ] } }),
   });
   const reply = await run();
   assert.equal(reply.statusCode, 200);
   assert.equal(reply.data.failed, 0);
   assert.equal(db.writes[0].lastCheckStatus, 'success');
-  assert.match(db.crossrefUrls[0].searchParams.get('filter'), /^from-pub-date:\d{4}-\d\d-\d\d,until-pub-date:\d{4}-\d\d-\d\d,/);
+  assert.match(db.crossrefUrls[0].searchParams.get('filter'), /^from-created-date:\d{4}-\d\d-\d\d,type:journal-article$/);
+  assert.equal(db.discoveries.length, 1);
   const [record] = db.discoveries;
   assert.equal(record.external_id, 'https://doi.org/10.1234/abc');
   assert.equal(record.title, 'Fallback paper');
   assert.equal(record.summary, 'Evidence.');
-  assert.equal(record.published_at, '2026-12-03');
+  assert.equal(record.published_at, `${new Date().getUTCFullYear()}-12-03`);
   assert.equal(record.source, 'Journal');
 });
 
