@@ -384,3 +384,6 @@
     transform: none;
   }
 }
+
+/* The public header is navy in both themes, so it carries the light wordmark. */
+.eylo-company.premium-landing > header .company-brand { content: url("../../public/brand/eylo-dark.svg"); }
