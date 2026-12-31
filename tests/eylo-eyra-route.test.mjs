@@ -10,7 +10,8 @@ test('EYLO + EYRA overview is reachable from the public application shell', () =
   assert.match(app, /const EyloEyra = lazy\(\(\) => import\('@\/pages\/EyloEyra'\)\);/);
   assert.match(app, /<Route path="\/eylo-eyra" element=\{<EyloEyra \/>\} \/>/);
   assert.match(page, /EYLO \+ EYRA/);
-  assert.match(page, /<ResearchQuestion \/>/);
+  assert.match(page, /useNavigate/);
+  assert.match(page, /<ResearchQuestion onSubmit=\{\(draft\) => navigate\(`\/search\?q=\$\{encodeURIComponent\(draft\)\}`\)\} \/>/);
   assert.match(page, /<SeeEylo \/>/);
   assert.match(page, /<SeeEyra \/>/);
 });
