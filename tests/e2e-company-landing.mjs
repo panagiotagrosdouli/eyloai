@@ -169,7 +169,8 @@ try {
     }
   }
   for (const heading of [
-    "Find your next research connection.",
+    "What EYLO does",
+    "Compare the studies you find",
     "Explore the workspace",
     "Evidence first. Researcher in control.",
     "Think further with EYRA.",
@@ -210,32 +211,10 @@ try {
       href + " has a destination",
     );
   }
-  const discover = page.getByRole("tab", { name: "Discover", exact: true });
-  await discover.focus();
-  await page.keyboard.press("ArrowRight");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "Workspace", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Keep the thread." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("End");
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "EYRA", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
-  await page
-    .getByRole("tabpanel")
-    .filter({ hasText: "Think it through." })
-    .waitFor({ state: "visible" });
-  await page.keyboard.press("Home");
-  assert.equal(await discover.getAttribute("aria-selected"), "true");
+  for (const image of await page.locator("#what-eylo-does img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await image.elementHandle());
+  }
   const question = page
     .locator("summary")
     .filter({ hasText: "Can I explore before creating an account?" });
@@ -450,15 +429,6 @@ try {
       "false",
     );
     assert.equal(new URL(page.url()).hash, "#ecosystem");
-    for (const tab of ["Workspace", "EYRA", "Discover"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
-        ),
-        "preview " + tab + " fits " + width,
-      );
-    }
     if (width === 390) {
       await page
         .getByRole("button", { name: "Switch to night mode", exact: true })
@@ -526,6 +496,14 @@ try {
         .getAttribute("src")
     ).startsWith("/eyloai/brand/"),
   );
+  // The landing email is carried to either account form without entering the URL.
+  for (const [action, route] of [["Create my workspace", "register"], ["I already have an account", "login"]]) {
+    await page.goto(base);
+    await page.locator("#start-email").fill("reader@example.com");
+    await page.locator("#start").getByText(action, { exact: true }).click();
+    await page.waitForURL(base + route);
+    assert.equal(await page.locator("#email").inputValue(), "reader@example.com");
+  }
   await page.goto(`${base}#ecosystem`);
   await page
     .locator("#ecosystem")
@@ -553,7 +531,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/eyloai/register");
   await page.goto(base);
   await page
-    .getByRole("link", { name: "Explore EYLO", exact: true })
+    .getByRole("link", { name: "Explore literature", exact: true })
     .first()
     .click();
   assert.equal(new URL(page.url()).pathname, "/eyloai/discover");
